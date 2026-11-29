@@ -9,7 +9,11 @@ export function revealInList(
   block: 'nearest' | 'center' | 'start' = 'nearest',
   behavior: ScrollBehavior = 'auto'
 ): void {
-  const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop;
+  const listBox = list.getBoundingClientRect();
+  // A dialog still lifting in is scaled, so screen distances are shorter than the scroll distances
+  // they stand for; dividing by the scale keeps an item revealed during the entrance at its place.
+  const scale = list.offsetHeight > 0 && listBox.height > 0 ? listBox.height / list.offsetHeight : 1;
+  const top = (item.getBoundingClientRect().top - listBox.top) / scale - list.clientTop + list.scrollTop;
   const bottom = top + item.offsetHeight;
   const scrollTo = (value: number) => {
     if (behavior === 'smooth' && typeof list.scrollTo === 'function') list.scrollTo({ top: Math.max(0, value), behavior });
