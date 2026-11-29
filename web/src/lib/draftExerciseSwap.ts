@@ -2,6 +2,7 @@ import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
 import { demoUrlForName } from './demoLinks';
 import { MAX_SUBSTITUTIONS } from './validation';
 import { exercisesForWrittenName } from './machineVariants';
+import { settleMovementQuestion } from './importUncertaintySettle';
 
 const key = (name: string) => name.trim().toLocaleLowerCase();
 export function resolveExercise(name: string, library: Exercise[]): Exercise | undefined {
@@ -30,6 +31,7 @@ export function selectDraftExercise(exercise: DraftExercise, replacement: Exerci
   const sourceName = swapping || !keepWrittenName || isPlaceholderName(exercise.sourceName) ? replacement.name : exercise.sourceName;
   const next = { ...exercise, exerciseId: replacement.id, sourceName, demoUrl: demoUrlForName(exercise.demoLinks, sourceName) };
   if (!swapping) return next;
+  next.uncertainty = settleMovementQuestion(next).uncertainty;
   const previous = library.find(item => item.id === exercise.exerciseId)?.name ?? exercise.sourceName;
   const seen = new Set([replacement.id, key(replacement.name)]);
   next.substitutions = [previous, ...(exercise.substitutions ?? [])].filter(name => {

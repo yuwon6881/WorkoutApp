@@ -1,6 +1,7 @@
 import type { DraftExercise, DraftSet, DraftWorkout, Exercise, ImportDraft } from '../types';
 import { demoUrlForName } from './demoLinks';
 import { selectDraftExercise, writtenMovementKey } from './draftExerciseSwap';
+import { settleMovementQuestion } from './importUncertaintySettle';
 
 /// Which occurrences of a movement a saved exercise edit reaches. A block is the unit a
 /// program prints a movement in, so it is the sensible default; the whole program is the wide end.
@@ -189,7 +190,11 @@ function applyLibraryChange(
   library: Exercise[]
 ): DraftExercise {
   const next: DraftExercise = { ...exercise };
-  if (change.exerciseId !== undefined) next.exerciseId = change.exerciseId;
+  if (change.exerciseId !== undefined) {
+    next.exerciseId = change.exerciseId;
+    // The same written movement asked the same question everywhere; one answer settles each row it relinks.
+    if (change.exerciseId !== exercise.exerciseId) next.uncertainty = settleMovementQuestion(next).uncertainty;
+  }
   if (change.sourceName !== undefined) {
     next.sourceName = change.sourceName;
     next.demoUrl = demoUrlForName(exercise.demoLinks, change.sourceName);

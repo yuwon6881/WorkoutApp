@@ -1,5 +1,6 @@
 import type { DraftExercise, DraftSet, Exercise, ImportDraft, ImportOption, ImportUncertainty } from '../types';
 import { applyExerciseEdit } from './exerciseEditScope';
+import { settledUncertainty } from './importUncertaintySettle';
 
 /// Where a flagged detail sits: an exercise, or one of its sets when setIndex is given.
 export type OptionTarget = { workoutLineId?: string | null; exerciseLineId?: string | null; setIndex?: number | null };
@@ -25,7 +26,7 @@ export function optionLabel(option: ImportOption, library: readonly Exercise[]):
   return (option.exerciseId ? library.find(item => item.id === option.exerciseId)?.name : null) ?? option.label;
 }
 
-const settled = (uncertainty: ImportUncertainty): ImportUncertainty => ({ flag: false, reason: uncertainty.reason ?? null });
+const settled = settledUncertainty;
 
 function mapMovement(draft: ImportDraft, exercise: DraftExercise, option: ImportOption, library: Exercise[]): ImportDraft {
   const chosen = option.exerciseId!;

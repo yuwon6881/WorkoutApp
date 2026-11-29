@@ -201,6 +201,18 @@ for (const theme of ['dark', 'light']) {
       - card.closest('.day-detail-modal-body')!.getBoundingClientRect().top);
     expect(laterTop).toBeGreaterThanOrEqual(0);
     expect(laterTop).toBeLessThanOrEqual(32);
+    // Only the body scrolls to the exercise: a scrolled dialog frame hid the header and muscle tiles
+    // out of reach above it and left a gap below the footer.
+    const frameScroll = await dayModal.evaluate(dialog => {
+      let offset = 0;
+      // The review page itself was scrolled to the list, so the walk stops below the document.
+      for (let node = dialog.querySelector('.day-detail-modal-body')?.parentElement ?? null; node && node !== document.body; node = node.parentElement) {
+        offset += node.scrollTop;
+      }
+      return offset;
+    });
+    expect(frameScroll).toBe(0);
+    await expect(dayModal.getByRole('button', { name: 'Close dialog', exact: true })).toBeInViewport();
     await dayModal.getByRole('button', { name: 'Close dialog', exact: true }).click();
 
     await acknowledge.check();

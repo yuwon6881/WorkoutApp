@@ -58,7 +58,10 @@ export type ProgramEditDay = {
 };
 export type ProgramEditInput = { name: string; revision: number; days: ProgramEditDay[]; idempotencyId: string };
 
-export type SetProgressionSuggestion = { suggestedLoadKg: number | null; suggestedReps: number; reason: string; sourceSessionId: string | null; sourceDate: string | null; progressionMode: string; nutritionContextRevision: number | null; isBodyweightAdjustment: boolean; suggestedSystemLoadKg: number | null; resistanceMode: ResistanceMode; previousLoadKg?: number | null; previousReps?: number | null };
+export type SetProgressionSuggestion = { suggestedLoadKg: number | null; suggestedReps: number; reason: string; sourceSessionId: string | null; sourceDate: string | null; progressionMode: string; nutritionContextRevision: number | null; isBodyweightAdjustment: boolean; suggestedSystemLoadKg: number | null; resistanceMode: ResistanceMode; previousLoadKg?: number | null; previousReps?: number | null;
+  /** The weights at the ends and middle of a printed %1RM band; absent for any other set. */
+  percentBand?: PercentBandLoads | null };
+export type PercentBandLoads = { lowerKg: number; middleKg: number; upperKg: number };
 export type LoggedSet = { id: string; position: number; weightKg: number | null; reps: number | null; durationSeconds?: number | null; rpe: number | null; done: boolean; warmup: boolean; workingSetOrdinal?: number | null; resistanceMode?: ResistanceMode; systemLoadKg?: number | null; suggestion?: SetProgressionSuggestion | null; isPr?: boolean; estimated1RmKg?: number | null; rir?: string | null; prKind?: 'e1rm' | 'reps' | 'both' | null; prReps?: number | null };
 /// What the server suggested for this exercise when the workout started, and why. Every figure
 /// is optional: a first session has nothing to go on, and that is shown rather than filled in.

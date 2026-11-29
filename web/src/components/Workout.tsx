@@ -15,6 +15,7 @@ import { pauseStopwatches, resumeStopwatches, stopStopwatch } from '../lib/setSt
 import { findNextStep, isWarmupStep, restAppliesAfter } from '../lib/restRules';
 import { skippedRest, startedRest } from '../lib/restMutations';
 import { useRestMode } from './useRestMode';
+import { useLoadBand } from './useLoadBand';
 import {
   clearRecovery, enqueueSave, enqueueSetEdits, enqueueTiming, getRecovery,
   isStorageFailure, persistDraftOnly, saveNavigation,
@@ -69,6 +70,7 @@ export function Workout({
   const [storedDraft, setDraft] = useState(recovery?.sessionId === session.id ? recovery.draft : session);
   const draft = useMemo(() => withSessionSystemLoads(storedDraft), [storedDraft]);
   const restMode = useRestMode(draft.exercises, preferences.restSeconds ?? 90);
+  const loadBand = useLoadBand(draft, next => change(next));
   const [picker, setPicker] = useState(false);
   // Counts taps on a set's log button while paused; each one replays the paused pill's pulse.
   const [pauseHint, setPauseHint] = useState(0);
@@ -422,13 +424,14 @@ export function Workout({
         onClose={onClose}
         onTogglePause={() => void togglePause()}
         {...restMode.topBarProps}
+        {...loadBand.topBarProps}
       />
 
       <WorkoutCelebration celebration={celebration} onDismiss={dismissCelebration} />
 
       {recoveryConflict && recovery && <WorkoutRecoveryConflict recovery={recovery} online={online} onResolve={choice => void resolveConflict(choice)} />}
 
-      <WorkoutEditor draft={draft} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online}
+      <WorkoutEditor draft={loadBand.shown} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online}
         finishIntentAt={finishIntentAt} recoveryConflict={recoveryConflict}
         picker={picker} onPicker={open => { setPicker(open); if (open) loadCatalog(); }}
         onAddExercise={() => online && !finishIntentAt ? (setPicker(true), loadCatalog()) : setError('Connect before adding an exercise.')}

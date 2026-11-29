@@ -2,6 +2,7 @@ import { ChevronDown, Flag, Info, Pause, Play, RotateCcw, Trash2 } from 'lucide-
 import type { RestAction, Session } from '../types';
 import type { RestState } from '../lib/restTimer';
 import type { RestMode } from '../lib/restRange';
+import type { LoadBand } from '../lib/loadBand';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import { WorkoutRestBar } from './WorkoutRestBar';
 import { shortSyncStatus } from '../lib/workoutSyncStatus';
@@ -44,7 +45,10 @@ export function WorkoutTopBar({
   onDiscard,
   restMode = 'balanced',
   onRestModeChange = () => {},
-  showRestMode = false
+  showRestMode = false,
+  loadBand = 'middle',
+  onLoadBandChange = () => {},
+  showLoadBand = false
 }: {
   name: string;
   session: Pick<Session, 'startedAt' | 'pausedAt' | 'pausedSeconds'>;
@@ -77,6 +81,9 @@ export function WorkoutTopBar({
   restMode?: RestMode;
   onRestModeChange?: (mode: RestMode) => void;
   showRestMode?: boolean;
+  loadBand?: LoadBand;
+  onLoadBandChange?: (band: LoadBand) => void;
+  showLoadBand?: boolean;
 }) {
   // Minimizing goes through the sheet, so it slides away like a drag down does.
   const minimize = useModalDismiss() ?? onClose;
@@ -110,6 +117,21 @@ export function WorkoutTopBar({
                     { value: 'maximal', label: 'Maximal' }
                   ]}
                   onChange={onRestModeChange}
+                />
+              </div>
+            )}
+            {showLoadBand && (
+              <div className="workout-rest-mode">
+                <span className="tiny-label">Percentage load</span>
+                <SegmentedControl<LoadBand>
+                  label="Percentage load"
+                  value={loadBand}
+                  options={[
+                    { value: 'lower', label: 'Lower' },
+                    { value: 'middle', label: 'Middle' },
+                    { value: 'upper', label: 'Upper' }
+                  ]}
+                  onChange={onLoadBandChange}
                 />
               </div>
             )}

@@ -76,7 +76,10 @@ public static partial class PercentageLoad
         var middle = opener ? "Start at the bottom of the band: " : band.Low == band.High ? "" : "Middle of the band: ";
         var effort = ProgressionEvidence.Reserve(plan.Rir, plan.TargetRpe) is null ? ""
             : " Adjust to the target effort.";
-        return engine with { SuggestedLoadKg = load, SuggestedReps = reps,
+        // An opener starts at the bottom on purpose, so it offers no choice of end.
+        var ends = opener || band.Low == band.High ? null : new PercentBandLoads(
+            Nearest(band.Low / 100 * oneRepMaxKg.Value, loads), load, Nearest(band.High / 100 * oneRepMaxKg.Value, loads));
+        return engine with { SuggestedLoadKg = load, SuggestedReps = reps, PercentBand = ends,
             Reason = $"{middle}{Label(band)} of your estimated 1RM.{effort}" };
     }
 

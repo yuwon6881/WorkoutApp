@@ -72,6 +72,25 @@ public sealed class PercentageLoadTests
     }
 
     [Fact]
+    public void A_band_publishes_the_weight_at_each_end_so_the_lifter_can_choose_one()
+    {
+        var result = PercentageLoad.Apply(Plan("85-90%", 8), Engine(100, true), 117.5, Step);
+
+        // 85% of 117.5 is 99.9, 87.5% is 102.8 and 90% is 105.75, each on the 2.5 kg grid.
+        Assert.Equal(102.5, result.SuggestedLoadKg);
+        Assert.Equal(new PercentBandLoads(100, 102.5, 105), result.PercentBand);
+    }
+
+    [Fact]
+    public void A_single_percentage_an_opener_or_a_missing_max_offers_no_band()
+    {
+        Assert.Null(PercentageLoad.Apply(Plan("75%"), Engine(60, true), 100, Step).PercentBand);
+        Assert.Null(PercentageLoad.Apply(Plan("80-85%"), Engine(60, true), null, Step).PercentBand);
+        var opener = new SetPrescription(1, 1, null, 180, null, "100-105%", "Start with 100%");
+        Assert.Null(PercentageLoad.Apply(opener, Engine(60, true), 100, Step).PercentBand);
+    }
+
+    [Fact]
     public void Without_a_one_rep_max_the_load_stays_blank_instead_of_borrowing_ordinary_progression()
     {
         var result = PercentageLoad.Apply(Plan("75%"), Engine(60, true), null, Step);

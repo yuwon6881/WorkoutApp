@@ -4,6 +4,7 @@ import type { DraftWorkout, Exercise, ImportDraft } from '../types';
 import { countOccurrences, type ExerciseEditing } from '../lib/exerciseEditScope';
 import { applyExerciseEdits } from '../lib/exerciseBatchEdit';
 import { hasFinePointer } from '../lib/inputModality';
+import { revealInScroller } from '../lib/revealInList';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { MenuButton, MenuItem } from './ui/MenuButton';
@@ -170,10 +171,8 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
 
         if (!scrolled) {
           const scrollTarget = exerciseNode ?? destination;
-          scrollTarget.scrollIntoView({
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-            block: exerciseNode ? 'start' : 'center', inline: 'nearest'
-          });
+          revealInScroller(scrollTarget, exerciseNode ? 'start' : 'center',
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
           scrolled = true;
         }
         // On a phone a focused text field raises the keyboard over the issue being shown; the

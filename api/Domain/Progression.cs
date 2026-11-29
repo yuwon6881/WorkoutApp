@@ -77,7 +77,12 @@ public sealed record SetProgressionSuggestion(
     // whether it adds weight, adds reps, repeats or eases off. Absent for a first session and for
     // suggestions stored before these fields existed.
     double? PreviousLoadKg = null,
-    int? PreviousReps = null);
+    int? PreviousReps = null,
+    // A set printed as a %1RM band carries the weight at each end and in the middle, so the logger
+    // can let the lifter train at the end of the band they choose. Absent for anything else.
+    PercentBandLoads? PercentBand = null);
+
+public sealed record PercentBandLoads(double LowerKg, double MiddleKg, double UpperKg);
 
 /// The old exercise estimate is retained for historical exports and strength charts. It is not
 /// used to make a set suggestion: adaptive progression is keyed by exercise and working ordinal.
