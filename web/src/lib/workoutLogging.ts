@@ -3,7 +3,7 @@ import { showExerciseWeight } from './weightBasis';
 import { findNextStep } from './restRules';
 import { getSupersetGroup } from './supersets';
 import { nextPendingSet, setNumberLabel } from './workoutDraft';
-import { isTimedExercise, showSetDuration } from './setDuration';
+import { showSetDuration } from './setDuration';
 import { loadEntryFor } from './resistanceVariant';
 
 // "60 kg × 8", "+10 kg × 6", "20 kg assist × 8", "BW × 12", or just the reps when the load is still unknown.
@@ -12,11 +12,8 @@ export function setSummary(exercise: SessionExercise, set: LoggedSet, unit: Unit
   const weight = set.weightKg == null || entry === 'bodyweight' || entry === 'none'
     ? null : showExerciseWeight(set.weightKg, unit, exercise);
   const load = weight !== null ? (entry === 'added' ? `+${weight}` : entry === 'assistance' ? `${weight} assist` : weight)
-    : entry === 'bodyweight' || entry === 'added' ? 'BW' : null;
-  if (set.durationSeconds != null || isTimedExercise(exercise)) {
-    const time = set.durationSeconds == null ? null : showSetDuration(set.durationSeconds);
-    return [load, time].filter(Boolean).join(' · ');
-  }
+    : entry === 'bodyweight' ? 'BW' : null;
+  if (set.durationSeconds != null) return [load, showSetDuration(set.durationSeconds)].filter(Boolean).join(' · ');
   if (set.reps === null) return load ?? '';
   return load ? `${load} × ${set.reps}` : `${set.reps} reps`;
 }

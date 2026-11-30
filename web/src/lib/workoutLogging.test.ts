@@ -46,6 +46,12 @@ describe('notification set logging', () => {
 });
 
 describe('set summaries', () => {
+  it('keeps older rep sets readable when a movement is now timed and leaves unknown added weight blank', () => {
+    const hold = { ...exercise('a', 'Weighted Hang', []), trackingMode: 'duration' as const, loadModel: 'full_bodyweight' as const };
+    expect(setSummary(hold, set('a1', { weightKg: null, reps: 8 }), 'kg')).toBe('8 reps');
+    expect(setSummary({ ...hold, name: 'Hang' }, set('a2', { weightKg: null, reps: 8 }), 'kg')).toBe('BW × 8');
+  });
+
   it('identifies timed added weight and per-side rest targets', () => {
     const hold = { ...exercise('a', 'Weighted Hang', []), trackingMode: 'duration' as const, loadModel: 'full_bodyweight' as const };
     expect(setSummary(hold, set('a1', { weightKg: 10, durationSeconds: 45, reps: null }), 'kg')).toBe('+10 kg · 0:45');
