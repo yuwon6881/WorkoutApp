@@ -77,6 +77,14 @@ class WorkoutFormatTest {
     }
 
     @Test
+    fun targetRirUsesPrescribedRpeWhenNoRirWasPrinted() {
+        val target = targetRirText(SetPrescription(targetRpe = 9.0))
+        assertEquals("1", target)
+        assertEquals("1", stepRir(null, increase = true, target = target))
+        assertEquals("5+", targetRirText(SetPrescription(rir = "5+", targetRpe = 6.0)))
+    }
+
+    @Test
     fun targetRepsPrefersPrintedTextThenRange() {
         assertEquals("AMRAP", targetRepsText(SetPrescription(repMin = 5, repMax = 8, repsText = "AMRAP")))
         assertEquals("6–8", targetRepsText(SetPrescription(repMin = 6, repMax = 8)))

@@ -75,10 +75,7 @@ fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<
 /** The first press on an unrated set accepts the prescribed RIR so a target can be confirmed in one tap. */
 fun stepRir(current: String?, increase: Boolean, target: String?): String {
     val choices = RirPolicy.choices
-    if (current == null || current !in choices) {
-        val first = target?.let { Regex("^\\d+(?:\\.\\d+)?").find(it)?.value?.toDoubleOrNull() }
-        return first?.roundToInt()?.let { if (it >= 5) "5+" else it.toString() } ?: DEFAULT_RIR
-    }
+    if (current == null || current !in choices) return target?.takeIf { it in choices } ?: DEFAULT_RIR
     val index = (choices.indexOf(current) + if (increase) 1 else -1).coerceIn(0, choices.lastIndex)
     return choices[index]
 }
