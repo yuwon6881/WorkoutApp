@@ -49,7 +49,9 @@ function emptyBarKg(equipment: string, unit: Unit): number | null {
 /// for dumbbells entered per hand), else against fixed loads a typical lifter would find heavy.
 function heaviness(context: WarmupContext): number {
   const total = context.perSide ? context.workingKg * 2 : context.workingKg;
-  if (context.bodyweightKg && context.bodyweightKg > 0) return total / context.bodyweightKg;
+  if (context.bodyweightKg && context.bodyweightKg > 0) {
+    return total / context.bodyweightKg + (context.entry === 'added' ? 1 : 0);
+  }
   return total / 80;
 }
 
@@ -81,12 +83,12 @@ const SCHEDULES: Record<number, Array<[number, number]>> = {
 };
 
 /// The heaviest load on the grid at or below a value: a listed weight, else a whole step.
-function snapDown(value: number, grid: LoadGrid, floor: number): number | null {
+function snapDown(value: number, grid: LoadGrid, floor: number, origin: number): number | null {
   const listed = grid.availableLoadsKg?.filter(load => load <= value + EPSILON && load >= floor - EPSILON);
   if (listed?.length) return Math.max(...listed);
   if (grid.availableLoadsKg?.length) return null;
   if (grid.stepKg <= 0) return Number(value.toFixed(2));
-  const snapped = Math.floor((value + EPSILON) / grid.stepKg) * grid.stepKg;
+  const snapped = origin + Math.floor((value - origin + EPSILON) / grid.stepKg) * grid.stepKg;
   return snapped >= floor - EPSILON ? Number(snapped.toFixed(4)) : null;
 }
 
@@ -102,14 +104,17 @@ export function warmupSteps(context: WarmupContext, count: number): WarmupStep[]
   const schedule = SCHEDULES[Math.min(count, 5)];
   const bar = context.entry === 'external' ? emptyBarKg(context.equipment, context.unit) : null;
   const floor = context.entry === 'added' ? 0 : bar ?? (context.grid.stepKg > 0 ? context.grid.stepKg : EPSILON);
+  const bodyweight = context.entry === 'added' ? context.bodyweightKg ?? 0 : 0;
   const steps: WarmupStep[] = [];
   schedule.forEach(([fraction, reps], index) => {
-    const raw = context.workingKg * fraction;
+    const raw = (context.workingKg + bodyweight) * fraction - bodyweight;
     // A light first step of a longer barbell ramp is just the empty bar: a few kilos over it add
     // nothing. A lone warm-up does the priming alone, so it stays at its share of the working load.
     const opensWithBar = index === 0 && bar !== null && schedule.length > 1 && raw < bar * 2;
     const target = opensWithBar ? bar : index === 0 && context.entry === 'added' ? 0 : raw;
-    const load = target <= floor + EPSILON ? floor : snapDown(target, context.grid, floor);
+    // An unloaded bodyweight set uses none of the listed add-on weights.
+    const load = context.entry === 'added' && target <= 0 ? 0
+      : snapDown(Math.max(floor, target), context.grid, floor, bar ?? 0);
     if (load === null || load >= context.workingKg - EPSILON) return;
     const previous = steps.at(-1);
     if (previous && load <= previous.weightKg + EPSILON) return;

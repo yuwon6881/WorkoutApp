@@ -56,7 +56,7 @@ internal sealed record PrescriptionDelta(List<int> Removed, Dictionary<int, Json
         return Blank(before) && Blank(after);
     }
 
-    public List<SetPrescription> Apply(List<SetPrescription> current)
+    public List<SetPrescription> Apply(List<SetPrescription> current, bool timed = false)
     {
         var next = current.ToList();
         foreach (var index in Removed)
@@ -69,7 +69,7 @@ internal sealed record PrescriptionDelta(List<int> Removed, Dictionary<int, Json
             next[index] = row.Deserialize<SetPrescription>(Json.Options)!;
         }
         foreach (var row in Appended) if (next.Count < 24) next.Add(row);
-        Validation.Prescriptions(next);
+        Validation.Prescriptions(next, timed: timed);
         return next;
     }
 }

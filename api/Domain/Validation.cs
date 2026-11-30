@@ -70,11 +70,12 @@ public static class Validation
         return sets;
     }
 
-    public static void Prescriptions(List<SetPrescription>? sets, bool requireWorkingRpe = false)
+    public static void Prescriptions(List<SetPrescription>? sets, bool requireWorkingRpe = false, bool timed = false)
     {
         Require(sets is { Count: >= MinPrescriptionSets }, "Each exercise needs at least one set.");
         Require(sets!.Count <= 24, "An exercise can have at most 24 sets.");
         var workingStarted = false;
+        var maxTarget = timed ? MaxSetSeconds : 1000;
         foreach (var set in sets)
         {
             Require(set is not null, "A set is missing its details.");
@@ -82,7 +83,8 @@ public static class Validation
             Require(set!.RepMin is null == set.RepMax is null, "Give both rep bounds or leave both empty.");
             if (set.RepMin is { } repMin && set.RepMax is { } repMax)
             {
-                Require(repMin is > 0 and <= 1000 && repMax is > 0 and <= 1000, "Reps must be between 1 and 1000.");
+                Require(repMin > 0 && repMin <= maxTarget && repMax > 0 && repMax <= maxTarget,
+                    timed ? $"Duration targets must be between 1 and {MaxSetSeconds} seconds." : "Reps must be between 1 and 1000.");
                 Require(repMin <= repMax, "The lowest rep target cannot exceed the highest.");
             }
             if (set.TargetRpe is { } target)
@@ -91,7 +93,7 @@ public static class Validation
                 Require(Math.Abs(target * 2 - Math.Round(target * 2)) < 1e-9, "Target RPE must use whole or half points.");
             }
             // Reps in reserve is the same effort stated the other way, so a set that gives it needs no RPE as well.
-            else Require(!requireWorkingRpe || set.Warmup || !string.IsNullOrWhiteSpace(set.Rir), "Working sets need a target RPE between 6 and 10, or reps in reserve.");
+            else Require(timed || !requireWorkingRpe || set.Warmup || !string.IsNullOrWhiteSpace(set.Rir), "Working sets need a target RPE between 6 and 10, or reps in reserve.");
             if (set.RestSeconds is { } rest) Require(rest is >= 0 and <= 3600, "Rest must be between 0 and 3600 seconds.");
             Require(set.SourcePage is null || set.SourcePage.Value is > 0 and <= ProgramLimits.MaxSourcePage, "Set source page is invalid.");
             if (!set.Warmup) workingStarted = true;

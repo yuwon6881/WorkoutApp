@@ -36,9 +36,10 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
         var more = rows.Count > limit;
         rows = rows.Take(limit).ToList();
         var sets = await Sets(rows.Select(row => row.Id).ToList(), doneOnly: true, ct);
+        var timed = exerciseId is not null && rows.Count > 0 && await IsTimed(exerciseId, ct);
         var sessions = rows.Select((row, index) => new SessionRow(
             context.LocalDate(row.FinishedAt!.Value).ToString("yyyy-MM-dd"), row.SessionId.ToString(),
-            Describe(sets[row.Id], row.PrescriptionJson, setNumber, withReasons: index == 0 || setNumber is not null))).ToList();
+            Describe(sets[row.Id], row.PrescriptionJson, setNumber, withReasons: index == 0 || setNumber is not null, timed))).ToList();
         return (sessions, more);
     }
 
@@ -57,9 +58,13 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
             .FirstOrDefaultAsync(ct);
         if (row is null) return null;
         var sets = await Sets([row.Id], doneOnly: false, ct);
+        var timed = exerciseId is not null && await IsTimed(exerciseId, ct);
         return new SessionRow(context.LocalDate(row.StartedAt).ToString("yyyy-MM-dd"), row.SessionId.ToString(),
-            Describe(sets[row.Id], row.PrescriptionJson, setNumber, withReasons: true));
+            Describe(sets[row.Id], row.PrescriptionJson, setNumber, withReasons: true, timed));
     }
+
+    private async Task<bool> IsTimed(Guid? exerciseId, CancellationToken ct)
+        => (await CatalogService.TrackingModesFor(db, [exerciseId], ct)).Count > 0;
 
     private async Task<ILookup<Guid, CompletedSet>> Sets(List<Guid> exerciseIds, bool doneOnly, CancellationToken ct)
     {
@@ -70,7 +75,7 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
         return sets.ToLookup(set => set.SessionExerciseId);
     }
 
-    private List<SetRow> Describe(IEnumerable<CompletedSet> sets, string prescriptionJson, int? setNumber, bool withReasons)
+    private List<SetRow> Describe(IEnumerable<CompletedSet> sets, string prescriptionJson, int? setNumber, bool withReasons, bool timed)
     {
         var prescriptions = string.IsNullOrWhiteSpace(prescriptionJson) ? [] : Json.Read<List<SetPrescription>>(prescriptionJson);
         var earlier = new List<SetEffort>();
@@ -89,7 +94,7 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
             output.Add(new SetRow(ordinal, SetTechniques.Of(prescription),
                 AiToolUnits.Weight(set.WeightKg, context.WeightUnit), set.Reps,
                 context.TrackRir ? set.Rir ?? ReserveText(set.Rpe) : null, set.DurationSeconds, set.Done,
-                Target(prescription),
+                Target(prescription, timed),
                 AiToolUnits.Weight(suggestion?.SuggestedLoadKg, context.WeightUnit), suggestion?.SuggestedReps,
                 withReasons ? suggestion?.Reason : null,
                 context.TrackRir && before.Overshoot is >= 1 ? before.Overshoot : null));
@@ -97,9 +102,11 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
         return output;
     }
 
-    private string? Target(SetPrescription? prescription)
+    private string? Target(SetPrescription? prescription, bool timed)
     {
         if (prescription is null) return null;
+        if (timed) return prescription.RepMin is not { } seconds ? null
+            : prescription.RepMax is { } upper && upper != seconds ? $"{seconds}-{upper} seconds" : $"{seconds} seconds";
         var reps = Progression.HasOpenReps(prescription.RepsText) ? "as many reps as possible"
             : prescription.RepMin is not { } min ? null
             : prescription.RepMax is { } max && max != min ? $"{min}-{max} reps" : $"{min} reps";

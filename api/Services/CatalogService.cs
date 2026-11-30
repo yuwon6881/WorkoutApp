@@ -318,6 +318,9 @@ public sealed class CatalogService(AppDb db)
 
     /// Only timed exercises are returned; anything absent is measured in reps. Archived custom
     /// exercises stay included so an older workout still shows its timed sets as time.
+    public Task<Dictionary<Guid, string>> TrackingModesFor(IEnumerable<Guid?> ids, CancellationToken ct)
+        => TrackingModesFor(db, ids, ct);
+
     public static async Task<Dictionary<Guid, string>> TrackingModesFor(AppDb db, IEnumerable<Guid?> ids, CancellationToken ct)
     {
         var wanted = ids.Where(id => id != null).Select(id => id!.Value).Distinct().ToList();

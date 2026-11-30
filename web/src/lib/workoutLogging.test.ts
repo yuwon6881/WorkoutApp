@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SessionExercise } from '../types';
 import { blankPrescription } from './workoutDraft';
-import { advanceTarget, nextUpText } from './workoutLogging';
+import { advanceTarget, nextUpText, setSummary } from './workoutLogging';
 import { notificationSetTarget } from './notificationSetLogging';
 
 function set(id: string, patch: Partial<LoggedSet> = {}): LoggedSet {
@@ -42,6 +42,15 @@ describe('notification set logging', () => {
     row.sets[0] = set('a1');
     expect(notificationSetTarget(workout([{ ...row, trackingMode: 'duration' }]), 0, 'kg', true)).toBeNull();
     expect(notificationSetTarget({ ...workout([row]), pausedAt: '2026-09-26T08:10:00Z' }, 0, 'kg', true)).toBeNull();
+  });
+});
+
+describe('set summaries', () => {
+  it('identifies timed added weight and per-side rest targets', () => {
+    const hold = { ...exercise('a', 'Weighted Hang', []), trackingMode: 'duration' as const, loadModel: 'full_bodyweight' as const };
+    expect(setSummary(hold, set('a1', { weightKg: 10, durationSeconds: 45, reps: null }), 'kg')).toBe('+10 kg · 0:45');
+    const press = { ...exercise('b', 'Press', [set('b1')]), weightBasis: 'per_side' as const };
+    expect(nextUpText(workout([press]), 0, 'kg')).toContain('60 kg/side × 8');
   });
 });
 

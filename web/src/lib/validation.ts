@@ -1,4 +1,4 @@
-import type { DraftWorkout, ImportDraft, LoggedSet, Session, SetPrescription, TemplateExercise } from '../types';
+import type { Exercise, DraftWorkout, ImportDraft, LoggedSet, Session, SetPrescription, TemplateExercise } from '../types';
 import { MAX_DAYS_PER_WEEK } from './programLimits';
 import { MAX_SET_SECONDS } from './setDuration';
 
@@ -59,18 +59,19 @@ function validateSubstitutions(substitutions: string[] | null | undefined): stri
 
 type ValidatablePrescription = Pick<SetPrescription, 'repMin' | 'repMax' | 'targetRpe' | 'restSeconds' | 'tempo' | 'loadText' | 'notes' | 'repsText' | 'restText' | 'rir' | 'warmup'>;
 
-export function validatePrescription(set: ValidatablePrescription, requireWorkingRpe = false): string | undefined {
+export function validatePrescription(set: ValidatablePrescription, requireWorkingRpe = false, timed = false, maxTarget = timed ? MAX_SET_SECONDS : 1000): string | undefined {
   // Both bounds empty is a set with no rep target; one empty bound is an unfinished range.
   if ((set.repMin === null) !== (set.repMax === null)) return 'Give both rep bounds or leave both empty.';
-  const reps = validateInteger(set.repMin, 1, 1000, 'Reps');
+  const targetLabel = timed ? 'Duration in seconds' : 'Reps';
+  const reps = validateInteger(set.repMin, 1, maxTarget, targetLabel);
   if (reps) return reps;
-  const maxReps = validateInteger(set.repMax, 1, 1000, 'Reps');
+  const maxReps = validateInteger(set.repMax, 1, maxTarget, targetLabel);
   if (maxReps) return maxReps;
   if (set.repMin !== null && set.repMax !== null && set.repMin > set.repMax) return 'The lowest rep target cannot exceed the highest.';
   const targetRpe = validateRpe(set.targetRpe, 'Target RPE');
   if (targetRpe) return targetRpe;
   // Reps in reserve states the same effort, so a set that gives it needs no RPE as well.
-  if (requireWorkingRpe && !set.rir?.trim()) {
+  if (!timed && requireWorkingRpe && !set.rir?.trim()) {
     const targetError = validateTargetRpe(set.targetRpe, set.warmup);
     if (targetError) return targetError;
   }
@@ -92,8 +93,8 @@ export function validateExerciseRestSeconds(value: number | null | undefined): s
 }
 
 function validateExercise(exercise: TemplateExercise | {
-  sourceName: string; notes: string | null; sequenceGroup: string; substitutions: string[]; sets: ValidatablePrescription[]; restSeconds?: number | null;
-}, requireWorkingRpe = false): string | undefined {
+  exerciseId: string | null; sourceName: string; notes: string | null; sequenceGroup: string; substitutions: string[]; sets: ValidatablePrescription[]; restSeconds?: number | null;
+}, requireWorkingRpe = false, catalog?: readonly Exercise[]): string | undefined {
   const name = validateName(exercise.sourceName, 'Exercise name', 160);
   if (name) return name;
   const notes = validateText('note' in exercise ? exercise.note : exercise.notes, 'Exercise notes', 1000);
@@ -106,20 +107,24 @@ function validateExercise(exercise: TemplateExercise | {
   if (restError) return restError;
   if (exercise.sets.length === 0) return 'Each exercise needs at least one set.';
   if (exercise.sets.length > 24) return 'An exercise can have at most 24 sets.';
-  return exercise.sets.map(set => validatePrescription(set, requireWorkingRpe)).find(Boolean);
+  const library = catalog?.find(item => item.id === exercise.exerciseId);
+  const timed = library?.trackingMode === 'duration';
+  // A freshly linked exercise can reach validation before the catalog refresh. The API checks its mode.
+  const maxTarget = timed || (catalog && exercise.exerciseId && !library) ? MAX_SET_SECONDS : 1000;
+  return exercise.sets.map(set => validatePrescription(set, requireWorkingRpe, timed, maxTarget)).find(Boolean);
 }
 
-export function validateTemplateDraft(name: string, focus: string, exercises: TemplateExercise[]): string | undefined {
+export function validateTemplateDraft(name: string, focus: string, exercises: TemplateExercise[], catalog?: readonly Exercise[]): string | undefined {
   const nameError = validateName(name, 'Workout name');
   if (nameError) return nameError;
   const focusError = validateText(focus, 'Focus', 120);
   if (focusError) return focusError;
   if (exercises.length === 0) return 'Add at least one exercise.';
   if (exercises.length > 40) return 'A workout can have at most 40 exercises.';
-  return exercises.map(exercise => validateExercise(exercise, true)).find(Boolean);
+  return exercises.map(exercise => validateExercise(exercise, true, catalog)).find(Boolean);
 }
 
-export function validateDraftWorkout(day: DraftWorkout): string | undefined {
+export function validateDraftWorkout(day: DraftWorkout, catalog?: readonly Exercise[]): string | undefined {
   const name = validateName(day.name, 'Workout name');
   if (name) return name;
   const block = validateText(day.block, 'Block', 80);
@@ -134,7 +139,7 @@ export function validateDraftWorkout(day: DraftWorkout): string | undefined {
   if (!day.isRestDay && day.exercises.length === 0) return 'Each workout needs at least one exercise.';
   if (day.exercises.length > 40) return 'A workout can have at most 40 exercises.';
   for (const exercise of day.exercises) {
-    const error = validateExercise(exercise);
+    const error = validateExercise(exercise, false, catalog);
     if (error) return error;
   }
   return undefined;
@@ -144,7 +149,8 @@ export function validateProgramEditorDocument(
   document: ImportDraft,
   requireCatalogExercises = false,
   /// An imported program may repeat a block name across separate blocks; only a new one is held to unique names.
-  requireUniqueBlockNames = true
+  requireUniqueBlockNames = true,
+  catalog?: readonly Exercise[]
 ): string | undefined {
   const name = validateName(document.programName, 'Program name');
   if (name) return name;
@@ -189,7 +195,7 @@ export function validateProgramEditorDocument(
   if (!days.some(day => !day.isRestDay)) return 'A program needs at least one training day.';
   const workoutIds = new Set<string>();
   for (const day of days) {
-    const invalid = validateDraftWorkout(day);
+    const invalid = validateDraftWorkout(day, catalog);
     if (invalid) return invalid;
     for (const exercise of day.exercises) {
       if (requireCatalogExercises && !exercise.exerciseId) return `Select a library exercise for ${exercise.sourceName}.`;

@@ -43,6 +43,7 @@ export function warmupOffer(draft: Session, exerciseIndex: number, catalog: Exer
   if (existing > 0 && !open.length) return null;
   const library = catalog.find(item => item.id === exercise.exerciseId);
   const workingKg = working[0].weightKg;
+  if (existing === 0 && workingKg === 0) return null;
   const context: WarmupContext | null = workingKg === null ? null : {
     workingKg, entry, unit,
     equipment: library?.equipment ?? '', muscle: library?.muscle ?? '',

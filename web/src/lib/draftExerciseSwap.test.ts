@@ -7,7 +7,7 @@ const library = [
   { id: 'reverse', name: 'Reverse Hyper', aliases: ['reverse hyperextension'] },
   { id: 'nordic', name: 'Nordic Ham Curl', aliases: [] }
 ] as Exercise[];
-const draft = { exerciseId: 'glute', sourceName: 'GLUTE HAM RAISE', substitutions: ['reverse hyper', 'reverse hyperextension', 'nordic ham curl'], demoLinks: [] } as unknown as DraftExercise;
+const draft = { exerciseId: 'glute', sourceName: 'GLUTE HAM RAISE', substitutions: ['reverse hyper', 'reverse hyperextension', 'nordic ham curl'], demoLinks: [], sets: [] } as unknown as DraftExercise;
 
 describe('draft exercise selection', () => {
   it('updates the name and exchanges deduplicated alternatives on a swap', () => {

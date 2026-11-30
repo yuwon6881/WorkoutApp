@@ -26,6 +26,7 @@ public sealed partial class ImportService
         ExternalImportPath.At("$.program.days", () => Validation.Require(source!.Days!.Count is > 0 and <= ExternalImportLimits.MaxDays, "A program needs between 1 and 400 days."));
         var library = await catalog.MatchIndexForActiveGym(ct);
         var remembered = await ImportNameChoices.Apply(db, ct);
+        var trackingModes = await catalog.TrackingModesFor(library.Values.Concat(remembered.Values).Select(id => (Guid?)id), ct);
         var days = new List<DraftWorkout>();
         var exerciseErrors = new List<ExternalImportPath.FieldError>();
         var dayKeys = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -50,7 +51,7 @@ public sealed partial class ImportService
             foreach (var (exercise, index) in day!.Exercises!.Select((item, position) => (item, position)))
             {
                 var exercisePath = $"{dayPath}.exercises[{index}]";
-                var failures = ExternalImportPath.Collect(exercisePath, () => exercises.Add(ConvertExternalExercise(exercise, library, remembered, exercisePath)));
+                var failures = ExternalImportPath.Collect(exercisePath, () => exercises.Add(ConvertExternalExercise(exercise, library, remembered, trackingModes, exercisePath)));
                 exerciseErrors.AddRange(failures.Take(ExternalImportLimits.MaxReportedErrors - exerciseErrors.Count));
             }
             // A failed exercise is missing from the list, so superset adjacency can only be judged for a clean day.
@@ -110,12 +111,14 @@ public sealed partial class ImportService
         return await Get(import.Id, ct);
     }
 
-    private static DraftExercise ConvertExternalExercise(ExternalExercise exercise, Dictionary<string, Guid> library, IReadOnlyDictionary<string, Guid> remembered, string path)
+    private static DraftExercise ConvertExternalExercise(ExternalExercise exercise, Dictionary<string, Guid> library, IReadOnlyDictionary<string, Guid> remembered,
+        IReadOnlyDictionary<Guid, string> trackingModes, string path)
     {
-        return ExternalImportPath.At(path, () => ConvertExternalExerciseAt(exercise, library, remembered, path));
+        return ExternalImportPath.At(path, () => ConvertExternalExerciseAt(exercise, library, remembered, trackingModes, path));
     }
 
-    private static DraftExercise ConvertExternalExerciseAt(ExternalExercise exercise, Dictionary<string, Guid> library, IReadOnlyDictionary<string, Guid> remembered, string path)
+    private static DraftExercise ConvertExternalExerciseAt(ExternalExercise exercise, Dictionary<string, Guid> library, IReadOnlyDictionary<string, Guid> remembered,
+        IReadOnlyDictionary<Guid, string> trackingModes, string path)
     {
         if (exercise is null) throw new DomainException("Add the missing exercise object.");
         ExternalImportPath.At(path + ".sourceName", () => Validation.Name(exercise.SourceName, "Exercise name", 160));
@@ -132,9 +135,13 @@ public sealed partial class ImportService
             var setPath = $"{path}.sets[{index}]";
             return ExternalImportPath.At(setPath, () => ConvertExternalSet(set, setPath, exercise.Notes));
         }).ToList();
+        var hasChoice = remembered.TryGetValue(CatalogService.Normalize(exercise.SourceName), out var choice);
+        var link = hasChoice ? new CatalogMatching.Link(choice, null) : CatalogMatching.FindWithDropped(library, exercise.SourceName);
+        var (matched, paused) = ImportPause.ForFile(library, exercise.SourceName, exercise.Notes, link?.Id, sets, preserveChoice: hasChoice);
+        var timed = matched is { } id && trackingModes.ContainsKey(id);
         foreach (var (set, index) in sets.Select((item, index) => (item, index)))
-            ExternalImportPath.At($"{path}.sets[{index}]", () => Validation.Prescriptions([ImportValidation.ToPrescription(set)]));
-        ExternalImportPath.At(path + ".sets", () => Validation.Prescriptions(sets.Select(ImportValidation.ToPrescription).ToList()));
+            ExternalImportPath.At($"{path}.sets[{index}]", () => Validation.Prescriptions([ImportValidation.ToPrescription(set)], timed: timed));
+        ExternalImportPath.At(path + ".sets", () => Validation.Prescriptions(sets.Select(ImportValidation.ToPrescription).ToList(), timed: timed));
         var demo = ExternalImportPath.At(path + ".demoUrl", () => CheckedDemo(exercise.DemoUrl));
         Dictionary<string, string>? links = null;
         if (exercise.DemoLinks is not null)
@@ -149,9 +156,6 @@ public sealed partial class ImportService
                 }
             });
         }
-        var hasChoice = remembered.TryGetValue(CatalogService.Normalize(exercise.SourceName), out var choice);
-        var link = hasChoice ? new CatalogMatching.Link(choice, null) : CatalogMatching.FindWithDropped(library, exercise.SourceName);
-        var (matched, paused) = ImportPause.ForFile(library, exercise.SourceName, exercise.Notes, link?.Id, sets, preserveChoice: hasChoice);
         var uncertainty = ExternalImportOptions.FlagDroppedWords(
             ExternalImportOptions.ForExercise(exercise.Uncertainty, library, matched), link?.Dropped, matched);
         return new DraftExercise(Guid.NewGuid(), exercise.SourceName, matched,

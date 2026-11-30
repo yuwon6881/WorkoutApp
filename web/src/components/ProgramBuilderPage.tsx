@@ -24,7 +24,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
   const [creating, setCreating] = useState(false);
   const outlineRef = useRef<DraftOutlineHandle>(null);
   const requestId = useRef(crypto.randomUUID());
-  const issue = validateProgramEditorDocument(draft, true);
+  const issue = validateProgramEditorDocument(draft, true, true, exercises);
 
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => {
@@ -45,7 +45,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
   }, [draft, update]);
 
   const create = useCallback(async () => {
-    const invalid = validateProgramEditorDocument(draft, true);
+    const invalid = validateProgramEditorDocument(draft, true, true, exercises);
     if (invalid) {
       setValidationError(invalid);
       const unmappedDay = draft.workouts.find(day => !day.isRestDay && day.exercises.some(exercise => !exercise.exerciseId));
@@ -75,7 +75,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
     } finally {
       setCreating(false);
     }
-  }, [draft, onBack, onCreated]);
+  }, [draft, exercises, onBack, onCreated]);
 
   const setProgramName = useCallback((programName: string) => update({ ...draft, programName }), [draft, update]);
 

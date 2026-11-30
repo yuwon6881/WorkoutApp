@@ -42,7 +42,8 @@ class WorkoutFormatTest {
     fun loadFormattingDropsTrailingZeroOnly() {
         assertEquals("80", formatLoad(80.0))
         assertEquals("82.5", formatLoad(82.5))
-        assertEquals("181.9", formatLoad(181.88))
+        assertEquals("181.88", formatLoad(181.88))
+        assertEquals("1.25", formatLoad(1.25))
     }
 
     @Test
@@ -52,7 +53,10 @@ class WorkoutFormatTest {
         assertEquals(2.5, stepLoad(0.0, 2.5, increase = true)!!, 0.0)
         assertEquals(0.0, stepLoad(1.0, 2.5, increase = false)!!, 0.0)
         assertNull(stepLoad(0.0, 2.5, increase = false))
-        assertEquals(66.1, stepLoad(60.6, 5.51, increase = true)!!, 0.0)
+        assertEquals(66.11, stepLoad(60.6, 5.51, increase = true)!!, 1e-9)
+        val rack = listOf(2.5, 6.0, 12.5)
+        assertEquals(6.0, stepLoad(2.5, 0.0, increase = true, available = rack)!!, 0.0)
+        assertEquals(6.0, stepLoad(12.5, 0.0, increase = false, available = rack)!!, 0.0)
     }
 
     @Test

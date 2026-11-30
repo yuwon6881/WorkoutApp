@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SetPrescription, SetProgressionSuggestion } from '../types';
+import { reaimLoadBand, withLoadBandTargets } from './loadBand';
 import { targetReserve, withLiveAdjustment, withLoggedSetEdit, type FilledInputsLog, type LoadGrid } from './liveAdjustment';
 
 const grid: LoadGrid = { stepKg: 2.5, availableLoadsKg: null };
@@ -44,6 +45,21 @@ describe('withLiveAdjustment', () => {
     const updated = withLiveAdjustment(draft, 0, null, { stepKg: 0, availableLoadsKg: [40, 55] }, true, new Map());
     expect(updated.exercises[0].sets.map(item => item.weightKg)).toEqual([60, 55, 55, 62.5]);
     expect(updated.exercises[0].sets[1].suggestion?.suggestedLoadKg).toBe(60);
+  });
+
+  it('re-aims untouched percentage sets at the selected band end without slot history', () => {
+    const start = suggestion(60, 10);
+    const band = { ...start, sourceSessionId: null, sourceDate: null,
+      percentBand: { lowerKg: 55, middleKg: 60, upperKg: 65 } };
+    const draft = draftWith([
+      set('a', 0, 60, 10, { suggestion: band }),
+      set('b', 1, 60, 10, { suggestion: band }),
+      set('manual', 2, 62.5, 10, { suggestion: band })
+    ], plan({ loadText: '75-85%' }));
+    const upper = withLoadBandTargets(reaimLoadBand(draft, 'upper'), 'upper');
+    const adjusted = adjust(logged(upper, 0, { reps: 9 }));
+    expect(adjusted[1]).toMatchObject({ weightKg: 65, reps: 9 });
+    expect(adjusted[2]).toMatchObject({ weightKg: 62.5, reps: 10 });
   });
 
   it('updates a prefilled weight even before the first set is logged', () => {

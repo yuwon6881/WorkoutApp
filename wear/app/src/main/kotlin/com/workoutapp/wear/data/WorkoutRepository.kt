@@ -161,7 +161,7 @@ class WorkoutRepository private constructor(context: Context) {
         retryOnRace { logSetOnce(exerciseId, setId, reps, displayWeight, rir, durationSeconds) }
 
     private fun logSetOnce(exerciseId: String, setId: String, reps: Int?, displayWeight: Double?, rir: String?, durationSeconds: Int?) {
-        if (durationSeconds == null) require(reps != null && reps > 0) { "Enter the reps you completed." }
+        if (durationSeconds == null) require(reps != null && reps in 1..1000) { "Enter between 1 and 1000 reps." }
         else require(durationSeconds in 1..MAX_SET_SECONDS) { "Enter a time between 1 second and 2 hours." }
         require(displayWeight == null || displayWeight >= 0) { "Load cannot be negative." }
         val snapshot = requireSnapshot()
@@ -171,8 +171,11 @@ class WorkoutRepository private constructor(context: Context) {
         // Preserve canonical values when the UI submits an untouched load in display units.
         val baselineKg = set.weightKg ?: set.suggestion?.suggestedLoadKg
         val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * LB_PER_KG else it }
+        val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->
+            kotlin.math.abs((if (snapshot.unit == "lb") load * LB_PER_KG else load) - entered) < 1e-9
+        } }
         val weightKg = if (displayWeight != null && baselineDisplay != null && kotlin.math.abs(displayWeight - baselineDisplay) < 1e-9)
-            baselineKg else displayWeight?.let { if (snapshot.unit == "lb") it / LB_PER_KG else it }
+            baselineKg else listedKg ?: displayWeight?.let { if (snapshot.unit == "lb") it / LB_PER_KG else it }
         val actualRir = RirPolicy.normalize(rir, set.warmup)
         val timed = durationSeconds != null
         val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true, set.warmup, set.resistanceMode)

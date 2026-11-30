@@ -100,6 +100,8 @@ public sealed partial class WorkoutService
         // Every edit finds its rows before any is rewritten, as the preview counted them: a library
         // edit renames the rows it reaches, which would otherwise change what a later edit matches.
         var reached = plan.Edits.Select(edit => (edit, rows: Targets(edit, plan.Rows, plan.Days, input.Scope, plan.Locks).ToList())).ToList();
+        var trackingModes = await CatalogService.TrackingModesFor(db,
+            reached.SelectMany(item => item.rows.Select(row => item.edit.Library ? item.edit.Exercise.ExerciseId : row.ExerciseId)), ct);
         var updates = new List<FinishPlanEditView>();
         foreach (var (edit, rows) in reached)
         {
@@ -107,7 +109,8 @@ public sealed partial class WorkoutService
             var occurrences = 0;
             foreach (var row in rows)
             {
-                var applied = ApplyPlanEdit(edit, row);
+                var exerciseId = edit.Library ? edit.Exercise.ExerciseId : row.ExerciseId;
+                var applied = ApplyPlanEdit(edit, row, exerciseId is { } id && trackingModes.ContainsKey(id));
                 if (applied.Changes.Count == 0) continue;
                 details.UnionWith(applied.Changes);
                 occurrences++;
@@ -119,7 +122,7 @@ public sealed partial class WorkoutService
         return updates;
     }
 
-    private static FinishPlanEditView ApplyPlanEdit(PlanEdit edit, TemplateExercise row)
+    private static FinishPlanEditView ApplyPlanEdit(PlanEdit edit, TemplateExercise row, bool timed)
     {
         var library = edit.Library && (row.ExerciseId != edit.Exercise.ExerciseId || row.SourceName != edit.Exercise.NameSnapshot
             || row.SubstitutionsJson != edit.Exercise.SubstitutionsJson);
@@ -141,7 +144,7 @@ public sealed partial class WorkoutService
         if (edit.Sets.Changed)
         {
             var before = Json.Read<List<SetPrescription>>(row.SetsJson);
-            var after = edit.Sets.Apply(before);
+            var after = edit.Sets.Apply(before, timed);
             var applied = PrescriptionDelta.Between(before, after);
             removed = applied.Removed.Count;
             added = applied.Appended.Count;

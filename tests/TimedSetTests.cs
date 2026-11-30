@@ -86,6 +86,52 @@ public sealed class TimedSetTests
         Assert.All(exercise.Sets, set => Assert.Equal(60, set.DurationSeconds));
     }
 
+    [Fact]
+    public async Task Swapping_to_a_timed_exercise_clears_effort_so_the_hold_can_be_logged()
+    {
+        await using var h = await Ready();
+        await h.Seed(new SeedExercise("row", "Row", "Back", "Machine", null));
+        var row = await h.ExerciseId("row");
+        var plank = await h.ExerciseId("plank");
+        var template = await h.Templates.Create(Harness.Template("Strength", Harness.Exercise(row, "Row", Harness.Set(8, 10))), null, 1, 0, default);
+        var session = await h.Workouts.Start(template.Id, null, default);
+        var exercise = Assert.Single(session.Exercises);
+        var set = Assert.Single(exercise.Sets);
+        using var effort = JsonDocument.Parse($$"""
+            {"revision":{{session.Revision}},"rpe":8,"rir":"2"}
+            """);
+        session = await h.Workouts.PatchSet(session.Id, set.Id, effort.RootElement, default);
+        session = await h.Workouts.Swap(session.Id, new SessionSubstitutionInput(exercise.Id, plank, "Plank", session.Revision, null), default);
+
+        var swapped = Assert.Single(Assert.Single(session.Exercises).Sets);
+        Assert.Null(swapped.Reps);
+        Assert.Null(swapped.Rpe);
+        Assert.Null(swapped.Rir);
+        using var log = JsonDocument.Parse($$"""
+            {"revision":{{session.Revision}},"durationSeconds":7200,"done":true}
+            """);
+        var logged = await h.Workouts.PatchSet(session.Id, swapped.Id, log.RootElement, default);
+        Assert.True(Assert.Single(Assert.Single(logged.Exercises).Sets).Done);
+    }
+
+    [Fact]
+    public async Task Timed_prescriptions_allow_two_hours_through_template_and_active_save()
+    {
+        await using var h = await Ready();
+        var plank = await h.ExerciseId("plank");
+        var template = await h.Templates.Create(Harness.Template("Core", Harness.Exercise(plank, "Plank", Harness.Set(7200, 7200, null))),
+            null, 1, 0, default);
+        var session = await h.Workouts.Start(template.Id, null, default);
+        var exercise = Assert.Single(session.Exercises);
+        var set = Assert.Single(exercise.Sets);
+        var saved = await h.Workouts.Save(session.Id, new SessionInput(null,
+            [new SessionExerciseInput(plank, "Plank", null, exercise.Prescription, [new SetInput(null, null, null, false, Id: set.Id)],
+                Id: exercise.Id)], session.Revision, null), default);
+        Assert.Equal(7200, Assert.Single(Assert.Single(saved.Exercises).Prescription).RepMin);
+        Assert.Throws<DomainException>(() => Validation.Prescriptions([Harness.Set(7201, 7201, null)], timed: true));
+        Assert.Throws<DomainException>(() => Validation.Prescriptions([Harness.Set(1001, 1001)]));
+    }
+
     private static async Task<Harness> Ready()
     {
         var harness = await Harness.Create();

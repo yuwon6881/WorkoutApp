@@ -343,6 +343,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
         Validation.Require(input.Exercises.Count <= 40, "A workout can have at most 40 exercises.");
         var suppliedSlots = input.Exercises.Where(exercise => exercise.SlotKey is not null).Select(exercise => exercise.SlotKey!.Value).ToList();
         Validation.Require(suppliedSlots.Count == suppliedSlots.Distinct().Count(), "A workout cannot reuse an exercise slot key.");
+        var trackingModes = await CatalogService.TrackingModesFor(db, input.Exercises.Select(exercise => exercise.ExerciseId), ct);
         foreach (var exercise in input.Exercises)
         {
             Validation.Name(exercise.SourceName, "Exercise name", 160);
@@ -351,7 +352,8 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             Validation.Text(exercise.SequenceGroup, 8, "Sequence group");
             Validation.Substitutions(exercise.Substitutions);
             Validation.ExerciseRestSeconds(exercise.RestSeconds);
-            Validation.Prescriptions(exercise.Sets, requireWorkingRpe);
+            Validation.Prescriptions(exercise.Sets, requireWorkingRpe,
+                timed: exercise.ExerciseId is { } id && trackingModes.ContainsKey(id));
         }
         await catalog.RequireAllActive(input.Exercises.Select(exercise => exercise.ExerciseId), ct);
     }

@@ -48,7 +48,7 @@ class ActiveWorkoutModelTest {
     @Test
     fun poundsAreADisplayConversionOfCanonicalKilograms() {
         val model = activeSetModel(snapshot(unit = "lb"))
-        assertEquals(181.9, model.startingLoad!!, 0.0)
+        assertEquals(82.5 * WorkoutRepository.LB_PER_KG, model.startingLoad!!, 1e-9)
         // A server-resolved rule is authoritative, even when it is not the pound default.
         assertEquals(2.5 * WorkoutRepository.LB_PER_KG, model.loadStep, 0.0001)
     }

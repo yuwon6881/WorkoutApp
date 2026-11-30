@@ -28,7 +28,7 @@ fun timedTargetText(prescription: SetPrescription?): String? =
 // Mirrors the web's DURATION_TEXT: the printed shapes the import keeps as a duration, plus a bare
 // number or range, which on a timed exercise means seconds. A bare "m" is metres, never minutes.
 private val DURATION_TEXT = Regex(
-    "^(?:[~≈]\\s*)?(?:(\\d{1,2})?:(\\d{2})|(\\d+(?:\\.\\d+)?)(?:\\s*(?:[-–]|to)\\s*(\\d+(?:\\.\\d+)?))?\\s*[- ]?\\s*" +
+    "^(?:[~≈]\\s*)?(?:(\\d{1,3})?:(\\d{2})|(\\d+(?:\\.\\d+)?)(?:\\s*(?:[-–]|to)\\s*(\\d+(?:\\.\\d+)?))?\\s*[- ]?\\s*" +
         "(s|secs?|seconds?|mins?|minutes?)?)(?:\\s+(?:hold|each(?:\\s+side)?|per\\s+(?:leg|side)))?$",
     RegexOption.IGNORE_CASE
 )

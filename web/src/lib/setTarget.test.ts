@@ -61,6 +61,11 @@ describe('setTarget', () => {
     expect(setTarget(set({ suggestion: null, warmup: true }), { ...unknownReps, warmup: true }, barbell, 'kg', true).reps).toBe('—');
   });
 
+  it('shows a calculated percentage load even without matching slot history', () => {
+    const first = suggestion({ sourceSessionId: null, sourceDate: null, suggestedLoadKg: 75, suggestedReps: 8 });
+    expect(setTarget(set({ suggestion: first }), plan({ loadText: '75%' }), barbell, 'kg', true).load).toBe('75 kg');
+  });
+
   it('shows the plan target for a first session, with the reason it gives', () => {
     const first = suggestion({ sourceSessionId: null, sourceDate: null, suggestedLoadKg: null, reason: 'First time through.' });
     expect(setTarget(set({ suggestion: first }), plan(), barbell, 'kg', true))

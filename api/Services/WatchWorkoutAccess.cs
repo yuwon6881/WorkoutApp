@@ -20,6 +20,17 @@ public static class WatchWorkoutAccess
         return active!;
     }
 
+    public static async Task<SessionView> WithLoadRules(SessionView session, ProgressionService progression, CancellationToken ct)
+    {
+        var rules = await progression.LoadInfo(session.Exercises.Select(exercise => exercise.ExerciseId), ct);
+        return session with
+        {
+            Exercises = session.Exercises.Select(exercise => exercise.ExerciseId is { } id && rules.TryGetValue(id, out var rule)
+                ? exercise with { LoadStepKg = rule.StepKg, AvailableLoadsKg = rule.AvailableLoadsKg }
+                : exercise).ToList()
+        };
+    }
+
     /// Drops set-shape fields (warm-up flag, resistance mode) so a watch cannot restructure the
     /// session. Earlier watch builds echoed those fields unchanged, so dropping them is lossless.
     public static JsonElement SetPatch(JsonElement payload)

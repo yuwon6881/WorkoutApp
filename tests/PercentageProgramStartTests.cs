@@ -165,8 +165,10 @@ public sealed class PercentageProgramStartTests
         await h.Workouts.Finish(session.Id, null, default);
     }
 
-    [Fact]
-    public async Task A_heavier_percentage_is_not_capped_at_the_lighter_set_before_it()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Drop set")]
+    public async Task A_heavier_percentage_is_not_capped_at_the_lighter_set_before_it(string? technique)
     {
         var h = await Harness.Create();
         await using var _ = h;
@@ -175,7 +177,7 @@ public sealed class PercentageProgramStartTests
         var id = await h.ExerciseId("bench");
         var template = await h.Templates.Create(Harness.Template("Push", Harness.Exercise(id, "Bench",
             Harness.Set(3, 3, 8.5) with { LoadText = "80%" },
-            Harness.Set(3, 3, 8.5) with { LoadText = "85%" },
+            Harness.Set(3, 3, 8.5) with { LoadText = "85%", Notes = technique },
             Harness.Set(3, 3, 8.5) with { LoadText = "70%" })), null, 1, 0, default);
         await Log(h, template.Id, id, "Bench", 90, 1);
 

@@ -102,6 +102,7 @@ public sealed partial class WorkoutService
                 }
                 else if (session.RestStatus == WorkoutRestStatus.Running && session.RestDeadlineUtc is { } deadline)
                 {
+                    if (deadline <= at) session.RestDurationMs = 0;
                     session.RestDeadlineUtc = (deadline > at ? deadline : at).AddMilliseconds(extension);
                 }
                 else return false;

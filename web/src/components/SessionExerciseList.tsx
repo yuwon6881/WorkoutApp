@@ -1,17 +1,11 @@
 import { useId } from 'react';
 import { Clock3, Trophy } from 'lucide-react';
-import type { LoggedSet, SessionExercise, Unit } from '../types';
+import type { SessionExercise, Unit } from '../types';
 import { formatExercisePrBadge, formatSetPrTag } from '../lib/livePr';
-import { showTimedSet } from '../lib/setDuration';
-import { showActualRir, toDisplay } from '../lib/training';
+import { setSummary } from '../lib/workoutLogging';
+import { showActualRir } from '../lib/training';
 import { useTrackRir } from '../lib/trackRir';
-import { weightUnit } from '../lib/weightBasis';
 import './SessionExerciseList.css';
-
-function setResult(set: LoggedSet, unit: Unit, exercise: SessionExercise): string {
-  if (set.durationSeconds != null) return showTimedSet(set, unit).replace(unit, weightUnit(unit, exercise));
-  return set.weightKg === null ? `${set.reps} reps` : `${toDisplay(set.weightKg, unit)} ${weightUnit(unit, exercise)} × ${set.reps}`;
-}
 
 function SessionExerciseCard({ exercise, order, unit, trackRir, onOpen }: {
   exercise: SessionExercise;
@@ -49,7 +43,7 @@ function SessionExerciseCard({ exercise, order, unit, trackRir, onOpen }: {
             <span className="session-set-label">{set.warmup ? `Warm-up ${number}` : `Set ${number}`}</span>
             <span className="session-set-target">
               {isTimed && <Clock3 size={13} aria-hidden="true" className="session-set-timer-icon" />}
-              <strong>{setResult(set, unit, exercise)}</strong>
+              <strong>{setSummary(exercise, set, unit)}</strong>
               {set.isPr && <span className="pill pill-accent pr-set-tag" title={set.prKind === 'e1rm' ? 'Estimated 1-rep max personal record' : undefined}>
                 <Trophy size={10} aria-hidden="true" />
                 <span className="pr-set-tag-text">{formatSetPrTag(set)}</span>

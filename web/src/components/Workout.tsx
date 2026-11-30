@@ -200,7 +200,7 @@ export function Workout({
     expectedDraft?: Session
   ): Promise<boolean> {
     const exercise = draft.exercises[ei];
-    const next = withLoggedSetEdit(draft, ei, si, patch, exercises, preferences.unit, trackRir, written.current.filled,
+    const next = withLoggedSetEdit(loadBand.shown, ei, si, patch, exercises, preferences.unit, trackRir, written.current.filled,
       written.current.copied, savedLoadGrids.current.get(`${preferences.unit}:${exercise.exerciseId}`));
     if (!next) return false;
     return change(next, { setId: exercise.sets[si].id, patch }, restMutation, restState, expectedDraft);
@@ -212,8 +212,8 @@ export function Workout({
     savedLoadGrids.current.set(`${preferences.unit}:${exerciseId}`, grid);
     const next = draft.exercises.reduce((current, exercise, index) => exercise.exerciseId === exerciseId
       ? withLiveAdjustment(current, index, null, grid, trackRir, written.current.filled, written.current.copied)
-      : current, draft);
-    if (next !== draft) await change(next);
+      : current, loadBand.shown);
+    if (next !== loadBand.shown) await change(next);
     await onCatalogChanged?.();
   }
 
@@ -437,7 +437,7 @@ export function Workout({
         onAddExercise={() => online && !finishIntentAt ? (setPicker(true), loadCatalog()) : setError('Connect before adding an exercise.')}
         onChange={change} onEditSet={editSet} onToggleSet={toggle} onSelectExercise={selectExercise} onMoveExercise={moveExercise}
         onSwap={swapExercise} onRestore={restoreExercise} onRemoveExercise={removeExercise} onWeightSettingsSaved={applyWeightSettings} onCatalogNeeded={onCatalogNeeded}
-        onOpenExercise={onOpenExercise} restMode={restMode.mode} />
+        onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 
       <WorkoutFooter error={error} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
         canFinish={canFinish} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} onRestMutate={handleRestMutate} />

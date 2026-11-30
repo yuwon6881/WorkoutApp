@@ -20,7 +20,7 @@ export function setEstimate(exercise: SessionExercise, set: LoggedSet): number |
   if (!isStrengthSet(exercise, set)) return null;
   const load = exercise.loadModel === 'full_bodyweight' ? set.systemLoadKg ?? null
     : exercise.loadModel === 'bodyweight_context_only' || exercise.loadModel === 'reps_only' ? null : set.weightKg;
-  return calculateEstimated1Rm(load, set.reps, set.rpe);
+  return calculateEstimated1Rm(load, set.reps, set.rpe, set.rir);
 }
 
 export function getLoadKey(exercise: SessionExercise, set: LoggedSet): {

@@ -13,8 +13,8 @@ public sealed record WorkoutSessionPrSummary(int Count, List<WorkoutPrMark> Exer
 
 public static class WorkoutPrReadService
 {
-    // Rebuild summaries made before records were attributed to their individual exercise blocks.
-    private const int Version = 5;
+    // Rebuild strength records with the logged reserve included in the estimate.
+    private const int Version = 6;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
 

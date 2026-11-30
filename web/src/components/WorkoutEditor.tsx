@@ -18,7 +18,7 @@ export function WorkoutEditor({
   draft, unit, exercises, activeIndex, finishIntentAt, recoveryConflict, online,
   picker, onPicker, onAddExercise, onChange, onEditSet, onToggleSet, onSelectExercise, onMoveExercise,
   onSwap, onRestore, onRemoveExercise, onWeightSettingsSaved,
-  onCatalogNeeded, onOpenExercise, restMode = 'balanced'
+  onCatalogNeeded, onOpenExercise, restMode = 'balanced', defaultRestSeconds = 90
 }: {
   draft: Session; unit: Unit; exercises: Exercise[]; activeIndex: number; online: boolean;
   finishIntentAt: string | null; recoveryConflict: boolean;
@@ -32,6 +32,7 @@ export function WorkoutEditor({
   onCatalogNeeded?: () => Promise<void>;
   onOpenExercise?: (exerciseId: string) => void;
   restMode?: RestMode;
+  defaultRestSeconds?: number;
 }) {
   // The exercise page is animated, and dialogs opened from inside it must not live in it.
   const [modalHost, setModalHost] = useState<HTMLDivElement | null>(null);
@@ -55,7 +56,7 @@ export function WorkoutEditor({
           <WorkoutActiveExercise key={currentExercise.id} exercise={currentExercise} index={currentIndex}
             unit={unit} draft={draft} exercises={exercises} change={onChange} editSet={onEditSet} toggle={onToggleSet}
             onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onWeightSettingsSaved={onWeightSettingsSaved} onCatalogNeeded={onCatalogNeeded}
-            onOpenExercise={onOpenExercise} restMode={restMode} />
+            onOpenExercise={onOpenExercise} restMode={restMode} defaultRestSeconds={defaultRestSeconds} />
         </div>
       ) : (
         <div className="empty-message"><Dumbbell size={30} /><h3>No exercises in this workout</h3>

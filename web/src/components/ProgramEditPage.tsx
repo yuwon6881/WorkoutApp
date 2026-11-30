@@ -93,8 +93,8 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
 
   const issue = useMemo(() => {
     if (!original || !draft) return undefined;
-    return validateProgramEditorDocument(draft, false, false) ?? unmappedExerciseIn(original, draft) ?? undefined;
-  }, [draft, original]);
+    return validateProgramEditorDocument(draft, false, false, exercises) ?? unmappedExerciseIn(original, draft) ?? undefined;
+  }, [draft, original, exercises]);
 
   const save = useCallback(async () => {
     if (!program || !original || !draft || !locks) return;

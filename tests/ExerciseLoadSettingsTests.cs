@@ -92,6 +92,27 @@ public sealed class ExerciseLoadSettingsTests
         Assert.Equal(step * 3, new LoadOptions(0, AvailableLoadsKg: [step, step * 2, step * 3]).Next(rounded), 6);
     }
 
+    [Fact]
+    public async Task Typed_microloads_are_preserved_by_save_and_set_patch_with_a_fixed_step()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("pull", "Weighted Pull-up", "Back", "Bodyweight", null, 2.5, LoadModels.FullBodyweight));
+        var id = await h.ExerciseId("pull");
+        var template = await h.Templates.Create(Harness.Template("Pull", Harness.Exercise(id, "Weighted Pull-up", Harness.Set(8, 10))),
+            null, 1, 0, default);
+        var session = await h.Workouts.Start(template.Id, null, default);
+        var exercise = Assert.Single(session.Exercises);
+        var set = Assert.Single(exercise.Sets);
+        var saved = await h.Workouts.Save(session.Id, new SessionInput(null,
+            [new SessionExerciseInput(id, exercise.Name, null, exercise.Prescription,
+                [new SetInput(1.25, 8, null, false, Id: set.Id)], Id: exercise.Id)], session.Revision, null), default);
+        Assert.Equal(1.25, Assert.Single(Assert.Single(saved.Exercises).Sets).WeightKg);
+        using var patch = System.Text.Json.JsonDocument.Parse($$"""{"revision":{{saved.Revision}},"weightKg":1}""");
+        var patched = await h.Workouts.PatchSet(session.Id, set.Id, patch.RootElement, default);
+        Assert.Equal(1, Assert.Single(Assert.Single(patched.Exercises).Sets).WeightKg);
+    }
+
     [Theory]
     [InlineData("Weighted Pull-up", ResistanceModes.Added, 93)]
     [InlineData("Assisted Pull-up", ResistanceModes.Assistance, 67)]

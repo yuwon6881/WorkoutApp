@@ -67,7 +67,7 @@ export function WorkoutActiveExercise({
   onWeightSettingsSaved,
   onCatalogNeeded,
   onOpenExercise,
-  restMode = 'balanced'
+  restMode = 'balanced', defaultRestSeconds = 90
 }: {
   exercise: SessionExercise;
   index: number;
@@ -85,6 +85,7 @@ export function WorkoutActiveExercise({
   /// Opens the library details (progress chart, records, history) over the workout.
   onOpenExercise?: (exerciseId: string) => void;
   restMode?: RestMode;
+  defaultRestSeconds?: number;
 }) {
   const trackRir = useTrackRir();
   const [swapOpen, setSwapOpen] = useState(false);
@@ -441,8 +442,8 @@ export function WorkoutActiveExercise({
               Rest duration
               <Select
                 ariaLabel="Rest duration"
-                value={exerciseRestSeconds(exercise, 90, restMode)}
-                options={restOptions(exerciseRestSeconds(exercise, 90, restMode))}
+                value={exerciseRestSeconds(exercise, defaultRestSeconds, restMode)}
+                options={restOptions(exerciseRestSeconds(exercise, defaultRestSeconds, restMode))}
                 onChange={val => {
                   const sec = Number(val);
                   change({

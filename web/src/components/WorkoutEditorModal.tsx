@@ -3,6 +3,7 @@ import { Dumbbell, Plus, RotateCcw } from 'lucide-react';
 import type { Exercise, SetPrescription, TemplateExercise } from '../types';
 import { ApiError, api } from '../lib/api';
 import { getPlannedMuscleCredits } from '../lib/programMuscles';
+import { withExerciseResistance } from '../lib/draftExerciseSwap';
 import { validateName, validateTemplateDraft } from '../lib/validation';
 import { pairExercises, unlinkExercise } from '../lib/supersets';
 import { Button } from './ui/Button';
@@ -189,7 +190,7 @@ export function WorkoutEditorModal({
       nameInput.current?.focus();
       return;
     }
-    const validationError = validateTemplateDraft(draft.name, draft.focus, draft.exercises);
+    const validationError = validateTemplateDraft(draft.name, draft.focus, draft.exercises, exercises);
     if (validationError) {
       setError(validationError);
       return;
@@ -399,7 +400,8 @@ export function WorkoutEditorModal({
                           exerciseId: chosen.id,
                           name: chosen.name,
                           sourceName: chosen.name,
-                          loadModel: chosen.loadModel
+                          loadModel: chosen.loadModel,
+                          sets: withExerciseResistance(item.sets, chosen)
                         }
                       : item
                   )

@@ -48,6 +48,19 @@ describe('warmupSteps', () => {
     expect(steps.map(step => step.weightKg)).toEqual([20, 22.5]);
   });
 
+  it('uses the empty bar as the origin of fixed increments', () => {
+    const kg = 0.45359237;
+    const steps = warmupSteps(context({ unit: 'lb', workingKg: 170 * kg,
+      grid: { stepKg: 10 * kg, availableLoadsKg: null } }), 1);
+    expect(steps[0].weightKg / kg).toBeCloseTo(95, 3);
+  });
+
+  it('never opens with a bar absent from the available weights', () => {
+    const steps = warmupSteps(context({ workingKg: 80,
+      grid: { stepKg: 0, availableLoadsKg: [40, 60, 80] } }), 3);
+    expect(steps.map(step => step.weightKg)).toEqual([40, 60]);
+  });
+
   it('uses the listed weights of a machine or dumbbell rack', () => {
     const steps = warmupSteps(context({ equipment: 'Dumbbell', perSide: true, workingKg: 30,
       grid: { stepKg: 2, availableLoadsKg: [10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30] } }), 2);
@@ -56,6 +69,7 @@ describe('warmupSteps', () => {
 
   it('starts a weighted bodyweight movement from bodyweight alone', () => {
     const steps = warmupSteps(context({ entry: 'added', equipment: 'Bodyweight', workingKg: 20 }), 2);
-    expect(steps).toEqual([{ weightKg: 0, reps: 8 }, { weightKg: 15, reps: 4 }]);
+    expect(steps).toEqual([{ weightKg: 0, reps: 8 }]);
+    expect(recommendedWarmupCount(context({ entry: 'added', workingKg: 20 }))).toBe(2);
   });
 });

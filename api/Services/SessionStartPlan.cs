@@ -36,7 +36,7 @@ internal static class SessionStartPlan
             {
                 UserId = session.UserId, SessionExerciseId = row.Id, Position = set.Position,
                 WorkingSetOrdinal = set.WorkingSetOrdinal, Warmup = set.Warmup, WeightKg = set.WeightKg,
-                Reps = set.Reps, Rpe = set.Rpe, SuggestionJson = set.SuggestionJson,
+                Reps = set.Reps, Rpe = set.Rpe, Rir = set.Rir, SuggestionJson = set.SuggestionJson,
                 ResistanceMode = set.ResistanceMode, SystemLoadKg = set.SystemLoadKg
             });
         return row;

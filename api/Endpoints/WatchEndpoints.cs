@@ -38,7 +38,7 @@ public static class WatchEndpoints
             return Results.NoContent();
         });
 
-        app.MapGet("/api/watch/active", async (AppDb db, WorkoutService workouts, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/watch/active", async (AppDb db, WorkoutService workouts, ProgressionService progression, HttpContext http, CancellationToken ct) =>
         {
             var user = await db.Users.AsNoTracking().SingleAsync(item => item.Id == db.CurrentUser, ct);
             var tag = await WatchActiveTag.Compute(db, user, ct);
@@ -48,19 +48,21 @@ public static class WatchEndpoints
                 return Results.StatusCode(StatusCodes.Status304NotModified);
             }
             http.Response.Headers.ETag = tag;
-            return Results.Ok(new { unit = user.Unit, restSeconds = user.RestSeconds, trackRir = user.TrackRir, session = await workouts.Active(ct) });
+            var active = await workouts.Active(ct);
+            var session = active is null ? null : await WatchWorkoutAccess.WithLoadRules(active, progression, ct);
+            return Results.Ok(new { unit = user.Unit, restSeconds = user.RestSeconds, trackRir = user.TrackRir, session });
         });
-        app.MapGet("/api/watch/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct)
-            => Results.Ok(await WatchWorkoutAccess.ActiveSession(workouts, id, ct)));
+        app.MapGet("/api/watch/workouts/{id:guid}", async (Guid id, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
+            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await WatchWorkoutAccess.ActiveSession(workouts, id, ct), progression, ct)));
         app.MapPatch("/api/watch/workouts/{id:guid}/sets/{setId:guid}", async (Guid id, Guid setId, JsonElement payload,
-            WorkoutService workouts, CancellationToken ct)
-            => Results.Ok(await workouts.PatchSet(id, setId, WatchWorkoutAccess.SetPatch(payload), ct)));
-        app.MapPost("/api/watch/workouts/{id:guid}/pause", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, CancellationToken ct)
-            => Results.Ok(await workouts.Pause(id, input, ct)));
-        app.MapPost("/api/watch/workouts/{id:guid}/resume", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, CancellationToken ct)
-            => Results.Ok(await workouts.Resume(id, input, ct)));
-        app.MapPost("/api/watch/workouts/{id:guid}/rest", async (Guid id, WorkoutRestMutationInput input, WorkoutService workouts, CancellationToken ct)
-            => Results.Ok(await workouts.MutateRest(id, input, ct)));
+            WorkoutService workouts, ProgressionService progression, CancellationToken ct)
+            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.PatchSet(id, setId, WatchWorkoutAccess.SetPatch(payload), ct), progression, ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/pause", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
+            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.Pause(id, input, ct), progression, ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/resume", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
+            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.Resume(id, input, ct), progression, ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/rest", async (Guid id, WorkoutRestMutationInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
+            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.MutateRest(id, input, ct), progression, ct)));
         app.MapPost("/api/watch/workouts/{id:guid}/finish", async (Guid id, WatchFinishInput input,
             WorkoutService workouts, AppDb db, IServiceScopeFactory scopes, ILogger<WorkoutService> logger, HttpContext http, CancellationToken ct) =>
         {

@@ -4,7 +4,8 @@ import { loadEntryFor, type LoadEntry } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { effortPatch, effortValue, loadIsEditable } from './workoutDraft';
 import { setKind, type SetKind } from './workoutSetTypes';
-import { hasOpenReps } from './setTarget';
+import { isPercentLoad } from './oneRepMax';
+import { hasOpenReps, hasStartingTarget } from './setTarget';
 import { withEmptyLoadsFilled, type CopiedLoadsLog } from './emptyLoadFill';
 import { aimedInputs, carriedDeviation, deviationTrend, loadAxisFor, type Deviation, type FilledInputs, type LoadGrid, type RepPlan } from './liveAdjustmentAim';
 
@@ -63,7 +64,7 @@ const holds = (current: FilledInputs, fill: FilledInputs) =>
 /// reserve). A set still holding it, or still holding what an adjustment wrote, is the app's to move.
 function baseInputs(set: LoggedSet, plan: SetPrescription | undefined, trackRir: boolean): FilledInputs | null {
   const suggestion = set.suggestion;
-  if (!suggestion || (!suggestion.sourceSessionId && !suggestion.sourceDate)) return null;
+  if (!suggestion || !hasStartingTarget(suggestion, plan)) return null;
   const effort = trackRir ? effortPatch(Math.round(targetReserve(plan))) : { rpe: null, rir: null };
   return { weightKg: suggestion.suggestedLoadKg, reps: suggestion.suggestedReps, rpe: effort.rpe, rir: effort.rir ?? null };
 }
@@ -259,6 +260,8 @@ function isBlank(set: LoggedSet, copied: CopiedLoadsLog): boolean {
 /// A technique set that starts at the load of the straight set before it keeps doing so when that
 /// straight set was logged or re-aimed at another load; its own reps and effort stay as planned.
 function followStraightLoad(exercise: SessionExercise, sets: LoggedSet[], index: number, base: FilledInputs, trackRir: boolean): FilledInputs | null {
+  const plan = exercise.prescription[index];
+  if (isPercentLoad(plan?.loadText, plan?.notes)) return base;
   for (let before = index - 1; before >= 0; before -= 1) {
     if (!steerable(exercise, before) || setKind(exercise.sets[before], exercise.prescription[before]) !== 'straight') continue;
     const straightBase = baseInputs(exercise.sets[before], exercise.prescription[before], trackRir);

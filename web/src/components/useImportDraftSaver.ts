@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DraftWorkout, ImportDraft, ImportView } from '../types';
+import type { Exercise, DraftWorkout, ImportDraft, ImportView } from '../types';
 import { ApiError, api } from '../lib/api';
 import { validateDraftWorkout, validateName } from '../lib/validation';
 import { changedDraftDays, shareUnchangedDays } from '../lib/importDraftDiff';
 
 type Options = {
+  catalog?: readonly Exercise[];
   selected: ImportView | null;
   setSelected: (view: ImportView | null) => void;
   draft: ImportDraft | null;
@@ -16,7 +17,7 @@ type Options = {
 /// Import review has two editors which can both write the same JSON document. Every write is
 /// serialized here and carries the revision returned by the previous write, so a slower response
 /// can never replace a newer local substitution or week reorder.
-export function useImportDraftSaver({ selected, setSelected, draft, setDraft, onChanged, setSaveError }: Options) {
+export function useImportDraftSaver({ catalog, selected, setSelected, draft, setDraft, onChanged, setSaveError }: Options) {
   const selectedRef = useRef(selected);
   const draftRef = useRef(draft);
   const queueRef = useRef(Promise.resolve());
@@ -114,7 +115,7 @@ export function useImportDraftSaver({ selected, setSelected, draft, setDraft, on
   }, [enqueue, setDraft, setSaveError]);
 
   const persistDay = useCallback((day: DraftWorkout) => {
-    const invalid = validateDraftWorkout(day);
+    const invalid = validateDraftWorkout(day, catalog);
     const current = draftRef.current;
     const next = current
       ? { ...current, workouts: current.workouts.map(item => item.lineId === day.lineId ? day : item) }
@@ -131,7 +132,7 @@ export function useImportDraftSaver({ selected, setSelected, draft, setDraft, on
     }
     setSaveError('');
     return enqueue(next, (view, revision) => api.editImportDay(view.id, day, revision), 'Could not save this day.');
-  }, [enqueue, setDraft, setSaveError]);
+  }, [catalog, enqueue, setDraft, setSaveError]);
 
   const flush = useCallback(async (requireClean = true) => {
     await queueRef.current;

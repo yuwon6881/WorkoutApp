@@ -9,6 +9,8 @@ import { WarmupRirNote } from './ui/WarmupRirNote';
 import { SetTypeSelect } from './ui/SetTypeSelect';
 import { applySetType, getSetType, type SetType } from '../lib/importSetTypes';
 import { toggleRepMode, usesRepRange } from '../lib/repMode';
+import { targetReserve } from '../lib/liveAdjustment';
+import { targetRirLabel } from '../lib/training';
 import { useTrackRir } from '../lib/trackRir';
 import './SetPrescriptionGrid.css';
 
@@ -52,12 +54,13 @@ export function WorkoutPrescriptionSets({
               .forEach((set, si) => onUpdateSet(si, set))}
           />
         </span>
-        {trackRir && <span className="set-grid-head-rir" aria-hidden="true">RIR</span>}
+        {trackRir && !timed && <span className="set-grid-head-rir" aria-hidden="true">RIR</span>}
         <span className="set-grid-head-tempo" aria-hidden="true">Tempo</span>
       </div>
       <ol className="import-sets set-grid-list" aria-label={`Prescription sets for ${exercise.name}`}>
         {exercise.sets.map((set, si) => {
           const number = set.warmup ? ++warmups : ++working;
+          const effortLabel = targetRirLabel(set);
           const setLabel = `${set.warmup ? 'Warm-up' : 'Set'} ${number}`;
           const removeAction = (
             <Button
@@ -107,16 +110,17 @@ export function WorkoutPrescriptionSets({
                       seconds={timed}
                       onChange={({ repMin, repMax }) => onUpdateSet(si, { repMin, repMax })}
                     />
-                    {!trackRir ? null : set.warmup ? <WarmupRirNote compact /> : (
+                    {!trackRir || timed ? null : set.warmup ? <WarmupRirNote compact /> : (
                       <div className="field rpe-field">
                         <span>RIR</span>
                         <RpeControl
                           name={`target-rir-${exercise.id}-${si}`}
                           ariaLabel={`${exercise.name} set ${si + 1} target RIR`}
-                          value={targetRir(set)}
+                          value={effortLabel ? Math.round(targetReserve(set)) : null}
+                          printedTarget={effortLabel?.replace(/ RIR$/, '')}
                           onChange={val =>
                             onUpdateSet(si, {
-                              targetRpe: val !== null ? (val >= 5 ? 6 : 10 - val) : null,
+                              targetRpe: val !== null && val < 5 ? 10 - val : null,
                               rir: val !== null ? (val >= 5 ? '5+' : String(val)) : null
                             })
                           }
@@ -143,10 +147,4 @@ export function WorkoutPrescriptionSets({
       </ol>
     </div>
   );
-}
-
-function targetRir(set: SetPrescription): number | null {
-  if (set.rir === '5+' || (set.rir && Number(set.rir) >= 5)) return 5;
-  if (set.rir && Number.isFinite(Number(set.rir))) return Math.round(Number(set.rir));
-  return set.targetRpe !== null ? Math.round(10 - set.targetRpe) : null;
 }

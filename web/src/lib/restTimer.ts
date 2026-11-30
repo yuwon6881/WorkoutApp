@@ -191,8 +191,9 @@ export class RestTimer {
       this.write({ ...this.state, totalSeconds: this.state.totalSeconds + seconds, pausedRemainingMs: this.state.pausedRemainingMs + seconds * 1000, generation, announced: false });
       return;
     }
-    const from = Math.max(Date.now(), this.state.endsAt);
-    const totalSeconds = this.state.totalSeconds + seconds;
+    const now = Date.now();
+    const from = Math.max(now, this.state.endsAt);
+    const totalSeconds = this.state.endsAt <= now ? seconds : this.state.totalSeconds + seconds;
     this.write({ endsAt: from + seconds * 1000, totalSeconds, announced: false, generation, pausedRemainingMs: 0 });
     this.arm();
   }

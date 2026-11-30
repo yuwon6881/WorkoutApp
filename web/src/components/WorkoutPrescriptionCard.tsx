@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, Dumbbell, FileText, Link2, Plus, RefreshCw, RotateCcw, Timer, Trash2, Unlink2, X } from 'lucide-react';
 import type { Exercise, SetPrescription, TemplateExercise } from '../types';
 import { restOptions } from '../lib/training';
+import { withExerciseResistance } from '../lib/draftExerciseSwap';
 import { demoUrlForName } from '../lib/demoLinks';
 import { MAX_SUBSTITUTIONS } from '../lib/validation';
 import { Button } from './ui/Button';
@@ -62,7 +63,8 @@ export function WorkoutPrescriptionCard({
       name: matched.name,
       sourceName: matched.name,
       exerciseId: matched.id,
-      loadModel: matched.loadModel || exercise.loadModel,
+      loadModel: matched.loadModel ?? 'external',
+      sets: withExerciseResistance(exercise.sets, matched),
       substitutions: remainingSubs,
       demoUrl: demoUrlForName(exercise.demoLinks, matched.name)
     });

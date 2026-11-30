@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, Dumbbell, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
 import type { CustomExerciseCreated, DraftExercise, DraftSet, Exercise } from '../types';
-import { restOptions } from '../lib/training';
+import { targetReserve } from '../lib/liveAdjustment';
+import { restOptions, targetRirLabel } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
 import { Button } from './ui/Button';
 import { DemoLink } from './ui/DemoLink';
@@ -65,6 +66,7 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
   const { exercise, setExercise: onChange, dirty, discard } = useExerciseDraft(saved, editing.unsaved);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
+  const [createdExercise, setCreatedExercise] = useState<Exercise | null>(null);
   const [supersetModalOpen, setSupersetModalOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
   };
 
   const selected = exercises.find(option => option.id === exercise.exerciseId)
+    || (createdExercise?.id === exercise.exerciseId ? createdExercise : null)
     || (exercise.sourceName ? exercises.find(option => option.name.toLowerCase() === exercise.sourceName.toLowerCase() || option.aliases.some(a => a.toLowerCase() === exercise.sourceName.toLowerCase())) : undefined);
   const unspecifiedMachine = editing.keepWrittenName && !!exercise.exerciseId && exercisesForWrittenName(exercise.sourceName, exercises).length > 1;
   const repRange = usesRepRange(exercise.sets.filter(set => !hasOpenReps(set)));
@@ -262,6 +265,7 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
         </div>
         <ol className="import-sets set-grid-list iex-set-list" aria-label={`Set prescriptions for ${title}`} data-import-field="sets">
           {exercise.sets.map((set, index) => {
+            const effortLabel = targetRirLabel(set);
             const setDisplayNumber = exercise.sets
               .slice(0, index + 1)
               .filter(s => !!s.warmup === !!set.warmup).length;
@@ -293,7 +297,7 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
                         <span>{timed ? 'Seconds' : 'Target reps'}</span>
                       )}
                     </div>
-                    {trackRir && !set.warmup && <div className="iex-sublabel-rir">RIR</div>}
+                    {trackRir && !timed && !set.warmup && <div className="iex-sublabel-rir">RIR</div>}
                   </div>
                   <div className="import-set-fields">
                     <RepPrescriptionControl
@@ -305,28 +309,21 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
                       nameSingle={`rep-${exercise.lineId}-${index}`}
                       dataImportIndex={index}
                       labelPrefix={`${title} ${set.warmup ? 'warm-up' : 'set'} ${setDisplayNumber}`}
-                      openReps={hasOpenReps(set)}
+                      openReps={!timed && hasOpenReps(set)}
                       seconds={timed}
                       onChange={({ repMin, repMax }) =>
                         editSet(index, { repMin, repMax, repsText: null, repsSource: 'userEdited' })
                       }
                     />
-                    {!trackRir ? null : set.warmup ? <WarmupRirNote dataImportIndex={index} /> : <div className="field rpe-field" data-import-field="targetRpe" data-import-set-index={index}>
+                    {!trackRir || timed ? null : set.warmup ? <WarmupRirNote dataImportIndex={index} /> : <div className="field rpe-field" data-import-field="targetRpe" data-import-set-index={index}>
                       <span>RIR</span>
                       <RpeControl
                         name={`target-rir-${exercise.lineId}-${index}`}
                         ariaLabel={`Target RIR for ${title} set ${setDisplayNumber}`}
-                        value={
-                          set.rir === '5+' || (set.rir && Number(set.rir) >= 5)
-                            ? 5
-                            : set.rir && Number.isFinite(Number(set.rir))
-                            ? Math.round(Number(set.rir))
-                            : set.targetRpe !== null
-                            ? Math.round(10 - set.targetRpe)
-                            : null
-                        }
+                        value={effortLabel ? Math.round(targetReserve(set)) : null}
+                        printedTarget={effortLabel?.replace(/ RIR$/, '')}
                         onChange={value => editSet(index, {
-                          targetRpe: value !== null ? (value >= 5 ? 6 : 10 - value) : null,
+                          targetRpe: value !== null && value < 5 ? 10 - value : null,
                           rir: value !== null ? (value >= 5 ? '5+' : String(value)) : null,
                           rpeSource: 'userEdited'
                         })}
@@ -346,7 +343,8 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
             const previousWidth = rememberedRepWidths.get(exercise.sets.length - 1);
             if (previousWidth !== undefined && previousWidth > 0) rememberedRepWidths.set(exercise.sets.length, previousWidth);
             onChange({ ...exercise, sets: [...exercise.sets, { ...previous, warmup: false,
-              targetRpe: previous.targetRpe ?? 8, rir: previous.warmup ? null : previous.rir,
+              targetRpe: timed || (!previous.warmup && previous.rir?.trim()) ? null : previous.targetRpe ?? 8,
+              rir: timed || previous.warmup ? null : previous.rir,
               repsSource: 'userEdited', rpeSource: 'userEdited', restSource: 'userEdited' }] });
           }}>
             <Plus size={15} />Add another set
@@ -385,7 +383,9 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
           // the created exercise itself: this handler still holds the library as it was before
           // the reload, where the new exercise does not exist yet.
           await onCustomExerciseCreated?.();
-          selectExercise(customAsExercise(newExercise));
+          const created = customAsExercise(newExercise);
+          setCreatedExercise(created);
+          selectExercise(created);
           setCustomOpen(false);
           setPickerOpen(false);
         }}

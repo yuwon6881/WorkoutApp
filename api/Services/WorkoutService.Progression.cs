@@ -50,7 +50,7 @@ public sealed partial class WorkoutService
             }
             return;
         }
-        var prescriptions = Json.Read<List<SetPrescription>>(exercise.PrescriptionJson);
+        var prescriptions = ImportLoadBasis.ApplyPrescriptions(Json.Read<List<SetPrescription>>(exercise.PrescriptionJson), exercise.Note);
         var context = ReadOptional<NutritionTrainingContext>(session.NutritionContextJson);
         var result = new NutritionContextResult(context, NutritionContextService.Mode(context, session.StartedAt), context is not null, context?.Confirmed == true, null);
         var bodyWeight = ReadOptional<BodyWeightSnapshot>(session.BodyWeightSnapshotJson);
@@ -72,7 +72,6 @@ public sealed partial class WorkoutService
             var prescription = prescriptions.ElementAtOrDefault(set.Position);
             if (prescription is null) continue;
             var enteredReps = set.Reps;
-            var enteredRpe = set.Rpe;
             var mode = ResolveResistanceMode(loadModel, exercise.NameSnapshot);
             var suggestion = Progression.ForPrescription(prescription, NoHeavierThanBefore(prescription, AddedSet(prescription,
                 FollowStraightSets(prescription, straight,
@@ -82,12 +81,18 @@ public sealed partial class WorkoutService
             if (SetTechniques.Of(prescription) is null) (straight, straightPlan) = (suggestion, prescription);
             previousOfKind[KindOf(prescription)] = new PlannedSuggestion(prescription, suggestion);
             set.WeightKg = suggestion.SuggestedLoadKg; set.SystemLoadKg = suggestion.SuggestedSystemLoadKg;
-            set.ResistanceMode = mode; set.SuggestionJson = Json.Write(suggestion); set.Rpe = enteredRpe; first ??= suggestion;
+            var effort = account.TrackRir && HasStartingTarget(prescription, suggestion) ? EffortPrefill.For(prescription) : null;
+            set.Rpe = effort?.Rpe; set.Rir = effort?.Rir;
+            set.ResistanceMode = mode; set.SuggestionJson = Json.Write(suggestion); first ??= suggestion;
             set.Reps = repFill.Contains(set.Id) ? Progression.PrefillReps(prescription, suggestion) : enteredReps;
         }
         exercise.ProgressionJson = first is null ? "" : Json.Write(new ProgressionView(first.SuggestedLoadKg, first.SuggestedReps, first.Reason,
             null, null, step, first.ProgressionMode, first.NutritionContextRevision));
     }
+
+    private static bool HasStartingTarget(SetPrescription plan, SetProgressionSuggestion suggestion) =>
+        suggestion.SourceSessionId is not null || suggestion.SourceDate is not null ||
+        (suggestion.SuggestedLoadKg is not null && !PercentageLoad.IsRelative(plan) && PercentageLoad.Parse(plan.LoadText) is not null);
 
     /// The one-rep max a percentage-based plan needs, or null when no set of it prints a percentage, so
     /// ordinary programs never pay for the estimate.
@@ -233,7 +238,8 @@ public sealed partial class WorkoutService
     private static SetProgressionSuggestion FollowStraightSets(SetPrescription prescription,
         SetProgressionSuggestion? straight, SetProgressionSuggestion own)
     {
-        if (SetTechniques.Of(prescription) is null or SetTechniques.Pause or SetTechniques.Tempo || straight is null || straight.ResistanceMode != own.ResistanceMode)
+        if (PercentageLoad.IsRelative(prescription) || PercentageLoad.Parse(prescription.LoadText) is not null ||
+            SetTechniques.Of(prescription) is null or SetTechniques.Pause or SetTechniques.Tempo || straight is null || straight.ResistanceMode != own.ResistanceMode)
             return own;
         if (straight.SuggestedLoadKg is null && straight.SuggestedSystemLoadKg is null && own.SuggestedLoadKg is not null)
             return own;

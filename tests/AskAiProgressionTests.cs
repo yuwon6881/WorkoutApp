@@ -114,7 +114,7 @@ public sealed class AskAiProgressionTests
         {
             var set = Assert.Single(session.GetProperty("sets").EnumerateArray());
             Assert.Equal(2, set.GetProperty("set").GetInt32());
-            Assert.Equal(44.1, set.GetProperty("weight").GetDouble());
+            Assert.Equal(44.09, set.GetProperty("weight").GetDouble());
             Assert.Equal(JsonValueKind.Null, set.GetProperty("rir").ValueKind);
             Assert.Equal(JsonValueKind.Null, set.GetProperty("earlierSetsPastTargetBy").ValueKind);
             Assert.Equal("8-10 reps", set.GetProperty("target").GetString());

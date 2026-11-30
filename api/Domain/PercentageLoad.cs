@@ -44,8 +44,7 @@ public static partial class PercentageLoad
             })
             .Select(set =>
             {
-                var effectiveRpe = set.Rpe ?? Progression.RpeFromRir(set.Rir);
-                return (set.SessionId, set.CompletedAt, Estimate: Progression.Estimate1Rm(set.LoadKg, set.Reps, effectiveRpe));
+                return (set.SessionId, set.CompletedAt, Estimate: Progression.Estimate1Rm(set.LoadKg, set.Reps, set.Rpe, set.Rir));
             })
             .Where(set => set.Estimate is not null)
             .GroupBy(set => set.SessionId)

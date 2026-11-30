@@ -75,6 +75,16 @@ export function nextAvailableLoad(value: number | null, weights: readonly number
     : [...weights].reverse().find(weight => weight < value - 0.00051) ?? value;
 }
 
+/// Step between distinct display values so rounding a listed load cannot make the next press repeat it.
+export function nextAvailableDisplayLoad(value: number | null, weights: readonly number[], direction: 1 | -1, unit: Unit): number | null {
+  return nextAvailableLoad(value, weights.map(weight => toDisplay(weight, unit)!), direction);
+}
+
+/// Match a visible gym load back to its canonical value before saving.
+export function availableLoadAtDisplay(value: number | null, weights: readonly number[], unit: Unit): number | undefined {
+  return value === null ? undefined : weights.find(weight => toDisplay(weight, unit) === value);
+}
+
 /// Only an exercise that moves an external or added load has weights to configure.
 export const loadAdjustable = (exercise: Pick<Exercise, 'loadModel'>): boolean =>
   exercise.loadModel === undefined || exercise.loadModel === 'external' || exercise.loadModel === 'full_bodyweight';

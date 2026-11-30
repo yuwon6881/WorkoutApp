@@ -21,7 +21,7 @@ export type GymLaunch = { active: GymProfile; profiles: { id: string; name: stri
 export type GymsView = { activeId: string; profiles: GymProfile[]; equipment: GymEquipmentItem[] };
 export type Exercise = { id: string; slug: string; name: string; trackingMode?: TrackingMode; weightBasis?: WeightBasis; muscle: string; secondaryMuscles?: string[]; equipment: string; category?: ExerciseCategory; aliases: string[]; loadStepKg: number; availableLoadsKg?: number[] | null; loadSource?: 'exercise' | 'equipment' | 'app'; loadEquipmentGroup?: string | null; requires?: string[]; loadModel?: LoadModel; movementPattern?: string; source?: 'catalog' | 'custom'; isCustom?: boolean; archived?: boolean };
 export type CustomExerciseCreated = {
-  id: string; name: string; muscle: string; equipment: string; loadStepKg: number;
+  id: string; name: string; muscle: string; equipment: string; loadStepKg: number; trackingMode?: TrackingMode;
   loadModel: LoadModel; movementPattern: string; archived: boolean; createdAt: string;
   secondaryMuscles?: string[]; category?: ExerciseCategory; weightBasis?: WeightBasis;
 };

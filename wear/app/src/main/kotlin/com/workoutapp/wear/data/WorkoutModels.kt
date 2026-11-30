@@ -45,7 +45,9 @@ data class WorkoutExercise(
     val restSeconds: Int? = null,
     /** "duration" for timed holds, which log seconds instead of reps. */
     val trackingMode: String = "reps",
-    val weightBasis: String = "total"
+    val weightBasis: String = "total",
+    val loadStepKg: Double? = null,
+    val availableLoadsKg: List<Double>? = null
 )
 
 data class SetPrescription(
@@ -53,6 +55,7 @@ data class SetPrescription(
     val repMax: Int = 0,
     val repsText: String? = null,
     val rir: String? = null,
+    val targetRpe: Double? = null,
     val warmup: Boolean = false,
     val notes: String? = null,
     /** The rest the plan gives after this set; null when it states none. */

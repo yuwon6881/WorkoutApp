@@ -1,7 +1,9 @@
 import { Flame, Hash, History, Timer, TrendingUp, Weight } from 'lucide-react';
 import type { Preferences, SessionExercise } from '../types';
-import { showReps } from '../lib/training';
+import { DEFAULT_EFFORT_TARGET, showReps, targetRirLabel } from '../lib/training';
 import { previousSetSummaries } from '../lib/previousSets';
+import { targetReserve } from '../lib/liveAdjustment';
+import { isTimedExercise, showTimedTarget } from '../lib/setDuration';
 import { setTarget } from '../lib/setTarget';
 import { percentagePrescription } from '../lib/oneRepMax';
 import { Modal } from './ui/Modal';
@@ -66,13 +68,10 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
         )}
         <ul className="plan-detail-list">
           {shown.map(({ p, setIndex }, pi) => {
-            const rirVal = p.rir && Number.isFinite(Number(p.rir))
-              ? Math.round(Number(p.rir))
-              : p.targetRpe !== null
-                ? Math.round(10 - p.targetRpe)
-                : !p.warmup ? 2 : null;
-            const rirLabel = rirVal !== null ? `${rirVal} RIR` : null;
-            const repsRaw = showReps(p);
+            const timed = isTimedExercise(exercise);
+            const rirLabel = timed || p.warmup ? null : targetRirLabel(p) ?? DEFAULT_EFFORT_TARGET;
+            const rirVal = rirLabel ? Math.round(targetReserve(p)) : null;
+            const repsRaw = timed ? showTimedTarget(p) : showReps(p);
             const repsLabel = /^\d+([–-]\d+)?$/.test(repsRaw) ? `${repsRaw} reps` : repsRaw;
             const loggedSet = exercise.sets[setIndex];
             // The same load the set row shows, so the column and this list never disagree.

@@ -16,6 +16,11 @@ describe('estimateWorkoutMinutes', () => {
     expect(estimateWorkoutMinutes([exercise([set(), set(), set()], 120), exercise([set(), set(), set()], 120)], 90)).toBe(15);
   });
 
+  it('skips recovery between successive warm-ups but rests before working sets', () => {
+    const warmup = { ...set(600), warmup: true };
+    expect(estimateWorkoutMinutes([exercise([warmup, warmup, set()])], 90)).toBe(10);
+  });
+
   it('prefers a set rest over the exercise rest over the default, and is null for an empty day', () => {
     expect(estimateWorkoutMinutes([exercise([set(600), set()], 60)], 90)).toBe(10);
     expect(estimateWorkoutMinutes([], 90)).toBeNull();

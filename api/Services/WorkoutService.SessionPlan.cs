@@ -88,8 +88,8 @@ public sealed partial class WorkoutService
                 if (SetTechniques.Of(planSet) is null) (straightSuggestion, straightPlan) = (suggestion, planSet);
                 previousOfKind[KindOf(planSet)] = new PlannedSuggestion(planSet, suggestion);
                 firstSuggestion ??= suggestion;
-                // Effort is filled in only where history already fills in the load and reps.
-                var effort = tracksRir && (suggestion.SourceSessionId is not null || suggestion.SourceDate is not null)
+                // Keep the filled effort aligned with the set's starting target.
+                var effort = tracksRir && HasStartingTarget(planSet, suggestion)
                     ? EffortPrefill.For(planSet) : null;
                 db.Sets.Add(new CompletedSet
                 {

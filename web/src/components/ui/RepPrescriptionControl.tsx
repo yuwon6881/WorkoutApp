@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { MAX_SET_SECONDS } from '../../lib/setDuration';
 import { SegmentedControl } from './SegmentedControl';
 
 export interface RepPrescriptionControlProps {
@@ -72,7 +73,7 @@ export function RepPrescriptionControl({
             type="number"
             inputMode="numeric"
             min="1"
-            max="1000"
+            max={seconds ? MAX_SET_SECONDS : 1000}
             value={repMin ?? ''}
             data-import-field="repMin"
             data-import-set-index={dataImportIndex}
@@ -94,7 +95,7 @@ export function RepPrescriptionControl({
             type="number"
             inputMode="numeric"
             min="1"
-            max="1000"
+            max={seconds ? MAX_SET_SECONDS : 1000}
             value={repMax ?? ''}
             data-import-field="repMax"
             data-import-set-index={dataImportIndex}
@@ -117,7 +118,7 @@ export function RepPrescriptionControl({
             type="number"
             inputMode="numeric"
             min="1"
-            max="1000"
+            max={seconds ? MAX_SET_SECONDS : 1000}
             value={repMin ?? ''}
             data-import-field="repMin"
             data-import-set-index={dataImportIndex}

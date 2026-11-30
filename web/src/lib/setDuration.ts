@@ -29,7 +29,7 @@ export function showTimedTarget(plan: SetPrescription): string {
 
 // The same printed shapes the import keeps as a duration ("45 sec", "0:45", "30–45 s hold"), plus a
 // bare number or range, which on a timed exercise means seconds. A bare "m" is metres, never minutes.
-const DURATION_TEXT = /^(?:[~≈]\s*)?(?:(\d{1,2})?:(\d{2})|(\d+(?:\.\d+)?)(?:\s*(?:[-–]|to)\s*(\d+(?:\.\d+)?))?\s*[- ]?\s*(s|secs?|seconds?|mins?|minutes?)?)(?:\s+(?:hold|each(?:\s+side)?|per\s+(?:leg|side)))?$/i;
+const DURATION_TEXT = /^(?:[~≈]\s*)?(?:(\d{1,3})?:(\d{2})|(\d+(?:\.\d+)?)(?:\s*(?:[-–]|to)\s*(\d+(?:\.\d+)?))?\s*[- ]?\s*(s|secs?|seconds?|mins?|minutes?)?)(?:\s+(?:hold|each(?:\s+side)?|per\s+(?:leg|side)))?$/i;
 
 /**
  * Seconds the set's countdown runs to: the top of a printed or typed range, or null when the plan

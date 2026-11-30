@@ -61,6 +61,8 @@ class SetTimerTest {
         assertEquals(45, timedTargetSeconds(SetPrescription(repsText = "45s hold")))
         assertEquals(45, timedTargetSeconds(SetPrescription(repsText = "0:45")))
         assertEquals(90, timedTargetSeconds(SetPrescription(repsText = "1:30")))
+        assertEquals(7200, timedTargetSeconds(SetPrescription(repsText = "120:00")))
+        assertNull(timedTargetSeconds(SetPrescription(repsText = "120:01")))
         assertEquals(60, timedTargetSeconds(SetPrescription(repsText = "1 min")))
         assertEquals(45, timedTargetSeconds(SetPrescription(repsText = "30–45 sec each side")))
         assertEquals(60, timedTargetSeconds(SetPrescription(repsText = "~60 seconds")))

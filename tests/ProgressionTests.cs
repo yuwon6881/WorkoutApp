@@ -27,6 +27,13 @@ public class ProgressionFormulaTests
         Assert.Null(Progression.E1rm(60, 20, 9));
     }
 
+    [Fact] public void Estimate1Rm_uses_recorded_reserve_without_treating_five_plus_as_failure()
+    {
+        Assert.Null(Progression.Estimate1Rm(100, 1, rir: "5+"));
+        Assert.Equal(Progression.Estimate1Rm(100, 3, 8), Progression.Estimate1Rm(100, 3, rir: "2"));
+        Assert.Equal(100, Progression.Estimate1Rm(100, 1, rir: "0")!.Value, 6);
+    }
+
     [Fact] public void Estimate1Rm_supports_optional_effort_rating()
     {
         // With RPE
@@ -292,7 +299,7 @@ public class ProgressionSessionTests
         Assert.StartsWith("session:", item.Id);
     }
 
-    [Fact] public async Task Added_bodyweight_load_is_rounded_and_system_load_uses_the_same_value()
+    [Fact] public async Task Added_bodyweight_load_is_preserved_and_system_load_uses_the_same_value()
     {
         var h = await Harness.Create();
         await using var _h = h;
@@ -312,8 +319,8 @@ public class ProgressionSessionTests
                 [new SetInput(3, 5, 8, true, ResistanceMode: ResistanceModes.Added, Id: exercise.Sets[0].Id)])], session.Revision, null), default);
 
         var set = Assert.Single(saved.Exercises.Single().Sets);
-        Assert.Equal(2.5, set.WeightKg);
-        Assert.Equal(82.5, set.SystemLoadKg);
+        Assert.Equal(3, set.WeightKg);
+        Assert.Equal(83, set.SystemLoadKg);
     }
 
     [Fact] public async Task An_exercise_outside_the_catalog_still_progresses_by_its_name()

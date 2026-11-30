@@ -3,7 +3,7 @@ import { MAX_SET_SECONDS } from './setDuration';
 /// A set's duration is typed like a microwave clock: digits fill from the right, so 1, 3, 0 reads
 /// 1:30. The typed digits are kept apart from the formatted text so the colon and the padding zero
 /// are never read back as digits.
-const MAX_DIGITS = 4;
+const MAX_DIGITS = 5;
 
 const trim = (digits: string): string => digits.replace(/\D/g, '').replace(/^0+/, '').slice(-MAX_DIGITS);
 

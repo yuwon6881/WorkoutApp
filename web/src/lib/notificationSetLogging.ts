@@ -3,7 +3,6 @@ import { isTimedExercise } from './setDuration';
 import { validateLoggedSet } from './validation';
 import { effortValue, nextPendingSet, setNumberLabel } from './workoutDraft';
 import { setSummary } from './workoutLogging';
-import { weightUnit } from './weightBasis';
 
 export type NativeSetCard = { token: string; title: string; values: string };
 
@@ -17,7 +16,7 @@ export function notificationSetTarget(draft: Session, exerciseIndex: number, uni
 
   const { label, warmup } = setNumberLabel(exercise, setIndex);
   const title = `${exercise.name} · ${warmup ? `Warm-up ${label.slice(1)}` : `Set ${label}`}`;
-  const summary = setSummary(exercise, set, unit).replace(unit, weightUnit(unit, exercise));
+  const summary = setSummary(exercise, set, unit);
   const rir = trackRir ? effortValue(set) : null;
   const values = rir === null ? summary : `${summary} · ${rir === 5 ? '5+' : rir} RIR`;
   // Include exact input values because their displayed equivalents may be rounded.

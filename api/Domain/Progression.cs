@@ -138,8 +138,10 @@ public static class Progression
     /// When effort (RPE >= 6) is known, reps are adjusted to failure (reps + (10 - RPE)).
     /// When RPE is absent, the completed reps are taken as performed.
     /// Caps at 12 effective reps where the Epley relationship is valid.
-    public static double? Estimate1Rm(double? weightKg, int? reps, double? rpe = null)
+    public static double? Estimate1Rm(double? weightKg, int? reps, double? rpe = null, string? rir = null)
     {
+        if (rir == "5+") return null;
+        rpe ??= RpeFromRir(rir);
         if (weightKg is not { } weight || reps is not { } count) return null;
         if (weight <= 0 || count <= 0) return null;
         double total;

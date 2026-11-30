@@ -264,8 +264,9 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             title = model.loadLabel,
             value = draft.load?.let(::formatLoad) ?: "—",
             caption = loadCaption(model, draft.load, unit),
-            canDecrease = draft.load != null,
-            onStep = { up -> draft.load = stepLoad(draft.load, model.loadStep, up) },
+            canDecrease = draft.load != null && stepLoad(draft.load, model.loadStep, false, model.availableLoads) != draft.load,
+            canIncrease = stepLoad(draft.load, model.loadStep, true, model.availableLoads) != draft.load,
+            onStep = { up -> draft.load = stepLoad(draft.load, model.loadStep, up, model.availableLoads) },
             onDone = onDone
         )
         SetField.Rir -> ValueAdjuster(

@@ -51,6 +51,13 @@ function exercise(
 }
 
 describe('live personal bests', () => {
+  it('excludes 5+ RIR from strength estimates and uses a numeric RIR without RPE', () => {
+    const easy = exercise([set({ weightKg: 100, reps: 1, rir: '5+', rpe: null })], 90);
+    expect(checkLivePr(easy, 0)).toBeNull();
+    const rated = exercise([set({ rir: '2', rpe: null })]);
+    expect(setEstimate(rated, rated.sets[0])).toBeCloseTo(74);
+  });
+
   it('reports a working set that beats previous e1RM', () => {
     // 65 x 5 @ 8 -> 65 * (1 + 7/30) = 80.17, above a previous best of 74.
     expect(newBestAfterLogging(exercise([set({ weightKg: 65 })], 74), 0)).toBeCloseTo(80.17, 2);

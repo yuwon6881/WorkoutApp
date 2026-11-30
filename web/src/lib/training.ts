@@ -71,7 +71,12 @@ export const estimate1Rm = (weightKg: number | null, reps: number | null, rpe: n
 /// When effort (RPE >= 6) is known, reps are adjusted to failure (reps + (10 - RPE)).
 /// When RPE is absent, the completed reps are taken as performed.
 /// Caps at 12 effective reps where the Epley relationship is valid.
-export const calculateEstimated1Rm = (weightKg: number | null, reps: number | null, rpe?: number | null): number | null => {
+export const calculateEstimated1Rm = (weightKg: number | null, reps: number | null, rpe?: number | null, rir?: string | null): number | null => {
+  if (rir === '5+') return null;
+  if (rpe == null && rir?.trim()) {
+    const reserve = Number(rir);
+    if (reserve >= 0 && reserve <= 4) rpe = 10 - Math.round(reserve);
+  }
   if (weightKg === null || reps === null) return null;
   if (weightKg <= 0 || reps <= 0) return null;
   let total: number;
@@ -113,7 +118,7 @@ export const normalizeExerciseName = (value: string): string => value.trim().toL
 /// The effort the program asks of a set, or null when it states none.
 export const targetRirLabel = (set: SetPrescription): string | null => {
   const printed = set.rir?.trim();
-  if (printed && /^\d+(?:\.\d+)?(?:\+|\s*[-–]\s*\d+(?:\.\d+)?)$/.test(printed)) return `${printed} RIR`;
+  if (printed && /^\d+(?:\.\d+)?(?:\+|\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)$/i.test(printed)) return `${printed} RIR`;
   return printed && Number.isFinite(Number(printed)) ? `${Math.round(Number(printed))} RIR`
     : set.targetRpe !== null ? `${Math.round(10 - set.targetRpe)} RIR` : null;
 };

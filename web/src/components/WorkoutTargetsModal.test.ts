@@ -41,6 +41,14 @@ describe('WorkoutTargetsModal', () => {
     expect(markup).not.toContain('One-rep max');
     expect(markup).toContain('60% of top set');
   });
+  it.each(['5+', '1-2', '1+'])('shows the printed %s RIR without substituting the numeric RPE', rir => {
+    const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {
+      exercise: { ...exercise, prescription: [{ ...plan(false), rir }], sets: [set(0, false, 80)] },
+      unit: 'kg', trackRir: true, previousSets: [], onClose: () => undefined
+    }));
+    expect(markup).toContain(`${rir} RIR`);
+  });
+
   it('shows a percentage alongside a suggested weight', () => {
     const percent = { ...plan(false), loadText: '70%' };
     const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {

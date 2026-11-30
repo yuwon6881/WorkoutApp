@@ -193,9 +193,9 @@ public sealed class PerformanceReadTests(ITestOutputHelper output)
         var bwPayload = JsonSerializer.SerializeToElement(new { revision = afterExternal.Revision, weightKg = 3.1, done = true, mutationId = Guid.NewGuid() });
         var afterBw = await h.Workouts.PatchSet(session.Id, pullupSet.Id, bwPayload, default);
         var updatedPullupSet = afterBw.Exercises.Single(x => x.Id == pullup.Id).Sets.Single();
-        Assert.Equal(2.5, updatedPullupSet.WeightKg);
+        Assert.Equal(3.1, updatedPullupSet.WeightKg);
         Assert.DoesNotContain(commands.Sql, sql => sql.Contains("FROM \"CustomExercises\""));
-        Assert.Equal(1, commands.Sql.Count(sql => sql.Contains("FROM \"Users\"")));
+        Assert.DoesNotContain(commands.Sql, sql => sql.Contains("FROM \"Users\""));
         Assert.DoesNotContain(commands.Sql, sql => sql.Contains("FROM \"ExerciseLoadSettings\""));
         Assert.DoesNotContain(commands.Sql, sql => sql.Contains("FROM \"EquipmentLoadDefaults\""));
     }

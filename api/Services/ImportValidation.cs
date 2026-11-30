@@ -271,13 +271,15 @@ internal static partial class ImportValidation
         Validation.Require(workout.PhaseWeek is > 0 and <= 104, "Phase week must be between 1 and 104.");
         Validation.Require(workout.IsRestDay ? workout.Exercises is { Count: 0 } : workout.Exercises is { Count: > 0 and <= 40 },
             workout.IsRestDay ? "A rest day cannot contain exercises." : "Each workout needs between 1 and 40 exercises.");
+        var trackingModes = await catalog.TrackingModesFor(workout.Exercises.Select(exercise => exercise.ExerciseId), ct);
         foreach (var exercise in workout.Exercises)
         {
             Validation.Name(exercise.SourceName, "Exercise name", 160); Validation.Text(exercise.Notes, 1000, "Exercise notes");
             Validation.Require(exercise.SourcePage is null || exercise.SourcePage.Value is > 0 and <= ProgramLimits.MaxSourcePage, "Exercise source page is invalid.");
             Validation.Text(exercise.SequenceGroup, 8, "Sequence group"); Validation.Substitutions(exercise.Substitutions);
             Validation.ExerciseRestSeconds(exercise.RestSeconds);
-            Validation.Prescriptions(exercise.Sets.Select(ToPrescription).ToList(), false);
+            Validation.Prescriptions(exercise.Sets.Select(ToPrescription).ToList(),
+                timed: exercise.ExerciseId is { } id && trackingModes.ContainsKey(id));
             foreach (var set in exercise.Sets)
             {
                 Validation.Require(set.SourcePage is null || set.SourcePage.Value is > 0 and <= ProgramLimits.MaxSourcePage, "Set source page is invalid.");

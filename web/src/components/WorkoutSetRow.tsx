@@ -14,7 +14,7 @@ import { SwipeableRow } from './ui/SwipeableRow';
 import { useWindowTier } from '../lib/breakpoints';
 import type { SetType } from '../lib/importSetTypes';
 import { sessionSetType } from '../lib/workoutSetTypes';
-import { nextAvailableLoad } from '../lib/exerciseLoads';
+import { availableLoadAtDisplay, nextAvailableDisplayLoad, nextAvailableLoad } from '../lib/exerciseLoads';
 import { partialTechniqueLabel } from '../lib/importSetTypes';
 import { isTimedExercise, timedTargetSeconds } from '../lib/setDuration';
 import { discardStopwatch } from '../lib/setStopwatch';
@@ -98,6 +98,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const steppedLoadKg = (fromKg: number | null, direction: 1 | -1): number | null => availableLoadsKg?.length
     ? nextAvailableLoad(fromKg, availableLoadsKg, direction)
     : Math.max(0, (fromKg ?? 0) + direction * stepKg);
+  const canonicalLoad = (value: number | null) => availableLoadAtDisplay(value, availableLoadsKg ?? [], unit) ?? toKg(value, unit);
   const remove = () => {
     discardStopwatch(set.id);
     onRemoveSet(si);
@@ -151,10 +152,12 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
             label: `${exercise.name} set ${si + 1}`,
             unit,
             stepLabel: availableLoadsKg?.length ? null : formatTypedNumber(toDisplay(stepKg, unit), 2),
-            stepFrom: (from, direction) => toDisplay(steppedLoadKg(toKg(from, unit), direction), unit)
+            stepFrom: (from, direction) => availableLoadsKg?.length
+              ? nextAvailableDisplayLoad(from, availableLoadsKg, direction, unit)
+              : toDisplay(steppedLoadKg(toKg(from, unit), direction), unit)
           }}
           // Correcting a logged set keeps it logged; only the log button unlogs a set.
-          onChange={value => editSet(ei, si, { weightKg: toKg(value, unit) })}
+          onChange={value => editSet(ei, si, { weightKg: canonicalLoad(value) })}
         />
       </div>
 

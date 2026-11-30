@@ -97,6 +97,26 @@ public sealed class SessionRestoreTests
     }
 
     [Fact]
+    public async Task Saving_a_promoted_warmup_renumbers_all_working_sets_in_order()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench", "Chest", "Barbell", null));
+        var bench = await h.ExerciseId("bench");
+        var work = Harness.Set(8, 10);
+        var template = await h.Templates.Create(Harness.Template("Push", Harness.Exercise(bench, "Bench", Warmup(), work, work)), null, 1, 0, default);
+        var session = await h.Workouts.Start(template.Id, null, default);
+        var exercise = Assert.Single(session.Exercises);
+
+        var saved = await h.Workouts.Save(session.Id, new SessionInput(null, [Input(exercise, [work, work, work],
+            [Keep(exercise.Sets[0], warmup: false), Keep(exercise.Sets[1]), Keep(exercise.Sets[2])])], session.Revision, null), default);
+
+        var sets = Assert.Single(saved.Exercises).Sets;
+        Assert.Equal(exercise.Sets.Select(set => set.Id), sets.Select(set => set.Id));
+        Assert.Equal([1, 2, 3], sets.Select(set => set.WorkingSetOrdinal));
+    }
+
+    [Fact]
     public async Task Restore_default_returns_the_plan_and_keeps_logged_sets()
     {
         await using var h = await Harness.Create();

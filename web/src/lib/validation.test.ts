@@ -18,6 +18,13 @@ describe('application-owned validation', () => {
   });
 
 
+  it('accepts the full timed target range and keeps the ordinary rep limit', () => {
+    const set = { ...exercise().sets[0], repMin: 7200, repMax: 7200, targetRpe: null };
+    expect(validatePrescription(set, true, true)).toBeUndefined();
+    expect(validatePrescription({ ...set, repMax: 7201 }, true, true)).toContain((7200).toLocaleString());
+    expect(validatePrescription(set)).toContain((1000).toLocaleString());
+  });
+
   const programDraft = (): ImportDraft => ({ programName: 'Four day plan', workouts: Array.from({ length: 7 }, (_, index) => ({
     lineId: `day-${index}`, week: 1, weekId: 'week-1', blockId: 'block-1', name: index < 5 ? `Day ${index + 1}` : `Rest ${index - 4}`,
     focus: null, notes: null, exercises: index < 5 ? [{ lineId: `exercise-${index}`, sourceName: 'Bench press', exerciseId: null, notes: null,

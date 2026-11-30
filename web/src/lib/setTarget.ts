@@ -1,6 +1,7 @@
 import type { LoggedSet, SessionExercise, SetPrescription, Unit } from '../types';
 import { DEFAULT_EFFORT_TARGET, showReps, showRepEffortTarget, showTarget, targetRirLabel } from './training';
 import { isTimedExercise, showTimedTarget } from './setDuration';
+import { isPercentLoad } from './oneRepMax';
 import { loadEntryFor, loadSign } from './resistanceVariant';
 import { showExerciseWeight } from './weightBasis';
 
@@ -13,10 +14,14 @@ const OPEN_REPS = /\b(?:amrap|max(?:imum)?\s+reps?|to\s+failure|failure)\b/i;
 export const hasOpenReps = (plan: SetPrescription): boolean =>
   !!plan.repsText?.trim() && OPEN_REPS.test(plan.repsText) && !/\d/.test(plan.repsText);
 
-/// The set's target as the progression set it when the workout started: the load and reps the
-/// inputs were filled with, at the program's effort. It is fixed for the session; logging other
-/// sets never moves it. A first time, a set added mid-workout, a warm-up or a hold shows the plan's
-/// own target instead, and a set with no rep count never shows an invented one.
+/// A percentage calculated from recent heavy sets does not need a matching slot in history.
+export function hasStartingTarget(suggestion: NonNullable<LoggedSet['suggestion']>, plan?: SetPrescription): boolean {
+  return Boolean(suggestion.sourceSessionId || suggestion.sourceDate ||
+    (suggestion.suggestedLoadKg !== null && isPercentLoad(plan?.loadText, plan?.notes)));
+}
+
+/// The starting progression target stays fixed when other sets are logged. Without a starting
+/// suggestion, the row shows the plan's target. Unstated reps stay blank.
 export function setTarget(
   set: LoggedSet,
   plan: SetPrescription | undefined,
@@ -30,7 +35,7 @@ export function setTarget(
 
   const suggestion = set.suggestion;
   const reason = suggestion?.reason ?? null;
-  if (!suggestion || (!suggestion.sourceSessionId && !suggestion.sourceDate)) {
+  if (!suggestion || !hasStartingTarget(suggestion, plan)) {
     return { reps: showTarget(plan, trackRir), load: null, reason };
   }
 

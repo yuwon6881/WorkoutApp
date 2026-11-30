@@ -23,7 +23,8 @@ public record SessionExerciseView(Guid Id, Guid? ExerciseId, string Name, int Po
     bool CanRestore = false, int? RestSeconds = null, string? DemoUrl = null, bool IsPr = false, double? PrE1rmKg = null,
     double? PreviousBestE1rmKg = null, string? PrKind = null, int? PrReps = null,
     IReadOnlyDictionary<string, int>? PreviousRepBests = null, IReadOnlyList<PreviousRepRecord>? PreviousRepRecords = null,
-    string TrackingMode = TrackingModes.Reps, string WeightBasis = WeightBases.Total);
+    string TrackingMode = TrackingModes.Reps, string WeightBasis = WeightBases.Total,
+    double? LoadStepKg = null, IReadOnlyList<double>? AvailableLoadsKg = null);
 public sealed record SessionRestView(
     string? Generation,
     string Status,
@@ -235,7 +236,7 @@ public sealed partial class WorkoutService(
             Validation.Name(exercise.NameSnapshot, "Exercise name", 160);
             Validation.Text(exercise.Note, 1000, "Exercise notes");
             Validation.ExerciseRestSeconds(exercise.RestSeconds);
-            Validation.Prescriptions(exercise.Prescription);
+            Validation.Prescriptions(exercise.Prescription, timed: exercise.ExerciseId is { } idWithMode && trackingModes.ContainsKey(idWithMode));
             Validation.Require(exercise.Sets is { Count: <= 24 }, "An exercise can have at most 24 sets.");
             Validation.Substitutions(exercise.Substitutions);
             foreach (var set in exercise.Sets)
@@ -264,16 +265,11 @@ public sealed partial class WorkoutService(
         var usedExercises = new HashSet<Guid>();
         var usedSets = new HashSet<Guid>();
 
-        var account = await LoadRuleReader.ReadAccountContext(db, ct);
-        var userUnit = account.Unit;
         var catalogModels = await catalog.LoadModelsFor(input.Exercises.Select(e => e.ExerciseId), ct);
-        var catalogInfo = await progression.LoadInfo(input.Exercises.Select(e => e.ExerciseId), ct, userUnit, account);
         var position = 0;
         foreach (var exercise in input.Exercises)
         {
             var loadModel = exercise.ExerciseId is { } catalogId ? catalogModels.GetValueOrDefault(catalogId, LoadModels.External) : LoadModels.External;
-            var step = exercise.ExerciseId is { } stepId && catalogInfo.TryGetValue(stepId, out var exerciseInfo)
-                ? exerciseInfo.AvailableLoadsKg is null ? exerciseInfo.StepKg : 0 : Progression.DefaultStep(userUnit);
             var key = ProgressionService.Key(exercise.ExerciseId, exercise.NameSnapshot.Trim());
             var row = exercise.Id is { } exerciseId && existingById.TryGetValue(exerciseId, out var stableExercise)
                 ? stableExercise
@@ -296,23 +292,18 @@ public sealed partial class WorkoutService(
             if (row.UserId == sessionRow.UserId && !existingById.ContainsKey(row.Id)) db.SessionExercises.Add(row);
             var setsForRow = oldSets.Where(set => set.SessionExerciseId == row.Id).ToDictionary(set => set.Id);
             var setPosition = 0;
-            var workingOrdinal = setsForRow.Values.Max(set => set.WorkingSetOrdinal) ?? 0;
+            var workingOrdinal = 0;
             foreach (var set in exercise.Sets)
             {
                 var old = set.Id is { } setId && setsForRow.TryGetValue(setId, out var stableSet)
                     ? stableSet
                     : stableIds ? null : legacySuggestions.GetValueOrDefault((key, setPosition));
-                var isWorking = !set.Warmup;
-                var ordinal = isWorking
-                    ? old?.WorkingSetOrdinal ?? ++workingOrdinal
-                    : (int?)null;
-                if (ordinal is { } persistedOrdinal) workingOrdinal = Math.Max(workingOrdinal, persistedOrdinal);
                 var resistanceMode = ResolveResistanceMode(loadModel, exercise.NameSnapshot);
-                var enteredLoad = NormalizeEnteredLoad(loadModel, resistanceMode, set.WeightKg, step);
+                var enteredLoad = set.WeightKg;
                 var updated = old ?? new CompletedSet { UserId = sessionRow.UserId, SessionExerciseId = row.Id, SuggestionJson = "" };
                 updated.SessionExerciseId = row.Id; updated.Position = setPosition++; updated.WeightKg = enteredLoad;
                 updated.Reps = set.Reps; updated.DurationSeconds = set.DurationSeconds; updated.Rpe = set.Rpe; updated.Rir = set.Rir; updated.Done = set.Done; updated.Warmup = set.Warmup;
-                updated.WorkingSetOrdinal = ordinal;
+                updated.WorkingSetOrdinal = set.Warmup ? null : ++workingOrdinal;
                 updated.ResistanceMode = resistanceMode;
                 updated.SystemLoadKg = ComputeSystemLoad(sessionRow, loadModel, resistanceMode, enteredLoad);
                 usedSets.Add(updated.Id);
@@ -388,6 +379,7 @@ public sealed partial class WorkoutService(
     private static void ClearUnfinishedSet(CompletedSet set, string replacementModel, string replacementName)
     {
         set.WeightKg = null; set.SystemLoadKg = null; set.SuggestionJson = "";
+        set.Rpe = null; set.Rir = null;
         set.ResistanceMode = ResolveResistanceMode(replacementModel, replacementName);
     }
 
@@ -575,13 +567,6 @@ public sealed partial class WorkoutService(
             _ => null
         };
     }
-
-    private static double? NormalizeEnteredLoad(string loadModel, string resistanceMode, double? input, double step)
-        => loadModel == LoadModels.FullBodyweight && resistanceMode is (ResistanceModes.Added or ResistanceModes.Assistance) && input is { } value
-            ? Progression.RoundToStep(Math.Max(0, value), step)
-            : input;
-
-
 
     private static T? ReadOptional<T>(string json) where T : class
         => string.IsNullOrWhiteSpace(json) ? null : Json.Read<T>(json);

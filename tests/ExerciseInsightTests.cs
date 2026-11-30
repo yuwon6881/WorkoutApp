@@ -143,6 +143,37 @@ public sealed class ExerciseInsightTests
     }
 
     [Fact]
+    public async Task Five_plus_RIR_cannot_set_a_strength_record_or_chart_estimate()
+    {
+        var (h, templateId, benchId) = await Ready();
+        await using var owned = h;
+        async Task<SessionView> Log(double weight, string rir)
+        {
+            var session = await h.Workouts.Start(templateId, null, default);
+            var saved = await h.Workouts.Save(session.Id, new SessionInput(null,
+                [new SessionExerciseInput(benchId, "Bench press", null, [Harness.Set(5, 8)],
+                    [new SetInput(weight, 3, Progression.RpeFromRir(rir), true, Rir: rir)])],
+                session.Revision, null), default);
+            if (rir == "2")
+            {
+                // Current writers submit both fields. Keep coverage for older records with RIR alone.
+                var setId = Assert.Single(Assert.Single(saved.Exercises).Sets).Id;
+                h.Db.Sets.Single(set => set.Id == setId).Rpe = null;
+                await h.Db.SaveChangesAsync();
+            }
+            return await h.Workouts.Finish(session.Id, null, default);
+        }
+
+        var reference = await Log(70, "2");
+        var easier = await Log(100, "5+");
+        Assert.False(Assert.Single(easier.Exercises).IsPr);
+        var insight = await new ExerciseService(h.Db).Insight(benchId, "all", 0, 20, default);
+        Assert.Null(insight.Points.Single(point => point.SessionId == easier.Id).Estimated1RmKg);
+        Assert.Equal(Progression.Estimate1Rm(70, 3, 8),
+            insight.Points.Single(point => point.SessionId == reference.Id).Estimated1RmKg);
+    }
+
+    [Fact]
     public async Task Dates_follow_the_readers_time_zone_rather_than_utc()
     {
         // Finished at 23:30 UTC on 10 March, which is already 11 March in Kuala Lumpur (UTC+8).

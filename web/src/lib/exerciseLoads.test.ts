@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeLoad, describeSource, formatAvailableLoads, generateLoads, loadSettingToKg, nextAvailableLoad } from './exerciseLoads';
+import { availableLoadAtDisplay, describeLoad, describeSource, formatAvailableLoads, generateLoads, loadSettingToKg, nextAvailableDisplayLoad, nextAvailableLoad } from './exerciseLoads';
 import { validateExerciseLoads } from './validation';
 
 describe('personal exercise weights', () => {
@@ -16,6 +16,12 @@ describe('personal exercise weights', () => {
     expect(nextAvailableLoad(11, [5, 10, 17.5], -1)).toBe(10);
     const weights = [20, 40, 60].map(value => loadSettingToKg(value, 'lb'));
     expect(nextAvailableLoad(Number(weights[1].toFixed(3)), weights, 1)).toBe(weights[2]);
+  });
+  it('steps past rounded pound labels and saves the selected gym weight exactly', () => {
+    const weights = [2.5, 2.501, 5, 12.5];
+    expect(nextAvailableDisplayLoad(5.51, weights, 1, 'lb')).toBe(11.02);
+    expect(nextAvailableDisplayLoad(27.56, weights, -1, 'lb')).toBe(11.02);
+    expect(availableLoadAtDisplay(27.56, weights, 'lb')).toBe(12.5);
   });
   it('rejects blank, non-finite, negative and oversized inputs', () => {
     expect(validateExerciseLoads('', [0], false)).toBeTruthy();

@@ -102,7 +102,7 @@ public static class WorkoutViewBuilder
                                      s.WeightKg,
                                      s.SystemLoadKg,
                                      s.Reps,
-                                     s.Rpe
+                                     s.Rpe, s.Rir
                                  }).ToListAsync(ct);
         // Records are straight-set strength. A technique set (partials, myo-reps, drop sets) keeps
         // its place in history but can neither set a record nor raise the bar a later set must beat.
@@ -144,7 +144,7 @@ public static class WorkoutViewBuilder
                 foreach (var s in exGroup)
                 {
                     var load = LoadModels.ComparableLoad(s.LoadModel, s.WeightKg, s.SystemLoadKg);
-                    var estimate = Progression.Estimate1Rm(load, s.Reps, s.Rpe);
+                    var estimate = Progression.Estimate1Rm(load, s.Reps, s.Rpe, s.Rir);
                     if (estimate is { } eVal)
                     {
                         setEstimates[s.SetId] = eVal;

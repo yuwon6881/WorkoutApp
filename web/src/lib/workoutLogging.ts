@@ -1,24 +1,24 @@
 import type { LoggedSet, Session, SessionExercise, Unit } from '../types';
-import { showWeight } from './training';
+import { showExerciseWeight } from './weightBasis';
 import { findNextStep } from './restRules';
 import { getSupersetGroup } from './supersets';
-import { loadIsEditable, nextPendingSet, setNumberLabel } from './workoutDraft';
+import { nextPendingSet, setNumberLabel } from './workoutDraft';
 import { isTimedExercise, showSetDuration } from './setDuration';
 import { loadEntryFor } from './resistanceVariant';
 
 // "60 kg × 8", "+10 kg × 6", "20 kg assist × 8", "BW × 12", or just the reps when the load is still unknown.
 export function setSummary(exercise: SessionExercise, set: LoggedSet, unit: Unit): string {
-  if (isTimedExercise(exercise)) {
-    const time = set.durationSeconds == null ? '' : showSetDuration(set.durationSeconds);
-    if (set.weightKg === null || !loadIsEditable(exercise)) return time;
-    return time ? `${showWeight(set.weightKg, unit)} · ${time}` : showWeight(set.weightKg, unit);
-  }
-  const reps = set.reps === null ? '' : `× ${set.reps}`;
-  if (!loadIsEditable(exercise)) return set.reps === null ? '' : `BW ${reps}`;
-  if (set.weightKg === null) return set.reps === null ? '' : `${set.reps} reps`;
   const entry = loadEntryFor(exercise);
-  const load = entry === 'added' ? `+${showWeight(set.weightKg, unit)}` : entry === 'assistance' ? `${showWeight(set.weightKg, unit)} assist` : showWeight(set.weightKg, unit);
-  return `${load} ${reps}`.trim();
+  const weight = set.weightKg == null || entry === 'bodyweight' || entry === 'none'
+    ? null : showExerciseWeight(set.weightKg, unit, exercise);
+  const load = weight !== null ? (entry === 'added' ? `+${weight}` : entry === 'assistance' ? `${weight} assist` : weight)
+    : entry === 'bodyweight' || entry === 'added' ? 'BW' : null;
+  if (set.durationSeconds != null || isTimedExercise(exercise)) {
+    const time = set.durationSeconds == null ? null : showSetDuration(set.durationSeconds);
+    return [load, time].filter(Boolean).join(' · ');
+  }
+  if (set.reps === null) return load ?? '';
+  return load ? `${load} × ${set.reps}` : `${set.reps} reps`;
 }
 
 // A workout opens on the first exercise with a set still to log, or the first one when all are done.

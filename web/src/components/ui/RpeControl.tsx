@@ -28,6 +28,7 @@ export function getRirColorClass(value: number | null): string {
 export interface RpeControlProps {
   name?: string;
   value: number | null;
+  printedTarget?: string;
   onChange: (value: number | null) => void;
   disabled?: boolean;
   ariaLabel?: string;
@@ -37,6 +38,7 @@ export interface RpeControlProps {
 export function RpeControl({
   name,
   value,
+  printedTarget,
   onChange,
   disabled = false,
   ariaLabel = 'Reps in Reserve (RIR)',
@@ -45,7 +47,7 @@ export function RpeControl({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const displayValue = value !== null ? (value >= 5 ? '5+' : String(Math.round(value))) : null;
+  const displayValue = printedTarget ?? (value !== null ? (value >= 5 ? '5+' : String(Math.round(value))) : null);
 
   return (
     <div

@@ -19,8 +19,9 @@ describe('clock digits', () => {
     expect(formatClockDigits('0:455')).toBe('4:55');
   });
 
-  it('keeps at most four digits and ignores non-digits', () => {
-    expect(pushClockDigits('1234', '5')).toBe('2345');
+  it('keeps at most five digits and ignores non-digits', () => {
+    expect(pushClockDigits('1234', '5')).toBe('12345');
+    expect(pushClockDigits('12345', '6')).toBe('23456');
     expect(pushClockDigits('12', 'a')).toBe('12');
   });
 
@@ -48,6 +49,9 @@ describe('clock digits', () => {
     expect(secondsToClockDigits(90)).toBe('130');
     expect(secondsToClockDigits(null)).toBe('');
     expect(parseClockDigits(secondsToClockDigits(3599))).toBe(3599);
+    expect(formatClockDigits(secondsToClockDigits(7200))).toBe('120:00');
+    expect(parseClockDigits('12000')).toBe(7200);
+    expect(formatClockDigits(normalizeClockDigits('9999'))).toBe('100:39');
   });
 
   it('reads seconds past 59 in the largest entry as overflow, like any other', () => {

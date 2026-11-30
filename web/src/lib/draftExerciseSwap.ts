@@ -2,6 +2,7 @@ import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
 import { demoUrlForName } from './demoLinks';
 import { MAX_SUBSTITUTIONS } from './validation';
 import { exercisesForWrittenName } from './machineVariants';
+import { resistanceModeFor } from './resistanceVariant';
 import { settleMovementQuestion } from './importUncertaintySettle';
 
 const key = (name: string) => name.trim().toLocaleLowerCase();
@@ -29,7 +30,8 @@ export function writtenMovementKey(exercise: Pick<DraftExercise, 'lineId' | 'sou
 export function selectDraftExercise(exercise: DraftExercise, replacement: Exercise, library: Exercise[], keepWrittenName: boolean): DraftExercise {
   const swapping = !!exercise.exerciseId && exercise.exerciseId !== replacement.id;
   const sourceName = swapping || !keepWrittenName || isPlaceholderName(exercise.sourceName) ? replacement.name : exercise.sourceName;
-  const next = { ...exercise, exerciseId: replacement.id, sourceName, demoUrl: demoUrlForName(exercise.demoLinks, sourceName) };
+  const next = { ...exercise, exerciseId: replacement.id, sourceName, demoUrl: demoUrlForName(exercise.demoLinks, sourceName),
+    sets: withExerciseResistance(exercise.sets, replacement) };
   if (!swapping) return next;
   next.uncertainty = settleMovementQuestion(next).uncertainty;
   const previous = library.find(item => item.id === exercise.exerciseId)?.name ?? exercise.sourceName;
@@ -44,12 +46,17 @@ export function selectDraftExercise(exercise: DraftExercise, replacement: Exerci
   return next;
 }
 
+export function withExerciseResistance<T extends { resistanceMode?: DraftExercise['sets'][number]['resistanceMode'] }>(sets: T[], exercise: Exercise): T[] {
+  const resistanceMode = resistanceModeFor(exercise.loadModel, exercise.name);
+  return sets.map(set => set.resistanceMode === resistanceMode ? set : { ...set, resistanceMode });
+}
+
 /** A custom exercise as the server returned it, in the library's shape, before the library reloads. */
 export function customAsExercise(created: CustomExerciseCreated): Exercise {
   return {
     id: created.id, slug: `exercise-${created.id}`, name: created.name, muscle: created.muscle,
     secondaryMuscles: created.secondaryMuscles, equipment: created.equipment, category: created.category,
-    aliases: [], loadStepKg: created.loadStepKg, loadModel: created.loadModel, weightBasis: created.weightBasis,
+    aliases: [], trackingMode: created.trackingMode, loadStepKg: created.loadStepKg, loadModel: created.loadModel, weightBasis: created.weightBasis,
     movementPattern: created.movementPattern, source: 'custom', isCustom: true, archived: created.archived
   };
 }

@@ -51,7 +51,7 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
   }, [notify]);
 
   const pipeline = useImportPipeline({ setSelected, setDraft, onChanged, onComplete: handleComplete });
-  const saver = useImportDraftSaver({ selected, setSelected, draft, setDraft, onChanged, setSaveError });
+  const saver = useImportDraftSaver({ catalog: exercises, selected, setSelected, draft, setDraft, onChanged, setSaveError });
   const busy = pipeline.busy || saver.pending;
   /// Imports thrown away on this screen. The list prop is refreshed after a discard, so until it
   /// lands it can still carry the row that was just removed.

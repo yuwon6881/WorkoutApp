@@ -32,7 +32,8 @@ data class ActiveSetModel(
     /** Seconds the timed set counts down to; null counts up until stopped. */
     val targetSeconds: Int? = null,
     /** False when the account hides reps in reserve: no RIR target or editor is shown. */
-    val trackRir: Boolean = true
+    val trackRir: Boolean = true,
+    val availableLoads: List<Double> = emptyList()
 )
 
 data class NextUp(val exerciseName: String, val detail: String)
@@ -54,7 +55,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val set = exercise.sets.firstOrNull { !it.done }
     val prescription = set?.let { exercise.prescription.getOrNull(it.position) }
     val unit = snapshot.unit
-    val stepKg = exercise.progression?.stepKg?.takeIf { it > 0 } ?: defaultStepKg(unit)
+    val stepKg = exercise.loadStepKg ?: exercise.progression?.stepKg?.takeIf { it > 0 } ?: defaultStepKg(unit)
     val mode = set?.resistanceMode ?: "external"
     val loadEditable = mode in EDITABLE_LOAD_MODES
     val timed = exercise.trackingMode == "duration"
@@ -65,11 +66,11 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         setCount = exercise.sets.size,
         warmup = set?.warmup == true,
         targetReps = if (timed) timedTargetText(prescription) else targetRepsText(prescription),
-        targetRir = prescription?.rir?.takeIf { it.isNotBlank() && snapshot.trackRir },
+        targetRir = if (snapshot.trackRir && !timed && set?.warmup != true) targetRirText(prescription) else null,
         startingReps = (set?.reps ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS)
             .coerceIn(MIN_REPS, MAX_REPS),
-        startingLoad = (set?.weightKg ?: set?.suggestion?.suggestedLoadKg)?.let { roundedDisplay(it, unit) },
-        suggestedLoad = set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { roundedDisplay(it, unit) },
+        startingLoad = (set?.weightKg ?: set?.suggestion?.suggestedLoadKg)?.let { kgToDisplay(it, unit) },
+        suggestedLoad = set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { kgToDisplay(it, unit) },
         loadStep = kgToDisplay(stepKg, unit),
         loadEditable = loadEditable,
         resistanceMode = mode,
@@ -84,7 +85,8 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         timed = timed,
         startingSeconds = set?.durationSeconds,
         targetSeconds = if (timed) timedTargetSeconds(prescription) else null,
-        trackRir = snapshot.trackRir
+        trackRir = snapshot.trackRir,
+        availableLoads = exercise.availableLoadsKg.orEmpty().map { kgToDisplay(it, unit) }
     )
 }
 
@@ -117,8 +119,6 @@ fun nextIncompleteExercise(session: WorkoutSession, afterId: String): WorkoutExe
     val ordered = session.exercises.drop(start + 1) + session.exercises.take(start + 1)
     return ordered.firstOrNull { row -> row.sets.any { !it.done } }
 }
-
-private fun roundedDisplay(kg: Double, unit: String): Double = Math.round(kgToDisplay(kg, unit) * 10) / 10.0
 
 /** The step for an exercise with no resolved rule, matching the server's Progression.DefaultStep. */
 private fun defaultStepKg(unit: String): Double = if (unit == "lb") 5 / WorkoutRepository.LB_PER_KG else 2.5

@@ -16,6 +16,8 @@ describe('timed sets', () => {
     expect(timedTargetSeconds(plan({ repsText: '45s hold' }))).toBe(45);
     expect(timedTargetSeconds(plan({ repsText: '0:45' }))).toBe(45);
     expect(timedTargetSeconds(plan({ repsText: '1:30' }))).toBe(90);
+    expect(timedTargetSeconds(plan({ repsText: '120:00' }))).toBe(7200);
+    expect(timedTargetSeconds(plan({ repsText: '120:01' }))).toBeNull();
     expect(timedTargetSeconds(plan({ repsText: '1 min' }))).toBe(60);
     expect(timedTargetSeconds(plan({ repsText: '30–45 sec each side' }))).toBe(45);
     expect(timedTargetSeconds(plan({ repsText: '~60 seconds' }))).toBe(60);
