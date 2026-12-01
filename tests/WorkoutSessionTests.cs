@@ -658,7 +658,28 @@ public class WorkoutSessionTests
         Assert.Equal(0, Assert.Single(await h.Workouts.Activity(today, today, "UTC", default)).WorkingSets);
     }
 
-    [Fact] public async Task Activity_marks_completed_sessions_on_finish_date_and_active_sessions_on_start_date()
+    [Fact] public async Task Activity_dates_a_workout_that_runs_past_midnight_by_the_day_it_started()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, "Late push", default);
+        await Complete(h, session, 60, 10, 8);
+        await h.Workouts.Finish(session.Id, null, default);
+        // Sunday 23:30 to Monday 00:40: history and session detail say Sunday, so the calendar must too.
+        var entity = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
+        entity.StartedAt = new DateTime(2026, 11, 29, 23, 30, 0, DateTimeKind.Utc);
+        entity.FinishedAt = new DateTime(2026, 11, 30, 0, 40, 0, DateTimeKind.Utc);
+        entity.PausedSeconds = 0;
+        entity.PausedAt = null;
+        await h.Db.SaveChangesAsync();
+
+        var sunday = Assert.Single(await h.Workouts.Activity(new DateOnly(2026, 11, 29), new DateOnly(2026, 11, 29), "UTC", default));
+        Assert.Equal(new DateOnly(2026, 11, 29), sunday.Date);
+        Assert.Equal(70, sunday.TrainingMinutes);
+        Assert.Empty(await h.Workouts.Activity(new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 6), "UTC", default));
+    }
+
+    [Fact] public async Task Activity_marks_completed_and_active_sessions_on_their_start_date()
     {
         var (h, templateId, _) = await Ready();
         await using var _h = h;
@@ -681,7 +702,7 @@ public class WorkoutSessionTests
         Assert.Equal(finished.Id, finishedItem.Id);
         Assert.Equal("Push", finishedItem.Name);
         Assert.Equal("completed", finishedItem.Status);
-        Assert.Equal(DateOnly.FromDateTime(finished.FinishedAt!.Value), finishedItem.Date);
+        Assert.Equal(DateOnly.FromDateTime(finished.StartedAt), finishedItem.Date);
     }
 
     [Fact] public async Task Activity_filters_by_date_range_and_preserves_tenant_isolation()
@@ -715,9 +736,11 @@ public class WorkoutSessionTests
         await Complete(h, s, 60, 10, 8);
         var finished = await h.Workouts.Finish(s.Id, null, default);
 
-        // Set finishedAt to 23:30 UTC on 2026-06-15
+        // Started at 23:30 UTC on 2026-06-15; the workout is dated by its start.
         var entity = await h.Db.Workouts.SingleAsync(w => w.Id == finished.Id);
-        entity.FinishedAt = new DateTime(2026, 6, 15, 23, 30, 0, DateTimeKind.Utc);
+        entity.StartedAt = new DateTime(2026, 6, 15, 23, 30, 0, DateTimeKind.Utc);
+        entity.FinishedAt = new DateTime(2026, 6, 15, 23, 50, 0, DateTimeKind.Utc);
+        entity.PausedAt = null;
         await h.Db.SaveChangesAsync();
 
         // In Asia/Tokyo (UTC+9), 23:30 UTC on June 15 is 08:30 on June 16
@@ -769,7 +792,9 @@ public class WorkoutSessionTests
         await Complete(h, s1, 60, 10, 8);
         await h.Workouts.Finish(s1.Id, null, default);
         var e1 = await h.Db.Workouts.SingleAsync(w => w.Id == s1.Id);
-        e1.FinishedAt = new DateTime(2026, 3, 7, 4, 30, 0, DateTimeKind.Utc);
+        e1.StartedAt = new DateTime(2026, 3, 7, 4, 30, 0, DateTimeKind.Utc);
+        e1.FinishedAt = new DateTime(2026, 3, 7, 5, 30, 0, DateTimeKind.Utc);
+        e1.PausedAt = null;
 
         // After transition (EDT = UTC-4): March 9, 2026 at 03:30 UTC -> March 8 at 23:30 EDT
         // Start another session for user

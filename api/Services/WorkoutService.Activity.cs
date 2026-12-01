@@ -27,8 +27,11 @@ public sealed partial class WorkoutService
         if (canCache) readCache!.TryGetValue(cacheKey, out completed);
         if (completed is null)
         {
-            var rows = await db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null &&
-                w.FinishedAt >= startUtc && w.FinishedAt < endUtc).WithoutSnapshots().ToListAsync(ct);
+            // A workout is dated by its start, as history and session detail date it, so one that runs past
+            // midnight stays on the day it began. It cannot finish before it starts, so the finish bound
+            // keeps the (UserId, FinishedAt) index doing the narrowing.
+            var rows = await db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null && w.FinishedAt >= startUtc &&
+                w.StartedAt >= startUtc && w.StartedAt < endUtc).WithoutSnapshots().ToListAsync(ct);
             completed = await ActivityRows(rows, start, end, zone, ct);
             if (canCache) readCache!.Set(cacheKey, completed,
                 new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2) });
@@ -57,7 +60,7 @@ public sealed partial class WorkoutService
         {
             var isCompleted = w.FinishedAt != null;
             var timestamp = isCompleted ? w.FinishedAt!.Value : w.StartedAt;
-            var localDateTime = TimeZoneInfo.ConvertTimeFromUtc(timestamp, zone);
+            var localDateTime = TimeZoneInfo.ConvertTimeFromUtc(w.StartedAt, zone);
             var localDate = DateOnly.FromDateTime(localDateTime);
             if (localDate < start || localDate > end) continue;
 
@@ -70,7 +73,7 @@ public sealed partial class WorkoutService
                 minutes = Math.Max(1, (int)Math.Round(Math.Max(0, (timestamp - w.StartedAt).TotalSeconds - paused) / 60));
             }
             items.Add(new ActivityEntry(new WorkoutActivityItem(w.Id, w.Name, status, localDate,
-                isCompleted ? workingSets.GetValueOrDefault(w.Id) : null, minutes), timestamp));
+                isCompleted ? workingSets.GetValueOrDefault(w.Id) : null, minutes), w.StartedAt));
         }
 
         return items;
