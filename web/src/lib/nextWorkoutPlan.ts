@@ -1,33 +1,45 @@
-import type { Exercise, Template, Unit } from '../types';
+import type { DraftExercise, Template } from '../types';
 import { templateToDraft } from './activeSlot';
-import { lastPerformedSet, type ExerciseLastPerformed } from './lastPerformed';
+import { summarizeSets } from './setSummary';
+import { showSetCount } from './training';
 import { estimateWorkoutMinutes } from './workoutEstimate';
 
-export type NextWorkoutPlanRow = { key: string; name: string; last: string | null };
+export type NextWorkoutPlanRow = { key: string; name: string; target: string | null };
 export type NextWorkoutPlan = { minutes: number | null; rows: NextWorkoutPlanRow[]; more: number };
 
+/// Pre-filled load labels by line id then set position, as the start preview shows them.
+export type PlannedLoads = ReadonlyMap<string, readonly (string | null | undefined)[]>;
+
+/// Today's working sets for one exercise, in the order the preview lists them: the first working
+/// line as "120 kg × 2 · 4 sets", then how many working sets follow on other lines. The load is the
+/// one Start would pre-fill (or the printed load hint when the server has none) and stays absent when
+/// unknown; the line is null when the day prescribes no working sets.
+export function plannedWorkingTarget(exercise: DraftExercise, loads: readonly (string | null | undefined)[] | undefined): string | null {
+  const working = summarizeSets(exercise.sets, false, loads).filter(line => !line.warmup);
+  const first = working[0];
+  if (!first) return null;
+  const reps = first.target === '—' ? null : first.target;
+  const set = first.load && reps ? `${first.load} × ${reps}` : first.load ?? reps;
+  const counted = set ? `${set} · ${showSetCount(first.count)}` : showSetCount(first.count);
+  const following = working.slice(1).reduce((total, line) => total + line.count, 0);
+  return following > 0 ? `${counted}, then ${following} more` : counted;
+}
+
 /// The Overview hero's glimpse of the next workout: its estimated length at the planned rests and
-/// its first few exercises, each with the last top set logged for it. The last set is history, never
-/// a target, and stays absent when the movement has none.
+/// its first few exercises, each with the working sets planned for today. History ("Last: …") lives
+/// in the preview, where it is labelled; here it would read as today's target and contradict it.
 export function nextWorkoutPlan(
   template: Template,
-  lastPerformed: ReadonlyMap<string, ExerciseLastPerformed>,
-  catalog: readonly Exercise[],
-  unit: Unit,
+  loads: PlannedLoads | undefined,
   defaultRestSeconds: number,
   shown = 3
 ): NextWorkoutPlan {
   const day = templateToDraft(template);
-  const byId = new Map(catalog.map(exercise => [exercise.id, exercise]));
-  const rows = day.exercises.slice(0, shown).map(exercise => {
-    const last = exercise.exerciseId ? lastPerformed.get(exercise.exerciseId) : undefined;
-    const known = exercise.exerciseId ? byId.get(exercise.exerciseId) : undefined;
-    return {
-      key: exercise.lineId,
-      name: exercise.sourceName,
-      last: last ? lastPerformedSet(last, unit, known ?? {}) : null
-    };
-  });
+  const rows = day.exercises.slice(0, shown).map(exercise => ({
+    key: exercise.lineId,
+    name: exercise.sourceName,
+    target: plannedWorkingTarget(exercise, loads?.get(exercise.lineId))
+  }));
   return {
     minutes: estimateWorkoutMinutes(day.exercises, defaultRestSeconds),
     rows,

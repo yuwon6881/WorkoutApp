@@ -32,6 +32,13 @@ public class MuscleAttributionTests
     }
 
     [Fact]
+    public void An_apostrophe_joins_its_word_and_farmers_carries_still_credit_forearms()
+    {
+        Assert.Contains(MuscleAttribution.For("Farmer's Walk", null, null), credit => credit.Region == MuscleRegions.Forearms);
+        Assert.Contains(MuscleAttribution.For("Farmer Walk", null, null), credit => credit.Region == MuscleRegions.Forearms);
+    }
+
+    [Fact]
     public void Unknown_free_text_with_an_unrecognisable_name_stays_unattributed()
     {
         Assert.Empty(MuscleAttribution.For("Mystery movement", "Alien Muscle", null));

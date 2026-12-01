@@ -184,9 +184,13 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
       name: e.name,
       sets: e.sets.map(s => ({ warmup: Boolean(s.warmup) }))
     }));
-    const muscleSummary = getPlannedMuscleCredits(planned, data.exercises);
-    const topMuscles = (data.workoutHero?.sessionId === activeWorkout.id && data.workoutHero.sessionRevision === activeWorkout.revision
-      ? data.workoutHero.muscles : muscleSummary.muscles).slice(0, 3);
+    // Logging a set bumps the session revision without changing which muscles are planned. Overview
+    // does not load the exercise library, and without it the client credits name rules alone (Bench
+    // Press loses Chest), so the server's list for this session stays the answer until the library
+    // is here to recompute it after an exercise change.
+    const serverHero = data.workoutHero?.sessionId === activeWorkout.id ? data.workoutHero : null;
+    const serverCurrent = serverHero && (serverHero.sessionRevision === activeWorkout.revision || data.exercises.length === 0);
+    const topMuscles = (serverCurrent ? serverHero.muscles : getPlannedMuscleCredits(planned, data.exercises).muscles).slice(0, 3);
 
     return (
       <section className="panel next-workout-hero is-active" aria-label="Active workout in progress">

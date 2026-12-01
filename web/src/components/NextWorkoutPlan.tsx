@@ -1,22 +1,26 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { Clock3 } from 'lucide-react';
 import type { Bootstrap, Template } from '../types';
 import { api } from '../lib/api';
+import { templateToDraft } from '../lib/activeSlot';
+import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { nextWorkoutPlan } from '../lib/nextWorkoutPlan';
+import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
 import { Skeleton } from './ui/Skeleton';
 import { useCachedViewRead } from './useCachedViewRead';
-import { useLastPerformedRead } from './useLastPerformed';
 import './NextWorkoutPlan.css';
 
-/// The next workout's length and opening exercises, so the hero answers "what am I doing today?"
-/// without opening the preview. Both optional reads reuse the account-scoped memory cache so
-/// switching tabs does not fetch them again.
+/// The next workout's length and opening exercises with today's planned sets, so the hero answers
+/// "what am I doing today?" without opening the preview. The loads are the ones the preview shows and
+/// Start pre-fills (`GET /api/templates/{id}/start-preview`), read for the active gym. Both reads reuse
+/// the account-scoped memory cache so switching tabs does not fetch them again.
 export function NextWorkoutPlan({ data, templateId, unconfirmed = false }: {
   data: Bootstrap;
   templateId: string;
   unconfirmed?: boolean;
 }) {
   const confirmed = !unconfirmed;
+  const { gym } = useContext(GymAvailabilityContext);
   const loaded = data.templates?.find(template => template.id === templateId && template.exercises.length > 0);
   const templateRead = useCachedViewRead<Template>(
     `template:${templateId}`,
@@ -24,14 +28,23 @@ export function NextWorkoutPlan({ data, templateId, unconfirmed = false }: {
     signal => api.getTemplate(templateId, signal),
     confirmed && !loaded
   );
-  const last = useLastPerformedRead(confirmed);
+  const previewRead = useCachedViewRead<StartPreviewExercise[]>(
+    `start-preview:${templateId}:${gym?.active.id ?? ''}`,
+    1,
+    signal => api.startPreview(templateId, signal),
+    confirmed
+  );
   const template = loaded ?? templateRead.value;
   const templateUnavailable = confirmed && !template && !templateRead.loading;
-  const waiting = !templateUnavailable && (!confirmed || (!template && templateRead.loading) || !last.settled);
+  // A failed load read leaves the printed prescription, as the preview does; it never blocks the rows.
+  const loadsSettled = previewRead.value !== undefined || Boolean(previewRead.error) || !previewRead.loading;
+  const waiting = !templateUnavailable && (!confirmed || (!template && templateRead.loading) || !loadsSettled);
 
-  const plan = useMemo(() => template && last.settled
-    ? nextWorkoutPlan(template, last.map, data.exercises, data.preferences.unit, data.preferences.restSeconds ?? 90)
-    : null, [template, last.settled, last.map, data.exercises, data.preferences.unit, data.preferences.restSeconds]);
+  const plan = useMemo(() => {
+    if (!template || !loadsSettled) return null;
+    const loads = previewRead.value ? dayPreviewLoads(templateToDraft(template), previewRead.value, data.exercises, data.preferences.unit) : undefined;
+    return nextWorkoutPlan(template, loads, data.preferences.restSeconds ?? 90);
+  }, [template, loadsSettled, previewRead.value, data.exercises, data.preferences.unit, data.preferences.restSeconds]);
 
   // Rows are reserved while the plan is read, so the hero does not grow under the reader.
   if (waiting) return (
@@ -52,7 +65,7 @@ export function NextWorkoutPlan({ data, templateId, unconfirmed = false }: {
         {plan.rows.map(row => (
           <li key={row.key} className="hero-plan-row">
             <span className="hero-plan-name">{row.name}</span>
-            {row.last && <span className="hero-plan-last"><span className="sr-only">Last time </span>{row.last}</span>}
+            {row.target && <span className="hero-plan-target"><span className="sr-only">Today </span>{row.target}</span>}
           </li>
         ))}
       </ul>

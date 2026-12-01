@@ -1,6 +1,6 @@
 import type { ProgramSummary } from '../types';
 import { capProgramName } from '../lib/programName';
-import { programWeekCompletion, weekCompletionCaption } from '../lib/programWeekCompletion';
+import { programFinished, programWeekCompletion, weekCompletionCaption } from '../lib/programWeekCompletion';
 import './ProgramWeekCompletion.css';
 
 /// Factual completion ring and progress caption for the current program week. Completed workouts
@@ -8,8 +8,9 @@ import './ProgramWeekCompletion.css';
 /// workout shows where it stands without the skip being counted as done.
 export function ProgramWeekCompletion({ program, standalone = false }: { program: ProgramSummary | null; standalone?: boolean }) {
   const completion = programWeekCompletion(program);
-  const title = completion ? `Week ${completion.week}` : 'Training week';
-  const progress = completion ? weekCompletionCaption(completion) : 'No active program';
+  const finished = programFinished(program);
+  const title = completion ? `Week ${completion.week}` : finished ? 'Program finished' : 'Training week';
+  const progress = completion ? weekCompletionCaption(completion) : finished ? 'Every week is done' : 'No active program';
   const skippedLabel = completion?.skipped ? ` and ${completion.skipped} skipped` : '';
 
   const ring = (
@@ -17,7 +18,7 @@ export function ProgramWeekCompletion({ program, standalone = false }: { program
       className="weekly-completion-ring"
       viewBox="0 0 100 100"
       role="img"
-      aria-label={completion ? `${completion.completed} of ${completion.total} workouts completed${skippedLabel} in program week ${completion.week}` : 'Weekly completion: no active program'}
+      aria-label={completion ? `${completion.completed} of ${completion.total} workouts completed${skippedLabel} in program week ${completion.week}` : finished ? 'Program finished' : 'Weekly completion: no active program'}
     >
       <circle className="completion-track" cx="50" cy="50" r="42" />
       {/* Drawn first and from the top through both shares, so the completed arc covers its start. */}

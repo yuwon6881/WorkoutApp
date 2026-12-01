@@ -22,7 +22,9 @@ const BUCKET_REGIONS: Record<string, string[]> = {
 };
 
 function normalize(value: string): string {
-  const cleaned = value.trim().toLowerCase().replace(/[^a-z0-9]/g, ' ');
+  // An apostrophe joins its word, as the server's CatalogService.Normalize does, so "Farmer's Walk"
+  // earns the same credits in the launch summary and here.
+  const cleaned = value.trim().toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]/g, ' ');
   const words = cleaned.split(/\s+/).filter(Boolean).join(' ');
   return words.replace(/\b(pull|push|chin|sit|step|hang|warm) (ups?|downs?)\b/g, '$1$2');
 }
@@ -49,7 +51,7 @@ function primaryRefinement(bucket: string, name: string): string[] {
   }
 
   if (bucket === 'biceps and forearms') {
-    if (hasAny(name, 'wrist', 'pinch', 'hold', 'farmer')) return ['Forearms'];
+    if (hasAny(name, 'wrist', 'pinch', 'hold', 'farmer', 'farmers')) return ['Forearms'];
     if (hasAny(name, 'hammer', 'zottman')) return ['Biceps', 'Forearms'];
     if (hasWord(name, 'curl')) return ['Biceps'];
   }

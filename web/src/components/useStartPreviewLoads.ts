@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import type { DraftWorkout, Exercise, Unit } from '../types';
 import { api } from '../lib/api';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
-import { previewLoadsByLine, type StartPreviewExercise } from '../lib/startPreviewLoads';
+import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
 
 type LoadedPreview = {
   templateId: string;
@@ -44,13 +44,7 @@ export function useStartPreviewLoads(templateId: string | null, day: DraftWorkou
   const current = loaded && templateId && loaded.templateId === templateId && loaded.requestId === requestId
     ? loaded
     : null;
-  const loads = useMemo(() => {
-    if (!day || !current?.exercises) return undefined;
-    const catalogById = new Map(exercises.map(exercise => [exercise.id, exercise]));
-    const catalogByName = new Map(exercises.map(exercise => [exercise.name.toLowerCase().trim(), exercise]));
-    const byLine = new Map(day.exercises.map(exercise => [exercise.lineId,
-      (exercise.exerciseId ? catalogById.get(exercise.exerciseId) : undefined) ?? catalogByName.get(exercise.sourceName.toLowerCase().trim())]));
-    return previewLoadsByLine(current.exercises, byLine, unit);
-  }, [day, current, exercises, unit]);
+  const loads = useMemo(() => day && current?.exercises ? dayPreviewLoads(day, current.exercises, exercises, unit) : undefined,
+    [day, current, exercises, unit]);
   return { loads, settled: !templateId || current !== null };
 }

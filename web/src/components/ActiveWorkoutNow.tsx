@@ -3,7 +3,7 @@ import { Timer } from 'lucide-react';
 import type { Session } from '../types';
 import { restTimer, remainingRestSeconds } from '../lib/restTimer';
 import { restPhase, restShareLeft } from '../lib/restDisplay';
-import { firstOpenExercise } from '../lib/workoutLogging';
+import { activeWorkoutStep } from '../lib/activeWorkoutNow';
 import { showClock } from '../lib/training';
 import { useVisibleClock } from '../lib/useVisibleClock';
 
@@ -17,12 +17,10 @@ export function ActiveWorkoutNow({ session }: { session: Session }) {
     return restTimer.subscribe(setRest);
   }, []);
   const now = useVisibleClock(rest.endsAt > Date.now());
-  const exercise = session.exercises[firstOpenExercise(session)];
-  if (!exercise) return null;
-  const working = exercise.sets.filter(set => !set.warmup);
-  const nextWorking = working.findIndex(set => !set.done);
-  const allDone = session.exercises.every(item => item.sets.every(set => set.done));
-  const step = allDone ? 'Every set logged' : nextWorking >= 0 ? `Set ${nextWorking + 1} of ${working.length}` : 'Warm-up';
+  const standing = activeWorkoutStep(session);
+  const exercise = standing ? session.exercises[standing.index] : undefined;
+  if (!standing || !exercise) return null;
+  const { allDone, step } = standing;
   const resting = restPhase(rest, now) === 'running';
 
   return (

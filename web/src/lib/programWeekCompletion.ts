@@ -8,6 +8,9 @@ import type { ProgramSummary } from '../types';
 export function programWeekCompletion(program: ProgramSummary | null) {
   if (!program) return null;
   if (!program.active && !program.progress) return null;
+  // A finished run has no current week; counting one would read "Week 1 · Rest week" beside the
+  // hero's "Program finished". The caller names the finished state instead.
+  if (programFinished(program)) return null;
   const week = program.progress?.currentWeek
     ?? program.days.find(day => day.id === program.nextTemplateId)?.week
     ?? program.days.at(-1)?.week
@@ -29,4 +32,9 @@ export function weekCompletionCaption(completion: { completed: number; skipped: 
   if (!completion.total) return 'Rest week';
   const done = `${completion.completed} of ${completion.total} completed`;
   return completion.skipped > 0 ? `${done}, ${completion.skipped} skipped` : done;
+}
+
+/** A program whose run is over (still in the active slot until restarted or moved) with no open week. */
+export function programFinished(program: ProgramSummary | null): boolean {
+  return Boolean(program && program.lifecycleStatus === 'completed' && !program.progress);
 }

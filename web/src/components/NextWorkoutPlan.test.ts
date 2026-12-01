@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
 import { ViewReadScopeContext } from '../lib/viewReadScope';
-import type { ExerciseLastPerformed } from '../lib/lastPerformed';
+import type { StartPreviewExercise } from '../lib/startPreviewLoads';
 import { NextWorkoutPlan } from './NextWorkoutPlan';
 import { mockBootstrap, mockTemplate } from './nextWorkoutHeroTestFixtures';
 
@@ -13,15 +13,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('NextWorkoutPlan view cache sharing', () => {
-  it('reuses cached last-performed metadata and cached template within the same scope', () => {
+const preview: StartPreviewExercise[] = [{
+  templateExerciseId: 'te-1',
+  sets: [
+    { position: 0, warmup: false, weightKg: 72.5, resistanceMode: 'external' },
+    { position: 1, warmup: false, weightKg: 72.5, resistanceMode: 'external' }
+  ]
+}];
+
+describe('NextWorkoutPlan', () => {
+  it('shows today\'s planned sets at the start preview\'s loads, reusing cached reads within the same scope', () => {
     const scope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
-    const template = mockTemplate({ id: 'tpl-1' });
-    const lastRows: ExerciseLastPerformed[] = [{
-      exerciseId: 'bench', weightKg: 100, reps: 8, durationSeconds: null, finishedAt: '2026-10-27T12:00:00Z'
-    }];
-    viewReadCache.set(`${scope}:template:tpl-1`, 1, template);
-    viewReadCache.set(`${scope}:last-performed`, 1, lastRows);
+    const previewSpy = vi.spyOn(api, 'startPreview');
+    viewReadCache.set(`${scope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
+    viewReadCache.set(`${scope}:start-preview:tpl-1:`, 1, preview);
 
     const html = renderToStaticMarkup(createElement(
       ViewReadScopeContext,
@@ -30,18 +35,17 @@ describe('NextWorkoutPlan view cache sharing', () => {
     ));
 
     expect(html).toContain('Bench Press');
-    expect(html).toContain('100 kg');
+    expect(html).toContain('72.5 kg × 8–10 · 2 sets');
     expect(html).not.toContain('hero-plan-skeleton');
+    expect(previewSpy).not.toHaveBeenCalled();
   });
 
   it('keeps the plan skeleton reserved while launch confirmation is pending', () => {
     const templateSpy = vi.spyOn(api, 'getTemplate');
-    const lastSpy = vi.spyOn(api, 'lastPerformed');
+    const previewSpy = vi.spyOn(api, 'startPreview');
     const scope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
     viewReadCache.set(`${scope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
-    viewReadCache.set(`${scope}:last-performed`, 1, [{
-      exerciseId: 'bench', weightKg: 100, reps: 8, durationSeconds: null, finishedAt: '2026-10-27T12:00:00Z'
-    }]);
+    viewReadCache.set(`${scope}:start-preview:tpl-1:`, 1, preview);
 
     const html = renderToStaticMarkup(createElement(
       ViewReadScopeContext,
@@ -52,16 +56,14 @@ describe('NextWorkoutPlan view cache sharing', () => {
     expect(html).toContain('hero-plan-skeleton');
     expect(html).not.toContain('Bench Press');
     expect(templateSpy).not.toHaveBeenCalled();
-    expect(lastSpy).not.toHaveBeenCalled();
+    expect(previewSpy).not.toHaveBeenCalled();
   });
 
   it('invalidates cached plan reads when the account or resource version scope changes', () => {
     const oldScope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
     const nextScope = JSON.stringify(['acc-1', { templates: 1, history: 2 }]);
     viewReadCache.set(`${oldScope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
-    viewReadCache.set(`${oldScope}:last-performed`, 1, [{
-      exerciseId: 'bench', weightKg: 100, reps: 8, durationSeconds: null, finishedAt: '2026-10-27T12:00:00Z'
-    }]);
+    viewReadCache.set(`${oldScope}:start-preview:tpl-1:`, 1, preview);
 
     const html = renderToStaticMarkup(createElement(
       ViewReadScopeContext,

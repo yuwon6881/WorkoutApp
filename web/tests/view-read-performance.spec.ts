@@ -98,19 +98,19 @@ test('exercise insight ranges survive a return visit in memory', async ({ page }
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await page.getByRole('button', { name: 'Overview', exact: true }).filter({ visible: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
-    // Overview still reads last-performed metadata for the plan; the library does not need it.
+    // Overview's plan shows today's planned sets, not history, so neither view reads last-performed.
     await expect(page.locator('.hero-plan')).toBeVisible();
     await expect(page.locator('.hero-plan')).toContainText(exercise.name);
     await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).first().click();
     await expect(page.getByRole('textbox', { name: 'Search exercises', exact: true })).toBeVisible();
-    expect(metadataReads).toBe(1);
+    expect(metadataReads).toBe(0);
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.request.delete(`/api/templates/${template.id}`, { headers });
   }
 });
 
-test('the exercise library does not request the next-workout plan metadata', async ({ page }, info) => {
+test('the next-workout plan reads its planned loads once across tab switches', async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   await page.evaluate(() => localStorage.removeItem('workout-launch-snapshot'));
@@ -138,9 +138,9 @@ test('the exercise library does not request the next-workout plan metadata', asy
     templateReads++;
     return route.continue();
   });
-  await page.route('**/api/exercises/last-performed', route => {
+  await page.route(`**/api/templates/${template.id}/start-preview`, route => {
     metadataReads++;
-    return route.fulfill({ json: [{ exerciseId: exercise.id, weightKg: 100, reps: 8, durationSeconds: null, finishedAt: '2026-10-27T12:00:00Z' }] });
+    return route.continue();
   });
   try {
     await page.goto('/');

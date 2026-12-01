@@ -12,7 +12,7 @@ public sealed record WorkoutHeroView(Guid? TemplateId, Guid? SessionId, int? Ses
 public static class WorkoutHeroReadService
 {
     private sealed record Planned(Guid? ExerciseId, string Name, int Sets);
-    private sealed record Metadata(Guid Id, string Muscle, string SecondaryMusclesJson);
+    private sealed record Metadata(Guid Id, string Name, string Muscle, string SecondaryMusclesJson);
 
     public static async Task<WorkoutHeroView> Get(AppDb db, Guid? nextId, SessionView? session, CancellationToken ct)
     {
@@ -41,13 +41,13 @@ public static class WorkoutHeroReadService
             foreach (var exerciseId in ids)
             {
                 if (shared.TryGetValue(exerciseId, out var seed))
-                    metadata[exerciseId] = new Metadata(seed.Id, seed.Muscle, seed.SecondaryMusclesJson);
+                    metadata[exerciseId] = new Metadata(seed.Id, seed.Name, seed.Muscle, seed.SecondaryMusclesJson);
                 else missing.Add(exerciseId);
             }
             if (missing.Count > 0)
             {
                 var custom = await db.CustomExercises.AsNoTracking().Where(row => missing.Contains(row.Id))
-                    .Select(row => new Metadata(row.Id, row.Muscle, row.SecondaryMusclesJson)).ToListAsync(ct);
+                    .Select(row => new Metadata(row.Id, row.Name, row.Muscle, row.SecondaryMusclesJson)).ToListAsync(ct);
                 foreach (var row in custom) metadata[row.Id] = row;
             }
         }
@@ -55,7 +55,8 @@ public static class WorkoutHeroReadService
         foreach (var row in planned)
         {
             var exercise = row.ExerciseId is { } exerciseId ? metadata.GetValueOrDefault(exerciseId) : null;
-            foreach (var credit in MuscleAttribution.For(row.Name, exercise?.Muscle,
+            // The library name, as the preview and the client credit it; the written name only when unlinked.
+            foreach (var credit in MuscleAttribution.For(exercise?.Name ?? row.Name, exercise?.Muscle,
                 exercise is null ? [] : Json.Read<List<string>>(exercise.SecondaryMusclesJson)))
                 muscles[credit.Region] = muscles.GetValueOrDefault(credit.Region) + credit.Weight * row.Sets;
         }

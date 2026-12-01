@@ -118,7 +118,7 @@ public static class MuscleAttribution
 
     private static List<string> ArmRefinement(string name)
     {
-        if (HasAny(name, "wrist", "pinch", "hold", "farmer")) return [MuscleRegions.Forearms];
+        if (HasAny(name, "wrist", "pinch", "hold", "farmer", "farmers")) return [MuscleRegions.Forearms];
         if (HasAny(name, "hammer", "zottman")) return BicepsAndForearms.ToList();
         if (HasWord(name, "curl")) return [MuscleRegions.Biceps];
         return [];

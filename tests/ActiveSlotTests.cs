@@ -227,6 +227,22 @@ public class ActiveSlotTests
     }
 
     [Fact]
+    public async Task Hero_credits_muscles_from_the_linked_library_name_as_the_preview_does()
+    {
+        var (h, benchId) = await Ready();
+        await using var _h = h;
+        // Written as the program prints it, linked to the library's "Bench press": the preview and
+        // the client credit the library name, so the launch summary must rank the same muscles.
+        var day = await h.Templates.Create(Harness.Template("Push", Harness.Exercise(benchId, "Main lift", Harness.Set(8, 10))), null, 1, 0, default);
+
+        var hero = await WorkoutHeroReadService.Get(h.Db, day.Id, null, default);
+
+        var expected = MuscleAttribution.For("Bench press", "Chest", []).Select(credit => credit.Region).Order().ToList();
+        Assert.Contains("Triceps", expected);
+        Assert.Equal(expected, hero.Muscles.Select(muscle => muscle.Muscle).Order().ToList());
+    }
+
+    [Fact]
     public async Task Completed_active_standalone_suppresses_library_fallback()
     {
         var (h, benchId) = await Ready();

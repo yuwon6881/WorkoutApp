@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgramSummary } from '../types';
-import { programWeekCompletion, weekCompletionCaption } from './programWeekCompletion';
+import { programFinished, programWeekCompletion, weekCompletionCaption } from './programWeekCompletion';
 
 function program(): ProgramSummary {
   return {
@@ -47,6 +47,13 @@ describe('program week completion', () => {
       templateId: String(position), status: 'completed', isRestDay: false, position
     }));
     expect(programWeekCompletion(value)).toEqual({ week: 2, completed: 10, skipped: 0, total: 10, ratio: 1, skippedRatio: 0 });
+  });
+
+  it('counts no week for a finished run, which the launch read sends without progress', () => {
+    const finished = { ...program(), lifecycleStatus: 'completed' as const, days: [], progress: null };
+    expect(programWeekCompletion(finished)).toBeNull();
+    expect(programFinished(finished)).toBe(true);
+    expect(programFinished(program())).toBe(false);
   });
 });
 

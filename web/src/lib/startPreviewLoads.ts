@@ -1,4 +1,4 @@
-import type { Exercise, Unit } from '../types';
+import type { DraftWorkout, Exercise, Unit } from '../types';
 import { showExerciseWeight } from './weightBasis';
 
 /// A planned set's load as Start would pre-fill it (`GET /api/templates/{id}/start-preview`).
@@ -34,4 +34,19 @@ export function previewLoadsByLine(
     result.set(idKey, labels);
   }
   return result;
+}
+
+/// The preview's load labels for a day, each line resolved to its catalog exercise (by id, else by
+/// written name) so per-side and other weight bases read as the workout enters them.
+export function dayPreviewLoads(
+  day: DraftWorkout,
+  previews: readonly StartPreviewExercise[],
+  catalog: readonly Exercise[],
+  unit: Unit
+): Map<string, (string | null)[]> {
+  const catalogById = new Map(catalog.map(exercise => [exercise.id, exercise]));
+  const catalogByName = new Map(catalog.map(exercise => [exercise.name.toLowerCase().trim(), exercise]));
+  const byLine = new Map(day.exercises.map(exercise => [exercise.lineId,
+    (exercise.exerciseId ? catalogById.get(exercise.exerciseId) : undefined) ?? catalogByName.get(exercise.sourceName.toLowerCase().trim())]));
+  return previewLoadsByLine(previews, byLine, unit);
 }

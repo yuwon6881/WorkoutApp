@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, SetPrescription, TemplateExercise } from '../types';
-import { getPlannedMuscleCredits } from './programMuscles';
+import { exerciseCredits, getPlannedMuscleCredits } from './programMuscles';
 
 function catalogExercise(id: string, muscle: string, secondaryMuscles: string[] = []): Exercise {
   return {
@@ -132,5 +132,10 @@ describe('getPlannedMuscleCredits', () => {
     expect(getPlannedMuscleCredits([slot], catalog).muscles).toEqual([{ muscle: 'Chest', sets: 2 }]);
     expect(getPlannedMuscleCredits([{ ...slot, exerciseId: 'legs', name: 'Leg Extension' }], catalog).muscles)
       .toEqual([{ muscle: 'Quads', sets: 2 }]);
+  });
+
+  it('reads an apostrophe as the server does, so Farmer\'s Walk credits Forearms on both sides', () => {
+    expect([...exerciseCredits("Farmer's Walk", undefined).keys()]).toContain('Forearms');
+    expect([...exerciseCredits('Farmers Walk', undefined).keys()]).toContain('Forearms');
   });
 });

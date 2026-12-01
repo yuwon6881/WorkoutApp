@@ -18,6 +18,17 @@ describe('NextWorkoutHero', () => {
     expect(html).toContain('Chest');
   });
 
+  it('keeps the server\'s session muscles after a logged set when Overview has no exercise library', () => {
+    // A logged set moved the session to revision 2; the launch summary was read at revision 1.
+    const activeWorkout = mockSession({ revision: 2, exercises: [mockSession().exercises[0]] });
+    const data = mockBootstrap({ activeWorkout, exercises: [], workoutHero: { templateId: null, sessionId: activeWorkout.id,
+      sessionRevision: 1, completedStandaloneName: null, workingSets: 2, muscles: [{ muscle: 'Chest', sets: 2 }] } });
+    const html = renderToStaticMarkup(React.createElement(NextWorkoutHero, {
+      data, onStart: () => {}, onResume: () => {}, onProgram: () => {}
+    }));
+    expect(html).toContain('Chest');
+  });
+
   it('recognizes a finished standalone slot without loading templates', () => {
     const data = mockBootstrap({ templates: [], nextWorkout: null, workoutHero: {
       templateId: null, sessionId: null, sessionRevision: null, completedStandaloneName: 'Push', workingSets: null, muscles: []

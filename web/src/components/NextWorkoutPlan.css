@@ -1,4 +1,4 @@
-/* The hero's glimpse of the next workout: length, then its opening exercises with last top sets. */
+/* The hero's glimpse of the next workout: length, then its opening exercises with today's planned sets. */
 .hero-plan {
   display: flex;
   flex-direction: column;
@@ -44,7 +44,7 @@
   font-weight: 560;
 }
 
-.hero-plan-last {
+.hero-plan-target {
   flex: none;
   color: var(--muted);
   font-size: var(--font-secondary);
