@@ -15,9 +15,11 @@ public static class HistoryReadService
         {
             at = HistoryCursorTime.Utc(at);
             // The redundant bound lets the index seek to the cursor.
-            query = query.Where(x => x.FinishedAt <= at && (x.FinishedAt < at || (x.FinishedAt == at && x.Id.CompareTo(id) < 0)));
+            query = query.Where(x => x.StartedAt <= at && (x.StartedAt < at || (x.StartedAt == at && x.Id.CompareTo(id) < 0)));
         }
-        var rows = await query.OrderByDescending(x => x.FinishedAt).ThenByDescending(x => x.Id).Take(size + 1).WithoutSnapshots().ToListAsync(ct);
+        // Newest start first: rows are dated and grouped into months by their start, so a workout that
+        // ran past midnight (or a month end) sits with the day it began and no month heading repeats.
+        var rows = await query.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Take(size + 1).WithoutSnapshots().ToListAsync(ct);
         var selected = rows.Take(size).ToList();
         var ids = selected.Select(x => x.Id).ToList();
         var totals = ids.Count == 0 ? new Dictionary<Guid, HistoryTotals>()
@@ -46,7 +48,7 @@ public static class HistoryReadService
         }).ToList();
         var last = selected.LastOrDefault();
         var more = rows.Count > size;
-        return new { total, sessions, nextBeforeAt = more ? last?.FinishedAt : null, nextBeforeId = more ? last?.Id : null, summaryOnly = true };
+        return new { total, sessions, nextBeforeAt = more ? last?.StartedAt : null, nextBeforeId = more ? last?.Id : null, summaryOnly = true };
     }
 
     private sealed record HistoryTotals(int Working, int Warmup, int ExternalCount, int SystemCount, double? Volume, double? SystemVolume);

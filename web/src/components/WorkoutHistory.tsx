@@ -69,7 +69,7 @@ export function WorkoutHistory({
     } else if (initial) {
       setPage(initial); setLoading(false);
       const last = initial.sessions.at(-1);
-      setCursor({ at: last?.finishedAt ?? null, id: last?.id ?? null });
+      setCursor({ at: last?.startedAt ?? null, id: last?.id ?? null });
     } else {
       const snapshot = viewReadCache.get<HistorySummaryPage>(readKey, refreshKey);
       setPage({ total: snapshot?.total ?? 0, page: 0, size: 20, sessions: snapshot?.sessions ?? [] });

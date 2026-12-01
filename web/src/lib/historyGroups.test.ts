@@ -17,6 +17,17 @@ describe('history months', () => {
     expect(months.map(month => month.sessions.map(session => session.id))).toEqual([['a', 'b'], ['c'], ['d']]);
   });
 
+  it('never repeats a month heading when rows of one month arrive apart', () => {
+    const sessions = [
+      { id: 'a', startedAt: at(2026, 12, 1) },
+      { id: 'b', startedAt: at(2026, 11, 30) },
+      { id: 'c', startedAt: at(2026, 12, 1) }
+    ];
+    const months = historyMonths(sessions);
+    expect(months.map(month => month.label)).toEqual(['December 2026', 'November 2026']);
+    expect(months.map(month => month.sessions.map(session => session.id))).toEqual([['a', 'c'], ['b']]);
+  });
+
   it('returns no groups for an empty page', () => {
     expect(historyMonths([])).toEqual([]);
   });

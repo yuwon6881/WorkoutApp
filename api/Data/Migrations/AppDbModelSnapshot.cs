@@ -2009,6 +2009,8 @@ namespace Workout.Api.Data.Migrations
 
                     b.HasIndex("UserId", "ProgramDayProgressId");
 
+                    b.HasIndex("UserId", "StartedAt");
+
                     b.HasIndex("UserId", "GymProfileId", "FinishedAt");
 
                     b.ToTable("Workouts", null, t =>

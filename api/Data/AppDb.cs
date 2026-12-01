@@ -210,6 +210,8 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<ExerciseSubstitution>().HasIndex(x => new { x.UserId, x.SessionId, x.PendingRetention });
         m.Entity<CompletedSet>().HasIndex(x => new { x.UserId, x.SessionExerciseId, x.Position });
         m.Entity<WorkoutSession>().HasIndex(x => new { x.UserId, x.FinishedAt });
+        // History lists and pages finished workouts by the day they started, as it dates them.
+        m.Entity<WorkoutSession>().HasIndex(x => new { x.UserId, x.StartedAt });
         // Gym-scoped machine progression and gym deletion read a user's workouts by gym.
         m.Entity<WorkoutSession>().HasIndex(x => new { x.UserId, x.GymProfileId, x.FinishedAt });
         // One running estimate per exercise. Guid.Empty plus a name key is a real identity here,

@@ -11,15 +11,17 @@ function monthKey(date: Date): string {
  * A month split across pages stays one group because the pages arrive in the same order.
  */
 export function historyMonths<T extends { startedAt: string }>(sessions: T[]): HistoryMonth<T>[] {
-  const months: HistoryMonth<T>[] = [];
+  // The server pages by start, so months arrive contiguous; joining by key as well means a page that
+  // arrives out of order (an older cached page, a workout saved meanwhile) never repeats a heading.
+  const months = new Map<string, HistoryMonth<T>>();
   for (const session of sessions) {
     const started = new Date(session.startedAt);
     const key = monthKey(started);
-    const current = months.at(-1);
-    if (current?.key === key) current.sessions.push(session);
-    else months.push({ key, label: started.toLocaleDateString('en', { month: 'long', year: 'numeric' }), sessions: [session] });
+    const month = months.get(key);
+    if (month) month.sessions.push(session);
+    else months.set(key, { key, label: started.toLocaleDateString('en', { month: 'long', year: 'numeric' }), sessions: [session] });
   }
-  return months;
+  return [...months.values()];
 }
 
 /** The short month and day a history row's date tile shows. */

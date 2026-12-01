@@ -44,6 +44,35 @@ public sealed class HistorySummaryTests
     }
 
     [Fact]
+    public async Task History_pages_by_start_so_a_workout_past_month_end_stays_with_its_month()
+    {
+        await using var h = await Harness.Create(); await h.SignIn();
+        var user = h.Db.CurrentUser!.Value;
+        // Started 30 Nov 23:30 and finished 1 Dec 00:40, then a short workout on 1 Dec 00:10–00:30.
+        // By finish the order is late-Nov, early-Dec... which put a November row between December
+        // rows; by start December leads and November follows, one heading each.
+        var lateNovember = new WorkoutSession { UserId = user, Name = "Late November", Active = false,
+            StartedAt = new DateTime(2026, 11, 30, 23, 30, 0, DateTimeKind.Utc), FinishedAt = new DateTime(2026, 12, 1, 0, 40, 0, DateTimeKind.Utc) };
+        var earlyDecember = new WorkoutSession { UserId = user, Name = "Early December", Active = false,
+            StartedAt = new DateTime(2026, 12, 1, 0, 10, 0, DateTimeKind.Utc), FinishedAt = new DateTime(2026, 12, 1, 0, 30, 0, DateTimeKind.Utc) };
+        var midNovember = new WorkoutSession { UserId = user, Name = "Mid November", Active = false,
+            StartedAt = new DateTime(2026, 11, 15, 10, 0, 0, DateTimeKind.Utc), FinishedAt = new DateTime(2026, 11, 15, 11, 0, 0, DateTimeKind.Utc) };
+        h.Db.Workouts.AddRange(lateNovember, earlyDecember, midNovember);
+        await h.Db.SaveChangesAsync();
+
+        var first = JsonNode.Parse(Json.Write(await HistoryReadService.Get(h.Db, null, null, 2, default)))!;
+        var next = JsonNode.Parse(Json.Write(await HistoryReadService.Get(h.Db,
+            DateTime.Parse(first["nextBeforeAt"]!.ToString(), null, System.Globalization.DateTimeStyles.RoundtripKind), Guid.Parse(first["nextBeforeId"]!.ToString()), 2, default)))!;
+        var names = first["sessions"]!.AsArray().Concat(next["sessions"]!.AsArray()).Select(x => x!["name"]!.ToString()).ToList();
+        Assert.Equal(["Early December", "Late November", "Mid November"], names);
+
+        Assert.Equal(["Early December", "Late November", "Mid November"], (await h.Workouts.History(0, 10, default)).Sessions.Select(x => x.Name));
+        var cursorFirst = await h.Workouts.HistoryCursor(null, null, 1, default);
+        var cursorNext = await h.Workouts.HistoryCursor(cursorFirst.NextBeforeAt, cursorFirst.NextBeforeId, 10, default);
+        Assert.Equal(["Early December", "Late November", "Mid November"], cursorFirst.Sessions.Concat(cursorNext.Sessions).Select(x => x.Name));
+    }
+
+    [Fact]
     public async Task Derived_records_cannot_be_written_to_another_account()
     {
         await using var h = await Harness.Create(); await h.SignIn();

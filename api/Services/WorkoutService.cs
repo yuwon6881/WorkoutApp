@@ -526,7 +526,7 @@ public sealed partial class WorkoutService(
     public async Task<HistoryPage> History(int page, int size, CancellationToken ct)
     {
         Validation.Require(page >= 0 && size is > 0 and <= 100, "Invalid page request.");
-        var query = db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null).OrderByDescending(w => w.FinishedAt);
+        var query = db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null).OrderByDescending(w => w.StartedAt).ThenByDescending(w => w.Id);
         var total = await query.CountAsync(ct);
         var rows = await query.Skip(page * size).Take(size).ToListAsync(ct);
         var byId = await Views(rows, ct);
@@ -542,15 +542,15 @@ public sealed partial class WorkoutService(
         {
             cursorAt = HistoryCursorTime.Utc(cursorAt);
             // The redundant bound lets the index seek to the cursor.
-            query = query.Where(w => w.FinishedAt <= cursorAt && (w.FinishedAt < cursorAt || (w.FinishedAt == cursorAt && w.Id.CompareTo(cursorId) < 0)));
+            query = query.Where(w => w.StartedAt <= cursorAt && (w.StartedAt < cursorAt || (w.StartedAt == cursorAt && w.Id.CompareTo(cursorId) < 0)));
         }
-        var rows = await query.OrderByDescending(w => w.FinishedAt).ThenByDescending(w => w.Id).Take(size + 1).ToListAsync(ct);
+        var rows = await query.OrderByDescending(w => w.StartedAt).ThenByDescending(w => w.Id).Take(size + 1).ToListAsync(ct);
         var pageRows = rows.Take(size).ToList();
         var byId = await Views(pageRows, ct);
         var views = pageRows.Select(row => byId[row.Id]).ToList();
         var hasMore = rows.Count > size;
         var last = pageRows.LastOrDefault();
-        return new HistoryCursorPage(views, hasMore && last is not null ? last.FinishedAt : null,
+        return new HistoryCursorPage(views, hasMore && last is not null ? last.StartedAt : null,
             hasMore && last is not null ? last.Id : null);
     }
 
