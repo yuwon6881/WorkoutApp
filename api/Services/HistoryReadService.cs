@@ -26,17 +26,19 @@ public static class HistoryReadService
             : await (from set in db.Sets.AsNoTracking()
             join exercise in db.SessionExercises.AsNoTracking() on set.SessionExerciseId equals exercise.Id
             where ids.Contains(exercise.SessionId) && set.Done
-            group new { set, exercise } by exercise.SessionId into groupRows
+            let externalVolume = !set.Warmup && set.DurationSeconds == null && set.Reps != null &&
+                exercise.LoadModel == LoadModels.External && set.SystemLoadKg == null && set.WeightKg != null
+            let systemVolume = !set.Warmup && set.DurationSeconds == null && set.Reps != null &&
+                exercise.LoadModel == LoadModels.FullBodyweight && set.SystemLoadKg != null
+            group new { set, externalVolume, systemVolume } by exercise.SessionId into groupRows
             select new
             {
                 Id = groupRows.Key,
                 Totals = new HistoryTotals(
                     groupRows.Count(x => !x.set.Warmup), groupRows.Count(x => x.set.Warmup),
-                    groupRows.Count(x => !x.set.Warmup && x.exercise.LoadModel == LoadModels.External && x.set.SystemLoadKg == null && x.set.WeightKg != null && x.set.Reps != null),
-                    groupRows.Count(x => !x.set.Warmup && x.set.SystemLoadKg != null && x.set.Reps != null),
-                    groupRows.Where(x => !x.set.Warmup && x.exercise.LoadModel == LoadModels.External && x.set.SystemLoadKg == null && x.set.WeightKg != null)
-                        .Sum(x => x.set.WeightKg * x.set.Reps),
-                    groupRows.Where(x => !x.set.Warmup && x.set.SystemLoadKg != null).Sum(x => x.set.SystemLoadKg * x.set.Reps))
+                    groupRows.Count(x => x.externalVolume), groupRows.Count(x => x.systemVolume),
+                    groupRows.Where(x => x.externalVolume).Sum(x => x.set.WeightKg * x.set.Reps),
+                    groupRows.Where(x => x.systemVolume).Sum(x => x.set.SystemLoadKg * x.set.Reps))
             }).ToDictionaryAsync(x => x.Id, x => x.Totals, ct);
         var prs = await WorkoutPrReadService.Get(db, selected, ct);
         var sessions = selected.Select(row =>

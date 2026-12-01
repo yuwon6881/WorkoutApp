@@ -2,6 +2,8 @@ import type { LoggedSet, SessionExercise, SetPrescription } from '../types';
 import { getSupersetGroup } from './supersets';
 import { planRestRange, type RestMode } from './restRange';
 
+type RestPlan = Pick<SessionExercise, 'prescription' | 'restSeconds'>;
+
 export type WorkoutStep = {
   exercise: SessionExercise;
   setIndex: number;
@@ -21,19 +23,14 @@ export function getSupersetOrder(sequenceGroup?: string | null, position?: numbe
 /// builder, derived from an import, or picked during the workout), otherwise the rest its plan
 /// gives the set just logged, otherwise the account default.
 export function restSecondsAfter(
-  exercise: SessionExercise,
+  exercise: RestPlan,
   setIndex: number,
   accountDefault: number,
   mode: RestMode = 'balanced'
 ): number {
   if (mode !== 'balanced') {
     const range = planRestRange(exercise, setIndex);
-    if (range) {
-      const userOverridden = exercise.restSeconds != null && Math.abs(exercise.restSeconds - range.balancedSeconds) > 1;
-      if (!userOverridden) {
-        return mode === 'minimal' ? range.minSeconds : range.maxSeconds;
-      }
-    }
+    if (range) return mode === 'minimal' ? range.minSeconds : range.maxSeconds;
   }
   return exercise.restSeconds ?? exercise.prescription[setIndex]?.restSeconds ?? accountDefault;
 }
@@ -41,32 +38,24 @@ export function restSecondsAfter(
 /// The rest an exercise shows: its own rest timer, else what its first working set prescribes, so a
 /// leading warm-up's shorter rest is not mistaken for the exercise's.
 export function exerciseRestSeconds(
-  exercise: SessionExercise,
+  exercise: RestPlan,
   accountDefault: number,
   mode: RestMode = 'balanced'
 ): number {
   const workingIndex = exercise.prescription.findIndex(set => !set.warmup);
   const targetIndex = workingIndex >= 0 ? workingIndex : 0;
-  if (mode !== 'balanced') {
-    const range = planRestRange(exercise, targetIndex);
-    if (range) {
-      const userOverridden = exercise.restSeconds != null && Math.abs(exercise.restSeconds - range.balancedSeconds) > 1;
-      if (!userOverridden) {
-        return mode === 'minimal' ? range.minSeconds : range.maxSeconds;
-      }
-    }
-  }
-  const working = exercise.prescription[targetIndex];
-  return exercise.restSeconds ?? working?.restSeconds ?? accountDefault;
+  return restSecondsAfter(exercise, targetIndex, accountDefault, mode);
 }
 
-export function isWarmupStep(step: WorkoutStep | null | undefined): boolean {
+type RestStep = Omit<WorkoutStep, 'exercise'> & { exercise: Pick<SessionExercise, 'id' | 'sequenceGroup' | 'position'> };
+
+export function isWarmupStep(step: RestStep | null | undefined): boolean {
   return Boolean(step?.set?.warmup ?? step?.prescription?.warmup);
 }
 
 export function restAppliesAfter(
-  currentStep: WorkoutStep,
-  nextStep: WorkoutStep | null | undefined
+  currentStep: RestStep,
+  nextStep: RestStep | null | undefined
 ): boolean {
   const currentWarmup = isWarmupStep(currentStep);
   const nextWarmup = isWarmupStep(nextStep);
@@ -82,7 +71,7 @@ export function restAppliesAfter(
   if (currentGroup && nextGroup && currentGroup === nextGroup && currentStep.exercise.id !== nextStep.exercise.id) {
     const currentOrder = getSupersetOrder(currentStep.exercise.sequenceGroup, currentStep.exercise.position);
     const nextOrder = getSupersetOrder(nextStep.exercise.sequenceGroup, nextStep.exercise.position);
-    if (currentOrder < nextOrder) {
+    if (currentOrder < nextOrder && currentStep.setIndex === nextStep.setIndex) {
       return false;
     }
   }
@@ -101,35 +90,22 @@ export function findNextStep(exercises: SessionExercise[], currentEi: number, cu
     const sortedPartners = [...partners].sort((a, b) =>
       getSupersetOrder(a.sequenceGroup, a.position) - getSupersetOrder(b.sequenceGroup, b.position)
     );
-    const partnerIndex = sortedPartners.findIndex(e => e.id === currentEx.id);
-    if (partnerIndex >= 0 && partnerIndex < sortedPartners.length - 1) {
-      // Next partner in round
-      const nextPartner = sortedPartners[partnerIndex + 1];
-      const targetSi = nextPartner.sets[currentSi] && !nextPartner.sets[currentSi].done
-        ? currentSi
-        : nextPartner.sets.findIndex(s => !s.done);
-      if (targetSi >= 0) {
-        return {
-          exercise: nextPartner,
-          setIndex: targetSi,
-          set: nextPartner.sets[targetSi],
-          prescription: nextPartner.prescription[targetSi]
-        };
+    if (sortedPartners.length > 1) {
+      const partnerIndex = sortedPartners.findIndex(e => e.id === currentEx.id);
+      const sameRound = sortedPartners.slice(partnerIndex + 1).find(exercise =>
+        exercise.sets[currentSi] && !exercise.sets[currentSi].done);
+      if (sameRound) {
+        return { exercise: sameRound, setIndex: currentSi, set: sameRound.sets[currentSi], prescription: sameRound.prescription[currentSi] };
       }
-    } else if (partnerIndex === sortedPartners.length - 1) {
-      // Last partner in round: next step is first partner for next set index
-      const firstPartner = sortedPartners[0];
-      const nextSi = currentSi + 1;
-      const targetSi = firstPartner.sets[nextSi] && !firstPartner.sets[nextSi].done
-        ? nextSi
-        : firstPartner.sets.findIndex((set, index) => !set.done && (firstPartner.id !== currentEx.id || index !== currentSi));
-      if (targetSi >= 0) {
-        return {
-          exercise: firstPartner,
-          setIndex: targetSi,
-          set: firstPartner.sets[targetSi],
-          prescription: firstPartner.prescription[targetSi]
-        };
+
+      // Finish the group before leaving it, including partners with uneven or skipped sets.
+      const pending = sortedPartners.map(exercise => ({
+        exercise,
+        setIndex: exercise.sets.findIndex((set, index) => !set.done && (exercise.id !== currentEx.id || index !== currentSi))
+      })).filter(step => step.setIndex >= 0).sort((a, b) => a.setIndex - b.setIndex)[0];
+      if (pending) {
+        const { exercise, setIndex } = pending;
+        return { exercise, setIndex, set: exercise.sets[setIndex], prescription: exercise.prescription[setIndex] };
       }
     }
   }

@@ -46,6 +46,12 @@ describe('nextWorkoutPlan', () => {
     expect(plan.more).toBe(1);
   });
 
+  it('labels numeric duration targets in seconds', () => {
+    const timed = { ...template, exercises: [exercise('hold', 'Plank', 0, [set({ repMin: 60, repMax: 60 })])] };
+    expect(nextWorkoutPlan(timed, undefined, 90, [{ id: 'hold', trackingMode: 'duration' }]).rows[0].target)
+      .toBe('60 s · 1 set');
+  });
+
   it('falls back to the printed load hint, and never invents a load, when Start has none', () => {
     const plan = nextWorkoutPlan(template, undefined, 90);
     expect(plan.rows.map(row => row.target)).toEqual(['75% × 2 · 4 sets', '3 · 1 set', '4 · 2 sets']);

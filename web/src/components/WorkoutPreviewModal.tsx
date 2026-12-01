@@ -47,7 +47,7 @@ export function WorkoutPreviewModal({ templateId, name, exercises, unit, default
     }
     return labels;
   }, [lastPerformed, exercises, unit]);
-  const minutes = day ? estimateWorkoutMinutes(day.exercises, defaultRestSeconds) : null;
+  const minutes = day ? estimateWorkoutMinutes(day.exercises, defaultRestSeconds, exercises) : null;
   const hasRange = (day?.exercises ?? []).some(exercise => draftRestRange(exercise) !== null);
   const unavailable = (day?.exercises ?? []).map(exercise => checkGym(exercise.exerciseId)).filter(result => !result.available);
   // Waking Nutrition (and the token exchange that reaches it) takes longer than Start may wait, so

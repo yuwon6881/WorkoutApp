@@ -46,6 +46,12 @@ describe('withEmptyLoadsFilled', () => {
     expect(loads(withEmptyLoadsFilled(draft, 0, 0, new Map()))).toEqual([80, 80, null]);
   });
 
+  it('leaves different percentage prescriptions blank when their loads cannot be calculated', () => {
+    const draft = draftWith([set('a', 80), set('b', null), set('c', null), set('d', null)],
+      [plan(), plan({ loadText: '75%' }), plan({ loadText: '80% of previous set' }), plan()]);
+    expect(loads(withEmptyLoadsFilled(draft, 0, 0, new Map()))).toEqual([80, null, null, 80]);
+  });
+
   it('does nothing for a movement without an editable load', () => {
     const draft = draftWith([set('a', 0), set('b', null)], undefined, 'Plank');
     const reps = { ...draft, exercises: [{ ...draft.exercises[0], loadModel: 'reps_only' }] } as unknown as Session;

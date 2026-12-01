@@ -78,6 +78,17 @@ class RestPolicyTest {
         assertEquals("row", RestPolicy.nextExerciseId(session, "press", "press-3"))
     }
 
+    @Test
+    fun `the next round skips a finished first partner`() {
+        val first = exercise("row", "A1", listOf(set("row-1", 0, true)))
+        val second = exercise("press", "A2", listOf(set("press-1", 0, true), set("press-2", 1)))
+        val third = exercise("curl", "A3", listOf(set("curl-1", 0, true)))
+        val session = session(first, second, third)
+
+        assertEquals("press-2", RestPolicy.nextSet(session, "curl", "curl-1")?.set?.id)
+        assertTrue(RestPolicy.shouldRestAfter(session, "curl", "curl-1"))
+    }
+
     private fun session(vararg exercises: WorkoutExercise) = WorkoutSession(exercises = exercises.toList())
 
     private fun exercise(

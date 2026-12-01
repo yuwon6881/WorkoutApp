@@ -62,6 +62,15 @@ describe('withLiveAdjustment', () => {
     expect(adjusted[2]).toMatchObject({ weightKg: 62.5, reps: 10 });
   });
 
+  it('does not substitute a first-set load when a later percentage target is unresolved', () => {
+    const draft = draftWith([
+      set('a', 0, 60, 10, { done: true, suggestion: null }),
+      set('b', 1, 60, 10, { weightKg: null, reps: null, rpe: null, rir: null, suggestion: null })
+    ]);
+    draft.exercises[0].prescription[1] = plan({ loadText: '80%' });
+    expect(adjust(draft)[1].weightKg).toBeNull();
+  });
+
   it('updates a prefilled weight even before the first set is logged', () => {
     const updated = withLiveAdjustment(three(), 0, null, { stepKg: 0, availableLoadsKg: [10, 25] }, true, new Map());
     expect(updated.exercises[0].sets.map(item => item.weightKg)).toEqual([25, 25, 25]);

@@ -82,6 +82,42 @@ public sealed class ProgressReadParityTests
             JsonNode.Parse(h.Db.TrainingReadModels.AsNoTracking().Single(x => x.Kind == "progress").Json)!["date"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Unknown_bodyweight_volume_stays_absent_and_latest_estimate_uses_the_best_set()
+    {
+        await using var h = await Harness.Create(); await h.SignIn();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var user = h.Db.CurrentUser!.Value;
+        var finished = DateTime.UtcNow;
+        var session = new WorkoutSession { UserId = user, Name = "Pull day", Active = false,
+            StartedAt = finished.AddMinutes(-25), FinishedAt = finished };
+        var exercise = new SessionExercise { UserId = user, SessionId = session.Id,
+            NameSnapshot = "Pull-up", LoadModel = LoadModels.FullBodyweight };
+        h.Db.Workouts.Add(session);
+        h.Db.SessionExercises.Add(exercise);
+        h.Db.Sets.Add(new CompletedSet { UserId = user, SessionExerciseId = exercise.Id, Done = true,
+            Reps = 5, WeightKg = 0, ResistanceMode = ResistanceModes.Bodyweight });
+        await h.Db.SaveChangesAsync();
+
+        var unknown = JsonNode.Parse(Json.Write(await ProgressReadService.Get(h.Db, cache, default)))!;
+        Assert.Null(unknown["totalVolumeKg"]);
+        Assert.Null(unknown["weekVolumeKg"]);
+
+        h.Db.Sets.AddRange(
+            new CompletedSet { UserId = user, SessionExerciseId = exercise.Id, Position = 1, Done = true,
+                Reps = 3, WeightKg = 0, SystemLoadKg = 75, Rpe = 10 },
+            new CompletedSet { UserId = user, SessionExerciseId = exercise.Id, Position = 2, Done = true,
+                Reps = 6, WeightKg = 0, SystemLoadKg = 75, Rir = "2" },
+            new CompletedSet { UserId = user, SessionExerciseId = exercise.Id, Position = 3, Done = true,
+                Reps = 10, WeightKg = 0, SystemLoadKg = 75, Rir = "5+" });
+        await h.Db.SaveChangesAsync();
+
+        var known = JsonNode.Parse(Json.Write(await ProgressReadService.Get(h.Db, cache, default)))!;
+        Assert.Equal(1425, known["totalVolumeKg"]!.GetValue<double>());
+        Assert.Equal(95, known["exercises"]![0]!["lastEstimatedMaxKg"]!.GetValue<double>(), 8);
+        Assert.Equal(95, known["exercises"]![0]!["estimatedSystemLoadMaxKg"]!.GetValue<double>(), 8);
+    }
+
     private static void SortExercises(JsonNode node)
     {
         var sorted = node["exercises"]!.AsArray().OrderBy(x => x!["exercise"]!.ToString()).Select(x => x!.DeepClone()).ToArray();

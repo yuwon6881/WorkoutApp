@@ -1,6 +1,9 @@
+export const isRelativePercentLoad = (loadText: string | null | undefined, notes?: string | null): boolean =>
+  /percentage of top set/i.test(notes ?? '') || /%\s+of\s+(?:the\s+)?(?:top|previous|amrap)\s+set/i.test(loadText ?? '');
+
 /// A set prints a percentage load such as "75%", "80-85%" or "82.5-87.5% 1RM".
 export const isPercentLoad = (loadText: string | null | undefined, notes?: string | null): boolean => {
-  if (/percentage of top set/i.test(notes ?? '')) return false;
+  if (isRelativePercentLoad(loadText, notes)) return false;
   const match = /^\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*%\s*(?:1\s*RM)?\s*$/i.exec(loadText ?? '');
   if (!match) return false;
   const low = Number(match[1]);

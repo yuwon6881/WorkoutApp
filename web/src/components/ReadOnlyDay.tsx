@@ -73,6 +73,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
               dimmed={dimSet ? dimSet.has(exercise.lineId) : false}
               last={resolvedExerciseId ? lastLabels?.get(resolvedExerciseId) : undefined}
               loads={setLoads?.get(exercise.lineId)}
+              timed={catalogExercise?.trackingMode === 'duration'}
               resolvedExerciseId={resolvedExerciseId}
             />
           );
@@ -82,7 +83,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   </>;
 }
 
-function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resolvedExerciseId }: {
+function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resolvedExerciseId, timed }: {
   exercise: DraftExercise;
   name: string;
   trackRir: boolean;
@@ -90,8 +91,9 @@ function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resol
   last?: string;
   loads?: readonly (string | null | undefined)[];
   resolvedExerciseId?: string | null;
+  timed: boolean;
 }) {
-  const lines = summarizeSets(exercise.sets, trackRir, loads);
+  const lines = summarizeSets(exercise.sets, trackRir, loads, timed);
   const rest = exercise.restSeconds ?? exercise.sets.find(set => !set.warmup)?.restSeconds ?? null;
   // A printed range reads as the range; the workout starts at its average and the menu offers Minimal or Maximal.
   const range = draftRestRange(exercise);

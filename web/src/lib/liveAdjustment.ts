@@ -4,7 +4,7 @@ import { loadEntryFor, type LoadEntry } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { effortPatch, effortValue, loadIsEditable } from './workoutDraft';
 import { setKind, type SetKind } from './workoutSetTypes';
-import { isPercentLoad } from './oneRepMax';
+import { isPercentLoad, isRelativePercentLoad } from './oneRepMax';
 import { hasOpenReps, hasStartingTarget } from './setTarget';
 import { withEmptyLoadsFilled, type CopiedLoadsLog } from './emptyLoadFill';
 import { aimedInputs, carriedDeviation, deviationTrend, loadAxisFor, type Deviation, type FilledInputs, type LoadGrid, type RepPlan } from './liveAdjustmentAim';
@@ -198,6 +198,7 @@ export function withLiveAdjustment(
     if (set.done) return;
     const target = repPlan(plan);
     const prefill = baseInputs(set, plan, trackRir);
+    if (isRelativePercentLoad(plan?.loadText, plan?.notes) || (!prefill && isPercentLoad(plan?.loadText, plan?.notes))) return;
     const base = prefill ?? baselines.get(kind);
     const current = inputsOf(set);
     const lastFilled = filled.get(set.id);

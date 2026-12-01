@@ -9,7 +9,7 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
     private readonly Dictionary<(Guid?, string), ExerciseAggregate> exercises = [];
     private int sessions, workingSets, trainingMinutes, weekSessions, weekWorkingSets;
     private double totalVolume, weekVolume;
-    private bool hasZeroWeight, hasWeekVolume;
+    private bool hasVolume, hasWeekVolume;
 
     public void Add(IReadOnlyList<WorkoutSession> batch, IReadOnlyList<SessionExercise> rows, IReadOnlyList<CompletedSet> sets)
     {
@@ -42,19 +42,19 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
                     if (recent) weekWorkingSets++;
                     // Timed work counts as a set, but seconds are neither reps nor load volume.
                     if (set.DurationSeconds is not null) continue;
-                    hasZeroWeight |= set.WeightKg == 0;
                     var load = exercise.LoadModel == LoadModels.FullBodyweight ? set.SystemLoadKg
-                        : exercise.LoadModel == LoadModels.External ? set.WeightKg : null;
+                        : exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null ? set.WeightKg : null;
                     if (load is { } value && set.Reps is { } reps)
                     {
                         var volume = value * reps;
+                        hasVolume = true;
                         totalVolume += volume;
                         if (recent) { hasWeekVolume = true; weekVolume += volume; }
                     }
                     // A technique set is real work, so it stays in the set and volume totals above,
                     // but its load and reps are not straight-set strength.
                     if (SetTechniques.IsStrengthEvidence(techniques, set.Position))
-                        aggregate.Add(exercise, set, session.FinishedAt!.Value, bodyweight);
+                        aggregate.Add(exercise, set, session, bodyweight);
                     else
                         aggregate.AddVolume(exercise, set);
                 }
@@ -66,7 +66,7 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
     {
         sessions,
         exercises = exercises.Values.OrderByDescending(x => x.Sessions).Select(x => x.Result(states)).ToList(),
-        totalVolumeKg = totalVolume == 0 && !hasZeroWeight ? (double?)null : totalVolume,
+        totalVolumeKg = hasVolume ? (double?)totalVolume : null,
         workingSets, trainingMinutes, weekSessions,
         weekVolumeKg = hasWeekVolume ? (double?)weekVolume : null,
         weekWorkingSets
@@ -76,41 +76,52 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
     {
         public int Sessions;
         private int externalCount, bodyweightCount;
+        private bool hasExternalVolume;
         private double externalVolume;
         private double? heaviest, added, assistance, system, estimate, latestEstimate, relative;
         private int? heaviestReps, repPr;
         private DateTime? latestEstimateAt;
+        private Guid? latestEstimateSession;
 
         public void AddVolume(SessionExercise exercise, CompletedSet set)
         {
-            if (exercise.LoadModel == LoadModels.External && set.WeightKg is { } load)
+            if (exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null && set.WeightKg is { } load)
             {
                 externalCount++;
-                externalVolume += load * set.Reps.GetValueOrDefault();
+                if (set.Reps is { } reps)
+                {
+                    hasExternalVolume = true;
+                    externalVolume += load * reps;
+                }
             }
             if (exercise.LoadModel == LoadModels.FullBodyweight) bodyweightCount++;
         }
 
-        public void Add(SessionExercise exercise, CompletedSet set, DateTime finished, BodyWeightSnapshot? snapshot)
+        public void Add(SessionExercise exercise, CompletedSet set, WorkoutSession session, BodyWeightSnapshot? snapshot)
         {
+            AddVolume(exercise, set);
             if (set.Reps is { } reps) repPr = Math.Max(repPr ?? reps, reps);
-            if (exercise.LoadModel == LoadModels.External && set.WeightKg is { } load)
+            if (exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null && set.WeightKg is { } load)
             {
-                externalCount++;
-                externalVolume += load * set.Reps.GetValueOrDefault();
                 if (heaviest == null || load > heaviest || load == heaviest && (set.Reps ?? int.MinValue) > (heaviestReps ?? int.MinValue))
                 { heaviest = load; heaviestReps = set.Reps; }
             }
             if (exercise.LoadModel == LoadModels.FullBodyweight)
             {
-                bodyweightCount++;
                 if (set.SystemLoadKg is { } systemLoad) system = Math.Max(system ?? systemLoad, systemLoad);
                 if (set.WeightKg is { } weight && set.ResistanceMode == ResistanceModes.Added) added = Math.Max(added ?? weight, weight);
                 if (set.WeightKg is { } reduction && set.ResistanceMode == ResistanceModes.Assistance) assistance = Math.Min(assistance ?? reduction, reduction);
-                if (Progression.E1rm(set.SystemLoadKg, set.Reps, set.Rpe) is { } strength)
+                if (Progression.Estimate1Rm(set.SystemLoadKg, set.Reps, set.Rpe, set.Rir) is { } strength)
                 {
                     estimate = Math.Max(estimate ?? strength, strength);
-                    if (latestEstimateAt == null || finished > latestEstimateAt) { latestEstimateAt = finished; latestEstimate = strength; }
+                    if (latestEstimateAt == null || session.FinishedAt > latestEstimateAt)
+                    {
+                        latestEstimateAt = session.FinishedAt;
+                        latestEstimateSession = session.Id;
+                        latestEstimate = strength;
+                    }
+                    else if (latestEstimateSession == session.Id)
+                        latestEstimate = Math.Max(latestEstimate!.Value, strength);
                     if (snapshot?.ReferenceKg is { } reference && reference > 0)
                         relative = Math.Max(relative ?? strength / reference, strength / reference);
                 }
@@ -124,7 +135,7 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
             return new
             {
                 exerciseId = id, exercise = name, sessions = Sessions,
-                heaviestKg = heaviest, heaviestReps, volumeKg = externalCount == 0 ? (double?)null : externalVolume,
+                heaviestKg = heaviest, heaviestReps, volumeKg = hasExternalVolume ? (double?)externalVolume : null,
                 estimatedMaxKg = bodyweightCount > 0 ? estimate : externalCount > 0 ? state?.TrendE1rmKg : null,
                 lastEstimatedMaxKg = bodyweightCount > 0 ? latestEstimate : externalCount > 0 ? state?.LastE1rmKg : null,
                 externalLoadPrKg = heaviest, addedLoadPrKg = added, assistanceReductionPrKg = assistance, systemLoadPrKg = system,

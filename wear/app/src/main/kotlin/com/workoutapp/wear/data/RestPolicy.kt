@@ -17,7 +17,7 @@ object RestPolicy {
         if (next == null) return true
         val currentGroup = supersetGroup(currentExercise.sequenceGroup)
         val nextGroup = supersetGroup(next.exercise.sequenceGroup)
-        return !(currentGroup.isNotEmpty() && currentGroup == nextGroup &&
+        return !(currentGroup.isNotEmpty() && currentGroup == nextGroup && currentSet.position == next.set.position &&
             supersetOrder(currentExercise.sequenceGroup, currentExercise.position) <
             supersetOrder(next.exercise.sequenceGroup, next.exercise.position))
     }
@@ -43,18 +43,18 @@ object RestPolicy {
             val partners = session.exercises.filter { supersetGroup(it.sequenceGroup) == currentGroup }
                 .sortedBy { supersetOrder(it.sequenceGroup, it.position) }
             val partnerIndex = partners.indexOfFirst { it.id == currentExercise.id }
-            if (partnerIndex in 0 until partners.lastIndex) {
-                val partner = partners[partnerIndex + 1]
-                val candidate = partner.sets.getOrNull(setIndex)?.takeIf { !it.done }
-                    ?: partner.sets.firstOrNull { !it.done }
-                if (candidate != null) return NextSet(partner, candidate)
-            } else if (partnerIndex == partners.lastIndex && partners.size > 1) {
-                // The next round starts on the first partner's first open set (sets are logged in
-                // order), even when the partners hold different set counts; the superset is only
-                // left once that partner is complete too, as on the phone.
-                val first = partners.first()
-                val candidate = first.sets.firstOrNull { !it.done }
-                if (candidate != null) return NextSet(first, candidate)
+            if (partners.size > 1) {
+                for (partner in partners.drop(partnerIndex + 1)) {
+                    val candidate = partner.sets.getOrNull(setIndex)?.takeIf { !it.done }
+                    if (candidate != null) return NextSet(partner, candidate)
+                }
+
+                // Finish the group in round order, even if some sets were skipped or removed.
+                val pending = partners.mapNotNull { partner ->
+                    val index = partner.sets.indexOfFirst { !it.done && it.id != setId }
+                    if (index < 0) null else index to NextSet(partner, partner.sets[index])
+                }.minByOrNull { it.first }
+                if (pending != null) return pending.second
             }
         }
 

@@ -3,7 +3,7 @@ using Workout.Api.Data;
 using Workout.Api.Domain;
 using Workout.Api.Services;
 namespace Workout.Tests;
-// Frozen pre-optimization calculator for parity testing.
+// Independent unbatched calculator for parity testing.
 internal static class ProgressReference
 {
     public static async Task<object> Build(AppDb db, CancellationToken ct)
@@ -57,14 +57,14 @@ internal static class ProgressReference
                 .Select(row => row.Set.WeightKg!.Value).ToList();
             var assistanceLoads = fullBodyweight.Where(row => row.Set.ResistanceMode == ResistanceModes.Assistance && row.Set.WeightKg is not null)
                 .Select(row => row.Set.WeightKg!.Value).ToList();
-            var systemEstimateRows = fullBodyweight.Select(row => new { row.Session.FinishedAt, Estimate = Progression.E1rm(row.Set.SystemLoadKg, row.Set.Reps, row.Set.Rpe) })
+            var systemEstimateRows = fullBodyweight.Select(row => new { row.Session.FinishedAt, Estimate = Progression.Estimate1Rm(row.Set.SystemLoadKg, row.Set.Reps, row.Set.Rpe, row.Set.Rir) })
                 .Where(row => row.Estimate is not null).ToList();
             var systemEstimates = systemEstimateRows.Select(row => row.Estimate!.Value).ToList();
             var latestSystemEstimate = systemEstimateRows.OrderByDescending(row => row.FinishedAt).FirstOrDefault()?.Estimate;
             var relativeEstimates = fullBodyweight.Select(row =>
             {
                 var snapshot = ReadBodyWeight(row.Session);
-                var estimate = Progression.E1rm(row.Set.SystemLoadKg, row.Set.Reps, row.Set.Rpe);
+                var estimate = Progression.Estimate1Rm(row.Set.SystemLoadKg, row.Set.Reps, row.Set.Rpe, row.Set.Rir);
                 if (estimate is not { } value || snapshot?.ReferenceKg is not { } reference || reference <= 0) return null;
                 return (double?)(value / reference);
             }).OfType<double>().ToList();
@@ -96,7 +96,7 @@ internal static class ProgressReference
         {
             sessions = sessions.Count,
             exercises = best,
-            totalVolumeKg = totalVolume == 0 && !sets.Any(set => set.WeightKg == 0) ? (double?)null : totalVolume,
+            totalVolumeKg = volumeRows.Count == 0 ? (double?)null : totalVolume,
             workingSets = sets.Count,
             trainingMinutes,
             weekSessions = recentSessions.Count,

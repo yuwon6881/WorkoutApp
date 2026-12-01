@@ -137,6 +137,22 @@ describe('findNextStep', () => {
     expect(step?.setIndex).toBe(0);
   });
 
+  it('keeps a later partner in the current round when the middle partner is finished', () => {
+    const a = makeExercise('a', 'Curl', 'A1', 2);
+    const b = makeExercise('b', 'Pushdown', 'A2', 1);
+    const c = makeExercise('c', 'Row', 'A3', 2);
+    b.sets[0].done = true;
+    expect(findNextStep([a, b, c], 0, 0)?.set?.id).toBe('c-set-0');
+  });
+
+  it('wraps to the next unfinished partner when the first partner is finished', () => {
+    const a = makeExercise('a', 'Curl', 'A1', 1);
+    const b = makeExercise('b', 'Pushdown', 'A2', 2);
+    const c = makeExercise('c', 'Row', 'A3', 1);
+    a.sets[0].done = b.sets[0].done = true;
+    expect(findNextStep([a, b, c], 2, 0)?.set?.id).toBe('b-set-1');
+  });
+
   it('finds next uncompleted set in same exercise for straight sets', () => {
     const ex = makeExercise('ex1', 'Bench Press', '', 3);
     const step = findNextStep([ex], 0, 0);
@@ -167,6 +183,7 @@ describe('findNextStep', () => {
   it('cycles from last superset partner to first partner for next round', () => {
     const exA = { ...makeExercise('exA', 'Bench Press', 'A1', 2), position: 0 };
     const exB = { ...makeExercise('exB', 'Dumbbell Row', 'A2', 2), position: 1 };
+    exA.sets[0].done = true;
     const step = findNextStep([exA, exB], 1, 0);
     expect(step).not.toBeNull();
     expect(step?.exercise.id).toBe('exA');
@@ -254,6 +271,14 @@ describe('rest length', () => {
       expect(restSecondsAfter(ex, 0, 90, 'maximal')).toBe(45);
       expect(exerciseRestSeconds(ex, 90, 'minimal')).toBe(45);
       expect(exerciseRestSeconds(ex, 90, 'maximal')).toBe(45);
+    });
+
+    it('keeps an explicit fixed rest even when another set has a range', () => {
+      const ex = makeExercise('bench', 'Bench');
+      ex.prescription[0] = { ...ex.prescription[0], restText: '2-3 min', restSeconds: 150 };
+      ex.prescription[1] = { ...ex.prescription[1], restText: null, restSeconds: 45 };
+      expect(restSecondsAfter(ex, 1, 90, 'minimal')).toBe(45);
+      expect(restSecondsAfter(ex, 1, 90, 'maximal')).toBe(45);
     });
 
     it('uses warmup own plan range or falls back to first working set', () => {

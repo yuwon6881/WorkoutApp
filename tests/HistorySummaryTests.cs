@@ -73,6 +73,35 @@ public sealed class HistorySummaryTests
     }
 
     [Fact]
+    public async Task History_volume_ignores_timed_sets_and_stale_system_load_on_reps_only_rows()
+    {
+        await using var h = await Harness.Create(); await h.SignIn();
+        var user = h.Db.CurrentUser!.Value;
+        var finished = DateTime.UtcNow;
+        var workout = new WorkoutSession { UserId = user, Name = "Mixed workout",
+            Active = false, StartedAt = finished.AddMinutes(-30), FinishedAt = finished };
+        var lift = new SessionExercise { UserId = user, SessionId = workout.Id, NameSnapshot = "Lift" };
+        var repsOnly = new SessionExercise { UserId = user, SessionId = workout.Id, Position = 1,
+            NameSnapshot = "Crunch", LoadModel = LoadModels.RepsOnly };
+        h.Db.Workouts.Add(workout);
+        h.Db.SessionExercises.AddRange(lift, repsOnly);
+        h.Db.Sets.AddRange(
+            new CompletedSet { UserId = user, SessionExerciseId = lift.Id, Done = true, Reps = 5, WeightKg = 40 },
+            new CompletedSet { UserId = user, SessionExerciseId = lift.Id, Done = true, Position = 1,
+                Reps = 6, WeightKg = 25, DurationSeconds = 45 },
+            new CompletedSet { UserId = user, SessionExerciseId = repsOnly.Id, Done = true, Reps = 10, SystemLoadKg = 30 });
+        await h.Db.SaveChangesAsync();
+
+        var row = JsonNode.Parse(Json.Write(await HistoryReadService.Get(h.Db, null, null, 10, default)))!["sessions"]![0]!;
+        var full = await h.Workouts.Get(workout.Id, default);
+        Assert.Equal(200, full.VolumeKg);
+        Assert.Equal(full.VolumeKg, row["volumeKg"]!.GetValue<double>());
+        Assert.Null(full.SystemVolumeKg);
+        Assert.Null(row["systemVolumeKg"]);
+        Assert.Equal(3, row["completedSets"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Derived_records_cannot_be_written_to_another_account()
     {
         await using var h = await Harness.Create(); await h.SignIn();

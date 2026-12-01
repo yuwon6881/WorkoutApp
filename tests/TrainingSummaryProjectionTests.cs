@@ -22,6 +22,22 @@ public sealed class TrainingSummaryProjectionTests
     }
 
     [Fact]
+    public async Task Early_local_start_is_included_even_when_finish_is_outside_the_query_window()
+    {
+        await using var h = await Harness.Create();
+        var user = await h.SignIn();
+        var session = new WorkoutSession { UserId = user.Id, Name = "Overnight workout",
+            Active = false, StartedAt = new DateTime(2026, 10, 1, 11, 0, 0, DateTimeKind.Utc),
+            FinishedAt = new DateTime(2026, 10, 4, 1, 0, 0, DateTimeKind.Utc) };
+        h.Db.Workouts.Add(session);
+        await h.Db.SaveChangesAsync();
+
+        var day = new DateOnly(2026, 10, 2);
+        var row = Assert.Single(await h.Workouts.TrainingSummary(day, day, "Pacific/Auckland", default));
+        Assert.Equal(day, row.ActualDate);
+    }
+
+    [Fact]
     public async Task Shared_effort_is_absent_when_tracking_is_disabled()
     {
         await using var h = await Harness.Create();
@@ -58,7 +74,7 @@ public sealed class TrainingSummaryProjectionTests
             new CompletedSet { UserId = user.Id, SessionExerciseId = external.Id, Done = true, Reps = 8, WeightKg = 50, Rpe = 8 },
             new CompletedSet { UserId = user.Id, SessionExerciseId = external.Id, Done = true, Warmup = true, Reps = 10, WeightKg = 20 },
             new CompletedSet { UserId = user.Id, SessionExerciseId = external.Id, Done = true, DurationSeconds = 40, WeightKg = 10 },
-            new CompletedSet { UserId = user.Id, SessionExerciseId = body.Id, Done = true, Reps = 5, SystemLoadKg = 75, Rpe = 9 });
+            new CompletedSet { UserId = user.Id, SessionExerciseId = body.Id, Done = true, Reps = 5, SystemLoadKg = 75, Rir = "1" });
         await h.Db.SaveChangesAsync();
         var view = await h.Workouts.Get(session.Id, default);
         var summary = Assert.Single(await h.Workouts.TrainingSummary(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 1), "Asia/Kuala_Lumpur", default));

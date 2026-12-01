@@ -21,8 +21,26 @@ describe('estimateWorkoutMinutes', () => {
     expect(estimateWorkoutMinutes([exercise([warmup, warmup, set()])], 90)).toBe(10);
   });
 
-  it('prefers a set rest over the exercise rest over the default, and is null for an empty day', () => {
-    expect(estimateWorkoutMinutes([exercise([set(600), set()], 60)], 90)).toBe(10);
+  it('uses the exercise timer before the set timer, like the logger', () => {
+    expect(estimateWorkoutMinutes([exercise([set(600), set()], 60)], 90)).toBe(5);
     expect(estimateWorkoutMinutes([], 90)).toBeNull();
+  });
+
+  it('counts the prescribed time for timed sets', () => {
+    const holds = exercise([{ ...set(0), repsText: '3 min' }, { ...set(0), repMax: 240 }]);
+    holds.exerciseId = 'hold';
+    expect(estimateWorkoutMinutes([holds], 0, [{ id: 'hold', trackingMode: 'duration' }])).toBe(5);
+    holds.sets.push({ ...set(0), repMax: 480 });
+    expect(estimateWorkoutMinutes([holds], 0, [{ id: 'hold', trackingMode: 'duration' }])).toBe(15);
+  });
+
+  it('rests between superset rounds and skips immediate partner handoffs', () => {
+    const a = { ...exercise([set(), set(), set()], 180), sequenceGroup: 'A1' };
+    const b = { ...exercise([set(), set(), set()], 180), sequenceGroup: 'A2' };
+    expect(estimateWorkoutMinutes([a, b], 90)).toBe(10);
+  });
+
+  it('uses the preceding exercise rest between exercises and ignores empty rows', () => {
+    expect(estimateWorkoutMinutes([exercise([set()], 600), exercise([]), exercise([set()])], 90)).toBe(10);
   });
 });

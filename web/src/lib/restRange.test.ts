@@ -214,5 +214,6 @@ describe('draftRestRange', () => {
     expect(draftRestRange(draft(null, 180))).toBeNull();
     expect(draftRestRange(draft('3-4 min', 150))).toBeNull();
     expect(draftRestRange(draft('3-4 min', 210, 120))).toBeNull();
+    expect(draftRestRange(draft('3-4 min', 150, 210))).toBeNull();
   });
 });

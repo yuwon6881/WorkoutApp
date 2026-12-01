@@ -43,7 +43,7 @@ export function NextWorkoutPlan({ data, templateId, unconfirmed = false }: {
   const plan = useMemo(() => {
     if (!template || !loadsSettled) return null;
     const loads = previewRead.value ? dayPreviewLoads(templateToDraft(template), previewRead.value, data.exercises, data.preferences.unit) : undefined;
-    return nextWorkoutPlan(template, loads, data.preferences.restSeconds ?? 90);
+    return nextWorkoutPlan(template, loads, data.preferences.restSeconds ?? 90, data.exercises);
   }, [template, loadsSettled, previewRead.value, data.exercises, data.preferences.unit, data.preferences.restSeconds]);
 
   // Rows are reserved while the plan is read, so the hero does not grow under the reader.

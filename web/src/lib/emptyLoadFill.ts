@@ -2,6 +2,7 @@ import type { LoggedSet, Session } from '../types';
 import { loadEntryFor } from './resistanceVariant';
 import { loadIsEditable } from './workoutDraft';
 import { setKind } from './workoutSetTypes';
+import { isPercentLoad, isRelativePercentLoad } from './oneRepMax';
 
 /// The loads this feature copied into later sets, by set id, so a later change to the source set can
 /// move them again while a load the lifter typed over them is left alone.
@@ -29,6 +30,8 @@ export function withEmptyLoadsFilled(draft: Session, exerciseIndex: number, setI
   let changed = false;
   const sets: LoggedSet[] = exercise.sets.map((set, index) => {
     if (index <= setIndex || set.done || set.warmup || setKind(set, exercise.prescription[index]) !== kind) return set;
+    const plan = exercise.prescription[index];
+    if (isPercentLoad(plan?.loadText, plan?.notes) || isRelativePercentLoad(plan?.loadText, plan?.notes)) return set;
     const previous = copied.get(set.id);
     const ours = set.weightKg === null || (previous !== undefined && sameLoad(previous, set.weightKg));
     if (!ours || (set.weightKg !== null && sameLoad(set.weightKg, load))) return set;

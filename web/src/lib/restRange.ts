@@ -57,7 +57,7 @@ export function parseRestRange(restText: string | null | undefined): RestRange |
 
 /// The range the plan gives the set at setIndex, falling back to the exercise's first working set.
 /// Returns null when there is no usable range.
-export function planRestRange(exercise: SessionExercise, setIndex: number): RestRange | null {
+export function planRestRange(exercise: Pick<SessionExercise, 'prescription' | 'restSeconds'>, setIndex: number): RestRange | null {
   const prescriptions = exercise.prescription ?? [];
   if (prescriptions.length === 0) return null;
 
@@ -65,7 +65,7 @@ export function planRestRange(exercise: SessionExercise, setIndex: number): Rest
   let targetSet = currentSet;
   let parsed = parseRestRange(targetSet?.restText);
 
-  if (!parsed) {
+  if (!parsed && currentSet?.restSeconds == null) {
     const firstWorking = prescriptions.find(set => !set.warmup) ?? prescriptions[0];
     if (firstWorking && firstWorking !== targetSet) {
       targetSet = firstWorking;
@@ -79,6 +79,7 @@ export function planRestRange(exercise: SessionExercise, setIndex: number): Rest
     return null;
   }
 
+  if (exercise.restSeconds != null && Math.abs(exercise.restSeconds - parsed.balancedSeconds) > 1) return null;
   return parsed;
 }
 
@@ -93,9 +94,6 @@ export function sessionHasRestRange(exercises: readonly SessionExercise[]): bool
 /// and the start preview. Same rule as the session: a set whose stored rest is not the range's average
 /// was changed on purpose, so the exact stored rest wins and no range is shown.
 export function draftRestRange(exercise: DraftExercise): RestRange | null {
-  const working = exercise.sets.find(set => !set.warmup) ?? exercise.sets[0];
-  const parsed = parseRestRange(working?.restText);
-  if (!parsed || !working) return null;
-  const stored = exercise.restSeconds ?? working.restSeconds;
-  return stored != null && Math.abs(stored - parsed.balancedSeconds) > 1 ? null : parsed;
+  const workingIndex = Math.max(0, exercise.sets.findIndex(set => !set.warmup));
+  return planRestRange({ prescription: exercise.sets, restSeconds: exercise.restSeconds }, workingIndex);
 }
