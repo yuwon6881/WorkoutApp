@@ -4,19 +4,21 @@ using Workout.Api.Domain;
 
 namespace Workout.Api.Services;
 
-internal sealed record PrescriptionDelta(List<int> Removed, Dictionary<int, JsonObject> Patches, List<SetPrescription> Appended)
+internal sealed record RemovedPrescription(int Index, bool Warmup);
+
+internal sealed record PrescriptionDelta(List<RemovedPrescription> Removed, Dictionary<int, JsonObject> Patches, List<SetPrescription> Appended)
 {
     public bool Changed => Removed.Count > 0 || Patches.Count > 0 || Appended.Count > 0;
 
     public static PrescriptionDelta Between(List<SetPrescription> before, List<SetPrescription> after)
     {
         var working = before.ToList();
-        var removed = new List<int>();
+        var removed = new List<RemovedPrescription>();
         while (working.Count > after.Count)
         {
             var index = Enumerable.Range(0, working.Count).OrderByDescending(i => working.Where((_, at) => at != i)
                 .Zip(after).Count(pair => pair.First == pair.Second)).ThenByDescending(i => i).First();
-            removed.Add(index);
+            removed.Add(new(index, working[index].Warmup));
             working.RemoveAt(index);
         }
         var patches = new Dictionary<int, JsonObject>();
@@ -59,7 +61,7 @@ internal sealed record PrescriptionDelta(List<int> Removed, Dictionary<int, Json
     public List<SetPrescription> Apply(List<SetPrescription> current, bool timed = false)
     {
         var next = current.ToList();
-        foreach (var index in Removed)
+        foreach (var (index, _) in Removed)
             if (index < next.Count && next.Count > 1) next.RemoveAt(index);
         foreach (var (index, patch) in Patches)
         {

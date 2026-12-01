@@ -14,7 +14,7 @@ describe('exercise weight basis', () => {
     expect(weightUnit('kg', {})).toBe('kg');
     expect(loadColumnLabel('external', 'lb', { weightBasis: 'total' })).toBe('lb');
     expect(loadColumnLabel('assistance', 'kg')).toBe('Assist');
-    expect(loadColumnLabel('bodyweight', 'kg')).toBe('BW');
+    expect(loadColumnLabel('bodyweight', 'kg')).toBe('Load');
     expect(weightBasisDescription({ weightBasis: 'per_side' })).toContain('without adding left and right');
   });
 });

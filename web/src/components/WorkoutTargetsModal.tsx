@@ -6,6 +6,7 @@ import { targetReserve } from '../lib/liveAdjustment';
 import { isTimedExercise, showTimedTarget } from '../lib/setDuration';
 import { setTarget } from '../lib/setTarget';
 import { percentagePrescription } from '../lib/oneRepMax';
+import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
 import { Modal } from './ui/Modal';
 import { Skeleton } from './ui/Skeleton';
 import { getRirColorClass } from './ui/RpeControl';
@@ -49,6 +50,7 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
   previousStatus?: RecentSetsStatus;
 }) {
   const previousLoading = previousStatus === 'loading';
+  const loadNote = fixedLoadNote(loadEntryFor(exercise));
   // Working sets are listed when there are any; each keeps its own index into the sets, so a
   // leading warm-up never shifts which set's suggestion or last result a row shows.
   const planned = exercise.prescription.map((p, setIndex) => ({ p, setIndex }));
@@ -57,6 +59,7 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
     <Modal title={`${exercise.name} targets`} onClose={onClose}>
       <div className="modal-body workout-plan-detail-card" aria-busy={previousLoading}>
         {previousLoading && <span className="sr-only" role="status">Loading last time's sets</span>}
+        {loadNote && <p className="workout-load-hint">{loadNote}</p>}
         {exercise.progression && (
           <div className="plan-detail-banner">
             <TrendingUp size={16} className="plan-banner-icon" aria-hidden="true" />

@@ -29,10 +29,16 @@ export function loadEntryFor(exercise: Named): LoadEntry {
 /// The sign in front of a load: added weight is "+", assistance subtracts from bodyweight.
 export const loadSign = (entry: LoadEntry): string => entry === 'added' ? '+' : entry === 'assistance' ? '−' : '';
 
+export function fixedLoadNote(entry: LoadEntry): string | null {
+  if (entry === 'bodyweight') return 'Bodyweight only. No weight to enter.';
+  if (entry === 'none') return 'This exercise has no weight entry.';
+  return null;
+}
+
 /// The load column's heading, so the number below it is never read as the wrong kind of weight.
 export function loadColumnLabel(entry: LoadEntry, unit: string, exercise: WithWeightBasis = {}): string {
   if (entry === 'assistance') return 'Assist';
-  if (entry === 'bodyweight') return 'BW';
+  if (entry === 'bodyweight' || entry === 'none') return 'Load';
   return `${loadSign(entry)}${weightUnit(unit, exercise)}`;
 }
 

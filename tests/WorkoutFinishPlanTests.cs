@@ -9,6 +9,31 @@ namespace Workout.Tests;
 public sealed class WorkoutFinishPlanTests
 {
     [Fact]
+    public async Task Removing_a_warmup_names_it_in_the_review_and_saved_changes()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench", "Chest", "Barbell", null));
+        var id = await h.ExerciseId("bench");
+        var exercise = Harness.Exercise(id, "Bench", Harness.Set(5, 5) with { Warmup = true }, Harness.Set(8, 10));
+        var program = await h.Programs.Create(new ProgramInput("Program", [
+            new ProgramWorkoutInput(1, "First", "Push", null, [exercise]),
+            new ProgramWorkoutInput(2, "Second", "Push", null, [exercise])
+        ]), true, null, default);
+        var session = await h.Workouts.Start(program.Workouts.Single(day => day.Week == 1).Id, null, default);
+        var active = session.Exercises.Single();
+        session = await h.Workouts.Save(session.Id, new SessionInput(null,
+            [new SessionExerciseInput(id, active.Name, null, [active.Prescription[1]],
+                [new SetInput(60, 8, 8, true, Id: active.Sets[1].Id)], Id: active.Id)], session.Revision, null), default);
+
+        var preview = await h.Workouts.PreviewFinishPlan(session.Id, default);
+        Assert.Equal("Removed 1 warm-up set", Assert.Single(Assert.Single(preview.Edits).Changes));
+        var saved = await h.Workouts.Finish(session.Id, session.Revision, default, planUpdate:
+            new FinishPlanUpdateInput("program", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions));
+        Assert.Equal("Removed 1 warm-up set", Assert.Single(Assert.Single(saved.ProgramUpdates!).Changes));
+    }
+
+    [Fact]
     public async Task Finish_carries_only_changed_fields_and_replays_without_applying_twice()
     {
         await using var h = await Harness.Create();

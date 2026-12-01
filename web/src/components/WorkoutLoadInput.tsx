@@ -27,7 +27,6 @@ export function WorkoutLoadInput({
   name,
   ariaLabel,
   value,
-  disabled,
   onChange,
   onStep,
   keypad
@@ -36,7 +35,6 @@ export function WorkoutLoadInput({
   ariaLabel: string;
   /** The load in the display unit, or null when unknown. */
   value: number | null;
-  disabled: boolean;
   onChange: (value: number | null) => void;
   /** Arrow keys move to the next load the exercise allows. */
   onStep: (direction: 1 | -1) => void;
@@ -70,9 +68,8 @@ export function WorkoutLoadInput({
         enterKeyHint="done"
         autoComplete="off"
         placeholder="—"
-        disabled={disabled}
-        value={disabled ? '' : text}
-        onClick={() => { if (useKeypad && !disabled) setKeypadOpen(true); }}
+        value={text}
+        onClick={() => { if (useKeypad) setKeypadOpen(true); }}
         onFocus={event => {
           typing.current = true;
           const field = event.currentTarget;

@@ -47,7 +47,7 @@ import { ExerciseLoadSettings } from './ExerciseLoadSettings';
 import { WorkoutTargetsModal } from './WorkoutTargetsModal';
 import { canEnterPerSide } from '../lib/equipmentGroups';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
-import { loadColumnLabel, loadEntryFor } from '../lib/resistanceVariant';
+import { fixedLoadNote, loadColumnLabel, loadEntryFor } from '../lib/resistanceVariant';
 import { exerciseRestSeconds } from '../lib/restRules';
 import type { RestMode } from '../lib/restRange';
 import './WorkoutLogger.css';
@@ -125,6 +125,10 @@ export function WorkoutActiveExercise({
 
   const prescription = exercise.prescription;
   const loadEntry = loadEntryFor(exercise);
+  const fixedLoad = fixedLoadNote(loadEntry);
+  const loadNote = loadEntry === 'assistance'
+    ? 'Assistance takes weight off you, so a higher number is an easier set.'
+    : fixedLoad;
 
   function removeSet(setIndex: number) {
     const removal = withSetRemoved(draft, index, setIndex);
@@ -149,13 +153,13 @@ export function WorkoutActiveExercise({
   const libraryExercise = exercises.find(item => item.id === exercise.exerciseId);
   useEffect(() => {
     setFocusedLoads(null);
-    if (libraryExercise || !exercise.exerciseId || !loadAdjustable(exercise)) return;
+    if (libraryExercise || !exercise.exerciseId || fixedLoad || !loadAdjustable(exercise)) return;
     const controller = new AbortController();
     void api.exerciseLoadSettings(exercise.exerciseId, unit, controller.signal).then(settings => {
       if (!controller.signal.aborted) setFocusedLoads(settings);
     }).catch(() => { /* Explicit load entry and durable offline logging remain available. */ });
     return () => controller.abort();
-  }, [exercise.exerciseId, exercise.loadModel, libraryExercise, unit]);
+  }, [exercise.exerciseId, exercise.loadModel, fixedLoad, libraryExercise, unit]);
   const [savedLoads, setSavedLoads] = useState<{ exerciseId: string; unit: Unit; settings: WeightSettings } | null>(null);
   const resolvedLoads = savedLoads && savedLoads.exerciseId === exercise.exerciseId && savedLoads.unit === unit
     ? savedLoads.settings : libraryExercise ?? focusedLoads;
@@ -285,7 +289,7 @@ export function WorkoutActiveExercise({
           <MenuItem onClick={() => setRestTimerOpen(true)}>
             <Timer size={15} /> Rest timer
           </MenuItem>
-          {exercise.exerciseId && loadAdjustable(exercise) && <MenuItem onClick={() => { setWeightsOpen(true); loadCatalog(); }}>
+          {exercise.exerciseId && !fixedLoad && loadAdjustable(exercise) && <MenuItem onClick={() => { setWeightsOpen(true); loadCatalog(); }}>
             <Weight size={15} /> Weight settings
           </MenuItem>}
           {exercise.sourceTemplateExerciseId && !exercise.canRestore && <MenuItem onClick={() => void onRestore?.(exercise.id)}>
@@ -307,14 +311,12 @@ export function WorkoutActiveExercise({
           onClose={() => setShowTargets(false)} />
       )}
 
-      {loadEntry === 'assistance' && (
-        <p className="load-assist-hint">Assistance takes weight off you, so a higher number is an easier set.</p>
-      )}
+      {loadNote && <p className="workout-load-hint">{loadNote}</p>}
       <div className={`workout-set-table-container ${trackRir ? '' : 'no-rir'} ${isTimedExercise(exercise) ? 'timed' : ''}`.trim()}>
         <div className="workout-set-table-head">
           <span className="col-set">Set</span>
           <span className="col-target">Target</span>
-          <span className="col-load" title={exercise.weightBasis === 'per_side' ? 'Weight of one dumbbell or one side' : 'Total weight'}>{loadColumnLabel(loadEntry, unit, exercise)}</span>
+          <span className="col-load" title={fixedLoad ?? (exercise.weightBasis === 'per_side' ? 'Weight of one dumbbell or one side' : 'Total weight')}>{loadColumnLabel(loadEntry, unit, exercise)}</span>
           {isTimedExercise(exercise) ? (
             <span className="col-reps col-time">Time</span>
           ) : (

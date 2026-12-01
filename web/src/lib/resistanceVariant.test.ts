@@ -36,7 +36,7 @@ describe('bodyweight variants', () => {
     expect(loadEntryFor(named('Assisted Pull-Up', 'external'))).toBe('assistance');
     expect(loadColumnLabel(loadEntryFor(named('Assisted Pull-Up', 'external')), 'kg')).toBe('Assist');
     expect(loadColumnLabel(loadEntryFor(named('Weighted Dip')), 'kg')).toBe('+kg');
-    expect(loadColumnLabel(loadEntryFor(named('Dip')), 'kg')).toBe('BW');
+    expect(loadColumnLabel(loadEntryFor(named('Dip')), 'kg')).toBe('Load');
   });
 
   it('summarises each variant so the number cannot be read as the wrong kind of weight', () => {

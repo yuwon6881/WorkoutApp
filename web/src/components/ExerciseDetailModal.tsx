@@ -5,6 +5,7 @@ import { ApiError, api } from '../lib/api';
 import { canEnterPerSide } from '../lib/equipmentGroups';
 import { categoryTone, getExerciseCategory, informativeEquipment } from '../lib/exerciseCategory';
 import { loadAdjustable } from '../lib/exerciseLoads';
+import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
 import { chartMetricLabel, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric } from '../lib/exerciseMetrics';
 import { useTrackRir } from '../lib/trackRir';
 import { showSetCount, showVolume } from '../lib/training';
@@ -71,7 +72,8 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const customDeletable = exercise.isCustom && !exercise.archived && !insight?.archived;
-  const adjustable = loadAdjustable(exercise);
+  const loadNote = fixedLoadNote(loadEntryFor(exercise));
+  const adjustable = !loadNote && loadAdjustable(exercise);
   const editable = adjustable && !exercise.archived;
   const hasHistory = Boolean(insight && insight.totalHistoryRows > 0);
   const onProgress = detailTab === 'progress';
@@ -105,7 +107,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
           {!exercise.archived && <ExerciseGymAvailability exerciseId={exercise.id} requires={exercise.requires} />}
           {editable && <ExerciseLoadSettings key={exercise.id} exerciseId={exercise.id} exerciseName={exercise.name} unit={unit}
             perSide={canEnterPerSide(exercise)} onChanged={onChanged} />}
-          {adjustable && <p className="muted">{weightBasisDescription(exercise)}</p>}
+          {(loadNote || adjustable) && <p className="muted">{loadNote ?? weightBasisDescription(exercise)}</p>}
         </div>
 
         {error && <div className="error-banner" role="alert">{error}</div>}

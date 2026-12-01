@@ -4,6 +4,47 @@ import type { Session } from '../src/types';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+test('bodyweight only explains the load in the logger and targets', async ({ page }, info) => {
+  await signIn(page);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const bootstrap = await (await page.request.get('/api/bootstrap')).json();
+  if (bootstrap.activeWorkout?.active)
+    await page.request.post(`/api/workouts/${bootstrap.activeWorkout.id}/discard`, { headers });
+  const name = `Bodyweight pull-up ${info.project.name} ${Date.now()}`;
+  const created = await page.request.post('/api/exercises/custom', { headers, data: {
+    name, muscle: 'Back', equipment: 'Bodyweight', loadModel: 'full_bodyweight'
+  } });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const exercise = await created.json();
+  let templateId: string | undefined;
+  let sessionId: string | undefined;
+  try {
+    const template = await page.request.post('/api/templates', { headers, data: {
+      name: 'Bodyweight workout', exercises: [{ exerciseId: exercise.id, sourceName: name,
+        sets: [{ repMin: 5, repMax: 8, targetRpe: 8, restSeconds: 0 }] }]
+    } });
+    expect(template.ok(), await template.text()).toBeTruthy();
+    templateId = (await template.json()).id;
+    const started = await page.request.post('/api/workouts', { headers, data: { templateId } });
+    expect(started.ok(), await started.text()).toBeTruthy();
+    const session: Session = await started.json();
+    sessionId = session.id;
+    await page.goto('/');
+    const workout = page.getByRole('dialog', { name: session.name, exact: true });
+    const explanation = 'Bodyweight only. No weight to enter.';
+    await expect(workout.getByText(explanation, { exact: true })).toBeVisible();
+    await expect(workout.getByText('BW', { exact: true })).toBeVisible();
+    await expect(workout.locator('.load-cell input')).toHaveCount(0);
+    await checkGeometry(page);
+    await workout.getByRole('button', { name: 'Targets', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: `${name} targets` }).getByText(explanation, { exact: true })).toBeVisible();
+  } finally {
+    if (sessionId) await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
+    if (templateId) await page.request.delete(`/api/templates/${templateId}`, { headers });
+    await page.request.delete(`/api/exercises/custom/${exercise.id}`, { headers });
+  }
+});
+
 test('weighted bodyweight live records use the edited load offline', async ({ page, context }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };

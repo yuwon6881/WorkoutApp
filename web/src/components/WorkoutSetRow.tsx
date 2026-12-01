@@ -141,12 +141,10 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
 
       <div className={`set-input-cell load-cell load-${loadEntry}`}>
         {sign && <span className="load-sign" aria-hidden="true">{sign}</span>}
-        <WorkoutLoadInput
+        {loadEditable ? <WorkoutLoadInput
           name={`weight-${exercise.id}-${si}`}
           ariaLabel={`${exercise.name} set ${si + 1} ${loadFieldName(loadEntry, exercise)}`}
           value={shown}
-          // A bodyweight movement has no load to enter, so its field stays an empty dash.
-          disabled={!loadEditable}
           onStep={direction => editSet(ei, si, { weightKg: steppedLoadKg(set.weightKg, direction) })}
           keypad={{
             label: `${exercise.name} set ${si + 1}`,
@@ -158,7 +156,9 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
           }}
           // Correcting a logged set keeps it logged; only the log button unlogs a set.
           onChange={value => editSet(ei, si, { weightKg: canonicalLoad(value) })}
-        />
+        /> : <span className="set-fixed-load">
+          {loadEntry === 'bodyweight' ? <><span aria-hidden="true">BW</span><span className="sr-only">Bodyweight</span></> : 'No load'}
+        </span>}
       </div>
 
       {timed ? (

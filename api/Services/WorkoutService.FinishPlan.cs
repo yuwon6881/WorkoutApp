@@ -71,7 +71,7 @@ public sealed partial class WorkoutService
         var hash = Fingerprint(edits.Select(e => new { SessionExerciseId = e.Exercise.Id, HomeId = e.Home.Id, e.Exercise.ExerciseId,
             e.Exercise.NameSnapshot, e.Exercise.Note, e.Exercise.RestSeconds, e.Exercise.PrescriptionJson }).ToList());
         var preview = new FinishPlanPreview(edits.Select(e => DescribeEdit(e, e.Library, e.Note, e.Rest,
-            e.Sets.Removed.Count, e.Sets.Appended.Count, e.Sets.Patches.Count)).ToList(),
+            e.Sets)).ToList(),
             new(block, total), changes.ToList(), hash, program?.Revision ?? 0,
             days.Where(d => affectedDays.Contains(d.Id)).ToDictionary(d => d.Id, d => d.Revision));
         return new(edits, days, rows, preview, locks);
@@ -137,34 +137,34 @@ public sealed partial class WorkoutService
         }
         if (note) row.Note = edit.Exercise.Note;
         if (rest) row.RestSeconds = edit.Exercise.RestSeconds;
-        var removed = 0;
-        var added = 0;
-        var types = 0;
+        PrescriptionDelta? applied = null;
         var prescriptionsChanged = false;
         if (edit.Sets.Changed)
         {
             var before = Json.Read<List<SetPrescription>>(row.SetsJson);
             var after = edit.Sets.Apply(before, timed);
-            var applied = PrescriptionDelta.Between(before, after);
-            removed = applied.Removed.Count;
-            added = applied.Appended.Count;
-            types = applied.Patches.Count;
+            applied = PrescriptionDelta.Between(before, after);
             prescriptionsChanged = !before.SequenceEqual(after);
             if (prescriptionsChanged) row.SetsJson = Json.Write(after);
         }
-        var details = DescribeEdit(edit, library, note, rest, removed, added, types);
-        if (prescriptionsChanged && removed == 0 && added == 0 && types == 0) details.Changes.Add("Updated the set plan");
+        var details = DescribeEdit(edit, library, note, rest, applied);
+        if (prescriptionsChanged && applied is { Changed: false }) details.Changes.Add("Updated the set plan");
         return details;
     }
 
     private static FinishPlanEditView DescribeEdit(PlanEdit edit, bool library, bool note, bool rest,
-        int removed, int added, int types)
+        PrescriptionDelta? sets)
     {
         var changes = new List<string>();
         if (library) changes.Add("Changed the linked exercise");
         if (note) changes.Add(string.IsNullOrWhiteSpace(edit.Exercise.Note) ? "Removed exercise notes" : "Updated exercise notes");
         if (rest) changes.Add(edit.Exercise.RestSeconds is { } seconds ? $"Set rest timer to {seconds} sec" : "Reset the rest timer to default");
+        var warmups = sets?.Removed.Count(set => set.Warmup) ?? 0;
+        var removed = (sets?.Removed.Count ?? 0) - warmups;
+        if (warmups > 0) changes.Add($"Removed {warmups} warm-up {(warmups == 1 ? "set" : "sets")}");
         if (removed > 0) changes.Add($"Removed {removed} {(removed == 1 ? "set" : "sets")}");
+        var added = sets?.Appended.Count ?? 0;
+        var types = sets?.Patches.Count ?? 0;
         if (added > 0) changes.Add($"Added {added} {(added == 1 ? "set" : "sets")}");
         if (types > 0) changes.Add($"Changed the type of {types} {(types == 1 ? "set" : "sets")}");
         return new(edit.Exercise.NameSnapshot, changes);
