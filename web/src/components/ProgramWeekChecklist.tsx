@@ -121,7 +121,7 @@ export function ProgramWeekChecklist({
 
   const openDayWorkout = openDay ? draft?.workouts.find(w => w.lineId === openDay.templateId) : null;
   const previewTemplateId = openDay?.status === 'pending' && !hasActiveWorkout ? openDay.templateId : null;
-  const setLoads = useStartPreviewLoads(previewTemplateId, openDayWorkout ?? null, exercises, unit, previewRequest);
+  const { loads: setLoads, settled: loadsSettled } = useStartPreviewLoads(previewTemplateId, openDayWorkout ?? null, exercises, unit, previewRequest);
   const openDayIndex = openDay ? currentDays.findIndex(d => d.id === openDay.templateId) : -1;
   const openDayInfo = openDay ? dayDetails.get(openDay.templateId) : null;
   const openDayWorkoutName = openDayWorkout?.name || openDayInfo?.name || '';
@@ -234,7 +234,7 @@ export function ProgramWeekChecklist({
       >
         <div className="modal-body day-detail-modal-body draft-day" data-import-day={openDay.templateId}>
           {/* A day is only previewed here; editing a program lives in its Edit program menu. */}
-          {openDayWorkout ? (
+          {openDayWorkout && loadsSettled ? (
             <ReadOnlyDay day={openDayWorkout} exercises={exercises} selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} setLoads={setLoads} />
           ) : (
             <WorkoutDaySkeleton label="Loading workout details…" />

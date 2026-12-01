@@ -37,7 +37,7 @@ export function WorkoutPreviewModal({ templateId, name, exercises, unit, default
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
   const lastPerformed = useLastPerformed(true);
   const day = useMemo(() => template ? templateToDraft(template) : null, [template]);
-  const setLoads = useStartPreviewLoads(templateId, day, exercises, unit);
+  const { loads: setLoads, settled: loadsSettled } = useStartPreviewLoads(templateId, day, exercises, unit);
   const lastLabels = useMemo(() => {
     const labels = new Map<string, string>();
     const catalog = new Map(exercises.map(exercise => [exercise.id, exercise]));
@@ -67,7 +67,7 @@ export function WorkoutPreviewModal({ templateId, name, exercises, unit, default
   }, [templateId, retry]);
   return <Modal title={template?.name ?? name} wide className="day-detail-modal" onClose={onClose}>
     <div className="modal-body day-detail-modal-body">
-      {template && day && requirementsReady ? <>
+      {template && day && requirementsReady && loadsSettled ? <>
         <WorkoutPreviewSummary exercises={day.exercises} minutes={minutes} restRange={hasRange} />
         {/* Switching here makes the workout record that gym and follow its weights. It is rarely
             changed, so it stays a quiet trailing control rather than a full-width field. */}

@@ -1,0 +1,46 @@
+/* On touch screens the page's own scrollbar gives way to the app's thumb: the browser draws its
+   overlay from the very top of an edge-to-edge page, under the status bar and the sticky top bar. */
+:root[data-page-thumb] { scrollbar-width: none; }
+:root[data-page-thumb]::-webkit-scrollbar { display: none; }
+
+/* A 44px-wide touch target around a slim visible bar, on the trailing edge clear of the notch. */
+.page-scroll-thumb {
+  position: fixed;
+  top: 0;
+  right: env(safe-area-inset-right, 0px);
+  z-index: 8;
+  width: 44px;
+  height: 48px;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity var(--motion-exit) ease;
+  will-change: transform;
+}
+
+.page-scroll-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0 3px 0 auto;
+  width: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-hover);
+  transition: width var(--motion-control) ease, background-color var(--motion-control) ease;
+}
+
+.page-scroll-thumb[data-visible='true'] {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: var(--motion-control);
+}
+
+/* Held, it widens and darkens so the finger can tell it has caught it. */
+.page-scroll-thumb[data-dragging='true']::before {
+  width: 6px;
+  background: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-scroll-thumb,
+  .page-scroll-thumb::before { transition: none; }
+}

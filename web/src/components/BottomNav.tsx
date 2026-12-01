@@ -1,6 +1,7 @@
 import { ChevronUp, Play, Plus } from 'lucide-react';
 import { Button } from './ui/Button';
 import { SelectionIndicator } from './ui/Motion';
+import { PageScrollThumb } from './ui/PageScrollThumb';
 import { NAV, navCurrent, navSection, navView } from '../app/navigation';
 import { prefetchView } from '../app/lazyViews';
 import type { Tab } from '../app/useTabNavigation';
@@ -51,7 +52,9 @@ export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProg
   const ActionIcon = action === 'choose' ? Plus : action === 'resume' ? ChevronUp : Play;
   const resuming = action === 'resume' && actionProgress !== null;
 
-  return (
+  // The page scroll thumb rides with the dock it stops above; it is fixed, so it also serves the
+  // wider touch layouts where the dock itself is hidden.
+  return (<>
     <nav className="bottom-nav" aria-label="Mobile navigation">
       <SelectionIndicator active={navSection(tab)} className="bottom-nav-track">
         {NAV.slice(0, half).map(item)}
@@ -71,5 +74,6 @@ export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProg
         {NAV.slice(half).map(item)}
       </SelectionIndicator>
     </nav>
-  );
+    <PageScrollThumb />
+  </>);
 }
