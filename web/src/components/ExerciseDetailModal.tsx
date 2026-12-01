@@ -73,7 +73,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const customDeletable = exercise.isCustom && !exercise.archived && !insight?.archived;
   const loadNote = fixedLoadNote(loadEntryFor(exercise));
-  const adjustable = !loadNote && loadAdjustable(exercise);
+  const adjustable = loadAdjustable(exercise);
   const editable = adjustable && !exercise.archived;
   const hasHistory = Boolean(insight && insight.totalHistoryRows > 0);
   const onProgress = detailTab === 'progress';

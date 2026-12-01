@@ -153,13 +153,13 @@ export function WorkoutActiveExercise({
   const libraryExercise = exercises.find(item => item.id === exercise.exerciseId);
   useEffect(() => {
     setFocusedLoads(null);
-    if (libraryExercise || !exercise.exerciseId || fixedLoad || !loadAdjustable(exercise)) return;
+    if (libraryExercise || !exercise.exerciseId || !loadAdjustable(exercise)) return;
     const controller = new AbortController();
     void api.exerciseLoadSettings(exercise.exerciseId, unit, controller.signal).then(settings => {
       if (!controller.signal.aborted) setFocusedLoads(settings);
     }).catch(() => { /* Explicit load entry and durable offline logging remain available. */ });
     return () => controller.abort();
-  }, [exercise.exerciseId, exercise.loadModel, fixedLoad, libraryExercise, unit]);
+  }, [exercise.exerciseId, exercise.loadModel, libraryExercise, unit]);
   const [savedLoads, setSavedLoads] = useState<{ exerciseId: string; unit: Unit; settings: WeightSettings } | null>(null);
   const resolvedLoads = savedLoads && savedLoads.exerciseId === exercise.exerciseId && savedLoads.unit === unit
     ? savedLoads.settings : libraryExercise ?? focusedLoads;
@@ -289,7 +289,7 @@ export function WorkoutActiveExercise({
           <MenuItem onClick={() => setRestTimerOpen(true)}>
             <Timer size={15} /> Rest timer
           </MenuItem>
-          {exercise.exerciseId && !fixedLoad && loadAdjustable(exercise) && <MenuItem onClick={() => { setWeightsOpen(true); loadCatalog(); }}>
+          {exercise.exerciseId && loadAdjustable(exercise) && <MenuItem onClick={() => { setWeightsOpen(true); loadCatalog(); }}>
             <Weight size={15} /> Weight settings
           </MenuItem>}
           {exercise.sourceTemplateExerciseId && !exercise.canRestore && <MenuItem onClick={() => void onRestore?.(exercise.id)}>
