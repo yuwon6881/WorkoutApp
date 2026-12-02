@@ -174,6 +174,9 @@ export const formatRest = (seconds: number | null | undefined): string => {
   return `${m}m ${s}s`;
 };
 
+export const exerciseRestLabel = (seconds: number): string =>
+  seconds === 0 ? formatRest(seconds) : `Rest ${formatRest(seconds)}`;
+
 const STANDARD_REST_SECONDS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
 export const restOptions = (currentSeconds?: number | null): { value: number; label: string }[] => {

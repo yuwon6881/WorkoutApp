@@ -24,13 +24,13 @@ function makeExercise(override: Partial<Exercise> & { id: string; name: string; 
   };
 }
 
-function renderEditor(warmup = false, readOnly = false) {
+function renderEditor(warmup = false, readOnly = false, restSeconds: number | null = 120, defaultRestSeconds?: number) {
   const day: DraftWorkout = {
     lineId: 'day-line', week: 1, name: 'Week 1 Upper', focus: null, notes: null,
     exercises: [{
       lineId: 'exercise-line', sourceName: 'Barbell bench press', exerciseId: 'bench-id', notes: null,
       sequenceGroup: '', substitutions: [], sets: [{
-        repMin: 6, repMax: 6, targetRpe: warmup ? 8 : null, restSeconds: 120, tempo: null,
+        repMin: 6, repMax: 6, targetRpe: warmup ? 8 : null, restSeconds, tempo: null,
         loadText: '70–75% 1RM', notes: null, repsSource: 'extracted', rpeSource: 'inferred',
         restSource: 'extracted', repsText: '6/6', restText: '2 min', rir: warmup ? '2' : null, warmup, sourcePage: 3
       }]
@@ -39,7 +39,7 @@ function renderEditor(warmup = false, readOnly = false) {
   };
 
   if (readOnly) return renderToStaticMarkup(createElement(ReadOnlyDay, {
-    day, exercises: [], selectedMuscle: null, onMuscleSelect: () => {}
+    day, exercises: [], selectedMuscle: null, onMuscleSelect: () => {}, defaultRestSeconds
   }));
   return renderToStaticMarkup(createElement(DayEditor, {
     day, exercises: [], onChange: async () => {}, editing, getRepRangeMemory: () => new Map()
@@ -47,6 +47,13 @@ function renderEditor(warmup = false, readOnly = false) {
 }
 
 describe('import set review fields', () => {
+  it('distinguishes fixed, disabled, and default rest in read-only workout plans', () => {
+    expect(renderEditor(false, true, 240)).toContain('Rest 4m');
+    expect(renderEditor(false, true, 0, 90)).toContain('No rest');
+    expect(renderEditor(false, true, null)).toContain('Uses default rest');
+    expect(renderEditor(false, true, null, 90)).toContain('Rest 1m 30s (default)');
+  });
+
   it('explains when a linked machine build was not specified by the program', () => {
     const plate = makeExercise({ id: 'plate', slug: 'lying-leg-curl', name: 'Plate-Loaded Lying Leg Curl', muscle: 'Posterior chain', aliases: ['Lying Leg Curl'] });
     const stack = makeExercise({ id: 'stack', slug: 'weight-stack-lying-leg-curl', name: 'Weight-Stack Lying Leg Curl', muscle: 'Posterior chain' });

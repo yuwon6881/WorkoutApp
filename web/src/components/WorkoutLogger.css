@@ -25,6 +25,7 @@
 .workout-active-exercise .workout-active-meta .tiny-label { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workout-set-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--font-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .workout-set-progress.complete { color: var(--accent); }
+.workout-exercise-rest { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .workout-last-time { margin: 6px 0 0; color: var(--muted); font-size: var(--font-secondary) !important; font-variant-numeric: tabular-nums; }
 .workout-load-hint { margin: 0 4px; color: var(--muted); font-size: var(--font-secondary) !important; }
 

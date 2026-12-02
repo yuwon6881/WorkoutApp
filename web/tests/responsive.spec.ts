@@ -425,6 +425,19 @@ for (const theme of ['dark', 'light']) {
     const activeLogger = page.getByRole('dialog', { name: 'Active layout check', exact: true });
     await expect(activeLogger).toBeVisible();
     await expect(activeLogger.getByRole('heading', { name: 'Barbell bench press', exact: true })).toBeVisible();
+    const restLabel = page.locator('.workout-exercise-rest');
+    await expect(restLabel).toBeVisible();
+    await activeLogger.getByRole('button', { name: 'Actions for Barbell bench press', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Rest timer', exact: true }).click();
+    const restDialog = page.getByRole('dialog', { name: 'Barbell bench press rest timer', exact: true });
+    for (const option of ['30s', 'No rest', '4m']) {
+      await restDialog.getByRole('button', { name: 'Rest duration' }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+      await expect(restLabel).toHaveText(option === 'No rest' ? option : `Rest ${option}`);
+    }
+    await restDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(restLabel).toBeVisible();
+    await checkLayout(page, 'workout rest label');
     // The figures behind the workout no longer take a row between sets; they open from the options menu.
     await expect(activeLogger.locator('.workout-summary')).toHaveCount(0);
     const workoutOptions = activeLogger.getByRole('button', { name: 'Workout options', exact: true });

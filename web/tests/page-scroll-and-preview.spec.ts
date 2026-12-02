@@ -95,6 +95,7 @@ test('the start preview draws its sets only once the planned weights are known',
     release();
     await expect(dialog.locator('.readonly-set-load')).toHaveCount(3);
     await expect(dialog.locator('.readonly-set-load').first()).toHaveText('at 80 kg');
+    await expect(dialog.locator('.readonly-exercise-rest')).toHaveText('Rest 2m');
   } finally {
     release();
     await page.request.delete(`/api/programs/${program.id}`, { headers });

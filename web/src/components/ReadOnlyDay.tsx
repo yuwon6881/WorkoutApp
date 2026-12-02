@@ -4,7 +4,7 @@ import { exerciseCredits, getPlannedMuscleCredits } from '../lib/programMuscles'
 import { draftExerciseName } from '../lib/draftExerciseSwap';
 import { getSupersetGroup } from '../lib/supersets';
 import { summarizeSets } from '../lib/setSummary';
-import { formatRest } from '../lib/training';
+import { exerciseRestLabel, formatRest } from '../lib/training';
 import { draftRestRange } from '../lib/restRange';
 import { useTrackRir } from '../lib/trackRir';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
@@ -16,12 +16,13 @@ import './ReadOnlyDay.css';
 
 /// A library day shown as the program prints it. Nothing here is editable: a program only
 /// becomes editable once it is moved into the active slot.
-export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads }: {
+export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads, defaultRestSeconds }: {
   day: DraftWorkout;
   /** "Last: …" lines by library exercise id, for a preview of what is about to be lifted. */
   lastLabels?: ReadonlyMap<string, string>;
   /** Pre-filled load labels by line id then set position, when the server has worked them out. */
   setLoads?: ReadonlyMap<string, readonly (string | null | undefined)[]>;
+  defaultRestSeconds?: number;
   exercises: Exercise[];
   selectedMuscle: string | null;
   onMuscleSelect: (muscle: string | null) => void;
@@ -75,6 +76,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
               loads={setLoads?.get(exercise.lineId)}
               timed={catalogExercise?.trackingMode === 'duration'}
               resolvedExerciseId={resolvedExerciseId}
+              defaultRestSeconds={defaultRestSeconds}
             />
           );
         })}
@@ -83,7 +85,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   </>;
 }
 
-function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resolvedExerciseId, timed }: {
+function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resolvedExerciseId, timed, defaultRestSeconds }: {
   exercise: DraftExercise;
   name: string;
   trackRir: boolean;
@@ -92,15 +94,21 @@ function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resol
   loads?: readonly (string | null | undefined)[];
   resolvedExerciseId?: string | null;
   timed: boolean;
+  defaultRestSeconds?: number;
 }) {
   const lines = summarizeSets(exercise.sets, trackRir, loads, timed);
-  const rest = exercise.restSeconds ?? exercise.sets.find(set => !set.warmup)?.restSeconds ?? null;
+  const workingSet = exercise.sets.find(set => !set.warmup) ?? exercise.sets[0];
+  const rest = exercise.restSeconds ?? workingSet?.restSeconds;
   // A printed range reads as the range; the workout starts at its average and the menu offers Minimal or Maximal.
   const range = draftRestRange(exercise);
+  let restLabel = 'Uses default rest';
+  if (range) restLabel = `Rest ${formatRest(range.minSeconds)}–${formatRest(range.maxSeconds)}`;
+  else if (rest != null) restLabel = exerciseRestLabel(rest);
+  else if (defaultRestSeconds !== undefined) restLabel = `${exerciseRestLabel(defaultRestSeconds)} (default)`;
   return <div className={`readonly-exercise ${dimmed ? 'exercise-dimmed' : ''}`}>
     <div className="readonly-exercise-head">
       <strong className="readonly-exercise-name">{name}</strong>
-      {rest != null && <span className="readonly-exercise-rest">Rest {range ? `${formatRest(range.minSeconds)}–${formatRest(range.maxSeconds)}` : formatRest(rest)}</span>}
+      <span className="readonly-exercise-rest">{restLabel}</span>
     </div>
     <GymAvailabilityBadge exerciseId={resolvedExerciseId ?? exercise.exerciseId} />
     {last && <p className="readonly-exercise-last">{last}</p>}

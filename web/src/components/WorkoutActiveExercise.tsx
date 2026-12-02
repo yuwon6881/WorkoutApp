@@ -20,7 +20,7 @@ import type {
   Unit
 } from '../types';
 import { api } from '../lib/api';
-import { restOptions } from '../lib/training';
+import { exerciseRestLabel } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
 import { WorkoutSupersetDialog, workoutSupersetLabel } from './WorkoutSupersetDialog';
@@ -31,13 +31,13 @@ import { CardFeedback } from './ui/CardFeedback';
 import { TextAreaField } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { MenuButton, MenuItem } from './ui/MenuButton';
-import { Select } from './ui/Select';
 import { ExerciseLibrary } from './Exercises';
 import { WorkoutSetRow } from './WorkoutSetRow';
 import { WorkoutRemovedSet } from './WorkoutRemovedSet';
 import { useRemovedSets } from './useRemovedSets';
 import { WorkoutWarmupButton } from './WorkoutWarmupButton';
 import { WorkoutUpNext } from './WorkoutUpNext';
+import { WorkoutExerciseRestDialog } from './WorkoutExerciseRestDialog';
 import { warmupOffer, withWarmups } from '../lib/workoutWarmups';
 import { DemoLink } from './ui/DemoLink';
 import { isTimedExercise } from '../lib/setDuration';
@@ -189,6 +189,7 @@ export function WorkoutActiveExercise({
   }), []);
   const warmups = warmupOffer(draft, index, exercises, unit);
   const supersetLabel = workoutSupersetLabel(exercise, draft);
+  const restSeconds = exerciseRestSeconds(exercise, defaultRestSeconds, restMode);
   const nextUnloggedWorkingIndex = workingSets.findIndex(s => !s.done);
   // The row the lifter is on: the first set, warm-up or working, still to log.
   const nextSetIndex = exercise.sets.findIndex(s => !s.done);
@@ -206,6 +207,9 @@ export function WorkoutActiveExercise({
             {currentSetDisplay && <span className={`workout-set-progress ${nextUnloggedWorkingIndex < 0 ? 'complete' : ''}`.trim()}>
               {nextUnloggedWorkingIndex < 0 && <Check size={15} strokeWidth={3} aria-hidden="true" />}{currentSetDisplay}
             </span>}
+            <span className="workout-exercise-rest">
+              <Timer size={14} aria-hidden="true" />{exerciseRestLabel(restSeconds)}
+            </span>
             {exercise.isReplacement && (
               <span className="tiny-label">Swapped · {exercise.originalName}</span>
             )}
@@ -435,39 +439,15 @@ export function WorkoutActiveExercise({
       )}
 
       {restTimerOpen && (
-        <Modal title={`${exercise.name} rest timer`} onClose={() => setRestTimerOpen(false)}>
-          <div className="modal-body">
-            <p className="muted">
-              Adjust the rest interval between sets for this exercise.
-            </p>
-            <label className="field">
-              Rest duration
-              <Select
-                ariaLabel="Rest duration"
-                value={exerciseRestSeconds(exercise, defaultRestSeconds, restMode)}
-                options={restOptions(exerciseRestSeconds(exercise, defaultRestSeconds, restMode))}
-                onChange={val => {
-                  const sec = Number(val);
-                  change({
-                    ...draft,
-                    exercises: draft.exercises.map((item, i) =>
-                      i === index
-                        ? {
-                            ...item,
-                            restSeconds: sec,
-                            prescription: item.prescription.map(p => ({ ...p, restSeconds: sec }))
-                          }
-                        : item
-                    )
-                  });
-                }}
-              />
-            </label>
-          </div>
-          <div className="modal-actions">
-            <Button variant="primary" onClick={() => setRestTimerOpen(false)}>Done</Button>
-          </div>
-        </Modal>
+        <WorkoutExerciseRestDialog name={exercise.name} seconds={restSeconds} onClose={() => setRestTimerOpen(false)}
+          onChange={seconds => change({
+            ...draft,
+            exercises: draft.exercises.map((item, i) => i === index ? {
+              ...item,
+              restSeconds: seconds,
+              prescription: item.prescription.map(p => ({ ...p, restSeconds: seconds }))
+            } : item)
+          })} />
       )}
 
       {swapOpen && (

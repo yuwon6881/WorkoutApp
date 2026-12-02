@@ -21,7 +21,7 @@ import './ImportDaySheet.css';
 export function WorkoutPreviewModal({ templateId, name, exercises, unit, defaultRestSeconds, onClose, onStart }: {
   templateId: string;
   unit: Unit;
-  /** The account's rest when the plan names none, for the duration estimate. */
+  /** The account's rest when the plan names none. */
   defaultRestSeconds: number;
   name: string;
   exercises: Exercise[];
@@ -77,7 +77,7 @@ export function WorkoutPreviewModal({ templateId, name, exercises, unit, default
           {unavailable.length === 1 ? '1 exercise needs' : `${unavailable.length} exercises need`} something {unavailable[0].gymName} does
           not have. You can swap {unavailable.length === 1 ? 'it' : 'them'} once the workout starts.
         </p>}
-        <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads}
+        <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads} defaultRestSeconds={defaultRestSeconds}
           selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
       </> : error ? <CardFeedback title="Could not load workout preview" message={error}
         action={{ label: 'Retry', onClick: () => setRetry(value => value + 1) }} />
