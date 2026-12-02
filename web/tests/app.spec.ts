@@ -1011,6 +1011,9 @@ test('overview calendar opens matching completed and active sessions and leaves 
   await signIn(page);
   const calendar = page.getByRole('region', { name: 'Training calendar' });
   await expect(calendar.getByRole('region', { name: 'Training statistics' }).locator('.stat-card-value').first()).toHaveText('1');
+  // Reveal the whole week above the fixed phone dock without scrolling inside the snap rail.
+  const weekRail = calendar.locator('.calendar-week-rail');
+  await weekRail.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const todayButton = page.getByRole('button', { name: today.toDateString() + ', workout completed, today', exact: true });
   await expect(todayButton).toHaveClass(/day-completed/);
   await todayButton.click();
@@ -1024,7 +1027,7 @@ test('overview calendar opens matching completed and active sessions and leaves 
   expect(volumeTile?.width).toBeCloseTo(durationTile!.width, 0);
   await completed.getByRole('button', { name: 'Close dialog', exact: true }).click();
   if (today.getDay() === 1) {
-    await page.locator('.calendar-week-rail').focus();
+    await weekRail.focus();
     await page.keyboard.press('ArrowLeft');
   }
   const yesterdayButton = page.getByRole('button', { name: yesterday.toDateString() + ', workout in progress', exact: true });
