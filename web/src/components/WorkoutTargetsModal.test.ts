@@ -32,6 +32,22 @@ const exercise: SessionExercise = {
 };
 
 describe('WorkoutTargetsModal', () => {
+  it('keeps weighted pull-up targets and history with a one-line adjustment note', () => {
+    const reason = 'Bodyweight adjustment: the entered load accounts for your current Nutrition bodyweight. Same load, one more rep.';
+    const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {
+      exercise: {
+        ...exercise, name: 'Weighted Pull-Up', loadModel: 'full_bodyweight', prescription: [plan(false)],
+        sets: [{ ...set(0, false, 10), suggestion: { ...suggestion(10), resistanceMode: 'added', isBodyweightAdjustment: true } }],
+        progression: { suggestedKg: 10, targetReps: 6, reason, lastE1rmKg: null, trendE1rmKg: null, stepKg: 2.5 }
+      },
+      unit: 'kg', trackRir: true, previousSets: ['+10 kg × 6 · 2 RIR'], onClose: () => undefined
+    }));
+    expect(markup).toContain('+10 kg × 6 · 2 RIR');
+    expect(markup).toContain('Adjusted for bodyweight.');
+    expect(markup).not.toContain(reason);
+    expect(markup).not.toContain('Progression target');
+  });
+
   it('does not ask for a one-rep max when the percentage refers to a top set', () => {
     const relative = { ...plan(false), loadText: '60%', notes: 'Percentage of top set' };
     const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {

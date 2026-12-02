@@ -152,7 +152,7 @@ public sealed partial class WorkoutService
         return previous with
         {
             Reason = "A set added since last time: start with the load and reps of the set before it.",
-            PreviousLoadKg = null, PreviousReps = null
+            PreviousLoadKg = null, PreviousSystemLoadKg = null, PreviousReps = null
         };
     }
 

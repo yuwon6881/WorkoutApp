@@ -16,7 +16,10 @@ const SAME_LOAD_KG = 0.01;
 export function progressionChange(suggestion: SetProgressionSuggestion | null | undefined): ProgressionChange | null {
   if (!suggestion || suggestion.previousReps == null) return null;
   const { suggestedLoadKg: next, previousLoadKg: before } = suggestion;
-  if (next != null && before != null && Math.abs(next - before) >= SAME_LOAD_KG) {
+  // Older bodyweight suggestions could store the previous total in the entered-load field.
+  const ambiguousLoad = (suggestion.resistanceMode === 'added' || suggestion.resistanceMode === 'assistance') &&
+    suggestion.suggestedSystemLoadKg != null && suggestion.previousSystemLoadKg == null;
+  if (!ambiguousLoad && next != null && before != null && Math.abs(next - before) >= SAME_LOAD_KG) {
     const deltaKg = Math.round(Math.abs(next - before) * 1000) / 1000;
     return { kind: next > before ? 'load-up' : 'load-down', deltaKg };
   }

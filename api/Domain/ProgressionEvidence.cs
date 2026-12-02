@@ -26,7 +26,31 @@ internal static class ProgressionEvidence
     private static double? Number(string? text)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value is >= 0 and <= 10 ? value : null;
 
-    public static double? Reserve(SetExposure exposure) => Reserve(exposure.Rir, exposure.Rpe);
+    public static double? Reserve(SetExposure exposure)
+        => exposure.LaterRepFloor is { } demonstrated && exposure.Reps is { } reps
+            ? demonstrated - reps : Reserve(exposure.Rir, exposure.Rpe);
+
+    // Actual later reps can contradict an earlier estimate. Allow one rep of estimation noise,
+    // and use only completed reps as the floor, so a second RIR estimate cannot inflate it.
+    public static int? LaterRepFloor(SetExposure earlier, IEnumerable<SetExposure> later)
+    {
+        var load = ComparableLoad(earlier);
+        if (earlier.Technique is not null || earlier.Reps is not > 0 || earlier.Rir?.Trim() == "5+" ||
+            Reserve(earlier.Rir, earlier.Rpe) is not { } reserve || load is not > 0)
+            return null;
+
+        var minimum = earlier.Reps.Value + reserve + 2;
+        return later.Where(set => set.Technique is null && set.ResistanceMode == earlier.ResistanceMode &&
+                set.Reps >= minimum && SameLoad(load, ComparableLoad(set)))
+            .Max(set => set.Reps);
+    }
+
+    private static double? ComparableLoad(SetExposure set) => set.ResistanceMode switch
+    {
+        ResistanceModes.External => set.LoadKg,
+        ResistanceModes.Bodyweight or ResistanceModes.Added or ResistanceModes.Assistance => set.SystemLoadKg,
+        _ => null
+    };
 
     public static bool MeetsEffort(SetExposure exposure, double? goal)
         => goal is null || Reserve(exposure) is { } reserve && reserve >= goal;

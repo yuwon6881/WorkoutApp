@@ -65,35 +65,43 @@ public sealed partial class WorkoutService
                 if (!output.TryGetValue(key, out var exposures)) { exposures = []; output[key] = exposures; }
                 var legacyOrdinal = 0;
                 var prescriptions = Json.Read<List<SetPrescription>>(match.PrescriptionJson);
+                var rowSets = setsByExercise[match.Id].ToArray();
+                var rowExposures = rowSets.Select(set => ReadExposure(match, set, prescriptions.ElementAtOrDefault(set.Position))).ToArray();
                 // Each set remembers how hard the sets before it were pushed, so a dip caused by an
                 // all-out earlier set is not read as this set getting weaker.
                 var earlier = new List<SetEffort>();
-                foreach (var set in setsByExercise[match.Id])
+                for (var index = 0; index < rowSets.Length; index++)
                 {
+                    var set = rowSets[index];
+                    var exposure = rowExposures[index];
                     var ordinal = set.WorkingSetOrdinal ?? ++legacyOrdinal;
                     if (set.WorkingSetOrdinal is not null) legacyOrdinal = Math.Max(legacyOrdinal, ordinal);
-                    var prescription = prescriptions.ElementAtOrDefault(set.Position);
                     var before = ProgressionFatigue.Before(earlier);
-                    earlier.Add(new SetEffort(set.Rir, set.Rpe, prescription?.Rir, prescription?.TargetRpe));
+                    var floor = ProgressionEvidence.LaterRepFloor(exposure, rowExposures.Skip(index + 1));
+                    if (floor is null)
+                        earlier.Add(new SetEffort(exposure.Rir, exposure.Rpe, exposure.TargetRir, exposure.TargetRpe));
                     var list = exposures.GetValueOrDefault(ordinal);
                     if (list is null) { list = []; exposures[ordinal] = list; }
                     // The same movement twice in one session (a top set and its back-off rows) keeps
                     // both: the policy picks the one whose prescription matches the set it plans.
-                    if (list.Any(exposure => exposure.SessionId == match.SessionId && exposure.SessionExerciseId == match.Id)) continue;
-                    if (list.Select(exposure => exposure.SessionId).Distinct().Count() >= 30 &&
-                        list.All(exposure => exposure.SessionId != match.SessionId)) continue;
-                    var suggestion = ReadOptional<SetProgressionSuggestion>(set.SuggestionJson);
-                    var open = prescription is not null && Progression.HasOpenReps(prescription.RepsText);
-                    list.Add(new SetExposure(match.SessionId, match.FinishedAt!.Value, set.WeightKg, set.Reps, set.Rpe,
-                        set.SystemLoadKg, set.ResistanceMode, set.Rir,
-                        open ? null : prescription?.RepMin, open ? null : prescription?.RepMax,
-                        prescription?.TargetRpe, prescription?.Rir, suggestion?.IsRepRangeTransition == true,
-                        prescription is not null, SetTechniques.Of(prescription), before.Overshoot, before.Reserve)
-                    { SessionExerciseId = match.Id });
+                    if (list.Any(previous => previous.SessionId == match.SessionId && previous.SessionExerciseId == match.Id)) continue;
+                    if (list.Select(previous => previous.SessionId).Distinct().Count() >= 30 &&
+                        list.All(previous => previous.SessionId != match.SessionId)) continue;
+                    list.Add(exposure with { PriorOvershoot = before.Overshoot, PriorReserve = before.Reserve, LaterRepFloor = floor });
                 }
             }
         }
         return output;
+    }
+
+    private static SetExposure ReadExposure(PreviousExposureMatch match, CompletedSet set, SetPrescription? prescription)
+    {
+        var suggestion = ReadOptional<SetProgressionSuggestion>(set.SuggestionJson);
+        var open = prescription is not null && Progression.HasOpenReps(prescription.RepsText);
+        return new SetExposure(match.SessionId, match.FinishedAt!.Value, set.WeightKg, set.Reps, set.Rpe,
+            set.SystemLoadKg, set.ResistanceMode, set.Rir, open ? null : prescription?.RepMin, open ? null : prescription?.RepMax,
+            prescription?.TargetRpe, prescription?.Rir, suggestion?.IsRepRangeTransition == true,
+            prescription is not null, SetTechniques.Of(prescription)) { SessionExerciseId = match.Id };
     }
 
     /// Compatibility helper used by exports and older callers: the newest completed working sets

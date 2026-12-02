@@ -429,10 +429,6 @@
   .calendar-week-row {
     padding: 4px 2px;
   }
-  .calendar-week-rail {
-    scroll-snap-type: none;
-    -webkit-overflow-scrolling: touch;
-  }
   .calendar-days-grid .calendar-day-cell {
     min-height: 72px;
     gap: 3px;

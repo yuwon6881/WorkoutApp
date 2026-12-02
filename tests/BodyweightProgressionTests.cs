@@ -6,6 +6,19 @@ namespace Workout.Tests;
 public sealed class BodyweightProgressionTests
 {
     [Fact]
+    public void Weighted_pull_up_suggestions_keep_the_previous_plate_weight_separate_from_total_resistance()
+    {
+        var last = Exposure(79.5, 10, 1) with { LoadKg = 10 };
+        var result = BodyweightProgression.Suggest(Harness.Set(8, 12), [last],
+            ProgressionModes.Normal, 2.5, null, ResistanceModes.Added, 69.5);
+
+        Assert.Equal(10, result.SuggestedLoadKg);
+        Assert.Equal(10, result.PreviousLoadKg);
+        Assert.Equal(79.5, result.PreviousSystemLoadKg);
+        Assert.Equal(11, result.SuggestedReps);
+    }
+
+    [Fact]
     public void Alternating_heavy_and_light_days_keep_their_own_bodyweight_load_evidence()
     {
         var result = BodyweightProgression.Suggest(Harness.Set(8, 12, 8),

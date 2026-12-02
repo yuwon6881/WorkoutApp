@@ -78,7 +78,18 @@ test('weighted bodyweight live records use the edited load offline', async ({ pa
     session.exercises[0].previousRepRecords = [
       { loadModel: 'full_bodyweight', resistanceMode: 'added', loadKg: 90, reps: 4 }
     ];
-    Object.assign(session.exercises[0].sets[0], { weightKg: 5, systemLoadKg: 85, reps: 5, rpe: 8 });
+    const reason = 'Bodyweight adjustment: the entered load accounts for your current Nutrition bodyweight. Same load, one more rep.';
+    session.exercises[0].progression = { suggestedKg: 10, targetReps: 5, reason, lastE1rmKg: null, trendE1rmKg: null, stepKg: 2.5 };
+    Object.assign(session.exercises[0].sets[0], { weightKg: 5, systemLoadKg: 85, reps: 5, rpe: 8,
+      suggestion: { suggestedLoadKg: 10, suggestedSystemLoadKg: 79.5, previousLoadKg: 79.5, previousReps: 4,
+        suggestedReps: 5, reason, sourceSessionId: 'last-session', sourceDate: session.startedAt, progressionMode: 'normal',
+        nutritionContextRevision: 1, resistanceMode: 'added', isBodyweightAdjustment: true }
+    });
+    await page.route(`**/api/exercises/${exercise.id}/recent-sets?*`, route => route.fulfill({ json: [{
+      id: 'last-session', name: 'Last workout', startedAt: session.startedAt, finishedAt: session.startedAt,
+      exercises: [{ id: 'previous-exercise', exerciseId: exercise.id,
+        sets: [{ id: 'last-set', position: 0, weightKg: 10, reps: 4, rpe: 8, done: true, warmup: false }] }]
+    }] }));
     await page.request.put('/api/preferences', { headers, data: { ...bootstrap.preferences, unit: 'kg' } });
     await page.route('**/api/bootstrap/**', async route => {
       const response = await route.fetch();
@@ -91,6 +102,13 @@ test('weighted bodyweight live records use the edited load offline', async ({ pa
     await page.goto('/');
     const workout = page.getByRole('dialog', { name: session.name, exact: true });
     await expect(workout).toBeVisible();
+    await expect(workout.locator('.workout-progression-badge')).toHaveText('1 rep');
+    await workout.getByRole('button', { name: 'Targets', exact: true }).click();
+    const targets = page.getByRole('dialog', { name: `${exercise.name} targets` });
+    await expect(targets.getByText('Adjusted for bodyweight.', { exact: true })).toBeVisible();
+    await expect(targets.getByText('+10 kg × 4', { exact: false })).toBeVisible();
+    await expect(targets.getByText(reason, { exact: true })).toHaveCount(0);
+    await targets.getByRole('button', { name: 'Close dialog' }).click();
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     const load = workout.getByRole('spinbutton', { name: `${exercise.name} set 1 added weight`, exact: true });

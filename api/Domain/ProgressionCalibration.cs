@@ -5,7 +5,7 @@ namespace Workout.Api.Domain;
 internal static class ProgressionCalibration
 {
     private const double ExtraReserve = 2;
-    private const int MaxExtraReps = 3;
+    public const int MaxExtraReps = 3;
     private const double MaxJump = 1.1;
     public const int PlateauSessions = 4;
     private const double PlateauReset = .95;
@@ -16,7 +16,8 @@ internal static class ProgressionCalibration
     /// set never needed, so twenty reps at the target effort on an 8-10 set count as far easier too.
     public static bool Applies(string mode, SetExposure source, double? goal, bool repsOnly, int? upper = null)
     {
-        if (mode != ProgressionModes.Normal || repsOnly || goal is not { } target || source.IsRepRangeTransition) return false;
+        if (mode != ProgressionModes.Normal || repsOnly || goal is not { } target || source.IsRepRangeTransition ||
+            source.LaterRepFloor is not null) return false;
         if (ProgressionEvidence.Reserve(source) is not { } logged) return false;
         var surplus = upper is { } top && source.Reps is { } reps && reps > top ? reps - top : 0;
         var reserve = logged + surplus;

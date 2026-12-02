@@ -5,13 +5,14 @@ import { signIn } from './signIn';
 // Real touch input through the Chrome DevTools protocol. Synthetic PointerEvents skip the browser's
 // own gesture handling, so they cannot show whether touch-action and scrolling let a gesture
 // through; these do.
-async function drag(page: Page, cdp: CDPSession, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
+async function drag(page: Page, cdp: CDPSession, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12, holdMs = 0) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
   for (let step = 1; step <= steps; step += 1) {
     const point = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
     await page.waitForTimeout(12);
   }
+  if (holdMs) await page.waitForTimeout(holdMs);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
@@ -30,7 +31,8 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test('overview weeks scroll with a finger and keep phone navigation compact', async ({ page }, testInfo) => {
+test('overview touch gestures settle on exactly one whole week', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const calendar = page.getByRole('region', { name: 'Training calendar' });
   const rail = calendar.locator('.calendar-week-rail');
   await expect(rail).toBeVisible();
@@ -72,11 +74,47 @@ test('overview weeks scroll with a finger and keep phone navigation compact', as
     contentType: 'application/json',
   });
 
+  const relativeWeek = calendar.locator('.calendar-range-relative');
+  const currentWeek = calendar.getByRole('group', { name: 'Days of the week', exact: true });
+  const expectFullWeek = async () => {
+    await expect(currentWeek.getByRole('button')).toHaveCount(7);
+    await expect.poll(() => rail.evaluate(el => Math.abs(el.scrollLeft - el.clientWidth))).toBeLessThanOrEqual(1);
+  };
+
+  // A small exploratory drag eases back to the same dates, even if held before release.
+  await drag(page, cdp, from, { x: from.x - 55, y: from.y }, 15, 180);
+  await expectFullWeek();
+  await expect(relativeWeek).toContainText('This week');
+  await expect(reset).toHaveCount(0);
+
   await drag(page, cdp, from, to, 20);
+  await expect(relativeWeek).toContainText('Next week');
   await expect(reset).toBeVisible();
+  await expectFullWeek();
+
+  await drag(page, cdp, to, from, 8);
+  await expect(relativeWeek).toContainText('This week');
+  await expectFullWeek();
+  await drag(page, cdp, to, from, 8);
+  await expect(relativeWeek).toContainText('Last week');
+  await expectFullWeek();
+
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: viewport.width - 40, height: viewport.height - 80 });
+  await expectFullWeek();
+  await expect(relativeWeek).toContainText('Last week');
+
   await reset.click();
   await expect(reset).toHaveCount(0);
-  await expect(calendar.getByRole('group', { name: 'Days of the week', exact: true })).toBeInViewport();
+  await expectFullWeek();
+  await expect(currentWeek).toBeInViewport();
+
+  // A vertical gesture starting on a day still scrolls the Overview page.
+  const beforeScroll = (await rail.boundingBox())!;
+  const verticalStart = { x: beforeScroll.x + beforeScroll.width / 2, y: beforeScroll.y + beforeScroll.height / 2 };
+  await drag(page, cdp, verticalStart, { x: verticalStart.x, y: verticalStart.y - 90 });
+  await expect.poll(async () => (await rail.boundingBox())!.y).toBeLessThan(beforeScroll.y - 15);
+  await expect(relativeWeek).toContainText('This week');
 });
 
 test('a bottom sheet closes when its header is dragged down', async ({ page }) => {

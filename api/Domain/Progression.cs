@@ -32,6 +32,8 @@ public sealed record SetExposure(
 {
     /// The session exercise row the set belongs to, telling apart two rows of one movement in a session.
     public Guid? SessionExerciseId { get; init; }
+    /// A later comparable set's completed reps, when they exceeded the implied capacity of this set.
+    internal int? LaterRepFloor { get; init; }
 }
 
 public static class ProgressionModes
@@ -80,7 +82,9 @@ public sealed record SetProgressionSuggestion(
     int? PreviousReps = null,
     // A set printed as a %1RM band carries the weight at each end and in the middle, so the logger
     // can let the lifter train at the end of the band they choose. Absent for anything else.
-    PercentBandLoads? PercentBand = null);
+    PercentBandLoads? PercentBand = null,
+    // The frozen total resistance from that exposure, separate from the weight the lifter entered.
+    double? PreviousSystemLoadKg = null);
 
 public sealed record PercentBandLoads(double LowerKg, double MiddleKg, double UpperKg);
 

@@ -26,9 +26,6 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
   const [offset, setOffset] = useState(0);
   const days = weekDays(offset);
   const rail = useRef<HTMLDivElement>(null);
-  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const isTouching = useRef(false);
   const navigating = useRef(false);
   const weekFrom = localDate(days[0]);
   const weekTo = localDate(days[6]);
@@ -55,7 +52,6 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
   const navigateByWeek = useCallback((direction: number) => {
     if (!direction || navigating.current) return;
     navigating.current = true;
-    if (scrollTimer.current) clearTimeout(scrollTimer.current);
     setOffset(value => value + direction);
   }, []);
 
@@ -63,74 +59,58 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
     navigating.current = false;
     const element = rail.current;
     if (!element) return;
-    const centerWeek = () => {
-      if (scrollTimer.current) clearTimeout(scrollTimer.current);
-      element.scrollLeft = element.firstElementChild?.getBoundingClientRect().width ?? 0;
-    };
-    centerWeek();
-    const observer = new ResizeObserver(centerWeek);
-    observer.observe(element);
-    return () => observer.disconnect();
+    element.scrollLeft = element.clientWidth;
   }, [offset]);
 
-  useEffect(() => () => {
-    if (scrollTimer.current) clearTimeout(scrollTimer.current);
-  }, []);
-
-  const settleWeek = () => {
-    if (isTouching.current || navigating.current) return;
-    if (scrollTimer.current) clearTimeout(scrollTimer.current);
-    scrollTimer.current = setTimeout(() => {
-      if (isTouching.current || navigating.current) return;
-      const element = rail.current;
-      const width = element?.firstElementChild?.getBoundingClientRect().width;
-      if (!element || !width) return;
-      const delta = element.scrollLeft - width;
-      const threshold = Math.min(25, width * 0.1);
-      if (delta > threshold) {
-        navigateByWeek(1);
-      } else if (delta < -threshold) {
-        navigateByWeek(-1);
-      } else if (Math.abs(delta) > 0) {
-        element.scrollLeft = width;
-      }
-    }, 100);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1) return;
-    isTouching.current = true;
-    touchStart.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY
+  useEffect(() => {
+    const element = rail.current;
+    if (!element) return;
+    let width = element.clientWidth;
+    const centerWeek = () => {
+      if (width === element.clientWidth) return;
+      width = element.clientWidth;
+      element.scrollLeft = width;
     };
-  };
+    const observer = new ResizeObserver(centerWeek);
+    observer.observe(element);
 
-  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    isTouching.current = false;
-    const start = touchStart.current;
-    touchStart.current = null;
-    const element = rail.current;
-    if (!start || !element) return;
-    const end = e.changedTouches[0];
-    const dx = end.clientX - start.x;
-    const dy = Math.abs(end.clientY - start.y);
-    const movedX = Math.abs(dx);
-    if (movedX >= 25 && movedX > dy) {
-      navigateByWeek(dx < 0 ? 1 : -1);
-    } else {
-      const width = element.firstElementChild?.getBoundingClientRect().width;
-      if (width) element.scrollLeft = width;
+    // Let the browser finish snapping before recycling the three pages. Recentring then keeps
+    // the same dates on screen, while resetting the rail mid-swipe visibly interrupts the gesture.
+    const settleWeek = () => {
+      const pageWidth = element.clientWidth;
+      if (!pageWidth) return;
+      if (Math.abs(element.scrollLeft) <= 1) navigateByWeek(-1);
+      else if (Math.abs(element.scrollLeft - 2 * pageWidth) <= 1) navigateByWeek(1);
+    };
+    if (Reflect.has(element, 'onscrollend')) {
+      element.addEventListener('scrollend', settleWeek);
+      return () => {
+        observer.disconnect();
+        element.removeEventListener('scrollend', settleWeek);
+      };
     }
-  };
 
-  const handleTouchCancel = () => {
-    isTouching.current = false;
-    touchStart.current = null;
-    const element = rail.current;
-    const width = element?.firstElementChild?.getBoundingClientRect().width;
-    if (element && width) element.scrollLeft = width;
-  };
+    // Older WebViews still do native snapping but cannot notify us when it ends.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let touching = false;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!touching) timer = setTimeout(settleWeek, 120);
+    };
+    const trackTouch = (event: TouchEvent) => {
+      touching = event.touches.length > 0;
+      schedule();
+    };
+    const touchEvents = ['touchstart', 'touchend', 'touchcancel'] as const;
+    for (const event of touchEvents) element.addEventListener(event, trackTouch, { passive: true });
+    element.addEventListener('scroll', schedule, { passive: true });
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      for (const event of touchEvents) element.removeEventListener(event, trackTouch);
+      element.removeEventListener('scroll', schedule);
+    };
+  }, [navigateByWeek]);
 
   const openDay = useCallback(async (entries: WorkoutActivityItem[]) => {
     const performed = entries.find(entry => entry.status === 'completed')
@@ -201,10 +181,6 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
         <div
           className="calendar-week-rail"
           ref={rail}
-          onScroll={settleWeek}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
           aria-label="Swipe to browse weeks"
           aria-busy={initialLoading}
           data-loading={initialLoading || undefined}

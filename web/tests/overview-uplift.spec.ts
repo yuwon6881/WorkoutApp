@@ -153,22 +153,34 @@ test('weekly totals follow calendar navigation while its controls stay fixed', a
   const stats = page.getByRole('region', { name: 'Training statistics' });
   await expect(stats.locator('.stat-card-value')).toHaveText(['1', '12', '40 min']);
   const nav = page.locator('.calendar-month-nav');
+  const rail = page.locator('.calendar-week-rail');
+  const days = rail.getByRole('group', { name: 'Days of the week', exact: true });
+  const expectWeekAligned = async () => {
+    await expect.poll(() => days.evaluate(week => {
+      const railBox = week.parentElement!.getBoundingClientRect();
+      return Math.abs(week.getBoundingClientRect().left - railBox.left);
+    })).toBeLessThanOrEqual(1);
+  };
   const before = (await nav.boundingBox())!;
   if (info.project.name === 'desktop') {
     const calendar = (await page.locator('.calendar-week-row').boundingBox())!;
     expect(Math.abs(before.x - calendar.x)).toBeLessThan(1);
     expect(Math.abs(before.width - calendar.width)).toBeLessThan(1);
   }
-  await page.locator('.calendar-week-rail').focus();
+  await rail.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(stats.locator('.stat-card-value')).toHaveText(['1', '6', '20 min']);
-  await page.screenshot({ path: info.outputPath('overview-past-week.png'), fullPage: true });
+  await expectWeekAligned();
+  // Full-page capture temporarily changes Chrome's mobile viewport and interrupts native snapping.
+  await page.screenshot({ path: info.outputPath('overview-past-week.png') });
   const after = (await nav.boundingBox())!;
   expect(Math.abs(after.x - before.x)).toBeLessThan(1);
   expect(Math.abs(after.width - before.width)).toBeLessThan(1);
   await page.getByRole('button', { name: 'Return to this week' }).click();
   await expect(stats.locator('.stat-card-value')).toHaveText(['1', '12', '40 min']);
-  await page.locator('.calendar-week-rail').focus();
+  await expectWeekAligned();
+  await rail.focus();
   await page.keyboard.press('ArrowRight');
   await expect(stats.locator('.stat-card-value')).toHaveText(['0', '0', '0 min']);
+  await expectWeekAligned();
 });

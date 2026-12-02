@@ -85,6 +85,8 @@ public static class BodyweightProgression
             : source is null && resistanceMode == ResistanceModes.Bodyweight
                 ? "First time through at your Nutrition bodyweight. Log actual reps and effort." : suggestion.Reason;
         return suggestion with { SuggestedLoadKg = input, SuggestedSystemLoadKg = system,
+            PreviousLoadKg = source?.ResistanceMode == resistanceMode ? source.LoadKg : null,
+            PreviousSystemLoadKg = source?.SystemLoadKg,
             IsBodyweightAdjustment = adjusted,
             Reason = reason + (equipmentAdjustment
                 ? " Adjusted to an available equipment weight; total resistance differs from the estimate. Log actual effort." : "") };
@@ -120,7 +122,7 @@ public static class BodyweightProgression
         return suggestion with
         {
             SuggestedLoadKg = input, SuggestedSystemLoadKg = system, ResistanceMode = resistanceMode,
-            IsBodyweightAdjustment = false, PreviousLoadKg = input is null ? null : source?.LoadKg, Reason = reason
+            IsBodyweightAdjustment = false, PreviousLoadKg = input, PreviousSystemLoadKg = source?.SystemLoadKg, Reason = reason
         };
     }
 

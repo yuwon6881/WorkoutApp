@@ -80,6 +80,23 @@ internal static class PrescriptionProgression
                 : $"Back after {away} days away: ease back in at the bottom of the range before progressing.");
         }
 
+        // Confirm the extra reps at the same load before taking a heavier step on conflicting evidence.
+        if (!open && !rebuilding && source.LaterRepFloor is { } demonstrated)
+        {
+            var targetReserve = goal ?? EffortPrefill.DefaultReserve;
+            var aim = (int)Math.Floor(demonstrated - targetReserve);
+            var previous = history.Skip(1).FirstOrDefault();
+            var confirmedAtTop = actual >= upper && aim >= upper && previous is { Reps: { } previousReps } && previousReps >= upper &&
+                ProgressionEvidence.SameLoad(load, selector(previous)) &&
+                !ProgressionEvidence.Changed(previous, min, max, goal) && ProgressionEvidence.MeetsEffort(previous, targetReserve);
+            if (aim >= lower && !confirmedAtTop)
+            {
+                var reps = Math.Min(Math.Clamp(aim, lower, upper), Math.Max(lower, actual + ProgressionCalibration.MaxExtraReps));
+                return Result(load, reps,
+                    $"Later sets showed more reps at the same resistance than the earlier RIR estimate implied. Repeat the load for {reps} reps at the target effort.");
+            }
+        }
+
         // Changing the program's targets is not a failed exposure. Re-select a suitable load
         // before evaluating streaks against the new prescription.
         // An unrecorded effort is read as the target the set was asked for, so a periodised program

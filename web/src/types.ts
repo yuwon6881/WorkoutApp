@@ -59,6 +59,7 @@ export type ProgramEditDay = {
 export type ProgramEditInput = { name: string; revision: number; days: ProgramEditDay[]; idempotencyId: string };
 
 export type SetProgressionSuggestion = { suggestedLoadKg: number | null; suggestedReps: number; reason: string; sourceSessionId: string | null; sourceDate: string | null; progressionMode: string; nutritionContextRevision: number | null; isBodyweightAdjustment: boolean; suggestedSystemLoadKg: number | null; resistanceMode: ResistanceMode; previousLoadKg?: number | null; previousReps?: number | null;
+  previousSystemLoadKg?: number | null;
   /** The weights at the ends and middle of a printed %1RM band; absent for any other set. */
   percentBand?: PercentBandLoads | null };
 export type PercentBandLoads = { lowerKg: number; middleKg: number; upperKg: number };

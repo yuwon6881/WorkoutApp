@@ -20,6 +20,18 @@ describe('progressionChange', () => {
       .toEqual({ kind: 'reps-up', deltaReps: 1 });
   });
 
+  it('does not compare the added plate with the old total in saved weighted pull-up suggestions', () => {
+    expect(progressionChange(suggestion({ resistanceMode: 'added', suggestedLoadKg: 10,
+      suggestedSystemLoadKg: 79.5, previousLoadKg: 79.5, previousReps: 7 })))
+      .toEqual({ kind: 'reps-up', deltaReps: 1 });
+  });
+
+  it('compares entered loads when the previous total is stored separately', () => {
+    expect(progressionChange(suggestion({ resistanceMode: 'added', suggestedLoadKg: 12.5,
+      suggestedSystemLoadKg: 82, previousLoadKg: 10, previousSystemLoadKg: 79.5 })))
+      .toEqual({ kind: 'load-up', deltaKg: 2.5 });
+  });
+
   it('compares reps alone for a movement without load', () => {
     expect(progressionChange(suggestion({ suggestedLoadKg: null, previousLoadKg: null, suggestedReps: 12, previousReps: 10 })))
       .toEqual({ kind: 'reps-up', deltaReps: 2 });

@@ -63,6 +63,54 @@ public sealed class PrescriptionProgressionSessionTests
         await h.Workouts.Finish(session.Id, null, default);
     }
 
+    [Theory]
+    [InlineData(50, 15, "2", null, 50, 13)]
+    [InlineData(50, 15, "0", null, 50, 13)]
+    [InlineData(47.5, 15, "2", null, 47.5, 10)]
+    [InlineData(50, 12, "4", null, 47.5, 10)]
+    [InlineData(50, 15, "2", "partials", 47.5, 10)]
+    public async Task Later_reps_at_the_same_resistance_can_outweigh_an_earlier_low_reserve_estimate(
+        double laterLoad, int laterReps, string laterRir, string? laterTechnique, double nextLoad, int nextReps)
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var plan = Harness.Set(10, 15);
+        var template = await Template(h, plan, plan with { Notes = laterTechnique });
+        var first = await h.Workouts.Start(template, null, default);
+        await LogSets(h, first, (50, 10, "1"), (laterLoad, laterReps, laterRir));
+
+        var exercise = (await h.Workouts.Start(template, null, default)).Exercises.Single();
+        Assert.Equal(nextLoad, exercise.Sets[0].WeightKg);
+        Assert.Equal(nextReps, exercise.Sets[0].Reps);
+        if (nextLoad == 50)
+        {
+            Assert.Contains("Later sets", exercise.Sets[0].Suggestion!.Reason);
+            Assert.Equal(50, exercise.Sets[1].WeightKg);
+            Assert.True(exercise.Sets[1].Reps <= nextReps);
+        }
+        var history = await h.Workouts.PreviousExposures(exercise.ExerciseId, exercise.Name, default);
+        Assert.Equal("1", history[1][0].Rir);
+        Assert.Equal(10, history[1][0].Reps);
+        Assert.Equal(nextLoad == 50 ? null : 1d, history[2][0].PriorOvershoot);
+    }
+
+    [Fact]
+    public async Task Repeated_same_load_evidence_can_earn_one_step_for_an_exact_rep_target()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var template = await Template(h, Harness.Set(10, 10), Harness.Set(10, 10));
+        await LogSets(h, await h.Workouts.Start(template, null, default), (50, 10, "1"), (50, 15, "2"));
+
+        var confirm = await h.Workouts.Start(template, null, default);
+        Assert.Equal(50, confirm.Exercises.Single().Sets[0].WeightKg);
+        await LogSets(h, confirm, (50, 10, "1"), (50, 15, "2"));
+
+        var next = (await h.Workouts.Start(template, null, default)).Exercises.Single().Sets[0];
+        Assert.Equal(52.5, next.WeightKg);
+        Assert.Equal(10, next.Reps);
+    }
+
     [Fact]
     public async Task A_set_prescribed_like_the_set_before_it_never_starts_heavier_than_it()
     {
