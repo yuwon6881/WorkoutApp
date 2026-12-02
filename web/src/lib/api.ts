@@ -211,8 +211,8 @@ export const api = {
   getImport: (id: string) => call<ImportView>(`/api/imports/${id}`),
   externalImportPrompt: () => call<ExternalImportPrompt>('/api/imports/external/prompt'),
   /// Send the original bytes so invalid UTF-8 cannot be silently replaced before validation.
-  createExternalImport: (bytes: Uint8Array) => call<ImportView>('/api/imports/external', 'POST',
-    bytes, undefined, { 'Content-Type': 'application/json' }),
+  createExternalImport: (bytes: Uint8Array, requestId: string) => call<ImportView>('/api/imports/external', 'POST',
+    bytes, undefined, { 'Content-Type': 'application/json', 'Idempotency-Key': requestId }),
   editImport: (id: string, draft: Pick<ImportDraft, 'programName'> | ImportDraft, revision?: number) => call<ImportView>(`/api/imports/${id}`, 'PUT', revision == null ? draft : { ...draft, revision }),
   editImportDay: (id: string, day: DraftWorkout, revision?: number) => call<ImportView>(`/api/imports/${id}/days/${day.lineId}`, 'PUT', revision == null ? day : { ...day, revision }),
   editImportDays: (id: string, days: DraftWorkout[], revision?: number) => call<ImportView>(`/api/imports/${id}/days`, 'PUT', { days, revision }),

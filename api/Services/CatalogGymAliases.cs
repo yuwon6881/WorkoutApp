@@ -34,7 +34,7 @@ internal static class CatalogGymAliases
         });
         var output = new Dictionary<string, Guid>(index, StringComparer.Ordinal);
         foreach (var (key, id) in index)
-            if (moves.TryGetValue(id, out var move) && !named[id].Contains(key)) output[key] = move.StackId;
+            if (moves.TryGetValue(id, out var move) && !named[id].Contains(key) && !key.Contains("plate loaded", StringComparison.Ordinal)) output[key] = move.StackId;
         return output;
     }
 }

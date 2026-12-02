@@ -32,7 +32,13 @@ public static class ImportEndpoints
             try
             {
                 var json = await ExternalImportRequest.Read(request, ct);
-                var view = await imports.CreateExternalImport(json, "external-import.json", ct);
+                Guid? mutationId = null;
+                if (request.Headers.TryGetValue("Idempotency-Key", out var key))
+                {
+                    Validation.Require(Guid.TryParse(key.ToString(), out var parsed) && parsed != Guid.Empty, "Use a valid upload request ID.");
+                    mutationId = parsed;
+                }
+                var view = await imports.CreateExternalImport(json, "external-import.json", ct, mutationId);
                 return Results.Ok(view);
             }
             catch (DomainException error)

@@ -1,5 +1,5 @@
 export const isRelativePercentLoad = (loadText: string | null | undefined, notes?: string | null): boolean =>
-  /percentage of top set/i.test(notes ?? '') || /%\s+of\s+(?:the\s+)?(?:top|previous|amrap)\s+set/i.test(loadText ?? '');
+  /percentage of top set/i.test(notes ?? '') || /%\s+of\s+(?:(?:the\s+)?(?:weight|load)\s+(?:used\s+(?:on|for)|you\s+used\s+(?:on|for))\s+)?(?:(?:the|your)\s+)?(?:top|previous|amrap)\s+set\b/i.test(loadText ?? '');
 
 /// A set prints a percentage load such as "75%", "80-85%" or "82.5-87.5% 1RM".
 export const isPercentLoad = (loadText: string | null | undefined, notes?: string | null): boolean => {

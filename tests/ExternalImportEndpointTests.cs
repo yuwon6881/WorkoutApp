@@ -34,11 +34,17 @@ public sealed class ExternalImportEndpointTests
         }
         using var owner = Client(factory, "owner");
         const string file = """{"version":1,"program":{"name":"Plan","days":[{"key":"a","week":1,"name":"Day","exercises":[{"sourceName":"Press","sets":[{"repMin":5,"repMax":5}]}]}]}}""";
+        owner.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
         var response = await owner.PostAsync("/api/imports/external", new StringContent(file, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var view = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Plan", view.GetProperty("draft").GetProperty("programName").GetString());
         var id = view.GetProperty("id").GetString();
+        var replay = await owner.PostAsync("/api/imports/external", new StringContent(file, Encoding.UTF8, "application/json"));
+        replay.EnsureSuccessStatusCode();
+        Assert.Equal(id, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString());
+        var conflict = await owner.PostAsync("/api/imports/external", new StringContent(file.Replace("Plan", "Other"), Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         using var other = Client(factory, "other");
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/imports/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync($"/api/imports/{id}/accept", new { revision = 0 })).StatusCode);

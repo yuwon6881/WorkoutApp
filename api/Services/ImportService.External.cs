@@ -8,9 +8,11 @@ namespace Workout.Api.Services;
 
 public sealed partial class ImportService
 {
-    public async Task<ImportView> CreateExternalImport(string input, string fileName, CancellationToken ct)
+    public async Task<ImportView> CreateExternalImport(string input, string fileName, CancellationToken ct, Guid? mutationId = null)
     {
         Validation.Require(db.CurrentUser is not null, "Sign in to import a program.", 401);
+        var fingerprint = mutationId.HasValue ? AuthService.Hash(input) : null;
+        if (await ReplayUpload(mutationId, fingerprint, ct) is { } existing) return existing;
         using var envelope = ExternalImportEnvelope.Parse(input);
         ExternalImportSchema.Validate(envelope.RootElement);
         ExternalProgram source;
@@ -89,6 +91,7 @@ public sealed partial class ImportService
         await ExternalImportPath.AtAsync("$.program.days", () => ValidateDraft(draft, ct));
         Validation.Name(fileName, "File name", 200);
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
+        if (await ReplayUpload(mutationId, fingerprint, ct) is { } concurrent) return concurrent;
         Validation.Require(!await db.Workouts.AnyAsync(workout => workout.Active, ct),
             "Finish or discard the active workout before importing a program.", 409);
         var import = new AiImport
@@ -106,9 +109,22 @@ public sealed partial class ImportService
         };
         UpdateCounters(import, draft);
         db.Imports.Add(import);
+        if (mutationId is { } requestId)
+            db.Receipts.Add(new MutationReceipt { Id = requestId, UserId = import.UserId, Operation = "external-import",
+                RequestHash = fingerprint, ResourceId = import.Id });
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
         return await Get(import.Id, ct);
+    }
+
+    private async Task<ImportView?> ReplayUpload(Guid? mutationId, string? fingerprint, CancellationToken ct)
+    {
+        if (mutationId is not { } id) return null;
+        var receipt = await db.Receipts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
+        if (receipt is null) return null;
+        Validation.Require(receipt.Operation == "external-import" && receipt.RequestHash == fingerprint && receipt.ResourceId.HasValue,
+            "This upload request was already used for a different file.", 409);
+        return await Get(receipt.ResourceId!.Value, ct);
     }
 
     private static DraftExercise ConvertExternalExercise(ExternalExercise exercise, Dictionary<string, Guid> library, IReadOnlyDictionary<string, Guid> remembered,

@@ -25,7 +25,7 @@ public sealed class ImportGenericMachineGymTests
                 Requires: ["lying-leg-curl.plate|seated-leg-curl.plate"]),
             new SeedExercise("weight-stack-leg-curl", "Weight-Stack Leg Curl", "Posterior chain", "Machine", ["Selectorized Leg Curl"],
                 Requires: ["lying-leg-curl.stack|seated-leg-curl.stack"]),
-            new SeedExercise("leg-extension", "Plate-Loaded Leg Extension", "Quads", "Machine", ["Leg Extension"],
+            new SeedExercise("leg-extension", "Plate-Loaded Leg Extension", "Quads", "Machine", ["Leg Extension", "Plate-Loaded Leg Extension Machine"],
                 Requires: ["leg-extension.plate"]),
             new SeedExercise("weight-stack-leg-extension", "Weight-Stack Leg Extension", "Quads", "Machine", ["Selectorized Leg Extension"],
                 Requires: ["leg-extension.stack"]));
@@ -71,6 +71,7 @@ public sealed class ImportGenericMachineGymTests
     public async Task A_name_that_states_the_build_is_never_rewritten()
     {
         await using var h = await Ready("leg-extension.plate");
+        Assert.Equal([await h.ExerciseId("leg-extension")], await Linked(h, Program("Plate-Loaded Leg Extension Machine")));
         var linked = await Linked(h, Program("Plate-Loaded Leg Extension", "Weight-Stack Leg Extension"));
         Assert.Equal([await h.ExerciseId("leg-extension"), await h.ExerciseId("weight-stack-leg-extension")], linked);
     }

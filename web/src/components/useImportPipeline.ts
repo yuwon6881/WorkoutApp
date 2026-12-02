@@ -39,6 +39,7 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
   const [failure, setFailure] = useState<ImportFailure | null>(null);
   const [externalFailure, setExternalFailure] = useState<ExternalImportFailure | null>(null);
   const running = useRef(false);
+  const pendingUpload = useRef<{ bytes: Uint8Array; id: string } | null>(null);
 
   const report = useCallback((error: unknown, fallback: string) => {
     setFailure({ message: error instanceof ApiError ? error.message : fallback });
@@ -77,8 +78,13 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
       catch { setExternalFailure({ message: 'That file could not be read. Choose it again.', errors: [] }); return; }
       try {
         setSelected(null); setDraft(null);
-        await advance(await api.createExternalImport(bytes));
+        const pending = pendingUpload.current;
+        if (!pending || pending.bytes.length !== bytes.length || !bytes.every((byte, index) => byte === pending.bytes[index]))
+          pendingUpload.current = { bytes, id: crypto.randomUUID() };
+        await advance(await api.createExternalImport(bytes, pendingUpload.current!.id));
+        pendingUpload.current = null;
       } catch (error) {
+        if (error instanceof ApiError && [400, 404, 409, 413, 415].includes(error.status)) pendingUpload.current = null;
         setExternalFailure(error instanceof ApiError
           // The offending line is found on this device from the text the user already has.
           ? { message: error.message, errors: error.fieldErrors, excerpt: locateParseError(error.message, new TextDecoder().decode(bytes)) }

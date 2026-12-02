@@ -53,6 +53,9 @@ public sealed class ExternalImportPromptTests
     [InlineData("Questions you may ask")]                  // only program decisions, never format questions
     [InlineData("at most three")]                          // and only a few, asked together
     [InlineData("Never copy the exercise notes")]          // set notes are set specific
+    [InlineData("85% of your top set")]
+    [InlineData("Never invent working weights from training history")]
+    [InlineData("Preserve any condition on a substitution")]
     [InlineData("75% 1RM")]                                // percentage loads live in loadText
     [InlineData("never write substitutions into notes")]   // the app swaps them in
     public void Prompt_keeps_notes_loads_substitutions_and_questions_in_their_own_places(string rule)

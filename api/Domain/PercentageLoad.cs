@@ -14,7 +14,7 @@ public static partial class PercentageLoad
 {
     public const string PriorSetNote = "Percentage of top set";
     public static bool IsRelative(SetPrescription set) => (set.Notes ?? "").Contains(PriorSetNote, StringComparison.OrdinalIgnoreCase)
-        || Regex.IsMatch(set.LoadText ?? "", @"%\s+of\s+(?:the\s+)?(?:top|previous|amrap)\s+set", RegexOptions.IgnoreCase);
+        || Regex.IsMatch(set.LoadText ?? "", @"%\s+of\s+(?:(?:the\s+)?(?:weight|load)\s+(?:used\s+(?:on|for)|you\s+used\s+(?:on|for))\s+)?(?:(?:the|your)\s+)?(?:top|previous|amrap)\s+set\b", RegexOptions.IgnoreCase);
     private const double MaxEffectiveReps = 8;
     private const int RecentSessions = 5;
     private const int MaxEstimateAgeDays = 90;

@@ -140,6 +140,21 @@ test('pasted and dropped JSON reach review, and a broken paste says where it bre
   await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
 });
 
+test('retry after the server saves an upload opens the same draft', async ({ page }) => {
+  await page.goto('/import');
+  const upload = page.getByLabel('Program JSON file');
+  await page.route('**/api/imports/external', async route => {
+    const saved = await route.fetch();
+    expect(saved.ok()).toBe(true);
+    await route.abort('connectionreset');
+  }, { times: 1 });
+  await upload.setInputFiles(fixture('external-small.json'));
+  await expect(page.locator('.iep-panel [role="alert"]').first()).toBeVisible();
+  await upload.setInputFiles(fixture('external-small.json'));
+  await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
+  expect(await (await page.request.get('/api/imports')).json()).toHaveLength(1);
+});
+
 test('small and large valid files reach review', async ({ page }) => {
   await page.goto('/import');
   await page.route('**/api/imports/external', async route => {

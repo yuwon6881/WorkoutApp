@@ -9,6 +9,41 @@ namespace Workout.Tests;
 public sealed class PercentageProgramStartTests
 {
     [Fact]
+    public async Task Imported_top_and_backoff_rows_keep_separate_prescriptions_when_started()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Barbell Bench Press", "Chest", "Barbell", null, 2.5));
+        var bench = await h.ExerciseId("bench");
+        var prior = await h.Templates.Create(Harness.Template("Prior", Harness.Exercise(bench, "Barbell Bench Press",
+            Harness.Set(4, 4))), null, 1, 0, default);
+        await Log(h, prior.Id, bench, "Barbell Bench Press", 90, 4);
+
+        const string file = """
+            {"version":1,"program":{"name":"Powerbuilding sample","days":[{"key":"d1","week":1,"name":"Full Body","exercises":[
+              {"sourceName":"Barbell Bench Press","sets":[{"warmup":true},{"repMin":4,"repMax":4,"loadText":"80-85% 1RM","targetRpe":8.5,"restText":"3-4 MIN"}]},
+              {"sourceName":"Barbell Bench Press","sets":[{"repMin":6,"repMax":6,"loadText":"75-80% 1RM","targetRpe":7,"restText":"1-2 MIN"},
+                {"repMin":6,"repMax":6,"loadText":"75-80% 1RM","targetRpe":7,"restText":"1-2 MIN"}]}
+            ]}]}}
+            """;
+        var imports = h.Imports();
+        var draft = await imports.CreateExternalImport(file, "sample.json", default);
+        var program = await imports.Accept(draft.Id, default, draft.Revision);
+        await h.Programs.SetActive(program.Id, true, program.Revision, default);
+        var session = await h.Workouts.Start(program.Workouts.Single().Id, null, default);
+        Assert.Equal(2, session.Exercises.Count);
+        var top = session.Exercises[0];
+        var backoff = session.Exercises[1];
+        Assert.Equal(bench, top.ExerciseId);
+        Assert.Equal(bench, backoff.ExerciseId);
+        Assert.True(top.Prescription[0].Warmup);
+        Assert.Equal((4, 8.5, 210), (top.Prescription[1].RepMin, top.Prescription[1].TargetRpe, top.Prescription[1].RestSeconds));
+        Assert.Equal(2, backoff.Sets.Count);
+        Assert.All(backoff.Prescription, set => Assert.Equal((6, 7d, 90), (set.RepMin, set.TargetRpe, set.RestSeconds)));
+        Assert.True(top.Sets[1].WeightKg > backoff.Sets[0].WeightKg);
+    }
+
+    [Fact]
     public async Task Relative_backoff_does_not_use_an_estimated_one_rep_max()
     {
         var h = await Harness.Create();

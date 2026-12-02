@@ -14,6 +14,16 @@ public sealed class PercentageLoadTests
         => new(load, 3, "engine reason", hasHistory ? Guid.NewGuid() : null, hasHistory ? DateTime.UtcNow : null, ProgressionModes.Normal, null);
 
     [Theory]
+    [InlineData("85% of your top set")]
+    [InlineData("85% of the weight you used on your previous set")]
+    public void Written_backoff_preserves_the_reference_even_with_history(string load)
+    {
+        var result = PercentageLoad.Apply(Plan(load), Engine(60, true), 100, Step);
+        Assert.Null(result.SuggestedLoadKg);
+        Assert.Contains("earlier set", result.Reason);
+    }
+
+    [Theory]
     [InlineData("75%", 75, 75)]
     [InlineData("75% 1RM", 75, 75)]
     [InlineData("80-85%", 80, 85)]
