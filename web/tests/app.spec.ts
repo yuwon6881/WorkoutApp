@@ -639,7 +639,12 @@ test('build a workout, log a set against the server, and see it in history', asy
   if (!benchExercise) {
     throw new Error('Barbell bench press must be present in the catalog');
   }
-  const clearHistoryResponse = await page.request.post(`/api/exercises/${benchExercise.id}/clear-history`, { headers });
+  const clearPreviewResponse = await page.request.get(`/api/exercises/${benchExercise.id}/clear-preview`, { headers });
+  expect(clearPreviewResponse.ok(), await clearPreviewResponse.text()).toBe(true);
+  const { affectedWorkouts, affectedSets, historyRevision } = await clearPreviewResponse.json();
+  const clearHistoryResponse = await page.request.post(`/api/exercises/${benchExercise.id}/clear-history`, {
+    headers, data: { affectedWorkouts, affectedSets, historyRevision }
+  });
   expect(clearHistoryResponse.ok(), await clearHistoryResponse.text()).toBe(true);
 
   await page.screenshot({ path: join(screenshotsDirectory, `${testInfo.project.name}-overview.png`), fullPage: true });

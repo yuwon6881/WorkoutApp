@@ -7,7 +7,7 @@ test('a fetched optional code chunk remains available offline without caching AP
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const root = process.env.WORKOUT_BUILD_DIRECTORY || 'dist';
-  const file = readdirSync(resolve(root, 'assets')).find(name => /^Settings-[^/]+\.js$/.test(name))!;
+  const file = readdirSync(resolve(root, 'assets')).find(name => /^firebase-push-[^/]+\.js$/.test(name))!;
   expect(file).toBeTruthy();
   const path = `/assets/${file}`;
   const online = await page.evaluate(async path => (await fetch(path)).text(), path);
@@ -38,7 +38,7 @@ test('Reload activates the waiting update and navigates the current tab', async 
 
 // A tab may remain open across a deployment. Its worker must retain the import view even
 // after the server has removed that version's hashed files.
-test('the installed shell retains the import view', async ({ page }) => {
+test('the installed shell retains the import view and primary tabs', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   const cached = await page.evaluate(async () => {
@@ -46,5 +46,7 @@ test('the installed shell retains the import view', async ({ page }) => {
     const requests = await Promise.all(keys.map(async key => (await caches.open(key)).keys()));
     return requests.flat().map(request => new URL(request.url).pathname);
   });
-  expect(cached.some(path => /\/assets\/Import-[^/]+\.js$/.test(path))).toBe(true);
+  for (const chunk of ['Import', 'Settings', 'Programs', 'MuscleBalanceView']) {
+    expect(cached.some(path => path.startsWith(`/assets/${chunk}-`) && path.endsWith('.js')), chunk).toBe(true);
+  }
 });
