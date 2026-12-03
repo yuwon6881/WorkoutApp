@@ -21,6 +21,25 @@ public sealed class ExerciseHistoryClearTests
     }
 
     [Fact]
+    public async Task Clearing_refuses_a_preview_older_than_newly_finished_sets()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench", "Chest", "Barbell", null));
+        var bench = await h.ExerciseId("bench");
+        await FinishWorkout(h, bench, "First workout");
+        var exercises = new ExerciseService(h.Db);
+        var preview = await exercises.ClearPreview(bench, default);
+        await FinishWorkout(h, bench, "Second workout");
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => exercises.ClearHistory(bench, default,
+            new ExerciseClearConfirmation(preview.AffectedWorkouts, preview.AffectedSets, preview.HistoryRevision)));
+
+        Assert.Equal(409, error.Status);
+        Assert.Equal(2, (await exercises.ClearPreview(bench, default)).AffectedSets);
+    }
+
+    [Fact]
     public async Task An_open_workout_that_includes_the_exercise_is_named_and_blocks_clearing()
     {
         await using var h = await Harness.Create();

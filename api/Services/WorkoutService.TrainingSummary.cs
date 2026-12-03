@@ -72,8 +72,8 @@ public sealed partial class WorkoutService
                 ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(finished, zone)) : (DateOnly?)null;
             var weekTemplate = session.TemplateId is not null && (session.Active || (session.ProgramDayProgressId is { } dayId && weekProgressIds.Contains(dayId)))
                 ? weekTemplateMap.GetValueOrDefault(session.TemplateId.Value) : null;
-            var isWeekTemplate = weekTemplate is not null;
-            if (!isWeekTemplate && (actualDate < start || actualDate > end) && (completionDate < start || completionDate > end || completionDate == null)) continue;
+            if (weekTemplate is not null) matchedTemplateIds.Add(weekTemplate.Id);
+            if ((actualDate < start || actualDate > end) && (completionDate < start || completionDate > end || completionDate == null)) continue;
 
             var sessionExercises = bySession[session.Id].ToList();
             var sets = sessionExercises.SelectMany(exercise => byExercise[exercise.Id]).ToList();
@@ -89,11 +89,10 @@ public sealed partial class WorkoutService
             var status = session.Active ? "in_progress" : "completed";
             int? programWeek = null;
             int? programPosition = null;
-            if (isWeekTemplate && weekTemplate is not null)
+            if (weekTemplate is not null)
             {
                 programWeek = weekTemplate.Week;
                 programPosition = weekTemplate.Position;
-                matchedTemplateIds.Add(weekTemplate.Id);
             }
             result.Add(new WorkoutTrainingSummary($"session:{session.Id}", status, actualDate, session.StartedAt, session.FinishedAt,
                 session.Name, muscles, sets.Count, volume.External, volume.System, rpes.Count == 0 ? null : rpes.Average(), !session.Active, actualDate, completionDate,
@@ -112,50 +111,27 @@ public sealed partial class WorkoutService
             {
                 if (matchedTemplateIds.Contains(template.Id)) continue;
 
-                var isPassed = dayProgressByTemplate.TryGetValue(template.Id, out var progress)
-                    && ProgramDayStatus.IsPassed(progress.Status);
+                // Passed days without a surviving session are no longer upcoming and don't
+                // represent recorded training. Sessions are the source for completed activity.
+                if (dayProgressByTemplate.TryGetValue(template.Id, out var progress)
+                    && ProgramDayStatus.IsPassed(progress.Status)) continue;
 
-                if (isPassed)
-                {
-                    var passedDate = progress?.PassedAt is { } passedAt
-                        ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(passedAt, zone))
-                        : (DateOnly?)null;
-                    result.Add(new WorkoutTrainingSummary(
-                        $"passed:{template.Id}",
-                        "completed",
-                        passedDate ?? todayLocal,
-                        null,
-                        progress?.PassedAt,
-                        template.Name,
-                        [],
-                        0,
-                        null,
-                        null,
-                        null,
-                        Completed: true,
-                        ActualDate: passedDate,
-                        ProgramWeek: template.Week,
-                        ProgramPosition: template.Position));
-                }
-                else
-                {
-                    result.Add(new WorkoutTrainingSummary(
-                        $"upcoming:{template.Id}",
-                        "upcoming",
-                        todayLocal,
-                        null,
-                        null,
-                        template.Name,
-                        [],
-                        0,
-                        null,
-                        null,
-                        null,
-                        Completed: false,
-                        ActualDate: null,
-                        ProgramWeek: template.Week,
-                        ProgramPosition: template.Position));
-                }
+                result.Add(new WorkoutTrainingSummary(
+                    $"upcoming:{template.Id}",
+                    "upcoming",
+                    todayLocal,
+                    null,
+                    null,
+                    template.Name,
+                    [],
+                    0,
+                    null,
+                    null,
+                    null,
+                    Completed: false,
+                    ActualDate: null,
+                    ProgramWeek: template.Week,
+                    ProgramPosition: template.Position));
             }
         }
         else if (start <= todayLocal && todayLocal <= end)

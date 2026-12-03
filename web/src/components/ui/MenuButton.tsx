@@ -77,15 +77,30 @@ export function MenuButton({
         setOpen(false);
       }
     };
+    const items = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    const focusFirst = requestAnimationFrame(() => items()[0]?.focus({ preventScroll: true }));
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         close(true);
+      } else if (event.key === 'Tab') {
+        close(true);
+      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        const options = items();
+        if (!options.length) return;
+        event.preventDefault();
+        const current = options.findIndex(item => item === document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+          : event.key === 'ArrowDown' ? (current + 1) % options.length
+          : (current <= 0 ? options.length : current) - 1;
+        options[next].focus();
       }
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      cancelAnimationFrame(focusFirst);
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
@@ -103,6 +118,12 @@ export function MenuButton({
       aria-controls={open ? menuId : undefined}
       disabled={disabled}
       onClick={() => setOpen(value => !value)}
+      onKeyDown={event => {
+        if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+          event.preventDefault();
+          setOpen(true);
+        }
+      }}
     >
       {icon ?? (text ? null : <MoreVertical size={16} />)}
       {text}
@@ -151,6 +172,7 @@ export function MenuItem({
   return <Button
     presentation="plain"
     role="menuitem"
+    tabIndex={-1}
     className={`ui-menu-item ${destructive ? 'ui-menu-item-destructive' : ''}`.trim()}
     disabled={disabled}
     onClick={() => {

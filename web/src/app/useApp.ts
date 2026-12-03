@@ -369,9 +369,11 @@ export function useApp(): AppState {
     patch(current => ({ ...current, preferences }));
     const version = preferenceVersion.current;
     const accountId = currentData.current?.account.id;
+    let acknowledged = false;
     queue.push('preferences', async () => {
       if (mutationAccount.current !== accountId) return;
       const saved = await api.preferences(preferences);
+      acknowledged = true;
       if (mutationAccount.current !== accountId || currentData.current?.account.id !== accountId) return;
       const pending = pendingPreferences.current;
       if (pending && pending.accountId === accountId) pending.confirmed = saved;
@@ -380,7 +382,7 @@ export function useApp(): AppState {
         patch(current => ({ ...current, preferences: saved }));
       }
     });
-    return queue.whenIdle();
+    return queue.whenIdle().catch(failure => { if (!acknowledged) throw failure; });
   }, [patch, queue]);
 
   const retryPreferences = useCallback(async () => {

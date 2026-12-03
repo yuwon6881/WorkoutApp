@@ -32,8 +32,17 @@ export function useWorkoutLinkRequest({ data, recovery, loading, openWorkout, re
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
       setRequestVersion(version => version + 1);
     };
+    const requestedByWorker = (event: MessageEvent) => {
+      if (event.data?.type !== WORKOUT_OPEN_REQUEST_EVENT) return;
+      requested(new CustomEvent(WORKOUT_OPEN_REQUEST_EVENT, { detail: event.data }));
+    };
+    const worker = navigator.serviceWorker;
     window.addEventListener(WORKOUT_OPEN_REQUEST_EVENT, requested);
-    return () => window.removeEventListener(WORKOUT_OPEN_REQUEST_EVENT, requested);
+    worker?.addEventListener('message', requestedByWorker);
+    return () => {
+      window.removeEventListener(WORKOUT_OPEN_REQUEST_EVENT, requested);
+      worker?.removeEventListener('message', requestedByWorker);
+    };
   }, []);
 
   useEffect(() => {

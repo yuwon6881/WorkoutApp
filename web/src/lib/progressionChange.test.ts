@@ -10,6 +10,8 @@ const suggestion = (over: Partial<SetProgressionSuggestion>): SetProgressionSugg
 
 describe('progressionChange', () => {
   it('names a heavier load as a weight increase, even when the reps drop to rebuild', () => {
+    expect(progressionChange(suggestion({ resistanceMode: 'assistance', suggestedLoadKg: 25, previousLoadKg: 30 })))
+      .toEqual({ kind: 'less-assistance', deltaKg: 5 });
     expect(progressionChange(suggestion({ suggestedLoadKg: 82.5, previousLoadKg: 80 }))).toEqual({ kind: 'load-up', deltaKg: 2.5 });
     expect(progressionChange(suggestion({ suggestedLoadKg: 82.5, suggestedReps: 6, previousLoadKg: 80, previousReps: 10 })))
       .toEqual({ kind: 'load-up', deltaKg: 2.5 });

@@ -33,7 +33,7 @@ public sealed partial class ProgramEditorService
             .ToLookup(row => row.TemplateId);
 
         var plan = ProgramEditPlan.Build(input, stored, rows, locks);
-        await ValidateChangedDays(plan, requireWorkingRpe: program.SourceImportId is null && !program.AllowUnspecifiedEffort, ct);
+        await ValidateChangedDays(plan, rows, requireWorkingRpe: program.SourceImportId is null && !program.AllowUnspecifiedEffort, ct);
 
         var removed = stored.Where(day => plan.All(planned => planned.Stored?.Id != day.Id)).ToList();
         var final = new List<WorkoutTemplate>(plan.Count);
@@ -83,13 +83,15 @@ public sealed partial class ProgramEditorService
     }
 
     // An imported program may leave a working set's effort unstated, exactly as when it was created.
-    private async Task ValidateChangedDays(List<PlannedDay> plan, bool requireWorkingRpe, CancellationToken ct)
+    private async Task ValidateChangedDays(List<PlannedDay> plan, ILookup<Guid, TemplateExercise> rows,
+        bool requireWorkingRpe, CancellationToken ct)
     {
         foreach (var planned in plan.Where(planned => !planned.Locked && (planned.Stored is null || planned.ContentChanged)))
         {
             var day = planned.Input;
             await templates.ValidateInput(new TemplateInput(day.Name, day.Focus, day.Note, day.Exercises, null, null,
-                day.Block, day.Phase, day.PhaseWeek, day.IsRestDay), ct, requireWorkingRpe);
+                day.Block, day.Phase, day.PhaseWeek, day.IsRestDay), ct, requireWorkingRpe,
+                planned.Stored is { } stored ? rows[stored.Id] : null);
             Validation.Require(day.SourcePage is null || day.SourcePage.Value is > 0 and <= ProgramLimits.MaxSourcePage,
                 "Workout source page is invalid.");
             // Same rule as building a program: every training exercise comes from the library.

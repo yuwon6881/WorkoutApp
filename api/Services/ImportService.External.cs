@@ -49,25 +49,18 @@ public sealed partial class ImportService
             ExternalImportPath.At(dayPath + ".exercises", () => Validation.Require(day!.Exercises is not null, "Add an exercises list to each day."));
             // Every exercise is converted before any failure is raised, so one upload reports all of them.
             var exercises = new List<DraftExercise>();
-            var errorsBeforeDay = exerciseErrors.Count;
+            var failuresInDay = 0;
             foreach (var (exercise, index) in day!.Exercises!.Select((item, position) => (item, position)))
             {
                 var exercisePath = $"{dayPath}.exercises[{index}]";
                 var failures = ExternalImportPath.Collect(exercisePath, () => exercises.Add(ConvertExternalExercise(exercise, library, remembered, trackingModes, exercisePath)));
+                failuresInDay += failures.Count;
                 exerciseErrors.AddRange(failures.Take(ExternalImportLimits.MaxReportedErrors - exerciseErrors.Count));
             }
             // A failed exercise is missing from the list, so superset adjacency can only be judged for a clean day.
-            if (exerciseErrors.Count == errorsBeforeDay)
+            if (failuresInDay == 0)
                 exercises = ExternalImportSupersets.SeparateReusedLabels(ExternalImportSupersets.MergeNumberedLabels(exercises));
-            if (exerciseErrors.Count == errorsBeforeDay) ExternalImportPath.At(dayPath + ".exercises", () => { foreach (var group in exercises.Select((exercise, index) => (exercise, index))
-                .Where(item => !string.IsNullOrWhiteSpace(item.exercise.SequenceGroup))
-                .GroupBy(item => item.exercise.SequenceGroup, StringComparer.OrdinalIgnoreCase))
-            {
-                var positions = group.Select(item => item.index).ToList();
-                Validation.Require(positions.Count >= ExternalImportLimits.MinSupersetExercises, "Each superset must contain at least two exercises.");
-                Validation.Require(positions[^1] - positions[0] + 1 == positions.Count,
-                    "Exercises in a superset must be consecutive; give separate groups distinct labels.");
-            } });
+            if (failuresInDay == 0) ExternalImportPath.At(dayPath + ".exercises", () => ExternalImportSupersets.Validate(exercises));
             days.Add(new DraftWorkout(id, day.Week, day.Name, day.Focus, day.Notes, exercises,
                 day.Block, day.Phase, day.PhaseWeek, day.IsRestDay) { SourceReference = day.SourceReference });
         }
@@ -94,6 +87,8 @@ public sealed partial class ImportService
         if (await ReplayUpload(mutationId, fingerprint, ct) is { } concurrent) return concurrent;
         Validation.Require(!await db.Workouts.AnyAsync(workout => workout.Active, ct),
             "Finish or discard the active workout before importing a program.", 409);
+        Validation.Require(await db.Imports.CountAsync(row => row.Status == ImportStatus.Pending || row.Status == ImportStatus.Ready, ct) < MaxOpenDrafts,
+            "You have 10 unfinished imports. Finish or delete one before importing another program.", 422);
         var import = new AiImport
         {
             UserId = db.CurrentUser!.Value, FileName = Path.GetFileName(fileName),

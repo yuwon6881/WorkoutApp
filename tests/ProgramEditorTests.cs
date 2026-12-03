@@ -8,6 +8,47 @@ namespace Workout.Tests;
 public sealed class ProgramEditorTests
 {
     [Fact]
+    public async Task Inline_day_edit_can_keep_an_archived_movement_in_its_existing_slot()
+    {
+        await using var rig = await ProgramEditRig.Ready();
+        var custom = new CustomExercise { UserId = rig.H.Db.CurrentUser!.Value, Name = "Old row" };
+        rig.H.Db.CustomExercises.Add(custom);
+        await rig.H.Db.SaveChangesAsync();
+        var template = await rig.H.Templates.Create(
+            Harness.Template("Pull", Harness.Exercise(custom.Id, custom.Name, Harness.Set(8, 10))), null, 1, 0, default);
+        custom.Archived = true;
+        await rig.H.Db.SaveChangesAsync();
+        var saved = await rig.H.Templates.Update(template.Id,
+            new TemplateInput("Pull day", null, null, ProgramEditRig.ToDay(template).Exercises, template.Revision, null), default);
+
+        Assert.Equal("Pull day", saved.Name);
+        Assert.Equal(custom.Id, Assert.Single(saved.Exercises).ExerciseId);
+    }
+
+    [Fact]
+    public async Task Inline_day_edit_preserves_existing_slots_and_invalidates_the_program_revision()
+    {
+        await using var rig = await ProgramEditRig.Ready();
+        var program = await ProgramEditRig.Library(rig);
+        var day = ProgramEditRig.Day(program, "W2 A");
+        var existing = Assert.Single(day.Exercises);
+        var input = ProgramEditRig.ToDay(day);
+        var newSlot = Harness.Exercise(rig.Squat, "Back squat", Harness.Set(8, 10));
+        var request = new TemplateInput(day.Name, day.Focus, day.Note, [newSlot, input.Exercises.Single()],
+            day.Revision, null, day.Block, day.Phase, day.PhaseWeek, day.IsRestDay);
+
+        var updated = await rig.H.Templates.Update(day.Id, request, default);
+
+        Assert.Equal(2, updated.Exercises.Count);
+        Assert.Equal(existing.Id, updated.Exercises[1].Id);
+        Assert.NotEqual(existing.SlotKey, updated.Exercises[0].SlotKey);
+        Assert.False(updated.Exercises[0].CanRestore);
+        Assert.True((await rig.H.Programs.Get(program.Id, default)).Revision > program.Revision);
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            rig.H.Templates.Update(day.Id, request with { Revision = updated.Revision, IsRestDay = true, Exercises = [] }, default));
+        Assert.Equal(409, error.Status);
+    }
+    [Fact]
     public async Task CustomProgramCreation_IsStandbyAndReplayProof()
     {
         await using var h = await Harness.Create();

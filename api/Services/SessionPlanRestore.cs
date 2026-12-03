@@ -11,8 +11,8 @@ public sealed record PlanRestoreResult(List<SetPrescription> Prescription, List<
 
 /// Putting a session exercise's plan back to the snapshot taken when the workout started, without
 /// losing work: the set count, set types and targets return, an unlogged set returns to its start
-/// values, and a logged set keeps what was lifted. A logged set beyond the plan stays as a straight
-/// set; an unlogged one beyond it goes.
+/// values, and a logged set keeps what was lifted and its warm-up classification. Unlogged sets
+/// outside the plan are removed.
 public static class SessionPlanRestore
 {
     public static bool PlanDiffers(SessionExerciseBaseline baseline, string prescriptionJson, IReadOnlyCollection<CompletedSet> sets)
@@ -28,7 +28,9 @@ public static class SessionPlanRestore
         var prescription = ReadPlan(baseline.PrescriptionJson);
         var planned = baseline.PlannedSets.OrderBy(set => set.Position).ToList();
         var current = sets.OrderBy(set => set.Position).ToList();
-        var pairs = current.Count < planned.Count ? AlignByType(planned, current) : null;
+        var loggedTypeMismatch = current.Take(planned.Count)
+            .Where((set, index) => set.Done && set.Warmup != planned[index].Warmup).Any();
+        var pairs = current.Count < planned.Count || loggedTypeMismatch ? AlignByType(planned, current) : null;
         var steps = new List<PlanRestoreStep>();
         var removed = new List<CompletedSet>();
         var straight = prescription.LastOrDefault(set => !set.Warmup) ?? prescription.LastOrDefault();
@@ -41,8 +43,8 @@ public static class SessionPlanRestore
                 return;
             }
             prescription.Insert(Math.Min(steps.Count, prescription.Count), straight is null
-                ? new SetPrescription(null, null, null, null, null, null, null, RepsSource: "userEdited", RpeSource: "userEdited", RestSource: "userEdited")
-                : straight with { Notes = null, Warmup = false });
+                ? new SetPrescription(null, null, null, null, null, null, null, RepsSource: "userEdited", RpeSource: "userEdited", RestSource: "userEdited", Warmup: set.Warmup)
+                : straight with { Notes = null, Warmup = set.Warmup });
             steps.Add(new PlanRestoreStep(set, null, steps.Count));
         }
 
@@ -105,13 +107,7 @@ public static class SessionPlanRestore
                 add(row);
             }
             row.Position = step.Position;
-            if (row.Done)
-            {
-                // Lifted numbers stay; only the set's type follows the plan, and a warm-up keeps no effort.
-                row.Warmup = step.Baseline?.Warmup ?? false;
-                if (row.Warmup) { row.Rpe = null; row.Rir = null; }
-            }
-            else if (step.Baseline is { } snapshot)
+            if (!row.Done && step.Baseline is { } snapshot)
             {
                 row.WeightKg = snapshot.WeightKg;
                 row.Reps = snapshot.Reps;

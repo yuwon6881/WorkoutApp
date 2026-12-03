@@ -8,13 +8,15 @@ namespace Workout.Api.Services;
 public sealed partial class ImportService(AppDb db, CatalogService catalog, ProgramService programs,
     IConfiguration? config = null)
 {
+    private const int MaxOpenDrafts = 10;
+
     /// Only work still in progress. A finished import is deleted rather than kept, so there is no
     /// import history to list: the program it produced is the lasting record.
     public async Task<List<ImportView>> List(CancellationToken ct)
     {
         var rows = await db.Imports.AsNoTracking()
             .Where(i => i.Status == ImportStatus.Pending || i.Status == ImportStatus.Ready)
-            .OrderByDescending(i => i.Created).Take(10).ToListAsync(ct);
+            .OrderByDescending(i => i.Created).Take(MaxOpenDrafts).ToListAsync(ct);
         var views = new List<ImportView>();
         // The listing reads the RIR preference once for all of its imports.
         bool? tracksRir = null;

@@ -20,6 +20,7 @@ import { isTimedExercise, timedTargetSeconds } from '../lib/setDuration';
 import { discardStopwatch } from '../lib/setStopwatch';
 import { WorkoutSetTimeCell } from './WorkoutSetTimeCell';
 import { WorkoutLoadInput } from './WorkoutLoadInput';
+import { validateLoggedWeight } from '../lib/validation';
 import { useTrackRir } from '../lib/trackRir';
 import { loadEntryFor, loadFieldName, loadSign } from '../lib/resistanceVariant';
 
@@ -145,6 +146,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
           name={`weight-${exercise.id}-${si}`}
           ariaLabel={`${exercise.name} set ${si + 1} ${loadFieldName(loadEntry, exercise)}`}
           value={shown}
+          error={validateLoggedWeight(set.weightKg)}
           onStep={direction => editSet(ei, si, { weightKg: steppedLoadKg(set.weightKg, direction) })}
           keypad={{
             label: `${exercise.name} set ${si + 1}`,

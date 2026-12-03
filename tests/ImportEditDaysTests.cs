@@ -27,6 +27,34 @@ public sealed class ImportEditDaysTests
     };
 
     [Fact]
+    public async Task Review_edit_cannot_save_a_superset_with_one_member()
+    {
+        var (h, imports, view) = await Ready();
+        await using var cleanup = h;
+        var day = view.Draft!.Workouts[0];
+        var singleton = day with { Exercises = [day.Exercises[0] with { SequenceGroup = "A" }] };
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            imports.EditDays(view.Id, [singleton], view.Revision, default));
+
+        Assert.Contains("at least two", error.Message);
+        Assert.Equal(view.Revision, (await imports.Get(view.Id, default)).Revision);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(105)]
+    public async Task Day_edit_rejects_a_week_outside_program_limits(int week)
+    {
+        var (h, imports, view) = await Ready();
+        await using var cleanup = h;
+        var day = view.Draft!.Workouts[0];
+        await Assert.ThrowsAsync<DomainException>(() =>
+            imports.EditDays(view.Id, [day with { Week = week }], view.Revision, default));
+        Assert.Equal(view.Revision, (await imports.Get(view.Id, default)).Revision);
+    }
+
+    [Fact]
     public async Task Editing_and_restoring_a_draft_preserves_new_metadata_and_the_legacy_baseline()
     {
         var (h, imports, view) = await Ready();

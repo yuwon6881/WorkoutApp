@@ -9,7 +9,8 @@ public static class AiEndpoints
 {
     public static void MapAi(this WebApplication app)
     {
-        var group = app.MapGroup("/api/ai").RequireRateLimiting("ai-chat");
+        var group = app.MapGroup("/api/ai").RequireRateLimiting("ai-chat")
+            .WithMetadata(new RequestSizeLimitAttribute(32 * 1024));
 
         group.MapPost("/chat", async (
             [FromBody] AiChatRequest request,

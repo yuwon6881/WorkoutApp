@@ -1,6 +1,7 @@
 // First-screen styles stay eager. Optional feature CSS loads before the shell stylesheet through
 // featureCss, so navigating later cannot invert the existing cascade.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AlertTriangle, RefreshCw, Settings, Sparkles, WifiOff } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session } from './types';
 import { ApiError, api } from './lib/api';
@@ -33,7 +34,7 @@ import { ShellToast } from './components/ShellToast';
 import { loggedWorkingShare } from './lib/workoutShare';
 import { AuthLoading } from './components/AuthLoading';
 import { ViewSkeleton } from './components/ViewSkeleton';
-import { Auth, Dashboard, ExerciseDetailModal, ExerciseLibrary, ImportReview, MuscleBalanceView, Programs, SessionDetail, SettingsView, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, prefetchView } from './app/lazyViews';
+import { Auth, Dashboard, ExerciseDetailModal, ExerciseLibrary, ImportReview, MuscleBalanceView, Programs, SessionDetail, SettingsView, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, prefetchView, retryFailedTabs } from './app/lazyViews';
 import { AppContexts } from './app/AppContexts';
 import { useAppTheme } from './app/useAppTheme';
 const AiAssistantPanel = lazy(() => import('./components/AiAssistantPanel').then(module => ({ default: module.AiAssistantPanel })));
@@ -394,6 +395,7 @@ export default function App() {
         {!resourcesReady ? (
           <ViewSkeleton view={tab} label={viewLabel} />
         ) : (
+          <ErrorBoundary key={tab} inlineView onRetryView={retryFailedTabs} preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}>
           <Suspense fallback={<ViewSkeleton view={tab} label={viewLabel} />}>
             {tab === 'overview' && <Dashboard data={data} unconfirmed={app.unconfirmed} onProgram={() => setTab('program')}
                 onImport={openImport} onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
@@ -410,13 +412,11 @@ export default function App() {
               version={__APP_VERSION__}
               onDevicePreferences={app.setDevicePreferences} onPreferences={app.savePreferences} notify={setToast} onSignOut={async () => { await app.signOut(); }}
               preferencePending={app.preferencePending} onRetryPreferences={app.retryPreferences} onRevertPreferences={app.revertPreferences} />}
-          </Suspense>
+          </Suspense></ErrorBoundary>
         )}
         </MotionScene>
       </main>
-
     </div>
-
     <BottomNav tab={tab} onTab={setTab} action={dockAction} actionBusy={starting} onAction={runDockAction} actionProgress={workoutSession?.active ? loggedWorkingShare(workoutSession) : null} />
 
     {workoutSession?.active && !training && tab !== 'overview' && restState && <Suspense fallback={null}>

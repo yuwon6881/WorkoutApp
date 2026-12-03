@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from 'react';
+import { createElement, lazy, type ComponentType } from 'react';
 
 // Overview warms alongside authentication; optional screens load on intent.
 const loaders = {
@@ -40,15 +40,53 @@ function instantLazy<K extends View, P extends object>(view: K, pick: (module: N
   });
 }
 
-export const Dashboard = lazy(() => load('overview').then(module => ({ default: module.Dashboard })));
+/// Browser module maps also remember failed downloads. A retry of the same built module uses
+/// a new URL identity, while normal navigation still uses Vite's preload and static asset cache.
+const failedTabs = new Set<() => void>();
+export function retryFailedTabs() {
+  for (const reset of failedTabs) reset();
+  failedTabs.clear();
+}
+
+function retryableTab<K extends View, P extends object>(view: K, pick: (module: NonNullable<Loaded[K]>) => ComponentType<P>) {
+  let failedUrl: URL | undefined;
+  let attempt = 0;
+  const create = () => lazy(async () => {
+    try {
+      let module = loaded[view];
+      if (!module && failedUrl) {
+        failedUrl.searchParams.set('retry', String(++attempt));
+        module = await import(/* @vite-ignore */ failedUrl.href) as Loaded[K];
+        loaded[view] = module;
+      }
+      module ??= await load(view) as Loaded[K];
+      return { default: pick(module as NonNullable<Loaded[K]>) };
+    } catch (error) {
+      if (!failedUrl && error instanceof Error && typeof location !== 'undefined') {
+        const script = error.message.match(/dynamically imported module:\s*(\S+\.js)(?:[?#]\S*)?$/i)?.[1];
+        if (script) {
+          const url = new URL(script, location.href);
+          if (url.origin === location.origin && /^\/assets\/[^/]+\.js$/.test(url.pathname)) failedUrl = url;
+        }
+      }
+      failedTabs.add(reset);
+      throw error;
+    }
+  });
+  let Current = create();
+  const reset = () => { Current = create(); };
+  return (props: P) => createElement(Current, props);
+}
+
+export const Dashboard = retryableTab('overview', module => module.Dashboard);
 export const Auth = lazy(() => load('auth').then(module => ({ default: module.Auth })));
 
-export const Programs = lazy(() => load('programs').then(module => ({ default: module.Programs })));
-export const SettingsView = lazy(() => load('settings').then(module => ({ default: module.SettingsView })));
-export const ExerciseLibrary = lazy(() => load('exercises').then(module => ({ default: module.ExerciseLibrary })));
+export const Programs = retryableTab('programs', module => module.Programs);
+export const SettingsView = retryableTab('settings', module => module.SettingsView);
+export const ExerciseLibrary = retryableTab('exercises', module => module.ExerciseLibrary);
 export const ExerciseDetailModal = lazy(() => load('exercises').then(module => ({ default: module.ExerciseDetailModal })));
-export const ImportReview = lazy(() => load('importReview').then(module => ({ default: module.ImportReview })));
-export const MuscleBalanceView = lazy(() => load('muscles').then(module => ({ default: module.MuscleBalanceView })));
+export const ImportReview = retryableTab('importReview', module => module.ImportReview);
+export const MuscleBalanceView = retryableTab('muscles', module => module.MuscleBalanceView);
 export const SessionDetail = instantLazy('sessionDetail', module => module.SessionDetail);
 export const Workout = instantLazy('workout', module => module.Workout);
 // Warmed at idle and opened on the Start tap itself.

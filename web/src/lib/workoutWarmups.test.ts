@@ -42,6 +42,13 @@ describe('warmupOffer', () => {
 describe('withWarmups', () => {
   const steps = [{ weightKg: 20, reps: 8 }, { weightKg: 60, reps: 5 }, { weightKg: 80, reps: 3 }];
 
+  it('gives new barbell warm-ups the same resistance marker as the server', () => {
+    const draft = draftWith([set('a', 100, { resistanceMode: 'external' })], [plan()]);
+    const [warmup, working] = withWarmups(draft, 0, steps.slice(0, 1)).exercises[0].sets;
+    expect(warmup.resistanceMode).toBe('bodyweight');
+    expect(working.resistanceMode).toBe('external');
+  });
+
   it('adds a leading block of warm-ups with their own targets and short rest', () => {
     const next = withWarmups(draftWith([set('a', 100), set('b', 100)], [plan(), plan()]), 0, steps).exercises[0];
     expect(next.sets.map(item => [item.warmup, item.weightKg, item.reps])).toEqual([

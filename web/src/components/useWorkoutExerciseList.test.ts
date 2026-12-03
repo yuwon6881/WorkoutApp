@@ -20,7 +20,7 @@ function fixture() {
   const onRecoveryChange = vi.fn();
   const drain = vi.fn(async () => { revision.current = 4; });
   const actions = useWorkoutExerciseList({
-    accountId: 'account', draft, online: true, finishIntentAt: null, queue: new SaveQueue(), revision, serverSession, drain,
+    accountId: 'account', draft, online: true, finishIntentAt: null, queue: new SaveQueue(), revision, serverSession, drain, retry: { current: null },
     setDraft: vi.fn(), onSaved, onRecoveryChange, setBusy, setError
   });
   return { ...actions, revision, serverSession, setBusy, setError, onSaved, onRecoveryChange, drain };
@@ -83,6 +83,20 @@ describe('workout exercise-list writes', () => {
     expect(f.setError).not.toHaveBeenCalledWith(expect.stringContaining('another device'));
   });
 
+  it('reuses the exact swap request after a lost response', async () => {
+    vi.spyOn(recovery, 'adoptServerSession').mockResolvedValue(null);
+    const request = vi.spyOn(api, 'substituteSessionExercise')
+      .mockRejectedValueOnce(new ApiError('The connection dropped.', 0))
+      .mockResolvedValueOnce({ ...draft, revision: 5 });
+    const f = fixture();
+    await f.swapExercise('bench', 'ohp', 'Overhead press');
+    f.drain.mockImplementationOnce(async () => { f.revision.current = 5; });
+    await f.swapExercise('bench', 'ohp', 'Overhead press');
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
+  });
+
   it('does not retry a swap rejected for a reason other than a stale revision', async () => {
     const request = vi.spyOn(api, 'substituteSessionExercise')
       .mockRejectedValue(new ApiError('Cannot swap an exercise after completing sets.', 409));
@@ -93,6 +107,18 @@ describe('workout exercise-list writes', () => {
 
     expect(request).toHaveBeenCalledTimes(1);
     expect(f.setError).toHaveBeenLastCalledWith('Cannot swap an exercise after completing sets.');
+  });
+
+  it('does not retry a restore over changes made on another device', async () => {
+    const request = vi.spyOn(api, 'restoreWorkout')
+      .mockRejectedValue(new ApiError('This changed on another device. Refresh before saving.', 409));
+    vi.spyOn(api, 'getWorkout').mockResolvedValue({ ...draft, note: 'New note from another device', revision: 9 });
+    const f = fixture();
+
+    await f.restoreWorkout();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(f.onSaved).not.toHaveBeenCalled();
   });
 
   it('shows a rejected restore instead of reporting completion', async () => {

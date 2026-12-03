@@ -10,7 +10,8 @@ const WEIGHTED = /\bweighted\b/i;
 /// A bodyweight movement's name already says how it is loaded: "Weighted Pull-Up" adds load,
 /// "Assisted Dip" takes some away, and a plain "Pull-Up" is bodyweight alone. The lifter never
 /// picks the mode per set. Mirrors ResistanceModes.ForExercise on the server.
-export function resistanceModeFor(loadModel: Exercise['loadModel'] | undefined, name: string): ResistanceMode {
+export function resistanceModeFor(loadModel: Exercise['loadModel'] | undefined, name: string, warmup = false): ResistanceMode {
+  if (warmup && loadModel !== 'full_bodyweight') return 'bodyweight';
   if (loadModel === 'full_bodyweight') return ASSISTED.test(name) ? 'assistance' : WEIGHTED.test(name) ? 'added' : 'bodyweight';
   return loadModel === 'bodyweight_context_only' || loadModel === 'reps_only' ? 'reps_only' : 'external';
 }

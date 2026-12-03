@@ -4,7 +4,7 @@ namespace Workout.Api.Domain;
 
 /// One working set as it was actually performed. A null field is genuinely unknown and never
 /// stands in for zero.
-public record PreviousSet(double? WeightKg, int? Reps, double? Rpe);
+public record PreviousSet(double? WeightKg, int? Reps, double? Rpe, string? Rir = null);
 
 /// A historical exposure for one working-set ordinal. The list supplied to the policy is newest
 /// first, bounded to thirty completed sessions, with each session's prescription and effort.
@@ -202,7 +202,7 @@ public static class Progression
     {
         double? best = null;
         foreach (var set in sets)
-            if (E1rm(set) is { } estimate && (best is null || estimate > best)) best = estimate;
+            if (Estimate1Rm(set.WeightKg, set.Reps, set.Rpe, set.Rir) is { } estimate && (best is null || estimate > best)) best = estimate;
         return best;
     }
 

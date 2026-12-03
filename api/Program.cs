@@ -119,6 +119,7 @@ builder.Services.AddScoped<AiConversationMemoryService>();
 builder.Services.AddScoped<AiAssistantService>();
 builder.Services.AddHttpClient("nutrition", c => c.Timeout = TimeSpan.FromSeconds(10)).AddHttpMessageHandler<ExternalCallMetricsHandler>();
 builder.Services.AddHttpClient("fitness-account", c => c.Timeout = TimeSpan.FromSeconds(10)).AddHttpMessageHandler<ExternalCallMetricsHandler>();
+builder.Services.AddSingleton<CentralIdentityReadiness>();
 builder.Services.AddRateLimiter(o=>
 {
     o.RejectionStatusCode=429;
@@ -130,8 +131,11 @@ builder.Services.AddRateLimiter(o=>
         context.HttpContext.Response.Headers.CacheControl="no-store";
         await context.HttpContext.Response.WriteAsJsonAsync(new { message="That was a lot of requests in a short time. Wait a minute and try again." },token);
     };
+    o.AddPolicy("central-sign-in",http=>RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _=>new FixedWindowRateLimiterOptions { PermitLimit=120,Window=TimeSpan.FromMinutes(1),QueueLimit=0 }));
     o.AddPolicy("ai-chat",http=>RateLimitPartition.GetFixedWindowLimiter(
-        string.IsNullOrEmpty(http.Request.Cookies[AuthService.Cookie])?"unauthenticated":AuthService.Hash(http.Request.Cookies[AuthService.Cookie]!),
+        http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
         _=>new FixedWindowRateLimiterOptions { PermitLimit=20,Window=TimeSpan.FromMinutes(1),QueueLimit=0 }));
     o.AddPolicy("external-import",http=>RateLimitPartition.GetFixedWindowLimiter(
         http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
@@ -144,9 +148,9 @@ builder.Services.AddRateLimiter(o=>
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _=>new FixedWindowRateLimiterOptions { PermitLimit=40,Window=TimeSpan.FromMinutes(2),QueueLimit=0 }));
     // Approval comes from the signed-in phone through the Vercel proxy, whose shared egress address
-    // would pool every account; the session is the caller.
+    // would pool every account; the signed-in account is the caller.
     o.AddPolicy("watch-pair-approve",http=>RateLimitPartition.GetFixedWindowLimiter(
-        string.IsNullOrEmpty(http.Request.Cookies[AuthService.Cookie])?"unauthenticated":AuthService.Hash(http.Request.Cookies[AuthService.Cookie]!),
+        http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
         _=>new FixedWindowRateLimiterOptions { PermitLimit=10,Window=TimeSpan.FromMinutes(5),QueueLimit=0 }));
 });
 var app=builder.Build();

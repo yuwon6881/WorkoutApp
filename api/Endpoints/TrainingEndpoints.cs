@@ -105,10 +105,10 @@ public static class TrainingEndpoints
             => await exercises.RecentSets(exerciseId, limit ?? 3, ct));
         app.MapGet("/api/exercises/{exerciseId:guid}/clear-preview", async (Guid exerciseId, ExerciseService exercises, CancellationToken ct)
             => await exercises.ClearPreview(exerciseId, ct));
-        app.MapPost("/api/exercises/{exerciseId:guid}/clear-history", async (Guid exerciseId, ExerciseService exercises, AppDb db,
+        app.MapPost("/api/exercises/{exerciseId:guid}/clear-history", async (Guid exerciseId, ExerciseClearConfirmation confirmation, ExerciseService exercises, AppDb db,
             IServiceScopeFactory scopes, ILogger<WorkoutService> logger, HttpContext http, CancellationToken ct) =>
         {
-            var result = await exercises.ClearHistory(exerciseId, ct);
+            var result = await exercises.ClearHistory(exerciseId, ct, confirmation);
             await IntegrationDispatch.AfterCommit(http,
                 () => db.GoogleHealthWorkoutSyncWork.AsNoTracking().AnyAsync(work =>
                     work.ProcessingState == "pending" || work.ProcessingState == "processing" || work.ProcessingState == "awaiting_operation", ct),

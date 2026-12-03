@@ -12,7 +12,7 @@ namespace Workout.Api.Services;
 /// such note, such as a drop set's "15/15", describes separate efforts and is left as it was read.
 internal static class ImportRomRepTotals
 {
-    private static readonly Regex Segmented = new(@"^\s*\d{1,3}(?:\s*[/+]\s*\d{1,3})+\s*$",
+    private static readonly Regex Segmented = new(@"^\s*[0-9]{1,3}(?:\s*[/+]\s*[0-9]{1,3})+\s*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static ImportDraft Apply(ImportDraft draft)

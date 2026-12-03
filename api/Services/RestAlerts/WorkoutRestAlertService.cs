@@ -209,7 +209,9 @@ public sealed class WorkoutRestAlertService(
             var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == row.UserId, ct);
             var session = await db.Workouts.AsNoTracking().SingleOrDefaultAsync(x => x.Id == row.SessionId, ct);
             var device = await db.WorkoutPushDevices.AsNoTracking().SingleOrDefaultAsync(x => x.DeviceId == row.DeviceId, ct);
-            if (user is null || !user.RestAlerts || session is not { Active: true, PausedAt: null } || device is null)
+            var currentRest = session is { Active: true, PausedAt: null, RestStatus: WorkoutRestStatus.Running, RestDeadlineUtc: not null }
+                && Guid.TryParse(session.RestGeneration, out var generation) && generation == row.Generation;
+            if (user is null || !user.RestAlerts || !currentRest || device is null)
             {
                 row.Status = user is { RestAlerts: false } || device is null
                     ? WorkoutRestAlertStatus.Disabled : WorkoutRestAlertStatus.Cancelled;
@@ -218,6 +220,8 @@ public sealed class WorkoutRestAlertService(
                 await gate.Commit(ct);
                 return new("obsolete");
             }
+
+            if (session!.RestDeadlineUtc > now) return new("retry");
 
             // Claim the generation before calling the provider. A duplicate task invocation is
             // acknowledged while the lease is live; an expired lease permits Cloud Tasks retry.

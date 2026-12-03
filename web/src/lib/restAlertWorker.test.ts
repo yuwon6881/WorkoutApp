@@ -7,6 +7,26 @@ const sessionId = '4b049de3-ecc3-42c4-bf66-6afae695ba91';
 const generation = '81ce04b1-799f-48df-ae3c-07975209f252';
 
 describe('rest alert service worker', () => {
+  it('focuses an existing window and opens the workout without navigating it', async () => {
+    const messages: unknown[] = [];
+    let focused = false;
+    const handlers = workerHandlers([{
+      url: 'https://workout.test/settings',
+      postMessage: (message: unknown) => messages.push(message),
+      focus: async () => { focused = true; },
+      navigate: async () => { throw new Error('The open workout must stay mounted'); }
+    }], []);
+    let done: Promise<unknown> | undefined;
+    handlers.get('notificationclick')!({
+      notification: { data: { url: alertData().route }, close() {} },
+      waitUntil: (promise: Promise<unknown>) => { done = promise; }
+    });
+    await done;
+
+    expect(focused).toBe(true);
+    expect(messages).toEqual([{ type: 'workout-open-request', workoutId: sessionId }]);
+  });
+
   it('shows the notification when a visible same-origin window does not own the timer', async () => {
     const shown: unknown[] = [];
     const push = getPushHandler([visibleClient('https://workout.test/', false)], shown);
@@ -36,6 +56,10 @@ describe('rest alert service worker', () => {
 });
 
 function getPushHandler(windows: unknown[], shown: unknown[]) {
+  return workerHandlers(windows, shown).get('push')!;
+}
+
+function workerHandlers(windows: unknown[], shown: unknown[]) {
   const handlers = new Map<string, (event: any) => void>();
   const self = {
     location: { origin: 'https://workout.test' },
@@ -48,7 +72,7 @@ function getPushHandler(windows: unknown[], shown: unknown[]) {
     port2 = { postMessage: (data: unknown) => this.port1.onmessage?.({ data }), close() {} };
   }
   runInNewContext(source, { self, URL, MessageChannel: FakeMessageChannel, setTimeout, clearTimeout });
-  return handlers.get('push')!;
+  return handlers;
 }
 
 function visibleClient(url: string, ownsTimer: boolean) {

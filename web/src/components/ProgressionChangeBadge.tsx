@@ -16,6 +16,10 @@ export function describeProgressionChange(change: ProgressionChange, unit: Unit)
       return { icon: TrendingUp, text: `+${showWeight(change.deltaKg, unit)}`, spoken: `add ${showWeight(change.deltaKg, unit)}`, tone: 'up' };
     case 'load-down':
       return { icon: TrendingDown, text: `−${showWeight(change.deltaKg, unit)}`, spoken: `${showWeight(change.deltaKg, unit)} lighter`, tone: 'down' };
+    case 'less-assistance':
+      return { icon: TrendingUp, text: `−${showWeight(change.deltaKg, unit)} assist`, spoken: `${showWeight(change.deltaKg, unit)} less assistance`, tone: 'up' };
+    case 'more-assistance':
+      return { icon: TrendingDown, text: `+${showWeight(change.deltaKg, unit)} assist`, spoken: `${showWeight(change.deltaKg, unit)} more assistance`, tone: 'down' };
     case 'reps-up': {
       const reps = `${change.deltaReps} rep${change.deltaReps === 1 ? '' : 's'}`;
       return { icon: Plus, text: reps, spoken: `add ${reps}`, tone: 'up' };

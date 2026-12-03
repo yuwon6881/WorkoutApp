@@ -43,7 +43,7 @@ Applies only to this independent repository; app-specific rules override the par
 - Keep components and minimal API endpoints thin. Move reusable coordination into focused hooks, pure calculations into `web/src/lib/`, and backend rules into `api/Services/`. Reuse DTOs, validation, training/unit helpers, and request/error handling.
 - Prefer explicit types, clear names, small functions, and readable multiline formatting. Avoid `any`, compressed logic, dead code, swallowed failures, and premature abstractions. Comments explain why.
 - Aim for <=300 lines per new source file; split before 500 along responsibility boundaries. Do not grow oversized services: extract the responsibility being changed. Generated migrations are exempt. Never compress code to satisfy the limit.
-- Server behavior is authoritative. Preserve tenancy, revision checks, transactions, idempotency, timeouts/cancellation, and structured error handling. Add regression coverage before changing authentication, save ordering, progression, or program lifecycle. Never rewrite applied migrations.
+- Server behavior is authoritative. Preserve tenancy, revision checks, transactions, idempotency, timeouts/cancellation, and structured error handling. Add regression coverage before changing authentication, save ordering, progression, or program lifecycle. Full workout saves preserve client-issued row IDs. Program-day writes advance the parent program revision. Never rewrite applied migrations.
 
 ## Data boundaries
 

@@ -29,7 +29,8 @@ export function WorkoutLoadInput({
   value,
   onChange,
   onStep,
-  keypad
+  keypad,
+  error
 }: {
   name: string;
   ariaLabel: string;
@@ -39,6 +40,7 @@ export function WorkoutLoadInput({
   /** Arrow keys move to the next load the exercise allows. */
   onStep: (direction: 1 | -1) => void;
   keypad?: LoadKeypadOptions;
+  error?: string;
 }) {
   const [text, setText] = useState(() => formatTypedNumber(value, LOAD_DECIMALS));
   const [keypadOpen, setKeypadOpen] = useState(false);
@@ -61,6 +63,8 @@ export function WorkoutLoadInput({
         aria-label={ariaLabel}
         aria-valuenow={value ?? undefined}
         aria-valuemin={0}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-error` : undefined}
         aria-haspopup={useKeypad ? 'dialog' : undefined}
         aria-expanded={useKeypad ? keypadOpen : undefined}
         type="text"
@@ -96,6 +100,7 @@ export function WorkoutLoadInput({
           onChange(parsed.value);
         }}
       />
+      {error && <span id={`${name}-error`} className="sr-only" role="alert">{error}</span>}
       {keypadOpen && keypad && (
         <WorkoutLoadKeypad
           label={keypad.label}

@@ -1,4 +1,5 @@
 import type { LoggedSet, Session } from '../types';
+import { validateLoggedWeight } from './validation';
 import { loadEntryFor } from './resistanceVariant';
 import { loadIsEditable } from './workoutDraft';
 import { setKind } from './workoutSetTypes';
@@ -20,7 +21,7 @@ const sameLoad = (left: number, right: number) => Math.abs(left - right) < 1e-4;
 export function withEmptyLoadsFilled(draft: Session, exerciseIndex: number, setIndex: number, copied: CopiedLoadsLog): Session {
   const exercise = draft.exercises[exerciseIndex];
   const source = exercise?.sets[setIndex];
-  if (!exercise || !source || source.weightKg === null || !loadIsEditable(exercise) || loadEntryFor(exercise) === 'none') return draft;
+  if (!exercise || !source || source.weightKg === null || validateLoggedWeight(source.weightKg) || !loadIsEditable(exercise) || loadEntryFor(exercise) === 'none') return draft;
   const sourcePlan = exercise.prescription[setIndex];
   if (source.warmup || sourcePlan?.warmup) return draft;
   const kind = setKind(source, sourcePlan);

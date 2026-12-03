@@ -59,14 +59,13 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
                 try { baseline = Json.Read<TemplateBaseline>(t.BaselineJson); } catch { }
             }
             var baselineBySlot = baseline?.Exercises.ToDictionary(e => e.SlotKey) ?? [];
-            var baselineByPosition = baseline?.Exercises.ToDictionary(e => e.Position) ?? [];
             var isLegacy = baseline?.IsLegacy ?? false;
 
             var exerciseViews = rows.Where(e => e.TemplateId == t.Id).Select(e =>
             {
                 var resolvedName = e.ExerciseId is { } id && names.TryGetValue(id, out var name) ? name : e.SourceName;
                 var model = e.ExerciseId is { } modelId && models.TryGetValue(modelId, out var m) ? m : LoadModels.External;
-                var bEx = baselineBySlot.GetValueOrDefault(e.SlotKey) ?? baselineByPosition.GetValueOrDefault(e.Position);
+                var bEx = baselineBySlot.GetValueOrDefault(e.SlotKey);
                 var isModified = bEx != null && (bEx.ExerciseId != e.ExerciseId || bEx.SourceName != e.SourceName || bEx.SetsJson != e.SetsJson || bEx.RestSeconds != e.RestSeconds);
                 var canRestore = bEx != null && isModified;
                 return new TemplateExerciseView(e.Id, e.ExerciseId, e.SourceName, resolvedName, e.Note, e.Position,
@@ -126,16 +125,23 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
 
     public async Task<TemplateView> Update(Guid id, TemplateInput input, CancellationToken ct)
     {
-        await ValidateInput(input, ct);
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var template = await db.Templates.SingleOrDefaultAsync(t => t.Id == id, ct);
         Validation.Require(template != null, "That workout no longer exists.", 404);
         RequireFresh(input.Revision, template!.Revision);
         RequireEditable(await ProgramLockState.ForTemplate(db, template, ct), template);
+        var existing = await db.TemplateExercises.Where(e => e.TemplateId == id).OrderBy(e => e.Position).ToListAsync(ct);
+        await ValidateInput(input, ct, existing: existing);
+        if (template.ProgramId is { } programId)
+        {
+            Validation.Require(template.Block == (input.Block?.Trim() ?? "") &&
+                template.Phase == (input.Phase?.Trim() ?? "") && template.PhaseWeek == input.PhaseWeek &&
+                template.IsRestDay == input.IsRestDay, "Change a program day's placement or kind in the program editor.", 409);
+            await AdvanceProgramRevision(programId, ct);
+        }
         template.Name = input.Name.Trim(); template.Focus = input.Focus?.Trim() ?? ""; template.Note = input.Note?.Trim() ?? "";
         template.Block = input.Block?.Trim() ?? ""; template.Phase = input.Phase?.Trim() ?? ""; template.PhaseWeek = input.PhaseWeek; template.IsRestDay = input.IsRestDay;
         template.Revision++;
-        var existing = await db.TemplateExercises.Where(e => e.TemplateId == id).OrderBy(e => e.Position).ToListAsync(ct);
         EnsureBaseline(template!, existing);
         SyncExercises(id, existing, input.Exercises);
         await Receipt(input.IdempotencyId, ct);
@@ -144,8 +150,14 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
         return await Get(id, ct);
     }
 
-    /// Rewrites a template's exercise rows in place from the supplied list. A row is matched by its
-    /// slot key (else by position) so the slot keeps its identity for sessions and substitutions.
+    private async Task AdvanceProgramRevision(Guid? programId, CancellationToken ct)
+    {
+        if (programId is not { } id) return;
+        var program = await db.Programs.SingleAsync(p => p.Id == id, ct);
+        program.Revision++;
+    }
+
+    /// Slot keys preserve identity when inserted or reordered exercises take an existing position.
     public void SyncExercises(Guid id, List<TemplateExercise> existing, List<TemplateExerciseInput> exercises)
     {
         foreach (var legacy in existing.Where(e => e.SlotKey == Guid.Empty)) legacy.SlotKey = Guid.NewGuid();
@@ -156,7 +168,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
         {
             var row = inputExercise.SlotKey is { } slot && bySlot.TryGetValue(slot, out var stable)
                 ? stable
-                : existing.ElementAtOrDefault(position);
+                : null;
             row ??= new TemplateExercise { UserId = db.CurrentUser!.Value, TemplateId = id };
             if (inputExercise.SlotKey is { } supplied) row.SlotKey = supplied;
             var previousName = row.SourceName;
@@ -225,13 +237,9 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
                 t.Week >= phaseRow!.WeekFrom && t.Week <= phaseRow.WeekTo &&
                 (t.ProgramPhaseId == phaseId || (t.ProgramPhaseId == null && t.Block == phaseRow.Block && t.Phase == templateRow.Phase)))
                 .OrderBy(t => t.Week).ThenBy(t => t.Position).ToListAsync(ct);
-            var completed = await db.Workouts.Where(w => w.ProgramId == templateRow.ProgramId && w.FinishedAt != null && w.TemplateId != null)
-                .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
             var active = await db.Workouts.Where(w => w.ProgramId == templateRow.ProgramId && w.Active && w.TemplateId != null)
                 .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
-            var skipped = await db.ProgramSkips.Where(s => s.ProgramId == templateRow.ProgramId).Select(s => s.TemplateId).ToHashSetAsync(ct);
-            templatesToChange = templatesToChange.Where(t => !completed.Contains(t.Id) && !active.Contains(t.Id) && !skipped.Contains(t.Id)
-                && !locks.IsLocked(t)).ToList();
+            templatesToChange = templatesToChange.Where(t => !active.Contains(t.Id) && !locks.IsLocked(t)).ToList();
             Validation.Require(templatesToChange.Count > 0, "There are no remaining workouts in this phase.", 409);
         }
         var affected = new List<SubstitutionAffectedSlot>();
@@ -247,11 +255,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             affected.Add(new SubstitutionAffectedSlot(rowTemplate.Id, row.Id, row.SlotKey, rowTemplate.Week, rowTemplate.Name));
         }
         Validation.Require(affected.Count > 0, "No matching exercise slots remain in this scope.", 409);
-        if (input.Scope == "phase" && templateRow.ProgramId is { } programId)
-        {
-            var program = await db.Programs.SingleAsync(p => p.Id == programId, ct);
-            program.Revision++;
-        }
+        await AdvanceProgramRevision(templateRow.ProgramId, ct);
         await Receipt(input.IdempotencyId, ct);
         await db.SaveChangesAsync(ct); await gate.Commit(ct);
         return new TemplateSubstitutionResult(await Get(templateId, ct), input.Scope, affected, input.ReplacementExerciseId, replacement);
@@ -283,13 +287,9 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
                 t.Week >= phase!.WeekFrom && t.Week <= phase.WeekTo &&
                 (t.ProgramPhaseId == phase.Id || (t.ProgramPhaseId == null && t.Block == phase.Block && t.Phase == templateRow.Phase)))
                 .OrderBy(t => t.Week).ThenBy(t => t.Position).ToListAsync(ct);
-            var completed = await db.Workouts.AsNoTracking().Where(w => w.ProgramId == templateRow.ProgramId && w.FinishedAt != null && w.TemplateId != null)
-                .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
             var active = await db.Workouts.AsNoTracking().Where(w => w.ProgramId == templateRow.ProgramId && w.Active && w.TemplateId != null)
                 .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
-            var skipped = await db.ProgramSkips.AsNoTracking().Where(s => s.ProgramId == templateRow.ProgramId).Select(s => s.TemplateId).ToHashSetAsync(ct);
-            candidates = candidates.Where(t => !completed.Contains(t.Id) && !active.Contains(t.Id) && !skipped.Contains(t.Id)
-                && !locks.IsLocked(t)).ToList();
+            candidates = candidates.Where(t => !active.Contains(t.Id) && !locks.IsLocked(t)).ToList();
         }
         var affected = new List<SubstitutionAffectedSlot>();
         var slotRows = await SlotRows(candidates, targetRow, input.Scope == "phase", tracked: false, ct);
@@ -332,7 +332,8 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             });
     }
 
-    public async Task ValidateInput(TemplateInput input, CancellationToken ct, bool requireWorkingRpe = true)
+    public async Task ValidateInput(TemplateInput input, CancellationToken ct, bool requireWorkingRpe = true,
+        IEnumerable<TemplateExercise>? existing = null)
     {
         Validation.Name(input.Name, "Workout name");
         Validation.Text(input.Focus, 120, "Focus"); Validation.Text(input.Note, 2000, "Workout notes");
@@ -355,7 +356,11 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             Validation.Prescriptions(exercise.Sets, requireWorkingRpe,
                 timed: exercise.ExerciseId is { } id && trackingModes.ContainsKey(id));
         }
-        await catalog.RequireAllActive(input.Exercises.Select(exercise => exercise.ExerciseId), ct);
+        // A saved slot can keep its archived movement. New links must still be active.
+        var retained = existing?.Select(exercise => ((Guid?)exercise.SlotKey, exercise.ExerciseId)).ToHashSet() ?? [];
+        await catalog.RequireAllActive(input.Exercises
+            .Where(exercise => !retained.Contains((exercise.SlotKey, exercise.ExerciseId)))
+            .Select(exercise => exercise.ExerciseId), ct);
     }
 
     /// The slot a swap or restore touches in each template, read for every template at once. A

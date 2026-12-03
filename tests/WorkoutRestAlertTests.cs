@@ -110,6 +110,10 @@ public sealed class WorkoutRestAlertTests
         var schedule = await h.Db.WorkoutRestAlertSchedules.SingleAsync();
         // Cloud Tasks can be delayed; ExpiresAt, not a fixed deadline grace, is authoritative.
         schedule.Deadline = DateTime.UtcNow.AddSeconds(-7);
+        var workout = await h.Db.Workouts.SingleAsync();
+        workout.RestStatus = WorkoutRestStatus.Running;
+        workout.RestGeneration = generation.ToString();
+        workout.RestDeadlineUtc = schedule.Deadline;
         schedule.ExpiresAt = DateTime.UtcNow.AddSeconds(50);
         await h.Db.SaveChangesAsync();
 
@@ -124,6 +128,29 @@ public sealed class WorkoutRestAlertTests
         Assert.InRange(push.Content.TimeToLive, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(2));
         Assert.Equal(WorkoutRestAlertStatus.Accepted, (await h.Db.WorkoutRestAlertSchedules.SingleAsync()).Status);
         Assert.NotNull((await h.Db.WorkoutRestAlertSchedules.SingleAsync()).AcceptedAt);
+    }
+
+    [Fact]
+    public async Task Dispatch_cancels_an_alert_for_a_superseded_shared_timer()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var session = await h.Workouts.Start(null, "Leg day", default);
+        var push = new FakePushSender();
+        var service = Create(h.Db, new FakeTaskQueue(), push);
+        await service.Register("phone-a", "fcm-token-a", default);
+        var generation = Guid.NewGuid();
+        await service.Schedule(session.Id, new("phone-a", generation, DateTimeOffset.UtcNow.AddSeconds(20), null), default);
+        var schedule = await h.Db.WorkoutRestAlertSchedules.SingleAsync();
+        schedule.Deadline = DateTime.UtcNow.AddSeconds(-1);
+        var row = await h.Db.Workouts.SingleAsync();
+        row.RestStatus = WorkoutRestStatus.Running;
+        row.RestGeneration = Guid.NewGuid().ToString();
+        row.RestDeadlineUtc = DateTime.UtcNow.AddSeconds(30);
+        await h.Db.SaveChangesAsync();
+
+        Assert.Equal("obsolete", (await service.Dispatch(schedule.Id, default)).Status);
+        Assert.Equal(0, push.Calls);
     }
 
     [Fact]

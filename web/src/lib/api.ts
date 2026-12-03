@@ -23,15 +23,9 @@ const requestTimeout = (path: string) => path.startsWith('/api/ai/') || path.sta
 const readPriority = (path: string) => path.startsWith('/api/bootstrap') || path.startsWith('/api/auth/') ? 0
   : path.startsWith('/api/integrations/') || path.startsWith('/api/notifications/') ? 2 : 1;
 
-async function coordinateRead<T>(key: string, path: string, signal: AbortSignal | undefined, load: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const deadline = new AbortController();
-  const timer = setTimeout(() => deadline.abort(new DOMException('The service is taking longer than expected. Try again shortly.', 'TimeoutError')), requestTimeout(path));
-  const combined = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
-  try { return await sharedReads.run(key, combined, load, readPriority(path)); }
-  catch (error) {
-    if (deadline.signal.aborted && !signal?.aborted) throw new ApiError(deadline.signal.reason.message, 0);
-    throw error;
-  } finally { clearTimeout(timer); }
+function coordinateRead<T>(key: string, path: string, signal: AbortSignal | undefined, load: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  // The fetch timeout covers the request and its response body once the coordinator admits it.
+  return sharedReads.run(key, signal, load, readPriority(path));
 }
 
 export async function call<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, extraHeaders?: Record<string, string>): Promise<T> {
@@ -148,7 +142,8 @@ export const api = {
     return call<ExerciseInsight>(`/api/exercises/${id}/insight?range=${range}&page=${page}&size=${size}&timeZone=${timeZone}`, 'GET', undefined, signal);
   },
   exerciseClearPreview: (id: string, signal?: AbortSignal) => call<ExerciseClearPreview>(`/api/exercises/${id}/clear-preview`, 'GET', undefined, signal),
-  clearExerciseHistory: (id: string) => call<ExerciseClearPreview>(`/api/exercises/${id}/clear-history`, 'POST'),
+  clearExerciseHistory: (id: string, { affectedWorkouts, affectedSets, historyRevision }: ExerciseClearPreview) =>
+    call<ExerciseClearPreview>(`/api/exercises/${id}/clear-history`, 'POST', { affectedWorkouts, affectedSets, historyRevision }),
 
   createProgramFromEditor: (draft: ProgramEditorDocument, idempotencyId: string) => call<Program>('/api/programs/from-editor', 'POST', { draft, idempotencyId }),
   templates: () => call<Template[]>('/api/templates'),

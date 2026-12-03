@@ -1,5 +1,39 @@
 import {test,expect} from '@playwright/test';
 
+test.describe('tab chunk recovery', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('a failed offline tab can retry in the same shell after reconnecting', async ({ page }) => {
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }); });
+    await page.route('**/assets/Settings-*.js', route => route.abort('internetdisconnected'));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByText('Could not open this view')).toBeVisible();
+    await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { value: true }); window.dispatchEvent(new Event('online')); });
+    await page.unroute('**/assets/Settings-*.js');
+    let navigations = 0;
+    page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
+    await page.getByRole('button', { name: 'Try this view again' }).click();
+    await expect(page.getByRole('group', { name: 'Appearance', exact: true })).toBeVisible();
+    expect(navigations).toBe(0);
+  });
+
+  test('an outdated tab reloads the shell once when online and idle', async ({ page }) => {
+    let reloaded = false;
+    await page.route('**/settings', route => {
+      if (route.request().isNavigationRequest()) reloaded = true;
+      return route.continue();
+    });
+    await page.route('**/assets/Settings-*.js', route => reloaded ? route.continue() : route.abort('failed'));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Appearance', exact: true })).toBeVisible();
+    expect(reloaded).toBe(true);
+    expect(await page.evaluate(() => sessionStorage.getItem('workout-chunk-reload'))).toBeTruthy();
+  });
+
+});
+
 test('failed preferences retain their choice through refresh and retry explicitly', async ({ page }, info) => {
   await page.goto('/settings');
   await expect(page.getByRole('group', { name: 'Appearance', exact: true })).toBeVisible();

@@ -70,11 +70,11 @@ public sealed class ProgressionService(AppDb db)
     public async Task Record(List<(Guid? ExerciseId, string Name, List<PreviousSet> Sets)> performed, CancellationToken ct)
     {
         var user = db.CurrentUser!.Value;
-        var candidates = performed.Select(item =>
+        var candidates = performed.GroupBy(item => Key(item.ExerciseId, item.Name)).Select(group =>
         {
-            var estimate = Progression.SessionE1rm(item.Sets);
-            var (key, nameKey) = Key(item.ExerciseId, item.Name);
-            return (item, estimate, key, nameKey);
+            var estimate = Progression.SessionE1rm(group.SelectMany(item => item.Sets));
+            var (key, nameKey) = group.Key;
+            return (estimate, key, nameKey);
         }).Where(x => x.estimate is not null).ToList();
         if (candidates.Count == 0) return;
         var ids = candidates.Select(x => x.key).Distinct().ToList();

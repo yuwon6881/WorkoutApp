@@ -120,6 +120,7 @@ test('Ask AI opens the Workouts screen without starting a session', async ({ pag
   await chat.getByRole('button', { name: 'Open', exact: true }).click();
   // Opening a proposed workout only shows the Workouts screen; a session starts from its Start button.
   await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/workouts$/);
   await expect(page.getByRole('dialog', { name: 'Start Review day?', exact: true })).toHaveCount(0);
   expect(starts).toBe(0);
 });

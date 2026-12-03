@@ -7,16 +7,16 @@ export function withSessionSystemLoads(session: Session): Session {
   const reference = session.bodyWeight?.referenceKg;
   let changed = false;
   const exercises = session.exercises.map(exercise => {
-    if (exercise.loadModel !== 'full_bodyweight') return exercise;
-    const resistanceMode = resistanceModeFor(exercise.loadModel, exercise.name);
     let exerciseChanged = false;
     const sets = exercise.sets.map(set => {
-      const systemLoadKg = reference == null ? null
+      if (exercise.loadModel !== 'full_bodyweight' && !set.warmup && set.resistanceMode !== 'bodyweight') return set;
+      const resistanceMode = resistanceModeFor(exercise.loadModel, exercise.name, set.warmup);
+      const systemLoadKg = exercise.loadModel !== 'full_bodyweight' || reference == null ? null
         : resistanceMode === 'bodyweight' ? reference
         : set.weightKg == null ? null
         : resistanceMode === 'added' ? reference + set.weightKg
         : Math.max(0, reference - set.weightKg);
-      if (set.systemLoadKg === systemLoadKg && set.resistanceMode === resistanceMode) return set;
+      if ((set.systemLoadKg ?? null) === systemLoadKg && set.resistanceMode === resistanceMode) return set;
       exerciseChanged = true;
       return { ...set, systemLoadKg, resistanceMode };
     });

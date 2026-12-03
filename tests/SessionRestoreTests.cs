@@ -37,14 +37,15 @@ public sealed class SessionRestoreTests
         var result = SessionPlanRestore.Apply(baseline, [logged, edited, extraLogged, extraEmpty]);
         var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), _ => { });
 
-        Assert.Equal([extraEmpty], result.Removed);
+        Assert.Equal([edited, extraEmpty], result.Removed);
         Assert.Equal(3, result.Prescription.Count);
         Assert.True(result.Prescription[0].Warmup);
         Assert.False(result.Prescription[2].Warmup);
-        Assert.Equal([logged, edited, extraLogged], rows);
-        Assert.True(logged.Warmup);
-        Assert.Equal((40d, 10, (double?)null), (logged.WeightKg!.Value, logged.Reps!.Value, logged.Rpe));
-        Assert.Equal((60d, 8, "{}"), (edited.WeightKg!.Value, edited.Reps!.Value, edited.SuggestionJson));
+        Assert.True(rows[0].Warmup);
+        Assert.False(rows[0].Done);
+        Assert.Equal([logged, extraLogged], rows.Skip(1));
+        Assert.False(logged.Warmup);
+        Assert.Equal((40d, 10, (double?)7), (logged.WeightKg!.Value, logged.Reps!.Value, logged.Rpe));
         Assert.Equal([null, 1, 2], rows.Select(row => row.WorkingSetOrdinal));
     }
 

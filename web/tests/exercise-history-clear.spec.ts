@@ -1,6 +1,32 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './signIn';
 
+test('progress chart switches between empty and populated ranges without closing the exercise', async ({ page }) => {
+  await signIn(page);
+  const catalog = await (await page.request.get('/api/exercises')).json();
+  const exercise = catalog.find((row: { slug: string }) => row.slug === 'barbell-bench-press') ?? catalog[0];
+  await page.route(`**/api/exercises/${exercise.id}/insight?*`, async route => {
+    const insight = await (await route.fetch()).json();
+    const range = new URL(route.request().url()).searchParams.get('range');
+    const points = range === 'all' ? [{
+      date: '2025-01-01', sessionId: 'old-session', sessionName: 'Bench press', estimated1RmKg: 75,
+      loadKg: 60, volumeKg: 480, reps: 8, partial: false
+    }] : [];
+    await route.fulfill({ json: { ...insight, sessions: 2, totalHistoryRows: 2, points } });
+  });
+  await page.goto('/exercises');
+  await page.getByRole('textbox', { name: 'Search exercises', exact: true }).fill(exercise.name);
+  await page.getByRole('button', { name: `View ${exercise.name} details`, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: exercise.name, exact: true });
+  await expect(dialog.getByText('No completed working sets in this range.')).toBeVisible();
+  await dialog.getByLabel('Progress range', { exact: true }).click();
+  await page.getByRole('option', { name: 'All time', exact: true }).click();
+  await expect(dialog.getByText('Workout 1 of 1')).toBeVisible();
+  await dialog.getByLabel('Progress range', { exact: true }).click();
+  await page.getByRole('option', { name: 'Last 3 months', exact: true }).click();
+  await expect(dialog.getByText('No completed working sets in this range.')).toBeVisible();
+});
+
 test('empty exercise history shrinks to its content after viewing Progress', async ({ page }, info) => {
   await signIn(page);
   const catalog = await (await page.request.get('/api/exercises')).json();

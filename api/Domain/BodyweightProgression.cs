@@ -32,12 +32,16 @@ public static class BodyweightProgression
                 availableLoads?.Select(load => Math.Max(0, weight - load)).Distinct().Order().ToList()),
             _ => new LoadOptions(0)
         };
-        // Bodyweight changes must not join consecutive hard exposures at different resistance.
-        // Missing snapshots break continuity rather than being replaced with entered load.
-        var comparable = history.TakeWhile(exposure => ProgressionEvidence.SameLoad(
-            exposure.SystemLoadKg, history.FirstOrDefault()?.SystemLoadKg)).ToList();
-        var suggestion = Progression.Suggest(prescription, comparable, mode, loads, revision,
-            resistanceMode, exposure => exposure.SystemLoadKg, now, lastTrained);
+        // Keep consecutive sets at the same entered load for positive progression. The policy
+        // still uses frozen total resistance to estimate targets and distinguish hard exposures.
+        static bool SameEnteredLoad(SetExposure first, SetExposure second) =>
+            first.ResistanceMode == second.ResistanceMode &&
+            ProgressionEvidence.SameLoad(first.LoadKg, second.LoadKg);
+        var newest = history.FirstOrDefault();
+        var comparable = newest is null ? [] : history.TakeWhile(exposure =>
+            exposure.SystemLoadKg is not null && SameEnteredLoad(newest, exposure)).ToList();
+        var suggestion = PrescriptionProgression.Suggest(prescription, comparable, mode, loads, revision,
+            resistanceMode, exposure => exposure.SystemLoadKg, now, lastTrained, SameEnteredLoad);
         var input = resistanceMode switch
         {
             ResistanceModes.Added when suggestion.SuggestedLoadKg is { } total =>

@@ -6,6 +6,38 @@ namespace Workout.Tests;
 
 public sealed class CentralIdentityReadinessTests
 {
+    [Fact]
+    public async Task Concurrent_sign_ins_share_the_same_readiness_probe()
+    {
+        var calls = 0;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var client = new HttpClient(new AsyncHandler(async () =>
+        {
+            Interlocked.Increment(ref calls);
+            await release.Task;
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }));
+        var readiness = new CentralIdentityReadiness(new ClientFactory(client));
+        var first = readiness.Check("https://identity.test", default);
+        var second = readiness.Check("https://identity.test", default);
+        release.SetResult();
+
+        Assert.True(await first);
+        Assert.True(await second);
+        Assert.True(await readiness.Check("https://identity.test", default));
+        Assert.Equal(1, calls);
+    }
+
+    private sealed class AsyncHandler(Func<Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => send();
+    }
+
+    private sealed class ClientFactory(HttpClient client) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => client;
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]

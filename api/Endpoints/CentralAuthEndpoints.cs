@@ -22,29 +22,27 @@ public static class CentralAuthEndpoints
     public static void MapCentralAuth(this WebApplication app)
     {
         app.MapGet("/api/auth/central/start", async (HttpRequest request, HttpResponse response, IConfiguration config,
-            [FromServices] IDataProtectionProvider protection, IHostEnvironment environment, IHttpClientFactory clients,
+            [FromServices] IDataProtectionProvider protection, IHostEnvironment environment, CentralIdentityReadiness readiness,
             CancellationToken ct) =>
         {
             var settings = Settings(config, environment);
-            if (!environment.IsDevelopment() && !await CentralIdentityReadiness.WaitForReady(
-                clients.CreateClient("fitness-account"), settings.Authority, ct))
+            if (!environment.IsDevelopment() && !await readiness.Check(settings.Authority, ct))
                 return Results.Redirect(AppendError(settings.ReturnUrl, "temporarily_unavailable"));
             var state = NewState(settings.ReturnUrl, false, null);
             var protector = protection.CreateProtector("workout-fitness-account-oidc-state-v1");
             response.Cookies.Append(StateCookie, protector.Protect(JsonSerializer.Serialize(state)), CookieOptions(environment, TimeSpan.FromMinutes(10)));
             return Results.Redirect(AuthorizeUrl(settings, state, IdentityScope, NormalizePresentationTheme(request.Query["theme"])));
-        });
+        }).RequireRateLimiting("central-sign-in");
 
         // Consent is a separate backend flow. Shared login above requests identity claims only.
         app.MapGet("/api/auth/central/connect", async (HttpRequest request, HttpResponse response, IConfiguration config, [FromServices] IDataProtectionProvider protection,
-            IHostEnvironment environment, AppDb db, IntegrationTokenService peerTokens, IHttpClientFactory clients,
+            IHostEnvironment environment, AppDb db, IntegrationTokenService peerTokens, CentralIdentityReadiness readiness,
             CancellationToken ct) =>
         {
             Validation.Require(db.CurrentUser is not null, "Sign in before connecting Nutrition.", 401);
             var localUser = db.CurrentUser!.Value;
             var settings = Settings(config, environment);
-            if (!environment.IsDevelopment() && !await CentralIdentityReadiness.WaitForReady(
-                clients.CreateClient("fitness-account"), settings.Authority, ct))
+            if (!environment.IsDevelopment() && !await readiness.Check(settings.Authority, ct))
                 return Results.Redirect(AppendError(settings.ConnectReturnUrl, "temporarily_unavailable"));
             var revision = await peerTokens.BeginConnectionAttempt(ct);
             var state = NewState(settings.ConnectReturnUrl, true, localUser, revision);

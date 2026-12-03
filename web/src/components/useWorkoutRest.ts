@@ -15,6 +15,7 @@ export function useWorkoutRest({
   recovery,
   defaultRestSeconds,
   onRecoveryChange,
+  saveDirect,
   onError
 }: {
   accountId: string;
@@ -26,6 +27,7 @@ export function useWorkoutRest({
   recovery: WorkoutRecoveryRecord | null;
   defaultRestSeconds: number;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
+  saveDirect: (mutation: RestMutationInput) => Promise<void>;
   onError: (message: string) => void;
 }) {
   const [rest, setRest] = useState<RestState>(restTimer.current);
@@ -92,14 +94,11 @@ export function useWorkoutRest({
       return;
     }
 
-    if (recovery) {
-      try {
-        const record = await enqueueRest(accountId, draft.id, mutation, draft, nextRestState);
-        onRecoveryChange(record);
-      } catch (failure) {
-        // The timer on this device keeps running, but other devices will not see this change.
-        onError(failure instanceof Error ? failure.message : 'This rest change could not be saved on the device.');
-      }
+    try {
+      if (recovery) onRecoveryChange(await enqueueRest(accountId, draft.id, mutation, draft, nextRestState));
+      else await saveDirect(mutation);
+    } catch (failure) {
+      onError(failure instanceof Error ? failure.message : 'This rest change could not be saved.');
     }
   }
 

@@ -5,6 +5,27 @@ namespace Workout.Tests;
 
 public sealed class ImportAlternativeSelectionTests
 {
+    [Fact]
+    public void Closing_a_gap_in_one_phase_preserves_week_numbers_inside_the_next_phase()
+    {
+        DraftWorkout Day(int week, int phaseWeek, string block) =>
+            new(Guid.NewGuid(), week, "Training", null, null, [], Block: block, PhaseWeek: phaseWeek);
+        var a = Day(10, 1, "Block 3");
+        var b = Day(11, 2, "Block 3");
+        List<ImportAlternative> options =
+        [
+            new("a", "Week 10A", 1, Kind: ImportAlternativeKinds.Week, DayLineIds: [a.LineId]),
+            new("b", "Week 10B", 1, Kind: ImportAlternativeKinds.Week, DayLineIds: [b.LineId])
+        ];
+        var draft = new ImportDraft("Program", [a, b, Day(12, 1, "Block 4"), Day(13, 2, "Block 4")])
+            { AlternativeGroups = [new ImportAlternativeGroup("versions", options)] };
+
+        var result = ImportDraftAlternatives.Select(draft, "a", "versions");
+
+        Assert.Equal([10, 11, 12], result.Workouts.Select(day => day.Week));
+        Assert.Equal([1, 1, 2], result.Workouts.Select(day => day.PhaseWeek));
+    }
+
     [Theory]
     [InlineData("week-a", 66, 68)]
     [InlineData("week-b", 68, 66)]

@@ -65,8 +65,8 @@ internal static class ProgramEditPlan
         }
 
         RequireOpenWeek(day.Week, locks);
-        Validation.Require(!locks.IsPinned(match.Id) || day.Week == match.Week,
-            $"{Describe(match)} has a workout in progress, so it can't move to another week.", 409);
+        Validation.Require(!locks.IsPinned(match.Id) || day.Week == match.Week && day.IsRestDay == match.IsRestDay,
+            $"{Describe(match)} has a workout in progress, so it can't move to another week or become a rest day.", 409);
         return new PlannedDay(day, match, false, !ProgramDayComparer.Same(match, dayRows, day, strict: true));
     }
 

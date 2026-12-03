@@ -3,6 +3,7 @@ import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { reloadWithFreshShell } from '../../lib/freshShell';
 import { Button } from './Button';
 import { StartupScreen } from './StartupScreen';
+import { CardFeedback } from './CardFeedback';
 import './CardFeedback.css';
 
 const RELOAD_FLAG = 'workout-chunk-reload';
@@ -46,7 +47,7 @@ interface BoundaryState {
   detail: string | null;
 }
 
-export class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?: boolean; preserveWorkout?: boolean; onRetryView?: () => void }, BoundaryState> {
   state: BoundaryState = { failed: false, reloading: false, stale: false, detail: null };
 
   static getDerivedStateFromError(error: Error): BoundaryState {
@@ -54,8 +55,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, BoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    if (isStaleVersionError(error) && reloadOnceForNewVersion()) return;
+    if (!this.props.preserveWorkout && isStaleVersionError(error) && reloadOnceForNewVersion()) return;
     console.error(error, info.componentStack);
+  }
+
+  componentWillUnmount() {
+    if (this.state.failed) this.props.onRetryView?.();
   }
 
   private reload = () => {
@@ -64,12 +69,18 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, BoundarySt
   };
 
   private reset = () => {
+    this.props.onRetryView?.();
     this.setState({ failed: false, reloading: false, stale: false, detail: null });
   };
 
   render() {
     if (!this.state.failed) return this.props.children;
     const { reloading, stale, detail } = this.state;
+    if (this.props.inlineView) {
+      return <CardFeedback title="Could not open this view"
+        message={navigator.onLine ? 'Try opening this view again.' : 'Reconnect and try again.'}
+        action={{ label: 'Try this view again', onClick: this.reset }} />;
+    }
     return (
       <StartupScreen className="startup-recovery reload-recovery" headingId="reload-heading">
         <div role="alert" className="startup-recovery-copy">

@@ -67,7 +67,7 @@ public sealed class NutritionContextService(AppDb db, IHttpClientFactory clients
                 {
                     var context = payload with { RetrievedAt = now, Confirmed = payload.Confirmed && !string.IsNullOrWhiteSpace(payload.Subject) };
                     try { await SaveSuccess(context, now, ct); }
-                    catch (DbUpdateException) { /* A cache write must not make a workout unavailable. */ }
+                    catch (DbUpdateException failure) { DetachFailedCacheWrite(failure); }
                     return Result(context, cached: false, null, now);
                 }
                 throw new InvalidOperationException("Nutrition returned an invalid training context.");
@@ -148,10 +148,14 @@ public sealed class NutritionContextService(AppDb db, IHttpClientFactory clients
             if (rejected) row.LastSuccessAt = null;
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
-        {
-            // Context is advisory. A failed cache write must not stop a workout from starting.
-        }
+        catch (DbUpdateException failure) { DetachFailedCacheWrite(failure); }
+    }
+
+    // A failed advisory write must not be retried by the caller's next SaveChanges.
+    internal static void DetachFailedCacheWrite(DbUpdateException failure)
+    {
+        foreach (var entry in failure.Entries.Where(entry => entry.Entity is NutritionContextCache))
+            entry.State = EntityState.Detached;
     }
 
     private NutritionContextResult FromCache(NutritionContextCache? row, DateTime now, string? error)

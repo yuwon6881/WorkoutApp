@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Workout.Api.Data;
 using Workout.Api.Domain;
 using Workout.Api.Services;
 using Xunit;
@@ -7,6 +8,31 @@ namespace Workout.Tests;
 
 public sealed class WorkoutDefaultsTests
 {
+    [Fact]
+    public void Restore_reinserts_a_missing_warmup_without_reclassifying_logged_work()
+    {
+        var row = new SessionExercise
+        {
+            PrescriptionJson = Json.Write(new[] { Harness.Set(5, 5) with { Warmup = true }, Harness.Set(8, 10) })
+        };
+        var baseline = WorkoutService.CreateExerciseBaseline(row,
+            [new CompletedSet { Position = 0, Warmup = true }, new CompletedSet { Position = 1 }]);
+        CompletedSet[] current =
+        [
+            new() { Done = true, Position = 0, Rir = "2", Reps = 9 },
+            new() { Done = true, Position = 1, Rir = "1", Reps = 8 },
+        ];
+
+        var restore = SessionPlanRestore.Apply(Json.Read<SessionExerciseBaseline>(baseline), current);
+        var result = SessionPlanRestore.ApplyTo(restore, Guid.NewGuid(), row.Id, _ => {});
+
+        Assert.Equal(3, result.Count);
+        Assert.True(result[0].Warmup);
+        Assert.False(result[0].Done);
+        Assert.Equal(new[] { "2", "1" }, result.Skip(1).Select(set => set.Rir));
+        Assert.All(result.Skip(1), set => Assert.False(set.Warmup));
+    }
+
     private static SessionExerciseInput Keep(SessionExerciseView exercise) => new(
         exercise.ExerciseId, exercise.Name, exercise.Note, exercise.Prescription,
         exercise.Sets.Select(set => new SetInput(set.WeightKg, set.Reps, set.Rpe, set.Done,

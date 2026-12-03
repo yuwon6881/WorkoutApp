@@ -1,3 +1,5 @@
+using Workout.Api.Domain;
+
 namespace Workout.Api.Services;
 
 /// A printed program often labels every pair of a day A1/A2, so one label can name two separate supersets.
@@ -6,6 +8,19 @@ namespace Workout.Api.Services;
 /// (a superset interrupted by another exercise) and is left for the adjacency check to report.
 internal static class ExternalImportSupersets
 {
+    public static void Validate(IEnumerable<DraftExercise> exercises)
+    {
+        foreach (var group in exercises.Select((exercise, index) => (exercise.SequenceGroup, index))
+            .Where(item => !string.IsNullOrWhiteSpace(item.SequenceGroup))
+            .GroupBy(item => item.SequenceGroup, StringComparer.OrdinalIgnoreCase))
+        {
+            var positions = group.Select(item => item.index).ToList();
+            Validation.Require(positions.Count >= ExternalImportLimits.MinSupersetExercises, "Each superset must contain at least two exercises.");
+            Validation.Require(positions[^1] - positions[0] + 1 == positions.Count,
+                "Exercises in a superset must be consecutive; give separate groups distinct labels.");
+        }
+    }
+
     public static List<DraftExercise> SeparateReusedLabels(List<DraftExercise> exercises)
     {
         var runs = Runs(exercises);
@@ -74,7 +89,7 @@ internal static class ExternalImportSupersets
 
     private static (string Letter, int Number)? Numbered(string? label)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(label ?? "", @"^(?<letter>[A-Za-z])(?<number>\d{1,2})$");
+        var match = System.Text.RegularExpressions.Regex.Match(label ?? "", @"^(?<letter>[A-Za-z])(?<number>[0-9]{1,2})$");
         return match.Success ? (match.Groups["letter"].Value, int.Parse(match.Groups["number"].Value, System.Globalization.CultureInfo.InvariantCulture)) : null;
     }
 

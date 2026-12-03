@@ -2,7 +2,7 @@ import type { SetProgressionSuggestion } from '../types';
 
 /** What a set's suggestion changes from the exposure it was built from. */
 export type ProgressionChange =
-  | { kind: 'load-up' | 'load-down'; deltaKg: number }
+  | { kind: 'load-up' | 'load-down' | 'less-assistance' | 'more-assistance'; deltaKg: number }
   | { kind: 'reps-up' | 'reps-down'; deltaReps: number }
   | { kind: 'repeat' };
 
@@ -21,6 +21,7 @@ export function progressionChange(suggestion: SetProgressionSuggestion | null | 
     suggestion.suggestedSystemLoadKg != null && suggestion.previousSystemLoadKg == null;
   if (!ambiguousLoad && next != null && before != null && Math.abs(next - before) >= SAME_LOAD_KG) {
     const deltaKg = Math.round(Math.abs(next - before) * 1000) / 1000;
+    if (suggestion.resistanceMode === 'assistance') return { kind: next < before ? 'less-assistance' : 'more-assistance', deltaKg };
     return { kind: next > before ? 'load-up' : 'load-down', deltaKg };
   }
   const deltaReps = suggestion.suggestedReps - suggestion.previousReps;

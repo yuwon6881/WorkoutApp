@@ -206,9 +206,13 @@ export function validateProgramEditorDocument(
   return undefined;
 }
 
+export function validateLoggedWeight(weightKg: number | null): string | undefined {
+  return validateNumber(weightKg, 0, 1000, 'Weight') ? 'Weight must be between 0 and 1,000 kg.' : undefined;
+}
+
 export function validateLoggedSet(set: LoggedSet): string | undefined {
-  const weight = validateNumber(set.weightKg, 0, 1000, 'Weight');
-  if (weight) return 'Weight must be between 0 and 1,000 kg.';
+  const weight = validateLoggedWeight(set.weightKg);
+  if (weight) return weight;
   const reps = validateInteger(set.reps, 1, 1000, 'Reps');
   if (reps) return reps;
   const rpe = validateRpe(set.rpe);

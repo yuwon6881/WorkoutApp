@@ -24,13 +24,20 @@ internal static class ImportDraftAlternatives
             .SelectMany(member => member.DayLineIds ?? []).ToHashSet();
         var kept = draft.Workouts.Where(day => !dropped.Contains(day.LineId)).ToList();
         var emptied = draft.Workouts.Select(day => day.Week).Except(kept.Select(day => day.Week)).ToList();
+        var phaseShifts = new Dictionary<Guid, int>();
+        foreach (var phase in ImportValidation.GroupDraftPhases(draft.Workouts))
+        {
+            var keptWeeks = phase.Where(day => !dropped.Contains(day.LineId)).Select(day => day.Week).ToHashSet();
+            var emptiedPhaseWeeks = phase.Select(day => day.Week).Distinct().Where(week => !keptWeeks.Contains(week)).ToList();
+            foreach (var day in phase) phaseShifts[day.LineId] = emptiedPhaseWeeks.Count(week => week < day.Week);
+        }
         return draft with
         {
             Workouts = [.. kept.Select(day =>
             {
                 var week = day.Week - emptied.Count(empty => empty < day.Week);
-                var shift = week - day.Week;
-                return shift == 0 ? day : day with { Week = week, PhaseWeek = day.PhaseWeek > 0 ? Math.Max(1, day.PhaseWeek + shift) : day.PhaseWeek };
+                var phaseWeek = day.PhaseWeek > 0 ? Math.Max(1, day.PhaseWeek - phaseShifts[day.LineId]) : day.PhaseWeek;
+                return day with { Week = week, PhaseWeek = phaseWeek };
             })],
             AlternativeGroups = groups.Where(item => item != group).ToList(),
             AlternativeUncertainties = chosen.Uncertainty is { Flag: true } uncertainty

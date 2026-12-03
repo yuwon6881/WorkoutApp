@@ -90,7 +90,11 @@ public sealed class NutritionSummaryService(AppDb db, IHttpClientFactory clients
             cache.SummaryJson = JsonSerializer.Serialize(value);
             cache.SummaryFrom = value.From; cache.SummaryTo = value.To; cache.SummaryTimeZone = value.TimeZone; cache.SummaryFetchedAt = now;
             try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException ex) { logger.LogWarning(ex, "Nutrition summary cache could not be saved."); }
+            catch (DbUpdateException ex)
+            {
+                NutritionContextService.DetachFailedCacheWrite(ex);
+                logger.LogWarning(ex, "Nutrition summary cache could not be saved.");
+            }
             return new("connected", "available", "live", value, null, true);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

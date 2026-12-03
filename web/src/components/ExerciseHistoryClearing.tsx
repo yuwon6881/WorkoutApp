@@ -54,13 +54,14 @@ export function ExerciseHistoryClearing({ exerciseId, clearableSets, onCleared }
 
   async function prepare() {
     const preview = await check();
-    if (preview) setDialog(preview);
+    if (preview?.canClear || preview?.hasActiveWorkout) setDialog(preview);
   }
 
   async function clear() {
+    if (!dialog?.canClear) return;
     setClearing(true); setError('');
     try {
-      await api.clearExerciseHistory(exerciseId);
+      await api.clearExerciseHistory(exerciseId, dialog);
       forgetSessionDetail();
       setDialog(null);
       await onCleared();
@@ -68,7 +69,11 @@ export function ExerciseHistoryClearing({ exerciseId, clearableSets, onCleared }
       // A workout with this exercise opened after the check: show why, from a fresh check.
       if (failure instanceof ApiError && failure.conflict) {
         const preview = await check();
-        if (preview) { setDialog(preview); return; }
+        if (preview) {
+          setDialog(preview.canClear || preview.hasActiveWorkout ? preview : null);
+          if (!preview.hasActiveWorkout) setError(failure.message);
+          return;
+        }
       }
       setError(failure instanceof ApiError ? failure.message : 'Could not clear this exercise history.');
     } finally { setClearing(false); }
@@ -86,7 +91,7 @@ export function ExerciseHistoryClearing({ exerciseId, clearableSets, onCleared }
     </div>
     {blocked
       ? <Button variant="secondary" onClick={() => void check()} disabled={checking}>{checking ? 'Checking…' : 'Check again'}</Button>
-      : <Button variant="destructive" onClick={() => void prepare()} disabled={checking}>
+      : <Button variant="destructive" onClick={() => void prepare()} disabled={checking || checked?.canClear === false}>
         <RotateCcw size={15} aria-hidden="true" />{checking ? 'Checking…' : 'Clear history'}
       </Button>}
     {error && !dialog && <p className="error-text" role="alert">{error}</p>}

@@ -28,18 +28,21 @@ public sealed partial class WorkoutService
             var sets = await db.Sets.AsNoTracking().Where(s => rowIds.Contains(s.SessionExerciseId) && s.Done && !s.Warmup && s.DurationSeconds == null).ToListAsync(ct);
             foreach (var sessionId in batch)
             {
-                foreach (var exercise in rows.Where(e => e.SessionId == sessionId).OrderBy(e => e.Position))
+                foreach (var movement in rows.Where(e => e.SessionId == sessionId)
+                    .GroupBy(e => ProgressionService.Key(e.ExerciseId, e.NameSnapshot)))
                 {
-                    var techniques = SetTechniques.ByPosition(exercise.PrescriptionJson);
-                    var evidence = sets.Where(s => s.SessionExerciseId == exercise.Id &&
-                        SetTechniques.IsStrengthEvidence(techniques, s.Position)).OrderBy(s => s.Position)
-                        .Select(s => new PreviousSet(LoadModels.ComparableLoad(exercise.LoadModel, s.WeightKg, s.SystemLoadKg),
-                            s.Reps, s.Rpe ?? Progression.RpeFromRir(s.Rir))).ToList();
+                    var evidence = movement.SelectMany(exercise =>
+                    {
+                        var techniques = SetTechniques.ByPosition(exercise.PrescriptionJson);
+                        return sets.Where(s => s.SessionExerciseId == exercise.Id &&
+                            SetTechniques.IsStrengthEvidence(techniques, s.Position))
+                            .Select(s => new PreviousSet(LoadModels.ComparableLoad(exercise.LoadModel, s.WeightKg, s.SystemLoadKg),
+                                s.Reps, s.Rpe, s.Rir));
+                    });
                     var estimate = Progression.SessionE1rm(evidence);
                     if (estimate is null) continue;
-                    var key = ProgressionService.Key(exercise.ExerciseId, exercise.NameSnapshot);
-                    rebuilt.TryGetValue(key, out var previous);
-                    rebuilt[key] = Progression.Advance(previous, estimate.Value);
+                    rebuilt.TryGetValue(movement.Key, out var previous);
+                    rebuilt[movement.Key] = Progression.Advance(previous, estimate.Value);
                 }
             }
         }

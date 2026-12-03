@@ -39,7 +39,8 @@ public record ExerciseInsight(Guid Id, string Name, string Muscle, string Equipm
     List<RepMaxRecord>? RepMaxes = null);
 
 public record ExerciseClearPreview(Guid ExerciseId, string Name, int AffectedWorkouts, int AffectedSets,
-    bool HasActiveWorkout, bool CanClear, string? ActiveWorkoutName = null);
+    bool HasActiveWorkout, bool CanClear, string? ActiveWorkoutName = null, long HistoryRevision = 0);
+public record ExerciseClearConfirmation(int AffectedWorkouts, int AffectedSets, long? HistoryRevision);
 
 /// Account-owned exercise creation and server-authoritative exercise analytics. The service keeps
 /// the shared catalog read-only and uses stable exercise ids for every historical query.
@@ -115,8 +116,12 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         Guid Id, Guid SessionExerciseId, bool Done, bool Warmup, int? DurationSeconds,
         int Position, double? WeightKg, double? SystemLoadKg, int? Reps, double? Rpe, string? Rir, string ResistanceMode);
 
+    private Task<long> HistoryRevision(CancellationToken ct) =>
+        db.ResourceGenerations.AsNoTracking().Select(row => row.History).SingleOrDefaultAsync(ct);
+
     public async Task<ExerciseClearPreview> ClearPreview(Guid id, CancellationToken ct)
     {
+        var revision = await HistoryRevision(ct);
         var meta = await Metadata(id, ct);
         var rows = await FinishedExerciseRows(id, ct);
         var exerciseIds = rows.Select(x => x.Id).ToList();
@@ -125,7 +130,7 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
             sets += await db.Sets.CountAsync(x => chunk.Contains(x.SessionExerciseId), ct);
         var reading = await OpenWorkoutReading(id, ct);
         var active = reading is not null;
-        return new ExerciseClearPreview(id, meta.Name, rows.Select(x => x.SessionId).Distinct().Count(), sets, active, !active && sets > 0, reading);
+        return new ExerciseClearPreview(id, meta.Name, rows.Select(x => x.SessionId).Distinct().Count(), sets, active, !active && sets > 0, reading, revision);
     }
 
     /// <summary>
@@ -138,7 +143,7 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         => db.Workouts.Where(workout => workout.Active && db.SessionExercises.Any(row => row.SessionId == workout.Id && row.ExerciseId == id))
             .Select(workout => workout.Name).FirstOrDefaultAsync(ct);
 
-    public async Task<ExerciseClearPreview> ClearHistory(Guid id, CancellationToken ct)
+    public async Task<ExerciseClearPreview> ClearHistory(Guid id, CancellationToken ct, ExerciseClearConfirmation? confirmation = null)
     {
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var meta = await Metadata(id, ct);
@@ -152,6 +157,11 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         var sets = new List<CompletedSet>();
         foreach (var chunk in exerciseIds.Chunk(1000))
             sets.AddRange(await db.Sets.Where(x => chunk.Contains(x.SessionExerciseId)).ToListAsync(ct));
+        var affectedWorkouts = rows.Select(x => x.SessionId).Distinct().Count();
+        if (confirmation is not null)
+            Validation.Require(confirmation.AffectedSets == sets.Count && confirmation.AffectedWorkouts == affectedWorkouts &&
+                confirmation.HistoryRevision == await HistoryRevision(ct),
+                "Workout history changed. Review the updated totals before clearing.", 409);
         db.Sets.RemoveRange(sets);
         foreach (var row in rows)
         {
@@ -166,7 +176,7 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
             db.ExerciseHistoryClears.Add(new ExerciseHistoryClear
             {
                 UserId = db.CurrentUser!.Value, ExerciseId = id, NameSnapshot = meta.Name,
-                RemovedSets = sets.Count, AffectedWorkouts = rows.Select(x => x.SessionId).Distinct().Count()
+                RemovedSets = sets.Count, AffectedWorkouts = affectedWorkouts
             });
         await db.SaveChangesAsync(ct);
         if (workoutSync is not null)
@@ -176,7 +186,7 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
             await db.SaveChangesAsync(ct);
         }
         await gate.Commit(ct);
-        return new ExerciseClearPreview(id, meta.Name, rows.Select(x => x.SessionId).Distinct().Count(), sets.Count, false, false);
+        return new ExerciseClearPreview(id, meta.Name, affectedWorkouts, sets.Count, false, false);
     }
 
     /// The selected range's chart points and one page of history, cut from the whole-history insight.

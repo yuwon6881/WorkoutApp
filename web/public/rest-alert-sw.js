@@ -67,12 +67,17 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   event.waitUntil((async () => {
     const requestedUrl = event.notification.data && event.notification.data.url;
-    const target = typeof requestedUrl === 'string' ? new URL(requestedUrl, self.location.origin) : new URL('/', self.location.origin);
-    if (target.origin !== self.location.origin) target.pathname = '/';
+    const target = new URL('/', self.location.origin);
+    if (typeof requestedUrl === 'string') {
+      const requested = new URL(requestedUrl, target);
+      const workoutId = requested.origin === target.origin ? requested.searchParams.get('workout') : null;
+      if (workoutId) target.searchParams.set('workout', workoutId);
+    }
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = clients.find(client => new URL(client.url).origin === self.location.origin);
     if (open) {
-      if ('navigate' in open) await open.navigate(target.href);
+      const workoutId = target.searchParams.get('workout');
+      if (workoutId) open.postMessage({ type: 'workout-open-request', workoutId });
       await open.focus();
       return;
     }

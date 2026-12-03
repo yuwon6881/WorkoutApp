@@ -99,12 +99,13 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
     }
   }
 
-  const accepts = (event: DragEvent) => !busy && event.dataTransfer.types.includes('Files');
+  const isFileDrag = (event: DragEvent) => event.dataTransfer.types.includes('Files');
   const drop = {
     onDragOver: (event: DragEvent<HTMLElement>) => {
-      if (!accepts(event)) return;
+      if (!isFileDrag(event)) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
+      event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+      if (busy) return;
       setDropping(true);
     },
     onDragLeave: (event: DragEvent<HTMLElement>) => {
@@ -113,8 +114,9 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
     },
     onDrop: (event: DragEvent<HTMLElement>) => {
       setDropping(false);
-      if (!accepts(event)) return;
+      if (!isFileDrag(event)) return;
       event.preventDefault();
+      if (busy) return;
       const dropped = event.dataTransfer.files[0];
       if (dropped) onDropFile(dropped);
     }

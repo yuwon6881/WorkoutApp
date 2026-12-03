@@ -9,7 +9,7 @@ import { useTrackRir } from '../lib/trackRir';
 import { exerciseListChanged, indexAfterMove, indexAfterRemoval, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
 import { firstOpenExercise, nextUpText, type AdvanceOptions } from '../lib/workoutLogging';
 import { useAfterLog } from './useAfterLog';
-import { validateLoggedSet, validateSessionDraft } from '../lib/validation';
+import { validateLoggedSet, validateLoggedWeight, validateSessionDraft } from '../lib/validation';
 import { restTimer } from '../lib/restTimer';
 import { pauseStopwatches, resumeStopwatches, stopStopwatch } from '../lib/setStopwatch';
 import { findNextStep, isWarmupStep, restAppliesAfter } from '../lib/restRules';
@@ -34,7 +34,7 @@ import { WorkoutRecoveryConflict } from './WorkoutRecoveryConflict';
 import { useWorkoutOnlineFallback } from './useWorkoutOnlineFallback';
 import { useWorkoutRest } from './useWorkoutRest';
 import { useWorkoutConflictResolution } from './useWorkoutConflictResolution';
-import { useWorkoutExerciseList } from './useWorkoutExerciseList';
+import { useWorkoutExerciseList, type PendingExerciseListWrite } from './useWorkoutExerciseList';
 import { useWorkoutFinish } from './useWorkoutFinish';
 import { WorkoutConfirmModal } from './WorkoutConfirmModal';
 import { useFinishPlanUpdate } from './useFinishPlanUpdate';
@@ -168,8 +168,11 @@ export function Workout({
         const message = failure instanceof Error ? failure.message : '';
         if (/changed on the server|another device|review both versions/i.test(message)) { setError(message); return false; }
         try {
-          queue.push('workout-without-device-recovery', async () => {
-            const saved = await api.saveWorkout(next.id, sessionPayload(next, revision.current, crypto.randomUUID()));
+          const mutationId = crypto.randomUUID();
+          queue.push(restMutation ? mutationId : 'workout-without-device-recovery', async () => {
+            const saved = await api.saveWorkout(next.id, {
+              ...sessionPayload(next, revision.current, mutationId), rest: restMutation ?? undefined
+            });
             serverSession.current = saved;
             revision.current = saved.revision;
             onSaved(saved);
@@ -179,13 +182,13 @@ export function Workout({
           await queue.whenIdle();
           return true;
         } catch (fallbackFailure) {
-          setDraft(draft);
+          setDraft(current => current === next ? draft : current);
           setError(fallbackFailure instanceof Error ? fallbackFailure.message : 'Could not save this workout to the server.');
           return false;
         }
       }
       if (expectedDraft) setDraft(current => current === next ? expectedDraft : current);
-      else setDraft(draft);
+      else setDraft(current => current === next ? draft : current);
       setError(failure instanceof Error ? failure.message : 'Could not save this workout on the device.');
       return false;
     }
@@ -235,6 +238,7 @@ export function Workout({
       if (validationError) {
         if (validationError !== 'A completed set needs its reps or time.') {
           setError(validationError);
+          if (validateLoggedWeight(set.weightKg)) document.getElementsByName(`weight-${draft.exercises[ei].id}-${si}`)[0]?.focus();
         }
         return false;
       }
@@ -290,7 +294,7 @@ export function Workout({
     const kind = draft.pausedAt ? 'resume' : 'pause';
     const occurredAt = new Date().toISOString();
     const next = kind === 'resume'
-      ? { ...draft, pausedAt: null, pausedSeconds: (draft.pausedSeconds ?? 0) + Math.max(0, Math.floor((Date.parse(occurredAt) - Date.parse(draft.pausedAt!)) / 1000)) }
+      ? { ...draft, pausedAt: null, pausedSeconds: (draft.pausedSeconds ?? 0) + Math.max(0, Math.round((Date.parse(occurredAt) - Date.parse(draft.pausedAt!)) / 1000)) }
       : { ...draft, pausedAt: occurredAt };
     setBusy(true);
     try {
@@ -322,8 +326,9 @@ export function Workout({
 
   useFinishedSetTimers(draft, change, draft.active && !finishIntentAt && !busy && !recoveryConflict);
 
+  const exerciseListRetry = useRef<PendingExerciseListWrite | null>(null);
   const { swapExercise, restoreExercise, restoreWorkout } = useWorkoutExerciseList({
-    accountId, draft, online, finishIntentAt, queue, revision, serverSession, drain, setDraft, onSaved, onRecoveryChange, setBusy, setError
+    accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange, setBusy, setError
   });
 
   async function discard() {
@@ -331,7 +336,8 @@ export function Workout({
     setBusy(true);
     try {
       await queue.whenIdle();
-      await api.discardWorkout(draft.id);
+      try { await api.discardWorkout(draft.id); }
+      catch (failure) { if (!(failure instanceof ApiError && failure.status === 404)) throw failure; }
       restTimer.skip();
       await clearRecovery(accountId);
       onRecoveryChange(null);
@@ -382,7 +388,21 @@ export function Workout({
 
   const { rest, handleRestMutate } = useWorkoutRest({
     accountId, draft, revision, paused, finishIntentAt, recoveryConflict, recovery, defaultRestSeconds, onRecoveryChange,
-    onError: setError
+    onError: setError,
+    saveDirect: async mutation => {
+      if (!online) throw new Error('Reconnect to share this rest change with your other devices.');
+      const mutationId = crypto.randomUUID();
+      queue.push(mutationId, async () => {
+        const saved = await api.mutateWorkoutRest(draft.id, {
+          ...mutation, revision: revision.current, mutationId,
+          expectedGeneration: serverSession.current.rest?.generation ?? null
+        });
+        serverSession.current = saved;
+        revision.current = saved.revision;
+        onSaved(saved);
+      });
+      await queue.whenIdle();
+    }
   });
   const nextUp = nextUpText(draft, activeIndex, unit);
   // The Android notification shows the next set once the phone is unlocked.

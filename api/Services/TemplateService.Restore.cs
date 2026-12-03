@@ -80,13 +80,9 @@ public sealed partial class TemplateService
                 t.Week >= phase!.WeekFrom && t.Week <= phase.WeekTo &&
                 (t.ProgramPhaseId == phase.Id || (t.ProgramPhaseId == null && t.Block == phase.Block && t.Phase == templateRow.Phase)))
                 .OrderBy(t => t.Week).ThenBy(t => t.Position).ToListAsync(ct);
-            var completed = await db.Workouts.AsNoTracking().Where(w => w.ProgramId == templateRow.ProgramId && w.FinishedAt != null && w.TemplateId != null)
-                .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
             var active = await db.Workouts.AsNoTracking().Where(w => w.ProgramId == templateRow.ProgramId && w.Active && w.TemplateId != null)
                 .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
-            var skipped = await db.ProgramSkips.AsNoTracking().Where(s => s.ProgramId == templateRow.ProgramId).Select(s => s.TemplateId).ToHashSetAsync(ct);
-            candidates = candidates.Where(t => !completed.Contains(t.Id) && !active.Contains(t.Id) && !skipped.Contains(t.Id)
-                && !locks.IsLocked(t)).ToList();
+            candidates = candidates.Where(t => !active.Contains(t.Id) && !locks.IsLocked(t)).ToList();
         }
 
         var affected = new List<SubstitutionAffectedSlot>();
@@ -150,13 +146,9 @@ public sealed partial class TemplateService
                 t.Week >= phaseRow!.WeekFrom && t.Week <= phaseRow.WeekTo &&
                 (t.ProgramPhaseId == phaseId || (t.ProgramPhaseId == null && t.Block == phaseRow.Block && t.Phase == templateRow.Phase)))
                 .OrderBy(t => t.Week).ThenBy(t => t.Position).ToListAsync(ct);
-            var completed = await db.Workouts.Where(w => w.ProgramId == templateRow.ProgramId && w.FinishedAt != null && w.TemplateId != null)
-                .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
             var active = await db.Workouts.Where(w => w.ProgramId == templateRow.ProgramId && w.Active && w.TemplateId != null)
                 .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
-            var skipped = await db.ProgramSkips.Where(s => s.ProgramId == templateRow.ProgramId).Select(s => s.TemplateId).ToHashSetAsync(ct);
-            templatesToChange = templatesToChange.Where(t => !completed.Contains(t.Id) && !active.Contains(t.Id) && !skipped.Contains(t.Id)
-                && !locks.IsLocked(t)).ToList();
+            templatesToChange = templatesToChange.Where(t => !active.Contains(t.Id) && !locks.IsLocked(t)).ToList();
             Validation.Require(templatesToChange.Count > 0, "There are no remaining workouts in this phase.", 409);
         }
 
@@ -178,11 +170,7 @@ public sealed partial class TemplateService
         }
 
         Validation.Require(affected.Count > 0, "No matching exercise slots remain in this scope.", 409);
-        if (input.Scope == "phase" && templateRow.ProgramId is { } programId)
-        {
-            var program = await db.Programs.SingleAsync(p => p.Id == programId, ct);
-            program.Revision++;
-        }
+        await AdvanceProgramRevision(templateRow.ProgramId, ct);
         await Receipt(input.IdempotencyId, ct);
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
@@ -206,6 +194,7 @@ public sealed partial class TemplateService
         templateRow.Focus = baseline.Focus;
         templateRow.Note = baseline.Note;
         templateRow.Revision++;
+        await AdvanceProgramRevision(templateRow.ProgramId, ct);
 
         db.TemplateExercises.RemoveRange(existing);
         foreach (var bEx in baseline.Exercises)
@@ -240,6 +229,6 @@ public sealed partial class TemplateService
         if (string.IsNullOrEmpty(template.BaselineJson)) return null;
         var baseline = Json.Read<TemplateBaseline>(template.BaselineJson);
         return baseline.Exercises.FirstOrDefault(e => e.SlotKey == slotKey)
-            ?? baseline.Exercises.FirstOrDefault(e => e.Position == position);
+            ?? baseline.Exercises.FirstOrDefault(e => e.SlotKey == Guid.Empty && e.Position == position);
     }
 }

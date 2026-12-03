@@ -5,7 +5,7 @@ internal static class PrescriptionProgression
     public static SetProgressionSuggestion Suggest(
         SetPrescription prescription, IReadOnlyList<SetExposure> history, string progressionMode,
         LoadOptions loads, long? revision, string resistanceMode, Func<SetExposure, double?>? selectLoad, DateTime? now = null,
-        DateTime? lastTrained = null)
+        DateTime? lastTrained = null, Func<SetExposure, SetExposure, bool>? sameProgressionLoad = null)
     {
         var mode = ProgressionModes.All.Contains(progressionMode) ? progressionMode : ProgressionModes.Normal;
         var selector = selectLoad ?? (exposure => exposure.LoadKg);
@@ -20,7 +20,7 @@ internal static class PrescriptionProgression
         // Time away only ever eases a suggestion: what the set would be given had the lift been
         // trained through is the most a layoff may ask for.
         var trainedThrough = away is >= ProgressionLayoff.HoldDays
-            ? Suggest(prescription, history, progressionMode, loads, revision, resistanceMode, selectLoad)
+            ? Suggest(prescription, history, progressionMode, loads, revision, resistanceMode, selectLoad, sameProgressionLoad: sameProgressionLoad)
             : null;
         var technique = SetTechniques.Of(prescription);
         history = history.Where(exposure => exposure.Technique == technique).ToList();
@@ -28,6 +28,8 @@ internal static class PrescriptionProgression
         var source = history.FirstOrDefault();
         var load = source is null ? null : selector(source);
         var repsOnly = resistanceMode == ResistanceModes.RepsOnly;
+        bool SameProgressionLoad(SetExposure exposure) => source is not null &&
+            (sameProgressionLoad?.Invoke(source, exposure) ?? ProgressionEvidence.SameLoad(load, selector(exposure)));
 
         SetProgressionSuggestion Result(double? weight, int reps, string reason, bool transition = false)
             => new(repsOnly ? null : weight, reps, reason,
@@ -132,7 +134,8 @@ internal static class PrescriptionProgression
         }
 
         var hardStreak = changed ? 0 : ProgressionEvidence.Streak(history,
-            exposure => !ProgressionEvidence.Changed(exposure, min, max, goal) &&
+            exposure => (sameProgressionLoad is null || ProgressionEvidence.SameLoad(load, selector(exposure))) &&
+                !ProgressionEvidence.Changed(exposure, min, max, goal) &&
                 !fatigue.Excused.Contains(exposure) &&
                 ProgressionEvidence.Hard(exposure, lower, goal));
         // A set pushed past its target says how many reps the load really allows: aim there, or
@@ -193,7 +196,7 @@ internal static class PrescriptionProgression
         var required = ProgressionModes.QualifiedExposures(mode);
         if (reserve is null) required = Math.Max(2, required);
         bool Qualified(SetExposure exposure)
-            => exposure.Reps >= upper && ProgressionEvidence.SameLoad(load, selector(exposure)) &&
+            => exposure.Reps >= upper && SameProgressionLoad(exposure) &&
                 !ProgressionEvidence.Changed(exposure, min, max, goal) &&
                 (reserve is null ? ProgressionEvidence.Reserve(exposure) is null : ProgressionEvidence.MeetsEffort(exposure, goal));
         var qualified = ProgressionEvidence.Streak(history, Qualified);
@@ -202,7 +205,7 @@ internal static class PrescriptionProgression
         {
             var consistent = ProgressionEvidence.Streak(history, exposure =>
                 ProgressionEvidence.Reserve(exposure) is null && exposure.Reps >= actual &&
-                ProgressionEvidence.SameLoad(load, selector(exposure)) &&
+                SameProgressionLoad(exposure) &&
                 !ProgressionEvidence.Changed(exposure, min, max, goal));
             if (actual >= lower && actual < upper && consistent >= required)
                 return Result(load, actual + 1, "Repeated reps at this load: cautiously aim for one more. Actual effort is unknown.");
@@ -220,9 +223,9 @@ internal static class PrescriptionProgression
             // at the same load, repeated acceptable effort, and enough evidence for this mode.
             var earlier = history.Skip(1).FirstOrDefault();
             var improving = earlier?.Reps is { } oldReps && actual > oldReps &&
-                ProgressionEvidence.SameLoad(load, selector(earlier));
+                SameProgressionLoad(earlier);
             var stable = ProgressionEvidence.Streak(history, exposure =>
-                ProgressionEvidence.SameLoad(load, selector(exposure)) &&
+                SameProgressionLoad(exposure) &&
                 (reserve is null ? ProgressionEvidence.Reserve(exposure) is null : ProgressionEvidence.MeetsEffort(exposure, goal)));
             if (!improving || stable < Math.Max(reserve is null ? 3 : 2, required))
                 return Result(load, actual, "No rep target: repeat the load and log actual reps; build consistent performance before increasing.");
@@ -249,7 +252,7 @@ internal static class PrescriptionProgression
             var preserving = mode == ProgressionModes.Preservation && !(source.IsRepRangeTransition && !changed);
             var easier = goal is { } aim && reserve >= aim + 1;
             if (preserving && !easier && ProgressionEvidence.Streak(history, exposure =>
-                    exposure.Reps >= actual && ProgressionEvidence.SameLoad(load, selector(exposure)) &&
+                    exposure.Reps >= actual && SameProgressionLoad(exposure) &&
                     !ProgressionEvidence.Changed(exposure, min, max, goal) &&
                     ProgressionEvidence.MeetsEffort(exposure, goal)) < 2)
                 return Result(load, repeatReps,
@@ -294,6 +297,8 @@ internal static class PrescriptionProgression
         var predictedReps = ProgressionEvidence.RepsAt(source, load, increased, goal);
         if (increased <= load)
             return Result(load, upper, "Top of the range at the heaviest available weight: keep building reps or control the tempo.");
+        if (load == 0)
+            return Result(increased, lower, "Try the first available equipment step and aim for the bottom of the range.");
         if (predictedReps is null)
         {
             // Past 30 effective reps the estimate no longer holds, but a high-rep set at the top of

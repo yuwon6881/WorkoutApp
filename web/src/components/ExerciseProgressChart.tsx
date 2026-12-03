@@ -47,15 +47,6 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
     return () => observer.disconnect();
   }, [hasTrend]);
 
-  if (!displayedPoints.length) {
-    return <div className="exercise-chart"><span className="muted">No completed working sets in this range.</span></div>;
-  }
-  const latestKnown = known.at(-1);
-  const selectedIndex = selected === null ? -1 : displayedPoints.findIndex(point => point.key === selected);
-  const index = selectedIndex >= 0 ? selectedIndex : latestKnown ? displayedPoints.lastIndexOf(latestKnown) : displayedPoints.length - 1;
-  const current = displayedPoints[index];
-  const currentValue = current.value === null ? missingLabel : format(current.value);
-
   const scale = useMemo(() => chartScale(hasTrend ? known.map(point => point.value!) : [0]), [hasTrend, known]);
   const baselineY = height - padBottom;
   const plotHeight = baselineY - padTop;
@@ -77,6 +68,15 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
     if (run.length) segs.push(run);
     return segs;
   }, [displayedPoints, xs, baselineY, plotHeight, scale]);
+
+  if (!displayedPoints.length) {
+    return <div className="exercise-chart"><span className="muted">No completed working sets in this range.</span></div>;
+  }
+  const latestKnown = known.at(-1);
+  const selectedIndex = selected === null ? -1 : displayedPoints.findIndex(point => point.key === selected);
+  const index = selectedIndex >= 0 ? selectedIndex : latestKnown ? displayedPoints.lastIndexOf(latestKnown) : displayedPoints.length - 1;
+  const current = displayedPoints[index];
+  const currentValue = current.value === null ? missingLabel : format(current.value);
 
   function pick(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();

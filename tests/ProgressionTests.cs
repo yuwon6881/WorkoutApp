@@ -9,6 +9,24 @@ namespace Workout.Tests;
 /// tests below then prove the rules actually reach a started workout.
 public class ProgressionFormulaTests
 {
+    [Fact]
+    public void Session_strength_estimates_use_unrated_reps_and_skip_uncertain_reserve()
+    {
+        Assert.Equal(100 * (1 + 5 / 30.0), Progression.SessionE1rm([new PreviousSet(100, 5, null)])!.Value, 6);
+        Assert.Null(Progression.SessionE1rm([new PreviousSet(100, 5, null, "5+")]));
+    }
+
+    [Fact]
+    public void A_qualified_zero_load_set_can_advance_to_the_first_equipment_step()
+    {
+        var exposure = new SetExposure(Guid.NewGuid(), DateTime.UtcNow, 0, 10, 8);
+        var result = Progression.Suggest(Harness.Set(8, 10, 8), [exposure],
+            ProgressionModes.Normal, new LoadOptions(2.5));
+
+        Assert.Equal(2.5, result.SuggestedLoadKg);
+        Assert.Equal(8, result.SuggestedReps);
+    }
+
     [Fact] public void An_estimate_rates_the_set_as_if_it_had_been_carried_to_failure()
     {
         // 60 kg for 3 at RPE 8 means 2 reps were left, so the load is rated as a set of 5.

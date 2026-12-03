@@ -1,6 +1,6 @@
 import type { Exercise, LoggedSet, Session, SessionExercise, SetPrescription, Unit } from '../types';
 import { exerciseLoadGrid } from './liveAdjustment';
-import { loadEntryFor } from './resistanceVariant';
+import { loadEntryFor, resistanceModeFor } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { blankPrescription, loadIsEditable } from './workoutDraft';
 import { recommendedWarmupCount, warmupSteps, type WarmupContext, type WarmupStep } from './warmupPlan';
@@ -61,11 +61,11 @@ export function warmupOffer(draft: Session, exerciseIndex: number, catalog: Exer
   };
 }
 
-function warmupPlan(reps: number, base: SetPrescription | undefined, exercise: SessionExercise): SetPrescription {
+function warmupPlan(reps: number, exercise: SessionExercise): SetPrescription {
   return {
     ...blankPrescription(WARMUP_REST_SECONDS, exercise.loadModel, exercise.name),
     repMin: reps, repMax: reps, targetRpe: null, rir: null, warmup: true,
-    resistanceMode: base?.resistanceMode
+    resistanceMode: resistanceModeFor(exercise.loadModel, exercise.name, true)
   };
 }
 
@@ -80,17 +80,17 @@ export function withWarmups(draft: Session, exerciseIndex: number, steps: Warmup
   if (!exercise || !steps.length) return draft;
   const existing = leadingWarmups(exercise);
   const adding = Math.max(0, Math.min(steps.length - existing, MAX_SETS - exercise.sets.length));
-  const first = exercise.sets[0];
+  const resistanceMode = resistanceModeFor(exercise.loadModel, exercise.name, true);
   const added: LoggedSet[] = Array.from({ length: adding }, () => ({
     id: crypto.randomUUID(), position: 0, weightKg: null, reps: null, rpe: null, rir: null,
-    done: false, warmup: true, resistanceMode: first?.resistanceMode
+    done: false, warmup: true, resistanceMode
   }));
   // The ramp runs across the whole warm-up block, one step per position.
   const ramp = steps.slice(Math.max(0, steps.length - (adding + existing)));
   // Sets are logged in order, so new warm-ups go after any already logged rather than in front of them.
   let at = 0;
   while (at < existing && exercise.sets[at].done) at += 1;
-  const addedPlans = ramp.slice(at, at + adding).map(step => warmupPlan(step.reps, exercise.prescription[0], exercise));
+  const addedPlans = ramp.slice(at, at + adding).map(step => warmupPlan(step.reps, exercise));
   const sets = [...exercise.sets.slice(0, at), ...added, ...exercise.sets.slice(at)];
   const prescription = [...exercise.prescription.slice(0, at), ...addedPlans, ...exercise.prescription.slice(at)];
   const filled = sets.map((set, index) => {

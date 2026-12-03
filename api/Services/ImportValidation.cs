@@ -80,9 +80,12 @@ internal static partial class ImportValidation
         issues.AddRange(PartialRepConflicts(training));
         issues.AddRange(ImportSetInstructionReview.Issues(training));
 
-        var weeks = draft.Workouts.Select(day => day.Week).Distinct().Order().ToList();
+        if (draft.Workouts.FirstOrDefault(day => !ValidWeek(day.Week)) is { } invalidWeek)
+            issues.Add(new ImportReviewIssue("program_week_out_of_range", "Program weeks must be between 1 and 104. Change the day’s week in the review.",
+                "warning", invalidWeek.SourcePage, WorkoutLineId: invalidWeek.LineId, TargetField: "week"));
+        var weeks = draft.Workouts.Select(day => day.Week).Where(ValidWeek).Distinct().Order().ToList();
         var missingWeeksBetweenPhases = new List<int>();
-        var phases = GroupDraftPhases(draft.Workouts);
+        var phases = GroupDraftPhases(draft.Workouts.Where(day => ValidWeek(day.Week)).ToList());
         for (var index = 1; index < weeks.Count; index++)
         {
             if (weeks[index] == weeks[index - 1] + 1) continue;
@@ -229,7 +232,7 @@ internal static partial class ImportValidation
             && double.Parse(match.Groups["low"].Value, CultureInfo.InvariantCulture) <= 10
             && (!match.Groups["high"].Success || double.Parse(match.Groups["high"].Value, CultureInfo.InvariantCulture) <= 10);
 
-    private static readonly Regex RirTarget = new(@"^(?<low>\d+(?:\.\d+)?)(?:\s*[-–]\s*(?<high>\d+(?:\.\d+)?))?\+?$",
+    private static readonly Regex RirTarget = new(@"^(?<low>[0-9]+(?:\.[0-9]+)?)(?:\s*[-–]\s*(?<high>[0-9]+(?:\.[0-9]+)?))?\+?$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static string Count(int count, string one, string many)
@@ -263,14 +266,18 @@ internal static partial class ImportValidation
         foreach (var workout in draft.Workouts) await ValidateWorkout(workout, catalog, ct);
     }
 
+    private static bool ValidWeek(int week) => week is > 0 and <= 104;
+
     public static async Task ValidateWorkout(DraftWorkout workout, CatalogService catalog, CancellationToken ct)
     {
+        Validation.Require(ValidWeek(workout.Week), "Program weeks must be between 1 and 104.");
         Validation.Name(workout.Name, "Workout name");
         Validation.Text(workout.Block, 80, "Block"); Validation.Text(workout.Phase, 120, "Phase");
         Validation.Text(workout.Focus, 120, "Focus"); Validation.Text(workout.Notes, 2000, "Workout notes");
         Validation.Require(workout.PhaseWeek is > 0 and <= 104, "Phase week must be between 1 and 104.");
         Validation.Require(workout.IsRestDay ? workout.Exercises is { Count: 0 } : workout.Exercises is { Count: > 0 and <= 40 },
             workout.IsRestDay ? "A rest day cannot contain exercises." : "Each workout needs between 1 and 40 exercises.");
+        ExternalImportSupersets.Validate(workout.Exercises);
         var trackingModes = await catalog.TrackingModesFor(workout.Exercises.Select(exercise => exercise.ExerciseId), ct);
         foreach (var exercise in workout.Exercises)
         {

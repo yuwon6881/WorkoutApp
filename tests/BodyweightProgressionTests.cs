@@ -6,6 +6,21 @@ namespace Workout.Tests;
 public sealed class BodyweightProgressionTests
 {
     [Fact]
+    public void Small_weigh_in_changes_do_not_reset_unrated_rep_progression()
+    {
+        var history = new[]
+        {
+            Plain(9, 1) with { SystemLoadKg = 80.2, Rpe = null },
+            Plain(9, 8) with { SystemLoadKg = 80, Rpe = null },
+        };
+
+        var result = BodyweightProgression.Suggest(Harness.Set(8, 12, 8), history,
+            ProgressionModes.Normal, 2.5, null, ResistanceModes.Bodyweight, 80.1);
+
+        Assert.Equal(10, result.SuggestedReps);
+    }
+
+    [Fact]
     public void Weighted_pull_up_suggestions_keep_the_previous_plate_weight_separate_from_total_resistance()
     {
         var last = Exposure(79.5, 10, 1) with { LoadKg = 10 };

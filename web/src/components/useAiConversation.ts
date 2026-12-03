@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ApiError } from '../lib/api';
 import { deleteAiConversation, fetchAiConversation, resolveAiActionBatch,
   type AiActionBatch, type AiChatMessage, type AiConversationState, type AiInvocationContext,
@@ -182,7 +183,11 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
       await resolveAiActionBatch(batchId, resolution);
       if (!mounted.current) return;
       setPendingActionBatches(prev => prev.filter(item => item.batchId !== batchId));
-      if (resolution === 'accepted') { onClose(); await onActions(batch.actions); }
+      if (resolution === 'accepted') {
+        // Modal cleanup must begin consuming its history entry before a new destination is pushed.
+        flushSync(onClose);
+        await onActions(batch.actions);
+      }
     } catch (failure) {
       if (mounted.current) setError(describeError(failure));
     } finally { busy.current = false; if (mounted.current) setIsResolving(false); }

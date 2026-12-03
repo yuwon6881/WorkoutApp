@@ -90,6 +90,69 @@ public class WorkoutSessionTests
         Assert.Equal(409, failure.Status);
     }
 
+    [Fact] public async Task Session_save_preserves_the_ids_of_added_exercises_and_sets()
+    {
+        var (h, _, benchId) = await Ready();
+        await using var cleanup = h;
+        var session = await h.Workouts.Start(null, "Extra exercises", default);
+        var exerciseId = Guid.NewGuid();
+        var setId = Guid.NewGuid();
+        var exercise = new SessionExerciseInput(benchId, "Bench press", null, [Harness.Set(8, 10)],
+            [new SetInput(null, null, null, false, Id: setId)], Id: exerciseId);
+        var saved = await h.Workouts.Save(session.Id, new SessionInput(null, [exercise], session.Revision, null), default);
+        var row = Assert.Single(saved.Exercises);
+        Assert.Equal(exerciseId, row.Id);
+        Assert.Equal(setId, Assert.Single(row.Sets).Id);
+        var swapped = await h.Workouts.Swap(session.Id,
+            new SessionSubstitutionInput(exerciseId, null, "Replacement", saved.Revision, Guid.NewGuid()), default);
+        Assert.Equal("Replacement", Assert.Single(swapped.Exercises).Name);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Full_save_reports_an_id_already_used_in_another_workout(bool reuseSet)
+    {
+        var (h, templateId, benchId) = await Ready();
+        await using var cleanup = h;
+        var old = await h.Workouts.Start(templateId, null, default);
+        var oldExercise = Assert.Single(old.Exercises);
+        var stored = await h.Db.Workouts.SingleAsync(row => row.Id == old.Id);
+        stored.Active = false;
+        stored.FinishedAt = DateTime.UtcNow;
+        await h.Db.SaveChangesAsync();
+        var session = await h.Workouts.Start(null, "New workout", default);
+        var input = new SessionExerciseInput(benchId, "Bench press", null, [Harness.Set(8, 10)],
+            [new SetInput(null, null, null, false, Id: reuseSet ? oldExercise.Sets[0].Id : Guid.NewGuid())],
+            Id: reuseSet ? Guid.NewGuid() : oldExercise.Id);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            h.Workouts.Save(session.Id, new SessionInput(null, [input], session.Revision, null), default));
+
+        Assert.Equal(422, error.Status);
+        Assert.Contains(reuseSet ? "set ID" : "exercise ID", error.Message);
+        Assert.Contains("another workout", error.Message);
+        Assert.Empty((await h.Workouts.Get(session.Id, default)).Exercises);
+    }
+
+    [Fact] public async Task Full_save_can_commit_a_rest_for_browsers_without_recovery_storage()
+    {
+        var (h, _, _) = await Ready();
+        await using var cleanup = h;
+        var session = await h.Workouts.Start(null, "Rest fallback", default);
+        var generation = Guid.NewGuid().ToString();
+        var input = new SessionInput("Note", [], session.Revision, Guid.NewGuid(),
+            new WorkoutRestMutationInput(null, null, "start", Seconds: 40, Generation: generation));
+
+        var saved = await h.Workouts.Save(session.Id, input, default);
+        var replay = await h.Workouts.Save(session.Id, input, default);
+
+        Assert.Equal("Note", saved.Note);
+        Assert.Equal(generation, saved.Rest?.Generation);
+        Assert.Equal(saved.Rest, replay.Rest);
+        Assert.Equal(saved.Revision, replay.Revision);
+    }
+
     [Fact] public async Task Replaying_a_full_session_save_does_not_replace_newer_session_state()
     {
         var (h, templateId, _) = await Ready();

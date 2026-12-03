@@ -97,9 +97,7 @@ export default defineConfig({
       globIgnores: ['**/assets/firebase-push-*.js',
         // Geist's Cyrillic and Vietnamese subsets load only for text that needs them, so they
         // are fetched on demand rather than installed with the shell.
-        '**/assets/geist-cyrillic*', '**/assets/geist-vietnamese*', '**/assets/*-wght-italic*',
-        '**/assets/Settings-*', '**/assets/Programs-*',
-        '**/assets/MuscleBalanceView-*', '**/assets/bodyMap*'],
+        '**/assets/geist-cyrillic*', '**/assets/geist-vietnamese*', '**/assets/*-wght-italic*'],
       // The rest-timer notification needs a click handler in the worker itself. It is imported
       // rather than hand-written as a whole worker so Workbox keeps owning the precache.
       importScripts: ['rest-alert-sw.js'],

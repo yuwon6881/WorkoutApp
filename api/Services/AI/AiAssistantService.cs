@@ -52,6 +52,11 @@ public sealed class AiAssistantService
         if (message.Length > MaxMessageLength)
             return Ok(new AiChatResponse("That message is too long. Please shorten it and try again.", []));
 
+        if (request.Context is { } context && (context.Surface is null or { Length: > 48 } ||
+            context.Preset is { Length: > 48 } || context.ExerciseSlug is { Length: > 160 } ||
+            context.WorkoutId is { Length: > 160 } || context.TimeZone is { Length: > 128 }))
+            return Ok(new AiChatResponse("This screen sent more training context than expected. Reopen Ask AI and try again.", []));
+
         if (string.IsNullOrWhiteSpace(request.ClientTurnId))
             return new AiChatOutcome(new AiChatResponse("A client turn ID is required. Reload the conversation and retry.", []), false, IsConflict: true);
 
