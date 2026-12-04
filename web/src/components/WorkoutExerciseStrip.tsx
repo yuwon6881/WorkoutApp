@@ -138,14 +138,12 @@ export function WorkoutExerciseStrip({
                     strokeDashoffset={RING * (1 - progress)}
                   />
                 </svg>
-                {completed ? <Check size={13} strokeWidth={3} /> : <span>{shownAt + 1}</span>}
+                {slot ? <span className="workout-strip-position">{slot.group}{slot.position}</span>
+                  : completed ? <Check size={13} strokeWidth={3} /> : <span>{shownAt + 1}</span>}
               </span>
               <span className="workout-strip-text">
                 <span className="workout-strip-name">{exercise.name}</span>
-                <span className="workout-strip-count">
-                  {slot && <span className="workout-strip-superset" aria-hidden="true">{slot.group}{slot.position}</span>}
-                  <span className="workout-strip-set-count">{doneCount}/{counted.length} sets</span>
-                </span>
+                <span className="workout-strip-count">{doneCount}/{counted.length} sets</span>
               </span>
             </Button>
           );

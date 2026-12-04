@@ -83,6 +83,8 @@ public sealed class StartPreviewTests
         var template2 = await h.Templates.Create(Harness.Template("Day 1 - Lower #1",
             Harness.Exercise(id, "Deadlift", warmup, warmup, warmup, warmup, working, working, working)), null, 1, 0, default);
 
+        // An in-progress workout can coexist with a read-only preview of a different plan.
+        var active = await h.Workouts.Start(template1.Id, null, default);
         var preview = await h.Workouts.StartPreview(template2.Id, default);
         Assert.Single(preview);
         var exPreview = preview.Single();
@@ -93,5 +95,8 @@ public sealed class StartPreviewTests
             Assert.False(exPreview.Sets[i].Warmup);
             Assert.Equal(130, exPreview.Sets[i].WeightKg);
         }
+        var stillActive = await h.Workouts.Get(active.Id, default);
+        Assert.True(stillActive.Active);
+        Assert.Equal(active.Revision, stillActive.Revision);
     }
 }

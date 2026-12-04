@@ -13,7 +13,7 @@ function render(current: SessionExercise, onOpenExercise?: (id: string) => void,
   const draft = { id: 'session', name: 'Pull', exercises: [current, ...others] } as unknown as Session;
   return renderToStaticMarkup(createElement(WorkoutActiveExercise, {
     exercise: current, index: 0, unit: 'kg', draft, exercises: [],
-    change: () => undefined, editSet: () => undefined, toggle: () => undefined,
+    change: () => undefined, onSaveExerciseNote: async () => true, editSet: () => undefined, toggle: () => undefined,
     onSwap: async () => undefined, onRemoveExercise: () => undefined, onOpenExercise
   }));
 }
@@ -28,11 +28,10 @@ describe('WorkoutActiveExercise', () => {
     expect(render(exercise)).not.toContain('progress and history');
   });
 
-  it('keeps a superset editable during the workout: the pill opens the superset dialog', () => {
+  it('keeps a superset editable during the workout and names the partner', () => {
     const curl = { ...exercise, id: 'curl', exerciseId: 'curl-id', name: 'Curl', sequenceGroup: 'A2' };
     const html = render({ ...exercise, sequenceGroup: 'A1' }, undefined, [curl]);
-    expect(html).toContain('aria-label="Superset A1 of 2 with Curl. Edit superset"');
-    expect(html).toMatch(/<button[^>]*aria-label="Superset A1 of 2 with Curl\. Edit superset"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Edit superset A\. With Curl"/);
   });
 
   it('renders Done column header text in the set table head', () => {

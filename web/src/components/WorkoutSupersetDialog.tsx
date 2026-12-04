@@ -1,14 +1,29 @@
+import { ChevronRight, Link2 } from 'lucide-react';
+import type { Ref } from 'react';
 import type { Session, SessionExercise } from '../types';
-import { getSupersetPartners, pairExercises, supersetLayout, unlinkExercise } from '../lib/supersets';
+import { getSupersetGroup, getSupersetPartners, pairExercises, unlinkExercise } from '../lib/supersets';
+import { Button } from './ui/Button';
 import { SupersetModal } from './SupersetModal';
 
-/// The pill text naming which exercises this one alternates with, so two supersets are never confused.
-export function workoutSupersetLabel(exercise: SessionExercise, draft: Session): string {
-  const slot = supersetLayout(draft.exercises).get(exercise.id);
-  const partnerNames = getSupersetPartners(exercise.id, draft.exercises).map(partner => partner.name).join(', ');
-  return slot
-    ? `Superset ${slot.group}${slot.position} of ${slot.size}${partnerNames ? ` with ${partnerNames}` : ''}`
-    : `Superset ${exercise.sequenceGroup}`;
+export function WorkoutSupersetControl({ exercise, exercises, onOpen, ref }: {
+  exercise: SessionExercise;
+  exercises: SessionExercise[];
+  onOpen: () => void;
+  ref: Ref<HTMLButtonElement>;
+}) {
+  const group = getSupersetGroup(exercise.sequenceGroup);
+  const partners = getSupersetPartners(exercise.id, exercises);
+  const groupSuffix = group ? ` ${group}` : '';
+  const description = partners.length ? `With ${partners.map(partner => partner.name).join(', ')}` : 'Choose a partner';
+  return <Button ref={ref} className="workout-superset-control" variant="tertiary" aria-haspopup="dialog"
+    aria-label={`Edit superset${groupSuffix}. ${description}`} onClick={onOpen}>
+    <span className="workout-superset-icon" aria-hidden="true"><Link2 size={17} /></span>
+    <span className="workout-superset-copy">
+      <strong>Superset{groupSuffix}</strong>
+      <span>{description}</span>
+    </span>
+    <ChevronRight size={17} aria-hidden="true" />
+  </Button>;
 }
 
 /// Pairing stays editable mid-workout: the same partner picker as the builder, saved through the

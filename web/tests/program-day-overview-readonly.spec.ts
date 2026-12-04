@@ -3,7 +3,7 @@ import { signIn } from './signIn';
 
 test.use({ serviceWorkers: 'block' });
 
-test('a pending program day opens as a read-only overview before Start', async ({ page }) => {
+test('program days preview loads before and during training, and exercise notes require Save changes', async ({ page }) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const active = await (await page.request.get('/api/workouts/active')).json();
@@ -11,15 +11,16 @@ test('a pending program day opens as a read-only overview before Start', async (
   const catalog = await (await page.request.get('/api/exercises')).json();
   const bench = catalog.find((exercise: { name: string }) => exercise.name === 'Barbell bench press') ?? catalog[0];
   const plannedExercises = [
-    { exerciseId: bench.id, sourceName: bench.name },
-    { exerciseId: null, sourceName: 'Leg curl' }
+    { exerciseId: bench.id, sourceName: bench.name, note: 'Keep shoulders set' },
+    { exerciseId: null, sourceName: 'Leg curl', note: '' }
   ];
+  const sets = [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 60, warmup: false }];
   const name = `Retry audit ${Date.now()}`;
   const created = await page.request.post('/api/programs', { headers, data: {
-    name, workouts: [{ week: 1, name: 'Original day', exercises: plannedExercises.map(exercise => ({
-      exerciseId: exercise.exerciseId, sourceName: exercise.sourceName,
-      sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 60, warmup: false }]
-    })) }]
+    name, workouts: [
+      { week: 1, name: 'Original day', exercises: plannedExercises.map(exercise => ({ ...exercise, sets })) },
+      { week: 1, name: 'Percentage day', exercises: [{ ...plannedExercises[0], sets: [{ ...sets[0], loadText: '80%' }] }] }
+    ]
   } });
   expect(created.ok(), await created.text()).toBeTruthy();
   const program = await created.json();
@@ -33,6 +34,10 @@ test('a pending program day opens as a read-only overview before Start', async (
       sets: [{ position: 0, warmup: false, weightKg: index === 0 ? 72.5 + (previewRequests - 1) * 2.5 : 50, resistanceMode: 'external' }]
     })) });
   });
+  await page.route(`**/api/templates/${program.workouts[1].id}/start-preview`, route => route.fulfill({ json: [{
+    templateExerciseId: program.workouts[1].exercises[0].id,
+    sets: [{ position: 0, warmup: false, weightKg: 120, resistanceMode: 'external' }]
+  }] }));
   try {
     await page.goto('/workouts');
     const card = page.locator('.program-card').filter({ hasText: name });
@@ -61,7 +66,35 @@ test('a pending program day opens as a read-only overview before Start', async (
     await card.getByRole('button', { name: 'View Original day', exact: true }).click();
     await expect(page.locator('.day-detail-modal .readonly-set-load').first()).toHaveText('at 75 kg');
     expect(previewRequests).toBe(2);
+
+    await dialog.getByRole('button', { name: 'Start workout', exact: true }).click();
+    const logger = page.getByRole('dialog', { name: 'Original day', exact: true });
+    const note = logger.getByRole('textbox', { name: 'Exercise notes' });
+    const save = logger.getByRole('button', { name: 'Save changes', exact: true });
+    const activeNote = async () => (await (await page.request.get('/api/workouts/active')).json()).exercises[0].note;
+    await expect(note).toHaveValue('Keep shoulders set');
+    await note.fill('Accidental edit');
+    await note.blur();
+    await expect(save).toBeEnabled();
+    expect(await activeNote()).toBe('Keep shoulders set');
+    await logger.getByRole('button', { name: 'Cancel note edit' }).click();
+    await expect(note).toHaveValue('Keep shoulders set');
+    await expect(save).toBeHidden();
+    await note.fill('Keep grip even');
+    await save.click();
+    await expect.poll(activeNote).toBe('Keep grip even');
+
+    await logger.getByRole('button', { name: 'Minimize workout' }).click();
+    await card.getByRole('button', { name: 'View Percentage day', exact: true }).click();
+    await expect(dialog.locator('.readonly-set-load')).toHaveText('at 120 kg');
+    await expect(dialog.getByText('Keep shoulders set', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Start workout', exact: true })).toBeDisabled();
   } finally {
+    const running = await (await page.request.get('/api/workouts/active')).json();
+    if (running?.templateId === program.workouts[0].id) {
+      const discarded = await page.request.post(`/api/workouts/${running.id}/discard`, { headers });
+      expect(discarded.ok(), await discarded.text()).toBeTruthy();
+    }
     await page.request.delete(`/api/programs/${program.id}`, { headers });
   }
 });

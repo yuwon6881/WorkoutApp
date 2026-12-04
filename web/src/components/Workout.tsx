@@ -209,6 +209,11 @@ export function Workout({
     return change(next, { setId: exercise.sets[si].id, patch }, restMutation, restState, expectedDraft);
   }
 
+  function saveExerciseNote(sessionExerciseId: string, note: string) {
+    const exercises = draft.exercises.map(exercise => exercise.id === sessionExerciseId ? { ...exercise, note } : exercise);
+    return change({ ...draft, exercises }, undefined, undefined, undefined, draft);
+  }
+
   async function applyWeightSettings(exerciseId: string, settings: ExerciseLoadSettings) {
     if (isAccountCurrent && !isAccountCurrent(accountId)) return;
     const grid = { stepKg: settings.loadStepKg, availableLoadsKg: settings.availableLoadsKg };
@@ -455,7 +460,7 @@ export function Workout({
         finishIntentAt={finishIntentAt} recoveryConflict={recoveryConflict}
         picker={picker} onPicker={open => { setPicker(open); if (open) loadCatalog(); }}
         onAddExercise={() => online && !finishIntentAt ? (setPicker(true), loadCatalog()) : setError('Connect before adding an exercise.')}
-        onChange={change} onEditSet={editSet} onToggleSet={toggle} onSelectExercise={selectExercise} onMoveExercise={moveExercise}
+        onChange={change} onSaveExerciseNote={saveExerciseNote} onEditSet={editSet} onToggleSet={toggle} onSelectExercise={selectExercise} onMoveExercise={moveExercise}
         onSwap={swapExercise} onRestore={restoreExercise} onRemoveExercise={removeExercise} onWeightSettingsSaved={applyWeightSettings} onCatalogNeeded={onCatalogNeeded}
         onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 

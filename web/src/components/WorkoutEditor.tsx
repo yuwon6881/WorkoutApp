@@ -16,13 +16,14 @@ type SetChange = { setId: string; patch: Partial<LoggedSet> };
 
 export function WorkoutEditor({
   draft, unit, exercises, activeIndex, finishIntentAt, recoveryConflict, online,
-  picker, onPicker, onAddExercise, onChange, onEditSet, onToggleSet, onSelectExercise, onMoveExercise,
+  picker, onPicker, onAddExercise, onChange, onSaveExerciseNote, onEditSet, onToggleSet, onSelectExercise, onMoveExercise,
   onSwap, onRestore, onRemoveExercise, onWeightSettingsSaved,
   onCatalogNeeded, onOpenExercise, restMode = 'balanced', defaultRestSeconds = 90
 }: {
   draft: Session; unit: Unit; exercises: Exercise[]; activeIndex: number; online: boolean;
   finishIntentAt: string | null; recoveryConflict: boolean;
   picker: boolean; onPicker: (open: boolean) => void; onAddExercise: () => void; onChange: (next: Session, setChange?: SetChange) => void;
+  onSaveExerciseNote: (sessionExerciseId: string, note: string) => Promise<boolean>;
   onEditSet: (exerciseIndex: number, setIndex: number, patch: Partial<LoggedSet>) => void;
   onToggleSet: (exerciseIndex: number, setIndex: number) => void | boolean | Promise<void | boolean>; onSelectExercise: (index: number) => void;
   onMoveExercise: (from: number, to: number) => void;
@@ -54,7 +55,7 @@ export function WorkoutEditor({
       {recoveryConflict ? <div className="empty-message"><h3>Review the saved versions</h3><p>Choose the server workout or apply this device’s copy after considering the changes.</p></div> : finishIntentAt ? <div className="empty-message"><h3>Workout finished</h3><p>Your completion time and workout are saved on this device. They will sync when the server is reachable.</p></div> : currentExercise ? (
         <div className="workout-page" ref={page}>
           <WorkoutActiveExercise key={currentExercise.id} exercise={currentExercise} index={currentIndex}
-            unit={unit} draft={draft} exercises={exercises} change={onChange} editSet={onEditSet} toggle={onToggleSet}
+            unit={unit} draft={draft} exercises={exercises} change={onChange} onSaveExerciseNote={onSaveExerciseNote} editSet={onEditSet} toggle={onToggleSet}
             onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onWeightSettingsSaved={onWeightSettingsSaved} onCatalogNeeded={onCatalogNeeded}
             onOpenExercise={onOpenExercise} restMode={restMode} defaultRestSeconds={defaultRestSeconds} />
         </div>

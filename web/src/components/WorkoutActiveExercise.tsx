@@ -23,12 +23,12 @@ import { api } from '../lib/api';
 import { exerciseRestLabel } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
-import { WorkoutSupersetDialog, workoutSupersetLabel } from './WorkoutSupersetDialog';
+import { WorkoutSupersetControl, WorkoutSupersetDialog } from './WorkoutSupersetDialog';
 import { earlierPendingSet,setNumberLabel, setOrderProblem, withSetAdded, withSetRemoved } from '../lib/workoutDraft';
 import { allowedSetTypes, withSetType } from '../lib/workoutSetTypes';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
-import { TextAreaField } from './ui/Field';
+import { WorkoutExerciseNote } from './WorkoutExerciseNote';
 import { Modal } from './ui/Modal';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { ExerciseLibrary } from './Exercises';
@@ -59,6 +59,7 @@ export function WorkoutActiveExercise({
   draft,
   exercises,
   change,
+  onSaveExerciseNote,
   editSet,
   toggle,
   onSwap,
@@ -75,6 +76,7 @@ export function WorkoutActiveExercise({
   draft: Session;
   exercises: Exercise[];
   change: (s: Session) => void;
+  onSaveExerciseNote: (sessionExerciseId: string, note: string) => Promise<boolean>;
   editSet: (ei: number, si: number, patch: Partial<LoggedSet>) => void;
   toggle: (ei: number, si: number) => void | boolean | Promise<void | boolean>;
   onSwap: (sessionExerciseId: string, replacementExerciseId: string | null, replacementName: string) => Promise<void>;
@@ -108,6 +110,8 @@ export function WorkoutActiveExercise({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const actionToolbar = useRef<HTMLDivElement>(null);
   const restoreWeightFocus = useRef(false);
+  const supersetControl = useRef<HTMLButtonElement>(null);
+  const restoreSupersetFocus = useRef(false);
 
   useEffect(() => {
     if (weightsOpen || !restoreWeightFocus.current) return;
@@ -119,6 +123,18 @@ export function WorkoutActiveExercise({
   function closeWeights() {
     restoreWeightFocus.current = true;
     setWeightsOpen(false);
+  }
+
+  useEffect(() => {
+    if (supersetOpen || !restoreSupersetFocus.current) return;
+    const trigger = supersetControl.current ?? actionToolbar.current?.querySelector<HTMLButtonElement>('.ui-menu-trigger');
+    trigger?.focus();
+    restoreSupersetFocus.current = false;
+  }, [supersetOpen]);
+
+  function closeSuperset() {
+    restoreSupersetFocus.current = true;
+    setSupersetOpen(false);
   }
 
   const removedSets = useRemovedSets(draft, index, change);
@@ -188,7 +204,6 @@ export function WorkoutActiveExercise({
     }
   }), []);
   const warmups = warmupOffer(draft, index, exercises, unit);
-  const supersetLabel = workoutSupersetLabel(exercise, draft);
   const restSeconds = exerciseRestSeconds(exercise, defaultRestSeconds, restMode);
   const nextUnloggedWorkingIndex = workingSets.findIndex(s => !s.done);
   // The row the lifter is on: the first set, warm-up or working, still to log.
@@ -227,6 +242,9 @@ export function WorkoutActiveExercise({
 
         <ProgressionChangeBadge exercise={exercise} unit={unit} />
       </div>
+
+      {exercise.sequenceGroup && <WorkoutSupersetControl ref={supersetControl} exercise={exercise} exercises={draft.exercises}
+        onOpen={() => setSupersetOpen(true)} />}
 
       <div ref={actionToolbar} className="workout-action-pills" role="toolbar" aria-label="Exercise actions" data-swipe-ignore="">
         <Button
@@ -267,20 +285,6 @@ export function WorkoutActiveExercise({
           </Button>
         )}
 
-        {exercise.sequenceGroup && (
-          <Button
-            variant="tertiary"
-            className="action-pill superset-pill"
-            aria-haspopup="dialog"
-            aria-label={`${supersetLabel}. Edit superset`}
-            title={supersetLabel}
-            onClick={() => setSupersetOpen(true)}
-          >
-            <Layers size={15} />
-            <span>{supersetLabel}</span>
-          </Button>
-        )}
-
         {/* Swap lives in the menu so the pill row never reflows when the first set is logged; it is
             offered only before a set is logged, and says so once one has been. */}
         <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary" portal>
@@ -306,8 +310,7 @@ export function WorkoutActiveExercise({
       </div>
 
       {supersetOpen && (
-        <WorkoutSupersetDialog exercise={exercise} draft={draft} change={change}
-          onClose={() => setSupersetOpen(false)} />
+        <WorkoutSupersetDialog exercise={exercise} draft={draft} change={change} onClose={closeSuperset} />
       )}
 
       {showTargets && (
@@ -385,21 +388,8 @@ export function WorkoutActiveExercise({
         </div>
       </div>
 
-      <div className="workout-note-drawer">
-        <TextAreaField
-          label="Exercise notes"
-          autoGrow
-          name={`note-${exercise.id}`}
-          placeholder="Form cues, machine pin setup, seat height..."
-          value={exercise.note}
-          onChange={event => change({
-            ...draft,
-            exercises: draft.exercises.map((item, i) =>
-              i === index ? { ...item, note: event.target.value } : item
-            )
-          })}
-        />
-      </div>
+      <WorkoutExerciseNote key={exercise.exerciseId} id={exercise.id} note={exercise.note}
+        onSave={note => onSaveExerciseNote(exercise.id, note)} />
 
       <WorkoutUpNext draft={draft} index={index} />
 

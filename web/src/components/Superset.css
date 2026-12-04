@@ -121,153 +121,68 @@
   border-left: 1px solid var(--border);
 }
 
-/* Modal styles aligned with the shared visual language */
-.superset-modal-body {
-  gap: 16px;
-}
+/* The partner picker uses distinct lists for linked and available exercises. */
+.superset-modal .superset-modal-body { gap: 18px; padding-block-end: 20px; }
 
-.superset-current-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-control);
-  background: var(--accent-soft);
-}
-
-.superset-current-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.modal.superset-modal > header h2 {
   min-width: 0;
-}
-
-/* Long exercise names are capped so the dialog keeps its shape: the title to two lines (the shared
-   header already carries the full name as its tooltip), partners to three, each candidate to two. */
-.modal:has(.superset-modal-body) > header h2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.superset-current-names {
-  font-size: var(--font-secondary, 14px);
-  color: var(--text);
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.superset-current-names strong {
-  font-weight: 650;
-  color: var(--text);
-}
-
-.superset-unlink-btn {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 8px 18px;
-  border-radius: var(--radius-pill);
-  font-size: var(--font-secondary, 14px);
-  font-weight: 600;
-}
-
-.superset-picker-lead {
-  font-size: var(--font-secondary, 14px);
-  color: var(--muted);
-  margin: 0 0 10px;
-  line-height: 1.5;
-}
-
+.superset-picker-section { display: grid; gap: 8px; min-width: 0; }
+.superset-picker-section h3 { color: var(--text); }
 .superset-picker-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.superset-picker-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  width: 100%;
-  text-align: left;
-  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
-  border: 1px solid var(--border);
   background: var(--surface-raised);
-  font-size: var(--font-secondary, 14px);
-  transition: background-color var(--motion-control) ease,
-              border-color var(--motion-control) ease;
 }
 
-.superset-picker-item:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-hover);
+.superset-picker-list > li + li { border-top: 1px solid var(--border); }
+.superset-partner-row,
+.superset-picker-list .superset-picker-item.button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 9px 12px;
+  color: var(--text);
+  font-size: var(--font-secondary);
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.superset-picker-item.selected-partner {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
+.superset-partner-row svg { color: var(--accent); }
+.superset-picker-list .superset-picker-item.button {
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
 }
 
-.superset-picker-icon {
+.superset-picker-text { display: grid; gap: 3px; min-width: 0; }
+.superset-picker-text > span { color: var(--muted); font-weight: 500; }
+.superset-picker-add {
   display: grid;
+  flex: 0 0 30px;
+  height: 30px;
   place-items: center;
-  width: 28px;
-  height: 28px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--accent);
-  flex-shrink: 0;
 }
 
-.superset-picker-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.superset-picker-text strong {
-  font-size: var(--font-secondary, 14px);
-  font-weight: 650;
-  color: var(--text);
-  overflow-wrap: anywhere;
-  /* The row is a Button, whose base style keeps text on one line; a name may take two. */
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.superset-candidate-muscle {
-  font-size: var(--font-secondary, 14px);
-  color: var(--muted);
-}
-
-.superset-picker-badge {
-  flex-shrink: 0;
-}
-
-.superset-picker-badge .pill {
-  border-radius: var(--radius-pill);
-  font-size: var(--font-secondary, 14px);
-  font-weight: 600;
-  padding: 4px 10px;
+.superset-modal .superset-unlink-btn.button {
+  justify-self: end;
+  min-height: 44px;
+  font-size: var(--font-secondary);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .superset-trigger,
-  .superset-picker-item {
-    transition: none;
-  }
+  .superset-trigger { transition: none; }
 }

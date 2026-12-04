@@ -137,7 +137,7 @@
   transition: stroke-dashoffset 420ms cubic-bezier(.32, .72, 0, 1);
 }
 
-/* A finished exercise trades its number for a filled check that pops in once. */
+/* A filled badge marks completion, with the superset position still readable. */
 @keyframes strip-done { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
 .workout-strip-item.completed .workout-strip-ring { background: var(--accent); color: var(--on-accent); }
 .workout-strip-item.just-completed .workout-strip-ring { animation: strip-done 360ms var(--motion-ease); }
@@ -167,8 +167,7 @@
 .workout-strip-item.active .workout-strip-count { color: var(--accent); opacity: 0.85; }
 
 /* The shared outline and single divider keep adjacent partners joined in every selection state. */
-.workout-strip-item.in-superset { border-color: var(--border-hover); }
-.workout-strip-item.in-superset.active { background: var(--surface-hover); }
+.workout-strip-item.in-superset { border-color: var(--control-border); }
 .workout-strip-item.joins-prev {
   margin-inline-start: -4px;
   border-inline-start-color: transparent;
@@ -181,13 +180,11 @@
   outline-offset: -2px;
   box-shadow: none;
 }
-.workout-strip-superset {
-  display: inline-block;
-  margin-inline-end: 6px;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 700;
-  line-height: 1.25;
+.workout-strip-position {
+  max-width: calc(100% - 6px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The add tile stretches with the strip so it matches the exercise tabs' height and edges. */
@@ -220,9 +217,14 @@
     border-radius: var(--radius-control);
   }
   .workout-strip-ring { flex-basis: 26px; width: 26px; height: 26px; }
-  .workout-strip-count,
-  .workout-strip-set-count { display: none; }
-  .workout-strip-item.in-superset .workout-strip-count { display: block; line-height: 1.25; }
+  /* Allow a pair and the compact Add button to fit together at phone widths. */
+  .workout-strip-item.in-superset { min-width: 126px; width: clamp(126px, calc(50vw - 33px), 170px); }
+  .workout-exercise-strip:has(.in-superset) .workout-strip-add-item.button { width: 44px; padding-inline: 0; }
+  .workout-exercise-strip:has(.in-superset) .workout-strip-add-item > span { display: none; }
+  .workout-strip-count { display: none; }
+}
+@media (max-width: 359px) {
+  .workout-strip-item.in-superset .workout-strip-name { -webkit-line-clamp: 3; }
 }
 
 /* Each exercise is a page; a sideways swipe anywhere on the workout turns it, and the page follows
@@ -313,6 +315,14 @@
 /* Active workout exercise notes: a quiet field that grows with what is typed. */
 .workout-note-drawer { margin-top: 18px; }
 .workout-note-drawer .field { gap: 6px; }
+.workout-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.workout-note-actions .button { min-height: 44px; }
 .workout-note-drawer textarea {
   min-height: 48px;
   resize: vertical;

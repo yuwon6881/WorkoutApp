@@ -330,7 +330,8 @@ for (const theme of ['dark', 'light']) {
       sessionId = (await started.json()).id;
       await page.reload();
 
-      const strip = page.getByRole('dialog', { name, exact: true }).getByRole('tablist');
+      const logger = page.getByRole('dialog', { name, exact: true });
+      const strip = logger.getByRole('tablist');
       const first = strip.getByRole('tab', { name: /superset A1 of 2/ });
       const second = strip.getByRole('tab', { name: /superset A2 of 2/ });
       await expect(first.getByText('A1', { exact: true })).toBeVisible();
@@ -339,6 +340,7 @@ for (const theme of ['dark', 'light']) {
       const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()]);
       expect(firstBox!.x + firstBox!.width).toBeCloseTo(secondBox!.x);
       expect(firstBox!.height).toBeGreaterThanOrEqual(44);
+      await expect(strip.getByRole('button', { name: 'Add another exercise to this workout' })).toBeInViewport({ ratio: 0.98 });
       await expect(first).toHaveCSS('border-top-right-radius', '0px');
       await expect(second).toHaveCSS('border-top-left-radius', '0px');
       await expect(first).toHaveCSS('background-image', 'none');
@@ -346,7 +348,41 @@ for (const theme of ['dark', 'light']) {
       await second.click();
       await expect(second).toHaveAttribute('aria-selected', 'true');
       await expect(second).toHaveCSS('box-shadow', 'none');
+      const partner = logger.getByRole('button', { name: 'Edit superset A. With Barbell bench press', exact: true });
+      await expect(partner).toBeInViewport({ ratio: 1 });
+      await expect(partner.getByText('With Barbell bench press', { exact: true })).toBeVisible();
+      const partnerBox = await partner.boundingBox();
+      expect(partnerBox!.height).toBeGreaterThanOrEqual(44);
+      await checkLayout(page, 'active superset');
       await strip.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-active-superset.png`) });
+      await logger.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-superset-logger.png`) });
+
+      await strip.getByRole('button', { name: 'Add another exercise to this workout' }).click();
+      const exercisePicker = page.getByRole('dialog', { name: 'Add an exercise', exact: true });
+      await exercisePicker.getByRole('textbox', { name: 'Search exercises' }).fill('squat');
+      await exercisePicker.getByRole('button', { name: 'Add Barbell back squat', exact: true }).click();
+      await expect(strip.getByRole('tab', { name: /^Barbell back squat/ })).toHaveAttribute('aria-selected', 'true');
+      await second.click();
+      await partner.click();
+      const editor = page.getByRole('dialog', { name: 'Superset · Seated cable row', exact: true });
+      const currentPartners = editor.getByRole('list', { name: 'Current partners' });
+      await expect(currentPartners.getByRole('listitem')).toHaveText('Barbell bench press');
+      await expect(currentPartners.getByRole('button')).toHaveCount(0);
+      const choices = editor.getByRole('list', { name: 'Add a partner' });
+      await expect(choices.getByRole('button')).toHaveText('Barbell back squat');
+      await expect(editor.getByRole('button', { name: 'Unlink superset', exact: true })).toBeVisible();
+      await checkLayout(page, 'superset partner picker');
+      await editor.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-superset-picker.png`) });
+      await editor.getByRole('button', { name: 'Close dialog', exact: true }).click();
+      await expect(partner).toBeFocused();
+      await partner.click();
+      await choices.getByRole('button', { name: 'Barbell back squat', exact: true }).click();
+      const updatedPartner = logger.getByRole('button', { name: 'Edit superset A. With Barbell bench press, Barbell back squat', exact: true });
+      await expect(updatedPartner).toBeVisible();
+      await updatedPartner.click();
+      await editor.getByRole('button', { name: 'Unlink superset', exact: true }).click();
+      await expect(updatedPartner).toBeHidden();
+      await expect(logger.getByRole('button', { name: 'Actions for Seated cable row', exact: true })).toBeFocused();
     } finally {
       if (sessionId) await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
       await page.request.delete(`/api/templates/${templateId}`, { headers });

@@ -1,7 +1,8 @@
-import { Dumbbell, Link2, Unlink } from 'lucide-react';
+import { useId } from 'react';
+import { Link2, Plus, Unlink } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
-import { getSupersetGroup, isSuperset } from '../lib/supersets';
+import { getSupersetGroup } from '../lib/supersets';
 import './Superset.css';
 
 export interface SupersetCandidate {
@@ -32,31 +33,29 @@ export function SupersetModal({
   onPair,
   onUnlink
 }: SupersetModalProps) {
+  const currentHeading = useId();
+  const pickerHeading = useId();
   if (!open) return null;
 
   const currentGroup = getSupersetGroup(currentSequenceGroup);
-  const isPaired = isSuperset(currentSequenceGroup);
-
-  const partners = candidates.filter(
-    c => c.id !== currentExerciseId && getSupersetGroup(c.sequenceGroup) === currentGroup
-  );
-
-  const availableCandidates = candidates.filter(c => c.id !== currentExerciseId);
+  const choices = candidates.filter(candidate => candidate.id !== currentExerciseId)
+    .map(candidate => ({ ...candidate, group: getSupersetGroup(candidate.sequenceGroup) }));
+  const partners = currentGroup ? choices.filter(candidate => candidate.group === currentGroup) : [];
+  const available = choices.filter(candidate => !currentGroup || candidate.group !== currentGroup);
+  const hasPartners = partners.length > 0;
 
   return (
-    <Modal title={`Superset · ${currentExerciseName}`} onClose={onClose}>
+    <Modal title={`Superset · ${currentExerciseName}`} onClose={onClose} className="superset-modal">
       <div className="modal-body superset-modal-body">
-        {isPaired && partners.length > 0 && (
-          <div className="superset-current-card">
-            <div className="superset-current-info">
-              <span className="superset-badge">
-                <Link2 size={13} />
-                Superset Group {currentGroup}
-              </span>
-              <p className="superset-current-names">
-                Paired with: <strong>{partners.map(p => p.name).join(', ')}</strong>
-              </p>
-            </div>
+        {hasPartners && (
+          <section className="superset-picker-section" aria-labelledby={currentHeading}>
+            <h3 id={currentHeading}>Current partners</h3>
+            <ul className="superset-picker-list" role="list" aria-labelledby={currentHeading}>
+              {partners.map(partner => <li key={partner.id} className="superset-partner-row">
+                <Link2 size={17} aria-hidden="true" />
+                <strong>{partner.name}</strong>
+              </li>)}
+            </ul>
             <Button
               variant="destructive"
               className="superset-unlink-btn"
@@ -65,67 +64,36 @@ export function SupersetModal({
                 onClose();
               }}
             >
-              <Unlink size={15} />
+              <Unlink size={15} aria-hidden="true" />
               Unlink superset
             </Button>
-          </div>
+          </section>
         )}
 
-        <div className="superset-picker-section">
-          <p className="superset-picker-lead">
-            {isPaired
-              ? 'Choose another exercise to add or change superset pairing:'
-              : 'Select an exercise in this workout to pair into a superset with this movement:'}
-          </p>
-
-          {availableCandidates.length === 0 ? (
-            <div className="empty-message">
-              <Dumbbell size={24} />
-              <p>Add more exercises to this workout to create a superset.</p>
-            </div>
-          ) : (
-            <div className="superset-picker-list" role="list" aria-label="Available exercises for superset">
-              {availableCandidates.map(candidate => {
-                const candGroup = getSupersetGroup(candidate.sequenceGroup);
-                const isAlreadyPartner = candGroup === currentGroup && isPaired;
-
-                return (
-                  <Button
-                    key={candidate.id}
-                    variant="secondary"
-                    className={`superset-picker-item ${isAlreadyPartner ? 'selected-partner' : ''}`}
-                    onClick={() => {
-                      onPair(candidate.id);
-                      onClose();
-                    }}
-                  >
-                    <span className="superset-picker-icon" aria-hidden="true">
-                      <Dumbbell size={16} />
-                    </span>
+        {available.length > 0 ? (
+          <section className="superset-picker-section" aria-labelledby={pickerHeading}>
+            <h3 id={pickerHeading}>{hasPartners ? 'Add a partner' : 'Choose a partner'}</h3>
+            <ul className="superset-picker-list" role="list" aria-labelledby={pickerHeading}>
+              {available.map(candidate => {
+                const detail = [candidate.targetMuscle, candidate.group && `Superset ${candidate.group}`].filter(Boolean).join(' · ');
+                return <li key={candidate.id}>
+                  <Button variant="tertiary" className="superset-picker-item" onClick={() => {
+                    onPair(candidate.id);
+                    onClose();
+                  }}>
                     <span className="superset-picker-text">
                       <strong>{candidate.name}</strong>
-                      {candidate.targetMuscle && (
-                        <span className="superset-candidate-muscle">{candidate.targetMuscle}</span>
-                      )}
+                      {detail && <span>{detail}</span>}
                     </span>
-                    <span className="superset-picker-badge">
-                      {isAlreadyPartner ? (
-                        <span className="pill pill-accent">Paired</span>
-                      ) : candGroup ? (
-                        <span className="pill">Group {candGroup}</span>
-                      ) : (
-                        <span className="pill">Pair</span>
-                      )}
-                    </span>
+                    <span className="superset-picker-add" aria-hidden="true"><Plus size={17} /></span>
                   </Button>
-                );
+                </li>;
               })}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="modal-actions">
-        <Button onClick={onClose}>Close</Button>
+            </ul>
+          </section>
+        ) : (
+          <p>{hasPartners ? 'Every other exercise is already linked.' : 'Add another exercise to this workout to create a superset.'}</p>
+        )}
       </div>
     </Modal>
   );

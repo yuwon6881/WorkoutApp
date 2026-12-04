@@ -29,6 +29,41 @@
 .workout-last-time { margin: 6px 0 0; color: var(--muted); font-size: var(--font-secondary) !important; font-variant-numeric: tabular-nums; }
 .workout-load-hint { margin: 0 4px; color: var(--muted); font-size: var(--font-secondary) !important; }
 
+.workout-active-exercise .workout-superset-control.button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--muted);
+  text-align: start;
+  white-space: normal;
+}
+.workout-active-exercise .workout-superset-control.button:hover { background: var(--surface-hover); }
+.workout-superset-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.workout-superset-copy { display: grid; gap: 2px; line-height: 1.25; overflow-wrap: anywhere; }
+.workout-superset-copy strong { color: var(--text); font-size: 14px; }
+.workout-superset-copy > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--font-secondary);
+  font-weight: 500;
+}
+
 .workout-progression-badge {
   display: grid;
   justify-items: end;
@@ -80,15 +115,6 @@
 .workout-action-pills .action-pill.button:focus-visible { border-color: var(--accent); }
 .workout-action-pills .action-pill svg { color: var(--muted); }
 .workout-action-pills .action-pill.pill-static { color: var(--muted); cursor: default; }
-/* A long partner list is capped and ends in an ellipsis instead of pushing the other pills off the
-   row; the pill's title and accessible name keep every partner, and its dialog lists them in full.
-   The label needs its own min-width: 0, or as a flex item it keeps its full width and never clips. */
-.workout-action-pills .action-pill.superset-pill { min-width: 0; max-width: min(100%, 280px); }
-.workout-action-pills .action-pill.superset-pill svg { flex: 0 0 auto; }
-.workout-action-pills .action-pill.superset-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 1024px) {
-  .workout-action-pills .action-pill.superset-pill { max-width: min(100%, 360px); }
-}
 .workout-active-exercise .workout-action-pills .ui-menu-trigger { width: 40px; min-width: 40px; height: 40px; min-height: 40px; border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--surface-raised); }
 .workout-active-exercise .workout-action-pills .ui-menu-trigger:focus-visible { border-color: var(--accent); }
 @media (max-width: 639px) {

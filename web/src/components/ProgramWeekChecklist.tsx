@@ -55,11 +55,13 @@ export function ProgramWeekChecklist({
   const currentDays = useMemo(() => progress ? program.days.filter(day => day.week === progress.currentWeek) : program.days, [program.days, progress]);
 
   const opensSession = (day: ProgramProgressDay) => day.status === 'completed' && Boolean(day.sessionId) && Boolean(onSession);
+  const canPreviewLoads = (day: ProgramProgressDay) =>
+    day.status === 'pending' && !day.isRestDay && day.templateId !== runningDayId;
 
   /** A finished day opens what was done; anything else, or a session that can no longer load, opens the plan. */
   async function openRow(day: ProgramProgressDay) {
     setSelectedMuscle(null);
-    if (day.status === 'pending' && !hasActiveWorkout) setPreviewRequest(value => value + 1);
+    if (canPreviewLoads(day)) setPreviewRequest(value => value + 1);
     if (opensSession(day)) {
       prefetchView('sessionDetail');
       try {
@@ -120,7 +122,7 @@ export function ProgramWeekChecklist({
   }, []);
 
   const openDayWorkout = openDay ? draft?.workouts.find(w => w.lineId === openDay.templateId) : null;
-  const previewTemplateId = openDay?.status === 'pending' && !hasActiveWorkout ? openDay.templateId : null;
+  const previewTemplateId = openDay && canPreviewLoads(openDay) ? openDay.templateId : null;
   const { loads: setLoads, settled: loadsSettled } = useStartPreviewLoads(previewTemplateId, openDayWorkout ?? null, exercises, unit, previewRequest);
   const openDayIndex = openDay ? currentDays.findIndex(d => d.id === openDay.templateId) : -1;
   const openDayInfo = openDay ? dayDetails.get(openDay.templateId) : null;
