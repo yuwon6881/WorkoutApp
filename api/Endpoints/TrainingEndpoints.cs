@@ -88,7 +88,7 @@ public static class TrainingEndpoints
 
     public static void MapCatalog(this WebApplication app)
     {
-        app.MapGet("/api/exercises", async (CatalogService catalog, CancellationToken ct) => await catalog.All(ct));
+        app.MapGet("/api/exercises", async (CatalogService catalog, CancellationToken ct) => await catalog.All(ct)).AllowPersonalToken();
         app.MapGet("/api/exercises/{exerciseId:guid}/load-settings", async (Guid exerciseId, string? unit, ExerciseLoadSettingsService settings, CancellationToken ct)
             => await settings.Get(exerciseId, ct, unit));
         app.MapPut("/api/exercises/{exerciseId:guid}/load-settings", async (Guid exerciseId, ExerciseLoadSettingsInput input, ExerciseLoadSettingsService settings, CancellationToken ct)
@@ -100,9 +100,9 @@ public static class TrainingEndpoints
         app.MapGet("/api/exercises/last-performed", async (ExerciseService exercises, CancellationToken ct)
             => await exercises.LastPerformed(ct));
         app.MapGet("/api/exercises/{exerciseId:guid}/insight", async (Guid exerciseId, string? range, int? page, int? size, string? timeZone, ExerciseService exercises, CancellationToken ct)
-            => await exercises.Insight(exerciseId, range, page ?? 0, size ?? 20, ct, timeZone));
+            => await exercises.Insight(exerciseId, range, page ?? 0, size ?? 20, ct, timeZone)).AllowPersonalToken();
         app.MapGet("/api/exercises/{exerciseId:guid}/recent-sets", async (Guid exerciseId, int? limit, ExerciseService exercises, CancellationToken ct)
-            => await exercises.RecentSets(exerciseId, limit ?? 3, ct));
+            => await exercises.RecentSets(exerciseId, limit ?? 3, ct)).AllowPersonalToken();
         app.MapGet("/api/exercises/{exerciseId:guid}/clear-preview", async (Guid exerciseId, ExerciseService exercises, CancellationToken ct)
             => await exercises.ClearPreview(exerciseId, ct));
         app.MapPost("/api/exercises/{exerciseId:guid}/clear-history", async (Guid exerciseId, ExerciseClearConfirmation confirmation, ExerciseService exercises, AppDb db,
@@ -177,8 +177,8 @@ public static class TrainingEndpoints
 
     public static void MapPrograms(this WebApplication app)
     {
-        app.MapGet("/api/programs", async (ProgramService programs, CancellationToken ct) => await programs.List(ct));
-        app.MapGet("/api/programs/{id:guid}", async (Guid id, ProgramService programs, CancellationToken ct) => await programs.Get(id, ct));
+        app.MapGet("/api/programs", async (ProgramService programs, CancellationToken ct) => await programs.List(ct)).AllowPersonalToken();
+        app.MapGet("/api/programs/{id:guid}", async (Guid id, ProgramService programs, CancellationToken ct) => await programs.Get(id, ct)).AllowPersonalToken();
         app.MapPost("/api/programs", async (ProgramInput input, ProgramService programs, CancellationToken ct) => await programs.Create(input, activate: true, sourceImportId: null, ct));
         app.MapPost("/api/programs/{id:guid}/active", async (Guid id, ActivateInput input, ProgramService programs, CancellationToken ct) => await programs.SetActive(id, input.Active, input.Revision, ct));
         app.MapPost("/api/programs/{id:guid}/workouts/{templateId:guid}/skip", async (Guid id, Guid templateId, ProgramDayActionInput input, ProgramService programs, CancellationToken ct)
@@ -232,7 +232,7 @@ public static class TrainingEndpoints
             => await workouts.PreviewFinishPlan(id, ct));
         app.MapPost("/api/workouts/{id:guid}/discard", async (Guid id, WorkoutService workouts, CancellationToken ct) =>
         { await workouts.Discard(id, ct); return Results.NoContent(); });
-        app.MapGet("/api/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct) => await workouts.Get(id, ct));
+        app.MapGet("/api/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct) => await workouts.Get(id, ct)).AllowPersonalToken();
         app.MapDelete("/api/workouts/{id:guid}", async (Guid id, WorkoutService workouts, AppDb db, IServiceScopeFactory scopes, ILogger<WorkoutService> logger, HttpContext http, CancellationToken ct) =>
         {
             await workouts.DeleteFromHistory(id, ct);
@@ -244,11 +244,11 @@ public static class TrainingEndpoints
         });
         app.MapGet("/api/history", async (int? page, int? size, WorkoutService workouts, CancellationToken ct) => await workouts.History(page ?? 0, size ?? 20, ct));
         app.MapGet("/api/history/cursor", async (DateTime? beforeAt, Guid? beforeId, int? size, WorkoutService workouts, CancellationToken ct)
-            => await workouts.HistoryCursor(beforeAt, beforeId, size ?? 20, ct));
-        app.MapGet("/api/progress", async (AppDb db, IMemoryCache cache, CancellationToken ct) => await ProgressReadService.Get(db, cache, ct));
+            => await workouts.HistoryCursor(beforeAt, beforeId, size ?? 20, ct)).AllowPersonalToken();
+        app.MapGet("/api/progress", async (AppDb db, IMemoryCache cache, CancellationToken ct) => await ProgressReadService.Get(db, cache, ct)).AllowPersonalToken();
         app.MapGet("/api/progress/muscles", async (string? range, string? timeZone, MuscleBalanceService balance, CancellationToken ct)
-            => await balance.Balance(range, timeZone, ct));
+            => await balance.Balance(range, timeZone, ct)).AllowPersonalToken();
         app.MapGet("/api/workouts/activity", async (DateOnly? from, DateOnly? to, string? timeZone, WorkoutService workouts, CancellationToken ct)
-            => await workouts.Activity(from, to, timeZone, ct));
+            => await workouts.Activity(from, to, timeZone, ct)).AllowPersonalToken();
     }
 }

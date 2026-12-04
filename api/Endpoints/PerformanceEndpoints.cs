@@ -52,6 +52,6 @@ public static class PerformanceEndpoints
             };
         });
         app.MapGet("/api/history/summaries", async (DateTime? beforeAt, Guid? beforeId, int? size, bool? includeTotal, AppDb db, CancellationToken ct)
-            => await HistoryReadService.Get(db, beforeAt, beforeId, size ?? 20, ct, includeTotal ?? true));
+            => await HistoryReadService.Get(db, beforeAt, beforeId, size ?? 20, ct, includeTotal ?? true)).AllowPersonalToken();
     }
 }

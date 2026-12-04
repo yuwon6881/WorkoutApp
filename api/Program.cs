@@ -153,6 +153,7 @@ builder.Services.AddRateLimiter(o=>
         http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
         _=>new FixedWindowRateLimiterOptions { PermitLimit=10,Window=TimeSpan.FromMinutes(5),QueueLimit=0 }));
 });
+builder.Services.AddSingleton<PersonalApiAccessLimits>();
 var app=builder.Build();
 var requestMeter=new Meter("Fitness.Workout.Api","1.0");
 var requestCount=requestMeter.CreateCounter<long>("http.server.request.count");
@@ -189,7 +190,14 @@ app.Use(async(http,next)=>
         // The account-deletion receiver is server-to-server and authenticated by its signed notice.
         var isAccountDeletionNotice = http.Request.Path.Value == AccountDeletionEndpoints.Path;
         var isUnprotectedApiPath = isAccountDeletionNotice || http.Request.Path.Value is "/api/auth/dev-reset" or "/api/auth/central/start" or "/api/auth/central/callback" or "/api/integrations/google-health/callback";
-        if(isApi && !http.Request.Path.StartsWithSegments("/api/integrations/v1") && !isUnprotectedApiPath && !isWatchPairingBootstrap)
+        if (HttpMethods.IsGet(http.Request.Method) && http.Request.Path == "/api/personal-api/openapi.json")
+        {
+            await next();
+            return;
+        }
+        if (isApi && PersonalApiTokenEndpoints.HasPersonalBearer(http.Request))
+            await PersonalApiTokenEndpoints.AuthenticatePersonalToken(http, http.RequestServices.GetRequiredService<AppDb>());
+        else if(isApi && !http.Request.Path.StartsWithSegments("/api/integrations/v1") && !isUnprotectedApiPath && !isWatchPairingBootstrap)
         {
             var db=http.RequestServices.GetRequiredService<AppDb>();
             var deviceToken=http.Request.Headers[WatchAuthentication.DeviceTokenHeader].ToString();
@@ -238,6 +246,8 @@ app.Use(async(http,next)=>
 });
 app.UseRateLimiter();
 app.UseDefaultFiles();app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse=c=> { if(c.File.Name=="sw.js"||c.File.Name=="index.html") c.Context.Response.Headers.CacheControl="no-cache"; } });
+app.MapGet(PersonalApiSpecification.Path, PersonalApiSpecification.Get);
+app.MapPersonalApiTokens();
 app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapRevisions();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
 // `?db=1` is the page's early warm-up call; the plain probe stays database-free.
 app.MapGet("/health",async(HttpContext http,DatabaseWarmup warmup)=>

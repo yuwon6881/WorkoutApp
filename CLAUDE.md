@@ -9,6 +9,8 @@ Applies only to this independent repository; app-specific rules override the par
 
 ## Implemented feature index
 
+- Personal API tokens provide revocable, read-only access to selected account data for external agents. Manage tokens under Settings → Connected apps. See `README.md` → Personal API.
+
 - Performance reads reuse account/generation-scoped transient view caches and completed activity aggregates, preserve legacy cursor totals, and cache validated static assets only; the logger subscribes to detailed recovery separately from the shell while preserving durable-before-rest ordering. See `README.md` → Mobile performance architecture.
 - The exercise library pins search on compact screens and keeps past sets in exercise details, not on catalog cards. The add picker still uses recent workouts to surface recently trained movements.
 

@@ -9,6 +9,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public bool MaintenanceAccess { get; set; }
     public DbSet<ResourceGeneration> ResourceGenerations => Set<ResourceGeneration>();
     public DbSet<TrainingReadModel> TrainingReadModels => Set<TrainingReadModel>();
+    public DbSet<PersonalApiToken> PersonalApiTokens => Set<PersonalApiToken>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<AuthSession> Sessions => Set<AuthSession>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
@@ -65,6 +66,13 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<AppUser>().Property(x => x.RestSeconds).HasDefaultValue(90);
         m.Entity<AppUser>().Property(x => x.RestAlerts).HasDefaultValue(true);
         m.Entity<AppUser>().Property(x => x.TrackRir).HasDefaultValue(true);
+        var personalToken = m.Entity<PersonalApiToken>();
+        personalToken.HasQueryFilter(x => x.UserId == CurrentUser);
+        personalToken.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        personalToken.HasIndex(x => x.Hash).IsUnique();
+        personalToken.HasIndex(x => x.ExpiresAt);
+        personalToken.Property(x => x.Name).HasMaxLength(80);
+        personalToken.Property(x => x.Hash).HasMaxLength(64);
         m.Entity<AppUser>().HasIndex(x => x.IdentitySubject).IsUnique();
         m.Entity<AppUser>().ToTable("Users", t =>
         {
@@ -319,6 +327,9 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        foreach (var entry in ChangeTracker.Entries<PersonalApiToken>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            if (CurrentUser != entry.Entity.UserId || entry.Property(x => x.UserId).IsModified)
+                throw new InvalidOperationException("Personal API token ownership violation.");
         foreach (var entry in ChangeTracker.Entries<OwnedRecord>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
             if (!MaintenanceAccess && (CurrentUser == null || entry.Entity.UserId != CurrentUser))

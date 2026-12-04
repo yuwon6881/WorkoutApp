@@ -16,7 +16,10 @@ vi.mock('./ui/SegmentedControl', () => ({ SegmentedControl: (props: { label: str
   return null;
 } }));
 vi.mock('../lib/push/firebaseMessaging', () => ({ getWorkoutPushDeviceId: () => null, deleteWorkoutPushToken: vi.fn() }));
-vi.mock('../lib/api', () => ({ api: { refreshNutritionContext: vi.fn().mockResolvedValue({}) } }));
+vi.mock('../lib/api', () => ({
+  api: { refreshNutritionContext: vi.fn().mockResolvedValue({}) },
+  call: vi.fn().mockResolvedValue([])
+}));
 vi.mock('./GymProfileSettings', () => ({ GymProfileSettings: () => null }));
 vi.mock('./RestAlertSettings', () => ({ RestAlertSettings: () => null }));
 vi.mock('./GoogleHealthSettings', () => ({ GoogleHealthSettings: () => null }));

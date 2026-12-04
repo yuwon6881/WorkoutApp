@@ -12,6 +12,8 @@ import { Switch } from './ui/Switch';
 import { tracksRir } from '../lib/trackRir';
 import { ConnectedApps } from './ConnectedApps';
 import { GoogleHealthSettings } from './GoogleHealthSettings';
+import { PersonalApiTokens } from './PersonalApiTokens';
+import './PersonalApiTokens.css';
 import { RestAlertSettings } from './RestAlertSettings';
 import { WatchPairingSettings } from './WatchPairingSettings';
 import { WorkoutFlowSettings } from './WorkoutFlowSettings';
@@ -166,6 +168,7 @@ export function SettingsView(props: SettingsViewProps) {
 
           <SettingsSection {...connections} layout="plain" title="Connected apps" description="Data sharing with connected apps.">
             <GoogleHealthSettings />
+            <PersonalApiTokens />
             <ConnectedApps />
           </SettingsSection>
 

@@ -257,6 +257,7 @@ public sealed partial class ImportService(AppDb db, CatalogService catalog, Prog
         await db.Imports.IgnoreQueryFilters().Where(i => i.Created < importCutoff).ExecuteDeleteAsync(ct);
 
         await db.Sessions.Where(s => s.Expires < now).ExecuteDeleteAsync(ct);
+        await db.PersonalApiTokens.IgnoreQueryFilters().Where(x => x.ExpiresAt <= now).ExecuteDeleteAsync(ct);
         // A consent the user never returned from is otherwise never consumed, and pairing only
         // tidies up after itself when somebody pairs again.
         await db.GoogleHealthOAuthStates.IgnoreQueryFilters().Where(s => s.ExpiresAt < now).ExecuteDeleteAsync(ct);

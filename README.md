@@ -295,3 +295,10 @@ snapshot after load edits, including offline work and recovered drafts. See
 Every library exercise declares `weightBasis`: `per_side` or `total`. Dumbbell bench presses and lateral raises use one dumbbell’s weight (`kg/side` or `lb/side`). Goblet squats, shared-dumbbell pullovers and two-hand overhead extensions use the full single dumbbell. Independent paired cables use one side; machine chest presses and leg presses use total plates or the selected stack. A unilateral machine movement still uses its selected load. The catalog and exercise details show the convention, and custom exercise creation offers Total weight or Per side for external loads. The Wear logger also identifies per-side loads.
 
 Progression, available-weight settings, estimated strength and volume continue to use the recorded load, without an automatic factor of two. A per-side setting describes how to enter weight; it does not say how many implements or sides a set trains. Historical numbers are unchanged because earlier entry conventions cannot be inferred. Existing custom exercises default to total. [Full exercise classification](docs/EXERCISE_WEIGHT_BASIS_AUDIT.md).
+
+
+## Personal API
+
+Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, and training progress.
+
+Use **Copy specification URL** to give the agent the **Agent API specification** link from Settings (`/api/personal-api/openapi.json`). It describes every supported operation. In Meta Muse, ask Muse to create a Custom Connector using that specification, then enter the token through the credential setup.
