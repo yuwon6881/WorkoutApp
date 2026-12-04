@@ -1,34 +1,182 @@
-.personal-api-tokens,
+/* Personal API tokens: an integration card whose body lists tokens, creates one, and hands a new
+   token over once. Spacing and surfaces follow IntegrationCard.css. */
 .personal-token-content,
-.personal-token-list {
+.personal-token-form,
+.personal-token-created {
   display: grid;
-  gap: 0.75rem;
+  gap: 14px;
   min-width: 0;
+}
+
+.personal-token-content {
+  margin-top: 16px;
+}
+
+.personal-token-note {
+  margin: 0;
+  font-size: var(--font-secondary);
+  color: var(--muted);
 }
 
 .personal-token-list {
   margin: 0;
-  padding: 0;
+  padding: 0 16px;
   list-style: none;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
 }
 
-.personal-token-row,
+.personal-token-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 14px 0;
+}
+
+.personal-token-row + .personal-token-row {
+  border-top: 1px solid var(--border);
+}
+
+.personal-token-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+}
+
+.personal-token-meta > span {
+  font-size: var(--font-secondary);
+  color: var(--muted);
+}
+
+.personal-token-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.personal-token-name strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.personal-token-access {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.personal-token-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 11rem);
+  align-items: start;
+  gap: 12px;
+}
+
+.personal-token-fields .field {
+  margin: 0;
+  min-width: 0;
+}
+
 .personal-token-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
-.personal-token-row {
-  justify-content: space-between;
+.personal-token-created {
+  padding: 16px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  border: 1px solid var(--green-border);
 }
 
-.personal-token-meta {
-  min-width: 0;
+.personal-token-created-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.personal-token-created-head > svg {
+  margin-top: 1px;
+  color: var(--green);
+}
+
+.personal-token-created-head h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
-.personal-token-actions {
-  justify-content: flex-end;
+.personal-token-created-head p {
+  margin: 4px 0 0;
+  font-size: var(--font-secondary);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.personal-token-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.personal-token-copy .field {
+  margin: 0;
+  min-width: 0;
+}
+
+.personal-token-copy input {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.personal-token-copy-button.button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.personal-token-copy-status {
+  grid-column: 1 / -1;
+  font-size: var(--font-secondary);
+  color: var(--muted);
+}
+
+.personal-token-copy-status:empty {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .personal-token-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .personal-token-row > .button,
+  .personal-token-row > .personal-token-actions {
+    margin-left: auto;
+  }
 }

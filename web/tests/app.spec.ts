@@ -1279,13 +1279,15 @@ test('personal API tokens can be created and revoked in Settings', async ({ page
   const target = await create.boundingBox();
   expect(target?.height).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) < 1024 ? 44 : 34);
   await create.click();
-  const secret = page.getByRole('textbox', { name: 'New personal API token' });
+  const secret = page.getByRole('textbox', { name: 'Token', exact: true });
   await expect(secret).toHaveValue(/wkt_pat_[a-f0-9]{64}/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await secret.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('token-created.png') });
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(secret).toHaveCount(0);
   await expect(page.getByText('Read only', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Revoke ' + name }).click();
   await page.getByRole('button', { name: 'Confirm revoke ' + name }).click();
-  await expect(page.getByText('No active tokens.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Token name' })).toBeVisible();
 });

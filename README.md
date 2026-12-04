@@ -308,4 +308,4 @@ Two reads are made for agents:
 
 `GET /api/progress/muscles` and `GET /api/exercises/{id}/insight` also accept the longer ranges (`6m`, `1y`, `all`; insight already had `6m` and `all`).
 
-Use **Copy specification URL** to give the agent the **Agent API specification** link from Settings (`/api/personal-api/openapi.json`). It describes every supported operation. In Meta Muse, ask Muse to create a Custom Connector using that specification, then enter the token through the credential setup.
+When the token is created, Settings shows it once beside the **API specification link** (`/api/personal-api/openapi.json`), each with its own copy button; the specification describes every supported operation. In Meta Muse, ask Muse to create a Custom Connector using that specification, then enter the token through the credential setup.
