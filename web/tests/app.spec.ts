@@ -1274,12 +1274,10 @@ test('personal API tokens can be created and revoked in Settings', async ({ page
   const details = page.getByRole('textbox', { name: 'Token name' });
   await details.fill(name);
   const create = page.getByRole('button', { name: 'Create token' });
-  await create.scrollIntoViewIfNeeded();
-  expect(await create.evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-    return rect.width > 0 && rect.height >= (innerWidth < 1024 ? 44 : 34) && !!hit && element.contains(hit);
-  })).toBe(true);
+  // Let Playwright wait for scrolling and pointer hit-testing to settle on phones.
+  await create.click({ trial: true });
+  const target = await create.boundingBox();
+  expect(target?.height).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) < 1024 ? 44 : 34);
   await create.click();
   const secret = page.getByRole('textbox', { name: 'New personal API token' });
   await expect(secret).toHaveValue(/wkt_pat_[a-f0-9]{64}/);
