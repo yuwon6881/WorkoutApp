@@ -18,12 +18,18 @@ public sealed class MuscleBalanceService(AppDb db, CatalogService catalog, IMemo
 {
     public async Task<MuscleBalanceView> Balance(string? range, string? timeZone, CancellationToken ct)
     {
-        var (rangeValue, days, weeks) = ParseRange(range);
+        var (rangeValue, fixedDays) = ParseRange(range);
         Validation.Require(!string.IsNullOrWhiteSpace(timeZone), "A valid time zone is required.", 400);
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZone!.Trim(), out var zone))
             throw new DomainException("Unknown or unsupported time zone.", 400);
 
         var todayLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone));
+        // "all" starts at the first finished workout, so its weekly average covers only trained time.
+        var firstFinished = fixedDays is null
+            ? await db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null).MinAsync(w => w.FinishedAt, ct)
+            : null;
+        var days = fixedDays ?? (firstFinished is { } first ? Math.Max(1, todayLocal.DayNumber - LocalDate(first, zone).DayNumber + 1) : 1);
+        var weeks = days / 7d;
         var from = todayLocal.AddDays(-(days - 1));
         var to = todayLocal;
         var startUtc = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
@@ -47,55 +53,63 @@ public sealed class MuscleBalanceService(AppDb db, CatalogService catalog, IMemo
             return localDate >= from && localDate <= to;
         }).ToList();
 
-        var sessionIds = sessions.Select(session => session.Id).ToList();
-        var exercises = sessionIds.Count == 0
-            ? []
-            : await db.SessionExercises.AsNoTracking().Where(exercise => sessionIds.Contains(exercise.SessionId)).WithoutSnapshots().ToListAsync(ct);
-        var exerciseIds = exercises.Select(exercise => exercise.Id).ToList();
-        var sets = exerciseIds.Count == 0
-            ? []
-            : await db.Sets.AsNoTracking().Where(set => exerciseIds.Contains(set.SessionExerciseId) && set.Done && !set.Warmup)
-                .WithoutSnapshots().ToListAsync(ct);
-        var profiles = await catalog.MuscleProfilesFor(exercises.Where(exercise => exercise.ExerciseId != null)
-            .Select(exercise => exercise.ExerciseId!.Value), ct);
-        var exerciseById = exercises.ToDictionary(exercise => exercise.Id);
         var sessionById = sessions.ToDictionary(session => session.Id);
         var accumulators = MuscleRegions.All.ToDictionary(region => region, _ => new MuscleAccumulator(), StringComparer.Ordinal);
         var unattributedExamples = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var unattributedSets = 0;
+        var totalSets = 0;
+        var profiles = new Dictionary<Guid, (string Primary, List<string> Secondary)>();
+        var profilesRead = new HashSet<Guid>();
 
-        foreach (var set in sets)
+        // Long ranges read their sets one bounded batch of workouts at a time; the totals only add up.
+        foreach (var batch in sessions.Select(session => session.Id).Chunk(128))
         {
-            var exercise = exerciseById[set.SessionExerciseId];
-            profiles.TryGetValue(exercise.ExerciseId ?? Guid.Empty, out var profile);
-            var hasProfile = exercise.ExerciseId is not null && profiles.ContainsKey(exercise.ExerciseId.Value);
-            var credits = MuscleAttribution.For(exercise.NameSnapshot, hasProfile ? profile.Primary : null,
-                hasProfile ? profile.Secondary : null);
-            if (credits.Count == 0)
-            {
-                unattributedSets++;
-                if (!string.IsNullOrWhiteSpace(exercise.NameSnapshot)) unattributedExamples.Add(exercise.NameSnapshot.Trim());
-                continue;
-            }
+            var exercises = await db.SessionExercises.AsNoTracking().Where(exercise => batch.Contains(exercise.SessionId)).WithoutSnapshots().ToListAsync(ct);
+            var exerciseIds = exercises.Select(exercise => exercise.Id).ToList();
+            var sets = exerciseIds.Count == 0
+                ? []
+                : await db.Sets.AsNoTracking().Where(set => exerciseIds.Contains(set.SessionExerciseId) && set.Done && !set.Warmup)
+                    .WithoutSnapshots().ToListAsync(ct);
+            var missingProfiles = exercises.Where(exercise => exercise.ExerciseId is { } id && profilesRead.Add(id))
+                .Select(exercise => exercise.ExerciseId!.Value).ToList();
+            if (missingProfiles.Count > 0)
+                foreach (var (id, profile) in await catalog.MuscleProfilesFor(missingProfiles, ct)) profiles[id] = profile;
+            var exerciseById = exercises.ToDictionary(exercise => exercise.Id);
+            totalSets += sets.Count;
 
-            var primaryRegions = MuscleAttribution.PrimaryFor(exercise.NameSnapshot, hasProfile ? profile.Primary : null)
-                .Select(credit => credit.Region).ToHashSet(StringComparer.Ordinal);
-            var session = sessionById[exercise.SessionId];
-            var trainedDate = LocalDate(session.FinishedAt!.Value, zone);
-            foreach (var credit in credits)
+            foreach (var set in sets)
             {
-                var accumulator = accumulators[credit.Region];
-                accumulator.Sets += credit.Weight;
-                var key = (exercise.ExerciseId, exercise.ExerciseId is null ? exercise.NameSnapshot : "");
-                if (accumulator.Contributions.TryGetValue(key, out var lift))
-                    accumulator.Contributions[key] = lift with { Sets = lift.Sets + credit.Weight };
-                else
-                    accumulator.Contributions[key] = new MuscleContribution(exercise.ExerciseId, exercise.NameSnapshot, credit.Weight);
-                if (primaryRegions.Contains(credit.Region)) accumulator.PrimarySets += credit.Weight;
-                else accumulator.SecondarySets += credit.Weight;
-                accumulator.Sessions.Add(session.Id);
-                if (accumulator.LastTrainedDate is null || trainedDate > accumulator.LastTrainedDate)
-                    accumulator.LastTrainedDate = trainedDate;
+                var exercise = exerciseById[set.SessionExerciseId];
+                profiles.TryGetValue(exercise.ExerciseId ?? Guid.Empty, out var profile);
+                var hasProfile = exercise.ExerciseId is not null && profiles.ContainsKey(exercise.ExerciseId.Value);
+                var credits = MuscleAttribution.For(exercise.NameSnapshot, hasProfile ? profile.Primary : null,
+                    hasProfile ? profile.Secondary : null);
+                if (credits.Count == 0)
+                {
+                    unattributedSets++;
+                    if (!string.IsNullOrWhiteSpace(exercise.NameSnapshot)) unattributedExamples.Add(exercise.NameSnapshot.Trim());
+                    continue;
+                }
+
+                var primaryRegions = MuscleAttribution.PrimaryFor(exercise.NameSnapshot, hasProfile ? profile.Primary : null)
+                    .Select(credit => credit.Region).ToHashSet(StringComparer.Ordinal);
+                var session = sessionById[exercise.SessionId];
+                var trainedDate = LocalDate(session.FinishedAt!.Value, zone);
+                foreach (var credit in credits)
+                {
+                    var accumulator = accumulators[credit.Region];
+                    accumulator.Sets += credit.Weight;
+                    var key = (exercise.ExerciseId, exercise.ExerciseId is null ? exercise.NameSnapshot : "");
+                    if (accumulator.Contributions.TryGetValue(key, out var lift))
+                        accumulator.Contributions[key] = lift with { Sets = lift.Sets + credit.Weight };
+                    else
+                        accumulator.Contributions[key] = new MuscleContribution(exercise.ExerciseId, exercise.NameSnapshot, credit.Weight);
+                    if (primaryRegions.Contains(credit.Region)) accumulator.PrimarySets += credit.Weight;
+                    else accumulator.SecondarySets += credit.Weight;
+                    accumulator.Sessions.Add(session.Id);
+                    if (accumulator.LastTrainedDate is null || trainedDate > accumulator.LastTrainedDate)
+                        accumulator.LastTrainedDate = trainedDate;
+                }
             }
         }
 
@@ -106,7 +120,7 @@ public sealed class MuscleBalanceService(AppDb db, CatalogService catalog, IMemo
                 item.Sessions.Count, item.LastTrainedDate, item.Contributions.Values
                     .OrderByDescending(lift => lift.Sets).ThenBy(lift => lift.Name).ToList());
         }).ToList();
-        var result = new MuscleBalanceView(rangeValue, from, to, weeks, sessions.Count, sets.Count,
+        var result = new MuscleBalanceView(rangeValue, from, to, weeks, sessions.Count, totalSets,
             muscles, unattributedSets, unattributedExamples.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).Take(5).ToList());
         cache.Set(cacheKey, result, new MemoryCacheEntryOptions
         {
@@ -116,15 +130,19 @@ public sealed class MuscleBalanceService(AppDb db, CatalogService catalog, IMemo
         return result;
     }
 
-    private static (string Range, int Days, double Weeks) ParseRange(string? range)
+    /// Days in the range; null for "all", which runs from the first finished workout.
+    private static (string Range, int? Days) ParseRange(string? range)
     {
         var value = string.IsNullOrWhiteSpace(range) ? "1w" : range.Trim();
         return value switch
         {
-            "1w" => (value, 7, 1),
-            "1m" => (value, 30, 30d / 7),
-            "3m" => (value, 91, 91d / 7),
-            _ => throw new DomainException("Choose a muscle range of 1w, 1m, or 3m.", 400)
+            "1w" => (value, 7),
+            "1m" => (value, 30),
+            "3m" => (value, 91),
+            "6m" => (value, 182),
+            "1y" => (value, 365),
+            "all" => (value, null),
+            _ => throw new DomainException("Choose a muscle range of 1w, 1m, 3m, 6m, 1y, or all.", 400)
         };
     }
 

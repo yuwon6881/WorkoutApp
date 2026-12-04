@@ -301,4 +301,11 @@ Progression, available-weight settings, estimated strength and volume continue t
 
 Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, and training progress.
 
+Two reads are made for agents:
+
+- `GET /api/personal-api/next-workout` names the active slot's next pending day (the same day the app's Overview names: the active program's next day, else the active standalone workout, else the first saved workout as a library suggestion) and plans it with the start preview's own pass, so each set carries the load, reps and effort Start would pre-fill today, the program's prescription, and the app's reason. Nothing is saved. A load the planner cannot know (a %1RM set before a one-rep max exists, a warm-up, a reps-only movement) stays `null` with `loadUnknownReason`. `status` is `ready`, `workout_in_progress` (the plan is still the next pending day), `nothing_pending`, or `no_active_slot`. Loads are kilograms; `unit` is the user's display unit.
+- `GET /api/personal-api/trends?range=6m|1y|all&timeZone=…` returns, for up to ten requested exercises (`exerciseId`, repeatable) or the eight most-trained in the range, best estimated 1RM and known volume per week (6m) or month (1y, all), read from the same cached exercise insight the app charts, plus muscle-group balance for the same range. Unknown loads stay out of volume and mark the period `partial`.
+
+`GET /api/progress/muscles` and `GET /api/exercises/{id}/insight` also accept the longer ranges (`6m`, `1y`, `all`; insight already had `6m` and `all`).
+
 Use **Copy specification URL** to give the agent the **Agent API specification** link from Settings (`/api/personal-api/openapi.json`). It describes every supported operation. In Meta Muse, ask Muse to create a Custom Connector using that specification, then enter the token through the credential setup.

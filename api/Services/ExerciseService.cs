@@ -197,6 +197,7 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         {
             "1m" => today.AddMonths(-1),
             "6m" => today.AddMonths(-6),
+            "1y" => today.AddYears(-1),
             "all" => DateOnly.MinValue,
             _ => today.AddMonths(-3)
         };

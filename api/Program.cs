@@ -64,6 +64,8 @@ builder.Services.AddScoped<ActiveSlotService>();
 builder.Services.AddScoped<ProgramEditorService>();
 builder.Services.AddScoped<ProgressionService>();
 builder.Services.AddScoped<MuscleBalanceService>();
+builder.Services.AddScoped<PersonalNextWorkoutService>();
+builder.Services.AddScoped<PersonalTrendsService>();
 builder.Services.AddScoped<GoogleHealthWorkoutSummaryService>();
 builder.Services.AddScoped<NutritionContextService>();
 builder.Services.AddSingleton<SharedAccessTokenService>();
@@ -248,6 +250,7 @@ app.UseRateLimiter();
 app.UseDefaultFiles();app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse=c=> { if(c.File.Name=="sw.js"||c.File.Name=="index.html") c.Context.Response.Headers.CacheControl="no-cache"; } });
 app.MapGet(PersonalApiSpecification.Path, PersonalApiSpecification.Get);
 app.MapPersonalApiTokens();
+app.MapPersonalApiReads();
 app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapRevisions();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
 // `?db=1` is the page's early warm-up call; the plain probe stays database-free.
 app.MapGet("/health",async(HttpContext http,DatabaseWarmup warmup)=>
