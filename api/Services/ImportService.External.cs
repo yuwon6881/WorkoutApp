@@ -62,7 +62,7 @@ public sealed partial class ImportService
                 exercises = ExternalImportSupersets.SeparateReusedLabels(ExternalImportSupersets.MergeNumberedLabels(exercises));
             if (failuresInDay == 0) ExternalImportPath.At(dayPath + ".exercises", () => ExternalImportSupersets.Validate(exercises));
             days.Add(new DraftWorkout(id, day.Week, day.Name, day.Focus, day.Notes, exercises,
-                day.Block, day.Phase, day.PhaseWeek, day.IsRestDay) { SourceReference = day.SourceReference });
+                day.Block, day.Phase, day.PhaseWeek, day.IsRestDay, RepeatGroup: day.RepeatUncertain ? null : day.RepeatGroup?.Trim(), RepeatUncertain: day.RepeatUncertain) { SourceReference = day.SourceReference });
         }
         if (exerciseErrors.Count > 0) throw ExternalImportPath.Aggregate(exerciseErrors);
         var groups = ExternalImportPath.At("$.program.alternativeGroups", () => ExternalGroups(source.AlternativeGroups, dayKeys));
@@ -171,7 +171,7 @@ public sealed partial class ImportService
             ExternalImportOptions.ForExercise(exercise.Uncertainty, library, matched), link?.Dropped, matched);
         return new DraftExercise(Guid.NewGuid(), exercise.SourceName, matched,
             exercise.Notes, paused,exercise.SequenceGroup ?? "", exercise.Substitutions ?? [], RestSeconds: exercise.RestSeconds,
-            DemoUrl: demo, DemoLinks: links) { SourceReference = exercise.SourceReference, Uncertainty = uncertainty };
+            DemoUrl: demo, DemoLinks: links, RepeatRole: exercise.RepeatRole?.Trim()) { SourceReference = exercise.SourceReference, Uncertainty = uncertainty };
     }
 
     private static string? CheckedDemo(string? url)

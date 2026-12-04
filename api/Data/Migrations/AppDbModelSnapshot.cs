@@ -1583,6 +1583,9 @@ namespace Workout.Api.Data.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("integer");
 
+                    b.Property<string>("RepeatRole")
+                        .HasColumnType("text");
+
                     b.Property<int?>("RestSeconds")
                         .HasColumnType("integer");
 
@@ -2074,6 +2077,9 @@ namespace Workout.Api.Data.Migrations
 
                     b.Property<Guid?>("ProgramPhaseId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("RepeatGroup")
+                        .HasColumnType("text");
 
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()

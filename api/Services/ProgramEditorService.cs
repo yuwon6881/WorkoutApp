@@ -25,8 +25,8 @@ public sealed partial class ProgramEditorService(ProgramService programs, AppDb 
                     exercise.SourceName, exercise.Notes,
                     exercise.Sets.Select(ToPrescription).ToList(), exercise.SequenceGroup,
                     exercise.Substitutions, exercise.SourcePage, exercise.SlotKey, exercise.RestSeconds,
-                    exercise.DemoUrl, exercise.DemoLinks)).ToList(),
-                workout.Block, workout.Phase, workout.PhaseWeek, workout.IsRestDay, workout.SourcePage)).ToList(),
+                    exercise.DemoUrl, exercise.DemoLinks, exercise.RepeatRole)).ToList(),
+                workout.Block, workout.Phase, workout.PhaseWeek, workout.IsRestDay, workout.SourcePage, workout.RepeatGroup)).ToList(),
             input.IdempotencyId);
 
         // A program built by hand starts on standby: the lifter chooses when it becomes the one

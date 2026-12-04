@@ -31,7 +31,7 @@ public record BaselineSetSnapshot(
     string ResistanceMode,
     double? SystemLoadKg,
     // The reserve the set started with; "5+" cannot be read back from an RPE. Absent in older snapshots.
-    string? Rir = null);
+    string? Rir = null, Guid? SetId = null);
 
 public sealed partial class WorkoutService
 {
@@ -39,7 +39,7 @@ public sealed partial class WorkoutService
     {
         var baselineSets = sets.OrderBy(s => s.Position).Select(s => new BaselineSetSnapshot(
             s.Position, s.WorkingSetOrdinal, s.WeightKg, s.Reps, s.Rpe,
-            s.Warmup, s.SuggestionJson, s.ResistanceMode, s.SystemLoadKg, s.Rir)).ToList();
+            s.Warmup, s.SuggestionJson, s.ResistanceMode, s.SystemLoadKg, s.Rir, s.Id)).ToList();
 
         return Json.Write(new SessionExerciseBaseline(
             exercise.ExerciseId, exercise.NameSnapshot, exercise.Note, exercise.PrescriptionJson,

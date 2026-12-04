@@ -5,7 +5,7 @@ using Workout.Api.Domain;
 namespace Workout.Api.Services;
 
 public record ProgramWorkoutInput(int Week, string Name, string? Focus, string? Note, List<TemplateExerciseInput> Exercises,
-    string? Block = null, string? Phase = null, int PhaseWeek = 1, bool IsRestDay = false, int? SourcePage = null);
+    string? Block = null, string? Phase = null, int PhaseWeek = 1, bool IsRestDay = false, int? SourcePage = null, string? RepeatGroup = null);
 public record ProgramInput(string Name, List<ProgramWorkoutInput> Workouts, Guid? IdempotencyId = null);
 public record ProgramPhaseView(Guid Id, string Name, string Block, int WeekFrom, int WeekTo, int DurationWeeks,
     int CompletedWorkouts, int TotalWorkouts, bool Complete, int CurrentWeek = 1, int SkippedWorkouts = 0,
@@ -170,7 +170,7 @@ public sealed partial class ProgramService(AppDb db, TemplateService templates, 
             {
                 UserId = program.UserId, ProgramId = program.Id, Name = workout.Name.Trim(), Focus = workout.Focus?.Trim() ?? "",
                 Note = workout.Note?.Trim() ?? "", Week = workout.Week, Position = index,
-                Block = workout.Block?.Trim() ?? "", Phase = workout.Phase?.Trim() ?? "", PhaseWeek = workout.PhaseWeek,
+                Block = workout.Block?.Trim() ?? "", Phase = workout.Phase?.Trim() ?? "", RepeatGroup = workout.RepeatGroup, PhaseWeek = workout.PhaseWeek,
                 IsRestDay = workout.IsRestDay, SourcePage = workout.SourcePage
             };
             db.Templates.Add(template);

@@ -173,6 +173,7 @@ public static class ProgramLifecycle
 /// so every (week, position) pair is its own progression slot.
 public sealed class WorkoutTemplate : OwnedRecord
 {
+    public string? RepeatGroup { get; set; }
     public Guid? ProgramId { get; set; }
     public string Name { get; set; } = "";
     public string Focus { get; set; } = "";
@@ -199,6 +200,7 @@ public sealed class WorkoutTemplate : OwnedRecord
 
 public sealed class TemplateExercise : OwnedRecord
 {
+    public string? RepeatRole { get; set; }
     public Guid TemplateId { get; set; }
     public Guid? ExerciseId { get; set; }
     public string SourceName { get; set; } = "";

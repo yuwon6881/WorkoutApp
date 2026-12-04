@@ -138,6 +138,7 @@ public sealed partial class ProgramEditorService
 
     private static void Describe(WorkoutTemplate day, ProgramEditDayInput input, int position)
     {
+        day.RepeatGroup = input.RepeatGroup;
         day.Name = input.Name.Trim();
         day.Focus = input.Focus?.Trim() ?? "";
         day.Note = input.Note?.Trim() ?? "";

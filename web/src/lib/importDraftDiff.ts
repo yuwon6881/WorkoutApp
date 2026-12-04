@@ -11,7 +11,7 @@ export function changedDraftDays(current: ImportDraft, next: ImportDraft): Draft
     const before = current.workouts[index];
     const after = next.workouts[index];
     if (before.lineId !== after.lineId) return null;
-    if (before.exercises !== after.exercises && JSON.stringify(before.exercises) !== JSON.stringify(after.exercises))
+    if (before.repeatGroup !== after.repeatGroup || (before.exercises !== after.exercises && JSON.stringify(before.exercises) !== JSON.stringify(after.exercises)))
       changed.push(after);
   }
   return changed;

@@ -77,7 +77,7 @@ export function programToDraft(program: Program): ImportDraft {
 
 export function templateToDraft(day: Template): DraftWorkout {
   return {
-    lineId: day.id,
+    lineId: day.id, repeatGroup: day.repeatGroup,
     week: day.week,
     name: day.name,
     focus: day.focus || null,
@@ -98,7 +98,7 @@ export function templateToDraft(day: Template): DraftWorkout {
         sequenceGroup: exercise.sequenceGroup,
         substitutions: exercise.substitutions,
         sourcePage: exercise.sourcePage ?? null,
-        slotKey: exercise.slotKey ?? null,
+        repeatRole: exercise.repeatRole, slotKey: exercise.slotKey ?? null,
         restSeconds: exercise.restSeconds ?? null,
         demoUrl: exercise.demoUrl ?? null,
         demoLinks: exercise.demoLinks ?? null
@@ -116,7 +116,7 @@ export function templateExerciseInput(exercise: DraftExercise) {
     sequenceGroup: exercise.sequenceGroup || null,
     substitutions: exercise.substitutions ?? [],
     sourcePage: exercise.sourcePage ?? null,
-    slotKey: exercise.slotKey ?? null,
+    repeatRole: exercise.repeatRole, slotKey: exercise.slotKey ?? null,
     restSeconds: exercise.restSeconds ?? null,
     demoUrl: exercise.demoUrl ?? null,
     demoLinks: exercise.demoLinks ?? null

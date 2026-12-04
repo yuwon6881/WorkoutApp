@@ -18,6 +18,34 @@ export function FinishPlanChoice({ update, disabled }: { update: FinishPlanUpdat
     <p className="muted">You can save just this workout, or retry reviewing program changes.</p>
     </div> : null;
 
+  if (summary.options) return <fieldset className="exercise-scope-options finish-plan-choice" disabled={disabled}>
+    <legend>Update future workouts?</legend>
+    {summary.options.map(option => {
+      const ids = update.selected?.[option.key] ?? [];
+      const repeats = option.targets.filter(t => t.repeat && !t.skipped);
+      const eligible = option.targets.filter(t => !t.skipped);
+      const exact = repeats.length === ids.length && repeats.every(t => ids.includes(t.id));
+      const choose = (next: string[]) => update.select?.(option.key, next);
+      return <fieldset key={option.key} className="exercise-scope-options">
+        <legend>{option.label}</legend>
+        <label className="checkbox-row exercise-scope-option"><input type="radio" name={option.key} checked={!ids.length} onChange={() => choose([])} />Just this workout</label>
+        <label className="checkbox-row exercise-scope-option"><input type="radio" name={option.key} disabled={!repeats.length} checked={!!ids.length && exact}
+          onChange={() => choose(repeats.map(t => t.id))} />Future repeats of this workout day</label>
+        {repeats.length ? repeats.map(t => <small key={t.id}>{t.label}</small>) : <small>No confirmed matching repeats. Choose individual days below.</small>}
+        {option.targets.filter(t => t.skipped).map(t => <small key={t.id}>Skipped · {t.label}</small>)}
+        {!!eligible.length && <details>
+          <summary>Choose exact days ({ids.length} selected)</summary>
+          {option.key.endsWith('/note') && <label className="checkbox-row exercise-scope-option"><input type="checkbox" checked={ids.length === eligible.length}
+            onChange={e => choose(e.target.checked ? eligible.map(t => t.id) : [])} />All listed occurrences</label>}
+          {eligible.map(t => <label key={t.id} className="checkbox-row exercise-scope-option">
+            <input type="checkbox" checked={ids.includes(t.id)} onChange={e => choose(e.target.checked ? [...ids, t.id] : ids.filter(id => id !== t.id))} />{t.label}
+          </label>)}
+        </details>}
+        {!!ids.length && !exact && <p>Apply to {eligible.filter(t => ids.includes(t.id)).map(t => t.label).join(', ')}</p>}
+      </fieldset>;
+    })}
+  </fieldset>;
+
   const options: { value: Choice; label: string; detail: string }[] = [
     { value: 'session', label: 'Just this workout', detail: 'The program stays as it is' },
     ...(summary.counts.block > 0 ? [{ value: 'block' as const, label: 'Same block', detail: others(summary.counts.block) }] : []),

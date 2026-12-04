@@ -63,7 +63,8 @@ public sealed class WorkoutFinishPlanUnloggedSetTests
 
         // The swap is the only change on offer.
         Assert.Equal(["library exercise"], preview.Changes);
-        var plan = new FinishPlanUpdateInput("program", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions);
+        var plan = new FinishPlanUpdateInput("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions,
+                preview.Options!.ToDictionary(o => o.Key, o => o.Targets.Where(t => !t.Skipped).Select(t => t.Id).ToList()));
         var finished = await rig.H.Workouts.Finish(session.Id, session.Revision, default, planUpdate: plan);
 
         Assert.Equal(2, finished.Exercises.Single().Sets.Count);
@@ -94,7 +95,8 @@ public sealed class WorkoutFinishPlanUnloggedSetTests
 
         var preview = await rig.H.Workouts.PreviewFinishPlan(session.Id, default);
         Assert.Contains("sets and set types", preview.Changes);
-        var plan = new FinishPlanUpdateInput("program", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions);
+        var plan = new FinishPlanUpdateInput("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions,
+                preview.Options!.ToDictionary(o => o.Key, o => o.Targets.Where(t => !t.Skipped).Select(t => t.Id).ToList()));
         await rig.H.Workouts.Finish(session.Id, session.Revision, default, planUpdate: plan);
 
         Assert.Equal(2, (await SetsOf(rig, 2)).Count);
@@ -137,7 +139,8 @@ public sealed class WorkoutFinishPlanUnloggedSetTests
         Assert.Equal(reviewed.ChangesHash, again.ChangesHash);
         Assert.Equal(reviewed.ProgramRevision, again.ProgramRevision);
         Assert.Equal(reviewed.DayRevisions, again.DayRevisions);
-        var plan = new FinishPlanUpdateInput("program", reviewed.ChangesHash, reviewed.ProgramRevision, reviewed.DayRevisions);
+        var plan = new FinishPlanUpdateInput("selected", reviewed.ChangesHash, reviewed.ProgramRevision, reviewed.DayRevisions,
+                reviewed.Options!.ToDictionary(o => o.Key, o => o.Targets.Where(t => !t.Skipped).Select(t => t.Id).ToList()));
         await rig.H.Workouts.Finish(session.Id, session.Revision, default, planUpdate: plan);
         Assert.Equal("Back squat", (await rig.H.Db.TemplateExercises.AsNoTracking().SingleAsync(e => e.TemplateId ==
             rig.H.Db.Templates.Single(t => t.ProgramId == rig.Program.Id && t.Week == 2).Id)).SourceName);

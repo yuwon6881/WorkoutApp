@@ -66,10 +66,10 @@ const blockLabel = (value: string | null | undefined) => {
 /// an untouched past day look edited.
 export function daySignature(day: DraftWorkout): string {
   return JSON.stringify([
-    text(day.name), text(day.focus), text(day.notes), blockLabel(day.block), text(day.phase), day.isRestDay,
+    text(day.name), text(day.focus), text(day.notes), blockLabel(day.block), text(day.phase), day.isRestDay, text(day.repeatGroup),
     day.exercises.map(exercise => [
       exercise.exerciseId, text(exercise.sourceName), text(exercise.notes), text(exercise.sequenceGroup),
-      exercise.restSeconds ?? null, exercise.slotKey ?? null,
+      exercise.restSeconds ?? null, exercise.slotKey ?? null, text(exercise.repeatRole),
       exercise.sets.map(set => [
         set.repMin, set.repMax, set.targetRpe, set.restSeconds, text(set.tempo), text(set.loadText), text(set.notes),
         text(set.repsText), text(set.restText), text(set.rir), set.warmup, set.resistanceMode ?? 'external'
@@ -133,7 +133,7 @@ export function draftToProgramEdit(
       note: day.notes || null,
       block: day.block || null,
       phase: day.phase || null,
-      phaseWeek: day.phaseWeek,
+      repeatGroup: day.repeatGroup, phaseWeek: day.phaseWeek,
       isRestDay: day.isRestDay,
       sourcePage: day.sourcePage ?? null,
       exercises: day.exercises.map(templateExerciseInput)

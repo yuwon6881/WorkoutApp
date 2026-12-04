@@ -7,7 +7,7 @@ namespace Workout.Api.Services;
 /// that day (its history, progress, and slot identities); any other id is a new day.
 public record ProgramEditDayInput(Guid? Id, int Week, string Name, string? Focus, string? Note,
     List<TemplateExerciseInput> Exercises, string? Block = null, string? Phase = null, int PhaseWeek = 1,
-    bool IsRestDay = false, int? SourcePage = null);
+    bool IsRestDay = false, int? SourcePage = null, string? RepeatGroup = null);
 
 /// The whole edited program. Days are listed in order; a day's position in its week is its place
 /// among the days that share its week number.
@@ -29,7 +29,7 @@ internal static class ProgramDayComparer
 
     public static bool Same(WorkoutTemplate day, IReadOnlyList<TemplateExercise> rows, ProgramEditDayInput input, bool strict)
     {
-        if (Text(day.Name) != Text(input.Name) || Text(day.Focus) != Text(input.Focus) || Text(day.Note) != Text(input.Note)
+        if (day.RepeatGroup != input.RepeatGroup || Text(day.Name) != Text(input.Name) || Text(day.Focus) != Text(input.Focus) || Text(day.Note) != Text(input.Note)
             || BlockLabel(day.Block) != BlockLabel(input.Block) || Text(day.Phase) != Text(input.Phase)
             || day.IsRestDay != input.IsRestDay) return false;
         if (strict && (day.PhaseWeek != input.PhaseWeek || day.SourcePage != input.SourcePage)) return false;
@@ -45,7 +45,7 @@ internal static class ProgramDayComparer
     {
         if (row.ExerciseId != input.ExerciseId || Text(row.SourceName) != Text(input.SourceName)
             || Text(row.Note) != Text(input.Note) || Text(row.SequenceGroup) != Text(input.SequenceGroup)
-            || row.RestSeconds != input.RestSeconds || (input.SlotKey is { } slot && slot != row.SlotKey)) return false;
+            || row.RepeatRole != input.RepeatRole || row.RestSeconds != input.RestSeconds || (input.SlotKey is { } slot && slot != row.SlotKey)) return false;
         var sets = Json.Read<List<SetPrescription>>(row.SetsJson);
         if (sets.Count != input.Sets.Count) return false;
         for (var index = 0; index < sets.Count; index++)

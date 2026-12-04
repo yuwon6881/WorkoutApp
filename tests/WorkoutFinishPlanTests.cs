@@ -15,22 +15,36 @@ public sealed class WorkoutFinishPlanTests
         await h.SignIn();
         await h.Seed(new SeedExercise("bench", "Bench", "Chest", "Barbell", null));
         var id = await h.ExerciseId("bench");
-        var exercise = Harness.Exercise(id, "Bench", Harness.Set(5, 5) with { Warmup = true }, Harness.Set(8, 10));
+        var exercise = Harness.Exercise(id, "Bench", Harness.Set(5, 5) with { Warmup = true }, Harness.Set(5, 5) with { Warmup = true }, Harness.Set(8, 10));
         var program = await h.Programs.Create(new ProgramInput("Program", [
-            new ProgramWorkoutInput(1, "First", "Push", null, [exercise]),
-            new ProgramWorkoutInput(2, "Second", "Push", null, [exercise])
+            new ProgramWorkoutInput(1, "First", "Push", null, [exercise with { RepeatRole = "main" }], RepeatGroup: "full"),
+            new ProgramWorkoutInput(2, "Upper", "Push", null, [exercise], RepeatGroup: "upper"),
+            new ProgramWorkoutInput(3, "Renamed", "Push", null, [exercise with { RepeatRole = "main" }], RepeatGroup: "full"),
+            new ProgramWorkoutInput(4, "No warm-ups", "Push", null, [exercise with { RepeatRole = "main", Sets = [Harness.Set(8, 10), Harness.Set(8, 10), Harness.Set(8, 10)] }], RepeatGroup: "full")
         ]), true, null, default);
         var session = await h.Workouts.Start(program.Workouts.Single(day => day.Week == 1).Id, null, default);
         var active = session.Exercises.Single();
         session = await h.Workouts.Save(session.Id, new SessionInput(null,
-            [new SessionExerciseInput(id, active.Name, null, [active.Prescription[1]],
-                [new SetInput(60, 8, 8, true, Id: active.Sets[1].Id)], Id: active.Id)], session.Revision, null), default);
+            [new SessionExerciseInput(id, active.Name, "Brace", [active.Prescription[1], active.Prescription[2]],
+                [new SetInput(null, null, null, false, Warmup: true, Id: active.Sets[1].Id), new SetInput(60, 8, 8, true, Id: active.Sets[2].Id)], Id: active.Id)], session.Revision, null), default);
 
         var preview = await h.Workouts.PreviewFinishPlan(session.Id, default);
-        Assert.Equal("Removed 1 warm-up set", Assert.Single(Assert.Single(preview.Edits).Changes));
+        var option = Assert.Single(preview.Options!, o => o.Key.Contains("/remove/"));
+        Assert.Contains("position 1", option.Label);
+        var cue = Assert.Single(preview.Options!, o => o.Key.EndsWith("/note"));
+        Assert.Contains("No warm-ups", Assert.Single(option.Targets, t => t.Skipped).Label);
+        Assert.DoesNotContain(option.Targets, t => t.Label.Contains("Upper"));
+        var repeat = Assert.Single(option.Targets, t => t.Repeat && !t.Skipped);
+        Assert.Contains("Renamed", repeat.Label);
         var saved = await h.Workouts.Finish(session.Id, session.Revision, default, planUpdate:
-            new FinishPlanUpdateInput("program", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions));
-        Assert.Equal("Removed 1 warm-up set", Assert.Single(Assert.Single(saved.ProgramUpdates!).Changes));
+            new FinishPlanUpdateInput("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions, new() { [option.Key] = [repeat.Id], [cue.Key] = cue.Targets.Select(t => t.Id).ToList() }));
+        foreach (var day in program.Workouts)
+        {
+            var row = await h.Db.TemplateExercises.SingleAsync(r => r.TemplateId == day.Id);
+            Assert.Equal(day.Week == 1 ? "" : "Brace", row.Note);
+            Assert.Equal(day.Week == 3 ? 2 : 3, Json.Read<List<SetPrescription>>(row.SetsJson).Count);
+        }
+        Assert.Contains("Removed 1 warm-up set", saved.ProgramUpdates!.SelectMany(u => u.Changes));
     }
 
     [Fact]
@@ -96,7 +110,8 @@ public sealed class WorkoutFinishPlanTests
                 exercise.Sets.Select(set => new SetInput(set.WeightKg, set.Reps, set.Rpe, set.Done, Id: set.Id, Rir: set.Rir)).ToList(), Id: exercise.Id)], edited.Revision, null), default);
         var preview = await h.Workouts.PreviewFinishPlan(edited.Id, default);
         await h.Workouts.Finish(edited.Id, edited.Revision, default, planUpdate:
-            new FinishPlanUpdateInput("program", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions));
+            new FinishPlanUpdateInput("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions,
+                preview.Options!.ToDictionary(o => o.Key, o => o.Targets.Where(t => !t.Skipped).Select(t => t.Id).ToList())));
         var other = await h.Db.Templates.SingleAsync(t => t.ProgramId == edited.ProgramId && t.Week == 2);
         var row = await h.Db.TemplateExercises.SingleAsync(e => e.TemplateId == other.Id);
         var set = Json.Read<List<SetPrescription>>(row.SetsJson).Single();
@@ -104,6 +119,35 @@ public sealed class WorkoutFinishPlanTests
         Assert.Equal(6, set.RepMin);
         Assert.Equal(8, set.RepMax);
         Assert.Equal("3", set.Rir);
+    }
+
+    [Fact]
+    public async Task Pair_review_maps_roles_after_reordering_and_keeps_the_source_unchanged()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench", "Chest", "Barbell", null));
+        var id = await h.ExerciseId("bench");
+        var first = Harness.Exercise(id, "Bench", Harness.Set(8, 10)) with { RepeatRole = "top" };
+        var second = first with { RepeatRole = "backoff" };
+        var program = await h.Programs.Create(new ProgramInput("Pairs", [
+            new ProgramWorkoutInput(1, "First", null, null, [first, second], RepeatGroup: "full"),
+            new ProgramWorkoutInput(2, "Later", null, null, [second, first], RepeatGroup: "full")
+        ]), true, null, default);
+        var session = await h.Workouts.Start(program.Workouts.Single(d => d.Week == 1).Id, null, default);
+        session = await h.Workouts.Save(session.Id, new SessionInput(null,
+            session.Exercises.Select((e, i) => new SessionExerciseInput(id, e.Name, e.Note, e.Prescription,
+                [new SetInput(60, 8, 8, true, Id: e.Sets[0].Id)], SequenceGroup: $"A{i + 1}", Id: e.Id)).ToList(),
+            session.Revision, null), default);
+        var preview = await h.Workouts.PreviewFinishPlan(session.Id, default);
+        var option = Assert.Single(preview.Options!, o => o.Key == "pairs");
+        var target = Assert.Single(option.Targets, t => t.Repeat && !t.Skipped);
+        Assert.Contains("A2", target.Label);
+        await h.Workouts.Finish(session.Id, session.Revision, default, planUpdate:
+            new("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions, new() { [option.Key] = [target.Id] }));
+        var rows = await h.Db.TemplateExercises.Where(r => r.TemplateId == target.Id).OrderBy(r => r.Position).ToListAsync();
+        Assert.Equal(["A2", "A1"], rows.Select(r => r.SequenceGroup));
+        Assert.All(await h.Db.TemplateExercises.Where(r => r.TemplateId != target.Id).ToListAsync(), r => Assert.Empty(r.SequenceGroup));
     }
 
     private static async Task<SessionView> Prepare(Harness h)

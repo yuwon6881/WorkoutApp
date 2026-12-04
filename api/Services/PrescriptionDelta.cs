@@ -10,13 +10,13 @@ internal sealed record PrescriptionDelta(List<RemovedPrescription> Removed, Dict
 {
     public bool Changed => Removed.Count > 0 || Patches.Count > 0 || Appended.Count > 0;
 
-    public static PrescriptionDelta Between(List<SetPrescription> before, List<SetPrescription> after)
+    public static PrescriptionDelta Between(List<SetPrescription> before, List<SetPrescription> after, bool planned = false, Queue<int>? knownRemovals = null)
     {
         var working = before.ToList();
         var removed = new List<RemovedPrescription>();
         while (working.Count > after.Count)
         {
-            var index = Enumerable.Range(0, working.Count).OrderByDescending(i => working.Where((_, at) => at != i)
+            var index = knownRemovals?.Dequeue() ?? Enumerable.Range(0, working.Count).OrderByDescending(i => working.Where((_, at) => at != i)
                 .Zip(after).Count(pair => pair.First == pair.Second)).ThenByDescending(i => i).First();
             removed.Add(new(index, working[index].Warmup));
             working.RemoveAt(index);
@@ -26,11 +26,11 @@ internal sealed record PrescriptionDelta(List<RemovedPrescription> Removed, Dict
         {
             var old = JsonSerializer.SerializeToNode(working[i], Json.Options)!.AsObject();
             var next = JsonSerializer.SerializeToNode(after[i], Json.Options)!.AsObject();
-            // Only a set's type (a warm-up flag or a technique written in its notes) is structure.
-            // Its reps, load and effort targets are read from the program and history each session,
-            // so they are never carried, even beside a type change: another occurrence keeps its own.
-            // The one exception is the effort a type itself sets (a warm-up has none, AMRAP is to failure).
+            // Finished sessions compare prescriptions separately from actual logged values.
             var structural = StructureFields.Where(field => !Same(field, old[field], next[field])).ToList();
+            if (planned)
+                foreach (var fields in new string[][] { ["repMin", "repMax", "repsText"], ["loadText"], ["restSeconds", "restText"] })
+                    if (fields.Any(field => !Same(field, old[field], next[field]))) structural.AddRange(fields);
             if (structural.Count == 0) continue;
             if (structural.Contains(StructureFlag) || IsAmrap(working[i]) != IsAmrap(after[i])) structural.AddRange(EffortFields);
             var patch = new JsonObject();
@@ -56,6 +56,22 @@ internal sealed record PrescriptionDelta(List<RemovedPrescription> Removed, Dict
         if (Provenance.Contains(field) || JsonNode.DeepEquals(before, after)) return true;
         static bool Blank(JsonNode? node) => node is null || node is JsonValue value && value.TryGetValue<string>(out var text) && text.Length == 0;
         return Blank(before) && Blank(after);
+    }
+
+    public bool Fits(List<SetPrescription> source, List<SetPrescription> target)
+    {
+        static string Kind(SetPrescription s) => s.Warmup ? "warmup" : SetTechniques.Of(s.Notes) ?? (IsAmrap(s) ? "amrap" : "working");
+        var a = source.Select(Kind).ToList();
+        var b = target.Select(Kind).ToList();
+        bool Matches(int i) => i < a.Count && i < b.Count && a[i] == b[i]
+            && a.Take(i).Count(k => k == a[i]) == b.Take(i).Count(k => k == b[i]);
+        foreach (var removal in Removed)
+        {
+            if (b.Count <= 1 || !Matches(removal.Index)) return false;
+            a.RemoveAt(removal.Index);
+            b.RemoveAt(removal.Index);
+        }
+        return Patches.Keys.All(Matches) && b.Count + Appended.Count <= 24;
     }
 
     public List<SetPrescription> Apply(List<SetPrescription> current, bool timed = false)

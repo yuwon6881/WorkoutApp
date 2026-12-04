@@ -69,6 +69,15 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
   });
   return (
     <section className="panel irev-panel" ref={ref}>
+      <details>
+        <summary>Review repeating days</summary>
+        <p>Open a day to edit its group and exercise roles. Unlinked days require manual selection at finish.</p>
+        {[...new Set(draft.workouts.filter(d => !d.isRestDay).map(d => d.repeatGroup || ''))].map(group =>
+          <section key={group}><strong>{group || 'Unlinked'}</strong>
+            {draft.workouts.filter(d => !d.isRestDay && (d.repeatGroup || '') === group).map(d =>
+              <p key={d.lineId}>Week {d.week} · {d.name}{d.repeatUncertain && !d.repeatGroup ? " (confirm repeat)" : ""} · {d.exercises.map(e => e.sourceName + ' (' + (e.repeatRole || 'unlinked') + ')').join(', ')}</p>)}
+          </section>)}
+      </details>
       <div className="irev-header">
         <div className="irev-header-title-row">
           <h2>Review</h2>

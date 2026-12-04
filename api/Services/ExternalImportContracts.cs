@@ -10,6 +10,8 @@ internal sealed class ExternalProgram
 
 internal sealed class ExternalDay
 {
+    public string? RepeatGroup { get; init; }
+    public bool RepeatUncertain { get; init; }
     public required string Key { get; init; }
     public required int Week { get; init; }
     public required string Name { get; init; }
@@ -25,6 +27,7 @@ internal sealed class ExternalDay
 
 internal sealed class ExternalExercise
 {
+    public string? RepeatRole { get; init; }
     public required string SourceName { get; init; }
     public string? Notes { get; init; }
     public string? SequenceGroup { get; init; }

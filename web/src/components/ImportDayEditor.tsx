@@ -107,6 +107,13 @@ export function DayEditor({
           onBlur={() => save(draft)}
         />
       </div>
+      {!draft.isRestDay && <details>
+        <summary>Future repeats · {draft.repeatGroup || 'Unlinked'}</summary>
+        <p>Use the same group on matching days, even in alternating weeks. Give matching exercises the same role, unique within each day. Leave uncertain links blank to choose manually at finish.</p>
+        <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={() => save(draft)} />
+        {draft.exercises.map((row, i) => <Field key={row.lineId} name={'role-' + row.lineId} label={i + 1 + '. ' + row.sourceName + ' role'} value={row.repeatRole ?? ''}
+          onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={() => save(draft)} />)}
+      </details>}
       {draft.isRestDay ? (
         <div className="ids-rest-callout rest-callout" role="status">
           <span className="ids-rest-icon" aria-hidden="true">

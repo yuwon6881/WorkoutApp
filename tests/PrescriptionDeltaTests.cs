@@ -8,6 +8,15 @@ namespace Workout.Tests;
 /// it was (a type switched and switched back, a note cleared) is not a change worth asking about.
 public sealed class PrescriptionDeltaTests
 {
+    [Fact]
+    public void Removal_requires_the_same_kind_and_planned_changes_are_explicit()
+    {
+        var warm = Set() with { Warmup = true };
+        var delta = PrescriptionDelta.Between([warm, Set()], [Set()]);
+        Assert.False(delta.Fits([warm, Set()], [Set(), warm]));
+        Assert.True(PrescriptionDelta.Between([Set()], [Set(reps: 6)], planned: true).Changed);
+    }
+
     private static SetPrescription Set(string? notes = null, string rpeSource = "extracted", int reps = 8)
         => new(reps, 10, null, 90, null, null, notes, Rir: "2", RpeSource: rpeSource);
 

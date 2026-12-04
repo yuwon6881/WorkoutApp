@@ -10,10 +10,10 @@ public sealed class ExternalImportConversionTests
 {
     private const string Fixture = """
     {"version":1,"verified":true,"program":{"name":"Strength","sourceWeekDays":10,"days":[
-      {"key":"upper","week":1,"name":"Upper","block":"Base","phase":"Build","phaseWeek":1,
+      {"key":"upper","repeatGroup":"upper-a","week":1,"name":"Upper","block":"Base","phase":"Build","phaseWeek":1,
        "sourceReference":{"kind":"sheetCell","sheet":"Plan","cell":"A1:B2"},"exercises":[
         {"sourceName":"Bench press","exerciseId":"00000000-0000-0000-0000-000000000001","lineId":"00000000-0000-0000-0000-000000000002",
-         "sequenceGroup":"A","substitutions":["Dumbbell press"],"notes":"Controlled","demoUrl":"https://youtu.be/abc123","demoLinks":{"Dumbbell press":"https://youtu.be/def456"},
+         "repeatRole":"top","sequenceGroup":"A","substitutions":["Dumbbell press"],"notes":"Controlled","demoUrl":"https://youtu.be/abc123","demoLinks":{"Dumbbell press":"https://youtu.be/def456"},
          "sourceReference":{"kind":"pdfPage","page":2},"uncertainty":{"flag":true,"reason":"Check load"},
          "sets":[{"repMin":8,"repMax":10,"targetRpe":8,"rir":"2","restSeconds":120,"tempo":"3-0-1","loadText":"70%","notes":"Slow","repsText":"8-10","restText":"2 min","warmup":false,
                   "sourceReference":{"kind":"text","text":"Table 1"},"uncertainty":{"flag":true,"reason":"Check reps"}}]},
@@ -96,6 +96,8 @@ public sealed class ExternalImportConversionTests
         Assert.Contains(view.ReviewIssues!, issue => issue.Code == "external_source_unverified");
         var draft = view.Draft!;
         Assert.Equal(10, draft.SourceWeekDays);
+        Assert.Equal("upper-a", draft.Workouts[0].RepeatGroup);
+        Assert.Equal("top", draft.Workouts[0].Exercises[0].RepeatRole);
         Assert.Equal(("Base", "Build", 1), (draft.Workouts[0].Block, draft.Workouts[0].Phase, draft.Workouts[0].PhaseWeek));
         Assert.Equal("sheetCell", draft.Workouts[0].SourceReference!.Kind);
         var exercise = draft.Workouts[0].Exercises[0];

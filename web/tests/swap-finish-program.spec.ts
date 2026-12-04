@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './signIn';
 
-// A swapped exercise with a set left unlogged, finished with "Whole program": one tap must be enough.
-test('finishing a swapped workout with the whole-program update succeeds on the first try', async ({ page }, info) => {
+// A swapped exercise with a set left unlogged, finished with future repeats: one tap must be enough.
+test('finishing a swapped workout with the alternating-week update succeeds on the first try', async ({ page }, info) => {
   await signIn(page, 'e2e-lifter');
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const open = await (await page.request.get('/api/workouts/active')).json();
@@ -11,10 +11,10 @@ test('finishing a swapped workout with the whole-program update succeeds on the 
   const bench = catalog.find((exercise: { name: string }) => exercise.name === 'Barbell bench press') ?? catalog[0];
   const other = catalog.find((exercise: { id: string }) => exercise.id !== bench.id);
   const set = { repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 };
-  const exercise = { exerciseId: bench.id, sourceName: bench.name, sets: [set, set, set], restSeconds: 120 };
+  const exercise = { repeatRole: "main", exerciseId: bench.id, sourceName: bench.name, sets: [set, set, set], restSeconds: 120 };
   const created = await page.request.post('/api/programs', { headers, data: {
     name: `Swap finish ${info.project.name} ${Date.now()}`,
-    workouts: [1, 2, 3].map(week => ({ week, name: `Day ${week}`, exercises: [exercise] }))
+    workouts: [1, 2, 3].map(week => ({ week, repeatGroup: week === 2 ? "upper" : "full", name: `Day ${week}`, exercises: [exercise] }))
   } });
   expect(created.ok(), await created.text()).toBeTruthy();
   const program = await created.json();
@@ -43,7 +43,7 @@ test('finishing a swapped workout with the whole-program update succeeds on the 
     await page.getByRole('button', { name: 'Workout options', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Finish workout', exact: true }).click();
     await expect(page.getByText('unlogged set will be left out')).toBeVisible();
-    await page.getByRole('radio', { name: /Whole program|Same block/ }).first().check();
+    await page.getByRole('radio', { name: /Future repeats of this workout day/ }).first().check();
     await expect(page.getByRole('button', { name: 'Save workout', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Save workout', exact: true }).click();
     await expect(page.getByText('Workout complete', { exact: true })).toBeVisible({ timeout: 15000 });
@@ -51,12 +51,12 @@ test('finishing a swapped workout with the whole-program update succeeds on the 
     const updates = page.getByRole('region', { name: 'Program updated' });
     await expect(updates.getByText(other.name, { exact: true })).toBeVisible();
     await expect(updates.getByText('Changed the linked exercise', { exact: true })).toBeVisible();
-    await expect(updates.getByText('3 occurrences updated', { exact: true })).toBeVisible();
+    await expect(updates.getByText('1 occurrence updated', { exact: true })).toBeVisible();
 
     // The update carried the swap and nothing else: every day keeps its three sets and its 120 s rest timer.
     const saved = await (await page.request.get(`/api/programs/${program.id}`)).json();
     for (const day of saved.workouts) {
-      expect(day.exercises[0].exerciseId).toBe(other.id);
+      expect(day.exercises[0].exerciseId).toBe(day.week === 3 ? other.id : bench.id);
       expect(day.exercises[0].sets).toHaveLength(3);
       expect(day.exercises[0].restSeconds).toBe(120);
     }

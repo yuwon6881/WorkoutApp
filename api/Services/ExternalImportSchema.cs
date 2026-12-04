@@ -22,11 +22,11 @@ internal static class ExternalImportSchema
         Required(program, "name", "days");
         Each(program, "days", day =>
         {
-            Object(day, "day", ["key", "week", "name", "focus", "notes", "block", "phase", "phaseWeek", "isRestDay", "sourceReference", "exercises"]);
+            Object(day, "day", ["key", "week", "name", "focus", "notes", "block", "phase", "repeatGroup", "repeatUncertain", "phaseWeek", "isRestDay", "sourceReference", "exercises"]);
             Required(day, "key", "week", "name", "exercises");
             Reference(day); Each(day, "exercises", exercise =>
             {
-                Object(exercise, "exercise", ["sourceName", "notes", "sequenceGroup", "substitutions", "restSeconds", "demoUrl", "demoLinks", "sourceReference", "uncertainty", "sets"]);
+                Object(exercise, "exercise", ["sourceName", "notes", "repeatRole", "sequenceGroup", "substitutions", "restSeconds", "demoUrl", "demoLinks", "sourceReference", "uncertainty", "sets"]);
                 Required(exercise, "sourceName", "sets");
                 Reference(exercise); Uncertainty(exercise); LinkAndSubstitutionTypes(exercise);
                 Each(exercise, "sets", set =>

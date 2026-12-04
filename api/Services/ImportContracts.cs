@@ -21,7 +21,7 @@ public record DraftExercise(
     string? DemoUrl = null, Dictionary<string, string>? DemoLinks = null,
     /// The written movement this row names, shared by every occurrence however a page cased or placed it.
     /// Derived on every save so the editor can offer an edit to the other occurrences without re-deriving it.
-    string? MovementKey = null)
+    string? MovementKey = null, string? RepeatRole = null)
 {
     private ImportSourceReference? sourceReference;
     public ImportSourceReference? SourceReference { get => sourceReference ?? ImportSourceReference.FromPage(SourcePage); init => sourceReference = value; }
@@ -31,7 +31,7 @@ public record DraftExercise(
 public record DraftWorkout(
     Guid LineId, int Week, string Name, string? Focus, string? Notes, List<DraftExercise> Exercises,
     string? Block = null, string? Phase = null, int PhaseWeek = 1, bool IsRestDay = false,
-    int? SourcePage = null, Guid? BlockId = null, Guid? WeekId = null)
+    int? SourcePage = null, Guid? BlockId = null, Guid? WeekId = null, string? RepeatGroup = null, bool RepeatUncertain = false)
 {
     private ImportSourceReference? sourceReference;
     public ImportSourceReference? SourceReference { get => sourceReference ?? ImportSourceReference.FromPage(SourcePage); init => sourceReference = value; }

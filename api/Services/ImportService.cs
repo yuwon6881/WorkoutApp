@@ -208,8 +208,8 @@ public sealed partial class ImportService(AppDb db, CatalogService catalog, Prog
             draft.Workouts.Select(w => new ProgramWorkoutInput(w.Week, w.Name, w.Focus, w.Notes,
                 w.Exercises.Select(e => new TemplateExerciseInput(e.ExerciseId, e.SourceName, e.Notes,
                     e.Sets.Select(ToPrescription).ToList(), e.SequenceGroup, e.Substitutions, e.SourcePage, e.SlotKey,
-                    e.RestSeconds, e.DemoUrl, e.DemoLinks)).ToList(),
-                w.Block, w.Phase, w.PhaseWeek, w.IsRestDay, w.SourcePage)).ToList(), null);
+                    e.RestSeconds, e.DemoUrl, e.DemoLinks, e.RepeatRole)).ToList(),
+                w.Block, w.Phase, w.PhaseWeek, w.IsRestDay, w.SourcePage, w.RepeatGroup)).ToList(), null);
         await programs.Validate(input, ct, allowMissingWorkingRpe: true);
         // Imported drafts always enter Standby. Even a completed PDF must be explicitly
         // activated by the user so a mistaken import never displaces the current program.
