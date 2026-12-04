@@ -11,7 +11,7 @@ public sealed record StartPreviewExercise(Guid TemplateExerciseId, List<StartPre
 
 /// Everything Start would write for one planned exercise, before it is thrown away. The app's
 /// preview reads only the loads; the personal API also reads names, reps, effort and reasons.
-internal sealed record PlannedPreviewExercise(SessionExercise Exercise, List<CompletedSet> Sets);
+internal sealed record PlannedPreviewExercise(SessionExercise Exercise, List<CompletedSet> Sets, LoadOptions? ExternalLoadOptions);
 
 public sealed partial class WorkoutService
 {
@@ -34,11 +34,12 @@ public sealed partial class WorkoutService
         var session = new WorkoutSession { UserId = db.CurrentUser!.Value, TemplateId = template.Id, Name = template.Name };
         try
         {
-            await PlanSessionSets(session, template, contextResult, ChooseBodyWeight(contextResult.Context), ct);
+            var previewLoads = new Dictionary<Guid, LoadOptions>();
+            await PlanSessionSets(session, template, contextResult, ChooseBodyWeight(contextResult.Context), ct, previewLoads);
             var sets = db.Sets.Local.ToLookup(set => set.SessionExerciseId);
             return db.SessionExercises.Local.Where(row => row.SessionId == session.Id && row.SourceTemplateExerciseId is not null)
                 .OrderBy(row => row.Position)
-                .Select(row => new PlannedPreviewExercise(row, sets[row.Id].OrderBy(set => set.Position).ToList()))
+                .Select(row => new PlannedPreviewExercise(row, sets[row.Id].OrderBy(set => set.Position).ToList(), previewLoads.GetValueOrDefault(row.Id)))
                 .ToList();
         }
         finally { db.ChangeTracker.Clear(); }

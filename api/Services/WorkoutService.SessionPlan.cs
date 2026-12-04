@@ -9,7 +9,7 @@ public sealed partial class WorkoutService
     /// Adds a new session's exercises and sets, with every suggestion frozen from today's history. Start
     /// saves the result; a start preview reads it and throws it away, so both show the same loads.
     private async Task PlanSessionSets(WorkoutSession session, WorkoutTemplate template, NutritionContextResult contextResult,
-        BodyWeightSnapshot? bodyWeight, CancellationToken ct)
+        BodyWeightSnapshot? bodyWeight, CancellationToken ct, Dictionary<Guid, LoadOptions>? previewLoads = null)
     {
         var planned = await db.TemplateExercises.AsNoTracking().Where(e => e.TemplateId == template.Id).OrderBy(e => e.Position).ToListAsync(ct);
         var account = await LoadRuleReader.ReadAccountContext(db, ct);
@@ -41,6 +41,11 @@ public sealed partial class WorkoutService
             var previous = histories.GetValueOrDefault(historyKey) ?? [];
             var lastTrained = ProgressionLayoff.Newest(previous.Values.SelectMany(exposures => exposures));
             var step = plan.ExerciseId is { } id2 && info.TryGetValue(id2, out var found) ? found.StepKg : Progression.DefaultStep(userUnit);
+            if (previewLoads is not null && loadModel == LoadModels.External)
+            {
+                var available = plan.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null;
+                previewLoads.Add(exercise.Id, new LoadOptions(step, AvailableLoadsKg: available));
+            }
             var oneRepMax = OneRepMaxFor(prescription, loadModel, previous.Values.SelectMany(rows => rows));
             var workingOrdinal = 0;
             // Timed holds are measured in seconds; the rep-based progression has nothing honest to suggest.

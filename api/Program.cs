@@ -251,6 +251,7 @@ app.UseDefaultFiles();app.UseStaticFiles(new StaticFileOptions { OnPrepareRespon
 app.MapGet(PersonalApiSpecification.Path, PersonalApiSpecification.Get);
 app.MapPersonalApiTokens();
 app.MapPersonalApiReads();
+app.MapTrainingCheckIns();
 app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapRevisions();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
 // `?db=1` is the page's early warm-up call; the plain probe stays database-free.
 app.MapGet("/health",async(HttpContext http,DatabaseWarmup warmup)=>
@@ -273,6 +274,7 @@ await using(var scope=app.Services.CreateAsyncScope())
     {
         await db.Database.EnsureCreatedAsync();
         await SqliteImportCompatibility.EnsureEffortCapability(db, CancellationToken.None);
+        await SqliteTrainingCheckInCompatibility.EnsureTable(db);
     }
     else if(builder.Configuration.GetValue("Database:MigrateOnStartup",true)||args.Contains("--migrate-only")||args.Any(a=>a.StartsWith("--seed-exercises=",StringComparison.Ordinal)))
     {

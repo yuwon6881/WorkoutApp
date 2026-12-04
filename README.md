@@ -297,9 +297,13 @@ Every library exercise declares `weightBasis`: `per_side` or `total`. Dumbbell b
 Progression, available-weight settings, estimated strength and volume continue to use the recorded load, without an automatic factor of two. A per-side setting describes how to enter weight; it does not say how many implements or sides a set trains. Historical numbers are unchanged because earlier entry conventions cannot be inferred. Existing custom exercises default to total. [Full exercise classification](docs/EXERCISE_WEIGHT_BASIS_AUDIT.md).
 
 
+## Daily training check-in
+
+Open **Daily check-in** from Overview to record sleep hours, soreness and energy for a date. You can leave any individual field blank, edit past dates or remove a record. Soreness runs from 1 (none) to 5 (severe), and energy from 1 (low) to 5 (high).
+
 ## Personal API
 
-Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, and training progress.
+Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, training progress and dated training check-ins. Next-workout includes an external warm-up ramp, sized to the prescribed number of warm-up sets and the available gym loads.
 
 Two reads are made for agents:
 

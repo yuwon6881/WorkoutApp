@@ -2148,6 +2148,31 @@ namespace Workout.Api.Data.Migrations
                     b.ToTable("PersonalApiTokens");
                 });
 
+            modelBuilder.Entity("Workout.Api.Domain.TrainingCheckIn", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("Energy")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("SleepHours")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("Soreness")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Date");
+
+                    b.ToTable("TrainingCheckIns");
+                });
+
             modelBuilder.Entity("Workout.Api.Data.AiConversation", b =>
                 {
                     b.HasOne("Workout.Api.Data.AppUser", null)
@@ -2490,6 +2515,15 @@ namespace Workout.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Workout.Api.Domain.PersonalApiToken", b =>
+                {
+                    b.HasOne("Workout.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workout.Api.Domain.TrainingCheckIn", b =>
                 {
                     b.HasOne("Workout.Api.Data.AppUser", null)
                         .WithMany()

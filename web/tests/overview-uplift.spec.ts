@@ -3,6 +3,29 @@ import { signIn } from './signIn';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+test('daily check-in saves, reopens and deletes dated recovery data', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/');
+  const action = page.getByRole('button', { name: 'Daily check-in', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Daily check-in' });
+  await action.click();
+  await dialog.getByLabel('Check-in date').fill('2026-01-12');
+  await dialog.getByLabel('Sleep (hours)').fill('7.5');
+  await dialog.getByLabel('Soreness (1 none, 5 severe)').fill('2');
+  await dialog.getByLabel('Energy (1 low, 5 high)').fill('4');
+  await dialog.getByRole('button', { name: 'Save check-in' }).click();
+  await expect(dialog).toBeHidden();
+
+  await action.click();
+  await dialog.getByLabel('Check-in date').fill('2026-01-12');
+  await expect(dialog.getByLabel('Sleep (hours)')).toHaveValue('7.5');
+  await expect(dialog.getByLabel('Soreness (1 none, 5 severe)')).toHaveValue('2');
+  await expect(dialog.getByLabel('Energy (1 low, 5 high)')).toHaveValue('4');
+  await dialog.getByRole('button', { name: 'Delete check-in' }).click();
+  await dialog.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test('navigation previews before Start and keeps starting through temporary server failures', async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };

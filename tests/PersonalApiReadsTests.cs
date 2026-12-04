@@ -37,7 +37,7 @@ public sealed class PersonalApiReadsTests
         await using var _ = h;
         var warmup = Harness.Set(5, 5) with { Warmup = true };
         var template = await h.Templates.Create(Harness.Template("Push day",
-            Harness.Exercise(benchId, "Bench press", warmup, Harness.Set(8, 10), Harness.Set(8, 10))), null, 1, 0, default);
+            Harness.Exercise(benchId, "Bench press", warmup, warmup, warmup, Harness.Set(8, 10), Harness.Set(8, 10))), null, 1, 0, default);
         await LogBench(h, template.Id, 80, 10);
         template = await h.Templates.Get(template.Id, default);
         await h.ActiveSlot.SetTemplateActive(template.Id, true, template.Revision, default);
@@ -52,8 +52,8 @@ public sealed class PersonalApiReadsTests
         var exercise = Assert.Single(next.Workout.Exercises);
         Assert.Equal("Bench press", exercise.Name);
         var previewSets = Assert.Single(preview).Sets;
-        Assert.Equal(previewSets.Select(set => (set.Position, set.Warmup, set.WeightKg)),
-            exercise.Sets.Select(set => (set.Position, set.Warmup, set.SuggestedLoadKg)));
+        Assert.Equal(previewSets.Where(set => !set.Warmup).Select(set => (set.Position, set.Warmup, set.WeightKg)),
+            exercise.Sets.Where(set => !set.Warmup).Select(set => (set.Position, set.Warmup, set.SuggestedLoadKg)));
         var working = exercise.Sets.Where(set => !set.Warmup).ToList();
         Assert.All(working, set =>
         {
@@ -64,9 +64,15 @@ public sealed class PersonalApiReadsTests
             Assert.Equal(8, set.Prescription!.RepMin);
         });
         Assert.Equal([1, 2], working.Select(set => set.WorkingSet ?? 0));
-        var warm = exercise.Sets.Single(set => set.Warmup);
-        Assert.Null(warm.SuggestedLoadKg);
-        Assert.NotNull(warm.LoadUnknownReason);
+        var warm = exercise.Sets.Where(set => set.Warmup).ToList();
+        Assert.Equal([40, 60, 80], warm.Select(set => set.WarmupTargetPercent!.Value));
+        Assert.Equal(warm.Select(set => set.SuggestedLoadKg).Order(), warm.Select(set => set.SuggestedLoadKg));
+        Assert.All(warm, set =>
+        {
+            Assert.True(set.SuggestedLoadKg is > 0 && set.SuggestedLoadKg < working[0].SuggestedLoadKg);
+            Assert.Equal(ResistanceModes.External, set.ResistanceMode);
+            Assert.Null(set.LoadUnknownReason);
+        });
     }
 
     [Fact]
