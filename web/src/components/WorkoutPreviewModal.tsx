@@ -118,13 +118,13 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
         </p>}
         <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads} defaultRestSeconds={defaultRestSeconds}
           selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
-      </> : savedWorkout && !template?.isRestDay ? <SavedWorkoutDetails workout={savedWorkout} /> : error ? <CardFeedback title="Could not load workout preview" message={error}
+      </> : error && savedWorkout ? <SavedWorkoutDetails workout={savedWorkout} /> : error ? <CardFeedback title="Could not load workout preview" message={error}
         action={{ label: 'Retry', onClick: () => setRetry(value => value + 1) }} />
         : <WorkoutDaySkeleton label="Loading workout preview…" summary />}
     </div>
     <div className="modal-actions">
       <Button variant="secondary" onClick={onClose}>Cancel</Button>
-      <Button variant="primary" disabled={(!template && !savedWorkout) || template?.isRestDay} onClick={() => onStart(templateId, !template)}>
+      <Button variant="primary" disabled={(!template && !(error && savedWorkout)) || template?.isRestDay} onClick={() => onStart(templateId, !template)}>
         <Play size={14} fill="currentColor" />Start workout
       </Button>
     </div>

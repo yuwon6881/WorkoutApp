@@ -150,3 +150,44 @@ test('an offline start the server refuses keeps its message and can still be dis
     await page.request.delete(`/api/templates/${template.id}`, { headers });
   }
 });
+
+test('online, the preview waits for the live plan and falls back to the saved copy only when it fails', async ({ page, context }, info) => {
+  await signIn(page);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const name = `Preview fallback ${info.project.name}`;
+  const catalog = await (await page.request.get('/api/exercises')).json();
+  const exercise = catalog.find((row: { slug: string }) => row.slug === 'barbell-bench-press') ?? catalog[0];
+  const response = await page.request.post('/api/templates', { headers, data: {
+    name, exercises: [{ exerciseId: exercise.id, sourceName: exercise.name, sets: [{ repMin: 8, repMax: 8, targetRpe: 8, restSeconds: 0 }] }]
+  } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const template = await response.json();
+  let sessionId: string | undefined;
+  try {
+    const activated = await page.request.post(`/api/templates/${template.id}/active`, {
+      headers, data: { active: true, revision: template.revision }
+    });
+    expect(activated.ok(), await activated.text()).toBeTruthy();
+    await page.reload();
+    await expect.poll(() => page.evaluate(id => JSON.parse(localStorage.getItem('workout-prepared-next-v1') ?? 'null')?.session.templateId === id,
+      template.id), { timeout: 20000 }).toBeTruthy();
+    sessionId = await page.evaluate(() => JSON.parse(localStorage.getItem('workout-prepared-next-v1')!).session.id);
+
+    // The live plan read fails: only then does the preview offer the copy saved on this device.
+    await page.route(`**/api/templates/${template.id}`, route => route.fulfill({ status: 503, body: 'Service unavailable' }));
+    await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
+    const preview = page.getByRole('dialog', { name, exact: true });
+    await expect(preview).toContainText('Saved on this device', { timeout: 15000 });
+    await preview.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await expect(page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true })).toBeVisible();
+    // The start registers with the server as soon as it is reachable.
+    await expect.poll(async () => (await page.request.get(`/api/workouts/${sessionId}`)).ok(), { timeout: 30000 }).toBe(true);
+  } finally {
+    await reconnectWithoutApp(page, context);
+    if (sessionId) {
+      await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
+      await page.request.delete(`/api/workouts/${sessionId}`, { headers });
+    }
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});
