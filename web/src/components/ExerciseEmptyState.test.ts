@@ -9,8 +9,8 @@ describe('exercise empty states', () => {
     const html = renderToStaticMarkup(createElement(ExerciseProgressEmpty, { exerciseName: 'Incline press' }));
     expect(html).toContain('Not logged yet');
     expect(html).toContain('Complete a workout with Incline press');
-    for (const label of ['Progress chart', 'Personal records', 'Session history']) expect(html).toContain(label);
-    // The sketch is decorative: hidden from assistive technology and carrying no numbers.
+    expect(html).toContain('progress chart, personal records and session history');
+    // The icon is decorative, and nothing on the panel is a number.
     expect(html).toContain('aria-hidden="true"');
     expect(html).not.toMatch(/\d+\s?(kg|lb)/);
   });

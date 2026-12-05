@@ -343,13 +343,44 @@ html[data-keyboard='open'] .resume-workout { display: none; }
   .ui-menu-dropdown .ui-menu-item { min-height: 44px; }
 }
 
-/* Shared action surfaces use the same semantic accents as feature cards. */
-.ui-menu-item { min-height: 36px; gap: 8px; padding: 6px 10px; font-size: var(--font-secondary); }
+/* Shared menus read as small floating sheets of the same family as the app's dialogs: the dialog
+   surface with a hairline and the floating shadow, a modal-scale radius, rows on the control radius
+   with a toned icon tile, and a short lift from the trigger when they open. */
+.ui-menu-dropdown {
+  padding: 6px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+.ui-menu > .ui-menu-dropdown { top: calc(100% + 6px); }
+.ui-menu-dropdown:not(.picker-sheet) {
+  transform-origin: top right;
+  animation: menu-lift var(--motion-control) var(--motion-ease);
+}
+@keyframes menu-lift {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu-dropdown:not(.picker-sheet) { animation: none; }
+}
+.ui-menu-item {
+  min-height: 40px;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.ui-menu-item:hover:not(:disabled) { background: var(--surface-raised); }
+.ui-menu-item:focus-visible { outline: none; background: var(--surface-raised); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .ui-menu-item > svg:first-child {
   box-sizing: content-box;
   flex-shrink: 0;
-  padding: 5px;
-  border-radius: 6px;
+  padding: 7px;
+  border-radius: 9px;
   width: 15px;
   height: 15px;
   color: var(--accent);

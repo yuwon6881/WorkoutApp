@@ -75,40 +75,76 @@
   transform: rotate(180deg);
 }
 
-/* Months of the year, each with its completed count. */
+/* Months of the year: the name, how many workouts, and a meter against the year's busiest month.
+   Months outside the data are plain text, not tiles. */
 .calendar-month-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   min-height: 288px;
   align-content: start;
 }
 .calendar-month-grid .calendar-month-tile.button {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 2px;
-  min-height: 64px;
+  gap: 4px;
+  min-height: 66px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface-raised);
+  color: var(--text);
+  text-align: left;
+}
+.calendar-month-grid .calendar-month-tile.button:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--surface-hover);
+}
+.calendar-month-grid .calendar-month-tile.button:disabled {
+  border-color: transparent;
+  background: transparent;
+  opacity: 1;
+}
+.calendar-month-grid .calendar-month-tile.button:disabled .calendar-month-tile-name {
+  color: var(--faint);
+}
+.calendar-month-grid .calendar-month-tile.button:disabled .calendar-month-tile-meter {
+  visibility: hidden;
 }
 .calendar-month-grid .calendar-month-tile.button[aria-pressed="true"] {
+  border-color: var(--accent-border);
   background: var(--accent-soft);
-  color: var(--accent);
 }
 .calendar-month-tile-name {
-  font-size: 15px;
-  font-weight: 680;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 .calendar-month-tile-count {
   color: var(--muted);
-  font-size: var(--font-secondary);
+  font-size: 12px;
   font-weight: 560;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
-.calendar-month-grid .calendar-month-tile.button[aria-pressed="true"] .calendar-month-tile-count {
+.calendar-month-grid .calendar-month-tile.button[aria-pressed="true"] .calendar-month-tile-name {
   color: var(--accent);
+}
+.calendar-month-tile-meter {
+  align-self: stretch;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+.calendar-month-tile-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--motion-control) var(--motion-ease);
 }
 
 /* The month as weeks; the week the Overview shows sits in a soft band. Six rows are reserved so a
@@ -134,23 +170,23 @@
 .calendar-sheet-week {
   border-radius: var(--radius-control);
 }
+/* The week the Overview shows: a quiet band with an accent hairline, so it reads as "here". */
 .calendar-sheet-week.is-shown {
   background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 .calendar-sheet-week > span {
   display: grid;
   place-items: center;
 }
-.calendar-sheet-grid[aria-busy="true"] .calendar-sheet-day-mark {
-  opacity: 0;
+.calendar-sheet-grid[aria-busy="true"] .calendar-sheet-day-number {
+  background: transparent;
+  color: var(--muted);
 }
 
 .calendar-sheet-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
+  display: grid;
+  place-items: center;
   width: 100%;
   min-height: 44px;
   padding: 3px 0;
@@ -161,51 +197,58 @@
   cursor: pointer;
   transition: background-color var(--motion-control) var(--motion-ease);
 }
-.calendar-sheet-day:hover {
+.calendar-sheet-day:hover .calendar-sheet-day-number {
   background: var(--surface-hover);
 }
 .calendar-sheet-day-number {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 620;
   font-variant-numeric: tabular-nums;
+  transition: background-color var(--motion-control) var(--motion-ease), color var(--motion-control) var(--motion-ease);
 }
 .calendar-sheet-day-mark {
-  display: grid;
-  place-items: center;
-  height: 11px;
-  transition: opacity var(--motion-control) var(--motion-ease);
+  display: none;
 }
-.calendar-sheet-day-mark i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+/* A trained day is a filled iris disc: the one strong colour on the month. */
+.calendar-sheet-day.state-completed .calendar-sheet-day-number,
+.calendar-sheet-day.state-completed:hover .calendar-sheet-day-number {
   background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 720;
 }
-.calendar-sheet-day.state-completed .calendar-sheet-day-number {
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.calendar-sheet-day.state-completed .calendar-sheet-day-mark {
-  color: var(--teal);
-}
+/* The open workout's day: a soft disc with a dashed ring, still under way. */
 .calendar-sheet-day.state-in_progress .calendar-sheet-day-number {
   background: var(--accent-soft);
   color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.calendar-sheet-day.is-ahead .calendar-sheet-day-number,
+.calendar-sheet-day.is-ahead .calendar-sheet-day-number {
+  color: var(--faint);
+}
 .calendar-sheet-day.is-outside .calendar-sheet-day-number {
-  color: var(--muted);
+  color: var(--faint);
 }
-.calendar-sheet-day.is-outside {
-  opacity: .55;
+.calendar-sheet-day.is-outside.state-completed .calendar-sheet-day-number {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
-.calendar-sheet-day.is-today .calendar-sheet-day-number {
-  box-shadow: inset 0 0 0 2px var(--accent);
+/* Today: a ring drawn outside the disc, so it reads on a trained day too. */
+.calendar-sheet-day.is-today .calendar-sheet-day-number::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+}
+.calendar-sheet-day.is-today:not(.state-completed) .calendar-sheet-day-number {
+  color: var(--accent);
+  font-weight: 720;
 }
 
 .calendar-sheet-totals {
@@ -242,14 +285,10 @@
   font-size: var(--font-secondary);
   font-weight: 560;
 }
-.calendar-sheet-hint,
 .calendar-sheet-error {
   margin: 0;
   font-size: var(--font-secondary);
   text-align: center;
-}
-.calendar-sheet-hint {
-  color: var(--muted);
 }
 .calendar-sheet-error {
   color: var(--red);

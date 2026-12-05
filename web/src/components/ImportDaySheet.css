@@ -277,7 +277,8 @@
   }
 }
 
-/* Start preview at a glance: three tiles in one hairline strip. */
+/* Start preview at a glance: three tiles in one hairline strip. Wide enough, each tile is one line
+   (icon, value, label); on a phone the label drops under the value. */
 .workout-preview-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -290,7 +291,8 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 12px 14px;
+  min-height: 60px;
+  padding: 10px 14px;
 }
 .workout-preview-tile + .workout-preview-tile {
   border-left: 1px solid var(--border);
@@ -298,21 +300,22 @@
 .workout-preview-tile-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-control);
   background: var(--tone-soft);
   color: var(--tone);
 }
 .workout-preview-tile-text {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
 }
 .workout-preview-tile-text strong {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 720;
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -320,8 +323,9 @@
   white-space: nowrap;
 }
 .workout-preview-tile-text strong small {
-  font-size: var(--font-secondary);
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .workout-preview-tile-text > span {
@@ -335,13 +339,18 @@
   .workout-preview-tile {
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
-    padding: 10px 12px;
+    gap: 8px;
+    padding: 12px;
   }
   .workout-preview-tile-icon {
-    flex-basis: 28px;
-    width: 28px;
-    height: 28px;
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+  }
+  .workout-preview-tile-text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
 }
 

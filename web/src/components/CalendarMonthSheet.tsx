@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutActivityItem } from '../types';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -68,7 +68,15 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
   const totals = items ? calendarWeekTotals(items, bounds.from, bounds.to) : null;
   const weeks = monthWeeks(month);
 
+  const busiestMonth = Math.max(1, ...workoutsPerMonth);
   const pickYear = (year: number) => setShown(clampMonth({ year, month: month.month }, first, today));
+  // In the month picker the arrows step a year; in the month view, a month.
+  const step = (direction: 1 | -1) => {
+    if (choosingMonth) pickYear(month.year + direction);
+    else setShown(addMonths(month, direction));
+  };
+  const canGoBack = choosingMonth ? month.year > earliest.year : compareMonths(month, earliest) > 0;
+  const canGoForward = choosingMonth ? month.year < latest.year : compareMonths(month, latest) < 0;
   const pickDay = (day: string) => {
     onPickWeek(weekOffsetBetween(day, today));
     onClose();
@@ -77,7 +85,7 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
   return (
     <Modal title="Training calendar" onClose={onClose} className="calendar-month-sheet" animateExit>
       <div className="calendar-sheet-body">
-        {years.length > 1 && (
+        {years.length > 0 && (
           <div className="calendar-year-chips" role="group" aria-label="Year">
             {years.map(year => (
               <Button
@@ -97,9 +105,9 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
           <Button
             variant="tertiary"
             className="calendar-sheet-arrow"
-            aria-label="Previous month"
-            disabled={compareMonths(month, earliest) <= 0}
-            onClick={() => { setShown(addMonths(month, -1)); setChoosingMonth(false); }}
+            aria-label={choosingMonth ? 'Previous year' : 'Previous month'}
+            disabled={!canGoBack}
+            onClick={() => step(-1)}
           >
             <ChevronLeft size={18} aria-hidden="true" />
           </Button>
@@ -109,15 +117,15 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
             aria-expanded={choosingMonth}
             onClick={() => setChoosingMonth(value => !value)}
           >
-            <span>{monthName(month.month)} {month.year}</span>
+            <span>{choosingMonth ? month.year : `${monthName(month.month)} ${month.year}`}</span>
             <ChevronDown size={16} aria-hidden="true" className="calendar-sheet-month-caret" />
           </Button>
           <Button
             variant="tertiary"
             className="calendar-sheet-arrow"
-            aria-label="Next month"
-            disabled={compareMonths(month, latest) >= 0}
-            onClick={() => { setShown(addMonths(month, 1)); setChoosingMonth(false); }}
+            aria-label={choosingMonth ? 'Next year' : 'Next month'}
+            disabled={!canGoForward}
+            onClick={() => step(1)}
           >
             <ChevronRight size={18} aria-hidden="true" />
           </Button>
@@ -139,7 +147,10 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
                   onClick={() => { setShown(candidate); setChoosingMonth(false); }}
                 >
                   <span className="calendar-month-tile-name">{shortMonth(index)}</span>
-                  <span className="calendar-month-tile-count">{!items || outside ? ' ' : count ? `${count} done` : '—'}</span>
+                  <span className="calendar-month-tile-count">{!items || outside ? ' ' : count ? `${count} ${count === 1 ? 'workout' : 'workouts'}` : 'None'}</span>
+                  <span className="calendar-month-tile-meter" aria-hidden="true">
+                    <i style={{ width: items && !outside ? `${(count / busiestMonth) * 100}%` : 0 }} />
+                  </span>
                 </Button>
               );
             })}
@@ -165,9 +176,7 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
                         onClick={() => pickDay(day)}
                       >
                         <span className="calendar-sheet-day-number">{Number(day.slice(8))}</span>
-                        <span className="calendar-sheet-day-mark" aria-hidden="true">
-                          {state === 'completed' ? <Check size={11} strokeWidth={3} /> : state === 'in_progress' ? <i /> : null}
-                        </span>
+                        <span className="calendar-sheet-day-mark" aria-hidden="true" />
                       </Button>
                     </span>
                   );
@@ -183,7 +192,6 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
           <div><dt>Time</dt><dd>{totals?.trainingMinutes != null ? <>{totals.trainingMinutes}<small> min</small></> : '–'}</dd></div>
         </dl>
         {error && <p className="calendar-sheet-error" role="status">{error}</p>}
-        <p className="calendar-sheet-hint">Pick a day to show its week.</p>
       </div>
     </Modal>
   );

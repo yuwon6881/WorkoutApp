@@ -1,5 +1,5 @@
-/* Plate calculator: the target weight with steppers, the loaded bar drawn from the side, the plates
-   for each side in words, and the gym's bar and plates behind a disclosure. */
+/* Plate calculator: the target between round steppers, the loaded bar on a stage with the sum under
+   it, the plates for one side as a list, then the gym's bar and plates behind a disclosure. */
 .plate-calculator-sheet {
   width: min(460px, calc(100% - 28px));
 }
@@ -10,70 +10,99 @@
   padding: 18px 20px 8px;
 }
 
-/* Target: one big tabular number between two round steppers. */
+/* Target: a caption over one big tabular number, between two round steppers. */
 .plate-target {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 52px;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
-.plate-step.button {
-  width: 52px;
-  height: 52px;
-  min-width: 52px;
+.plate-target .plate-step.button {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
   padding: 0;
   border-radius: var(--radius-pill);
+  color: var(--text);
 }
 .plate-target-field {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  padding: 8px 12px 6px;
+  border-radius: var(--radius-control);
+  cursor: text;
+}
+.plate-target-field:focus-within {
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.plate-target-caption {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.plate-target-value {
+  display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 6px 12px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+  gap: 4px;
+  max-width: 100%;
 }
 .plate-calculator-sheet .plate-target-field input.plate-target-input {
-  width: 100%;
   min-width: 0;
-  min-height: 52px;
+  max-width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: transparent;
+  /* The global field fill (and its focus fill) would box the number in. */
+  background: transparent !important;
   box-shadow: none;
   color: var(--text);
-  font-size: 34px !important;
+  font-size: 42px !important;
   font-weight: 760;
-  letter-spacing: -0.03em;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: center;
 }
 .plate-calculator-sheet .plate-target-field input.plate-target-input:focus,
 .plate-calculator-sheet .plate-target-field input.plate-target-input:focus-visible {
   box-shadow: none;
 }
-.plate-target-field:focus-within {
-  box-shadow: 0 0 0 2px var(--accent);
-}
 .plate-target-unit {
   flex: 0 0 auto;
-  min-width: 2.2em;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 650;
 }
 
-/* The bar from the side: sleeves, plates stacked out from the collars, the shaft between. */
-.plate-bar {
-  display: flex;
-  align-items: center;
-  height: 112px;
-  padding: 8px 4px;
-  border-radius: var(--radius-control);
+/* The stage: the drawn bar on a sunken panel, the sum along its foot. */
+.plate-stage {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface-raised);
   overflow: hidden;
+}
+.plate-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 128px;
+  padding: 12px 10px;
+}
+.plate-bar-floor {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  height: 1px;
+  background: var(--border);
 }
 .plate-bar-side {
   position: relative;
@@ -85,34 +114,103 @@
 .plate-bar-side.is-left { flex-direction: row-reverse; }
 .plate-bar-sleeve,
 .plate-bar-shaft {
-  height: 8px;
+  position: relative;
   border-radius: 3px;
   background: var(--border-hover);
 }
-.plate-bar-sleeve { flex: 1 1 8px; min-width: 8px; height: 10px; }
-.plate-bar-shaft { flex: 3 1 40px; min-width: 24px; height: 6px; }
+.plate-bar-sleeve { flex: 1 1 14px; min-width: 14px; height: 12px; }
+.plate-bar-shaft { flex: 3 1 40px; min-width: 24px; height: 7px; }
+.plate-bar-cap {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.plate-bar-sleeve.is-left .plate-bar-cap { left: 0; }
+.plate-bar-sleeve.is-right .plate-bar-cap { right: 0; }
 .plate-bar-collar {
-  flex: 0 0 6px;
-  height: 26px;
+  flex: 0 0 7px;
+  height: 30px;
   border-radius: 3px;
   background: var(--muted);
 }
 .plate-bar-plate {
+  position: relative;
+  display: grid;
+  place-items: center;
   flex: 0 0 auto;
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--tone, var(--muted));
-  transition: height var(--motion-control) var(--motion-ease);
+  box-shadow: inset 0 0 0 1px var(--tone-border, transparent);
+  transition: height var(--motion-control) var(--motion-ease), width var(--motion-control) var(--motion-ease);
 }
 .plate-bar-plate:not([data-tone]) {
   background: var(--faint);
 }
+.plate-bar-plate b {
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 0.02em;
+}
 
-/* Each side, in words: one chip per plate size, marked with the plate's colour. */
-.plate-per-side {
+/* Bar + each side × 2 = total, in one line of figures. */
+.plate-equation {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+.plate-equation > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.plate-equation > div.is-total {
+  align-items: flex-end;
+}
+.plate-equation dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.plate-equation dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.plate-equation dd small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plate-equation .is-total dd {
+  color: var(--accent);
+  font-size: 18px;
+}
+.plate-equation > span {
+  padding-bottom: 2px;
+  color: var(--faint);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* One side, in words: a row per plate size with its colour swatch and count. */
+.plate-per-side {
+  display: grid;
+  gap: 8px;
 }
 .plate-per-side h3 {
   margin: 0;
@@ -121,35 +219,48 @@
   font-weight: 600;
 }
 .plate-per-side ul {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .plate-per-side li {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
   color: var(--text);
-  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.plate-per-side li i,
-.plate-chip.is-plate i {
+.plate-per-side li i {
+  flex: 0 0 auto;
   width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  height: 22px;
+  border-radius: 3px;
   background: var(--tone, var(--faint));
 }
-.plate-per-side li:not([data-tone]) i,
-.plate-chip.is-plate:not([data-tone]) i {
+.plate-per-side li:not([data-tone]) i {
   background: var(--faint);
+}
+.plate-per-side-weight {
+  font-size: 15px;
+  font-weight: 700;
+}
+.plate-per-side-weight small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plate-per-side-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
 }
 .plate-per-side p {
   margin: 0;
@@ -157,26 +268,42 @@
   font-size: 14px;
 }
 
-.plate-status {
+/* Status: one quiet line when exact, a soft amber note with the nearest weights when not. */
+.plate-status,
+.plate-status > p {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.45;
 }
-.plate-status.is-exact {
-  color: var(--text);
-}
 .plate-status.is-exact svg {
   color: var(--teal);
 }
+.plate-status.is-warning svg {
+  flex: 0 0 auto;
+  color: var(--amber);
+}
+div.plate-status.is-warning {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
 .plate-nearest {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 8px;
-  margin-top: -6px;
+}
+.plate-chip.is-plate i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone, var(--faint));
+}
+.plate-chip.is-plate:not([data-tone]) i {
+  background: var(--faint);
 }
 
 /* Bar and plates: a quiet disclosure with a one-line summary. */
@@ -262,7 +389,10 @@
 }
 
 @media (max-width: 380px) {
-  .plate-target { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
-  .plate-step.button { width: 44px; height: 44px; min-width: 44px; }
-  .plate-calculator-sheet .plate-target-field input.plate-target-input { font-size: 28px !important; }
+  .plate-target { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; }
+  .plate-target .plate-step.button { width: 48px; height: 48px; min-width: 48px; }
+  .plate-calculator-sheet .plate-target-field input.plate-target-input { font-size: 34px !important; }
+  .plate-equation { padding-inline: 10px; }
+  .plate-equation dd { font-size: 14px; }
+  .plate-equation .is-total dd { font-size: 16px; }
 }

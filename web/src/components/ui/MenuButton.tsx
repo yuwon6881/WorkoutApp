@@ -60,7 +60,8 @@ export function MenuButton({
     align,
     minWidth: 210,
     maxWidth: 280,
-    maxHeight: 300,
+    // Tall enough for a full action menu with its settings group; the viewport still caps it.
+    maxHeight: 480,
     offset
   });
 

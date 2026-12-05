@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Clock3, Dumbbell, Layers } from 'lucide-react';
+import { Dumbbell, Layers, Timer } from 'lucide-react';
 import type { DraftExercise } from '../types';
 
 type SummaryTone = 'accent' | 'teal' | 'amber';
@@ -13,7 +13,7 @@ function SummaryTile({ icon: Icon, tone, value, unit, label, title }: {
   title?: string;
 }) {
   return <div className="workout-preview-tile" data-tone={tone} title={title}>
-    <span className="workout-preview-tile-icon" aria-hidden="true"><Icon size={16} /></span>
+    <span className="workout-preview-tile-icon" aria-hidden="true"><Icon size={18} strokeWidth={2.1} /></span>
     <span className="workout-preview-tile-text">
       <strong>{value}{unit && <small> {unit}</small>}</strong>
       <span>{label}</span>
@@ -34,7 +34,7 @@ export function WorkoutPreviewSummary({ exercises, minutes, restRange }: {
     ? 'At the average of the printed rests; choose Minimal or Maximal in the workout menu'
     : 'At the planned rests';
   return <div className="workout-preview-summary" role="group" aria-label="Workout summary">
-    <SummaryTile icon={Clock3} tone="amber" value={minutes === null ? '—' : `~${minutes}`} unit={minutes === null ? undefined : 'min'}
+    <SummaryTile icon={Timer} tone="amber" value={minutes === null ? '—' : `~${minutes}`} unit={minutes === null ? undefined : 'min'}
       label="Est. time" title={minutes === null ? undefined : restNote} />
     <SummaryTile icon={Dumbbell} tone="accent" value={String(exercises.length)}
       label={exercises.length === 1 ? 'Exercise' : 'Exercises'} />

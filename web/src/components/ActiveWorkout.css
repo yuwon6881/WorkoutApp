@@ -331,7 +331,23 @@
 .workout-celebration-text span { font-size: var(--font-secondary); color: var(--muted); overflow-wrap: anywhere; }
 
 /* Active workout exercise notes: a quiet field that grows with what is typed. */
-.workout-note-drawer { margin-top: 18px; }
+.workout-note-drawer { position: relative; margin-top: 18px; }
+/* Back to the note the workout started with: a small action on the label line, only once changed. */
+.workout-note-drawer .workout-note-reset.button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  min-height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.workout-note-drawer .workout-note-reset.button:hover:not(:disabled) { color: var(--text); }
+@media (max-width: 1023px) {
+  .workout-note-drawer .workout-note-reset.button { top: -4px; min-height: 44px; }
+}
 .workout-note-drawer .field { gap: 6px; }
 .workout-note-actions {
   display: flex;

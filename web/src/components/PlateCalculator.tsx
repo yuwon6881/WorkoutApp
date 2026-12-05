@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
+import { Check, ChevronDown, Minus, Plus, TriangleAlert } from 'lucide-react';
 import type { Unit } from '../types';
 import { Modal, useModalDismiss } from './ui/Modal';
 import { Button } from './ui/Button';
-import { PlateBar, plateTone } from './PlateBar';
+import { PlateBar, formatPlate as format, plateTone } from './PlateBar';
 import { usePlateSetup } from './usePlateSetup';
 import { BAR_WEIGHTS, PLATE_SETS, defaultBar, loadBar, plateStep } from '../lib/plateMath';
 import { toDisplay, toKg } from '../lib/training';
 import './PlateCalculator.css';
 
-const format = (value: number) => Number(value.toFixed(2)).toString();
 const BAR_NAMES: Record<Unit, Record<number, string>> = {
   kg: { 20: 'Standard', 15: 'Women’s', 10: 'Technique', 25: 'Trap bar' },
   lb: { 45: 'Standard', 35: 'Women’s', 25: 'Technique', 55: 'Trap bar' }
@@ -50,6 +49,7 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
   const step = plateStep(setup.plates, unit);
   const exact = target !== null && load.difference === 0;
   const underBar = target !== null && target < bar;
+  const perSideTotal = (load.total - bar) / 2;
 
   const nudge = (direction: 1 | -1) => {
     const base = target ?? bar;
@@ -71,62 +71,78 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
         <div className="plate-target" role="group" aria-label="Target weight">
           <Button variant="secondary" className="plate-step" aria-label={`${format(step)} ${unit} lighter`}
             disabled={(target ?? bar) <= bar} onClick={() => nudge(-1)}>
-            <Minus size={20} aria-hidden="true" />
+            <Minus size={22} aria-hidden="true" />
           </Button>
           <label className="plate-target-field">
-            <span className="sr-only">Target weight in {unit}</span>
-            <input className="plate-target-input"
-              inputMode="decimal"
-              enterKeyHint="done"
-              value={text}
-              aria-invalid={target === null ? true : undefined}
-              onChange={event => setText(event.target.value.replace(/[^0-9.,]/g, ''))}
-              onFocus={event => event.currentTarget.select()}
-            />
-            <span className="plate-target-unit" aria-hidden="true">{unit}</span>
+            <span className="plate-target-caption">Target</span>
+            <span className="plate-target-value">
+              <span className="sr-only">Target weight in {unit}</span>
+              <input className="plate-target-input"
+                inputMode="decimal"
+                enterKeyHint="done"
+                value={text}
+                // Sized to its digits, so the unit sits right after the number.
+                style={{ width: `${Math.max(2, text.length) * 0.62}em` }}
+                aria-invalid={target === null ? true : undefined}
+                onChange={event => setText(event.target.value.replace(/[^0-9.,]/g, ''))}
+                onFocus={event => event.currentTarget.select()}
+              />
+              <span className="plate-target-unit" aria-hidden="true">{unit}</span>
+            </span>
           </label>
           <Button variant="secondary" className="plate-step" aria-label={`${format(step)} ${unit} heavier`} onClick={() => nudge(1)}>
-            <Plus size={20} aria-hidden="true" />
+            <Plus size={22} aria-hidden="true" />
           </Button>
         </div>
 
-        <PlateBar perSide={load.perSide} unit={unit} setPlates={PLATE_SETS[unit]} />
+        <figure className="plate-stage">
+          <PlateBar perSide={load.perSide} unit={unit} setPlates={PLATE_SETS[unit]} />
+          <dl className="plate-equation" aria-label="Loaded weight">
+            <div><dt>Bar</dt><dd>{format(bar)}</dd></div>
+            <span aria-hidden="true">+</span>
+            <div><dt>Each side</dt><dd>{format(perSideTotal)} <small>× 2</small></dd></div>
+            <span aria-hidden="true">=</span>
+            <div className="is-total"><dt>Total</dt><dd>{format(load.total)} <small>{unit}</small></dd></div>
+          </dl>
+        </figure>
 
         <section className="plate-per-side" aria-label="Plates on each side">
-          <h3>Each side</h3>
+          <h3>On each side</h3>
           {load.perSide.length ? (
             <ul>
               {load.perSide.map(({ plate, count }) => (
                 <li key={plate} data-tone={plateTone(plate, PLATE_SETS[unit])}>
                   <i aria-hidden="true" />
-                  <strong>{count} ×</strong> {format(plate)} {unit}
+                  <span className="plate-per-side-weight">{format(plate)} <small>{unit}</small></span>
+                  <span className="plate-per-side-count">× {count}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>Just the bar.</p>
+            <p>Nothing: just the bar.</p>
           )}
         </section>
 
-        <p className={`plate-status ${exact ? 'is-exact' : ''}`} role="status">
-          {target === null ? 'Enter a weight to load.'
-            : underBar ? `That is under the ${format(bar)} ${unit} bar.`
-              : exact ? <><Check size={15} aria-hidden="true" />{format(load.total)} {unit} loads exactly: {format(bar)} {unit} bar + {format((load.total - bar) / 2)} {unit} a side.</>
-                : <>
-                  These plates make {format(load.total)} {unit}, {format(-load.difference)} {unit} short.
-                </>}
-        </p>
-        {target !== null && !exact && !underBar && (
-          <div className="plate-nearest" role="group" aria-label="Nearest weights you can load">
-            <Button variant="secondary" onClick={() => setText(format(load.total))}>Load {format(load.total)} {unit}</Button>
-            {load.nextUp !== null && <Button variant="secondary" onClick={() => setText(format(load.nextUp!))}>Load {format(load.nextUp)} {unit}</Button>}
+        {target === null ? (
+          <p className="plate-status is-warning" role="status"><TriangleAlert size={15} aria-hidden="true" />Enter a weight to load.</p>
+        ) : underBar ? (
+          <p className="plate-status is-warning" role="status"><TriangleAlert size={15} aria-hidden="true" />That is under the {format(bar)} {unit} bar.</p>
+        ) : exact ? (
+          <p className="plate-status is-exact" role="status"><Check size={15} aria-hidden="true" />Loads exactly with these plates.</p>
+        ) : (
+          <div className="plate-status is-warning" role="status">
+            <p><TriangleAlert size={15} aria-hidden="true" />{format(target)} {unit} can’t be made exactly. Nearest:</p>
+            <div className="plate-nearest" role="group" aria-label="Nearest weights you can load">
+              <Button variant="secondary" onClick={() => setText(format(load.total))}>{format(load.total)} {unit}</Button>
+              {load.nextUp !== null && <Button variant="secondary" onClick={() => setText(format(load.nextUp!))}>{format(load.nextUp)} {unit}</Button>}
+            </div>
           </div>
         )}
 
         <section className="plate-setup">
           <Button variant="tertiary" className="plate-setup-toggle" aria-expanded={setupOpen} onClick={() => setSetupOpen(value => !value)}>
             <span>Bar and plates</span>
-            <span className="plate-setup-summary">{format(bar)} {unit} bar · {setup.plates.length} plate sizes</span>
+            <span className="plate-setup-summary">{format(bar)} {unit} bar · {setup.plates.length} sizes</span>
             <ChevronDown size={16} aria-hidden="true" className="plate-setup-caret" />
           </Button>
           {setupOpen && (
