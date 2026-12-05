@@ -14,19 +14,19 @@ public static class PersonalApiToolEndpoints
     {
         app.MapGet(PersonalApiToolGateway.Paths.Tools, (string? timeZone, HttpContext http, PersonalApiToolGateway gateway) =>
         {
+            Stamp(http);
             RequireToken(http);
             PersonalApiToolGateway.ParseZone(timeZone, required: false);
-            Stamp(http);
             return Results.Json(gateway.List());
         }).AllowPersonalToken();
 
         app.MapPost(PersonalApiToolGateway.Paths.Run, async (string name, string? timeZone, HttpContext http,
             PersonalApiToolGateway gateway, CancellationToken ct) =>
         {
+            Stamp(http);
             RequireToken(http);
             var zone = PersonalApiToolGateway.ParseZone(timeZone, required: true);
             var arguments = await ReadArguments(http.Request, ct);
-            Stamp(http);
             var run = await gateway.Run(name, arguments, zone, ct);
             return Results.Content(run.Body, "application/json", statusCode: run.Status);
         }).AllowPersonalToolRun().WithMetadata(new RequestSizeLimitAttribute(MaxArgumentBytes));

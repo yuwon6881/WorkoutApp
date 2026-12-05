@@ -96,6 +96,8 @@ public sealed class PersonalApiToolGatewayTests
         using var app = await PersonalApiGatewayApp.Create();
         using var response = await app.Run("get_exercise_catalog", zone);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("1", response.Headers.GetValues("X-Personal-Api-Tools-Version").Single());
+        Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.False(string.IsNullOrWhiteSpace(
             (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString()));
     }
