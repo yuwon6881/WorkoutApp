@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import type { FinishPlanOption } from './finishPlanContract';
+import { selectionConflicts, selectionInput, selectionPreview } from './finishPlanSelection';
+
+const option = (key: string, label: string, targets: [string, string][]): FinishPlanOption => ({
+  key, label, targets: targets.map(([id, change]) => ({ id, label: `Week 3 · ${id}`, repeat: true, skipped: false, change }))
+});
+const options = [
+  option('squat/rest', 'Squat · Rest 180 sec', [['row-3', 'Rest 120 sec → 180 sec']]),
+  option('squat/note', 'Squat · Note', [['row-3', 'Replaces its note']]),
+  option('squat2/rest', 'Squat (second) · Rest 240 sec', [['row-3', 'Rest 120 sec → 240 sec']])
+];
+
+describe('finish review selection', () => {
+  it('sends nothing until a workout is selected, so finishing changes only this workout', () => {
+    const summary = { options, edits: [], counts: { block: 0, program: 0 }, changes: [], changesHash: 'h', programRevision: 1, dayRevisions: {} };
+    expect(selectionInput(summary, {})).toBeUndefined();
+    expect(selectionInput(summary, { 'squat/rest': ['row-3'] })?.scope).toBe('selected');
+  });
+
+  it('allows several changes from one exercise on a workout but flags two exercises reaching the same one', () => {
+    expect(selectionConflicts(options, { 'squat/rest': ['row-3'], 'squat/note': ['row-3'] })).toEqual([]);
+    expect(selectionConflicts(options, { 'squat/rest': ['row-3'], 'squat2/rest': ['row-3'] })).toEqual(['Week 3 · row-3']);
+  });
+
+  it('groups every selected change by the workout it changes, with before and after values', () => {
+    expect(selectionPreview(options, { 'squat/rest': ['row-3'], 'squat/note': ['row-3'] }))
+      .toEqual([{ label: 'Week 3 · row-3', changes: ['Rest 120 sec → 180 sec', 'Replaces its note'] }]);
+  });
+});

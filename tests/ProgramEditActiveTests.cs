@@ -637,7 +637,7 @@ public class ProgramEditActiveTests
         Assert.Equal(1, preview.Counts.Program);
 
         await rig.H.Workouts.Finish(session.Id, session.Revision, default,
-            planUpdate: new FinishPlanUpdateInput("program", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions));
+            planUpdate: WorkoutFinishPlanTests.SelectAll(preview));
 
         Assert.Equal("", (await rig.H.Templates.Get(done.Id, default)).Exercises.Single().Note);
         Assert.Equal("Carry me", (await rig.H.Templates.Get(ahead.Id, default)).Exercises.Single().Note);

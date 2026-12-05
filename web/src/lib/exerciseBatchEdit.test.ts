@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftExercise, DraftSet, DraftWorkout, ImportDraft } from '../types';
-import { countOccurrences, editableSnapshot, type UnsavedExercise } from './exerciseEditScope';
+import { countOccurrences, editableSnapshot, previewReach, type UnsavedExercise } from './exerciseEditScope';
 import { applyExerciseEdits, mergeEditedFields, needsReview, pendingEdits, reviewDefaultScope } from './exerciseBatchEdit';
 
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({
@@ -34,7 +34,7 @@ const held = (saved: DraftExercise, patch: Partial<DraftExercise>): UnsavedExerc
   ({ base: editableSnapshot(saved), draft: { ...saved, ...patch } });
 const edits = (value: ImportDraft, entries: [string, Partial<DraftExercise>][]) => {
   const unsaved = new Map(entries.map(([lineId, patch]) => [lineId, held(find(value, lineId), patch)]));
-  return pendingEdits(value.workouts[0].exercises, unsaved, base => countOccurrences(value, base));
+  return pendingEdits(value.workouts[0].exercises, unsaved, (base, edited) => previewReach(value, base, edited));
 };
 
 describe('mergeEditedFields', () => {
@@ -46,13 +46,14 @@ describe('mergeEditedFields', () => {
 });
 
 describe('pendingEdits', () => {
-  it('lists the held edits in day order with what changed and how far each could reach', () => {
+  it('lists the held edits in day order with what changed and the workouts each could reach', () => {
     const value = draft();
     const pending = edits(value, [['d1-bench', { restSeconds: 150 }], ['d1-squat', { notes: 'Belt' }]]);
 
     expect(pending.map(item => item.base.lineId)).toEqual(['d1-squat', 'd1-bench']);
-    expect(pending[0]).toMatchObject({ changes: ['notes'], counts: { block: 1, program: 1 } });
-    expect(pending[1].changes).toEqual(['rest timer']);
+    expect(pending[0].fields).toEqual(['notes']);
+    expect(pending[0].reach.program.map(target => target.lineId)).toEqual(['d2-squat']);
+    expect(pending[1].fields).toEqual(['rest']);
   });
 
   it('leaves out an edit that no longer differs or was made from an exercise that has since changed', () => {
@@ -63,7 +64,7 @@ describe('pendingEdits', () => {
       ['d1-bench', { base: 'an older save', draft: { ...find(value, 'd1-bench'), restSeconds: 150 } }]
     ]);
 
-    expect(pendingEdits(value.workouts[0].exercises, unsaved, () => ({ block: 0, program: 0 }))).toEqual([]);
+    expect(pendingEdits(value.workouts[0].exercises, unsaved, () => ({ block: [], program: [], excluded: [] }))).toEqual([]);
   });
 });
 
@@ -96,6 +97,14 @@ describe('applyExerciseEdits', () => {
     expect(find(next, 'd2-bench').notes).toBeNull();
     expect(find(next, 'd1-dead').restSeconds).toBe(240);
   });
+
+  it('carries only the chosen fields: the note travels while the rest timer stays on this workout', () => {
+    const value = draft();
+    const base = find(value, 'd1-squat');
+    const next = applyExerciseEdits(value, [{ base, edited: { ...base, notes: 'Brace', restSeconds: 180 }, scope: 'program', carry: ['notes'] }], []);
+    expect(find(next, 'd1-squat')).toMatchObject({ notes: 'Brace', restSeconds: 180 });
+    expect(find(next, 'd2-squat')).toMatchObject({ notes: 'Brace', restSeconds: 90 });
+  });
 });
 
 describe('the review', () => {
@@ -105,9 +114,7 @@ describe('the review', () => {
     expect(needsReview(edits(value, [['d1-dead', { restSeconds: 240 }], ['d1-bench', { restSeconds: 150 }]]))).toBe(true);
   });
 
-  it('defaults to the same block when any edit has company there', () => {
-    const value = draft();
-    expect(reviewDefaultScope(edits(value, [['d1-bench', { restSeconds: 150 }]]))).toBe('block');
-    expect(reviewDefaultScope(edits(value, [['d1-dead', { restSeconds: 240 }]]))).toBe('occurrence');
+  it('defaults to this occurrence only, whatever has company', () => {
+    expect(reviewDefaultScope()).toBe('occurrence');
   });
 });

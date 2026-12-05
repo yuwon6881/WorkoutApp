@@ -30,7 +30,7 @@ const settled = settledUncertainty;
 
 function mapMovement(draft: ImportDraft, exercise: DraftExercise, option: ImportOption, library: Exercise[]): ImportDraft {
   const chosen = option.exerciseId!;
-  const mapped = applyExerciseEdit(draft, exercise, { ...exercise, exerciseId: chosen }, 'program', library);
+  const mapped = applyExerciseEdit(draft, exercise, { ...exercise, exerciseId: chosen }, 'program', library, undefined, { matching: 'movement' });
   // Each occurrence the assistant flagged offered the same question; the answer settles every one it mapped.
   return {
     ...mapped,

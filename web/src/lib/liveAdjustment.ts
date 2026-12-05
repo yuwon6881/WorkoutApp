@@ -1,5 +1,4 @@
 import type { Exercise, LoggedSet, Session, SessionExercise, SetPrescription, Unit } from '../types';
-import { defaultLoadStepKg } from './training';
 import { loadEntryFor, type LoadEntry } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { effortPatch, effortValue, loadIsEditable } from './workoutDraft';
@@ -7,14 +6,14 @@ import { setKind, type SetKind } from './workoutSetTypes';
 import { isPercentLoad, isRelativePercentLoad } from './oneRepMax';
 import { hasOpenReps, hasStartingTarget } from './setTarget';
 import { withEmptyLoadsFilled, type CopiedLoadsLog } from './emptyLoadFill';
+import { markTyped, typedEffort, typedLoadOrReps, type ManualFieldsLog } from './fillProvenance';
 import { aimedInputs, carriedDeviation, deviationTrend, loadAxisFor, type Deviation, type FilledInputs, type LoadGrid, type RepPlan } from './liveAdjustmentAim';
 
 export type { FilledInputs, LoadGrid } from './liveAdjustmentAim';
 
-export function exerciseLoadGrid(exercise: SessionExercise, catalog: Exercise[], unit: Unit): LoadGrid {
-  const library = catalog.find(item => item.id === exercise.exerciseId);
-  return { stepKg: library?.loadStepKg ?? defaultLoadStepKg(unit), availableLoadsKg: library?.availableLoadsKg ?? null };
-}
+import { exerciseLoadGrid } from './exerciseLoadGrid';
+
+export { exerciseLoadGrid };
 
 export type FilledInputsLog = Map<string, FilledInputs>;
 export type { CopiedLoadsLog } from './emptyLoadFill';
@@ -22,17 +21,19 @@ export type { CopiedLoadsLog } from './emptyLoadFill';
 /** A result edit, the following straight-set adjustments and the loads copied into empty later sets
  * form one draft change. */
 export function withLoggedSetEdit(draft: Session, ei: number, si: number, patch: Partial<LoggedSet>,
-  catalog: Exercise[], unit: Unit, trackRir: boolean, filled: FilledInputsLog, copied: CopiedLoadsLog = new Map(), loadGrid?: LoadGrid): Session | null {
+  catalog: Exercise[], unit: Unit, trackRir: boolean, filled: FilledInputsLog, copied: CopiedLoadsLog = new Map(), loadGrid?: LoadGrid,
+  manual: ManualFieldsLog = new Map()): Session | null {
   const exercise = draft.exercises[ei];
   if (!exercise?.sets[si] || ('weightKg' in patch && !loadIsEditable(exercise))) return null;
   const edited = { ...draft, exercises: draft.exercises.map((item, index) => index === ei
     ? { ...item, sets: item.sets.map((set, setIndex) => setIndex === si ? { ...set, ...patch } : set) } : item) };
   // Unticking a set takes back what it taught the later sets, so they are re-aimed from what is still logged.
+  markTyped(manual, exercise.sets[si].id, patch);
   const unlogged = patch.done === false && exercise.sets[si].done;
   const isResult = patch.done === true || unlogged || 'weightKg' in patch || 'reps' in patch || 'rpe' in patch || 'rir' in patch;
   if (!isResult) return edited;
-  const adjusted = withLiveAdjustment(edited, ei, si, loadGrid ?? exerciseLoadGrid(exercise, catalog, unit), trackRir, filled, copied, unlogged);
-  return withEmptyLoadsFilled(adjusted, ei, si, copied);
+  const adjusted = withLiveAdjustment(edited, ei, si, loadGrid ?? exerciseLoadGrid(exercise, catalog, unit), trackRir, filled, copied, unlogged, manual);
+  return withEmptyLoadsFilled(adjusted, ei, si, copied, manual);
 }
 
 const DEFAULT_RESERVE = 2;
@@ -173,7 +174,7 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
 /// are still blank (or hold a load copied into them, or this adjustment's last fill).
 export function withLiveAdjustment(
   draft: Session, exerciseIndex: number, setIndex: number | null, grid: LoadGrid, trackRir: boolean, filled: FilledInputsLog,
-  copied: CopiedLoadsLog = new Map(), unlogged = false
+  copied: CopiedLoadsLog = new Map(), unlogged = false, manual: ManualFieldsLog = new Map()
 ): Session {
   const exercise = draft.exercises[exerciseIndex];
   if (!exercise || isTimedExercise(exercise)) return draft;
@@ -181,6 +182,12 @@ export function withLiveAdjustment(
   const entry = loadEntryFor(exercise);
   const reading: Reading = { entry, referenceKg: draft.bodyWeight?.referenceKg, trackRir };
   const axis = loadAxisFor(entry, reading.referenceKg, grid);
+  // A changed increment (no set index) moves untouched sets onto the new step: each set is aimed
+  // over whole multiples of that step, so a load left over from the old step is never kept.
+  const regrid = setIndex === null && !grid.availableLoadsKg?.length && grid.stepKg > 0;
+  const axisFor = (planned: number | null) => regrid && planned !== null
+    ? loadAxisFor(entry, reading.referenceKg, { stepKg: grid.stepKg, availableLoadsKg: stepMultiplesNear(planned, grid.stepKg) })
+    : axis;
   const baselines = firstTimeBaselines(exercise, reading);
   const deviations = loggedDeviations(exercise, reading, baselines);
   const trends = new Map([...deviations].map(([kind, list]) => [kind, deviationTrend(list)]));
@@ -195,7 +202,8 @@ export function withLiveAdjustment(
     const kind = setKind(set, plan);
     const place = places.get(kind) ?? 0;
     places.set(kind, place + 1);
-    if (set.done) return;
+    if (set.done || typedLoadOrReps(manual, set.id)) return;
+    const effortTyped = typedEffort(manual, set.id);
     const target = repPlan(plan);
     const prefill = baseInputs(set, plan, trackRir);
     if (isRelativePercentLoad(plan?.loadText, plan?.notes) || (!prefill && isPercentLoad(plan?.loadText, plan?.notes))) return;
@@ -214,22 +222,26 @@ export function withLiveAdjustment(
     }
     // Only a set still holding the program's fill (or, with no history, still blank), or the last
     // adjustment's, is the app's to move.
-    const untouched = prefill ? holds(current, prefill) : isBlank(set, copied);
-    if (!untouched && !(lastFilled && holds(current, lastFilled))) return;
+    // A typed effort is the lifter's: the load and reps around it are still the app's to move.
+    const matches = (fill: FilledInputs) => effortTyped ? sameLoadAndReps(current, fill) : holds(current, fill);
+    const untouched = prefill ? matches(prefill) : isBlank(set, copied, effortTyped);
+    if (!untouched && !(lastFilled && matches(lastFilled))) return;
     const own = deviations.get(kind);
     const last = own?.at(-1);
     let next: FilledInputs | null;
     if (last) {
       const projected = clampReps(base.reps, target) + target.goal + carriedDeviation(last.reps) + (trends.get(kind) ?? 0) * (place - last.position);
-      next = aimedInputs(base, target, projected, axis, trackRir);
+      next = aimedInputs(base, target, projected, axisFor(base.weightKg), trackRir);
     } else {
       next = kind === 'straight' ? base : followStraightLoad(exercise, sets, index, base, trackRir);
     }
     const nextWeight = next?.weightKg;
-    if (!last && axis && next && nextWeight != null && grid.availableLoadsKg?.length &&
-        !axis.candidates(nextWeight).some(load => Math.abs(load - nextWeight) < 1e-4)) {
-      next = aimedInputs(next, target, (next.reps ?? target.low) + target.goal, axis, trackRir);
+    const snapAxis = nextWeight == null ? null : axisFor(nextWeight);
+    if (!last && snapAxis && next && nextWeight != null && (grid.availableLoadsKg?.length || regrid) &&
+        !snapAxis.candidates(nextWeight).some(load => Math.abs(load - nextWeight) < 1e-4)) {
+      next = aimedInputs(next, target, (next.reps ?? target.low) + target.goal, snapAxis, trackRir);
     }
+    if (next && effortTyped) next = { ...next, rpe: current.rpe, rir: current.rir };
     if (!next || sameInputs(next, current)) return;
     filled.set(set.id, next);
     copied.delete(set.id);
@@ -250,10 +262,10 @@ function blankInputs(set: LoggedSet): FilledInputs {
 /// A set with no history the lifter has not filled: no effort, no reps beyond the program's target the
 /// server shows there (a first session still pre-fills that count), and no load or only one copied in
 /// from an earlier set.
-function isBlank(set: LoggedSet, copied: CopiedLoadsLog): boolean {
+function isBlank(set: LoggedSet, copied: CopiedLoadsLog, effortTyped = false): boolean {
   const suggestion = set.suggestion;
   const shownTarget = suggestion && !suggestion.sourceSessionId && !suggestion.sourceDate ? suggestion.suggestedReps : null;
-  if ((set.reps !== null && set.reps !== shownTarget) || set.rpe !== null || (set.rir ?? null) !== null) return false;
+  if ((set.reps !== null && set.reps !== shownTarget) || (!effortTyped && (set.rpe !== null || (set.rir ?? null) !== null))) return false;
   const copiedLoad = copied.get(set.id);
   return set.weightKg === null || (copiedLoad !== undefined && Math.abs(copiedLoad - set.weightKg) < 1e-4);
 }
@@ -272,4 +284,10 @@ function followStraightLoad(exercise: SessionExercise, sets: LoggedSet[], index:
     return load === null ? base : { ...base, weightKg: load };
   }
   return base;
+}
+
+/// Whole multiples of a step either side of a load, the loads a changed increment can reach.
+function stepMultiplesNear(load: number, stepKg: number): number[] {
+  const middle = Math.round(load / stepKg);
+  return Array.from({ length: 17 }, (_, i) => Number(((middle + i - 8) * stepKg).toFixed(4)));
 }

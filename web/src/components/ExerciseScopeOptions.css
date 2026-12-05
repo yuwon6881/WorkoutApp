@@ -185,3 +185,56 @@
     transition: none;
   }
 }
+
+/* The day's save review: each exercise names the workouts its changes reach and what stays put. */
+.exercise-batch-review {
+  display: grid;
+  gap: 8px;
+}
+
+.exercise-batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.exercise-batch-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.exercise-batch-fields legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+}
+
+.exercise-batch-targets,
+.exercise-batch-excluded ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  line-height: 1.45;
+}
+
+.exercise-batch-excluded summary {
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  cursor: pointer;
+}
+
+@media (max-width: 639px) {
+  .exercise-batch-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

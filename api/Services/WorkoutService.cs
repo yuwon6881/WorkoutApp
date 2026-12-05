@@ -26,7 +26,9 @@ public record SessionExerciseView(Guid Id, Guid? ExerciseId, string Name, int Po
     double? PreviousBestE1rmKg = null, string? PrKind = null, int? PrReps = null,
     IReadOnlyDictionary<string, int>? PreviousRepBests = null, IReadOnlyList<PreviousRepRecord>? PreviousRepRecords = null,
     string TrackingMode = TrackingModes.Reps, string WeightBasis = WeightBases.Total,
-    double? LoadStepKg = null, IReadOnlyList<double>? AvailableLoadsKg = null);
+    double? LoadStepKg = null, IReadOnlyList<double>? AvailableLoadsKg = null,
+    // The note this exercise started the workout with, so a changed note can go back to it. Active sessions only.
+    string? StartNote = null);
 public sealed record SessionRestView(
     string? Generation,
     string Status,
@@ -84,15 +86,16 @@ public sealed partial class WorkoutService(
         return await View(session!, ct);
     }
 
-    public async Task<SessionView> View(WorkoutSession session, CancellationToken ct)
+    /// A set patch, the logger's hot path, skips the load grid: the client keeps the one it has.
+    public async Task<SessionView> View(WorkoutSession session, CancellationToken ct, bool loadGrids = true)
     {
-        return (await Views([session], ct))[session.Id];
+        return (await Views([session], ct, loadGrids))[session.Id];
     }
 
     /// Loads a collection of sessions with one exercise query and one set query.
     /// History and training-summary pages used to call View once per row, which
     /// multiplied the same two database round trips by the page size.
-    public async Task<Dictionary<Guid, SessionView>> Views(IReadOnlyList<WorkoutSession> sessions, CancellationToken ct)
+    public async Task<Dictionary<Guid, SessionView>> Views(IReadOnlyList<WorkoutSession> sessions, CancellationToken ct, bool loadGrids = true)
     {
         if (sessions.Count == 0) return [];
         var sessionIds = sessions.Select(s => s.Id).ToList();
@@ -102,7 +105,27 @@ public sealed partial class WorkoutService(
         var sets = exerciseIds.Count == 0 ? [] : await db.Sets.AsNoTracking()
             .Where(s => exerciseIds.Contains(s.SessionExerciseId)).OrderBy(s => s.Position).ToListAsync(ct);
 
-        return await WorkoutViewBuilder.BuildViews(db, sessions, exercises, sets, ct);
+        var views = await WorkoutViewBuilder.BuildViews(db, sessions, exercises, sets, ct);
+        return loadGrids ? await WithLoadGrids(views, ct) : views;
+    }
+
+    /// An active workout carries the active gym's load grid for each exercise, read fresh on every
+    /// view, so offline recovery and every logger control step and snap against the weights the
+    /// server suggests from, and settings changed elsewhere reach an open workout on its next read.
+    /// Finished history keeps none: its weights are what was lifted, not something to step.
+    private async Task<Dictionary<Guid, SessionView>> WithLoadGrids(Dictionary<Guid, SessionView> views, CancellationToken ct)
+    {
+        var active = views.Values.Where(view => view.Active).ToList();
+        if (active.Count == 0) return views;
+        var rules = await progression.LoadInfo(active.SelectMany(view => view.Exercises).Select(e => e.ExerciseId), ct);
+        foreach (var view in active)
+            views[view.Id] = view with
+            {
+                Exercises = view.Exercises.Select(exercise => exercise.ExerciseId is { } id && rules.TryGetValue(id, out var rule)
+                    ? exercise with { LoadStepKg = rule.StepKg, AvailableLoadsKg = rule.AvailableLoadsKg }
+                    : exercise).ToList()
+            };
+        return views;
     }
 
 
@@ -316,13 +339,10 @@ public sealed partial class WorkoutService(
         foreach (var exercise in exercises.Where(e => !sets.Any(s => s.Done && s.SessionExerciseId == e.Id))) db.SessionExercises.Remove(exercise);
 
         var pending = await db.ExerciseSubstitutions.Where(s => s.SessionId == id && s.PendingRetention).ToListAsync(ct);
-        if (retainExerciseSwaps)
-            await RetainPendingSwaps(pending, session.TemplateId, ct);
-        foreach (var record in pending)
-        {
-            record.PendingRetention = false;
-            if (retainExerciseSwaps && record.SourcePhaseId is not null) record.RetainedAt = DateTime.UtcNow;
-        }
+        // The legacy retainExerciseSwaps flag matched later days by slot or position and could
+        // rewrite unrelated exercises. It is accepted from older clients and queued finishes but
+        // never applied: a swap stays on this workout unless the finish review carries it.
+        foreach (var record in pending) record.PendingRetention = false;
 
         // The legacy estimate remains useful for charts; use effective system load for a full
         // bodyweight set and entered load for external work. Technique sets are not
@@ -350,44 +370,6 @@ public sealed partial class WorkoutService(
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
         return await Get(id, ct);
-    }
-
-    private async Task RetainPendingSwaps(List<ExerciseSubstitution> pending, Guid? currentTemplateId, CancellationToken ct)
-    {
-        foreach (var swap in pending.Where(s => s.SourcePhaseId is not null))
-        {
-            var phase = await db.ProgramPhases.AsNoTracking().SingleOrDefaultAsync(p => p.Id == swap.SourcePhaseId, ct);
-            if (phase is null) continue;
-            var templatesInPhase = await db.Templates.Where(t => t.ProgramId == phase.ProgramId && !t.IsRestDay &&
-                t.Week >= phase.WeekFrom && t.Week <= phase.WeekTo &&
-                (t.ProgramPhaseId == swap.SourcePhaseId || (t.ProgramPhaseId == null && t.Block == phase.Block &&
-                    (t.Phase == phase.Name || (string.IsNullOrWhiteSpace(t.Phase) && phase.Name == phase.Block))))).ToListAsync(ct);
-            var sourcePosition = swap.SourceTemplateExerciseId is { } sourceId
-                ? await db.TemplateExercises.Where(e => e.Id == sourceId).Select(e => (int?)e.Position).SingleOrDefaultAsync(ct)
-                : null;
-            // Only this phase's templates are candidates, so only their completion matters.
-            var phaseTemplateIds = templatesInPhase.Select(t => t.Id).ToList();
-            var completed = await db.Workouts.Where(w => w.FinishedAt != null && w.TemplateId != null && phaseTemplateIds.Contains(w.TemplateId.Value))
-                .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
-            var skipped = await db.ProgramSkips.Where(s => templatesInPhase.Select(t => t.ProgramId).Contains(s.ProgramId))
-                .Select(s => s.TemplateId).ToHashSetAsync(ct);
-            var locks = await ProgramLockState.Load(db, phase.ProgramId, ct);
-            var targets = templatesInPhase.Where(t => !completed.Contains(t.Id) && !skipped.Contains(t.Id) && t.Id != currentTemplateId
-                && !locks.IsLocked(t)).ToList();
-            var targetIds = targets.Select(t => t.Id).ToList();
-            var slotRows = (await db.TemplateExercises.Where(e => targetIds.Contains(e.TemplateId) &&
-                    (e.SlotKey == swap.SourceSlotKey || (sourcePosition.HasValue && e.Position == sourcePosition.Value))).ToListAsync(ct))
-                .ToLookup(e => e.TemplateId);
-            foreach (var template in targets)
-            {
-                var row = slotRows[template.Id].SingleOrDefault();
-                if (row is null) continue;
-                row.ExerciseId = swap.ReplacementExerciseId; row.SourceName = swap.ReplacementName;
-                row.DemoUrl = ImportDemoLinks.ForName(
-                    Json.Read<Dictionary<string, string>>(row.DemoLinksJson), swap.ReplacementName) ?? "";
-                template.Revision++;
-            }
-        }
     }
 
     public async Task Discard(Guid id, CancellationToken ct)

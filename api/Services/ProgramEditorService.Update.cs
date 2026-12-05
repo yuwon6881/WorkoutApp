@@ -33,6 +33,8 @@ public sealed partial class ProgramEditorService
             .ToLookup(row => row.TemplateId);
 
         var plan = ProgramEditPlan.Build(input, stored, rows, locks);
+        RepeatLinkRules.Require(input.Days.Where(d => !d.IsRestDay).Select(d => RepeatLinkRules.Day(d.Week, d.Name, d.RepeatGroup, d.Exercises)),
+            input.Days.Select(d => (d.RepeatGroup, d.Exercises.Select(e => e.RepeatRole))));
         await ValidateChangedDays(plan, rows, requireWorkingRpe: program.SourceImportId is null && !program.AllowUnspecifiedEffort, ct);
 
         var removed = stored.Where(day => plan.All(planned => planned.Stored?.Id != day.Id)).ToList();

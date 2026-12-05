@@ -11,4 +11,16 @@ public static class GymScopedHistory
     };
 
     public static bool Applies(string? equipment) => Scoped.Contains((equipment ?? "").Trim());
+
+    /// Words that name a machine or cable stack in an exercise never linked to the library, which
+    /// has no equipment of its own. Deliberately narrow: a free-weight name that matches none stays
+    /// shared across gyms, as it was before.
+    private static readonly string[] MachineWords =
+        ["machine", "smith", "cable", "pulley", "pec deck", "leg press", "hack squat", "pulldown", "pull down", "leg extension", "selectorized"];
+
+    public static bool AppliesToName(string? name)
+    {
+        var text = " " + System.Text.RegularExpressions.Regex.Replace((name ?? "").ToLowerInvariant(), "[^a-z]+", " ") + " ";
+        return MachineWords.Any(word => text.Contains(" " + word, StringComparison.Ordinal));
+    }
 }

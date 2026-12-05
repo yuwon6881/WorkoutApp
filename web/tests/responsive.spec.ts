@@ -797,8 +797,8 @@ for (const theme of ['dark', 'light']) {
     await page.locator('.day-detail-modal').getByRole('button', { name: 'Save changes', exact: true }).click();
     const exerciseScope = page.getByRole('dialog', { name: /Save changes to \d+ exercises?/ });
     await expect(exerciseScope).toBeVisible();
-    await exerciseScope.locator('.exercise-scope-option').first().click();
-    await expect(exerciseScope.getByRole('radio', { name: /This occurrence only/ })).toBeChecked();
+    // Every exercise starts on this workout only, so confirming as shown changes nothing else.
+    await expect(exerciseScope.getByText('Only this workout will be updated.', { exact: true })).toBeVisible();
     await screenshot('exercise-edit-scope');
     await exerciseScope.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();

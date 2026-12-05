@@ -133,7 +133,7 @@ public sealed class ExerciseSubstitutionTests
     }
 
     [Fact]
-    public async Task Finish_retention_updates_only_future_slots_in_same_phase()
+    public async Task The_legacy_retention_flag_finishes_without_rewriting_later_days()
     {
         await using var h = await Harness.Create();
         await h.SignIn();
@@ -158,7 +158,9 @@ public sealed class ExerciseSubstitutionTests
 
         await h.Workouts.Finish(session.Id, saved.Revision, default, true);
         var refreshed = await h.Programs.Get(program.Id, default);
-        Assert.Equal(incline, refreshed.Workouts.Single(w => w.Id == second.Id).Exercises.Single().ExerciseId);
+        // The old flag matched later days by slot or position and could reach unrelated exercises.
+        // It is still accepted from queued finishes, but only the finish review carries a swap forward.
+        Assert.Equal(bench, refreshed.Workouts.Single(w => w.Id == second.Id).Exercises.Single().ExerciseId);
         Assert.Equal(bench, refreshed.Workouts.Single(w => w.Id == first.Id).Exercises.Single().ExerciseId);
     }
 

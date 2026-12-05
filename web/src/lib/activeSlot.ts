@@ -133,6 +133,8 @@ export function dayTemplateInput(day: DraftWorkout, revision: number) {
     phase: day.phase || null,
     phaseWeek: day.phaseWeek,
     isRestDay: day.isRestDay,
+    // Empty clears the group; the server keeps it only when an older client leaves it out.
+    repeatGroup: day.repeatGroup?.trim() ?? '',
     revision,
     idempotencyId: crypto.randomUUID(),
     exercises: day.exercises.map(templateExerciseInput)

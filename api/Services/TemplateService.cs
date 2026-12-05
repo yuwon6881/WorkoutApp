@@ -8,7 +8,9 @@ public record TemplateExerciseInput(Guid? ExerciseId, string SourceName, string?
     string? SequenceGroup = null, List<string>? Substitutions = null, int? SourcePage = null, Guid? SlotKey = null,
     int? RestSeconds = null, string? DemoUrl = null, Dictionary<string, string>? DemoLinks = null, string? RepeatRole = null);
 public record TemplateInput(string Name, string? Focus, string? Note, List<TemplateExerciseInput> Exercises, int? Revision, Guid? IdempotencyId,
-    string? Block = null, string? Phase = null, int PhaseWeek = 1, bool IsRestDay = false);
+    string? Block = null, string? Phase = null, int PhaseWeek = 1, bool IsRestDay = false,
+    /// A program day's repeat group. Null keeps the stored group (older clients omit it); empty clears it.
+    string? RepeatGroup = null);
 public record TemplateExerciseView(Guid Id, Guid? ExerciseId, string SourceName, string Name, string Note, int Position, List<SetPrescription> Sets,
     string SequenceGroup = "", List<string>? Substitutions = null, string LoadModel = LoadModels.External, int? SourcePage = null, Guid? SlotKey = null,
     bool CanRestore = false, bool IsModified = false, int? RestSeconds = null, string? DemoUrl = null,
@@ -152,6 +154,16 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             Validation.Require(template.Block == (input.Block?.Trim() ?? "") &&
                 template.Phase == (input.Phase?.Trim() ?? "") && template.PhaseWeek == input.PhaseWeek &&
                 template.IsRestDay == input.IsRestDay, "Change a program day's placement or kind in the program editor.", 409);
+            var group = input.RepeatGroup is null ? template.RepeatGroup : RepeatLinks.Clean(input.RepeatGroup);
+            var siblings = await db.Templates.Where(t => t.ProgramId == programId && t.Id != id && !t.IsRestDay).ToListAsync(ct);
+            var siblingIds = siblings.Select(t => t.Id).ToList();
+            var siblingRows = (await db.TemplateExercises.Where(r => siblingIds.Contains(r.TemplateId)).ToListAsync(ct)).ToLookup(r => r.TemplateId);
+            RepeatLinkRules.Require(
+                siblings.Select(t => RepeatLinkRules.Day(new WorkoutTemplateSnapshot(t.Week, t.Name, t.RepeatGroup,
+                    siblingRows[t.Id].Select(r => new RepeatLinks.Row(r.RepeatRole, ImportValidation.MovementKey(r.SourceName, r.Id))).ToList())))
+                    .Append(RepeatLinkRules.Day(template.Week, input.Name, group, input.Exercises)),
+                [(group, input.Exercises.Select(e => e.RepeatRole))]);
+            template.RepeatGroup = group;
             await AdvanceProgramRevision(programId, ct);
         }
         template.Name = input.Name.Trim(); template.Focus = input.Focus?.Trim() ?? ""; template.Note = input.Note?.Trim() ?? "";

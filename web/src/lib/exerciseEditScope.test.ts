@@ -127,14 +127,16 @@ describe('applyExerciseEdit', () => {
       .toEqual([[5, 6, '3'], [8, 10, '2'], [8, 10, '1']]);
   });
 
-  it('adds a set to the other occurrences and removes the same one again', () => {
+  it('adds a set to the other occurrences, and leaves them alone when it cannot tell which identical set went', () => {
     const base = find(draft(), 'a1-bench');
     const added = applyExerciseEdit(draft(), base, { ...base, sets: [...base.sets, set({ repMin: 12, repMax: 15 })] }, 'block', []);
     expect(find(added, 'a2-bench').sets).toHaveLength(4);
     expect(find(added, 'a2-bench').sets[3]).toMatchObject({ repMin: 12, repMax: 15 });
 
     const removed = applyExerciseEdit(draft(), base, { ...base, sets: base.sets.slice(0, 2) }, 'block', []);
-    expect(find(removed, 'a2-bench').sets.map(value => value.rir)).toEqual(['3', '2']);
+    // The three edited sets were identical, so any of them could be the one removed; the other
+    // occurrence tapers its RIR, so guessing would pick a set with its own target.
+    expect(find(removed, 'a2-bench').sets.map(value => value.rir)).toEqual(['3', '2', '1']);
   });
 
   it('removes the set that was actually deleted rather than the last one', () => {

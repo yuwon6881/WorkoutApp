@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { recurrenceIssues } from '../lib/recurrenceIssues';
 import { AlertTriangle, Check, ChevronRight, HelpCircle, Info } from 'lucide-react';
 import type { Exercise, ImportDraft, ImportView } from '../types';
 import { applyImportOption, optionsAt } from '../lib/importOptions';
@@ -63,19 +64,21 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
       }
     }
   }
+  const repeatIssues = recurrenceIssues(draft);
   const unavailable = [...linked.values()].flatMap(exercise => {
     const availability = checkGym(exercise.exerciseId);
     return availability.available ? [] : [{ ...exercise, availability }];
   });
   return (
     <section className="panel irev-panel" ref={ref}>
-      <details>
-        <summary>Review repeating days</summary>
-        <p>Open a day to edit its group and exercise roles. Unlinked days require manual selection at finish.</p>
+      <details open={repeatIssues.length > 0}>
+        <summary>Review repeating days{repeatIssues.length ? ` · ${repeatIssues.length} to fix` : ''}</summary>
+        <p>Days in one group are the same workout day, even in alternating weeks. Exercises with the same link on those days receive each other's changes when you finish a workout. Open a day to edit its group and links. Unlinked exercises change only when you pick each workout.</p>
+        {repeatIssues.map(issue => <p className="error-text" role="alert" key={issue}>{issue}</p>)}
         {[...new Set(draft.workouts.filter(d => !d.isRestDay).map(d => d.repeatGroup || ''))].map(group =>
           <section key={group}><strong>{group || 'Unlinked'}</strong>
             {draft.workouts.filter(d => !d.isRestDay && (d.repeatGroup || '') === group).map(d =>
-              <p key={d.lineId}>Week {d.week} · {d.name}{d.repeatUncertain && !d.repeatGroup ? " (confirm repeat)" : ""} · {d.exercises.map(e => e.sourceName + ' (' + (e.repeatRole || 'unlinked') + ')').join(', ')}</p>)}
+              <p key={d.lineId}>Week {d.week} · {d.name}{d.repeatUncertain && !d.repeatGroup ? " (confirm repeat)" : ""} · {d.exercises.map(e => e.sourceName + ' (' + (e.repeatRole || 'not linked') + ')').join(', ')}</p>)}
           </section>)}
       </details>
       <div className="irev-header">

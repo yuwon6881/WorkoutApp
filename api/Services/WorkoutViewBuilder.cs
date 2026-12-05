@@ -278,7 +278,8 @@ public static class WorkoutViewBuilder
                     exPrKind, exPrReps,
                     repRecords is null ? null : LegacyRepBests(repRecords), repRecords,
                     e.ExerciseId is { } trackedId && trackingModes?.GetValueOrDefault(trackedId) is { } mode ? mode : TrackingModes.Reps,
-                    e.ExerciseId is { } weightedId ? weightBases?.GetValueOrDefault(weightedId) ?? WeightBases.Total : WeightBases.Total);
+                    e.ExerciseId is { } weightedId ? weightBases?.GetValueOrDefault(weightedId) ?? WeightBases.Total : WeightBases.Total,
+                    StartNote: session.Active ? StartNoteOf(e) : null);
             }).ToList(),
             volume.External,
             workingDone.Count, warmupDone.Count, bodyWeight, context,
@@ -290,6 +291,9 @@ public static class WorkoutViewBuilder
     private static Dictionary<string, int> LegacyRepBests(IEnumerable<PreviousRepRecord> records)
         => records.GroupBy(record => record.LoadKg?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "reps_only")
             .ToDictionary(group => group.Key, group => group.First().Reps, StringComparer.Ordinal);
+
+    private static string? StartNoteOf(SessionExercise exercise)
+        => ReadOptional<SessionExerciseBaseline>(exercise.BaselineJson)?.Note;
 
     private static T? ReadOptional<T>(string json) where T : class
         => string.IsNullOrWhiteSpace(json) ? null : Json.Read<T>(json);

@@ -56,6 +56,18 @@ public sealed class PercentageLoadTests
     }
 
     [Fact]
+    public void A_percentage_back_off_lands_on_a_weight_the_gym_has()
+    {
+        var gym = new LoadOptions(0, AvailableLoadsKg: [60, 64, 68, 72, 80]);
+        // 75% of 100 kg is 75 kg; the nearest dumbbell pair is 72, and each band end is a listed weight too.
+        Assert.Equal(72, PercentageLoad.Apply(Plan("75%"), Engine(60, true), 100, gym).SuggestedLoadKg);
+        var band = PercentageLoad.Apply(Plan("65-75%"), Engine(60, true), 100, gym).PercentBand!;
+        Assert.Equal((64.0, 72.0), (band.LowerKg, band.UpperKg));
+        // A back-off read as a percentage of the top set has no load of its own to snap.
+        Assert.Null(PercentageLoad.Apply(Plan("85% of your top set"), Engine(60, true), 100, gym).SuggestedLoadKg);
+    }
+
+    [Fact]
     public void A_week_with_a_higher_percentage_raises_the_load()
     {
         var week1 = PercentageLoad.Apply(Plan("70%"), Engine(70, true), 140, Step);

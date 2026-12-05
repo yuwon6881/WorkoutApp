@@ -3,6 +3,8 @@ import { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits, sa
 import { getRecovery, setLastAccount } from './workoutRecoveryReads';
 import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
+import { storedProvenance, type FillProvenance, type StoredFillProvenance } from './fillProvenance';
+import { withCarriedLoadGrids } from './exerciseLoadGrid';
 
 export { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits };
 export { getRecovery, getLastRecovery, getLastAccountId, setLastAccount } from './workoutRecoveryReads';
@@ -33,6 +35,9 @@ export type WorkoutRecoveryRecord = {
   rest?: SessionRest | null;
   /** Timed sets still counting, so a hold survives the app closing or crashing mid-set. */
   stopwatches?: Record<string, RunningStopwatch>;
+  /** Who wrote each pending set's inputs (app fill, copied load, or the lifter), so a restart keeps the
+   * difference between a value the app may move again and one the lifter typed. */
+  fills?: StoredFillProvenance;
 };
 
 /// Returns the stored record so a caller can show it without reading it straight back.
@@ -300,9 +305,9 @@ export async function acknowledgeOperation(accountId: string, operationId: strin
     const record = await getRecovery(accountId);
     if (!record || record.sessionId !== saved.id) return null;
     record.operations = record.operations.filter(item => item.id !== operationId);
-    record.serverSession = saved;
+    record.serverSession = withCarriedLoadGrids(saved, record.serverSession);
     record.conflict = false;
-    if (record.operations.length === 0 && sameWorkoutEdits(record.draft, saved)) record.draft = saved;
+    if (record.operations.length === 0 && sameWorkoutEdits(record.draft, saved)) record.draft = withCarriedLoadGrids(saved, record.draft);
     record.updatedAt = new Date().toISOString();
     await putRecord(record);
     return record;
@@ -436,6 +441,19 @@ export async function saveStopwatches(accountId: string, sessionId: string, stop
     await putRecord(record);
   });
 }
+
+/// Keeps the logger's fill provenance with the workout. Only this session's sets are kept.
+export async function saveFillProvenance(accountId: string, sessionId: string, log: FillProvenance): Promise<void> {
+  await serializeWrite(accountId, async () => {
+    const record = await requireRecovery(accountId, sessionId);
+    const fills = storedProvenance(log, new Set(record.draft.exercises.flatMap(exercise => exercise.sets.map(set => set.id))));
+    if (JSON.stringify(fills) === JSON.stringify(record.fills ?? emptyStored)) return;
+    record.fills = fills;
+    await putRecord(record);
+  });
+}
+
+const emptyStored = { filled: {}, copied: {}, manual: {} };
 
 /// Adopts a session the server just returned for a direct change (a swap or a restore). Those run
 /// only after this device's queued edits were sent, so the server's copy is the whole workout; the

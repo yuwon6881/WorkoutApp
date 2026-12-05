@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo } from 'react';
 import { CalendarDays, RotateCcw, Trash2 } from 'lucide-react';
 import type { DraftWorkout, Exercise, ImportDraft } from '../types';
-import { countOccurrences, type ExerciseEditing } from '../lib/exerciseEditScope';
+import { previewReach, type ExerciseEditing } from '../lib/exerciseEditScope';
 import { applyExerciseEdits } from '../lib/exerciseBatchEdit';
 import { hasFinePointer } from '../lib/inputModality';
 import { revealInScroller } from '../lib/revealInList';
@@ -205,7 +205,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
   const frozenDayIds = locks?.lockedDayIds;
   const editing = useMemo<Omit<ExerciseEditing, 'unsaved'>>(() => ({
     saveAll: edits => (onExerciseChange ?? onDraftChange)(applyExerciseEdits(normalizedDraft, edits, exercises, frozenDayIds)),
-    count: base => countOccurrences(normalizedDraft, base, frozenDayIds),
+    reach: (base, edited) => previewReach(normalizedDraft, base, edited, frozenDayIds),
     keepWrittenName: editorMode === 'import'
   }), [editorMode, exercises, frozenDayIds, normalizedDraft, onDraftChange, onExerciseChange]);
 

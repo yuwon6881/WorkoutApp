@@ -32,6 +32,10 @@ public sealed partial class WorkoutService
         }
         if (timed)
         {
+            var timedAccount = await LoadRuleReader.ReadAccountContext(db, ct);
+            var timedInfo = exercise.ExerciseId is { } timedLoadId
+                ? (await progression.LoadInfo([timedLoadId], ct, timedAccount.Unit, timedAccount)).GetValueOrDefault(timedLoadId) : null;
+            var timedLoads = TimedGrid(timedInfo);
             var timedHistory = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct);
             var timedLast = ProgressionLayoff.Newest(timedHistory.Values.SelectMany(exposures => exposures));
             var timedOrdinal = 0;
@@ -45,7 +49,7 @@ public sealed partial class WorkoutService
                 var timedPlan = timedPrescriptions.ElementAtOrDefault(set.Position) ?? new SetPrescription(null, null, null, null, null, null, null);
                 if (!set.Done)
                     set.WeightKg = NoHeavierThanBefore(timedPlan, set.ResistanceMode, TimedStartLoad(timedPlan,
-                        timedHistory.GetValueOrDefault(timedOrdinal) ?? [], set.ResistanceMode, timedLast), previousTimed);
+                        timedHistory.GetValueOrDefault(timedOrdinal) ?? [], set.ResistanceMode, timedLast, timedLoads), previousTimed);
                 previousTimed = new TimedLoad(timedPlan, set.ResistanceMode, set.WeightKg);
             }
             return;
@@ -219,15 +223,32 @@ public sealed partial class WorkoutService
     /// stand. Bodyweight and loadless holds have no weight to carry.
     /// When the newest session held the movement in two rows, the row timed like this set is read,
     /// as for rep sets, rather than whichever row came first.
+    /// A held load from history is where the hold starts, in the gym the lifter is in now: it lands on
+    /// a weight this gym has (never heavier for a load, never less help for assistance).
     private static double? TimedStartLoad(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
-        string resistanceMode, DateTime? lastTrained)
+        string resistanceMode, DateTime? lastTrained, LoadOptions? loads)
     {
         if (resistanceMode is not (ResistanceModes.External or ResistanceModes.Added or ResistanceModes.Assistance)) return null;
         if (ProgressionLayoff.Days(lastTrained, DateTime.UtcNow) is >= ProgressionLayoff.ReduceDays) return null;
         var loaded = exposures.Where(exposure => exposure.ResistanceMode == resistanceMode && exposure.LoadKg is not null).ToList();
         var goal = ProgressionEvidence.Reserve(prescription.Rir, prescription.TargetRpe);
-        return ProgressionHistory.OnePerSession(loaded, prescription.RepMin, prescription.RepMax ?? prescription.RepMin, goal)
+        var load = ProgressionHistory.OnePerSession(loaded, prescription.RepMin, prescription.RepMax ?? prescription.RepMin, goal)
             .FirstOrDefault()?.LoadKg;
+        return load is { } kg ? OnGymGrid(kg, resistanceMode, loads) : null;
+    }
+
+    /// Only a grid the lifter set (a weight list, or their own or their equipment's step) moves a held
+    /// load: the app's default step is a guess, and a carry logged with 32 kg dumbbells stays 32 kg.
+    private static LoadOptions? TimedGrid(ExerciseLoadInfo? info) => info is null || info.Source == LoadSources.App
+        ? null : new LoadOptions(info.StepKg, AvailableLoadsKg: info.AvailableLoadsKg);
+
+    private static double OnGymGrid(double kg, string resistanceMode, LoadOptions? loads)
+    {
+        if (loads is null || !loads.Adjustable || kg <= 0) return kg;
+        var below = loads.AtMost(kg);
+        if (resistanceMode != ResistanceModes.Assistance || Math.Abs(below - kg) < 1e-4) return below;
+        var above = loads.Next(below);
+        return above > below ? above : below;
     }
 
     /// A technique set that comes after straight sets in the same exercise (a last-set myo-rep,

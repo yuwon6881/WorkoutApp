@@ -10,7 +10,7 @@ public record ProgressionView(double? SuggestedKg, int TargetReps, string Reason
     string Mode = ProgressionModes.Normal, long? NutritionContextRevision = null);
 
 /// With a weight list, the list decides every load and StepKg is zero.
-public record ExerciseLoadInfo(string LoadModel, double StepKg, IReadOnlyList<double>? AvailableLoadsKg = null);
+public record ExerciseLoadInfo(string LoadModel, double StepKg, IReadOnlyList<double>? AvailableLoadsKg = null, string Source = LoadSources.App);
 
 /// Reads and writes the running strength estimate. Suggestions are derived by Progression;
 /// this class only supplies it with history and stores what comes back.
@@ -60,7 +60,7 @@ public sealed class ProgressionService(AppDb db)
         foreach (var row in rows)
         {
             var resolved = rules.Resolve(row.Id, row.LoadStepKg, row.Equipment, row.LoadModel, row.LoadStepUnit);
-            output[row.Id] = new ExerciseLoadInfo(row.LoadModel, resolved.StepKg, resolved.AvailableLoadsKg);
+            output[row.Id] = new ExerciseLoadInfo(row.LoadModel, resolved.StepKg, resolved.AvailableLoadsKg, resolved.Source);
         }
         return output;
     }

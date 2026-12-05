@@ -40,6 +40,7 @@ import { WorkoutWarmupButton } from './WorkoutWarmupButton';
 import { WorkoutUpNext } from './WorkoutUpNext';
 import { WorkoutExerciseRestDialog } from './WorkoutExerciseRestDialog';
 import { warmupOffer, withWarmups } from '../lib/workoutWarmups';
+import { exerciseLoadGrid } from '../lib/exerciseLoadGrid';
 import { DemoLink } from './ui/DemoLink';
 import { isTimedExercise } from '../lib/setDuration';
 import { useTrackRir } from '../lib/trackRir';
@@ -172,18 +173,22 @@ export function WorkoutActiveExercise({
   const workingSets = exercise.sets.filter(s => !s.warmup);
   const hasCompletedSets = exercise.sets.some(s => s.done);
   const libraryExercise = exercises.find(item => item.id === exercise.exerciseId);
+  // The gym grid the server resolved onto the workout, the same one live re-aiming uses.
+  const hasSessionGrid = exercise.loadStepKg != null || Boolean(exercise.availableLoadsKg?.length);
+  const sessionGrid = hasSessionGrid ? exerciseLoadGrid(exercise, exercises, unit) : null;
+  const sessionLoads = sessionGrid ? { loadStepKg: sessionGrid.stepKg, availableLoadsKg: sessionGrid.availableLoadsKg } : null;
   useEffect(() => {
     setFocusedLoads(null);
-    if (libraryExercise || !exercise.exerciseId || !loadAdjustable(exercise)) return;
+    if (hasSessionGrid || libraryExercise || !exercise.exerciseId || !loadAdjustable(exercise)) return;
     const controller = new AbortController();
     void api.exerciseLoadSettings(exercise.exerciseId, unit, controller.signal).then(settings => {
       if (!controller.signal.aborted) setFocusedLoads(settings);
     }).catch(() => { /* Explicit load entry and durable offline logging remain available. */ });
     return () => controller.abort();
-  }, [exercise.exerciseId, exercise.loadModel, libraryExercise, unit]);
+  }, [exercise.exerciseId, exercise.loadModel, libraryExercise, hasSessionGrid, unit]);
   const [savedLoads, setSavedLoads] = useState<{ exerciseId: string; unit: Unit; settings: WeightSettings } | null>(null);
   const resolvedLoads = savedLoads && savedLoads.exerciseId === exercise.exerciseId && savedLoads.unit === unit
-    ? savedLoads.settings : libraryExercise ?? focusedLoads;
+    ? savedLoads.settings : sessionLoads ?? libraryExercise ?? focusedLoads;
   const rowExercise = useMemo(() => ({ id: exercise.id, name: exercise.name, loadModel: exercise.loadModel,
     trackingMode: exercise.trackingMode, weightBasis: exercise.weightBasis }),
   [exercise.id, exercise.name, exercise.loadModel, exercise.trackingMode, exercise.weightBasis]);
@@ -396,7 +401,7 @@ export function WorkoutActiveExercise({
         </div>
       </div>
 
-      <WorkoutExerciseNote key={exercise.exerciseId} id={exercise.id} note={exercise.note}
+      <WorkoutExerciseNote key={exercise.exerciseId} id={exercise.id} note={exercise.note} startNote={exercise.startNote}
         onSave={note => onSaveExerciseNote(exercise.id, note)} />
 
       <WorkoutUpNext draft={draft} index={index} />

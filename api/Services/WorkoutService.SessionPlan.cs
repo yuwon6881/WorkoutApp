@@ -75,7 +75,8 @@ public sealed partial class WorkoutService
                 if (isTimed)
                 {
                     var timedLoad = NoHeavierThanBefore(planSet, resistanceMode,
-                        TimedStartLoad(planSet, exposures, resistanceMode, lastTrained), previousTimed);
+                        TimedStartLoad(planSet, exposures, resistanceMode, lastTrained,
+                            TimedGrid(plan.ExerciseId is { } timedLoadId ? info.GetValueOrDefault(timedLoadId) : null)), previousTimed);
                     previousTimed = new TimedLoad(planSet, resistanceMode, timedLoad);
                     db.Sets.Add(new CompletedSet
                     {

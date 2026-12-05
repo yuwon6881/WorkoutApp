@@ -1,0 +1,51 @@
+import type { LoggedSet } from '../types';
+import type { CopiedLoadsLog } from './emptyLoadFill';
+import type { FilledInputs } from './liveAdjustmentAim';
+
+/** A set input the lifter typed into. Typing is what makes it theirs, not whether the value happens
+ * to differ from what the app filled, so a lifter who types the suggested weight keeps it. */
+export type ManualField = 'weightKg' | 'reps' | 'rpe' | 'rir';
+export type ManualFieldsLog = Map<string, Set<ManualField>>;
+
+/** Who wrote each pending set's inputs: the live adjustment's last fill, a load copied from an
+ * earlier set, or the lifter. Kept with the workout's device recovery so a restart keeps it. */
+export type FillProvenance = { filled: Map<string, FilledInputs>; copied: CopiedLoadsLog; manual: ManualFieldsLog };
+export type StoredFillProvenance = { filled: Record<string, FilledInputs>; copied: Record<string, number>; manual: Record<string, ManualField[]> };
+
+const FIELDS: ManualField[] = ['weightKg', 'reps', 'rpe', 'rir'];
+
+export const emptyProvenance = (): FillProvenance => ({ filled: new Map(), copied: new Map(), manual: new Map() });
+
+/** A typed edit (not a log or untick, which carry the set's values with them) marks its fields. */
+export function markTyped(manual: ManualFieldsLog, setId: string, patch: Partial<LoggedSet>): void {
+  if ('done' in patch) return;
+  const typed = FIELDS.filter(field => field in patch);
+  if (!typed.length) return;
+  manual.set(setId, new Set([...(manual.get(setId) ?? []), ...typed]));
+}
+
+export const typedLoadOrReps = (manual: ManualFieldsLog, setId: string) =>
+  manual.get(setId)?.has('weightKg') === true || manual.get(setId)?.has('reps') === true;
+export const typedEffort = (manual: ManualFieldsLog, setId: string) =>
+  manual.get(setId)?.has('rpe') === true || manual.get(setId)?.has('rir') === true;
+
+const kept = <T>(entries: Iterable<[string, T]>, setIds: Set<string>) =>
+  Object.fromEntries([...entries].filter(([id]) => setIds.has(id)));
+
+export function storedProvenance(log: FillProvenance, setIds: Set<string>): StoredFillProvenance {
+  return {
+    filled: kept(log.filled, setIds),
+    copied: kept(log.copied, setIds),
+    manual: kept([...log.manual].map(([id, fields]) => [id, [...fields]] as [string, ManualField[]]), setIds)
+  };
+}
+
+export function restoredProvenance(stored: StoredFillProvenance | undefined, setIds: Set<string>): FillProvenance {
+  if (!stored) return emptyProvenance();
+  const entries = <T>(record: Record<string, T> | undefined) => Object.entries(record ?? {}).filter(([id]) => setIds.has(id));
+  return {
+    filled: new Map(entries(stored.filled)),
+    copied: new Map(entries(stored.copied)),
+    manual: new Map(entries(stored.manual).map(([id, fields]) => [id, new Set(fields.filter(field => FIELDS.includes(field)))]))
+  };
+}

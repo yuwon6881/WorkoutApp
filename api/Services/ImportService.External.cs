@@ -68,6 +68,8 @@ public sealed partial class ImportService
         var groups = ExternalImportPath.At("$.program.alternativeGroups", () => ExternalGroups(source.AlternativeGroups, dayKeys));
         // Alternative versions each count from their own first week, so only a program without them is continued.
         if (source.AlternativeGroups is not { Count: > 0 }) days = ExternalImportWeeks.Continue(days);
+        // An AI can return a link twice on one day or one link for two movements; only those links go.
+        days = RepeatLinks.Untangle(days);
         // A 21s-style "7/7/7" is one logged set whose target is the total, exactly as for a PDF.
         var draft = ImportValidation.NormalizeDraft(ImportRomRepTotals.Apply(
             new ImportDraft(source.Name, days, ExternalImportCycle.Length(source.SourceWeekDays, days)) { AlternativeGroups = groups }));

@@ -63,14 +63,14 @@ test('several exercises edited on one day are saved together with one question a
     await expect(page.getByRole('dialog', { name: 'Discard unsaved changes?', exact: true })).toHaveCount(0);
     await expect(day).toBeHidden();
 
-    // The default reach is the same block, so the other week followed.
+    // The default reach is this workout only, so the other week keeps its own rest timers.
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
     const saved = await (await page.request.get(`/api/programs/${programId}`)).json();
     for (const dayName of ['Push A', 'Push B']) {
       const rests = saved.workouts.find((item: { name: string }) => item.name === dayName).exercises
         .map((item: { sourceName: string; restSeconds: number }) => [item.sourceName, item.restSeconds]);
-      expect(rests).toEqual([[bench.name, 180], [row.name, 120]]);
+      expect(rests).toEqual(dayName === 'Push A' ? [[bench.name, 180], [row.name, 120]] : [[bench.name, null], [row.name, null]]);
     }
   } finally {
     if (programId) await page.request.delete(`/api/programs/${programId}`, { headers }).catch(() => {});

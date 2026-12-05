@@ -28,7 +28,7 @@ export function useDayBatchSave(dayExercises: DraftExercise[], editing: Omit<Exe
   }, [editing]);
 
   const requestSave = useCallback(() => {
-    const pending = pendingEdits(dayExercises, unsaved, editing.count);
+    const pending = pendingEdits(dayExercises, unsaved, editing.reach);
     if (pending.length === 0) return;
     setError(null);
     if (needsReview(pending)) setReview(pending);

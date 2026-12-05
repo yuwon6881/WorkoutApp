@@ -43,7 +43,7 @@ test('finishing a swapped workout with the alternating-week update succeeds on t
     await page.getByRole('button', { name: 'Workout options', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Finish workout', exact: true }).click();
     await expect(page.getByText('unlogged set will be left out')).toBeVisible();
-    await page.getByRole('radio', { name: /Future repeats of this workout day/ }).first().check();
+    await page.getByRole('radio', { name: /Matching future workouts/ }).first().check();
     await expect(page.getByRole('button', { name: 'Save workout', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Save workout', exact: true }).click();
     await expect(page.getByText('Workout complete', { exact: true })).toBeVisible({ timeout: 15000 });

@@ -1,0 +1,47 @@
+{
+  "_comment": "Shared by tests/SetChangeFitParityTests.cs and web/src/lib/setChangeFit.test.ts. Each case diffs sourceBefore -> sourceAfter and asks whether that change lines up with target.",
+  "cases": [
+    {
+      "name": "removing a warm-up never removes a working set",
+      "sourceBefore": [{ "repMin": 5, "warmup": true }, { "repMin": 5, "warmup": true }, { "repMin": 8 }],
+      "sourceAfter": [{ "repMin": 5, "warmup": true }, { "repMin": 8 }],
+      "target": [{ "repMin": 8 }, { "repMin": 8 }, { "repMin": 8 }],
+      "fits": false
+    },
+    {
+      "name": "removing one of identical working sets fits identical working sets",
+      "sourceBefore": [{ "repMin": 8 }, { "repMin": 8 }, { "repMin": 8 }],
+      "sourceAfter": [{ "repMin": 8 }, { "repMin": 8 }],
+      "target": [{ "repMin": 6 }, { "repMin": 6 }, { "repMin": 6 }],
+      "fits": true
+    },
+    {
+      "name": "a tied removal does not pick between different target rows",
+      "sourceBefore": [{ "repMin": 8 }, { "repMin": 8 }, { "repMin": 8 }],
+      "sourceAfter": [{ "repMin": 8 }, { "repMin": 8 }],
+      "target": [{ "repMin": 8 }, { "repMin": 6 }, { "repMin": 4 }],
+      "fits": false
+    },
+    {
+      "name": "a top-set change never lands on a plain working set",
+      "sourceBefore": [{ "repMin": 5, "notes": "Top set" }, { "repMin": 8, "notes": "Back-off" }],
+      "sourceAfter": [{ "repMin": 5, "notes": "Top set AMRAP" }, { "repMin": 8, "notes": "Back-off" }],
+      "target": [{ "repMin": 8 }, { "repMin": 8 }],
+      "fits": false
+    },
+    {
+      "name": "a top-set change fits the same top set",
+      "sourceBefore": [{ "repMin": 5, "notes": "Top set" }, { "repMin": 8, "notes": "Back-off" }],
+      "sourceAfter": [{ "repMin": 5, "notes": "Top set, pause set" }, { "repMin": 8, "notes": "Back-off" }],
+      "target": [{ "repMin": 3, "notes": "Top set" }, { "repMin": 6, "notes": "Back-off" }],
+      "fits": true
+    },
+    {
+      "name": "a patch past the end of a shorter target does not fit",
+      "sourceBefore": [{ "repMin": 8 }, { "repMin": 8 }, { "repMin": 8 }],
+      "sourceAfter": [{ "repMin": 8 }, { "repMin": 8 }, { "repMin": 8, "notes": "Myo-reps" }],
+      "target": [{ "repMin": 8 }, { "repMin": 8 }],
+      "fits": false
+    }
+  ]
+}

@@ -46,9 +46,13 @@ public sealed partial class WorkoutService
         }
         if (names.Count > 0)
         {
+            // An unlinked machine or cable exercise, named as one, is held to its gym like a linked one.
+            var scopedNames = names.Where(GymScopedHistory.AppliesToName).ToHashSet(StringComparer.Ordinal);
+            var nameGym = scopedNames.Count == 0 ? null : await GymProfiles.ActiveId(db, ct);
             var unresolvedMatches = await query.Where(x => x.ExerciseId == null).OrderByDescending(x => x.FinishedAt)
                 .Take(Math.Min(600, Math.Max(60, names.Count * 60))).ToListAsync(ct);
-            matches.AddRange(unresolvedMatches.Where(x => names.Contains(CatalogService.Normalize(x.NameSnapshot)))
+            matches.AddRange(unresolvedMatches.Where(x => names.Contains(CatalogService.Normalize(x.NameSnapshot)) &&
+                    (!scopedNames.Contains(CatalogService.Normalize(x.NameSnapshot)) || nameGym is { } gymId && x.GymProfileId == gymId))
                 .Select(x => new PreviousExposureMatch(x.Id, x.SessionId, x.ExerciseId, x.NameSnapshot, x.PrescriptionJson, x.Position, x.FinishedAt)));
         }
         var matchIds = matches.Select(x => (Guid)x.Id).ToList();

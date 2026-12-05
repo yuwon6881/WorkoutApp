@@ -178,6 +178,27 @@ public class WorkoutSessionTests
         Assert.Equal(9, replay.Exercises.Single().Sets[0].Reps);
     }
 
+    [Fact] public async Task An_edited_exercise_note_keeps_the_note_the_workout_started_with()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, null, default);
+        var exercise = Assert.Single(session.Exercises);
+        Assert.Equal(exercise.Note, exercise.StartNote);
+
+        var saved = await h.Workouts.Save(session.Id, new SessionInput(null,
+            [new SessionExerciseInput(exercise.ExerciseId, exercise.Name, "Changed cue", exercise.Prescription,
+                exercise.Sets.Select(set => new SetInput(set.WeightKg, set.Reps, set.Rpe, set.Done, set.Warmup,
+                    set.ResistanceMode, set.Id)).ToList(),
+                SequenceGroup: exercise.SequenceGroup, Substitutions: [], LoadModel: exercise.LoadModel, Id: exercise.Id,
+                SourceTemplateExerciseId: exercise.SourceTemplateExerciseId, SourceSlotKey: exercise.SourceSlotKey,
+                SourcePhaseId: exercise.SourcePhaseId, SourcePage: exercise.SourcePage)], session.Revision, Guid.NewGuid()), default);
+
+        var edited = saved.Exercises.Single();
+        Assert.Equal("Changed cue", edited.Note);
+        Assert.Equal(exercise.Note, edited.StartNote);
+    }
+
     [Fact] public async Task Pause_and_resume_keep_ordered_durable_timing_and_exact_retries()
     {
         var (h, templateId, _) = await Ready();

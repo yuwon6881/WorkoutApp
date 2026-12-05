@@ -3,7 +3,9 @@ import type { Exercise, LoggedSet, Preferences, RestMutationInput, Session, Sess
 import { ApiError, api } from '../lib/api';
 import type { SaveQueue } from '../lib/queue';
 import { completedSets, plannedSets } from '../lib/training';
-import { withLiveAdjustment, withLoggedSetEdit, type CopiedLoadsLog, type FilledInputsLog, type LoadGrid } from '../lib/liveAdjustment';
+import { withLiveAdjustment, withLoggedSetEdit } from '../lib/liveAdjustment';
+import { useFillProvenance } from './useFillProvenance';
+import { withLoadGrid } from '../lib/exerciseLoadGrid';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import { useTrackRir } from '../lib/trackRir';
 import { exerciseListChanged, indexAfterMove, indexAfterRemoval, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
@@ -89,9 +91,7 @@ export function Workout({
   const serverSession = useRef(recovery?.serverSession ?? session);
   const revision = useRef(serverSession.current.revision);
   const setToggleGenerations = useRef(new Map<string, number>());
-  // What the logger last filled into each later set, so a typed value is never overwritten.
-  const written = useRef<{ filled: FilledInputsLog; copied: CopiedLoadsLog }>({ filled: new Map(), copied: new Map() });
-  const savedLoadGrids = useRef(new Map<string, LoadGrid>());
+  const written = useFillProvenance(accountId, session.id, recovery, draft);
   const trackRir = useTrackRir();
   const { celebration, afterLog, dismissCelebration } = useAfterLog({
     unit: preferences.unit, advance, onAdvance: index => selectExercise(index)
@@ -204,7 +204,7 @@ export function Workout({
   ): Promise<boolean> {
     const exercise = draft.exercises[ei];
     const next = withLoggedSetEdit(loadBand.shown, ei, si, patch, exercises, preferences.unit, trackRir, written.current.filled,
-      written.current.copied, savedLoadGrids.current.get(`${preferences.unit}:${exercise.exerciseId}`));
+      written.current.copied, undefined, written.current.manual);
     if (!next) return false;
     return change(next, { setId: exercise.sets[si].id, patch }, restMutation, restState, expectedDraft);
   }
@@ -217,10 +217,11 @@ export function Workout({
   async function applyWeightSettings(exerciseId: string, settings: ExerciseLoadSettings) {
     if (isAccountCurrent && !isAccountCurrent(accountId)) return;
     const grid = { stepKg: settings.loadStepKg, availableLoadsKg: settings.availableLoadsKg };
-    savedLoadGrids.current.set(`${preferences.unit}:${exerciseId}`, grid);
-    const next = draft.exercises.reduce((current, exercise, index) => exercise.exerciseId === exerciseId
-      ? withLiveAdjustment(current, index, null, grid, trackRir, written.current.filled, written.current.copied)
-      : current, loadBand.shown);
+    // Written onto the draft, so every control and a restored draft step against it too.
+    const withGrid = withLoadGrid(loadBand.shown, exerciseId, grid);
+    const next = withGrid.exercises.reduce((current, exercise, index) => exercise.exerciseId === exerciseId
+      ? withLiveAdjustment(current, index, null, grid, trackRir, written.current.filled, written.current.copied, false, written.current.manual)
+      : current, withGrid);
     if (next !== loadBand.shown) await change(next);
     await onCatalogChanged?.();
   }

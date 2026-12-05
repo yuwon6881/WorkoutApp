@@ -323,6 +323,8 @@ public sealed partial class ProgramService(AppDb db, TemplateService templates, 
     {
         Validation.Name(input.Name, "Program name");
         ValidateStructure(input.Workouts);
+        RepeatLinkRules.Require(input.Workouts.Where(w => !w.IsRestDay).Select(w => RepeatLinkRules.Day(w.Week, w.Name, w.RepeatGroup, w.Exercises)),
+            input.Workouts.Select(w => (w.RepeatGroup, w.Exercises.Select(e => e.RepeatRole))));
         foreach (var workout in input.Workouts)
         {
             Validation.Require(workout.SourcePage is null || workout.SourcePage.Value is > 0 and <= ProgramLimits.MaxSourcePage, "Workout source page is invalid.");

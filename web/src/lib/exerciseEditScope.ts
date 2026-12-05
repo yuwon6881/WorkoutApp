@@ -1,18 +1,16 @@
-import type { DraftExercise, DraftSet, DraftWorkout, Exercise, ImportDraft } from '../types';
+import type { DraftExercise, DraftSet, Exercise, ImportDraft } from '../types';
 import { demoUrlForName } from './demoLinks';
 import { selectDraftExercise, writtenMovementKey } from './draftExerciseSwap';
+import { resolveDraftTargets, workoutLabel } from './draftRecurrence';
 import { settleMovementQuestion } from './importUncertaintySettle';
+import { applySetChange, setChangeFits, type SetChange } from './setChangeFit';
 
-/// Which occurrences of a movement a saved exercise edit reaches. A block is the unit a
-/// program prints a movement in, so it is the sensible default; the whole program is the wide end.
+/// Which occurrences of an exercise a saved edit reaches. This occurrence is the default; a block
+/// or the whole program reaches confirmed repeats of the same workout day or, where the program
+/// has not linked its days, the same written movement (`draftRecurrence.ts`).
 export type EditScope = 'occurrence' | 'block' | 'program';
 
-export type SetChange = {
-  /// Indices removed, in the order they apply to a copy of the other occurrence's sets.
-  removed: number[];
-  patches: { index: number; patch: Partial<DraftSet> }[];
-  appended: DraftSet[];
-};
+export type { SetChange } from './setChangeFit';
 
 /// What an edit changed on the fields that can reach other occurrences. A field that did not
 /// change is absent, so applying it elsewhere never overwrites that occurrence's own value.
@@ -23,13 +21,34 @@ export type ExerciseChange = {
   sets?: SetChange;
 };
 
+export type ChangeField = keyof ExerciseChange;
+export const CHANGE_FIELDS: readonly ChangeField[] = ['library', 'rest', 'notes', 'sets'];
+
 export type Occurrence = { workoutLineId: string; exercise: DraftExercise };
+
+/// One other occurrence a scope would change, as the review names it.
+export type ReachTarget = {
+  lineId: string;
+  workoutLineId: string;
+  label: string;
+  repeat: boolean;
+  /// The set change does not line up with this occurrence's sets, so its sets stay as they are.
+  setsSkipped: boolean;
+  /// Progression values (reps, load, effort) this occurrence plans for itself and keeps.
+  keptOwn: number;
+};
+
+export type EditReach = { block: ReachTarget[]; program: ReachTarget[]; excluded: string[] };
+
+/// One exercise's edit as the review settles it: where it reaches, and which of its changed
+/// fields travel there (the rest stay on this occurrence only).
+export type ExerciseEdit = { base: DraftExercise; edited: DraftExercise; scope: EditScope; carry?: readonly ChangeField[] };
 
 /// What the exercise editor needs from whoever owns the draft document.
 export type ExerciseEditing = {
   /// Commits several edited exercises in one write, each with its own scope, so none rewrites another.
-  saveAll: (edits: { base: DraftExercise; edited: DraftExercise; scope: EditScope }[]) => Promise<void>;
-  count: (base: DraftExercise) => { block: number; program: number };
+  saveAll: (edits: ExerciseEdit[]) => Promise<void>;
+  reach: (base: DraftExercise, edited: DraftExercise) => EditReach;
   /// An import keeps the page's written name when a library exercise is picked, since the name
   /// is what groups the occurrences; a scratch program has no page, so the name follows the pick.
   keepWrittenName: boolean;
@@ -45,8 +64,6 @@ export const editableSnapshot = (exercise: DraftExercise): string => JSON.string
   exercise.sets, exercise.substitutions, exercise.demoUrl ?? null
 ]);
 
-const MAX_SETS = 24;
-
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const sameSet = (a: DraftSet, b: DraftSet) => sameValue(a, b);
 
@@ -60,29 +77,27 @@ function changedSetKeys(from: DraftSet, to: DraftSet): Partial<DraftSet> {
 }
 
 /// Sets carry no identity, so a removal is located by the position whose absence leaves the
-/// rows that remain most like the edited list.
-function removalIndex(working: DraftSet[], next: DraftSet[]): number {
-  let best = working.length - 1;
-  let bestMatches = -1;
-  for (let candidate = 0; candidate < working.length; candidate++) {
-    const rest = working.filter((_, index) => index !== candidate);
-    const matches = rest.reduce((count, set, index) => count + (index < next.length && sameSet(set, next[index]) ? 1 : 0), 0);
-    // Identical rows tie, and trimming the last one is by far the likeliest edit.
-    if (matches >= bestMatches) {
-      best = candidate;
-      bestMatches = matches;
-    }
-  }
-  return best;
+/// rows that remain most like the edited list. Every position that scores as well is a tie.
+function removalIndex(working: DraftSet[], next: DraftSet[]): { index: number; ties: number[] } {
+  const scores = working.map((_, candidate) => working
+    .filter((__, index) => index !== candidate)
+    .reduce((count, set, index) => count + (index < next.length && sameSet(set, next[index]) ? 1 : 0), 0));
+  const best = Math.max(...scores);
+  const tied = scores.flatMap((score, index) => score === best ? [index] : []);
+  // Trimming the last of identical rows is by far the likeliest edit.
+  const index = tied[tied.length - 1];
+  return { index, ties: tied.filter(candidate => candidate !== index) };
 }
 
 export function diffSets(base: DraftSet[], next: DraftSet[]): SetChange | null {
   const working = [...base];
   const removed: number[] = [];
+  const ties: number[][] = [];
   while (working.length > next.length) {
-    const index = removalIndex(working, next);
-    removed.push(index);
-    working.splice(index, 1);
+    const removal = removalIndex(working, next);
+    removed.push(removal.index);
+    ties.push(removal.ties);
+    working.splice(removal.index, 1);
   }
   const patches: SetChange['patches'] = [];
   for (let index = 0; index < working.length; index++) {
@@ -90,7 +105,8 @@ export function diffSets(base: DraftSet[], next: DraftSet[]): SetChange | null {
     if (Object.keys(patch).length > 0) patches.push({ index, patch });
   }
   const appended = next.slice(working.length);
-  return removed.length || patches.length || appended.length ? { removed, patches, appended } : null;
+  if (!removed.length && !patches.length && !appended.length) return null;
+  return { removed, ...(ties.some(list => list.length) ? { ties } : {}), patches, appended };
 }
 
 export function diffExercise(base: DraftExercise, next: DraftExercise): ExerciseChange | null {
@@ -111,51 +127,44 @@ export function diffExercise(base: DraftExercise, next: DraftExercise): Exercise
   return Object.keys(change).length > 0 ? change : null;
 }
 
+const FIELD_LABELS: Record<ChangeField, string> = {
+  library: 'library exercise', rest: 'rest timer', notes: 'notes', sets: 'sets and reps'
+};
+
 /// The plain-language names of what changed, for the scope prompt's preview.
 export function describeChange(change: ExerciseChange): string[] {
-  return [
-    change.library && 'library exercise',
-    change.rest && 'rest timer',
-    change.notes && 'notes',
-    change.sets && 'sets and reps'
-  ].filter((label): label is string => !!label);
+  return changedFields(change).map(field => FIELD_LABELS[field]);
 }
 
-/// A written movement's identity. The server publishes it on every save; a draft that has not
-/// round-tripped yet (a scratch program) falls back to the written name, or to the row itself
-/// for an added exercise that has no name yet.
-const movementKey = writtenMovementKey;
+export const changedFields = (change: ExerciseChange): ChangeField[] => CHANGE_FIELDS.filter(field => change[field]);
+export const fieldLabel = (field: ChangeField) => FIELD_LABELS[field];
 
-const blockOf = (workout: DraftWorkout) => workout.blockId ?? workout.block ?? '';
-
-function locate(draft: ImportDraft, lineId: string): { workout: DraftWorkout; exercise: DraftExercise } | undefined {
-  for (const workout of draft.workouts) {
-    const exercise = workout.exercises.find(item => item.lineId === lineId);
-    if (exercise) return { workout, exercise };
-  }
-  return undefined;
-}
-
-/// The other occurrences of the exercise as it was saved. A placeholder ("your choice") is a
-/// single decision for the whole program, so the server key already spans blocks; the block
-/// scope still narrows it to the block being edited.
+/// The other occurrences the scope reaches. Library mapping (`movement`) links every row of the
+/// same written movement; every other edit follows the program's recurrence links.
 export function findOccurrences(
   draft: ImportDraft,
   base: DraftExercise,
   scope: EditScope,
   /// Days an edit must never reach, such as days an activated program has already passed.
-  frozenDayIds?: ReadonlySet<string>
+  frozenDayIds?: ReadonlySet<string>,
+  matching: 'recurrence' | 'movement' = 'recurrence'
 ): Occurrence[] {
   if (scope === 'occurrence') return [];
-  const home = locate(draft, base.lineId);
+  if (matching === 'movement') return movementOccurrences(draft, base, scope, frozenDayIds);
+  return (resolveDraftTargets(draft, base, scope, frozenDayIds)?.targets ?? [])
+    .map(target => ({ workoutLineId: target.workout.lineId, exercise: target.exercise }));
+}
+
+function movementOccurrences(draft: ImportDraft, base: DraftExercise, scope: 'block' | 'program', frozenDayIds?: ReadonlySet<string>): Occurrence[] {
+  const key = writtenMovementKey(base);
+  const home = draft.workouts.find(workout => workout.exercises.some(item => item.lineId === base.lineId));
   if (!home) return [];
-  const key = movementKey(base);
-  const block = blockOf(home.workout);
+  const block = home.blockId ?? home.block ?? '';
   return draft.workouts.flatMap(workout => workout.isRestDay || frozenDayIds?.has(workout.lineId)
-    || (scope === 'block' && blockOf(workout) !== block)
+    || (scope === 'block' && (workout.blockId ?? workout.block ?? '') !== block)
     ? []
     : workout.exercises
-      .filter(exercise => exercise.lineId !== base.lineId && movementKey(exercise) === key)
+      .filter(exercise => exercise.lineId !== base.lineId && writtenMovementKey(exercise) === key)
       .map(exercise => ({ workoutLineId: workout.lineId, exercise })));
 }
 
@@ -170,18 +179,24 @@ export function countOccurrences(
   };
 }
 
-function applySetChange(sets: DraftSet[], change: SetChange): DraftSet[] {
-  const next = sets.map(set => ({ ...set }));
-  for (const index of change.removed) {
-    if (index < next.length && next.length > 1) next.splice(index, 1);
-  }
-  for (const { index, patch } of change.patches) {
-    if (index < next.length) next[index] = { ...next[index], ...patch };
-  }
-  for (const added of change.appended) {
-    if (next.length < MAX_SETS) next.push({ ...added });
-  }
-  return next;
+/// What each scope would change, named by workout, with what it leaves alone and why.
+export function previewReach(draft: ImportDraft, base: DraftExercise, edited: DraftExercise, frozenDayIds?: ReadonlySet<string>): EditReach {
+  const change = diffExercise(base, edited);
+  const describe = (scope: 'block' | 'program') => (resolveDraftTargets(draft, base, scope, frozenDayIds)?.targets ?? []).map(target => {
+    const sets = change?.sets;
+    const fits = !sets || setChangeFits(base.sets, target.exercise.sets, sets);
+    return {
+      lineId: target.exercise.lineId,
+      workoutLineId: target.workout.lineId,
+      label: `${workoutLabel(target.workout)} · ${target.exercise.sourceName}`,
+      repeat: target.repeat,
+      setsSkipped: !fits,
+      keptOwn: sets && fits ? applySetChange(base.sets, target.exercise.sets, sets).keptOwn : 0
+    };
+  });
+  const excluded = (resolveDraftTargets(draft, base, 'program', frozenDayIds)?.excluded ?? [])
+    .map(item => `${workoutLabel(item.workout)} · ${item.exercise.sourceName}: ${item.reason}`);
+  return { block: describe('block'), program: describe('program'), excluded };
 }
 
 function applyLibraryChange(
@@ -207,35 +222,62 @@ function applyLibraryChange(
 }
 
 /// Carries only the changed fields onto another occurrence, leaving everything it prescribes
-/// for itself (its own sets, RIR taper, rest and notes) alone.
-export function applyChange(exercise: DraftExercise, change: ExerciseChange, library: Exercise[]): DraftExercise {
+/// for itself (its own sets, RIR taper, rest and notes) alone. A set change that does not line up
+/// with the occurrence's sets is skipped rather than landing on a set with another job.
+export function applyChange(exercise: DraftExercise, change: ExerciseChange, library: Exercise[], sourceSets: DraftSet[]): DraftExercise {
   let next = exercise;
   if (change.library) next = applyLibraryChange(next, change.library, library);
   if (change.rest) next = { ...next, restSeconds: change.rest.restSeconds };
   if (change.notes) next = { ...next, notes: change.notes.notes };
-  if (change.sets) next = { ...next, sets: applySetChange(next.sets, change.sets) };
+  if (change.sets && setChangeFits(sourceSets, next.sets, change.sets)) next = { ...next, sets: applySetChange(sourceSets, next.sets, change.sets).sets };
   return next;
 }
 
-/// Commits an edited exercise and carries its changes to the occurrences the scope reaches.
+function onlyCarried(change: ExerciseChange, carry: readonly ChangeField[] | undefined): ExerciseChange | null {
+  if (!carry) return change;
+  const kept = Object.fromEntries(Object.entries(change).filter(([field]) => carry.includes(field as ChangeField))) as ExerciseChange;
+  return Object.keys(kept).length ? kept : null;
+}
+
+/// Commits an edited exercise and carries the chosen changed fields to the occurrences the scope reaches.
 export function applyExerciseEdit(
   draft: ImportDraft,
   base: DraftExercise,
   edited: DraftExercise,
   scope: EditScope,
   library: Exercise[],
-  frozenDayIds?: ReadonlySet<string>
+  frozenDayIds?: ReadonlySet<string>,
+  options: { carry?: readonly ChangeField[]; matching?: 'recurrence' | 'movement' } = {}
 ): ImportDraft {
-  const change = diffExercise(base, edited);
-  const reached = new Map(change ? findOccurrences(draft, base, scope, frozenDayIds).map(item => [item.exercise.lineId, item.exercise]) : []);
+  const diff = diffExercise(base, edited);
+  const firstLink = diff && isFirstLink(base, diff) ? { library: diff.library } : null;
+  const rest = diff ? withoutFirstLink(base, diff) : null;
+  const change = rest ? onlyCarried(rest, options.carry) : null;
+  const reached = new Set(change ? findOccurrences(draft, base, scope, frozenDayIds, options.matching).map(item => item.exercise.lineId) : []);
+  const linked = new Set(firstLink ? movementOccurrences(draft, base, 'block', frozenDayIds)
+    .filter(item => !item.exercise.exerciseId).map(item => item.exercise.lineId) : []);
   return {
     ...draft,
     workouts: draft.workouts.map(workout => frozenDayIds?.has(workout.lineId) ? workout : ({
       ...workout,
       exercises: workout.exercises.map(exercise => {
         if (exercise.lineId === edited.lineId) return edited;
-        return change && reached.has(exercise.lineId) ? applyChange(exercise, change, library) : exercise;
+        let next = exercise;
+        if (firstLink && linked.has(exercise.lineId)) next = applyChange(next, firstLink, library, base.sets);
+        return change && reached.has(exercise.lineId) ? applyChange(next, change, library, base.sets) : next;
       })
     }))
   };
+}
+
+/// Linking a written movement that had no library exercise is mapping, not a change to the plan:
+/// the same written movement in the block is still unlinked, and it links with it whatever the
+/// scope (`grouped slot mapping`). Swapping one linked exercise for another is a plan change.
+export const isFirstLink = (base: DraftExercise, change: ExerciseChange): boolean =>
+  !!change.library && !base.exerciseId && change.library.exerciseId !== undefined && !!change.library.exerciseId;
+
+/// The change without a first link, which travels on its own; null when nothing else changed.
+export function withoutFirstLink(base: DraftExercise, change: ExerciseChange): ExerciseChange | null {
+  if (!isFirstLink(base, change)) return change;
+  return onlyCarried(change, CHANGE_FIELDS.filter(field => field !== 'library'));
 }

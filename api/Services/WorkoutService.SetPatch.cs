@@ -114,7 +114,7 @@ public sealed partial class WorkoutService
             await RecordWorkoutMutation(mutationId, sessionId, "workout.set.patch", requestHash, ct, receiptChecked: true);
             await db.SaveChangesAsync(ct);
         }
-        var view = await View(session, ct);
+        var view = await View(session, ct, loadGrids: false);
         await gate.Commit(ct);
         return view;
     }

@@ -64,4 +64,12 @@ public sealed class ExternalImportPromptTests
     [Fact]
     public void Prompt_limits_the_final_message_to_a_short_plain_summary()
         => Assert.Contains("at most three short sentences", ExternalImportPrompt.Text);
+
+    [Theory]
+    [InlineData("A heavy and a volume day of the same lift are different groups")]
+    [InlineData("one repeatRole always names the same movement")]
+    [InlineData("check that no day uses a repeatRole twice")]
+    [InlineData("top set or back-off set, say so in that set's notes")]
+    public void Prompt_keeps_recurrence_links_unambiguous(string rule)
+        => Assert.Contains(rule, ExternalImportPrompt.Text);
 }

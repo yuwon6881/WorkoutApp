@@ -26,6 +26,8 @@ public sealed partial class WorkoutService
         {
             if (day.Week < home.Week || day.Week == home.Week && day.Position <= home.Position || locks.IsLocked(day)) continue;
             var same = !string.IsNullOrWhiteSpace(home.RepeatGroup) && home.RepeatGroup == day.RepeatGroup;
+            // A different linked workout day is never paired by movement name: the same rule as every other finish change.
+            if (!same && !string.IsNullOrWhiteSpace(home.RepeatGroup) && !string.IsNullOrWhiteSpace(day.RepeatGroup)) continue;
             var slots = rows.Where(r => r.TemplateId == day.Id).ToList();
             var mapped = new Dictionary<Guid, string>();
             var labels = new List<string>();
