@@ -14,7 +14,7 @@ export function WorkoutSupersetControl({ exercise, exercises, onOpen, ref }: {
   const group = getSupersetGroup(exercise.sequenceGroup);
   const partners = getSupersetPartners(exercise.id, exercises);
   const groupSuffix = group ? ` ${group}` : '';
-  const description = partners.length ? `With ${partners.map(partner => partner.name).join(', ')}` : 'Choose a partner';
+  const description = partners.length ? `With ${partners.map(partner => partner.name).join(', ')}` : 'Pair with another exercise';
   return <Button ref={ref} className="workout-superset-control" variant="tertiary" aria-haspopup="dialog"
     aria-label={`Edit superset${groupSuffix}. ${description}`} onClick={onOpen}>
     <span className="workout-superset-icon" aria-hidden="true"><Link2 size={17} /></span>

@@ -1033,9 +1033,9 @@ test('overview calendar opens matching completed and active sessions and leaves 
   await signIn(page);
   const calendar = page.getByRole('region', { name: 'Training calendar' });
   await expect(calendar.getByRole('region', { name: 'Training statistics' }).locator('.stat-card-value').first()).toHaveText('1');
-  // Reveal the whole week above the fixed phone dock without scrolling inside the snap rail.
-  const weekRail = calendar.locator('.calendar-week-rail');
-  await weekRail.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  // Reveal the whole week above the fixed phone dock.
+  const weekRow = calendar.locator('.calendar-week-row');
+  await weekRow.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const todayButton = page.getByRole('button', { name: today.toDateString() + ', workout completed, today', exact: true });
   await expect(todayButton).toHaveClass(/day-completed/);
   await todayButton.click();
@@ -1048,10 +1048,7 @@ test('overview calendar opens matching completed and active sessions and leaves 
   expect(volumeTile?.y).toBe(setsTile?.y);
   expect(volumeTile?.width).toBeCloseTo(durationTile!.width, 0);
   await completed.getByRole('button', { name: 'Close dialog', exact: true }).click();
-  if (today.getDay() === 1) {
-    await weekRail.focus();
-    await page.keyboard.press('ArrowLeft');
-  }
+  if (today.getDay() === 1) await calendar.getByRole('button', { name: 'Previous week', exact: true }).click();
   const yesterdayButton = page.getByRole('button', { name: yesterday.toDateString() + ', workout in progress', exact: true });
   await expect(yesterdayButton).toHaveClass(/day-in_progress/);
   await yesterdayButton.click();
@@ -1103,8 +1100,7 @@ test('overview completion follows the active program week rather than calendar a
     await expect(ring.locator('.completion-total')).toHaveCount(0);
   }
   await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, `overview-program-week-${info.project.name}.png`) });
-  await page.locator('.calendar-week-rail').focus();
-  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('region', { name: 'Training calendar' }).getByRole('button', { name: 'Previous week', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Return to this week' })).toBeEnabled();
   await expect(ring).toBeVisible();
 });

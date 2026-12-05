@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChartLine,
   Check,
   ClipboardList,
+  Disc3,
   Layers,
   Plus,
   RefreshCw,
@@ -50,7 +51,10 @@ import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { fixedLoadNote, loadColumnLabel, loadEntryFor } from '../lib/resistanceVariant';
 import { exerciseRestSeconds } from '../lib/restRules';
 import type { RestMode } from '../lib/restRange';
+import { loadsPlates } from '../lib/plateMath';
 import './WorkoutLogger.css';
+
+const PlateCalculator = lazy(() => import('./PlateCalculator').then(module => ({ default: module.PlateCalculator })));
 
 export function WorkoutActiveExercise({
   exercise,
@@ -92,6 +96,7 @@ export function WorkoutActiveExercise({
   const trackRir = useTrackRir();
   const [swapOpen, setSwapOpen] = useState(false);
   const [weightsOpen, setWeightsOpen] = useState(false);
+  const [platesOpen, setPlatesOpen] = useState(false);
   const [restTimerOpen, setRestTimerOpen] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const [blockedSetId, setBlockedSetId] = useState<string | null>(null);
@@ -294,6 +299,9 @@ export function WorkoutActiveExercise({
           {!exercise.sequenceGroup && draft.exercises.length > 1 && <MenuItem onClick={() => setSupersetOpen(true)}>
             <Layers size={15} /> Link superset
           </MenuItem>}
+          {loadsPlates(libraryExercise?.equipment, exercise.name) && <MenuItem onClick={() => setPlatesOpen(true)}>
+            <Disc3 size={15} /> Plate calculator
+          </MenuItem>}
           <MenuItem onClick={() => setRestTimerOpen(true)}>
             <Timer size={15} /> Rest timer
           </MenuItem>
@@ -426,6 +434,15 @@ export function WorkoutActiveExercise({
             </div>}
           </div>
         </Modal>
+      )}
+
+      {platesOpen && (
+        <Suspense fallback={null}>
+          <PlateCalculator unit={unit} equipment={libraryExercise?.equipment}
+            initialKg={exercise.sets[nextSetIndex]?.weightKg ?? null}
+            onApply={nextSetIndex >= 0 ? kg => editSet(index, nextSetIndex, { weightKg: kg }) : undefined}
+            onClose={() => setPlatesOpen(false)} />
+        </Suspense>
       )}
 
       {restTimerOpen && (

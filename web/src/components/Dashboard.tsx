@@ -7,7 +7,6 @@ import './Dashboard.css';
 import { CalendarCardSkeleton } from './CalendarCardSkeleton';
 import { HistoryRowsSkeleton, RecentWorkoutsSkeleton } from './RecentWorkoutsSkeleton';
 import { Modal } from './ui/Modal';
-import { TrainingCheckIn } from './TrainingCheckIn';
 
 /** Overview shows the latest few workouts; the whole history opens in a sheet over it. */
 const RECENT_WORKOUTS = 3;
@@ -61,7 +60,6 @@ export function Dashboard({
             onProgram={onProgram}
             onChanged={onChanged}
           />
-          {!unconfirmed && <TrainingCheckIn />}
         </div>
         <div className="overview-calendar-column">
           <Suspense fallback={<CalendarCardSkeleton label="Loading training overview" />}>

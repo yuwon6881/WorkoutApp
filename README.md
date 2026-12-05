@@ -14,7 +14,7 @@ sibling NutritionApp.
 | `wear/` | Kotlin + Compose standalone Wear OS companion |
 | `deploy/` | Deployment, seeding, and recovery notes |
 
-Overview totals cover completed workouts in the Monday–Sunday week displayed by the calendar. Browsing or swiping weeks updates workouts, logged working sets (including timed sets, excluding warm-ups), and training minutes excluding pauses. Loading or unavailable metrics stay unknown. The calendar reserves a fixed position for its return-to-this-week action. Active-plan days use neutral surfaces, teal completion markers, and a small Next label. The sidebar and mobile navigation workout action open a read-only preview of the next workout’s exercises, prescriptions, and notes; Start creates the session. An existing workout resumes immediately.
+Overview totals cover completed workouts in the Monday–Sunday week displayed by the calendar. Changing weeks updates workouts, logged working sets (including timed sets, excluding warm-ups), and training minutes excluding pauses. Loading or unavailable metrics stay unknown. The calendar reserves a fixed position for its return-to-this-week action. Active-plan days use neutral surfaces, teal completion markers, and a small Next label. The sidebar and mobile navigation workout action open a read-only preview of the next workout’s exercises, prescriptions, and notes; Start creates the session. An existing workout resumes immediately.
 
 Import review uses a slim 4 px progress track, neutral day badges, and separated exercise-name previews without decorative glows. In the day editor, muscle badges sit beneath the library link at the leading edge. Every set type keeps the same column width; numeric targets keep matching sizes for reps and seconds in Exact and Range modes, chosen once per exercise in a separate toolbar. Notes and prescriptions use the app’s neutral surfaces and keyboard focus outlines.
 
@@ -124,8 +124,7 @@ decision. Passive status rows are regular content; only rows with an available a
   completed training slots count, rest days are excluded, and skipped workouts do not count as
   completed. Program weeks can span more than seven calendar days. Without an active program,
   no weekly target is invented. The calendar separately reports recorded completed workouts for
-  the selected Monday-Sunday week. Swipe it horizontally, use arrow keys while it is focused,
-  or use the arrows beside the row on desktop. Day details, progress, bodyweight, and history remain.
+  the selected Monday-Sunday week. Step a week with the arrows either side of  its range, or tap the range to open a month calendar with year shortcuts and jump to any week. Day details, progress, bodyweight, and history remain.
 - The Body tab shows completed working-set coverage by muscle for the last week, month, or three
   months. Each set credits its primary muscle fully and secondary muscles at half weight; fixed
   weekly bands keep the map colors consistent, and unresolved exercises are listed as unattributed.
@@ -298,13 +297,9 @@ Every library exercise declares `weightBasis`: `per_side` or `total`. Dumbbell b
 Progression, available-weight settings, estimated strength and volume continue to use the recorded load, without an automatic factor of two. A per-side setting describes how to enter weight; it does not say how many implements or sides a set trains. Historical numbers are unchanged because earlier entry conventions cannot be inferred. Existing custom exercises default to total. [Full exercise classification](docs/EXERCISE_WEIGHT_BASIS_AUDIT.md).
 
 
-## Daily training check-in
-
-Open **Daily check-in** from Overview to record sleep hours, soreness and energy for a date. You can leave any individual field blank, edit past dates or remove a record. Soreness runs from 1 (none) to 5 (severe), and energy from 1 (low) to 5 (high).
-
 ## Personal API
 
-Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, training progress and dated training check-ins. Next-workout includes an external warm-up ramp, sized to the prescribed number of warm-up sets and the available gym loads.
+Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, and training progress. Next-workout includes an external warm-up ramp, sized to the prescribed number of warm-up sets and the available gym loads.
 
 Two reads are made for agents:
 

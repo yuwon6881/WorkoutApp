@@ -1,4 +1,4 @@
-import { ChevronDown, Flag, Info, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, Flag, Info, Pause, Percent, Play, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import type { RestAction, Session } from '../types';
 import type { RestState } from '../lib/restTimer';
 import type { RestMode } from '../lib/restRange';
@@ -104,35 +104,47 @@ export function WorkoutTopBar({
           >
             {paused ? <Play size={18} /> : <Pause size={18} />}
           </Button>
-          <MenuButton label="Workout options" triggerClassName="workout-top-icon" portal>
-            {showRestMode && (
-              <div className="workout-rest-mode">
-                <span className="tiny-label">Rest time</span>
-                <SegmentedControl<RestMode>
-                  label="Rest time"
-                  value={restMode}
-                  options={[
-                    { value: 'minimal', label: 'Minimal' },
-                    { value: 'balanced', label: 'Balanced' },
-                    { value: 'maximal', label: 'Maximal' }
-                  ]}
-                  onChange={onRestModeChange}
-                />
-              </div>
-            )}
-            {showLoadBand && (
-              <div className="workout-rest-mode">
-                <span className="tiny-label">Percentage load</span>
-                <SegmentedControl<LoadBand>
-                  label="Percentage load"
-                  value={loadBand}
-                  options={[
-                    { value: 'lower', label: 'Lower' },
-                    { value: 'middle', label: 'Middle' },
-                    { value: 'upper', label: 'Upper' }
-                  ]}
-                  onChange={onLoadBandChange}
-                />
+          <MenuButton label="Workout options" triggerClassName="workout-top-icon" menuClassName="workout-options-menu" portal>
+            {(showRestMode || showLoadBand) && (
+              <div className="workout-menu-settings">
+                {/* Both choices only pick a point inside a range the plan prints, for this session. */}
+                <p className="workout-menu-settings-title">From the plan's printed ranges</p>
+                {showRestMode && (
+                  <div className="workout-menu-setting">
+                    <span className="workout-menu-setting-label" data-tone="green">
+                      <Timer size={14} aria-hidden="true" />Rest between sets
+                    </span>
+                    <SegmentedControl<RestMode>
+                      className="workout-menu-segment"
+                      label="Rest time"
+                      value={restMode}
+                      options={[
+                        { value: 'minimal', label: 'Minimal' },
+                        { value: 'balanced', label: 'Balanced' },
+                        { value: 'maximal', label: 'Maximal' }
+                      ]}
+                      onChange={onRestModeChange}
+                    />
+                  </div>
+                )}
+                {showLoadBand && (
+                  <div className="workout-menu-setting">
+                    <span className="workout-menu-setting-label" data-tone="amber">
+                      <Percent size={14} aria-hidden="true" />Percentage load
+                    </span>
+                    <SegmentedControl<LoadBand>
+                      className="workout-menu-segment"
+                      label="Percentage load"
+                      value={loadBand}
+                      options={[
+                        { value: 'lower', label: 'Lower' },
+                        { value: 'middle', label: 'Middle' },
+                        { value: 'upper', label: 'Upper' }
+                      ]}
+                      onChange={onLoadBandChange}
+                    />
+                  </div>
+                )}
               </div>
             )}
             {hasDetails && <MenuItem onClick={onDetails}>

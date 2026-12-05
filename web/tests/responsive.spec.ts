@@ -86,9 +86,9 @@ async function checkLayout(page: Page, label: string) {
         ? el.labels[0] : el;
       const box = target.getBoundingClientRect();
       const isDropdownItem = Boolean(target.matches?.('.ui-menu-item, [role=menuitem]') || target.closest?.('.ui-menu-dropdown, [role=menu]'));
-      // A calendar day keeps its full height but narrows with a phone-width card, so the whole week
+      // A calendar day (the week strip or the month sheet) keeps its full height but narrows with a phone-width card, so the whole week
       // shows without scrolling; the overview check holds it to its own floor.
-      const isCalendarDay = Boolean(target.matches?.('.calendar-day-cell'));
+      const isCalendarDay = Boolean(target.matches?.('.calendar-day-cell, .calendar-sheet-day'));
       const minHeight = isDropdownItem ? 32 : minimum;
       const minWidth = isDropdownItem || isCalendarDay ? 32 : minimum;
       return box.width > 0 && box.height > 0 && (box.width < minWidth - 1 || box.height < minHeight - 1);
@@ -656,11 +656,10 @@ for (const theme of ['dark', 'light']) {
     const currentWeek = calendar.getByRole('group', { name: 'Days of the week', exact: true });
     const days = currentWeek.locator('.calendar-day-cell');
     await expect(days).toHaveCount(7);
-    const rail = calendar.locator('.calendar-week-rail');
     // The whole week shows at every width: no day is scrolled out of the strip. A phone-width card
     // lets the tiles narrow (never under 32px, at their full height) rather than hide Sunday.
     const dayFit = await days.evaluateAll((elements, compact) => {
-      const strip = elements[0].closest('.calendar-week-rail')!.getBoundingClientRect();
+      const strip = elements[0].closest('.calendar-week-row')!.getBoundingClientRect();
       return elements.every(element => {
         const box = element.getBoundingClientRect();
         return box.width >= (compact ? 32 : 44) && box.height >= 44
@@ -668,24 +667,27 @@ for (const theme of ['dark', 'light']) {
       });
     }, page.viewportSize()!.width < 640);
     expect(dayFit, 'all seven calendar days are visible touch targets').toBe(true);
-    // Return to this week appears only once the rail has left the current week.
+    // Return to this week appears only once the calendar has left the current week.
     const reset = calendar.getByRole('button', { name: 'Return to this week' });
     await expect(reset).toHaveCount(0);
-    if (page.viewportSize()!.width >= 1024) {
-      await expect(calendar.getByRole('button', { name: 'Previous week' })).toBeVisible();
-      await calendar.getByRole('button', { name: 'Previous week' }).click();
-    } else {
-      await expect(calendar.getByRole('button', { name: 'Previous week' })).toBeHidden();
-      await expect(calendar.getByRole('button', { name: 'Next week' })).toBeHidden();
-      await rail.evaluate(element => { element.scrollLeft = 0; });
+    const minimumTarget = page.viewportSize()!.width >= 1024 ? 36 : 44;
+    for (const name of ['Previous week', 'Next week']) {
+      const arrow = calendar.getByRole('button', { name, exact: true });
+      await expect(arrow).toBeVisible();
+      expect((await arrow.boundingBox())!.height).toBeGreaterThanOrEqual(minimumTarget);
     }
+    await calendar.getByRole('button', { name: 'Previous week', exact: true }).click();
     await expect(reset).toBeVisible();
+    expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(minimumTarget);
+    await screenshot('overview-past-week');
     await reset.click();
     await expect(reset).toHaveCount(0);
-    await rail.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(reset).toBeVisible();
-    await reset.click();
+    await calendar.getByRole('button', { name: /Open calendar$/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Training calendar', exact: true });
+    await expect(sheet.getByRole('grid')).toBeVisible();
+    await screenshot('overview-calendar-sheet');
+    await sheet.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect(sheet).toBeHidden();
 
     await navigate(page, 'Workouts');
     await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible({ timeout: 15000 });

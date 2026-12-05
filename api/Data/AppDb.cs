@@ -7,7 +7,6 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public Guid? CurrentUser { get; set; }
     public bool MaintenanceAccess { get; set; }
-    public DbSet<TrainingCheckIn> TrainingCheckIns => Set<TrainingCheckIn>();
     public DbSet<ResourceGeneration> ResourceGenerations => Set<ResourceGeneration>();
     public DbSet<TrainingReadModel> TrainingReadModels => Set<TrainingReadModel>();
     public DbSet<PersonalApiToken> PersonalApiTokens => Set<PersonalApiToken>();
@@ -55,10 +54,6 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
     protected override void OnModelCreating(ModelBuilder m)
     {
-        var checkIn = m.Entity<TrainingCheckIn>();
-        checkIn.HasKey(x => new { x.UserId, x.Date });
-        checkIn.HasQueryFilter(x => x.UserId == CurrentUser);
-        checkIn.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<ResourceGeneration>().HasKey(x => x.UserId);
         m.Entity<ResourceGeneration>().HasQueryFilter(x => x.UserId == CurrentUser);
         m.Entity<ResourceGeneration>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);

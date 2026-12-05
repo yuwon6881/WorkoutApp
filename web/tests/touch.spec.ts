@@ -31,90 +31,46 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test('overview touch gestures settle on exactly one whole week', async ({ page }, testInfo) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('overview weeks change by tap, and the calendar sheet jumps straight to a picked week', async ({ page }) => {
   const calendar = page.getByRole('region', { name: 'Training calendar' });
-  const rail = calendar.locator('.calendar-week-rail');
-  await expect(rail).toBeVisible();
-  await expect(calendar.getByRole('button', { name: 'Previous week' })).toBeHidden();
-  await expect(calendar.getByRole('button', { name: 'Next week' })).toBeHidden();
-  // Return to this week appears only once the rail has left the current week.
-  const reset = calendar.getByRole('button', { name: 'Return to this week' });
-  await expect(reset).toHaveCount(0);
-
-  // Position rail in the vertical center of the viewport so the gesture is well clear of the fixed mobile bottom dock.
-  await rail.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
-
-  const cdp = await page.context().newCDPSession(page);
-  const box = (await rail.boundingBox())!;
-  const from = { x: box.x + box.width - 20, y: box.y + box.height / 2 };
-  const to = { x: box.x + 20, y: box.y + box.height / 2 };
-
-  // Assert native touch hit targets are genuinely within the calendar rail at both endpoints before dispatching.
-  const hitCheck = await rail.evaluate((el, { from, to }) => {
-    const startEl = document.elementFromPoint(from.x, from.y);
-    const endEl = document.elementFromPoint(to.x, to.y);
-    return {
-      startWithinRail: Boolean(startEl && el.contains(startEl)),
-      endWithinRail: Boolean(endEl && el.contains(endEl)),
-      startTag: startEl ? `${startEl.tagName.toLowerCase()}${startEl.className ? '.' + startEl.className.replace(/\s+/g, '.') : ''}` : null,
-      endTag: endEl ? `${endEl.tagName.toLowerCase()}${endEl.className ? '.' + endEl.className.replace(/\s+/g, '.') : ''}` : null,
-    };
-  }, { from, to });
-
-  expect(hitCheck.startWithinRail).toBe(true);
-  expect(hitCheck.endWithinRail).toBe(true);
-
-  testInfo.attach('touch-geometry', {
-    body: JSON.stringify({
-      viewport: page.viewportSize(),
-      railBox: box,
-      hitCheck,
-    }, null, 2),
-    contentType: 'application/json',
-  });
-
   const relativeWeek = calendar.locator('.calendar-range-relative');
-  const currentWeek = calendar.getByRole('group', { name: 'Days of the week', exact: true });
-  const expectFullWeek = async () => {
-    await expect(currentWeek.getByRole('button')).toHaveCount(7);
-    await expect.poll(() => rail.evaluate(el => Math.abs(el.scrollLeft - el.clientWidth))).toBeLessThanOrEqual(1);
-  };
-
-  // A small exploratory drag eases back to the same dates, even if held before release.
-  await drag(page, cdp, from, { x: from.x - 55, y: from.y }, 15, 180);
-  await expectFullWeek();
+  const reset = calendar.getByRole('button', { name: 'Return to this week' });
   await expect(relativeWeek).toContainText('This week');
   await expect(reset).toHaveCount(0);
 
-  await drag(page, cdp, from, to, 20);
-  await expect(relativeWeek).toContainText('Next week');
+  // The week arrows are touch targets on phones too: weeks no longer swipe.
+  const previous = calendar.getByRole('button', { name: 'Previous week' });
+  await expect(previous).toBeVisible();
+  expect((await previous.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await previous.tap();
+  await expect(relativeWeek).toContainText('Last week');
   await expect(reset).toBeVisible();
-  await expectFullWeek();
-
-  await drag(page, cdp, to, from, 8);
-  await expect(relativeWeek).toContainText('This week');
-  await expectFullWeek();
-  await drag(page, cdp, to, from, 8);
-  await expect(relativeWeek).toContainText('Last week');
-  await expectFullWeek();
-
-  const viewport = page.viewportSize()!;
-  await page.setViewportSize({ width: viewport.width - 40, height: viewport.height - 80 });
-  await expectFullWeek();
-  await expect(relativeWeek).toContainText('Last week');
-
-  await reset.click();
+  await reset.tap();
   await expect(reset).toHaveCount(0);
-  await expectFullWeek();
-  await expect(currentWeek).toBeInViewport();
 
   // A vertical gesture starting on a day still scrolls the Overview page.
-  const beforeScroll = (await rail.boundingBox())!;
-  const verticalStart = { x: beforeScroll.x + beforeScroll.width / 2, y: beforeScroll.y + beforeScroll.height / 2 };
-  await drag(page, cdp, verticalStart, { x: verticalStart.x, y: verticalStart.y - 90 });
-  await expect.poll(async () => (await rail.boundingBox())!.y).toBeLessThan(beforeScroll.y - 15);
-  await expect(relativeWeek).toContainText('This week');
+  const cdp = await page.context().newCDPSession(page);
+  const weekDays = calendar.getByRole('group', { name: 'Days of the week', exact: true });
+  await weekDays.evaluate(element => element.scrollIntoView({ block: 'center' }));
+  const before = (await weekDays.boundingBox())!;
+  const start = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await drag(page, cdp, start, { x: start.x, y: start.y - 90 });
+  await expect.poll(async () => (await weekDays.boundingBox())!.y).toBeLessThan(before.y - 15);
+
+  // The range opens the month calendar; a day two weeks from today shows its week. (Earlier months
+  // open only when the account has workouts there, which this fresh account does not.)
+  await calendar.getByRole('button', { name: /Open calendar$/ }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Training calendar', exact: true });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Previous month', exact: true })).toBeVisible();
+  const days = sheet.getByRole('grid').getByRole('button', { name: /\. Show this week$/ });
+  const current = await days.evaluateAll(cells => cells.map(cell => cell.getAttribute('aria-current')));
+  const today = current.indexOf('date');
+  expect(today).toBeGreaterThanOrEqual(0);
+  await days.nth(today >= 14 ? today - 14 : today + 14).tap();
+  await expect(sheet).toBeHidden();
+  await expect(relativeWeek).not.toContainText('This week');
+  await expect(reset).toBeVisible();
 });
 
 test('a bottom sheet closes when its header is dragged down', async ({ page }) => {

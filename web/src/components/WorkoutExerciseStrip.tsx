@@ -39,7 +39,7 @@ export function WorkoutExerciseStrip({
   // Phones scroll the strip by touch; wider layouts also get arrows for a mouse.
   const arrows = useWindowTier() !== 'compact';
   const [edges, setEdges] = useState({ start: true, end: true });
-  const { drag, pressingIndex, itemProps, stripProps } = useStripReorder({ scrollerRef, count: exercises.length, onMove });
+  const { drag, snapping, pressingIndex, itemProps, itemStyle, stripProps } = useStripReorder({ scrollerRef, count: exercises.length, onMove });
   // Exercises already complete when the strip first draws keep a still check; one finished while it
   // is on screen keeps a mark that plays its pop once, until it is no longer complete.
   const completedBefore = useRef<Set<string> | null>(null);
@@ -98,9 +98,11 @@ export function WorkoutExerciseStrip({
         </Button>
       )}
       <span id="workout-strip-reorder-hint" className="sr-only">Press and hold, then drag to reorder, or use Alt with the arrow keys.</span>
-      <div className={`workout-exercise-strip ${drag ? 'reordering' : ''}`.trim()} role="tablist" ref={scrollerRef} onScroll={arrows ? measure : undefined} {...stripProps}>
-        {(shown => shown.map((index, shownAt) => {
-          const exercise = exercises[index];
+      <div className={`workout-exercise-strip ${drag ? 'reordering' : ''} ${snapping ? 'snapping' : ''}`.replace(/\s+/g, ' ').trim()} role="tablist" ref={scrollerRef} onScroll={arrows ? measure : undefined} {...stripProps}>
+        {(shown => exercises.map((exercise, index) => {
+          // Tabs stay in session order in the DOM while one is held; where each is drawn (and so its
+          // number and superset joins) follows the order the drop would make.
+          const shownAt = shown.indexOf(index);
           // Neighbours in the order shown (a held tab is mid-move) decide where a superset joins.
           const slot = layout.get(exercise.id);
           const joinsPrev = !!slot && layout.get(exercises[shown[shownAt - 1]]?.id)?.group === slot.group;
@@ -111,7 +113,8 @@ export function WorkoutExerciseStrip({
           const completed = completedNow.has(exercise.id);
           const justCompleted = popped.current.has(exercise.id);
           const progress = counted.length ? doneCount / counted.length : 0;
-          const isHeld = drag?.from === index;
+          const isHeld = drag?.from === index && !drag.settling;
+          const isSettling = drag?.from === index && !!drag.settling;
           const isPressing = pressingIndex === index && !isHeld;
 
           return (
@@ -122,7 +125,8 @@ export function WorkoutExerciseStrip({
               aria-selected={isSelected}
               aria-label={`${exercise.name}, ${doneCount} of ${counted.length} sets completed${slot ? `, superset ${slot.group}${slot.position} of ${slot.size}` : ''}`}
               aria-describedby={exercises.length > 1 ? 'workout-strip-reorder-hint' : undefined}
-              className={`workout-strip-item ${isSelected ? 'active' : ''} ${completed ? 'completed' : ''} ${justCompleted ? 'just-completed' : ''} ${slot ? 'in-superset' : ''} ${joinsPrev ? 'joins-prev' : ''} ${joinsNext ? 'joins-next' : ''} ${isHeld ? 'held' : ''} ${isPressing ? 'pressing' : ''}`.replace(/\s+/g, ' ').trim()}
+              className={`workout-strip-item ${isSelected ? 'active' : ''} ${completed ? 'completed' : ''} ${justCompleted ? 'just-completed' : ''} ${slot ? 'in-superset' : ''} ${joinsPrev ? 'joins-prev' : ''} ${joinsNext ? 'joins-next' : ''} ${isHeld ? 'held' : ''} ${isSettling ? 'settling' : ''} ${isPressing ? 'pressing' : ''}`.replace(/\s+/g, ' ').trim()}
+              style={itemStyle(index)}
               {...itemProps(index)}
               onClick={() => onSelect(index)}
             >

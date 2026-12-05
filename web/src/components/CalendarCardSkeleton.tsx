@@ -3,7 +3,7 @@ import { Skeleton } from './ui/Skeleton';
 const WEEK_DAYS = 7;
 const STATS = 3;
 
-/// The calendar card before its data or code arrives: the ring and title, the week range, the seven
+/// The calendar card before its data or code arrives: the ring and title, the week bar, the seven
 /// days in their sunken strip, the three totals and the legend line. The boot shell, the lazy Overview's
 /// placeholder and the calendar's own Suspense fallback all draw this one component, so a reload never
 /// shows a different card depending on which frame happens to paint.
@@ -23,8 +23,8 @@ export function CalendarCardSkeleton({ label }: { label?: string }) {
           <Skeleton className="cal-sk-title-line" />
           <Skeleton className="cal-sk-subtitle-line" />
         </div>
-        <Skeleton className="cal-sk-range" />
       </div>
+      <Skeleton className="cal-sk-range" aria-hidden="true" />
       <div className="cal-sk-week" aria-hidden="true">
         {Array.from({ length: WEEK_DAYS }, (_, index) => (
           <div className="cal-sk-day" key={index}>

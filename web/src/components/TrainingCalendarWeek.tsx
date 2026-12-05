@@ -24,15 +24,14 @@ interface TrainingCalendarWeekProps {
   /** The local date today, so the week is rebuilt (and today re-marked) after midnight. */
   today: string;
   entriesByDay: Map<string, WorkoutActivityItem[]>;
-  inert: boolean;
   label: string;
   onOpenDay: (entries: WorkoutActivityItem[]) => void;
 }
 
-/// One week of day cells. Memoised because the calendar re-renders for every swipe and every read,
-/// and its three weeks would otherwise rebuild twenty-one dates and labels each time.
+/// One week of day cells. Memoised so a calendar re-render for a read or the sheet opening does not
+/// rebuild its dates and labels.
 export const TrainingCalendarWeek = memo(function TrainingCalendarWeek(
-  { weekOffset, today, entriesByDay, inert, label, onOpenDay }: TrainingCalendarWeekProps
+  { weekOffset, today, entriesByDay, label, onOpenDay }: TrainingCalendarWeekProps
 ) {
   const days = useMemo(
     () => weekDays(weekOffset).map(day => ({
@@ -45,7 +44,7 @@ export const TrainingCalendarWeek = memo(function TrainingCalendarWeek(
   );
 
   return (
-    <div className="calendar-days-grid" inert={inert} role="group" aria-label={label}>
+    <div className="calendar-days-grid" role="group" aria-label={label}>
       {days.map(({ day, key, weekday, text }) => {
         const entries = entriesByDay.get(key) ?? [];
         const status = dayStatus(entries);

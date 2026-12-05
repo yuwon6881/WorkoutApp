@@ -13,7 +13,7 @@ const FEATURE_CLASSES = [
   'calendar-days-grid',
   'calendar-day-cell',
   'calendar-week-row',
-  'calendar-week-rail',
+  'calendar-month-nav',
   'calendar-card-header',
   'calendar-card-footer',
   'stats-grid',

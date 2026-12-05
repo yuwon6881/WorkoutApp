@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HistoryPage, ProgramSummary, Session, WorkoutActivityItem } from '../types';
 import { localDate, weekDays } from '../lib/training';
 import { loadSessionDetail } from '../lib/sessionDetailLoad';
@@ -13,6 +13,9 @@ import { useCalendarActivity } from './useCalendarActivity';
 import { calendarWeekRange, calendarWeekRelative, calendarWeekTotals, type CalendarWeekSummary } from '../lib/calendarWeekSummary';
 import { ProgressStats } from './ProgressPanels';
 
+const loadMonthSheet = () => import('./CalendarMonthSheet');
+const CalendarMonthSheet = lazy(() => loadMonthSheet().then(module => ({ default: module.CalendarMonthSheet })));
+
 interface TrainingCalendarProps {
   onSession: (s: Session) => void;
   program: ProgramSummary | null;
@@ -25,8 +28,7 @@ interface TrainingCalendarProps {
 export function TrainingCalendar({ onSession, program, refreshKey, activeWorkoutId, accountId, unconfirmed = false }: TrainingCalendarProps) {
   const [offset, setOffset] = useState(0);
   const days = weekDays(offset);
-  const rail = useRef<HTMLDivElement>(null);
-  const navigating = useRef(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const weekFrom = localDate(days[0]);
   const weekTo = localDate(days[6]);
   const today = localDate(new Date());
@@ -36,81 +38,18 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
   const [openError, setOpenError] = useState('');
   const calendarError = readError || openError;
   useEffect(() => setOpenError(''), [offset]);
-  // The week's totals sit in this card and follow its swipe. A failed read leaves them unknown
+  // The week's totals sit in this card and follow the week shown. A failed read leaves them unknown
   // rather than reporting an empty week.
   const weekSummary = useMemo<CalendarWeekSummary>(() => ({
     from: weekFrom, to: weekTo,
     totals: initialLoading || readError ? null : calendarWeekTotals(calendar, weekFrom, weekTo)
   }), [calendar, initialLoading, readError, weekFrom, weekTo]);
-  // Three weeks of day cells each look up their own date; group once per loaded calendar.
+  // Day cells each look up their own date; group once per loaded calendar.
   const entriesByDay = useMemo(() => {
     const byDay = new Map<string, WorkoutActivityItem[]>();
     for (const item of calendar) byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]);
     return byDay;
   }, [calendar]);
-
-  const navigateByWeek = useCallback((direction: number) => {
-    if (!direction || navigating.current) return;
-    navigating.current = true;
-    setOffset(value => value + direction);
-  }, []);
-
-  useLayoutEffect(() => {
-    navigating.current = false;
-    const element = rail.current;
-    if (!element) return;
-    element.scrollLeft = element.clientWidth;
-  }, [offset]);
-
-  useEffect(() => {
-    const element = rail.current;
-    if (!element) return;
-    let width = element.clientWidth;
-    const centerWeek = () => {
-      if (width === element.clientWidth) return;
-      width = element.clientWidth;
-      element.scrollLeft = width;
-    };
-    const observer = new ResizeObserver(centerWeek);
-    observer.observe(element);
-
-    // Let the browser finish snapping before recycling the three pages. Recentring then keeps
-    // the same dates on screen, while resetting the rail mid-swipe visibly interrupts the gesture.
-    const settleWeek = () => {
-      const pageWidth = element.clientWidth;
-      if (!pageWidth) return;
-      if (Math.abs(element.scrollLeft) <= 1) navigateByWeek(-1);
-      else if (Math.abs(element.scrollLeft - 2 * pageWidth) <= 1) navigateByWeek(1);
-    };
-    if (Reflect.has(element, 'onscrollend')) {
-      element.addEventListener('scrollend', settleWeek);
-      return () => {
-        observer.disconnect();
-        element.removeEventListener('scrollend', settleWeek);
-      };
-    }
-
-    // Older WebViews still do native snapping but cannot notify us when it ends.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let touching = false;
-    const schedule = () => {
-      clearTimeout(timer);
-      if (!touching) timer = setTimeout(settleWeek, 120);
-    };
-    const trackTouch = (event: TouchEvent) => {
-      touching = event.touches.length > 0;
-      schedule();
-    };
-    const touchEvents = ['touchstart', 'touchend', 'touchcancel'] as const;
-    for (const event of touchEvents) element.addEventListener(event, trackTouch, { passive: true });
-    element.addEventListener('scroll', schedule, { passive: true });
-    return () => {
-      observer.disconnect();
-      clearTimeout(timer);
-      for (const event of touchEvents) element.removeEventListener(event, trackTouch);
-      element.removeEventListener('scroll', schedule);
-    };
-  }, [navigateByWeek]);
 
   const openDay = useCallback(async (entries: WorkoutActivityItem[]) => {
     const performed = entries.find(entry => entry.status === 'completed')
@@ -133,77 +72,60 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
     <section className="panel training-calendar-card" aria-label="Training calendar">
       <div className="calendar-card-header">
         <ProgramWeekCompletion program={program} />
-
-        <div className="calendar-nav-controls">
-          <div className="calendar-reset-slot">
-          {offset !== 0 && (
-            <Button
-              variant="tertiary"
-              className="calendar-today-btn"
-              aria-label="Return to this week"
-              title="This week"
-              onClick={() => setOffset(0)}
-            >
-              <RotateCcw size={15} />
-              <span>This week</span>
-            </Button>
-          )}
-          </div>
-          <div className="calendar-month-nav">
-            <Button
-              aria-label="Previous week"
-              variant="tertiary"
-              className="calendar-nav-btn"
-              onClick={() => setOffset(value => value - 1)}
-            >
-              <ChevronLeft size={18} />
-            </Button>
-            <span className="calendar-month-label" aria-live="polite">
-              <span className="calendar-range">{rangeLabel}</span>
-              <span className="calendar-range-relative">
-                {relativeLabel}
-                <span className="calendar-swipe-hint" aria-hidden="true"> · swipe</span>
-              </span>
-            </span>
-            <Button
-              aria-label="Next week"
-              variant="tertiary"
-              className="calendar-nav-btn"
-              onClick={() => setOffset(value => value + 1)}
-            >
-              <ChevronRight size={18} />
-            </Button>
-          </div>
-        </div>
+        {offset !== 0 && (
+          <Button
+            variant="tertiary"
+            className="calendar-today-btn"
+            aria-label="Return to this week"
+            onClick={() => setOffset(0)}
+          >
+            This week
+          </Button>
+        )}
       </div>
 
-      <div className="calendar-week-row">
-        <div
-          className="calendar-week-rail"
-          ref={rail}
-          aria-label="Swipe to browse weeks"
-          aria-busy={initialLoading}
-          data-loading={initialLoading || undefined}
-          tabIndex={0}
-          onKeyDown={event => {
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-              event.preventDefault();
-              navigateByWeek(event.key === 'ArrowLeft' ? -1 : 1);
-            }
-          }}
+      <div className="calendar-month-nav">
+        <Button
+          aria-label="Previous week"
+          variant="tertiary"
+          className="calendar-nav-btn"
+          onClick={() => setOffset(value => value - 1)}
         >
-          {[-1, 0, 1].map(relativeWeek => (
-            <TrainingCalendarWeek
-              key={relativeWeek}
-              weekOffset={offset + relativeWeek}
-              today={today}
-              entriesByDay={entriesByDay}
-              inert={relativeWeek !== 0}
-              label={relativeWeek === 0 ? 'Days of the week' : relativeWeek < 0 ? 'Previous week days' : 'Next week days'}
-              onOpenDay={openDay}
-            />
-          ))}
-        </div>
+          <ChevronLeft size={18} />
+        </Button>
+        <Button
+          variant="tertiary"
+          className="calendar-month-label"
+          aria-haspopup="dialog"
+          aria-label={`${rangeLabel}, ${relativeLabel}. Open calendar`}
+          onPointerEnter={() => void loadMonthSheet()}
+          onFocus={() => void loadMonthSheet()}
+          onClick={() => setSheetOpen(true)}
+        >
+          <CalendarDays size={16} aria-hidden="true" className="calendar-month-icon" />
+          <span className="calendar-month-text" aria-live="polite">
+            <span className="calendar-range">{rangeLabel}</span>
+            <span className="calendar-range-relative">{relativeLabel}</span>
+          </span>
+        </Button>
+        <Button
+          aria-label="Next week"
+          variant="tertiary"
+          className="calendar-nav-btn"
+          onClick={() => setOffset(value => value + 1)}
+        >
+          <ChevronRight size={18} />
+        </Button>
+      </div>
+
+      <div className="calendar-week-row" aria-busy={initialLoading} data-loading={initialLoading || undefined}>
+        <TrainingCalendarWeek
+          weekOffset={offset}
+          today={today}
+          entriesByDay={entriesByDay}
+          label="Days of the week"
+          onOpenDay={openDay}
+        />
       </div>
 
       <ProgressStats week={weekSummary} />
@@ -217,6 +139,19 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
       </div>
 
       {calendarError && <p className="muted calendar-error">{calendarError}</p>}
+      {sheetOpen && (
+        <Suspense fallback={null}>
+          <CalendarMonthSheet
+            shownWeekFrom={weekFrom}
+            today={today}
+            accountId={accountId}
+            activeWorkoutId={activeWorkoutId}
+            refreshKey={refreshKey}
+            onPickWeek={setOffset}
+            onClose={() => setSheetOpen(false)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

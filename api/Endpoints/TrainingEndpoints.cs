@@ -250,5 +250,7 @@ public static class TrainingEndpoints
             => await balance.Balance(range, timeZone, ct)).AllowPersonalToken();
         app.MapGet("/api/workouts/activity", async (DateOnly? from, DateOnly? to, string? timeZone, WorkoutService workouts, CancellationToken ct)
             => await workouts.Activity(from, to, timeZone, ct)).AllowPersonalToken();
+        app.MapGet("/api/workouts/activity/range", async (string? timeZone, WorkoutService workouts, CancellationToken ct)
+            => await workouts.ActivityRange(timeZone, ct));
     }
 }

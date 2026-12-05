@@ -19,14 +19,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
 }
 
 .calendar-completion {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex: 1 1 200px;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -86,73 +85,76 @@
   text-wrap: balance;
 }
 
-/* Nav controls */
-.calendar-nav-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
+/* Week bar: the range between two arrows, the range itself opening the calendar sheet. The same
+   bar on every layout, so changing weeks is a tap rather than a swipe. */
 .calendar-month-nav {
-  grid-column: 1;
-  grid-row: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  justify-content: space-between;
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   border-radius: var(--radius-control);
   background: var(--surface-raised);
 }
-.calendar-month-label {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  min-width: 0;
-  text-align: center;
-  line-height: 1.2;
-}
-/* Only touch layouts browse weeks by swiping alone, so only they are told. */
-.calendar-swipe-hint {
-  display: none;
-  color: var(--muted);
-  font-weight: 500;
-}
-@media (max-width: 1023px) and (pointer: coarse) {
-  .calendar-swipe-hint { display: inline; }
-}
-.calendar-nav-btn, .calendar-today-btn {
+.calendar-nav-btn.button {
   width: 44px;
   min-width: 44px;
   height: 44px;
   min-height: 44px;
   padding: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
   color: var(--muted);
 }
-.calendar-reset-slot {
-  grid-column: 2;
-  grid-row: 1;
-  width: 44px;
-  height: 44px;
-}
-.calendar-today-btn {
-  background: var(--surface-raised);
-}
-.calendar-today-btn span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.calendar-nav-btn:hover, .calendar-today-btn:hover {
+.calendar-nav-btn.button:hover {
   color: var(--text);
   background: var(--surface-hover);
+}
+.calendar-month-label.button {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 2px 14px;
+  border-radius: var(--radius-control);
+  line-height: 1.2;
+}
+.calendar-month-label.button:hover {
+  background: var(--surface-hover);
+}
+.calendar-month-icon {
+  color: var(--accent);
+}
+.calendar-month-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+/* The way back to this week: a quiet labelled pill in the title row, shown only away from it. */
+.calendar-today-btn.button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--font-secondary);
+  font-weight: 650;
+}
+.calendar-today-btn.button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (max-width: 1023px) {
+  .calendar-today-btn.button {
+    min-height: 44px;
+  }
 }
 
 /* Week row: the seven days share one sunken track, so the week reads as a single strip and today
@@ -165,28 +167,11 @@
   background: var(--surface-raised);
 }
 
-.calendar-week-rail {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.calendar-week-rail::-webkit-scrollbar {
-  display: none;
-}
-
 .calendar-days-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(44px, 1fr));
   gap: 6px;
-  flex: 0 0 100%;
   min-width: 0;
-  scroll-snap-align: start;
-  /* One flick never carries past the neighbouring week. */
-  scroll-snap-stop: always;
   padding: 2px;
 }
 
@@ -195,10 +180,7 @@
   gap: 8px;
 }
   .calendar-completion {
-  flex: 1 1 100%;
-}
-  .calendar-nav-controls {
-  width: 100%;
+  flex: 1 1 0;
 }
   /* A phone-width card: the week always shows whole. The seven tiles share the strip edge to edge,
      keeping their full 72px height while their width follows the card, and the date disc steps
@@ -413,11 +395,11 @@
     gap: 12px;
   }
   .calendar-card-header {
-    flex-wrap: wrap;
     gap: 8px;
+    padding-inline-end: 4px;
   }
   .calendar-completion {
-    flex: 1 1 100%;
+    flex: 1 1 0;
     gap: 10px;
     padding-inline: 4px;
   }
@@ -445,49 +427,7 @@
   }
 }
 
-@media (max-width: 1023px) {
-  .calendar-nav-btn {
-    display: none !important;
-  }
-  /* Without its arrows the range is a label, not a control: no pill to tap. It shares the title's
-     row, trailing, at a fixed width so changing weeks never moves it. */
-  .calendar-card-header {
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .calendar-completion {
-    flex: 1 1 120px;
-  }
-  .calendar-nav-controls {
-    width: auto;
-    flex: none;
-    margin-left: auto;
-    grid-template-columns: auto 140px;
-    gap: 0;
-  }
-  /* Only a week away from this one needs the way back; until then the title keeps the room. The
-     range is right-aligned in its own column, so it never moves when the control appears. */
-  .calendar-reset-slot {
-    grid-column: 1;
-  }
-  .calendar-reset-slot:empty {
-    width: 0;
-  }
-  .calendar-month-nav {
-    grid-column: 2;
-    background: transparent;
-    justify-content: flex-end;
-  }
-  .calendar-month-label {
-    align-items: flex-end;
-    text-align: right;
-  }
-  .calendar-today-btn {
-    min-height: 44px;
-  }
-}
-
 /* A week the read has not reached yet: its status marks are unknown, not "no workout". */
-.calendar-week-rail[data-loading] .day-status-indicator {
+.calendar-week-row[data-loading] .day-status-indicator {
   opacity: .35;
 }

@@ -742,6 +742,24 @@ public class WorkoutSessionTests
         Assert.Empty(await h.Workouts.Activity(new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 6), "UTC", default));
     }
 
+    [Fact] public async Task Activity_range_starts_at_the_earliest_workout_in_the_callers_time_zone()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        Assert.Null((await h.Workouts.ActivityRange("UTC", default)).First);
+        var session = await h.Workouts.Start(templateId, "Old push", default);
+        await Complete(h, session, 60, 10, 8);
+        await h.Workouts.Finish(session.Id, null, default);
+        var entity = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
+        // 22:00 UTC on New Year's Eve is already New Year's Day in Kuala Lumpur.
+        entity.StartedAt = new DateTime(2024, 12, 31, 22, 0, 0, DateTimeKind.Utc);
+        entity.FinishedAt = entity.StartedAt.AddHours(1);
+        await h.Db.SaveChangesAsync();
+        Assert.Equal(new DateOnly(2024, 12, 31), (await h.Workouts.ActivityRange("UTC", default)).First);
+        Assert.Equal(new DateOnly(2025, 1, 1), (await h.Workouts.ActivityRange("Asia/Kuala_Lumpur", default)).First);
+        await Assert.ThrowsAsync<DomainException>(() => h.Workouts.ActivityRange("Not/AZone", default));
+    }
+
     [Fact] public async Task Activity_marks_completed_and_active_sessions_on_their_start_date()
     {
         var (h, templateId, _) = await Ready();

@@ -3,29 +3,6 @@ import { signIn } from './signIn';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('daily check-in saves, reopens and deletes dated recovery data', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/');
-  const action = page.getByRole('button', { name: 'Daily check-in', exact: true });
-  const dialog = page.getByRole('dialog', { name: 'Daily check-in' });
-  await action.click();
-  await dialog.getByLabel('Check-in date').fill('2026-01-12');
-  await dialog.getByLabel('Sleep (hours)').fill('7.5');
-  await dialog.getByLabel('Soreness (1 none, 5 severe)').fill('2');
-  await dialog.getByLabel('Energy (1 low, 5 high)').fill('4');
-  await dialog.getByRole('button', { name: 'Save check-in' }).click();
-  await expect(dialog).toBeHidden();
-
-  await action.click();
-  await dialog.getByLabel('Check-in date').fill('2026-01-12');
-  await expect(dialog.getByLabel('Sleep (hours)')).toHaveValue('7.5');
-  await expect(dialog.getByLabel('Soreness (1 none, 5 severe)')).toHaveValue('2');
-  await expect(dialog.getByLabel('Energy (1 low, 5 high)')).toHaveValue('4');
-  await dialog.getByRole('button', { name: 'Delete check-in' }).click();
-  await dialog.getByRole('button', { name: 'Confirm deletion' }).click();
-  await expect(dialog).toBeHidden();
-});
-
 test('navigation previews before Start and keeps starting through temporary server failures', async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
@@ -176,34 +153,20 @@ test('weekly totals follow calendar navigation while its controls stay fixed', a
   const stats = page.getByRole('region', { name: 'Training statistics' });
   await expect(stats.locator('.stat-card-value')).toHaveText(['1', '12', '40 min']);
   const nav = page.locator('.calendar-month-nav');
-  const rail = page.locator('.calendar-week-rail');
-  const days = rail.getByRole('group', { name: 'Days of the week', exact: true });
-  const expectWeekAligned = async () => {
-    await expect.poll(() => days.evaluate(week => {
-      const railBox = week.parentElement!.getBoundingClientRect();
-      return Math.abs(week.getBoundingClientRect().left - railBox.left);
-    })).toBeLessThanOrEqual(1);
-  };
   const before = (await nav.boundingBox())!;
   if (info.project.name === 'desktop') {
     const calendar = (await page.locator('.calendar-week-row').boundingBox())!;
     expect(Math.abs(before.x - calendar.x)).toBeLessThan(1);
     expect(Math.abs(before.width - calendar.width)).toBeLessThan(1);
   }
-  await rail.focus();
-  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('button', { name: 'Previous week', exact: true }).click();
   await expect(stats.locator('.stat-card-value')).toHaveText(['1', '6', '20 min']);
-  await expectWeekAligned();
-  // Full-page capture temporarily changes Chrome's mobile viewport and interrupts native snapping.
   await page.screenshot({ path: info.outputPath('overview-past-week.png') });
   const after = (await nav.boundingBox())!;
   expect(Math.abs(after.x - before.x)).toBeLessThan(1);
   expect(Math.abs(after.width - before.width)).toBeLessThan(1);
   await page.getByRole('button', { name: 'Return to this week' }).click();
   await expect(stats.locator('.stat-card-value')).toHaveText(['1', '12', '40 min']);
-  await expectWeekAligned();
-  await rail.focus();
-  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(stats.locator('.stat-card-value')).toHaveText(['0', '0', '0 min']);
-  await expectWeekAligned();
 });

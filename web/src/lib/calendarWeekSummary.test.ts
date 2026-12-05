@@ -44,5 +44,7 @@ describe('calendar week range', () => {
 
   it('says where the week sits relative to this one', () => {
     expect([-3, -1, 0, 1, 2].map(calendarWeekRelative)).toEqual(['3 weeks ago', 'Last week', 'This week', 'Next week', 'In 2 weeks']);
+    expect([-8, -9, -26, -51, -68, -110, 12].map(calendarWeekRelative)).toEqual(
+      ['8 weeks ago', '2 months ago', '6 months ago', '12 months ago', 'Over a year ago', 'Over 2 years ago', 'In 3 months']);
   });
 });

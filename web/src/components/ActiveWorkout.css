@@ -97,18 +97,36 @@
 .workout-strip-item.completed:not(.active) { color: var(--text); }
 .workout-strip-item.completed:not(.active, .in-superset) { border-color: var(--border); }
 
+/* Reordering: a held tab lifts and follows the finger exactly (--drag-x, written on every move with
+   no transition), the tabs it passes glide aside by its width (--shift-x), and on release it glides
+   from the finger into its slot before the order is committed. Only transform and shadow animate,
+   so the strip never lays out mid-drag. */
 .workout-strip-item.pressing { transform: scale(0.97); transition: transform 0.12s ease; }
-.workout-strip-item.held {
+.workout-exercise-strip.reordering .workout-strip-item {
+  transform: translate3d(var(--shift-x, 0px), 0, 0);
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+}
+.workout-exercise-strip.reordering .workout-strip-item.held {
   border-radius: var(--radius-control);
   background: var(--surface-hover);
-  box-shadow: 0 14px 30px var(--overlay), 0 0 0 2px var(--accent);
-  transform: scale(1.05) translateY(-3px);
+  box-shadow: 0 12px 28px var(--overlay), 0 0 0 2px var(--accent);
+  transform: translate3d(var(--drag-x, 0px), -2px, 0) scale(1.04);
+  transition: box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1);
   cursor: grabbing;
   z-index: 10;
   touch-action: none;
 }
+.workout-exercise-strip.reordering .workout-strip-item.settling {
+  z-index: 10;
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
 .workout-strip-item.held::after { opacity: 0; }
-.workout-exercise-strip.reordering .workout-strip-item:not(.held) { transition: transform 0.22s cubic-bezier(0.2, 0, 0.2, 1); }
+/* The frame the new order lands: every tab is already drawn where it now lives. */
+.workout-exercise-strip.snapping .workout-strip-item { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .workout-exercise-strip.reordering .workout-strip-item:not(.held) { transition: none; }
+}
 
 .workout-strip-ring {
   position: relative;

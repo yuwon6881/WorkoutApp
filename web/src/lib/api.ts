@@ -111,6 +111,9 @@ export const api = {
     const sig = timeZoneOrSignal instanceof AbortSignal ? timeZoneOrSignal : signal;
     return call<WorkoutActivityItem[]>(`/api/workouts/activity?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&timeZone=${encodeURIComponent(timeZone)}`, 'GET', undefined, sig);
   },
+  /** The local date of the earliest recorded workout, which bounds the calendar's years and months. */
+  activityRange: (signal?: AbortSignal) => call<{ first: string | null }>(
+    `/api/workouts/activity/range?timeZone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, 'GET', undefined, signal),
   preferences: (input: Preferences) => call<Preferences>('/api/preferences', 'PUT', input),
   restAlertStatus: (deviceId: string, sessionId?: string) => call<{ configured: boolean; registered: boolean; currentGeneration: string | null; message: string }>(
     `/api/notifications/rest-alerts?deviceId=${encodeURIComponent(deviceId)}${sessionId ? `&sessionId=${encodeURIComponent(sessionId)}` : ''}`),

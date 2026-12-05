@@ -71,9 +71,10 @@ export function SupersetModal({
         )}
 
         {available.length > 0 ? (
-          <section className="superset-picker-section" aria-labelledby={pickerHeading}>
-            <h3 id={pickerHeading}>{hasPartners ? 'Add a partner' : 'Choose a partner'}</h3>
-            <ul className="superset-picker-list" role="list" aria-labelledby={pickerHeading}>
+          <section className="superset-picker-section" aria-labelledby={hasPartners ? pickerHeading : undefined}>
+            {/* With nothing linked yet the list is the whole dialog, so it needs no heading of its own. */}
+            {hasPartners && <h3 id={pickerHeading}>Add a partner</h3>}
+            <ul className="superset-picker-list" role="list" aria-label="Add a partner">
               {available.map(candidate => {
                 const detail = [candidate.targetMuscle, candidate.group && `Superset ${candidate.group}`].filter(Boolean).join(' · ');
                 return <li key={candidate.id}>

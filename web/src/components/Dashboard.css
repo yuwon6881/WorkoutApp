@@ -34,7 +34,7 @@
     margin-bottom: 12px;
   }
 
-  /* Keep the check-in below the calendar on compact screens. */
+  /* Keep errors below the calendar on compact screens. */
   .overview-main-column {
     display: contents;
   }
@@ -44,7 +44,6 @@
   .overview-hero-calendar-grid > .overview-calendar-column {
     order: 2;
   }
-  .overview-hero-calendar-grid > .overview-main-column > .training-check-in-action,
   .overview-hero-calendar-grid > .overview-main-column > .error-banner {
     order: 3;
   }

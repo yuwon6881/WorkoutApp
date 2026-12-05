@@ -49,5 +49,12 @@ export function calendarWeekRelative(offset: number): string {
   if (offset === 0) return 'This week';
   if (offset === -1) return 'Last week';
   if (offset === 1) return 'Next week';
-  return offset < 0 ? `${-offset} weeks ago` : `In ${offset} weeks`;
+  const weeks = Math.abs(offset);
+  // Past two months a week count is hard to picture; the calendar sheet jumps that far in one tap.
+  const years = Math.floor(weeks / 52.18);
+  const span = weeks <= 8 ? `${weeks} weeks`
+    : weeks < 52 ? `${Math.round(weeks / 4.345)} months`
+      : years <= 1 ? 'a year' : `${years} years`;
+  if (weeks >= 52) return offset < 0 ? `Over ${span} ago` : `In over ${span}`;
+  return offset < 0 ? `${span} ago` : `In ${span}`;
 }

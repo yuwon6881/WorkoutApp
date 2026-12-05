@@ -95,24 +95,6 @@ public sealed class PersonalApiTokensTests
             agent.DefaultRequestHeaders.Add("X-Workout-Request", "1");
             Assert.Equal(HttpStatusCode.Forbidden, (await agent.PostAsJsonAsync("/api/workouts", new { })).StatusCode);
 
-            const string checkInRead = "/api/personal-api/training-check-ins?from=2026-01-01&to=2026-01-01";
-            const string checkInWrite = "/api/training-check-ins/2026-01-01";
-            var checkIn = new { sleepHours = 7.5m, soreness = 2, energy = 4 };
-            Assert.Equal(HttpStatusCode.Forbidden, (await agent.PutAsJsonAsync(checkInWrite, checkIn)).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(checkInWrite, checkIn with { energy = 6 })).StatusCode);
-            using var checkInSaved = await owner.PutAsJsonAsync(checkInWrite, checkIn);
-            Assert.Equal(HttpStatusCode.OK, checkInSaved.StatusCode);
-            var revision = (await checkInSaved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetGuid();
-            var checkIns = await agent.GetFromJsonAsync<JsonElement>(checkInRead);
-            Assert.Equal(7.5m, checkIns[0].GetProperty("sleepHours").GetDecimal());
-            Assert.Equal(2, checkIns[0].GetProperty("soreness").GetInt32());
-            Assert.Equal(4, checkIns[0].GetProperty("energy").GetInt32());
-            Assert.Equal(0, (await otherOwner.GetFromJsonAsync<JsonElement>(checkInRead)).GetArrayLength());
-            Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync(checkInWrite, checkIn with { energy = 3 })).StatusCode);
-            var deleteUrl = $"{checkInWrite}?revision={revision}";
-            Assert.Equal(HttpStatusCode.Forbidden, (await agent.DeleteAsync(deleteUrl)).StatusCode);
-            Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(deleteUrl)).StatusCode);
-            Assert.Equal(0, (await agent.GetFromJsonAsync<JsonElement>(checkInRead)).GetArrayLength());
             var list = await owner.GetFromJsonAsync<JsonElement>("/api/personal-api-tokens");
             Assert.Equal(1, list.GetArrayLength());
             Assert.False(list[0].TryGetProperty("secret", out _));

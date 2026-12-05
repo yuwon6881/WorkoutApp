@@ -5,6 +5,8 @@ using Workout.Api.Domain;
 
 namespace Workout.Api.Services;
 
+public sealed record WorkoutActivityRange(DateOnly? First);
+
 public sealed partial class WorkoutService
 {
     public async Task<List<WorkoutActivityItem>> Activity(DateOnly? from, DateOnly? to, string? timeZone, CancellationToken ct)
@@ -40,6 +42,19 @@ public sealed partial class WorkoutService
             w.StartedAt >= startUtc && w.StartedAt < endUtc).WithoutSnapshots().ToListAsync(ct);
         var live = await ActivityRows(active, start, end, zone, ct);
         return completed.Concat(live).OrderBy(x => x.Item.Date).ThenBy(x => x.Timestamp).Select(x => x.Item).ToList();
+    }
+
+    /// The local date of the account's earliest workout, finished or open, so the calendar offers only
+    /// the years and months that can hold one. Null when nothing has been recorded.
+    public async Task<WorkoutActivityRange> ActivityRange(string? timeZone, CancellationToken ct)
+    {
+        Validation.Require(!string.IsNullOrWhiteSpace(timeZone), "A valid time zone is required.", 400);
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZone!.Trim(), out var zone))
+            throw new DomainException("Unknown or unsupported time zone.", 400);
+        var first = await db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null || w.Active)
+            .OrderBy(w => w.StartedAt).Select(w => (DateTime?)w.StartedAt).FirstOrDefaultAsync(ct);
+        return new WorkoutActivityRange(first is { } at
+            ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), zone)) : null);
     }
 
     private sealed record ActivityEntry(WorkoutActivityItem Item, DateTime Timestamp);
