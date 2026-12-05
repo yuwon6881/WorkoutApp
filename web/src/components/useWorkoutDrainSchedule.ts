@@ -15,7 +15,7 @@ export function useWorkoutDrainSchedule({ online, recovery, queue, drain }: {
   const pending = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!online || !recovery?.operations.length || recovery.conflict) {
+    if (!online || !recovery || (!recovery.pendingStart && !recovery.operations.length) || recovery.conflict) {
       pending.current = null;
       return;
     }

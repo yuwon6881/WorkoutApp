@@ -15,7 +15,7 @@ export class RecoveryStore {
   set = (record: WorkoutRecoveryRecord | null) => {
     this.value = record;
     this.shell = record ? JSON.stringify([record.accountId, record.sessionId, record.conflict,
-      hasUnresolvedRecovery(record), record.operations.some(operation => operation.type === 'finish'),
+      hasUnresolvedRecovery(record), record.pendingStart, record.operations.some(operation => operation.type === 'finish'),
       record.draft.active, record.draft.finishedAt, record.draft.name, record.draft.pausedAt, record.draft.pausedSeconds, record.rest,
       record.preferences]) : 'null';
     for (const listener of this.listeners) listener();

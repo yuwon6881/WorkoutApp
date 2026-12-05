@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Exercise, LoggedSet, Preferences, RestMutationInput, Session, SessionRest } from '../types';
-import { ApiError, api } from '../lib/api';
+import { api } from '../lib/api';
 import type { SaveQueue } from '../lib/queue';
 import { completedSets, plannedSets } from '../lib/training';
 import { withLiveAdjustment, withLoggedSetEdit } from '../lib/liveAdjustment';
@@ -19,7 +19,7 @@ import { skippedRest, startedRest } from '../lib/restMutations';
 import { useRestMode } from './useRestMode';
 import { useLoadBand } from './useLoadBand';
 import {
-  clearRecovery, enqueueSave, enqueueSetEdits, enqueueTiming, getRecovery,
+  enqueueSave, enqueueSetEdits, enqueueTiming, getRecovery,
   isStorageFailure, persistDraftOnly, saveNavigation,
   startRecovery
 } from '../lib/workoutRecovery';
@@ -42,6 +42,7 @@ import { WorkoutConfirmModal } from './WorkoutConfirmModal';
 import { useFinishPlanUpdate } from './useFinishPlanUpdate';
 import { useStopwatchRecovery } from './useStopwatchRecovery';
 import { useFinishedSetTimers } from './useFinishedSetTimers';
+import { discardWorkout } from './workoutDiscard';
 import { useWorkoutDrain } from './useWorkoutDrain';
 import { useWorkoutDrainSchedule } from './useWorkoutDrainSchedule';
 import { useAccountWorkoutCallbacks } from './useAccountWorkoutCallbacks';
@@ -63,10 +64,11 @@ export type WorkoutProps = {
 };
 
 export function Workout({
-  session, accountId, preferences, exercises, queue, online, recovery,
+  session, accountId, preferences, exercises, queue, online: connected, recovery,
   onRecoveryChange: recoveryChanged, onSaved: savedWorkout, onClose, onFinish: finishedWorkout, onDiscard: discardedWorkout, advance,
   onCatalogChanged, onCatalogNeeded, isAccountCurrent, continues = false, wrapModal = true, onOpenExercise
 }: WorkoutProps) {
+  const online = connected && !recovery?.pendingStart;
   const { onSaved, onFinish, onDiscard, onRecoveryChange } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
     { onSaved: savedWorkout, onFinish: finishedWorkout, onDiscard: discardedWorkout, onRecoveryChange: recoveryChanged });
   const [storedDraft, setDraft] = useState(recovery?.sessionId === session.id ? recovery.draft : session);
@@ -74,7 +76,6 @@ export function Workout({
   const restMode = useRestMode(draft.exercises, preferences.restSeconds ?? 90);
   const loadBand = useLoadBand(draft, next => change(next));
   const [picker, setPicker] = useState(false);
-  // Counts taps on a set's log button while paused; each one replays the paused pill's pulse.
   const [pauseHint, setPauseHint] = useState(0);
   const [confirm, setConfirm] = useState<'finish' | 'discard' | 'restore' | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -120,15 +121,17 @@ export function Workout({
   }, [accountId, session.id]);
 
   const drain = useWorkoutDrain({
-    accountId, sessionId: session.id, online, recoveryConflict, serverSession, revision, onSaved, onFinish,
+    accountId, sessionId: session.id, online: connected, recoveryConflict, serverSession, revision, onSaved, onFinish,
     onRecoveryChange, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
   });
 
-  useWorkoutDrainSchedule({ online, recovery, queue, drain });
+  useWorkoutDrainSchedule({ online: connected, recovery, queue, drain });
 
   useEffect(() => queue.subscribe(status => {
-    if (status.state === 'offline' && recovery?.operations.length) setLocalStatus('Saved on this device. Waiting for a connection to sync.');
-  }), [queue, recovery?.operations.length]);
+    if (recovery?.pendingStart && status.state === 'failed') setLocalStatus(status.message);
+    if (status.state === 'offline' && (recovery?.pendingStart || recovery?.operations.length))
+      setLocalStatus('Saved on this device. Waiting for a connection to sync.');
+  }), [queue, recovery?.pendingStart, recovery?.operations.length]);
 
   async function change(
     next: Session,
@@ -337,23 +340,8 @@ export function Workout({
     accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange, setBusy, setError
   });
 
-  async function discard() {
-    if (!online) { setError('Reconnect before discarding this workout. Your on-device recovery copy is still saved.'); return; }
-    setBusy(true);
-    try {
-      await queue.whenIdle();
-      try { await api.discardWorkout(draft.id); }
-      catch (failure) { if (!(failure instanceof ApiError && failure.status === 404)) throw failure; }
-      restTimer.skip();
-      await clearRecovery(accountId);
-      onRecoveryChange(null);
-      await onDiscard();
-    } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'Could not discard this workout.');
-      setBusy(false);
-      setConfirm(null);
-    }
-  }
+  const discard = () => discardWorkout({ accountId, sessionId: draft.id, connected, recovery, queue,
+    onRecoveryChange, onDiscard, setBusy, setConfirm, setError });
 
   function removeExercise(ei: number) {
     const remaining = draft.exercises.filter((_, i) => i !== ei);
@@ -425,9 +413,9 @@ export function Workout({
         name={draft.name}
         syncMessage={finishIntentAt
           ? `Finished on this device at ${new Date(finishIntentAt).toLocaleTimeString()}. ${online ? 'Waiting to sync.' : 'Reconnect to save it.'}`
-          : localStatus}
+          : localStatus || (recovery?.pendingStart ? 'Saved on this device. Waiting to sync.' : '')}
         online={online}
-        discardDisabled={busy || !online}
+        discardDisabled={busy || !connected}
         finishDisabled={busy || Boolean(finishIntentAt) || recoveryConflict}
         hasDetails={hasWorkoutDetails(draft)}
         canRestore={Boolean(draft.templateId)}
@@ -465,7 +453,7 @@ export function Workout({
         onSwap={swapExercise} onRestore={restoreExercise} onRemoveExercise={removeExercise} onWeightSettingsSaved={applyWeightSettings} onCatalogNeeded={onCatalogNeeded}
         onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 
-      <WorkoutFooter error={error} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
+      <WorkoutFooter error={error || (recovery?.pendingStart && queue.current.state === 'failed' ? localStatus : '')} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
         canFinish={canFinish} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} onRestMutate={handleRestMutate} />
 
       {detailsOpen && <WorkoutDetailsModal draft={draft} unit={unit} onClose={() => setDetailsOpen(false)} />}

@@ -271,6 +271,7 @@ public sealed partial class ImportService(AppDb db, CatalogService catalog, Prog
         var receiptDays = Math.Max(1, config?.GetValue("Retention:ReceiptDays", 90) ?? 90);
         var receiptCutoff = now.AddDays(-receiptDays);
         await db.Receipts.IgnoreQueryFilters().Where(r => r.Created < receiptCutoff).ExecuteDeleteAsync(ct);
+        await db.PreparedWorkouts.IgnoreQueryFilters().Where(row => row.ExpiresAt <= now).ExecuteDeleteAsync(ct);
 
         var aiTurnCutoff = now.AddDays(-Math.Max(1, config?.GetValue("Retention:AiTurnRetentionDays", 90) ?? 90));
         var pendingCutoffAi = now.AddMinutes(-10);

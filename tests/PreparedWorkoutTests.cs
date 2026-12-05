@@ -1,0 +1,90 @@
+using Microsoft.EntityFrameworkCore;
+using Workout.Api.Data;
+using Workout.Api.Domain;
+using Workout.Api.Services;
+using Xunit;
+
+namespace Workout.Tests;
+
+public sealed class PreparedWorkoutTests
+{
+    [Fact]
+    public async Task Finishing_a_prepared_program_day_completes_the_original_run_day()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var program = await h.Programs.Create(new ProgramInput("Training block",
+            [new ProgramWorkoutInput(1, "Day one", null, null,
+                [Harness.Exercise(null, "Practice exercise", Harness.Set(8, 8))])]), true, null, default);
+        var day = (await h.Programs.Launch(default)).Next!;
+        var prepared = await h.Workouts.PrepareWorkout(day.Id, default);
+        var started = await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default);
+        Assert.Equal(program.Id, started.ProgramId);
+        var exercise = Assert.Single(started.Exercises);
+        var logged = await h.Workouts.Save(started.Id, new SessionInput(null,
+            [new SessionExerciseInput(null, exercise.Name, exercise.Note, exercise.Prescription,
+                [new SetInput(25, 8, 8, true, Id: exercise.Sets.Single().Id)], Id: exercise.Id)], started.Revision, Guid.NewGuid()), default);
+        await h.Workouts.Finish(logged.Id, logged.Revision, default);
+        var progress = await h.Db.ProgramDayProgresses.SingleAsync(row => row.TemplateId == day.Id);
+        Assert.Equal(ProgramDayStatus.Completed, progress.Status);
+    }
+
+    [Fact]
+    public async Task Prepared_workout_has_stable_rows_and_supports_late_idempotent_start_and_finish()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var template = await Template(h);
+        var prepared = await h.Workouts.PrepareWorkout(template.Id, default);
+        var original = prepared.Session;
+        Assert.Null(await h.Workouts.Active(default));
+        Assert.Empty(await h.Db.SessionExercises.ToListAsync());
+        Assert.Empty(await h.Db.Sets.ToListAsync());
+
+        var startedAt = DateTime.UtcNow.AddSeconds(-1);
+        var started = await h.Workouts.StartPreparedWorkout(original.Id, startedAt, default);
+        Assert.Equal(startedAt, started.StartedAt);
+        Assert.Equal(template.Id, started.TemplateId);
+        var exercise = Assert.Single(started.Exercises);
+        Assert.Equal(original.Exercises.Single().Id, exercise.Id);
+        Assert.Equal(original.Exercises.Single().Sets.Single().Id, exercise.Sets.Single().Id);
+        Assert.Equal(started.StartedAt, (await h.Workouts.StartPreparedWorkout(original.Id, startedAt, default)).StartedAt);
+
+        var logged = await h.Workouts.Save(started.Id, new SessionInput(null,
+            [new SessionExerciseInput(null, exercise.Name, exercise.Note, exercise.Prescription,
+                [new SetInput(25, 8, 8, true, Id: exercise.Sets.Single().Id)], Id: exercise.Id)], started.Revision, Guid.NewGuid()), default);
+        await h.Workouts.Finish(logged.Id, logged.Revision, default);
+        var replayed = await h.Workouts.StartPreparedWorkout(original.Id, startedAt, default);
+        Assert.False(replayed.Active);
+        Assert.Equal(25, replayed.Exercises.Single().Sets.Single().WeightKg);
+        Assert.Single(await h.Db.Workouts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Prepared_workout_respects_account_and_active_session_and_detaches_changed_plan()
+    {
+        await using var h = await Harness.Create();
+        var owner = await h.SignIn();
+        var template = await Template(h);
+        var prepared = await h.Workouts.PrepareWorkout(template.Id, default);
+        await h.SignIn("bob");
+        await Assert.ThrowsAsync<DomainException>(() => h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default));
+        h.Db.CurrentUser = owner.Id;
+
+        var remote = await h.Workouts.Start(null, "Already open", default);
+        await Assert.ThrowsAsync<DomainException>(() => h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default));
+        Assert.Equal(remote.Id, (await h.Workouts.Active(default))!.Id);
+        await h.Workouts.Discard(remote.Id, default);
+        var changed = await h.Db.Templates.SingleAsync(row => row.Id == template.Id);
+        changed.Revision++;
+        await h.Db.SaveChangesAsync();
+
+        var synced = await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default);
+        Assert.Null(synced.TemplateId);
+        Assert.Null(synced.ProgramId);
+        Assert.Single(synced.Exercises);
+    }
+
+    private static Task<TemplateView> Template(Harness h) => h.Templates.Create(Harness.Template("Solo workout",
+        Harness.Exercise(null, "Practice exercise", Harness.Set(8, 10))), null, 1, 0, default);
+}

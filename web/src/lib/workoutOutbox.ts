@@ -1,6 +1,6 @@
 import { ApiError, api } from './api';
 import {
-  acknowledgeOperation, bindOperation, clearRecovery, getRecovery, sameWorkoutEdits,
+  acknowledgeOperation, acknowledgePreparedStart, bindOperation, clearRecovery, getRecovery, sameWorkoutEdits,
   setConflict, withRecoveryLock
 } from './workoutRecovery';
 import { canRebaseSetPatch, canRebaseRestOperation, findSetInSession } from './workoutRecoveryComparison';
@@ -56,8 +56,15 @@ export async function drainWorkoutOutbox(
   await withRecoveryLock(accountId, sessionId, async () => {
     while (true) {
       let recovery = await getRecovery(accountId);
-      if (!recovery || recovery.sessionId !== sessionId || recovery.operations.length === 0) return;
+      if (!recovery || recovery.sessionId !== sessionId) return;
       if (recovery.conflict) throw new ApiError('This workout changed on another device. Review both versions before saving.', 409);
+      if (recovery.pendingStart) {
+        const saved = await api.startPreparedWorkout(sessionId, recovery.serverSession.startedAt);
+        const next = await acknowledgePreparedStart(accountId, saved);
+        handlers.onSaved(saved, next);
+        continue;
+      }
+      if (recovery.operations.length === 0) return;
       let operation = recovery.operations[0];
       const currentServer = getServerSession();
 

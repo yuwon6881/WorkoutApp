@@ -49,7 +49,8 @@ export function WorkoutEditor({
     onSelect: onSelectExercise
   });
   return <ModalHostContext.Provider value={modalHost}><div className="workout-swipe-surface" {...swipe}>
-    <WorkoutExerciseStrip exercises={draft.exercises} activeIndex={activeIndex} onSelect={onSelectExercise} onAdd={onAddExercise} onMove={onMoveExercise} />
+    <WorkoutExerciseStrip exercises={draft.exercises} activeIndex={activeIndex} onSelect={onSelectExercise} onAdd={onAddExercise}
+      addDisabled={!online || Boolean(finishIntentAt) || recoveryConflict} onMove={onMoveExercise} />
 
     <div className="modal-body workout-body">
       {recoveryConflict ? <div className="empty-message"><h3>Review the saved versions</h3><p>Choose the server workout or apply this device’s copy after considering the changes.</p></div> : finishIntentAt ? <div className="empty-message"><h3>Workout finished</h3><p>Your completion time and workout are saved on this device. They will sync when the server is reachable.</p></div> : currentExercise ? (

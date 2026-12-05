@@ -23,11 +23,13 @@ export function useWorkoutDrain(options: Options) {
     if (!online || recoveryConflict) return;
     await drainWorkoutOutbox(accountId, sessionId, () => serverSession.current, {
       onSaved: (saved, nextRecovery) => {
+        const savedSeparately = Boolean(serverSession.current.templateId && !saved.templateId && nextRecovery?.pendingStart === false);
         serverSession.current = saved;
         revision.current = saved.revision;
         onSaved(saved);
-        setDraft(current => withServerFlags(current, saved));
+        setDraft(current => ({ ...withServerFlags(current, saved), templateId: saved.templateId, programId: saved.programId }));
         onRecoveryChange(nextRecovery);
+        if (savedSeparately) setError('The plan changed on another device. This workout will be saved separately.');
         setLocalStatus(nextRecovery?.operations.length ? 'Saving…' : 'Synced.');
       },
       onFinished: session => {

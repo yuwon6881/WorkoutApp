@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Play } from 'lucide-react';
-import type { Exercise, Template, Unit } from '../types';
+import type { Exercise, Session, Template, Unit } from '../types';
 import { lastPerformedLabel } from '../lib/lastPerformed';
 import { estimateWorkoutMinutes } from '../lib/workoutEstimate';
 import { draftRestRange } from '../lib/restRange';
@@ -18,7 +18,7 @@ import { WorkoutPreviewSummary } from './WorkoutPreviewSummary';
 import { GymAvailabilityContext, useGymAvailabilityCheck } from '../lib/gymAvailability';
 import './ImportDaySheet.css';
 
-export function WorkoutPreviewModal({ templateId, name, exercises, unit, defaultRestSeconds, onClose, onStart }: {
+type PreviewProps = {
   templateId: string;
   unit: Unit;
   /** The account's rest when the plan names none. */
@@ -26,8 +26,47 @@ export function WorkoutPreviewModal({ templateId, name, exercises, unit, default
   name: string;
   exercises: Exercise[];
   onClose: () => void;
-  onStart: (id: string) => void;
-}) {
+  onStart: (id: string, useSavedPlan?: boolean) => void;
+  savedWorkout?: Session | null;
+  live?: boolean;
+};
+
+export function WorkoutPreviewModal(props: PreviewProps) {
+  return props.live === false
+    ? <SavedWorkoutPreview {...props} />
+    : <LiveWorkoutPreview {...props} />;
+}
+
+function SavedWorkoutPreview({ templateId, name, savedWorkout, onClose, onStart }: PreviewProps) {
+  return <Modal title={name} wide className="day-detail-modal" onClose={onClose}>
+    <div className="modal-body day-detail-modal-body">
+      {savedWorkout ? <SavedWorkoutDetails workout={savedWorkout} /> : <p role="status">Connect to load this workout on this device.</p>}
+    </div>
+    <div className="modal-actions">
+      <Button variant="secondary" onClick={onClose}>Cancel</Button>
+      <Button variant="primary" disabled={!savedWorkout} onClick={() => onStart(templateId, true)}>
+        <Play size={14} fill="currentColor" />Start workout
+      </Button>
+    </div>
+  </Modal>;
+}
+
+function SavedWorkoutDetails({ workout }: { workout: Session }) {
+  return <>
+    <p className="muted small-copy">Saved on this device. You can start now and sync when connected.</p>
+    <ol className="readonly-day-exercises">
+      {workout.exercises.map(exercise => <li key={exercise.id} className="readonly-exercise">
+        <div className="readonly-exercise-head">
+          <strong className="readonly-exercise-name">{exercise.name}</strong>
+          <span className="readonly-exercise-rest">{exercise.sets.filter(set => !set.warmup).length} working sets</span>
+        </div>
+        {exercise.note && <p className="small-copy">{exercise.note}</p>}
+      </li>)}
+    </ol>
+  </>;
+}
+
+function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeconds, onClose, onStart, savedWorkout }: PreviewProps) {
   const checkGym = useGymAvailabilityCheck();
   // Without the catalog every exercise would read as available, so the preview waits for it.
   const { requirementsReady = true } = useContext(GymAvailabilityContext);
@@ -79,13 +118,13 @@ export function WorkoutPreviewModal({ templateId, name, exercises, unit, default
         </p>}
         <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads} defaultRestSeconds={defaultRestSeconds}
           selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
-      </> : error ? <CardFeedback title="Could not load workout preview" message={error}
+      </> : savedWorkout && !template?.isRestDay ? <SavedWorkoutDetails workout={savedWorkout} /> : error ? <CardFeedback title="Could not load workout preview" message={error}
         action={{ label: 'Retry', onClick: () => setRetry(value => value + 1) }} />
         : <WorkoutDaySkeleton label="Loading workout preview…" summary />}
     </div>
     <div className="modal-actions">
       <Button variant="secondary" onClick={onClose}>Cancel</Button>
-      <Button variant="primary" disabled={!template || template.isRestDay} onClick={() => onStart(templateId)}>
+      <Button variant="primary" disabled={(!template && !savedWorkout) || template?.isRestDay} onClick={() => onStart(templateId, !template)}>
         <Play size={14} fill="currentColor" />Start workout
       </Button>
     </div>

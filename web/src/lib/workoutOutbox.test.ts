@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '../types';
 
 const mocks = vi.hoisted(() => ({
-  api: { patchWorkoutSet: vi.fn(), mutateWorkoutRest: vi.fn(), finishWorkout: vi.fn(), getWorkout: vi.fn() },
+  api: { startPreparedWorkout: vi.fn(), patchWorkoutSet: vi.fn(), mutateWorkoutRest: vi.fn(), finishWorkout: vi.fn(), getWorkout: vi.fn() },
   record: null as unknown
 }));
 
@@ -13,9 +13,14 @@ vi.mock('./api', () => ({
 
 vi.mock('./workoutRecovery', () => ({
   getRecovery: vi.fn(async () => mocks.record),
-  sameWorkoutEdits: (left: Session, right: Session) => JSON.stringify(left) === JSON.stringify(right),
+  sameWorkoutEdits: (left: Session, right: Session) => JSON.stringify({ ...left, revision: 0 }) === JSON.stringify({ ...right, revision: 0 }),
   setConflict: vi.fn(),
   clearRecovery: vi.fn(),
+  acknowledgePreparedStart: vi.fn(async () => {
+    const record = mocks.record as { pendingStart: boolean };
+    record.pendingStart = false;
+    return record;
+  }),
   withRecoveryLock: vi.fn(async (_accountId: string, _sessionId: string, action: () => Promise<void>) => action()),
   bindOperation: vi.fn(async (_accountId: string, operationId: string, revision: number) => {
     const record = mocks.record as { operations: Array<{ id: string; revision: number | null }> };
@@ -49,6 +54,24 @@ describe('durable workout operation replay', () => {
       activeIndex: 0, conflict: false,
       operations: [{ id: 'mutation-1', type: 'setPatch', setId: 'set-1', patch: { done: true }, revision: null, createdAt: '2026-09-21T08:01:00.000Z' }]
     };
+  });
+
+  it('retries the same offline start before sending edits against the server revision', async () => {
+    const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+    record.pendingStart = true;
+    const saved = { ...session, revision: 13 };
+    mocks.api.startPreparedWorkout.mockRejectedValueOnce(new Error('start reply lost')).mockResolvedValueOnce(saved);
+    mocks.api.patchWorkoutSet.mockResolvedValueOnce({ ...saved, revision: 14 });
+    let baseline = session;
+    const handlers = { onSaved: (next: Session) => { baseline = next; }, onFinished: vi.fn(), onConflict: vi.fn() };
+
+    await expect(drainWorkoutOutbox('account-1', session.id, () => baseline, handlers)).rejects.toThrow('start reply lost');
+    expect(record.pendingStart).toBe(true);
+    expect(mocks.api.patchWorkoutSet).not.toHaveBeenCalled();
+    await drainWorkoutOutbox('account-1', session.id, () => baseline, handlers);
+    expect(mocks.api.startPreparedWorkout.mock.calls).toEqual([[session.id, session.startedAt], [session.id, session.startedAt]]);
+    expect(mocks.api.patchWorkoutSet).toHaveBeenCalledWith(session.id, 'set-1', { done: true, revision: 13, mutationId: 'mutation-1' });
+    expect(record.pendingStart).toBe(false);
   });
 
   it('releases a rejected program finish for a fresh review while keeping the saved workout active', async () => {

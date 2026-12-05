@@ -31,6 +31,8 @@ export type WorkoutRecoveryRecord = {
   activeIndex: number;
   operations: WorkoutOperation[];
   conflict: boolean;
+  /** The server has a prepared plan, but the device has not acknowledged session creation. */
+  pendingStart?: boolean;
   updatedAt: string;
   rest?: SessionRest | null;
   /** Timed sets still counting, so a hold survives the app closing or crashing mid-set. */
@@ -44,7 +46,8 @@ export type WorkoutRecoveryRecord = {
 export async function startRecovery(record: Omit<WorkoutRecoveryRecord, 'schemaVersion' | 'operations' | 'conflict' | 'updatedAt'>): Promise<WorkoutRecoveryRecord> {
   return serializeWrite(record.accountId, async () => {
     const existing = await getRecovery(record.accountId);
-    if (existing && existing.sessionId !== record.sessionId && hasUnresolvedRecovery(existing))
+    if (existing && (existing.sessionId !== record.sessionId || record.pendingStart) &&
+      (hasUnresolvedRecovery(existing) || (record.pendingStart && existing.draft.active)))
       throw new Error('An earlier workout still has changes that need review. Resolve it before starting another workout.');
     const fullRecord: WorkoutRecoveryRecord = {
       ...record,
@@ -61,6 +64,17 @@ export async function startRecovery(record: Omit<WorkoutRecoveryRecord, 'schemaV
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) void navigator.storage.persist().catch(() => undefined);
     // A copy, as a read would give: draft and serverSession must not share one object.
     return structuredClone(fullRecord);
+  });
+}
+
+export async function acknowledgePreparedStart(accountId: string, saved: Session): Promise<WorkoutRecoveryRecord> {
+  return serializeWrite(accountId, async () => {
+    const record = await requireRecovery(accountId, saved.id);
+    record.pendingStart = false;
+    record.draft = { ...record.draft, templateId: saved.templateId, programId: saved.programId };
+    // A retry may return changes from another device. Keep the original baseline for rebase checks.
+    await putRecord(record);
+    return record;
   });
 }
 

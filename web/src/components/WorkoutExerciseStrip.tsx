@@ -25,12 +25,14 @@ export function WorkoutExerciseStrip({
   activeIndex,
   onSelect,
   onAdd,
+  addDisabled = false,
   onMove
 }: {
   exercises: SessionExercise[];
   activeIndex: number;
   onSelect: (index: number) => void;
   onAdd: () => void;
+  addDisabled?: boolean;
   /** Moves an exercise to another place in the session: held and dragged, or Alt+arrow keys. */
   onMove: (from: number, to: number) => void;
 }) {
@@ -157,6 +159,7 @@ export function WorkoutExerciseStrip({
           variant="tertiary"
           className="workout-strip-add-item"
           aria-label="Add another exercise to this workout"
+          disabled={addDisabled}
           onClick={onAdd}
         >
           <Plus size={18} />

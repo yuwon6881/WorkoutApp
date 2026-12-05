@@ -89,6 +89,8 @@ for(const theme of ['light','dark']){
       if(available)await route.continue();
       else await route.fulfill({status:503,body:'Service unavailable'});
     });
+    // A device with no launch summary has nothing to show offline, so it gets the recovery screen.
+    await page.addInitScript(()=>localStorage.removeItem('workout-launch-snapshot'));
     await page.goto('/');
     await expect(page.getByRole('heading',{name:'Connection paused'})).toBeVisible();
     await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);

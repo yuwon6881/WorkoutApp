@@ -41,7 +41,7 @@ vi.mock('../lib/workoutRecoveryReads', () => ({
 vi.mock('../lib/push/firebaseMessaging', () => ({ getWorkoutPushDeviceId: () => null, deleteWorkoutPushToken: vi.fn() }));
 vi.mock('../lib/push/cleanup', () => ({ retireWorkoutPushAfterAccountSwitch: mocks.retirePush, retireWorkoutPushDevice: vi.fn() }));
 vi.mock('../lib/launchSnapshot', () => ({ readLaunchSnapshot: () => null, saveLaunchSnapshot: vi.fn(), clearLaunchSnapshot: vi.fn() }));
-vi.mock('../lib/signedInDevice', () => ({ markSignedInDevice: vi.fn(), forgetSignedInDevice: vi.fn() }));
+vi.mock('../lib/signedInDevice', () => ({ deviceWasSignedIn: () => true, markSignedInDevice: vi.fn(), forgetSignedInDevice: vi.fn() }));
 vi.mock('../lib/googleHealthAccount', () => ({ resetGoogleHealthState: vi.fn() }));
 vi.mock('../lib/workoutDevicePreferences', () => ({
   defaultDevicePreferences: { sound: true, vibration: true, keepAwake: true, autoAdvance: true, supersetAdvance: true },

@@ -1251,6 +1251,32 @@ namespace Workout.Api.Data.Migrations
                     b.ToTable("NutritionContexts");
                 });
 
+            modelBuilder.Entity("Workout.Api.Data.PreparedWorkout", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("PreparedWorkouts");
+                });
+
             modelBuilder.Entity("Workout.Api.Data.ProgramDayProgress", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -2349,6 +2375,15 @@ namespace Workout.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Workout.Api.Data.NutritionContextCache", b =>
+                {
+                    b.HasOne("Workout.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workout.Api.Data.PreparedWorkout", b =>
                 {
                     b.HasOne("Workout.Api.Data.AppUser", null)
                         .WithMany()

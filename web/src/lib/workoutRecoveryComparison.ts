@@ -2,7 +2,7 @@ import type { LoggedSet, RestMutationInput, Session } from '../types';
 import type { SetPatch, WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery';
 
 export function hasUnresolvedRecovery(record: WorkoutRecoveryRecord): boolean {
-  return record.conflict || record.operations.length > 0 || !sameWorkoutEdits(record.draft, record.serverSession);
+  return Boolean(record.pendingStart) || record.conflict || record.operations.length > 0 || !sameWorkoutEdits(record.draft, record.serverSession);
 }
 
 /// Coalesce only operations that have not been bound to a request. An already-bound operation

@@ -10,16 +10,16 @@ import { useTabNavigation } from './app/useTabNavigation';
 import { useSaveIndicator } from './app/useSaveIndicator';
 import { useKeyboardInset } from './app/useKeyboardInset';
 import { useWorkoutLinkRequest } from './app/useWorkoutLinkRequest';
-import { useHeldStart } from './app/useHeldStart';
+import { usePreparedWorkout } from './app/usePreparedWorkout';
+import { useStartupWait } from './app/useStartupWait';
+import { clearPreparedWorkout } from './lib/preparedWorkout';
 import { nextWorkout } from './lib/nextWorkout';
 import { acknowledgeTemplate } from './lib/templateAcknowledgement';
 import { useAppUpdate } from './app/useAppUpdate';
 import { usePullToRefresh } from './app/usePullToRefresh';
 import { useWindowTier } from './lib/breakpoints';
 import { installNativeShell, isStandalone } from './lib/platform';
-import { getRecovery } from './lib/workoutRecoveryReads';
 import { hasUnresolvedRecovery, sameWorkoutEdits } from './lib/workoutRecoveryComparison';
-import { startRecovery } from './lib/workoutRecoveryAccess';
 import { Button } from './components/ui/Button';
 import { CardFeedback } from './components/ui/CardFeedback';
 import { SaveStatus } from './components/SaveStatus';
@@ -40,6 +40,8 @@ import { useAppTheme } from './app/useAppTheme';
 const AiAssistantPanel = lazy(() => import('./components/AiAssistantPanel').then(module => ({ default: module.AiAssistantPanel })));
 const InstallAppCard = lazy(() => import('./components/InstallAppCard').then(module => ({ default: module.InstallAppCard })));
 const ConnectionRecovery = lazy(() => import('./components/ui/ConnectionRecovery').then(module => ({ default: module.ConnectionRecovery })));
+const StartupWorkoutDialog = lazy(() => import('./components/StartupWorkoutDialog'));
+const BackgroundWorkoutSync = lazy(() => import('./app/BackgroundWorkoutSync'));
 import type { AiUiAction } from './lib/api/ai';
 import type { RestState } from './lib/restTimer';
 import type { AiInvocationRequest } from './components/useAiConversation';
@@ -86,10 +88,9 @@ export default function App() {
   const [startingName, setStartingName] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
-    if (preview && !data?.resources?.catalog) void app.ensureResources(['catalog']);
-  }, [preview?.id, data?.account.id]);
+    if (preview && online && !app.unconfirmed && !data?.resources?.catalog) void app.ensureResources(['catalog']);
+  }, [preview?.id, data?.account.id, online, app.unconfirmed]);
   useEffect(() => { setPreview(null); }, [data?.account.id, data?.activeWorkout?.id]);
-  const heldStart = useHeldStart(app.unconfirmed, Boolean(data));
   const startCancelled = useRef(false);
   // Set when the workout sheet replaces the stand-in shown while starting, so it does not rise twice.
   const [sheetContinues, setSheetContinues] = useState(false);
@@ -99,6 +100,13 @@ export default function App() {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
+  const finishPending = recovery?.operations.some(operation => operation.type === 'finish');
+  const prepared = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
+  const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait } = useStartupWait({
+    data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
+    onConfirmed: () => runDockAction(),
+    onSavedCopy: today => { setActionError(''); setPreview({ id: today.id, name: today.name }); }
+  });
   const recoverySession = recovery && (!data || data.account.id === recovery.accountId) ? recovery.draft : null;
   const hasServerWorkout = Boolean(data?.activeWorkout?.active);
   const workoutSession = recoverySession && (reviewRecovery || !hasServerWorkout || data?.activeWorkout?.id === recoverySession.id)
@@ -125,12 +133,14 @@ export default function App() {
     <ShellRestTimer data={data} recovery={recovery} recoverySession={recoverySession} devicePreferences={app.devicePreferences}
       setToast={setToast} onState={setRestState} />
   </Suspense>;
-  // Opens the saved workout when it is found (at launch, or after a conflict) — not each time its
-  // queue drains, or a sheet minimized while an edit was still syncing would spring back open.
+  const openedRecovery = useRef<string | null>(null);
   useEffect(() => {
-    if (recovery && (!data || data.account.id === recovery.accountId) &&
-      (!data?.activeWorkout?.active || data.activeWorkout.id === recovery.sessionId || recovery.operations.some(operation => operation.type === 'finish')) &&
-      (recovery.operations.length > 0 || recovery.conflict || data?.activeWorkout?.id === recovery.sessionId)) setTraining(true);
+    if (recovery && openedRecovery.current !== recovery.sessionId && (!data || data.account.id === recovery.accountId) &&
+      (!data?.activeWorkout?.active || data.activeWorkout.id === recovery.sessionId || finishPending) &&
+      (recovery.draft.active || hasUnresolvedRecovery(recovery))) {
+      openedRecovery.current = recovery.sessionId;
+      setTraining(true);
+    }
   }, [recovery?.sessionId, recovery?.conflict, data?.activeWorkout?.id, data?.account.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer); }, [toast]);
   /// A workout can become active while the import screen is already open — restored from recovery
@@ -156,30 +166,32 @@ export default function App() {
     else setToast('No workout is queued yet. Choose one from Workouts.');
   }, [data?.account.id, loading]);
 
+  const connectingWorkout = waitingForNext && <Suspense fallback={null}><StartupWorkoutDialog loading={loading} onRetry={app.reload} onClose={() => setWaitingForNext(false)} /></Suspense>;
+
   if (signedOut) return <>{restTimerDriver}<Suspense fallback={<AuthLoading />}><Auth /></Suspense></>;
 
-  if (loading && !data && !recovery) return <>{restTimerDriver}<AppFirstFrame /></>;
+  if (loading && !data && !recovery) return <>{restTimerDriver}<AppFirstFrame onWorkout={() => setWaitingForNext(true)} />{connectingWorkout}</>;
 
   if ((!data || app.unconfirmed) && recovery) return <>{restTimerDriver}<div className="app-shell recovery-shell">
     <main className="recovery-main">
-      <div className="error-banner" role="status"><WifiOff size={17} />{loading ? 'Checking your connection. Your saved workout is available; changes stay on this device until your account is confirmed.' : 'Offline recovery. This is the active workout previously saved on this device. Changes stay here until you reconnect and the server can confirm them.'}</div>
+      <div className="error-banner" role="status"><WifiOff size={17} />{loading ? 'Connecting. You can keep logging while we check your account.' : 'Your workout is saved on this device. Changes sync when you reconnect.'}</div>
       {training && workoutSession ? <Suspense fallback={<div className="panel recovery-card" role="status">Opening your saved workout…</div>}><Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
         exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
         onSaved={() => undefined} onClose={() => setTraining(false)}
         onFinish={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }}
         onDiscard={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }} /></Suspense> : <section className="panel recovery-card">
-        <h1>{recovery.draft.name}</h1><p>Your workout and pending changes are stored on this device.</p>
-        <Button variant="primary" onClick={() => setTraining(true)}>Continue workout</Button>
+        <h1>{recovery.draft.name}</h1><p>{finishPending ? 'Workout finished. Waiting to sync.' : 'Your workout is saved on this device.'}</p>
+        <Button variant="primary" onClick={() => setTraining(true)}>{finishPending ? 'View workout' : 'Resume workout'}</Button>
       </section>}
       {!training && <Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={16} />Try to reconnect</Button>}
     </main>
   </div></>;
 
-  if (!data) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><ConnectionRecovery message={app.error} onRetry={app.reload}/></Suspense></>;
+  if (!data) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><ConnectionRecovery message={app.error} onRetry={app.reload}/></Suspense>{connectingWorkout}</>;
 
   /// Starting a plan creates the session at once: its content is already on the card that offered
   /// it. Anything unresolved on this device still comes first.
-  async function start(templateId: string) {
+  async function start(templateId: string, useSavedPlan = false) {
     setActionError('');
     if (recovery && recovery.accountId === data!.account.id && hasUnresolvedRecovery(recovery)) {
       setActionError('Resolve the saved workout before starting another one. Its local changes are still available for review.');
@@ -188,11 +200,9 @@ export default function App() {
       return;
     }
     if (data!.activeWorkout?.active) { setTraining(true); return; }
-    await beginWorkout(templateId);
+    await beginWorkout(templateId, useSavedPlan);
   }
 
-  /// A Start button always shows the plan first, like opening the day; an open or unresolved
-  /// session skips the preview because there is nothing to choose between.
   /** A finished standalone workout that is still saved can be run again; program days follow their run instead. */
   function repeatableTemplateId(session: Session): string | null {
     if (session.active || !session.templateId || session.programId || workoutSession?.active) return null;
@@ -201,10 +211,10 @@ export default function App() {
   }
 
   function previewWorkout(templateId: string) {
-    if (app.unconfirmed) { heldStart.hold({ kind: 'preview', templateId, wasNext: nextWorkout(data!)?.id === templateId }); return; }
     const hasOpenSession = Boolean(data!.activeWorkout?.active)
       || Boolean(recovery && recovery.accountId === data!.account.id && hasUnresolvedRecovery(recovery));
     if (hasOpenSession || starting) { void start(templateId); return; }
+    if (mustWait(templateId)) { setWaitingForNext(true); return; }
     setActionError('');
     setPreview({ id: templateId, name: planName(data!, templateId) });
   }
@@ -212,53 +222,37 @@ export default function App() {
   const dockAction: DockAction = workoutSession?.active ? 'resume' : nextWorkout(data) ? 'start' : 'choose';
   /// A dock action previews the next plan; an open workout continues immediately.
   function runDockAction() {
-    if (app.unconfirmed) { heldStart.hold({ kind: 'dock' }); return; }
+    if (!data) { setWaitingForNext(true); return; }
     const today = nextWorkout(data!);
     if (dockAction === 'resume') setTraining(true);
-    else if (dockAction === 'start' && today) { setActionError(''); setPreview({ id: today.id, name: today.name }); }
+    else if (dockAction === 'start' && today) previewWorkout(today.id);
+    else if (app.unconfirmed) setWaitingForNext(true);
     else setTab('program');
   }
 
-  heldStart.release.current = held => {
-    if (held.kind === 'dock') { runDockAction(); return; }
-    // The next workout may have moved on since the device saved its copy; Start meant that one.
-    previewWorkout(held.wasNext ? nextWorkout(data!)?.id ?? held.templateId : held.templateId);
-  };
-
-  async function beginWorkout(templateId: string) {
+  async function beginWorkout(templateId: string, useSavedPlan: boolean) {
     if (starting || !data) return;
-    const currentData = data;
     setStarting(true); setActionError('');
-    // The sheet opens on the tap; the workout screen's code loads while the server builds the session.
-    // Both are kept out of the first load, which most launches never need them in.
     startCancelled.current = false;
-    setStartingName(planName(currentData, templateId));
+    setStartingName(planName(data, templateId));
     prefetchView('workout');
     try {
-      try {
-        const latestRecovery = await getRecovery(currentData.account.id);
-        if (latestRecovery && hasUnresolvedRecovery(latestRecovery)) {
-          app.setRecovery(latestRecovery);
-          setActionError('Resolve the saved workout before starting another one. Its local changes are still available for review.');
-          setReviewRecovery(true);
-          setTraining(true);
-          return;
-        }
-      } catch { /* server-backed training remains available when local recovery storage is unavailable */ }
-      const session = await api.startWorkout(templateId);
-      let initialRecovery = null;
-      try {
-        initialRecovery = await startRecovery({
-          accountId: currentData.account.id, displayName: currentData.account.displayName, sessionId: session.id,
-          draft: session, serverSession: session, preferences: currentData.preferences, activeIndex: 0
-        });
-      } catch { /* online training can proceed while the UI reports that device recovery is unavailable */ }
-      app.setRecovery(initialRecovery);
-      app.setActiveWorkout(session);
-      // Dismissing the stand-in sheet minimizes the workout rather than cancelling it.
+      const saved = useSavedPlan || app.unconfirmed || !navigator.onLine ? prepared : null;
+      const { startWorkoutSession } = await import('./app/startWorkoutSession');
+      const result = await startWorkoutSession(data, templateId, saved, !app.unconfirmed, app.isAccountCurrent);
+      if (!result) { setStartingName(null); return; }
+      app.setRecovery(result.recovery);
+      if (result.existing) {
+        setReviewRecovery(true);
+        setTraining(true);
+        return;
+      }
+      clearPreparedWorkout();
+      openedRecovery.current = result.session.id;
+      app.setActiveWorkout(result.session);
       if (!startCancelled.current) { setSheetContinues(true); setTraining(true); }
     } catch (failure) {
-      setActionError(failure instanceof ApiError ? failure.message : 'Could not start that workout.');
+      setActionError(failure instanceof Error ? failure.message : 'Could not start that workout.');
       setStartingName(null);
     }
     finally { setStarting(false); }
@@ -354,8 +348,13 @@ export default function App() {
 
     {preview && <Suspense fallback={null}><WorkoutPreviewModal key={`${data.account.id}:${preview.id}`}
       templateId={preview.id} name={preview.name} exercises={data.exercises} onClose={() => setPreview(null)}
+      savedWorkout={prepared?.templateId === preview.id ? prepared : null} live={online && !app.unconfirmed}
       unit={data.preferences.unit} defaultRestSeconds={data.preferences.restSeconds ?? 90}
-      onStart={id => { setPreview(null); void start(id); }} /></Suspense>}
+      onStart={(id, useSavedPlan) => { setPreview(null); void start(id, useSavedPlan); }} /></Suspense>}
+    {connectingWorkout}
+    {!training && recovery?.pendingStart !== undefined && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
+      onFinished={saved => { setDetail(saved); setFinishedId(saved.id); setToast('Workout saved.'); }}
+      onDetached={() => setToast('The plan changed. Your workout will be saved separately.')} /></Suspense>}
 
     <div className="workspace">
       {(pullToRefresh.pull > 0 || pullToRefresh.refreshing) && <div className={`pull-refresh ${pullToRefresh.ready || pullToRefresh.refreshing ? 'ready' : ''}`.trim()}
@@ -385,7 +384,7 @@ export default function App() {
           <AlertTriangle size={17} />An earlier workout has local changes that need review. They have not been applied to the current workout.
           <Button variant="secondary" onClick={() => { setReviewRecovery(true); setTraining(true); }}>Review saved workout</Button>
         </div>}
-        {!online && <div className="error-banner" role="status"><WifiOff size={17} />Offline. Set logging, notes, pause, and finish are saved on this device; exercise-list changes and discard need a connection.<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
+        {(!online || (app.unconfirmed && !loading)) && <div className="error-banner" role="status"><WifiOff size={17} />{prepared || recovery ? 'Offline. Your saved workout is available.' : 'Offline. Connect to load your next workout.'}<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
         {actionError && <CardFeedback title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
 
@@ -448,7 +447,7 @@ export default function App() {
               onCatalogNeeded={() => app.ensureResources(['catalog'], true)}
               exercises={data.exercises}
               queue={app.queue}
-              online={online}
+              online={online && !app.unconfirmed}
               recovery={recovery?.sessionId === workoutSession.id ? recovery : null}
               recoveryStore={app.recoveryStore}
               onRecoveryChange={record => { app.setRecovery(record); if (!record) setReviewRecovery(false); }}

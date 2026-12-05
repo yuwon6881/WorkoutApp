@@ -1,17 +1,21 @@
 import { Skeleton } from './ui/Skeleton';
 import { OverviewLoadingContent } from './OverviewLoadingContent';
+import { Play } from 'lucide-react';
+import { Button } from './ui/Button';
 
 const NAV_ITEMS = 4;
 
 /// The first load draws the real shell (navigation, top bar) around the shape of the Overview it
 /// is about to show, reserving its columns and controls before the account state is known.
-export function AppLoading() {
+export function AppLoading({ onWorkout }: { onWorkout?: () => void }) {
   return (
-    <div className="app-shell app-loading-shell" aria-busy="true">
-      <aside className="sidebar" aria-hidden="true">
+    <div className="app-shell app-loading-shell">
+      <aside className="sidebar" aria-hidden={onWorkout ? undefined : true}>
         <div className="brand"><img src="/favicon.svg" alt="" /><span>Workout</span></div>
-        <div className="app-loading-action">
-          <Skeleton className="skeleton-action-button" />
+        <div className={onWorkout ? 'sidebar-action-wrap' : 'app-loading-action'}>
+          {onWorkout ? <Button variant="primary" className="sidebar-action" aria-label="Start workout" onClick={onWorkout}>
+            <span className="sidebar-action-icon"><Play size={18} /></span><span className="sidebar-action-label">Start workout</span>
+          </Button> : <Skeleton className="skeleton-action-button" />}
         </div>
         <div className="app-loading-nav">
           {Array.from({ length: NAV_ITEMS }, (_, index) => <Skeleton key={index} className="skeleton-nav-item" />)}
@@ -38,16 +42,17 @@ export function AppLoading() {
           </div>
         </header>
 
-        <main className="app-loading" role="status">
-          <span className="sr-only">Loading your training. Your workouts live on the server, so this needs a connection.</span>
+        <main className="app-loading" role="status" aria-busy="true">
+          <span className="sr-only">Loading your training.</span>
           <OverviewLoadingContent />
         </main>
       </div>
 
-      <nav className="bottom-nav" aria-hidden="true">
+      <nav className="bottom-nav" aria-hidden={onWorkout ? undefined : true}>
         <div className="bottom-nav-track app-loading-bottom-nav">
-          {Array.from({ length: NAV_ITEMS + 1 }, (_, index) => <Skeleton key={index}
-            className={index === NAV_ITEMS / 2 ? 'skeleton-bottom-action' : 'skeleton-bottom-item'} />)}
+          {Array.from({ length: NAV_ITEMS + 1 }, (_, index) => index === NAV_ITEMS / 2 && onWorkout
+            ? <Button key={index} variant="primary" className="bottom-nav-action" aria-label="Start workout" onClick={onWorkout}><Play size={24} strokeWidth={2.4} /></Button>
+            : <Skeleton key={index} className={index === NAV_ITEMS / 2 ? 'skeleton-bottom-action' : 'skeleton-bottom-item'} />)}
         </div>
       </nav>
     </div>

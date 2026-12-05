@@ -98,7 +98,9 @@ test('a Start tapped on the remembered launch summary previews the next workout 
     await route.fulfill({ json: launch });
   });
   const stale = await (await page.request.post('/api/templates', { headers, data: {
-    name: `Remembered plan ${info.project.name}`, note: '', focus: 'Back', exercises: [] } })).json();
+    name: `Remembered plan ${info.project.name}`, note: '', focus: 'Back', exercises: [{ exerciseId: exercise.id, sourceName: exercise.name,
+      sets: [{ repMin: 5, repMax: 5, targetRpe: 8, restSeconds: 90, warmup: false }] }] } })).json();
+  expect(stale.id).toBeTruthy();
   // The device remembers a different next workout than the server is about to report.
   await page.evaluate(staleId => {
     const raw = localStorage.getItem('workout-launch-snapshot');

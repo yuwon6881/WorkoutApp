@@ -109,7 +109,8 @@ test('Ask AI opens the Workouts screen without starting a session', async ({ pag
     id: templateId, name: 'Review day', exercises: [], focus: '', note: '', isRestDay: false,
   } }));
   page.on('request', request => {
-    if (request.method() === 'POST' && /\/api\/workouts(?:[/?]|$)/.test(request.url())) starts++;
+    // The background prepare plans an offline copy; it never opens a session.
+    if (request.method() === 'POST' && /\/api\/workouts(?:[/?]|$)/.test(request.url()) && !request.url().includes('/api/workouts/prepare/')) starts++;
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Ask AI', exact: true }).last().click();

@@ -966,11 +966,16 @@ test('offline and server failures are reported instead of faked', async ({ page,
 
   await context.setOffline(true);
   await page.reload();
-  // The shell still loads from the precache, but it must not pretend to have training data.
-  await expect(page.getByRole('heading', { name: 'Connection paused', exact: true })).toBeVisible({ timeout: 30000 });
+  // The shell loads from the precache and keeps the launch summary on screen so Start stays usable,
+  // but it says plainly that it is offline rather than presenting the summary as live data.
+  await expect(page.getByRole('status').filter({ hasText: /^Offline\. / })).toBeVisible({ timeout: 30000 });
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
   const localEntries = await page.evaluate(() => Object.entries(localStorage));
-  expect(localEntries.map(([key]) => key).sort()).toEqual(['workout-launch-snapshot', 'workout-signed-in', 'workout-theme', 'workout.push-device.v1']);
+  expect(localEntries.map(([key]) => key).filter(key => key !== 'workout-prepared-next-v1').sort())
+    .toEqual(['workout-launch-snapshot', 'workout-signed-in', 'workout-theme', 'workout.push-device.v1']);
+  // The prepared next workout is one planned session for offline start, never history.
+  const prepared = localEntries.find(([key]) => key === 'workout-prepared-next-v1');
+  if (prepared) expect(Object.keys(JSON.parse(prepared[1])).sort()).toEqual(['accountId', 'key', 'savedAt', 'session', 'startBy']);
   expect(localEntries.find(([key]) => key === 'workout-theme')?.[1]).toMatch(/^(dark|light)$/);
   // The cold-start hint is a bare flag that picks the first frame; it carries no account data.
   expect(localEntries.find(([key]) => key === 'workout-signed-in')?.[1]).toBe('1');
@@ -982,9 +987,9 @@ test('offline and server failures are reported instead of faked', async ({ page,
   expect(localEntries.find(([key]) => key === 'workout.push-device.v1')?.[1]).toMatch(/^[a-f0-9-]{36}$/i);
 
   await context.setOffline(false);
-  // Returning online retries bootstrap automatically; the error screen can disappear before a
-  // manual retry click is scheduled.
+  // Returning online retries the launch read automatically and the offline notice goes.
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('status').filter({ hasText: /^Offline\. / })).toHaveCount(0, { timeout: 30000 });
 });
 
 test('the API is never answered from the app shell and requires a session', async ({ page, request }) => {
