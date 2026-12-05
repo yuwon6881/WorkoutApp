@@ -44,14 +44,18 @@ public sealed class PersonalApiTokensTests
             using var agent = factory.CreateClient();
             var spec = await agent.GetFromJsonAsync<JsonElement>("/api/personal-api/openapi.json");
             Assert.Equal("https://localhost", spec.GetProperty("servers")[0].GetProperty("url").GetString());
+            // Every operation is a read except the tool gateway's run route, which is the one POST.
+            const string toolRun = "/api/personal-api/tools/{name}";
             Assert.All(spec.GetProperty("paths").EnumerateObject(), route =>
-                Assert.All(route.Value.EnumerateObject(), operation => Assert.Equal("get", operation.Name)));
+                Assert.All(route.Value.EnumerateObject(), operation =>
+                    Assert.Equal(route.Name == toolRun ? "post" : "get", operation.Name)));
             using var response = await owner.PostAsJsonAsync("/api/personal-api-tokens", new { name = "Muse", expiresInDays = 30 });
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             var token = await response.Content.ReadFromJsonAsync<JsonElement>();
             var secret = token.GetProperty("secret").GetString()!;
             agent.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-            foreach (var route in spec.GetProperty("paths").EnumerateObject())
+            // The gateway's behaviour is covered by PersonalApiToolGatewayTests; this loop walks the reads.
+            foreach (var route in spec.GetProperty("paths").EnumerateObject().Where(p => p.Name != toolRun))
             {
                 var operation = route.Value.GetProperty("get");
                 var path = route.Name;

@@ -113,6 +113,7 @@ builder.Services.AddScoped<NutritionSummaryService>();
 builder.Services.AddScoped<IAiTool, GetNutritionSummaryTool>();
 builder.Services.AddScoped<AiToolRegistry>();
 builder.Services.AddScoped<AiToolExecutor>();
+builder.Services.AddScoped<PersonalApiToolGateway>();
 builder.Services.AddScoped<AiBaselineSnapshotBuilder>();
 builder.Services.AddScoped<AiAgentEngine>();
 builder.Services.AddScoped<AiChatUsageMeter>();
@@ -233,7 +234,8 @@ app.Use(async(http,next)=>
         }
         if(!HttpMethods.IsGet(http.Request.Method)&&!HttpMethods.IsHead(http.Request.Method)&&isApi)
         {
-            if(isWatchAuthenticated || isAccountDeletionNotice) { /* Device-token requests and signed deletion notices do not use browser origin checks. */ }
+            // A personal bearer is already confined to the marked reads and the tool run route; a bearer is not ambient, so it is not a CSRF vector.
+            if(isWatchAuthenticated || isAccountDeletionNotice || PersonalApiTokenEndpoints.IsTokenRequest(http)) { /* Device tokens, signed deletion notices and personal bearers do not use browser origin checks. */ }
             else if(isWatchPairingBootstrap)
             {
                 Validation.Require(string.IsNullOrEmpty(http.Request.Headers.Origin) &&
@@ -247,7 +249,8 @@ app.Use(async(http,next)=>
                 Validation.Require(origin==allowed&&http.Request.Headers["X-Workout-Request"]=="1","Request origin is not allowed.",403);
             }
         }
-        if(HttpMethods.IsGet(http.Request.Method)&&http.Request.Path.StartsWithSegments("/api"))
+        // The tool run is a POST that only reads, so it takes the read gate: a tool never sees a half-applied mutation.
+        if((HttpMethods.IsGet(http.Request.Method)&&http.Request.Path.StartsWithSegments("/api"))||PersonalApiTokenEndpoints.IsToolRunRequest(http))
             readGate=await MutationLock.AcquireRead(http.RequestServices.GetRequiredService<AppDb>(),http.RequestAborted);
         await next();
     }
@@ -267,6 +270,7 @@ app.UseDefaultFiles();app.UseStaticFiles(new StaticFileOptions { OnPrepareRespon
 app.MapGet(PersonalApiSpecification.Path, PersonalApiSpecification.Get);
 app.MapPersonalApiTokens();
 app.MapPersonalApiReads();
+app.MapPersonalApiTools();
 app.MapTrainingCheckIns();
 app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapRevisions();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
 // `?db=1` is the page's early warm-up call; the plain probe stays database-free.
