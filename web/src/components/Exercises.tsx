@@ -111,9 +111,14 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
     [exercise.id, action !== 'map' && !checkGym(exercise.id).available ? 1 : 0])), [filtered, checkGym, action]);
   // While searching, the closest name match leads within its group; with no query the order is
   // the plain relevance rank and then the name.
-  const ordered = useMemo(() => [...filtered].sort((a, b) => (gymRanks.get(a.id) ?? 0) - (gymRanks.get(b.id) ?? 0) || (ranks.get(a.id) ?? 4) - (ranks.get(b.id) ?? 4)
-    || (searchScores.get(a.id) ?? 0) - (searchScores.get(b.id) ?? 0)
-    || a.name.localeCompare(b.name)), [filtered, ranks, searchScores, gymRanks]);
+  const librarySearch = !onSelect && !!search.trim();
+  const ordered = useMemo(() => [...filtered].sort((a, b) => {
+    const searchRank = (searchScores.get(a.id) ?? 0) - (searchScores.get(b.id) ?? 0);
+    return (librarySearch ? searchRank : 0)
+      || (gymRanks.get(a.id) ?? 0) - (gymRanks.get(b.id) ?? 0)
+      || (ranks.get(a.id) ?? 4) - (ranks.get(b.id) ?? 4)
+      || searchRank || a.name.localeCompare(b.name);
+  }), [filtered, ranks, searchScores, gymRanks, librarySearch]);
   const actionLabel = action === 'swap' ? 'Swap' : action === 'map' ? 'Map' : 'Add';
   const ActionIcon = action === 'add' ? Plus : action === 'swap' ? ArrowLeftRight : Link2;
 
@@ -153,6 +158,8 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
     const groups: [string, Exercise[]][] = heading
       ? [[heading, items]]
       : categoryOrder.map(cat => [cat, items.filter(e => getExerciseCategory(e) === cat)]);
+    if (librarySearch && !heading) groups.sort(([, left], [, right]) =>
+      (searchScores.get(left[0]?.id) ?? Infinity) - (searchScores.get(right[0]?.id) ?? Infinity));
     return groups.map(([cat, catItems]) => {
       if (!catItems.length) return null;
       return (

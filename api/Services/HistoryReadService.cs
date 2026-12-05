@@ -8,7 +8,8 @@ public static class HistoryReadService
 {
     public static async Task<object> Get(AppDb db, DateTime? beforeAt, Guid? beforeId, int size, CancellationToken ct, bool includeTotal = true)
     {
-        Validation.Require(size is > 0 and <= 100 && (beforeAt == null) == (beforeId == null), "Invalid history cursor.");
+        Validation.Require(size is > 0 and <= 100, "History page size must be between 1 and 100.");
+        Validation.Require((beforeAt == null) == (beforeId == null), "Invalid history cursor.");
         var query = db.Workouts.AsNoTracking().Where(x => x.FinishedAt != null);
         int? total = beforeAt is null || includeTotal ? await query.CountAsync(ct) : null;
         if (beforeAt is { } at && beforeId is { } id)

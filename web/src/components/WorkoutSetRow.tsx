@@ -146,8 +146,11 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
           name={`weight-${exercise.id}-${si}`}
           ariaLabel={`${exercise.name} set ${si + 1} ${loadFieldName(loadEntry, exercise)}`}
           value={shown}
-          error={validateLoggedWeight(set.weightKg)}
-          onStep={direction => editSet(ei, si, { weightKg: steppedLoadKg(set.weightKg, direction) })}
+          validate={value => validateLoggedWeight(canonicalLoad(value))}
+          onStep={(direction, typed) => {
+            const next = steppedLoadKg(typed === undefined ? set.weightKg : canonicalLoad(typed), direction);
+            if (!validateLoggedWeight(next)) editSet(ei, si, { weightKg: next });
+          }}
           keypad={{
             label: `${exercise.name} set ${si + 1}`,
             unit,

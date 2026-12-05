@@ -8,6 +8,7 @@
     <ProjectReference Include="../api/Workout.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../deploy/exercises.json" Link="deploy/exercises.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../cloudbuild.yaml" Link="cloudbuild.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup><None Update="fixtures/fitness-ai.examples.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>

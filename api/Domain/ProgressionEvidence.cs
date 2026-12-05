@@ -11,13 +11,20 @@ internal static class ProgressionEvidence
     public static double? Reserve(string? rir, double? rpe)
     {
         var text = rir?.Trim();
+        return PrescribedReserve(text) ?? (rpe is { } effort ? Math.Max(0, 10 - effort) : null);
+    }
+
+    internal static double? PrescribedReserve(string? text)
+    {
         if (text == "5+") return 5;
         if (Number(text) is { } value) return value;
         if (text is { Length: > 0 } && RirRange.Match(text) is { Success: true } range &&
             Number(range.Groups["first"].Value) is { } first)
-            return range.Groups["second"].Success && Number(range.Groups["second"].Value) is { } second
-                ? Math.Min(first, second) : first;
-        return rpe is { } effort ? Math.Max(0, 10 - effort) : null;
+        {
+            if (!range.Groups["second"].Success) return first;
+            return Number(range.Groups["second"].Value) is { } second ? Math.Min(first, second) : null;
+        }
+        return null;
     }
 
     private static readonly Regex RirRange =

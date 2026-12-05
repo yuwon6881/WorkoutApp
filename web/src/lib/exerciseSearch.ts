@@ -12,7 +12,8 @@ export type ExerciseSearchIndex = { name: Terms; alias: Terms; other: Terms };
 type Terms = { words: string[]; joined: string[] };
 
 export function normalizeSearchText(value: string) {
-  return value.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return value.toLowerCase().normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 }
 
 function termsOf(text: string): Terms {
@@ -27,7 +28,10 @@ function termsOf(text: string): Terms {
 export function buildExerciseSearchIndex(exercise: SearchFields): ExerciseSearchIndex {
   return {
     name: termsOf(exercise.name),
-    alias: termsOf(exercise.aliases.join(' ')),
+    alias: exercise.aliases.map(termsOf).reduce<Terms>((combined, alias) => ({
+      words: [...combined.words, ...alias.words],
+      joined: [...combined.joined, ...alias.joined]
+    }), { words: [], joined: [] }),
     other: termsOf([exercise.equipment, exercise.muscle, ...(exercise.secondaryMuscles ?? []), exercise.movementPattern ?? ''].join(' '))
   };
 }
@@ -57,7 +61,7 @@ function withinOneEdit(a: string, b: string) {
 }
 
 function termMatches(terms: Terms, token: string, forgiving: boolean) {
-  const hit = (form: string) => terms.words.some(word => word.includes(form))
+  const hit = (form: string) => terms.words.some(word => form.length < 3 ? word === form : word.includes(form))
     || terms.joined.some(term => term.startsWith(form))
     || forgiving && form.length >= 5 && [...terms.words, ...terms.joined].some(term => withinOneEdit(form, term.slice(0, form.length))
       || withinOneEdit(form, term.slice(0, form.length + 1)));
@@ -72,10 +76,15 @@ function termMatches(terms: Terms, token: string, forgiving: boolean) {
 /// by the same muscle.
 export function exerciseSearchScore(index: ExerciseSearchIndex, query: string, forgiving = false): number | undefined {
   const tokens = normalizeSearchText(query).split(' ').filter(Boolean);
-  if (!tokens.length) return 0;
-  // "pull ups" must also find a movement written as the one word "Pullup", so each pair of
-  // neighbouring query words is tried run together as well, keeping the best reading.
-  const readings = [tokens, ...tokens.slice(1).map((token, i) => [...tokens.slice(0, i), tokens[i] + token, ...tokens.slice(i + 2)])];
+  if (!tokens.length) return query.trim() ? undefined : 0;
+  // Longer neighbouring words can also be written as one word, as in "pulldown".
+  const readings = [tokens];
+  for (let index = 1; index < tokens.length; index++) {
+    const left = tokens[index - 1];
+    const right = tokens[index];
+    if (left.length >= 3 && right.length >= 3)
+      readings.push([...tokens.slice(0, index - 1), left + right, ...tokens.slice(index + 1)]);
+  }
   const scores = readings.flatMap(reading => scoreTokens(index, reading, forgiving) ?? []);
   return scores.length ? Math.min(...scores) : undefined;
 }
@@ -84,7 +93,8 @@ function scoreTokens(index: ExerciseSearchIndex, tokens: string[], forgiving: bo
   let score = 0;
   for (const token of tokens) {
     if (termMatches(index.name, token, forgiving)) {
-      const leading = index.name.words[0]?.startsWith(token) || index.name.joined[0]?.startsWith(token);
+      const forms = [token, ...singularForms(token)];
+      const leading = forms.some(form => index.name.words[0]?.startsWith(form) || index.name.joined[0]?.startsWith(form));
       score += leading ? 0 : 1;
     } else if (termMatches(index.alias, token, forgiving)) score += 2;
     else if (termMatches(index.other, token, forgiving)) score += 3;
@@ -97,9 +107,13 @@ function scoreTokens(index: ExerciseSearchIndex, tokens: string[], forgiving: bo
 /// so a misspelling still finds something while a correct query never returns near-misses.
 export function searchExerciseScores(indexes: Map<string, ExerciseSearchIndex>, query: string): Map<string, number> {
   const scores = new Map<string, number>();
+  const compound = normalizeSearchText(query).match(/^([\p{L}]{3,}) (ups?|u)$/u);
+  // Treat the short ending in a lift such as "chin up" as part of the movement name.
+  // Splitting it lets unrelated names or equipment match each half independently.
+  const search = compound ? compound[1] + compound[2] : query;
   const run = (forgiving: boolean) => {
     for (const [id, index] of indexes) {
-      const score = exerciseSearchScore(index, query, forgiving);
+      const score = exerciseSearchScore(index, search, forgiving);
       if (score !== undefined) scores.set(id, score);
     }
   };

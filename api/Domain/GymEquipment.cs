@@ -16,6 +16,12 @@ public static class GymEquipment
     public const string PlateVariant = "plate";
     public const string StackVariant = "stack";
 
+    public static readonly IReadOnlyList<string> CustomExerciseOptions =
+    [
+        "Barbell", "Dumbbell", "Cable", "Machine", "Plate-Loaded Machine", "Smith Machine",
+        "Bodyweight", "EZ-Bar", "Trap Bar", "Kettlebell", "Band", "Plate", "Medicine Ball"
+    ];
+
     public static readonly IReadOnlyList<GymEquipmentItem> Items = Build();
 
     private static readonly HashSet<string> Keys = Items.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);

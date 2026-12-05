@@ -86,6 +86,12 @@ public sealed class ExternalImportEndpointTests
         if (kind.StartsWith("oversize", StringComparison.Ordinal)) body.Headers.ContentType = new("application/json");
         var response = await client.PostAsync("/api/imports/external", body);
         Assert.Equal(expected, response.StatusCode);
+        if (kind == "malformed")
+        {
+            using var malformed = await client.PostAsync("/api/templates", new StringContent("{bad", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+            Assert.Equal("The request was not valid.", (await malformed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        }
         using var check = factory.Services.CreateScope();
         Assert.Empty(check.ServiceProvider.GetRequiredService<AppDb>().Imports.IgnoreQueryFilters());
         Assert.Empty(check.ServiceProvider.GetRequiredService<AppDb>().Programs.IgnoreQueryFilters());
@@ -119,7 +125,10 @@ public sealed class ExternalImportEndpointTests
         using var sameAccount = Client(factory, "rate-a-second-session");
         for (var i = 0; i < 10; i++)
             Assert.Equal(HttpStatusCode.BadRequest, (await first.PostAsync("/api/imports/external", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await first.PostAsync("/api/imports/external", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
+        var limited = await first.PostAsync("/api/imports/external", new StringContent("{}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.InRange(limited.Headers.RetryAfter?.Delta?.TotalSeconds ?? 0, 1, 5);
+        Assert.Contains("second", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
         Assert.Equal(HttpStatusCode.TooManyRequests, (await sameAccount.PostAsync("/api/imports/external", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await second.PostAsync("/api/imports/external", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
         await Task.Delay(TimeSpan.FromSeconds(6));

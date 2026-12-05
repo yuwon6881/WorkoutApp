@@ -31,6 +31,8 @@ describe('personal exercise weights', () => {
     expect(validateExerciseLoads('5,5', [5, 5], true)).toBeTruthy();
     expect(validateExerciseLoads('5,10', [5, 10], true)).toBeUndefined();
     expect(validateExerciseLoads('0', [0], false)).toBeUndefined();
+    expect(validateExerciseLoads('0.0001', [0.0001], false)).toBeTruthy();
+    expect(validateExerciseLoads('0.001', [0.001], false)).toBeUndefined();
   });
 });
 

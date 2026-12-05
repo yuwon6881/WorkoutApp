@@ -74,6 +74,9 @@ public sealed partial class WorkoutService
         var trackingModes = await CatalogService.TrackingModesFor(db, [exercise.ExerciseId], ct);
         WorkoutSetValidation.Tracking(exercise.ExerciseId is { } trackingId && trackingModes.ContainsKey(trackingId),
             reps, durationSeconds, rpe, rir, done);
+        if (done && !set.Done)
+            Validation.Require(!await db.Sets.AnyAsync(row => row.SessionExerciseId == exercise.Id &&
+                row.Position < set.Position && !row.Done, ct), WorkoutSetValidation.SetOrderMessage);
         var warmupChanged = warmup != set.Warmup;
         var changed = weight != set.WeightKg || reps != set.Reps || durationSeconds != set.DurationSeconds || rpe != set.Rpe || rir != set.Rir || done != set.Done ||
             warmup != set.Warmup || !string.Equals(resistanceMode, set.ResistanceMode, StringComparison.Ordinal);

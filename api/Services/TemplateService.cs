@@ -108,6 +108,18 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
 
     public async Task<TemplateView> Create(TemplateInput input, Guid? programId, int week, int position, CancellationToken ct)
     {
+        await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
+        var requestHash = input.IdempotencyId.HasValue ? TemplateCreateHash(input, programId, week, position) : null;
+        if (input.IdempotencyId is { } mutationId)
+        {
+            var replayId = await ReplayTemplateCreate(mutationId, requestHash!, ct);
+            if (replayId is { } savedId)
+            {
+                await gate.Commit(ct);
+                return await Get(savedId, ct);
+            }
+        }
+
         await ValidateInput(input, ct);
         var template = new WorkoutTemplate
         {
@@ -118,8 +130,10 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
         db.Templates.Add(template);
         AddExercises(template.Id, input.Exercises);
         template.BaselineJson = CreateTemplateBaseline(template, db.TemplateExercises.Local.Where(e => e.TemplateId == template.Id));
-        await Receipt(input.IdempotencyId, ct);
+        if (input.IdempotencyId is { } receiptId)
+            RecordTemplateCreate(receiptId, template.Id, requestHash!);
         await db.SaveChangesAsync(ct);
+        await gate.Commit(ct);
         return await Get(template.Id, ct);
     }
 
@@ -128,6 +142,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var template = await db.Templates.SingleOrDefaultAsync(t => t.Id == id, ct);
         Validation.Require(template != null, "That workout no longer exists.", 404);
+        Validation.Require(input.Revision.HasValue, "The workout revision is required.");
         RequireFresh(input.Revision, template!.Revision);
         RequireEditable(await ProgramLockState.ForTemplate(db, template, ct), template);
         var existing = await db.TemplateExercises.Where(e => e.TemplateId == id).OrderBy(e => e.Position).ToListAsync(ct);
@@ -356,6 +371,12 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             Validation.ExerciseRestSeconds(exercise.RestSeconds);
             Validation.Prescriptions(exercise.Sets, requireWorkingRpe,
                 timed: exercise.ExerciseId is { } id && trackingModes.ContainsKey(id));
+            if (requireWorkingRpe)
+            {
+                foreach (var set in exercise.Sets)
+                    Validation.Require(string.IsNullOrWhiteSpace(set.Rir) || ProgressionEvidence.PrescribedReserve(set.Rir.Trim()) is not null,
+                        "RIR must be a target from 0 to 10, a range such as 1-2, or a minimum such as 5+.");
+            }
         }
         // A saved slot can keep its archived movement. New links must still be active.
         var retained = existing?.Select(exercise => ((Guid?)exercise.SlotKey, exercise.ExerciseId)).ToHashSet() ?? [];

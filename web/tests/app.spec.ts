@@ -594,6 +594,17 @@ test('a minimized workout stays minimized when an edit finishes syncing', async 
     await page.reload();
     const sheet = page.getByRole('dialog', { name, exact: true });
     await expect(sheet).toBeVisible();
+    const weight = sheet.getByRole('spinbutton', { name: 'Barbell bench press set 1 weight', exact: true });
+    const serverWeight = async () => (await (await page.request.get('/api/workouts/active')).json())?.exercises?.[0]?.sets?.[0]?.weightKg;
+    const previous = await weight.inputValue();
+    const stored = await serverWeight();
+    for (const invalid of ['99999', '-5']) {
+      await weight.fill(invalid);
+      await expect(weight).toHaveAttribute('aria-invalid', 'true');
+      await weight.blur();
+      await expect(weight).toHaveValue(previous);
+      expect(await serverWeight()).toBe(stored);
+    }
 
     // Hold the set's save open so it is still syncing when the lifter minimizes.
     let release!: () => void;
@@ -615,6 +626,12 @@ test('a minimized workout stays minimized when an edit finishes syncing', async 
     await page.waitForTimeout(1000);
     await expect(sheet).toHaveCount(0);
     await page.unroute('**/api/workouts/*/sets/*');
+    await page.reload();
+    await expect(weight).toHaveValue('50');
+    await weight.fill('');
+    await weight.press('Tab');
+    await expect.poll(serverWeight).toBeNull();
+    await expect(weight).toHaveValue('');
   } finally {
     await clearActiveWorkout(page);
     await page.request.delete(`/api/templates/${templateId}`, { headers });

@@ -147,6 +147,7 @@ public sealed class UnitTaggedLoadRuleTests
 
     [Theory]
     [InlineData(-1)]
+    [InlineData(0.0001)]
     [InlineData(50.5)]
     [InlineData(double.NaN)]
     public async Task A_custom_exercise_rejects_an_out_of_range_typed_step(double step)

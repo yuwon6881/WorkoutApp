@@ -426,7 +426,9 @@ public sealed partial class WorkoutService(
         Validation.Require(page >= 0 && size is > 0 and <= 100, "Invalid page request.");
         var query = db.Workouts.AsNoTracking().Where(w => w.FinishedAt != null).OrderByDescending(w => w.StartedAt).ThenByDescending(w => w.Id);
         var total = await query.CountAsync(ct);
-        var rows = await query.Skip(page * size).Take(size).ToListAsync(ct);
+        var offset = (long)page * size;
+        if (offset >= total) return new HistoryPage(total, page, size, []);
+        var rows = await query.Skip((int)offset).Take(size).ToListAsync(ct);
         var byId = await Views(rows, ct);
         var views = rows.Select(row => byId[row.Id]).ToList();
         return new HistoryPage(total, page, size, views);

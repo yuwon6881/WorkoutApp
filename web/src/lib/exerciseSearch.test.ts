@@ -7,6 +7,10 @@ const catalog = [
   { id: 'two-grip', name: '2-Grip Pull-up', aliases: [], equipment: 'Bodyweight', muscle: 'Back' },
   { id: 'assisted', name: 'Assisted Pull-Up', aliases: [], equipment: 'Machine', muscle: 'Back' },
   { id: 'neutral', name: 'Neutral-Grip Pullup', aliases: [], equipment: 'Bodyweight', muscle: 'Back' },
+  { id: 'upright', name: 'Cable Upright Row', aliases: [], equipment: 'Cable', muscle: 'Shoulders' },
+  { id: 'supported', name: 'Chest-Supported Row', aliases: [], equipment: 'Machine', muscle: 'Back' },
+  { id: 'chinup', name: 'Chin-Up', aliases: [], equipment: 'Bodyweight', muscle: 'Back' },
+  { id: 'unicode', name: 'Curl Ü 日本', aliases: [], equipment: 'Cable', muscle: 'Biceps' },
   { id: 'pulldown', name: 'Lat Pulldown', aliases: [], equipment: 'Cable', muscle: 'Back' },
   { id: 'bench', name: 'Barbell Bench Press', aliases: [], equipment: 'Barbell', muscle: 'Chest', secondaryMuscles: ['Triceps'] },
   { id: 'dumbbell-press', name: 'Dumbbell Shoulder Press', aliases: [], equipment: 'Dumbbell', muscle: 'Shoulders' },
@@ -22,8 +26,17 @@ describe('exercise search', () => {
 
   it('finds every pull-up however the query spaces or hyphenates it', () => {
     for (const query of ['pullup', 'pull-up', 'pull up', 'Pull Up', 'pullups', 'pull-ups', 'pullu', 'pull u']) {
-      expect(ids(query), query).toEqual(expect.arrayContaining(pullUps));
+      expect(ids(query), query).toEqual(pullUps);
+      expect(searchExerciseScores(indexes, query).get('pullup')).toBe(0);
     }
+  });
+
+  it('matches Unicode names without treating unknown or punctuation-only input as empty', () => {
+    expect(ids('日本')).toEqual(['unicode']);
+    expect(ids('한국')).toEqual([]);
+    expect(ids('!!')).toEqual([]);
+    expect(ids('<b>x</b>')).toEqual([]);
+    expect(ids('chin up')).toEqual(['chinup']);
   });
 
   it('matches a run-together name only from its start', () => {

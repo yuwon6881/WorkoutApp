@@ -30,7 +30,7 @@ export function WorkoutLoadInput({
   onChange,
   onStep,
   keypad,
-  error
+  validate
 }: {
   name: string;
   ariaLabel: string;
@@ -38,21 +38,26 @@ export function WorkoutLoadInput({
   value: number | null;
   onChange: (value: number | null) => void;
   /** Arrow keys move to the next load the exercise allows. */
-  onStep: (direction: 1 | -1) => void;
+  onStep: (direction: 1 | -1, typed?: number | null) => void;
   keypad?: LoadKeypadOptions;
-  error?: string;
+  validate: (value: number | null) => string | undefined;
 }) {
   const [text, setText] = useState(() => formatTypedNumber(value, LOAD_DECIMALS));
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [useKeypad] = useState(() => Boolean(keypad) && touchPointer());
   const input = useRef<HTMLInputElement>(null);
-  const typing = useRef(false);
-  const latest = useRef(value);
-  latest.current = value;
+  const dirty = useRef(false);
+  const parsed = parseTypedNumber(text, { decimals: LOAD_DECIMALS });
+  const error = parsed ? validate(parsed.value) : 'Enter a weight with up to three decimal places.';
+  const validEntry = parsed && !error && (parsed.complete || parsed.value !== null) ? parsed : null;
 
   useEffect(() => {
-    if (!typing.current) setText(formatTypedNumber(value, LOAD_DECIMALS));
+    if (!dirty.current) setText(formatTypedNumber(value, LOAD_DECIMALS));
   }, [value]);
+
+  function commit(next: number | null) {
+    if (next !== value && !validate(next)) onChange(next);
+  }
 
   return (
     <>
@@ -61,9 +66,10 @@ export function WorkoutLoadInput({
         name={name}
         role="spinbutton"
         aria-label={ariaLabel}
-        aria-valuenow={value ?? undefined}
+        aria-valuenow={error ? undefined : parsed?.value ?? undefined}
         aria-valuemin={0}
         aria-invalid={error ? true : undefined}
+        title={error}
         aria-describedby={error ? `${name}-error` : undefined}
         aria-haspopup={useKeypad ? 'dialog' : undefined}
         aria-expanded={useKeypad ? keypadOpen : undefined}
@@ -75,29 +81,27 @@ export function WorkoutLoadInput({
         value={text}
         onClick={() => { if (useKeypad) setKeypadOpen(true); }}
         onFocus={event => {
-          typing.current = true;
           const field = event.currentTarget;
           requestAnimationFrame(() => { if (document.activeElement === field) field.select(); });
         }}
         onBlur={() => {
-          typing.current = false;
-          setText(formatTypedNumber(latest.current, LOAD_DECIMALS));
+          const next = dirty.current && validEntry ? validEntry.value : value;
+          dirty.current = false;
+          setText(formatTypedNumber(next, LOAD_DECIMALS));
+          commit(next);
         }}
         onKeyDown={event => {
           if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); return; }
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
           event.preventDefault();
-          typing.current = false;
-          onStep(event.key === 'ArrowUp' ? 1 : -1);
+          const typed = dirty.current ? validEntry?.value : undefined;
+          dirty.current = false;
+          setText(formatTypedNumber(value, LOAD_DECIMALS));
+          onStep(event.key === 'ArrowUp' ? 1 : -1, typed);
         }}
         onChange={event => {
-          // Anything that is not a number being typed (a minus sign, letters) is refused outright.
-          const parsed = parseTypedNumber(event.target.value, { decimals: LOAD_DECIMALS });
-          if (!parsed) return;
+          dirty.current = true;
           setText(event.target.value);
-          if (!parsed.complete || parsed.value === latest.current) return;
-          latest.current = parsed.value;
-          onChange(parsed.value);
         }}
       />
       {error && <span id={`${name}-error`} className="sr-only" role="alert">{error}</span>}
@@ -108,7 +112,8 @@ export function WorkoutLoadInput({
           value={value}
           stepLabel={keypad.stepLabel}
           onStep={keypad.stepFrom}
-          onSave={next => { if (next !== latest.current) { latest.current = next; onChange(next); } }}
+          validate={validate}
+          onSave={commit}
           onClose={() => {
             setKeypadOpen(false);
             // Leaving the field unfocused keeps the system keyboard from opening behind the sheet.

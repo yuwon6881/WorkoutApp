@@ -79,7 +79,7 @@ async function checkLayout(page: Page, label: string) {
     // Role-only controls count too. Body-map muscle shapes are excluded because the muscle list
     // beside the figure is the full-size way to pick the same muscle. Dropdown menu items use compact
     // height across viewports.
-    const controls = 'button,input:not([hidden]),select,textarea,summary,[role=button]:not(svg *),[role=option],[role=tab]';
+    const controls = 'button,input:not([hidden]),select,textarea,summary,[role=button]:not(svg *),[role=option],[role=tab],a.brand';
     return [...scope.querySelectorAll(controls)].filter(el => {
       // A wrapped radio's whole label selects it; measure that actual target, not its small dot.
       const target = el instanceof HTMLInputElement && el.type === 'radio' && el.labels?.length

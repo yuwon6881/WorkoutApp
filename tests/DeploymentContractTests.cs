@@ -123,12 +123,5 @@ public sealed class DeploymentContractTests
         }
     }
 
-    private static string RepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "cloudbuild.yaml")) &&
-                File.Exists(Path.Combine(directory.FullName, "WorkoutApp.slnx")) &&
-                Directory.Exists(Path.Combine(directory.FullName, "api"))) return directory.FullName;
-        throw new DirectoryNotFoundException("WorkoutApp repository root was not found.");
-    }
+    private static string RepositoryRoot() => TestSourceLocation.RepositoryRoot();
 }

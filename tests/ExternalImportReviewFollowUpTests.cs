@@ -544,7 +544,7 @@ public sealed class ExternalImportReviewFollowUpTests
     [Fact]
     public void Every_reworded_fragment_still_appears_in_the_pdf_messages_it_rewrites()
     {
-        var api = FindApiFolder();
+        var api = Path.Combine(TestSourceLocation.RepositoryRoot(), "api");
         var sources = Directory.EnumerateFiles(api, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                 && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
@@ -554,15 +554,5 @@ public sealed class ExternalImportReviewFollowUpTests
             .Select(item => item.From).ToList();
         Assert.True(stale.Count == 0, "These fragments no longer appear in any API message, so JSON imports would show PDF wording: "
             + string.Join("; ", stale));
-    }
-
-    private static string FindApiFolder()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            var candidate = Path.Combine(directory.FullName, "api", "Services");
-            if (Directory.Exists(candidate)) return Path.Combine(directory.FullName, "api");
-        }
-        throw new InvalidOperationException("The api folder was not found.");
     }
 }

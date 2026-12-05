@@ -196,7 +196,11 @@ export function WorkoutEditorModal({
       return;
     }
     setError('');
-    await onSave(draft);
+    try {
+      await onSave(draft);
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Could not save the workout. Try again.');
+    }
   }
 
   return (

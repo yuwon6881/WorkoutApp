@@ -46,6 +46,7 @@ export function SideNav({
     <aside className="sidebar">
       <a
         className="brand"
+        aria-label="Workout"
         href="#"
         onClick={e => {
           e.preventDefault();

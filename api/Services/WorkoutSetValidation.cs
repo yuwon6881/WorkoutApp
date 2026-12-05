@@ -4,6 +4,8 @@ namespace Workout.Api.Services;
 
 internal static class WorkoutSetValidation
 {
+    public const string SetOrderMessage = "Log or remove the earlier sets in this exercise first.";
+
     public static void Tracking(bool timed, int? reps, int? seconds, double? rpe, string? rir, bool done)
     {
         if (timed)

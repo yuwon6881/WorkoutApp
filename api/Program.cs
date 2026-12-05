@@ -122,6 +122,7 @@ builder.Services.AddScoped<AiAssistantService>();
 builder.Services.AddHttpClient("nutrition", c => c.Timeout = TimeSpan.FromSeconds(10)).AddHttpMessageHandler<ExternalCallMetricsHandler>();
 builder.Services.AddHttpClient("fitness-account", c => c.Timeout = TimeSpan.FromSeconds(10)).AddHttpMessageHandler<ExternalCallMetricsHandler>();
 builder.Services.AddSingleton<CentralIdentityReadiness>();
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddRateLimiter(o=>
 {
     o.RejectionStatusCode=429;
@@ -131,7 +132,17 @@ builder.Services.AddRateLimiter(o=>
     {
         context.HttpContext.Response.StatusCode=429;
         context.HttpContext.Response.Headers.CacheControl="no-store";
-        await context.HttpContext.Response.WriteAsJsonAsync(new { message="That was a lot of requests in a short time. Wait a minute and try again." },token);
+        var message = "Too many requests. Wait a few minutes and try again.";
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+            context.HttpContext.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var minutes = (int)Math.Ceiling(seconds / 60d);
+            var wait = seconds < 60 ? $"{seconds} {(seconds == 1 ? "second" : "seconds")}"
+                : $"{minutes} {(minutes == 1 ? "minute" : "minutes")}";
+            message = $"Too many requests. Try again in {wait}.";
+        }
+        await context.HttpContext.Response.WriteAsJsonAsync(new { message }, token);
     };
     o.AddPolicy("central-sign-in",http=>RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -243,6 +254,11 @@ app.Use(async(http,next)=>
     catch(DomainException ex) { http.Response.StatusCode=ex.Status;await http.Response.WriteAsJsonAsync(new { message=ex.Message }); }
     catch(DbUpdateConcurrencyException) { http.Response.StatusCode=409;await http.Response.WriteAsJsonAsync(new { message="This workout changed on another device. Refresh to see the newer version before saving." }); }
     catch(DbUpdateException) { http.Response.StatusCode=409;await http.Response.WriteAsJsonAsync(new { message="This record conflicts with saved data. Refresh and review before retrying." }); }
+    catch(BadHttpRequestException ex) when (!http.Response.HasStarted)
+    {
+        http.Response.StatusCode = ex.StatusCode;
+        await http.Response.WriteAsJsonAsync(new { message = "The request was not valid." });
+    }
     catch(System.Text.Json.JsonException) { http.Response.StatusCode=400;await http.Response.WriteAsJsonAsync(new { message="Invalid data format." }); }
     finally { if(readGate is not null) await readGate.DisposeAsync(); }
 });

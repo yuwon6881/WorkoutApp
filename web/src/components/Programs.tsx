@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Dumbbell, FileText, FolderOpen, Plus, Trash2, Zap } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
 import { api } from '../lib/api';
@@ -31,6 +31,7 @@ export function Programs({ data, exercises, onStart, onPreview, onImport, onChan
 }) {
   const [draft, setDraft] = useState<WorkoutDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  const createAttempt = useRef<{ payload: string; id: string } | null>(null);
   const [building, setBuilding] = useState(false);
   const [editingProgramId, setEditingProgramId] = useState<string | null>(null);
 
@@ -71,6 +72,7 @@ export function Programs({ data, exercises, onStart, onPreview, onImport, onChan
     : activeTemplate ? { kind: 'template', template: activeTemplate } : null, [activeProgram, activeTemplate]);
 
   const open = (template?: Template) => {
+    createAttempt.current = null;
     setDraft(template
       ? { id: template.id, name: template.name, focus: template.focus, revision: template.revision, exercises: structuredClone(template.exercises), canRestore: template.canRestore, isLegacyBaseline: template.isLegacyBaseline }
       : { id: null, name: '', focus: '', revision: null, exercises: [] });
@@ -79,14 +81,23 @@ export function Programs({ data, exercises, onStart, onPreview, onImport, onChan
   async function save(savedDraft: WorkoutDraft) {
     setBusy(true);
     const input = {
-      name: savedDraft.name.trim(), focus: savedDraft.focus.trim(), note: null, revision: savedDraft.revision, idempotencyId: crypto.randomUUID(),
+      name: savedDraft.name.trim(), focus: savedDraft.focus.trim(), note: null, revision: savedDraft.revision,
       exercises: savedDraft.exercises.map(e => ({ exerciseId: e.exerciseId, sourceName: e.sourceName || e.name, note: e.note || null, sets: e.sets,
         sequenceGroup: e.sequenceGroup || null, substitutions: e.substitutions ?? [], sourcePage: e.sourcePage ?? null,
         slotKey: e.slotKey ?? null, restSeconds: e.restSeconds ?? null, demoUrl: e.demoUrl ?? null,
         demoLinks: e.demoLinks ?? null }))
     };
     try {
-      const saved = savedDraft.id ? await api.updateTemplate(savedDraft.id, input) : await api.createTemplate(input);
+      let saved: Template;
+      if (savedDraft.id) {
+        saved = await api.updateTemplate(savedDraft.id, { ...input, idempotencyId: crypto.randomUUID() });
+      } else {
+        // An unchanged retry may be recovering a successful write whose response was lost.
+        const payload = JSON.stringify(input);
+        if (createAttempt.current?.payload !== payload) createAttempt.current = { payload, id: crypto.randomUUID() };
+        saved = await api.createTemplate({ ...input, idempotencyId: createAttempt.current.id });
+        createAttempt.current = null;
+      }
       onTemplateSaved?.(saved);
       setDraft(null);
       if (!onTemplateSaved) void onChanged();

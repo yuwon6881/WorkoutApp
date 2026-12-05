@@ -44,7 +44,9 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
   function submit() {
     const raw = mode === 'weights' ? weights.join(', ') : mode === 'reps' ? '0' : step;
     const values = mode === 'weights' ? weights : [mode === 'reps' ? 0 : step === initialStep && effectiveStep != null ? effectiveStep : loadSettingToKg(Number(step), unit)];
-    const invalid = validateExerciseLoads(raw, values, mode === 'weights');
+    const invalid = mode === 'increment' && raw.trim() && values[0] === 0
+      ? 'Enter an increment greater than zero, or choose Reps only.'
+      : validateExerciseLoads(raw, values, mode === 'weights');
     if (invalid) { setFieldError(invalid); if (mode === 'increment') stepField.current?.focus(); return; }
     onSubmit(mode === 'weights' ? { loadStepKg: null, availableLoadsKg: values } : { loadStepKg: values[0], availableLoadsKg: null });
   }

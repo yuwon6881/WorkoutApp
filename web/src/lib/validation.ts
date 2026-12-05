@@ -29,6 +29,8 @@ export function validateExerciseLoads(raw: string, kilograms: number[], list: bo
     return 'Enter valid, non-negative weights.';
   if (list && (kilograms.length > 200 || new Set(kilograms).size < 2))
     return 'Enter between 2 and 200 different available weights.';
+  if (!list && kilograms.some(value => value > 0 && value < 0.001))
+    return 'The increment must be at least 0.001 kg.';
   if (kilograms.some(value => value > (list ? 1000 : 50) + 1e-9))
     return list ? 'Each available weight must be at most 1,000 kg (2,200 lb).' : 'The increment must be at most 50 kg (110 lb).';
   return undefined;

@@ -13,7 +13,7 @@ const LOAD_DECIMALS = 3;
 /// the exercise's own weight steps either side of the number so the next plate is one tap. The
 /// first digit replaces the prefilled load, as selecting the field's text did. Done saves; closing
 /// the sheet any other way leaves the set as it was.
-export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, onSave, onClose }: {
+export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, validate, onSave, onClose }: {
   label: string;
   unit: string;
   /** The load in the display unit, or null when unknown. */
@@ -22,16 +22,19 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, onSav
   stepLabel: string | null;
   /** The next allowed load from the one shown, in the display unit. */
   onStep: (from: number | null, direction: 1 | -1) => number | null;
+  validate: (value: number | null) => string | undefined;
   onSave: (value: number | null) => void;
   onClose: () => void;
 }) {
   const [text, setText] = useState(() => formatTypedNumber(value, LOAD_DECIMALS));
   const [replace, setReplace] = useState(true);
+  const parsed = parseTypedNumber(text, { decimals: LOAD_DECIMALS });
+  const error = validate(parsed?.value ?? null);
   const type = (key: string) => {
     const next = `${replace ? '' : text}${key}`.replace(/^0+(?=\d)/, '');
     const candidate = key === '.' && (replace || text === '') ? '0.' : next;
     const parsed = parseTypedNumber(candidate, { decimals: LOAD_DECIMALS });
-    if (!parsed || (parsed.value ?? 0) > 9999) return;
+    if (!parsed) return;
     setText(candidate);
     setReplace(false);
   };
@@ -44,7 +47,7 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, onSav
     setReplace(true);
   };
   const save = () => {
-    const parsed = parseTypedNumber(text, { decimals: LOAD_DECIMALS });
+    if (error) return;
     haptic('tick');
     onSave(parsed?.value ?? null);
     onClose();
@@ -78,6 +81,7 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, onSav
             <Plus size={18} aria-hidden="true" />{stepLabel && <span>{stepLabel}</span>}
           </Button>
         </div>
+        {error && <p role="alert">{error}</p>}
         <div className="reps-entry-keypad load-entry-keypad" role="group" aria-label="Numeric keypad">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => <Button key={digit} variant="tertiary" className="reps-key"
             onClick={() => type(String(digit))}>{digit}</Button>)}
@@ -85,7 +89,7 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, onSav
           <Button variant="tertiary" className="reps-key reps-key-zero" onClick={() => type('0')}>0</Button>
           <Button variant="tertiary" className="reps-key reps-keypad-delete" aria-label="Delete last digit" onClick={backspace}><Delete size={22} /></Button>
           <Button variant="tertiary" className="reps-key reps-keypad-clear" onClick={() => { setText(''); setReplace(false); }}>Clear</Button>
-          <Button variant="primary" className="reps-key reps-keypad-done" onClick={save}><Check size={20} />Done</Button>
+          <Button variant="primary" className="reps-key reps-keypad-done" disabled={!!error} onClick={save}><Check size={20} />Done</Button>
         </div>
       </div>
     </Modal>

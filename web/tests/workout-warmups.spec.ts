@@ -114,7 +114,9 @@ test('working loads fill the empty sets after them and warm-ups ramp up to them'
     await addWarmups.click();
     await expect(workout.getByText('Enter the first working weight to plan warm-ups.', { exact: true })).toBeVisible();
 
-    await workout.getByRole('spinbutton', { name: `${squat.name} set 1 weight`, exact: true }).fill('100');
+    const firstWeight = workout.getByRole('spinbutton', { name: `${squat.name} set 1 weight`, exact: true });
+    await firstWeight.fill('100');
+    await firstWeight.press('Tab');
     await expect(workout.getByText('Enter the first working weight to plan warm-ups.', { exact: true })).toBeHidden();
     await expect(weights(workout, squat.name)).toHaveCount(3);
     for (const field of await weights(workout, squat.name).all()) await expect(field).toHaveValue('100');

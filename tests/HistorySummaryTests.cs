@@ -24,6 +24,12 @@ public sealed class HistorySummaryTests
                 WeightKg = i == 0 ? null : i == 1 ? 0 : 50 });
         }
         await h.Db.SaveChangesAsync();
+        var beyondLast = await h.Workouts.History(999999999, 20, default);
+        Assert.Equal(4, beyondLast.Total);
+        Assert.Empty(beyondLast.Sessions);
+        var invalidSize = await Assert.ThrowsAsync<DomainException>(() => HistoryReadService.Get(h.Db, null, null, 0, default));
+        Assert.Equal("History page size must be between 1 and 100.", invalidSize.Message);
+
         var first = JsonNode.Parse(Json.Write(await HistoryReadService.Get(h.Db, null, null, 2, default)))!;
         foreach (var row in first["sessions"]!.AsArray())
         {

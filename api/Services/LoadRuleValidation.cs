@@ -9,8 +9,14 @@ public static class LoadRuleValidation
     public static (double? StepKg, string? LoadsJson) Normalize(double? stepKg, List<double>? loadsKg)
     {
         Validation.Require(stepKg is null || loadsKg is null, "Choose a fixed increment or available weights.");
-        if (stepKg is { } step) Validation.Number(step, 0, 50, "Weight increment (kg)");
+        ValidateStep(stepKg);
         return (stepKg, loadsKg is null ? null : Json.Write(Weights(loadsKg)));
+    }
+
+    public static void ValidateStep(double? stepKg)
+    {
+        // Zero explicitly means progression by reps. Smaller positive steps disappear in weight entry.
+        if (stepKg is { } step && step != 0) Validation.Number(step, 0.001, 50, "Weight increment (kg)");
     }
 
     public static List<double> Weights(List<double> values)

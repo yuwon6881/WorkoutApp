@@ -49,19 +49,20 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
     public async Task<CustomExerciseView> Create(CustomExerciseInput input, CancellationToken ct)
     {
         Validation.Name(input.Name, "Exercise name", 160);
-        Validation.Text(input.Muscle, 80, "Muscle");
-        Validation.Text(input.Equipment, 80, "Equipment");
+        var muscle = CustomExerciseOption(input.Muscle, MuscleRegions.All, "Choose a valid primary muscle.");
+        var equipment = CustomExerciseOption(input.Equipment, GymEquipment.CustomExerciseOptions, "Choose valid equipment.");
         Validation.Text(input.MovementPattern, 80, "Movement pattern");
         Validation.Require((input.SecondaryMuscles ?? []).Count <= 8, "An exercise can have at most 8 secondary muscle groups.");
-        foreach (var secondary in input.SecondaryMuscles ?? []) Validation.Text(secondary, 80, "Secondary muscle");
+        var secondaryMuscles = (input.SecondaryMuscles ?? [])
+            .Select(value => CustomExerciseOption(value, MuscleRegions.All, "Choose valid secondary muscles.")).ToList();
         Validation.Require(LoadModels.All.Contains(input.LoadModel), "Choose a valid load model.");
         Validation.Require(WeightBases.IsValid(input.WeightBasis), "Choose total or per-side weight.");
         Validation.Require(input.WeightBasis != WeightBases.PerSide || input.LoadModel == LoadModels.External,
             "Per-side weight requires an external load.");
         Validation.Require(input.TrackingMode is null || TrackingModes.All.Contains(input.TrackingMode), "Choose reps or time.");
-        if (input.LoadStepKg is { } typedStep) Validation.Number(typedStep, 0, 50, "Load increment");
+        LoadRuleValidation.ValidateStep(input.LoadStepKg);
         var unit = await LoadRuleReader.AccountUnit(db, ct);
-        var appStep = input.LoadModel == LoadModels.FullBodyweight ? Progression.DefaultStep(unit) : Progression.StepForEquipment(input.Equipment, unit);
+        var appStep = input.LoadModel == LoadModels.FullBodyweight ? Progression.DefaultStep(unit) : Progression.StepForEquipment(equipment, unit);
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var normalized = CatalogService.Normalize(input.Name);
         var sharedNames = await db.Exercises.AsNoTracking().Where(x => x.Active).Select(x => x.Name).ToListAsync(ct);
@@ -72,13 +73,13 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
             "You already have a custom exercise with that name.", 409);
         var row = new CustomExercise
         {
-            UserId = db.CurrentUser!.Value, Name = input.Name.Trim(), Muscle = input.Muscle?.Trim() ?? "",
-            Equipment = input.Equipment?.Trim() ?? "", Category = ExerciseCategories.Normalize(input.Category, input.Equipment, input.LoadModel),
+            UserId = db.CurrentUser!.Value, Name = input.Name.Trim(), Muscle = muscle,
+            Equipment = equipment, Category = ExerciseCategories.Normalize(input.Category, equipment, input.LoadModel),
             LoadStepKg = appStep, LoadStepUnit = unit,
             LoadModel = input.LoadModel, MovementPattern = input.MovementPattern?.Trim() ?? "",
             TrackingMode = TrackingModes.Normalize(input.TrackingMode),
             WeightBasis = input.WeightBasis,
-            SecondaryMusclesJson = Json.Write(CatalogService.NormalizeMuscles(input.Muscle, input.SecondaryMuscles))
+            SecondaryMusclesJson = Json.Write(CatalogService.NormalizeMuscles(muscle, secondaryMuscles))
         };
         db.CustomExercises.Add(row);
         // A step typed for this exercise is its own rule, so an equipment default never overrides it.
@@ -91,6 +92,13 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
         return View(row);
+    }
+
+    private static string CustomExerciseOption(string? supplied, IReadOnlyList<string> options, string error)
+    {
+        if (string.IsNullOrWhiteSpace(supplied)) return "";
+        var option = options.FirstOrDefault(value => value.Equals(supplied.Trim(), StringComparison.OrdinalIgnoreCase));
+        return option ?? throw new DomainException(error);
     }
 
     public async Task ArchiveCustom(Guid id, CancellationToken ct)
