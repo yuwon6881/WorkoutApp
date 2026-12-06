@@ -19,7 +19,7 @@ import { useAppUpdate } from './app/useAppUpdate';
 import { usePullToRefresh } from './app/usePullToRefresh';
 import { useWindowTier } from './lib/breakpoints';
 import { installNativeShell, isStandalone } from './lib/platform';
-import { hasUnresolvedRecovery, sameWorkoutEdits } from './lib/workoutRecoveryComparison';
+import { hasUnresolvedRecovery } from './lib/workoutRecoveryComparison';
 import { Button } from './components/ui/Button';
 import { CardFeedback } from './components/ui/CardFeedback';
 import { SaveStatus } from './components/SaveStatus';
@@ -102,7 +102,7 @@ export default function App() {
   const recovery = app.recovery;
   const finishPending = recovery?.operations.some(operation => operation.type === 'finish');
   const prepared = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
-  const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait } = useStartupWait({
+  const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait, openSavedCopy } = useStartupWait({
     data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
     onConfirmed: () => runDockAction(),
     onSavedCopy: today => { setActionError(''); setPreview({ id: today.id, name: today.name }); }
@@ -136,7 +136,7 @@ export default function App() {
   const openedRecovery = useRef<string | null>(null);
   useEffect(() => {
     if (recovery && openedRecovery.current !== recovery.sessionId && (!data || data.account.id === recovery.accountId) &&
-      (!data?.activeWorkout?.active || data.activeWorkout.id === recovery.sessionId || finishPending) &&
+      (!data?.activeWorkout?.active || data.activeWorkout.id === recovery.sessionId) &&
       (recovery.draft.active || hasUnresolvedRecovery(recovery))) {
       openedRecovery.current = recovery.sessionId;
       setTraining(true);
@@ -166,7 +166,7 @@ export default function App() {
     else setToast('No workout is queued yet. Choose one from Workouts.');
   }, [data?.account.id, loading]);
 
-  const connectingWorkout = waitingForNext && <Suspense fallback={null}><StartupWorkoutDialog loading={loading} onRetry={app.reload} onClose={() => setWaitingForNext(false)} /></Suspense>;
+  const connectingWorkout = waitingForNext && <Suspense fallback={null}><StartupWorkoutDialog loading={loading} onRetry={app.reload} onClose={() => setWaitingForNext(false)} onUseSavedCopy={openSavedCopy} /></Suspense>;
 
   if (signedOut) return <>{restTimerDriver}<Suspense fallback={<AuthLoading />}><Auth /></Suspense></>;
 
@@ -354,6 +354,7 @@ export default function App() {
     {connectingWorkout}
     {!training && recovery?.pendingStart !== undefined && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
       onFinished={saved => { setDetail(saved); setFinishedId(saved.id); setToast('Workout saved.'); }}
+      onFinishReview={() => setToast('The program changed before finishing. Open the workout to review.')}
       onDetached={() => setToast('The plan changed. Your workout will be saved separately.')} /></Suspense>}
 
     <div className="workspace">
@@ -380,7 +381,7 @@ export default function App() {
           <Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Refresh</Button>
         </div>}
         {recovery && data.account.id === recovery.accountId && data.activeWorkout?.active && data.activeWorkout.id !== recovery.sessionId &&
-          (recovery.conflict || recovery.operations.length > 0 || !sameWorkoutEdits(recovery.draft, recovery.serverSession)) && <div className="error-banner" role="alert">
+          hasUnresolvedRecovery(recovery) && <div className="error-banner" role="alert">
           <AlertTriangle size={17} />An earlier workout has local changes that need review. They have not been applied to the current workout.
           <Button variant="secondary" onClick={() => { setReviewRecovery(true); setTraining(true); }}>Review saved workout</Button>
         </div>}

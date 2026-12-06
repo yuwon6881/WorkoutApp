@@ -36,8 +36,13 @@ export function useStartupWait({ data, unconfirmed, loading, online, preparedTem
     onConfirmed();
   }, [waiting, data, unconfirmed, loading, preparedTemplateId]);
 
+  const today = data ? nextWorkout(data) : null;
+  const openSavedCopy = today && preparedTemplateId === today.id
+    ? () => { setWaiting(false); onSavedCopy(today); }
+    : undefined;
+
   const mustWait = (templateId: string | undefined) =>
     unconfirmed && (!templateId || preparedTemplateId !== templateId || (loading && online));
 
-  return { waiting, setWaiting, mustWait };
+  return { waiting, setWaiting, mustWait, openSavedCopy };
 }

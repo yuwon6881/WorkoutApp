@@ -85,6 +85,27 @@ public sealed class PreparedWorkoutTests
         Assert.Single(synced.Exercises);
     }
 
+    [Fact]
+    public async Task Discarding_a_prepared_workout_before_start_prevents_a_delayed_sync_from_opening_it()
+    {
+        await using var h = await Harness.Create();
+        var owner = await h.SignIn();
+        var template = await Template(h);
+        var prepared = await h.Workouts.PrepareWorkout(template.Id, default);
+
+        await h.SignIn("bob");
+        var wrongUser = await Assert.ThrowsAsync<DomainException>(() => h.Workouts.Discard(prepared.Session.Id, default));
+        Assert.Equal(404, wrongUser.Status);
+        h.Db.CurrentUser = owner.Id;
+
+        await h.Workouts.Discard(prepared.Session.Id, default);
+        Assert.Empty(await h.Db.PreparedWorkouts.ToListAsync());
+
+        var lateStart = await Assert.ThrowsAsync<DomainException>(() => h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default));
+        Assert.Equal(410, lateStart.Status);
+        Assert.Null(await h.Workouts.Active(default));
+    }
+
     private static Task<TemplateView> Template(Harness h) => h.Templates.Create(Harness.Template("Solo workout",
         Harness.Exercise(null, "Practice exercise", Harness.Set(8, 10))), null, 1, 0, default);
 }

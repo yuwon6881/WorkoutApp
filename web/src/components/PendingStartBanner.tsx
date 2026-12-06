@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { ClipboardCopy, Download, RefreshCw } from 'lucide-react';
+import type { Session, Unit } from '../types';
+import { downloadWorkoutLog, formatWorkoutLogText } from '../lib/workoutExport';
+import { Button } from './ui/Button';
+
+/// Shown when an offline-started workout cannot register with the server:
+/// - 410 (expired): offers copying or downloading the logged sets before discarding.
+/// - 409 / other failures: offers an explicit Retry sync once the blocker clears.
+export function PendingStartBanner({
+  session,
+  unit,
+  status,
+  message,
+  online,
+  busy,
+  onRetry
+}: {
+  session: Session;
+  unit: Unit;
+  status?: number;
+  message: string;
+  online: boolean;
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const [downloadNote, setDownloadNote] = useState('');
+  const expired = status === 410;
+  const exportText = copyState === 'manual' ? formatWorkoutLogText(session, unit) : '';
+
+  async function copyLog() {
+    setDownloadNote('');
+    const text = formatWorkoutLogText(session, unit);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyState('copied');
+    } catch {
+      setCopyState('manual');
+    }
+  }
+
+  function saveLogFile() {
+    setDownloadNote(downloadWorkoutLog(session, unit) ? 'Workout log downloaded.' : 'Could not download on this browser. Use Copy log instead.');
+  }
+
+  return (
+    <div className="error-banner workout-recovery-conflict" role="alert">
+      <div>
+        <span>{message || 'This saved workout could not sync.'}</span>
+        {copyState === 'copied' && <p className="small-copy muted">Workout log copied to your clipboard.</p>}
+        {downloadNote && <p className="small-copy muted">{downloadNote}</p>}
+        {copyState === 'manual' && (
+          <textarea
+            className="input small-copy"
+            readOnly
+            rows={6}
+            aria-label="Workout log text"
+            value={exportText}
+            onFocus={event => event.currentTarget.select()}
+          />
+        )}
+      </div>
+      <div className="setting-action-controls">
+        {!expired && (
+          <Button variant="primary" disabled={busy || !online} onClick={onRetry}>
+            <RefreshCw size={15} aria-hidden="true" />Retry sync
+          </Button>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={() => void copyLog()}>
+          <ClipboardCopy size={15} aria-hidden="true" />{copyState === 'copied' ? 'Copied' : 'Copy log'}
+        </Button>
+        {expired && (
+          <Button variant="secondary" disabled={busy} onClick={saveLogFile}>
+            <Download size={15} aria-hidden="true" />Download log
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -16,7 +16,7 @@ import './ReadOnlyDay.css';
 
 /// A library day shown as the program prints it. Nothing here is editable: a program only
 /// becomes editable once it is moved into the active slot.
-export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads, defaultRestSeconds }: {
+export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads, defaultRestSeconds, showMuscles = true }: {
   day: DraftWorkout;
   /** "Last: …" lines by library exercise id, for a preview of what is about to be lifted. */
   lastLabels?: ReadonlyMap<string, string>;
@@ -26,6 +26,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   exercises: Exercise[];
   selectedMuscle: string | null;
   onMuscleSelect: (muscle: string | null) => void;
+  showMuscles?: boolean;
 }) {
   const trackRir = useTrackRir();
   const muscleSummary = useMemo(() => getPlannedMuscleCredits(day.exercises, exercises), [day.exercises, exercises]);
@@ -56,9 +57,9 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   if (!day.exercises.length) return <p className="muted">No exercises are scheduled for this day.</p>;
 
   return <>
-    <div className="draft-day-muscles">
+    {showMuscles && <div className="draft-day-muscles">
       <ProgramMusclePreview summary={muscleSummary} selectedMuscle={selectedMuscle} onMuscleSelect={onMuscleSelect} />
-    </div>
+    </div>}
     <ol className="readonly-day-exercises">
       {groups.map(group => <li key={group[0].lineId} className={group.length > 1 ? 'superset-block' : undefined}>
         {group.length > 1 && <SupersetGroupHeader sequenceGroup={group[0].sequenceGroup} count={group.length} />}

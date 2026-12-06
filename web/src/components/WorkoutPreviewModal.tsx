@@ -8,6 +8,7 @@ import { useLastPerformed } from './useLastPerformed';
 import { useStartPreviewLoads } from './useStartPreviewLoads';
 import { api, ApiError } from '../lib/api';
 import { templateToDraft } from '../lib/activeSlot';
+import { preparedSessionToPreview } from '../lib/preparedWorkoutPreview';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { Modal } from './ui/Modal';
@@ -17,6 +18,8 @@ import { GymSwitcher } from './GymSwitcher';
 import { WorkoutPreviewSummary } from './WorkoutPreviewSummary';
 import { GymAvailabilityContext, useGymAvailabilityCheck } from '../lib/gymAvailability';
 import './ImportDaySheet.css';
+
+const SLOW_PREVIEW_MS = 4000;
 
 type PreviewProps = {
   templateId: string;
@@ -37,10 +40,12 @@ export function WorkoutPreviewModal(props: PreviewProps) {
     : <LiveWorkoutPreview {...props} />;
 }
 
-function SavedWorkoutPreview({ templateId, name, savedWorkout, onClose, onStart }: PreviewProps) {
+function SavedWorkoutPreview({ templateId, name, savedWorkout, exercises, unit, defaultRestSeconds, onClose, onStart }: PreviewProps) {
   return <Modal title={name} wide className="day-detail-modal" onClose={onClose}>
     <div className="modal-body day-detail-modal-body">
-      {savedWorkout ? <SavedWorkoutDetails workout={savedWorkout} /> : <p role="status">Connect to load this workout on this device.</p>}
+      {savedWorkout
+        ? <SavedWorkoutDetails workout={savedWorkout} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
+        : <p role="status">Connect to load this workout on this device.</p>}
     </div>
     <div className="modal-actions">
       <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -51,18 +56,32 @@ function SavedWorkoutPreview({ templateId, name, savedWorkout, onClose, onStart 
   </Modal>;
 }
 
-function SavedWorkoutDetails({ workout }: { workout: Session }) {
+function SavedWorkoutDetails({ workout, exercises, unit, defaultRestSeconds }: {
+  workout: Session; exercises: Exercise[]; unit: Unit; defaultRestSeconds: number;
+}) {
+  const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
+  const preview = useMemo(() => preparedSessionToPreview(workout, unit, exercises), [workout, unit, exercises]);
+  const minutes = useMemo(
+    () => estimateWorkoutMinutes(preview.day.exercises, defaultRestSeconds, preview.exercises),
+    [preview.day.exercises, defaultRestSeconds, preview.exercises]
+  );
+  const hasRange = useMemo(
+    () => preview.day.exercises.some(exercise => draftRestRange(exercise) !== null),
+    [preview.day.exercises]
+  );
   return <>
     <p className="muted small-copy">Saved on this device. You can start now and sync when connected.</p>
-    <ol className="readonly-day-exercises">
-      {workout.exercises.map(exercise => <li key={exercise.id} className="readonly-exercise">
-        <div className="readonly-exercise-head">
-          <strong className="readonly-exercise-name">{exercise.name}</strong>
-          <span className="readonly-exercise-rest">{exercise.sets.filter(set => !set.warmup).length} working sets</span>
-        </div>
-        {exercise.note && <p className="small-copy">{exercise.note}</p>}
-      </li>)}
-    </ol>
+    <WorkoutPreviewSummary exercises={preview.day.exercises} minutes={minutes} restRange={hasRange} />
+    {workout.note && <p className="muted small-copy">{workout.note}</p>}
+    <ReadOnlyDay
+      day={preview.day}
+      exercises={preview.exercises}
+      setLoads={preview.setLoads}
+      defaultRestSeconds={defaultRestSeconds}
+      selectedMuscle={selectedMuscle}
+      onMuscleSelect={setSelectedMuscle}
+      showMuscles={exercises.length > 0}
+    />
   </>;
 }
 
@@ -73,6 +92,8 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
   const [template, setTemplate] = useState<Template | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [slow, setSlow] = useState(false);
+  const [useSaved, setUseSaved] = useState(false);
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
   const lastPerformed = useLastPerformed(true);
   const day = useMemo(() => template ? templateToDraft(template) : null, [template]);
@@ -89,6 +110,8 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
   const minutes = day ? estimateWorkoutMinutes(day.exercises, defaultRestSeconds, exercises) : null;
   const hasRange = (day?.exercises ?? []).some(exercise => draftRestRange(exercise) !== null);
   const unavailable = (day?.exercises ?? []).map(exercise => checkGym(exercise.exerciseId)).filter(result => !result.available);
+  const ready = Boolean(template && day && requirementsReady && loadsSettled);
+  const showingSaved = Boolean(savedWorkout && (useSaved || (error && !ready)));
   // Waking Nutrition (and the token exchange that reaches it) takes longer than Start may wait, so
   // it begins while the plan is read. It is not aborted on close: Start closes this preview, and the
   // finished read is what Start reuses. Nutrition is advisory, so a failure here stays silent.
@@ -97,6 +120,8 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
     const controller = new AbortController();
     setTemplate(null);
     setError('');
+    setSlow(false);
+    setUseSaved(false);
     api.getTemplate(templateId, controller.signal).then(value => {
       if (!controller.signal.aborted) setTemplate(value);
     }).catch(failure => {
@@ -104,9 +129,16 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
     });
     return () => controller.abort();
   }, [templateId, retry]);
+  useEffect(() => {
+    if (ready || error || useSaved || !savedWorkout) { setSlow(false); return; }
+    const timer = setTimeout(() => setSlow(true), SLOW_PREVIEW_MS);
+    return () => clearTimeout(timer);
+  }, [ready, error, useSaved, savedWorkout, templateId, retry]);
   return <Modal title={template?.name ?? name} wide className="day-detail-modal" onClose={onClose}>
     <div className="modal-body day-detail-modal-body">
-      {template && day && requirementsReady && loadsSettled ? <>
+      {showingSaved && savedWorkout ? (
+        <SavedWorkoutDetails workout={savedWorkout} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
+      ) : ready && template && day ? <>
         <WorkoutPreviewSummary exercises={day.exercises} minutes={minutes} restRange={hasRange} />
         {/* Switching here makes the workout record that gym and follow its weights. It is rarely
             changed, so it stays a quiet trailing control rather than a full-width field. */}
@@ -118,13 +150,18 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
         </p>}
         <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads} defaultRestSeconds={defaultRestSeconds}
           selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
-      </> : error && savedWorkout ? <SavedWorkoutDetails workout={savedWorkout} /> : error ? <CardFeedback title="Could not load workout preview" message={error}
+      </> : error ? <CardFeedback title="Could not load workout preview" message={error}
         action={{ label: 'Retry', onClick: () => setRetry(value => value + 1) }} />
-        : <WorkoutDaySkeleton label="Loading workout preview…" summary />}
+        : <>
+          {slow && savedWorkout && <CardFeedback tone="warning" title="Still connecting…"
+            message="You can wait for the live plan, or open the copy saved on this device."
+            action={{ label: 'Use saved copy', onClick: () => setUseSaved(true) }} />}
+          <WorkoutDaySkeleton label="Loading workout preview…" summary />
+        </>}
     </div>
     <div className="modal-actions">
       <Button variant="secondary" onClick={onClose}>Cancel</Button>
-      <Button variant="primary" disabled={(!template && !(error && savedWorkout)) || template?.isRestDay} onClick={() => onStart(templateId, !template)}>
+      <Button variant="primary" disabled={(!template && !showingSaved) || (!showingSaved && template?.isRestDay)} onClick={() => onStart(templateId, showingSaved)}>
         <Play size={14} fill="currentColor" />Start workout
       </Button>
     </div>

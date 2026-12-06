@@ -379,9 +379,19 @@ public sealed partial class WorkoutService(
     {
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var session = await db.Workouts.SingleOrDefaultAsync(w => w.Id == id, ct);
-        Validation.Require(session != null, "That workout no longer exists.", 404);
-        Validation.Require(session!.Active, "A saved workout is deleted from your history, not discarded.", 409);
-        await Remove(session!, ct); await db.SaveChangesAsync(ct); await gate.Commit(ct);
+        if (session is null)
+        {
+            // Discarding an offline-started workout before its start syncs removes the prepared
+            // snapshot too, so a delayed start request cannot open it on the server afterward.
+            var prepared = await db.PreparedWorkouts.SingleOrDefaultAsync(row => row.Id == id, ct);
+            Validation.Require(prepared is not null, "That workout no longer exists.", 404);
+            db.PreparedWorkouts.Remove(prepared!);
+            await db.SaveChangesAsync(ct);
+            await gate.Commit(ct);
+            return;
+        }
+        Validation.Require(session.Active, "A saved workout is deleted from your history, not discarded.", 409);
+        await Remove(session, ct); await db.SaveChangesAsync(ct); await gate.Commit(ct);
     }
 
     public async Task DeleteFromHistory(Guid id, CancellationToken ct)

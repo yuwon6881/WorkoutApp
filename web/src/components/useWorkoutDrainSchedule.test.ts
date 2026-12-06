@@ -34,7 +34,7 @@ const recovery = {
 function render(queue: SaveQueue, drain: () => Promise<void>) {
   refCursor = 0;
   effectCursor = 0;
-  useWorkoutDrainSchedule({ online: true, recovery, queue, drain });
+  return useWorkoutDrainSchedule({ online: true, recovery, queue, drain });
 }
 
 beforeEach(() => {
@@ -72,5 +72,16 @@ describe('workout drain schedule', () => {
     await push.mock.calls[0][1]();
     expect(latest).toHaveBeenCalled();
     expect(first).not.toHaveBeenCalled();
+  });
+
+  it('prevents both the timer and unmount flush from sending once cancelled', () => {
+    const push = vi.fn();
+    const queue = { push } as unknown as SaveQueue;
+    const cancel = render(queue, async () => undefined);
+    cancel();
+    vi.advanceTimersByTime(5_000);
+    for (const slot of effects) if (typeof slot.cleanup === 'function') slot.cleanup();
+
+    expect(push).not.toHaveBeenCalled();
   });
 });

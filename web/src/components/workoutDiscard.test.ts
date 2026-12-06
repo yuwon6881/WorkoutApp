@@ -13,13 +13,34 @@ vi.mock('../lib/recoveryStorage', () => ({
   })
 }));
 const discarded: string[] = [];
+const startedPrepared: string[] = [];
+let discardInFlight: (() => void) | null = null;
+let finishServerDiscard: (() => void) | null = null;
 vi.mock('../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api');
-  return { ...actual, api: { discardWorkout: async (id: string) => { discarded.push(id); } } };
+  return {
+    ...actual,
+    api: {
+      discardWorkout: async (id: string) => {
+        discarded.push(id);
+        if (discardInFlight) {
+          const notify = discardInFlight;
+          discardInFlight = null;
+          notify();
+          await new Promise<void>(resolve => { finishServerDiscard = resolve; });
+        }
+      },
+      startPreparedWorkout: async (id: string) => {
+        startedPrepared.push(id);
+        return session(id);
+      }
+    }
+  };
 });
 vi.mock('../lib/restTimer', () => ({ restTimer: { skip: () => undefined } }));
 
 const { discardWorkout } = await import('./workoutDiscard');
+const { drainWorkoutOutbox } = await import('../lib/workoutOutbox');
 const { getRecovery, startRecovery } = await import('../lib/workoutRecovery');
 
 const session = (id: string): Session => ({
@@ -45,6 +66,9 @@ function options(sessionId: string, recovery: WorkoutRecoveryRecord | null) {
 beforeEach(async () => {
   stored.clear();
   discarded.length = 0;
+  startedPrepared.length = 0;
+  discardInFlight = null;
+  finishServerDiscard = null;
   await startRecovery({
     accountId: 'account', displayName: 'Lifter', sessionId: 'phone-offline', draft: session('phone-offline'),
     serverSession: session('phone-offline'), preferences: { unit: 'kg', theme: 'dark', restAlerts: false }, activeIndex: 0,
@@ -72,5 +96,29 @@ describe('discarding a workout', () => {
     expect(discarded).toEqual(['phone-offline']);
     expect(await getRecovery('account')).toBeNull();
     expect(discard.changes).toEqual([null]);
+  });
+
+  it('cancels a pending drain and serializes with a delayed sync so discard never leaves a workout open', async () => {
+    const recovery = await getRecovery('account');
+    const cancelPendingDrain = vi.fn();
+    const serverDiscardStarted = new Promise<void>(resolve => { discardInFlight = resolve; });
+    const discardPromise = discardWorkout({
+      accountId: 'account', sessionId: 'phone-offline', connected: true, recovery, queue, cancelPendingDrain,
+      onRecoveryChange: () => undefined, onDiscard: () => undefined,
+      setBusy: () => undefined, setConfirm: () => undefined, setError: () => undefined
+    });
+    await serverDiscardStarted;
+    // A delayed sync trying to start the prepared workout while discard owns the recovery lock
+    // waits until discard clears recovery and then sees nothing to send.
+    const lateDrain = drainWorkoutOutbox('account', 'phone-offline', () => session('phone-offline'), {
+      onSaved: () => undefined, onFinished: () => undefined, onConflict: () => undefined
+    });
+    finishServerDiscard?.();
+    await Promise.all([discardPromise, lateDrain]);
+
+    expect(cancelPendingDrain).toHaveBeenCalled();
+    expect(discarded).toEqual(['phone-offline']);
+    expect(startedPrepared).toEqual([]);
+    expect(await getRecovery('account')).toBeNull();
   });
 });

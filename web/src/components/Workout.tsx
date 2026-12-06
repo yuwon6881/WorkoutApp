@@ -33,6 +33,7 @@ import { WorkoutDetailsModal, hasWorkoutDetails } from './WorkoutDetails';
 import { WorkoutTopBar } from './WorkoutTopBar';
 import { WorkoutEditor } from './WorkoutEditor';
 import { WorkoutRecoveryConflict } from './WorkoutRecoveryConflict';
+import { PendingStartBanner } from './PendingStartBanner';
 import { useWorkoutOnlineFallback } from './useWorkoutOnlineFallback';
 import { useWorkoutRest } from './useWorkoutRest';
 import { useWorkoutConflictResolution } from './useWorkoutConflictResolution';
@@ -86,6 +87,7 @@ export function Workout({
   const [activeIndex, setActiveIndex] = useState(() => recovery?.activeIndex ?? firstOpenExercise(session));
   const [finishIntentAt, setFinishIntentAt] = useState(() => recovery?.operations.find(operation => operation.type === 'finish')?.finishedAt ?? null);
   const [localStatus, setLocalStatus] = useState('');
+  const [queueStatus, setQueueStatus] = useState(queue.current);
   const [recoveryConflict, setRecoveryConflict] = useState(recovery?.conflict ?? false);
   useStopwatchRecovery(accountId, session.id, recovery, draft, setLocalStatus);
 
@@ -125,13 +127,17 @@ export function Workout({
     onRecoveryChange, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
   });
 
-  useWorkoutDrainSchedule({ online: connected, recovery, queue, drain });
+  const cancelPendingDrain = useWorkoutDrainSchedule({ online: connected, recovery, queue, drain });
 
   useEffect(() => queue.subscribe(status => {
+    setQueueStatus(status);
     if (recovery?.pendingStart && status.state === 'failed') setLocalStatus(status.message);
     if (status.state === 'offline' && (recovery?.pendingStart || recovery?.operations.length))
       setLocalStatus('Saved on this device. Waiting for a connection to sync.');
   }), [queue, recovery?.pendingStart, recovery?.operations.length]);
+
+  const startRefusal = recovery?.pendingStart && queueStatus.state === 'failed' ? queueStatus : null;
+  const retryPendingStart = () => { setError(''); setLocalStatus('Retrying sync…'); queue.dismissFailure('workout'); queue.push('workout', drain); };
 
   async function change(
     next: Session,
@@ -340,7 +346,7 @@ export function Workout({
     accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange, setBusy, setError
   });
 
-  const discard = () => discardWorkout({ accountId, sessionId: draft.id, connected, recovery, queue,
+  const discard = () => discardWorkout({ accountId, sessionId: draft.id, connected, recovery, queue, cancelPendingDrain,
     onRecoveryChange, onDiscard, setBusy, setConfirm, setError });
 
   function removeExercise(ei: number) {
@@ -444,6 +450,8 @@ export function Workout({
       <WorkoutCelebration celebration={celebration} onDismiss={dismissCelebration} />
 
       {recoveryConflict && recovery && <WorkoutRecoveryConflict recovery={recovery} online={online} onResolve={choice => void resolveConflict(choice)} />}
+      {startRefusal && <PendingStartBanner session={draft} unit={unit} status={startRefusal.status} message={startRefusal.message}
+        online={connected} busy={busy} onRetry={retryPendingStart} />}
 
       <WorkoutEditor draft={loadBand.shown} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online}
         finishIntentAt={finishIntentAt} recoveryConflict={recoveryConflict}
@@ -453,7 +461,7 @@ export function Workout({
         onSwap={swapExercise} onRestore={restoreExercise} onRemoveExercise={removeExercise} onWeightSettingsSaved={applyWeightSettings} onCatalogNeeded={onCatalogNeeded}
         onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 
-      <WorkoutFooter error={error || (recovery?.pendingStart && queue.current.state === 'failed' ? localStatus : '')} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
+      <WorkoutFooter error={error} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
         canFinish={canFinish} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} onRestMutate={handleRestMutate} />
 
       {detailsOpen && <WorkoutDetailsModal draft={draft} unit={unit} onClose={() => setDetailsOpen(false)} />}

@@ -21,6 +21,11 @@ async function reconnectWithoutApp(page: Page, context: BrowserContext) {
   await context.setOffline(false);
 }
 
+/** Installing the service worker precaches the static shell, which can exceed 5s on a busy runner. */
+async function waitForServiceWorker(page: Page) {
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 20000 }).toBeTruthy();
+}
+
 test('returning lifter can open Start while the launch response is pending', async ({ page }, info) => {
   await signIn(page);
   await page.evaluate(() => localStorage.removeItem('workout-launch-snapshot'));
@@ -46,7 +51,7 @@ test('prepared workout starts, survives a cold offline reload and syncs a finish
   const catalog = await (await page.request.get('/api/exercises')).json();
   const exercise = catalog.find((row: { slug: string }) => row.slug === 'barbell-bench-press') ?? catalog[0];
   const response = await page.request.post('/api/templates', { headers, data: {
-    name, exercises: [{ exerciseId: exercise.id, sourceName: exercise.name, sets: [{ repMin: 8, repMax: 8, targetRpe: 8, restSeconds: 0 }] }]
+    name, exercises: [{ exerciseId: exercise.id, sourceName: exercise.name, restSeconds: 90, sets: [{ repMin: 8, repMax: 8, targetRpe: 8, restSeconds: 90 }] }]
   } });
   expect(response.ok(), await response.text()).toBeTruthy();
   const template = await response.json();
@@ -62,13 +67,15 @@ test('prepared workout starts, survives a cold offline reload and syncs a finish
       return saved?.session.templateId === id ? saved.session.id as string : null;
     }, template.id)).not.toBeNull();
     sessionId = await page.evaluate(() => JSON.parse(localStorage.getItem('workout-prepared-next-v1')!).session.id);
-    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();
+    await waitForServiceWorker(page);
 
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
     const workout = page.getByRole('dialog', { name, exact: true });
     await expect(workout).toContainText('Saved on this device');
+    await expect(workout).toContainText('8 · 2 RIR');
+    await expect(workout).toContainText('Rest 1m 30s');
     await workout.getByRole('button', { name: 'Start workout', exact: true }).click();
     await workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
     await loggedSetIsSaved(page, sessionId!);
@@ -120,7 +127,7 @@ test('an offline start the server refuses keeps its message and can still be dis
     await expect.poll(() => page.evaluate(id => JSON.parse(localStorage.getItem('workout-prepared-next-v1') ?? 'null')?.session.templateId === id,
       template.id), { timeout: 20000 }).toBeTruthy();
     sessionId = await page.evaluate(() => JSON.parse(localStorage.getItem('workout-prepared-next-v1')!).session.id);
-    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBeTruthy();
+    await waitForServiceWorker(page);
 
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -136,10 +143,15 @@ test('an offline start the server refuses keeps its message and can still be dis
     await context.setOffline(false);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(workout).toContainText('too old to sync', { timeout: 30000 });
+    await expect(workout.getByRole('button', { name: 'Copy log', exact: true })).toBeVisible();
+    await expect(workout.getByRole('button', { name: 'Download log', exact: true })).toBeVisible();
+    await workout.getByRole('button', { name: 'Copy log', exact: true }).click();
+    await expect(workout.getByText(/Workout log copied|Workout log text/).or(workout.getByRole('textbox', { name: 'Workout log text' }))).toBeVisible();
     await workout.getByRole('button', { name: 'Workout options', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Discard workout', exact: true }).click();
-    await page.getByRole('button', { name: 'Discard workout', exact: true }).click();
-    await expect(workout).toHaveCount(0);
+    const confirmDialog = page.getByRole('dialog', { name: 'Discard this workout?', exact: true });
+    await confirmDialog.getByRole('button', { name: 'Discard workout', exact: true }).click();
+    await expect(workout).toHaveCount(0, { timeout: 15000 });
     // Nothing is left on the device to reopen or block the next start.
     await page.reload();
     await expect(page.locator('.next-workout-hero')).toBeVisible();
@@ -151,10 +163,10 @@ test('an offline start the server refuses keeps its message and can still be dis
   }
 });
 
-test('online, the preview waits for the live plan and falls back to the saved copy only when it fails', async ({ page, context }, info) => {
+test('a 409 offline-start refusal offers Retry sync and syncs once the blocker clears', async ({ page, context }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
-  const name = `Preview fallback ${info.project.name}`;
+  const name = `Retry offline workout ${info.project.name}`;
   const catalog = await (await page.request.get('/api/exercises')).json();
   const exercise = catalog.find((row: { slug: string }) => row.slug === 'barbell-bench-press') ?? catalog[0];
   const response = await page.request.post('/api/templates', { headers, data: {
@@ -172,17 +184,89 @@ test('online, the preview waits for the live plan and falls back to the saved co
     await expect.poll(() => page.evaluate(id => JSON.parse(localStorage.getItem('workout-prepared-next-v1') ?? 'null')?.session.templateId === id,
       template.id), { timeout: 20000 }).toBeTruthy();
     sessionId = await page.evaluate(() => JSON.parse(localStorage.getItem('workout-prepared-next-v1')!).session.id);
+    await waitForServiceWorker(page);
 
-    // The live plan read fails: only then does the preview offer the copy saved on this device.
-    await page.route(`**/api/templates/${template.id}`, route => route.fulfill({ status: 503, body: 'Service unavailable' }));
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
+    const workout = page.getByRole('dialog', { name, exact: true });
+    await workout.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
+    await loggedSetIsSaved(page, sessionId!);
+
+    let blocked = true;
+    await page.route('**/api/workouts/prepared/*/start', async route => {
+      if (blocked) {
+        await route.fulfill({ status: 409, contentType: 'application/json',
+          body: JSON.stringify({ message: 'Another workout is open. Finish it on the device where it was started, then retry sync here.' }) });
+      } else {
+        await route.continue();
+      }
+    });
+    await context.setOffline(false);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(workout).toContainText('Another workout is open', { timeout: 30000 });
+    const retry = workout.getByRole('button', { name: 'Retry sync', exact: true });
+    await expect(retry).toBeVisible();
+    blocked = false;
+    await retry.click();
+    await expect.poll(async () => (await page.request.get(`/api/workouts/${sessionId}`)).ok(), { timeout: 30000 }).toBe(true);
+    await expect(retry).toHaveCount(0);
+  } finally {
+    await reconnectWithoutApp(page, context);
+    if (sessionId) await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});
+
+test('online, the preview waits during loading, offers the saved copy when slow, and falls back when live fails', async ({ page, context }, info) => {
+  await signIn(page);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const name = `Preview fallback ${info.project.name}`;
+  const catalog = await (await page.request.get('/api/exercises')).json();
+  const exercise = catalog.find((row: { slug: string }) => row.slug === 'barbell-bench-press') ?? catalog[0];
+  const response = await page.request.post('/api/templates', { headers, data: {
+    name, exercises: [{ exerciseId: exercise.id, sourceName: exercise.name, restSeconds: 120, sets: [{ repMin: 8, repMax: 8, targetRpe: 8, restSeconds: 120 }] }]
+  } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const template = await response.json();
+  let sessionId: string | undefined;
+  let releaseTemplate: (() => void) | null = null;
+  try {
+    const activated = await page.request.post(`/api/templates/${template.id}/active`, {
+      headers, data: { active: true, revision: template.revision }
+    });
+    expect(activated.ok(), await activated.text()).toBeTruthy();
+    await page.reload();
+    await expect.poll(() => page.evaluate(id => JSON.parse(localStorage.getItem('workout-prepared-next-v1') ?? 'null')?.session.templateId === id,
+      template.id), { timeout: 20000 }).toBeTruthy();
+    sessionId = await page.evaluate(() => JSON.parse(localStorage.getItem('workout-prepared-next-v1')!).session.id);
+
+    // Hold the live plan read: while loading, the preview waits instead of jumping to the saved copy.
+    const held = new Promise<void>(resolve => { releaseTemplate = resolve; });
+    await page.route(`**/api/templates/${template.id}`, async route => {
+      await held;
+      await route.fulfill({ status: 503, body: 'Service unavailable' });
+    });
     await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
     const preview = page.getByRole('dialog', { name, exact: true });
+    await expect(preview.locator('.workout-day-skeleton-card').first()).toBeVisible();
+    await expect(preview).not.toContainText('Saved on this device');
+    await expect(preview.getByRole('button', { name: 'Start workout', exact: true })).toBeDisabled();
+    // After a slow wait, the preview offers the saved copy without abandoning the live request.
+    await expect(preview.getByRole('button', { name: 'Use saved copy', exact: true })).toBeVisible({ timeout: 8000 });
+    // Failing the live read falls back straight to the saved copy with its reps and rest.
+    releaseTemplate?.();
+    releaseTemplate = null;
     await expect(preview).toContainText('Saved on this device', { timeout: 15000 });
+    await expect(preview).toContainText('8 · 2 RIR');
+    await expect(preview).toContainText('Rest 2m');
     await preview.getByRole('button', { name: 'Start workout', exact: true }).click();
     await expect(page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true })).toBeVisible();
     // The start registers with the server as soon as it is reachable.
     await expect.poll(async () => (await page.request.get(`/api/workouts/${sessionId}`)).ok(), { timeout: 30000 }).toBe(true);
   } finally {
+    releaseTemplate?.();
     await reconnectWithoutApp(page, context);
     if (sessionId) {
       await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });

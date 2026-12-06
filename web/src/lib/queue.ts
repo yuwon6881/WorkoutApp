@@ -2,7 +2,7 @@ import { ApiError } from './api';
 import type { SaveState } from '../types';
 
 type Task = { key: string; run: () => Promise<void> };
-export type QueueStatus = { state: SaveState; message: string; pending: number };
+export type QueueStatus = { state: SaveState; message: string; pending: number; status?: number };
 
 /// One ordered pipeline for every write the app makes. Requests leave in the order they were
 /// made, never in parallel, so the server's revision checks see a coherent sequence. A queued
@@ -12,7 +12,7 @@ export class SaveQueue {
   private queue: Task[] = [];
   private running = false;
   private generation = 0;
-  private failedWrites = new Map<string, { state: SaveState; message: string }>();
+  private failedWrites = new Map<string, { state: SaveState; message: string; status?: number }>();
   private activeKey: string | null = null;
   private listeners = new Set<(status: QueueStatus) => void>();
   private idleWaiters = new Set<() => void>();
@@ -30,8 +30,8 @@ export class SaveQueue {
   /// True while a write with this key is waiting or on its way to the server.
   pending(key: string) { return this.activeKey === key || this.queue.some(task => task.key === key); }
 
-  set(state: SaveState, message = '') {
-    this.status = { state, message, pending: this.queue.length };
+  set(state: SaveState, message = '', status?: number) {
+    this.status = { state, message, pending: this.queue.length, ...(status !== undefined ? { status } : {}) };
     for (const listener of this.listeners) listener(this.status);
   }
 
@@ -39,7 +39,9 @@ export class SaveQueue {
     const waiting = this.queue.findIndex(task => task.key === key);
     if (waiting >= 0) this.queue[waiting] = { key, run };
     else this.queue.push({ key, run });
-    this.set(this.status.state === 'failed' ? 'failed' : 'saving');
+    this.set(this.status.state === 'failed' ? 'failed' : 'saving',
+      this.status.state === 'failed' ? this.status.message : '',
+      this.status.state === 'failed' ? this.status.status : undefined);
     void this.drain();
   }
 
@@ -62,8 +64,10 @@ export class SaveQueue {
         this.running = false;
         this.activeKey = null;
         const failure = error instanceof ApiError ? error : new ApiError('Something went wrong. Try again.', -1);
-        this.failedWrites.set(task.key, { state: failure.signedOut ? 'signed-out' : failure.offline ? 'offline' : 'failed', message: failure.message });
-        this.set(failure.signedOut ? 'signed-out' : failure.offline ? 'offline' : 'failed', failure.message);
+        const state = failure.signedOut ? 'signed-out' : failure.offline ? 'offline' : 'failed';
+        const statusCode = failure.status > 0 ? failure.status : undefined;
+        this.failedWrites.set(task.key, { state, message: failure.message, status: statusCode });
+        this.set(state, failure.message, statusCode);
         this.resolveIdleWaiters();
         return;
       }
@@ -71,7 +75,7 @@ export class SaveQueue {
     this.running = false;
     this.activeKey = null;
     const failed = this.failedWrites.values().next().value;
-    if (failed) this.set(failed.state, failed.message);
+    if (failed) this.set(failed.state, failed.message, failed.status);
     else if (this.status.state !== 'idle') this.set('saved');
     this.resolveIdleWaiters();
   }
