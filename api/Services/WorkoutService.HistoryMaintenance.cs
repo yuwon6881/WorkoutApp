@@ -6,6 +6,17 @@ namespace Workout.Api.Services;
 
 public sealed partial class WorkoutService
 {
+    /// True when a finished workout dated after this one already trains one of its movements, so
+    /// folding this finish onto the running estimate would make the older workout look like the latest.
+    private Task<bool> FinishesBeforeLaterHistory(Guid id, DateTime completedAt, List<SessionExercise> exercises, CancellationToken ct)
+    {
+        var ids = exercises.Where(e => e.ExerciseId != null).Select(e => e.ExerciseId!.Value).Distinct().ToList();
+        var unlinked = exercises.Any(e => e.ExerciseId == null);
+        return db.Workouts.AnyAsync(w => w.Id != id && w.FinishedAt != null && w.FinishedAt > completedAt &&
+            db.SessionExercises.Any(e => e.SessionId == w.Id &&
+                ((e.ExerciseId != null && ids.Contains(e.ExerciseId.Value)) || (unlinked && e.ExerciseId == null))), ct);
+    }
+
     private async Task RebuildProgress(List<SessionExercise> removed, CancellationToken ct)
     {
         var keys = removed.Select(e => ProgressionService.Key(e.ExerciseId, e.NameSnapshot)).ToHashSet();

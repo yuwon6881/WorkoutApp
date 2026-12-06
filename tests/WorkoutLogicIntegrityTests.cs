@@ -45,6 +45,26 @@ public sealed class WorkoutLogicIntegrityTests
     }
 
     [Fact]
+    public async Task A_workout_that_syncs_after_a_newer_one_leaves_the_newer_one_as_the_latest_estimate()
+    {
+        var monday = DateTime.UtcNow.AddDays(-2);
+        await using var inOrder = await Ready();
+        await Finish(inOrder, 100, monday);
+        await Finish(inOrder, 120);
+        var expected = await inOrder.Db.Progress.AsNoTracking().SingleAsync();
+
+        // Monday was logged offline and reaches the server only after Wednesday's workout.
+        await using var late = await Ready();
+        await Finish(late, 120);
+        await Finish(late, 100, monday);
+        var actual = await late.Db.Progress.AsNoTracking().SingleAsync();
+
+        Assert.Equal(expected.LastE1rmKg, actual.LastE1rmKg);
+        Assert.Equal(expected.TrendE1rmKg, actual.TrendE1rmKg);
+        Assert.Equal(expected.Stalls, actual.Stalls);
+    }
+
+    [Fact]
     public async Task Timed_sets_accept_external_load_but_refuse_rep_and_effort_values()
     {
         await using var h = await Harness.Create();
@@ -88,14 +108,19 @@ public sealed class WorkoutLogicIntegrityTests
         return h;
     }
 
-    private static async Task<SessionView> Finish(Harness h)
+    private static async Task<SessionView> Finish(Harness h, double topKg = 100, DateTime? startedAt = null)
     {
         var session = await h.Workouts.Start((await h.Templates.List(null, true, default))[0].Id, null, default);
+        if (startedAt is { } start)
+            await h.Db.Workouts.Where(w => w.Id == session.Id).ExecuteUpdateAsync(w => w.SetProperty(x => x.StartedAt, start));
+        h.Db.ChangeTracker.Clear();
         var exercise = session.Exercises[0];
         var saved = await h.Workouts.Save(session.Id, new SessionInput(null,
             [new SessionExerciseInput(exercise.ExerciseId, exercise.Name, null, exercise.Prescription,
-                [new SetInput(100, 3, 8, true, Id: exercise.Sets[0].Id), new SetInput(60, 12, 8, true, Id: exercise.Sets[1].Id)], Id: exercise.Id)],
+                [new SetInput(topKg, 3, 8, true, Id: exercise.Sets[0].Id), new SetInput(60, 12, 8, true, Id: exercise.Sets[1].Id)], Id: exercise.Id)],
             session.Revision, null), default);
-        return await h.Workouts.Finish(session.Id, saved.Revision, default);
+        return startedAt is { } began
+            ? await h.Workouts.Finish(session.Id, saved.Revision, default, mutationId: Guid.NewGuid(), finishedAt: began.AddHours(1))
+            : await h.Workouts.Finish(session.Id, saved.Revision, default);
     }
 }

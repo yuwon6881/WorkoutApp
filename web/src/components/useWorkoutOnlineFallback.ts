@@ -87,8 +87,7 @@ export function useWorkoutOnlineFallback(args: {
     }
     finishIntent.current = null;
     if (local) {
-      await clearRecovery(args.accountId).catch(() => undefined);
-      args.onRecoveryChange(null);
+      if (await clearRecovery(args.accountId, args.sessionId).catch(() => true)) args.onRecoveryChange(null);
     }
     restTimer.skip();
     clearStopwatches();

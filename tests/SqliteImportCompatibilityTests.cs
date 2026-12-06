@@ -24,4 +24,20 @@ public sealed class SqliteImportCompatibilityTests
         Assert.Equal(oldImportId, restored.SourceImportId);
         Assert.False(restored.AllowUnspecifiedEffort);
     }
+
+    [Fact]
+    public async Task Adds_a_table_added_since_an_existing_sqlite_database_was_created()
+    {
+        await using var h = await Harness.Create();
+        var user = await h.SignIn();
+        await h.Db.Database.ExecuteSqlRawAsync("DROP TABLE \"PreparedWorkouts\"");
+        await SqliteImportCompatibility.EnsureMissingTables(h.Db, default);
+        await SqliteImportCompatibility.EnsureMissingTables(h.Db, default);
+        h.Db.PreparedWorkouts.Add(new PreparedWorkout { UserId = user.Id, ExpiresAt = DateTime.UtcNow.AddDays(1), SnapshotJson = "{}" });
+        await h.Db.SaveChangesAsync();
+        Assert.Equal(1, await h.Db.PreparedWorkouts.IgnoreQueryFilters().CountAsync());
+        var indexes = await h.Db.Database.SqlQueryRaw<string>(
+            "SELECT name AS \"Value\" FROM sqlite_master WHERE type = 'index' AND tbl_name = 'PreparedWorkouts'").ToListAsync();
+        Assert.Contains(indexes, name => name.Contains("ExpiresAt"));
+    }
 }

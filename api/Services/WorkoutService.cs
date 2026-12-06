@@ -346,8 +346,10 @@ public sealed partial class WorkoutService(
 
         // The legacy estimate remains useful for charts; use effective system load for a full
         // bodyweight set and entered load for external work. Technique sets are not
-        // straight-set strength, so they never move the trend.
-        await progression.Record(exercises.Select(e =>
+        // straight-set strength, so they never move the trend. A finish dated before a workout already
+        // in history (an offline log that syncs late) is replayed in date order after saving instead.
+        var backdated = await FinishesBeforeLaterHistory(id, completedAt, exercises, ct);
+        if (!backdated) await progression.Record(exercises.Select(e =>
         {
             var techniques = SetTechniques.ByPosition(e.PrescriptionJson);
             return (e.ExerciseId, e.NameSnapshot,
@@ -365,6 +367,7 @@ public sealed partial class WorkoutService(
         session.Active = false; session.FinishedAt = completedAt; session.LastTimingEventAt = completedAt; session.Revision++;
         await RecordWorkoutMutation(mutationId, id, "workout.finish", requestHash, ct, receiptChecked: true);
         await db.SaveChangesAsync(ct);
+        if (backdated) await RebuildProgress(exercises, ct);
         if (session.ProgramId is not null || session.TemplateId is not null) await programs.CompleteWorkout(session, ct);
         if (workoutSync is not null) await workoutSync.QueueWorkoutAsync(id, isDelete: false, ct);
         await db.SaveChangesAsync(ct);

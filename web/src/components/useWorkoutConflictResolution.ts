@@ -34,7 +34,7 @@ export function useWorkoutConflictResolution({
     try {
       if (choice === 'server') {
         if (!recovery.serverSession.active) {
-          await clearRecovery(accountId);
+          await clearRecovery(accountId, recovery.sessionId);
           setFinishIntentAt(null);
           setRecoveryConflict(false);
           onRecoveryChange(null);

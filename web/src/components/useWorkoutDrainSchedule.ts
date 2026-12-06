@@ -13,6 +13,10 @@ export function useWorkoutDrainSchedule({ online, recovery, queue, drain }: {
   drain: () => Promise<void>;
 }) {
   const pending = useRef<(() => void) | null>(null);
+  // The timer is armed by durable work and the connection only. Callers recreate `drain` on every
+  // render, and re-arming on that would resend a start the server refused (409/410) in a loop.
+  const latestDrain = useRef(drain);
+  latestDrain.current = drain;
 
   useEffect(() => {
     if (!online || !recovery || (!recovery.pendingStart && !recovery.operations.length) || recovery.conflict) {
@@ -22,12 +26,12 @@ export function useWorkoutDrainSchedule({ online, recovery, queue, drain }: {
     const send = () => {
       if (pending.current !== send) return;
       pending.current = null;
-      queue.push('workout', drain);
+      queue.push('workout', () => latestDrain.current());
     };
     pending.current = send;
     const timer = setTimeout(send, workoutDrainDelay(recovery));
     return () => clearTimeout(timer);
-  }, [online, recovery, queue, drain]);
+  }, [online, recovery, queue]);
 
   useEffect(() => {
     const flush = () => pending.current?.();

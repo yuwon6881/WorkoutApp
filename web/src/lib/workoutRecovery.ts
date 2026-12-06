@@ -339,12 +339,16 @@ export async function setConflict(accountId: string, conflict: boolean, serverSe
   });
 }
 
-export async function clearRecovery(accountId: string): Promise<void> {
-  await serializeWrite(accountId, async () => {
+/// Removes the account's device copy. Given a session, it removes the copy only when it belongs to
+/// that workout, so ending a workout opened elsewhere never erases a log made on this device.
+export async function clearRecovery(accountId: string, sessionId?: string): Promise<boolean> {
+  return serializeWrite(accountId, async () => {
     const record = await getRecovery(accountId);
+    if (sessionId && record && record.sessionId !== sessionId) return false;
     await getRecoveryStorage().delete(accountId);
     for (const exercise of record?.draft.exercises ?? [])
       for (const set of exercise.sets) discardStopwatch(set.id);
+    return true;
   });
 }
 

@@ -9,7 +9,7 @@ Applies only to this independent repository; app-specific rules override the par
 
 ## Implemented feature index
 
-- Workout startup keeps Start available while launch is pending. After a successful launch the client prepares one next workout in the background. Android and a cached PWA can use that plan to start, log, time rests and finish without a connection. The server registers the same workout before replaying changes and attaches it only to the matching program run and attempt.
+- Workout startup keeps Start available while launch is pending. After a successful launch the client prepares one next workout in the background. Android and a cached PWA can use that plan to start, log, time rests and finish without a connection. The server registers the same workout before replaying changes and attaches it only to the matching program run and attempt. A workout that syncs after a newer one is folded into strength estimates in date order, and ending a workout opened elsewhere leaves this device's log in place.
 
 - Personal API tokens provide revocable, read-only access to selected account data for external agents, including a next-workout read planned by the start preview's own pass (`WorkoutService.PlannedPreview`; external warm-ups use the first working load and gym load rules, with unavailable loads left null) and 6-month/1-year/all-time exercise and muscle trends built from the existing insight and muscle-balance reads. A token-only tool gateway (`GET`/`POST /api/personal-api/tools`) runs an allowlisted, read-only subset of the Ask AI tools in the account's unit with effort always shown (`api/Services/PersonalApiToolGateway.cs`; a golden file pins the tool schemas). Manage tokens under Settings → Connected apps. See `README.md` → Personal API.
 

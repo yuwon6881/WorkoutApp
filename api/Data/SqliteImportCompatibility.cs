@@ -8,6 +8,48 @@ namespace Workout.Api.Data;
 /// compatible with an existing database rather than requiring its programs to be deleted.
 internal static class SqliteImportCompatibility
 {
+    /// `EnsureCreatedAsync` leaves an existing database alone, so a table added to the model later
+    /// (such as `PreparedWorkouts`) would never appear. Create each missing table and its indexes from
+    /// the model's own create script; existing tables and their rows are untouched.
+    public static async Task EnsureMissingTables(AppDb db, CancellationToken ct)
+    {
+        if (!db.Database.IsSqlite()) return;
+        var connection = db.Database.GetDbConnection();
+        var openedHere = connection.State != ConnectionState.Open;
+        if (openedHere) await connection.OpenAsync(ct);
+        try
+        {
+            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table'";
+                await using var rows = await command.ExecuteReaderAsync(ct);
+                while (await rows.ReadAsync(ct)) existing.Add(rows.GetString(0));
+            }
+            var missing = db.Model.GetEntityTypes()
+                .Select(type => type.GetTableName())
+                .OfType<string>()
+                .Where(table => !existing.Contains(table))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (missing.Count == 0) return;
+            var statements = db.Database.GenerateCreateScript()
+                .Split(";", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(statement => missing.Any(table => CreatesFor(statement, table)));
+            foreach (var statement in statements)
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = statement;
+                await command.ExecuteNonQueryAsync(ct);
+            }
+        }
+        finally { if (openedHere) await connection.CloseAsync(); }
+    }
+
+    private static bool CreatesFor(string statement, string table) =>
+        statement.StartsWith($"CREATE TABLE \"{table}\"", StringComparison.Ordinal) ||
+        (statement.StartsWith("CREATE ", StringComparison.Ordinal) && statement.Contains("INDEX", StringComparison.Ordinal) &&
+            statement.Contains($" ON \"{table}\"", StringComparison.Ordinal));
+
     public static async Task EnsureEffortCapability(AppDb db, CancellationToken ct)
     {
         if (!db.Database.IsSqlite()) return;

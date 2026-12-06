@@ -169,7 +169,7 @@ export async function drainWorkoutOutbox(
 
       recovery = await acknowledgeOperation(accountId, operation.id, saved) ?? recovery;
       if (operation.type === 'finish') {
-        await clearRecovery(accountId);
+        await clearRecovery(accountId, saved.id);
         await handlers.onFinished(saved);
         return;
       }

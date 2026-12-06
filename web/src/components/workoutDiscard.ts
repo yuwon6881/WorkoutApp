@@ -39,8 +39,7 @@ export async function discardWorkout(options: DiscardOptions): Promise<void> {
       if (!(failure instanceof ApiError && failure.status === 404)) throw failure;
     }
     restTimer.skip();
-    await clearRecovery(accountId);
-    onRecoveryChange(null);
+    if (await clearRecovery(accountId, sessionId)) onRecoveryChange(null);
     await onDiscard();
   } catch (failure) {
     setError(failure instanceof ApiError ? failure.message : 'Could not discard this workout.');

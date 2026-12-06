@@ -213,7 +213,7 @@ export function useApp(): AppState {
           local = await waitForStartupStorage(setConflict(next.account.id, true, previous ?? local.serverSession)) ?? local;
           if (epoch !== loadEpoch.current) return;
         } else {
-          try { await waitForStartupStorage(clearRecovery(next.account.id)); }
+          try { await waitForStartupStorage(clearRecovery(next.account.id, local.sessionId)); }
           catch (failure) { if (failure instanceof StartupStorageTimeoutError) throw failure; }
           if (epoch !== loadEpoch.current) return;
           local = null;

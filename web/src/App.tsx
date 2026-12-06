@@ -456,8 +456,8 @@ export default function App() {
               advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
               onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}
               onOpenExercise={id => { void openExercise(id); }}
-              onFinish={async session => { app.queue.clear(); app.setActiveWorkout(null); app.setRecovery(null); setTraining(false); setDetail(session); setFinishedId(session.id); setToast('Workout saved.'); await app.reload(); }}
-              onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); app.setRecovery(null); setTraining(false); await app.reload(); }}
+              onFinish={async session => { app.queue.clear(); app.setActiveWorkout(null); if (app.recovery?.sessionId === session.id) app.setRecovery(null); setTraining(false); setDetail(session); setFinishedId(session.id); setToast('Workout saved.'); await app.reload(); }}
+              onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); setTraining(false); await app.reload(); }}
             />
           ) : null}
         </WorkoutSheet>
