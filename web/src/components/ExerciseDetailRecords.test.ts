@@ -21,6 +21,14 @@ function render(overrides: Partial<ExerciseInsight> = {}) {
 }
 
 describe('exercise detail records', () => {
+  it('directs timed workouts to recorded durations without suggesting a strength estimate', () => {
+    const markup = render({ trackingMode: 'duration', estimated1RmKg: null, heaviestKg: null, repPr: null,
+      largestSessionVolumeKg: null, externalLoadPrKg: null });
+    expect(markup).toContain('Open History');
+    expect(markup).not.toContain('1RM');
+    expect(markup).toContain('3 working sets');
+  });
+
   it('does not repeat an identical external load record or leave an empty section', () => {
     const markup = render();
     expect(markup).toContain('Heaviest load');

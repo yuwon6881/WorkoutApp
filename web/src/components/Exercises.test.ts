@@ -305,6 +305,16 @@ describe('defaultChartMetric and ExerciseProgressChart', () => {
     expect(markup).not.toContain('role="slider"');
   });
 
+  it('keeps every workout navigable even when only some dots fit', async () => {
+    const { ExerciseProgressChart } = await import('./ExerciseProgressChart');
+    const markup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
+      points: Array.from({ length: 101 }, (_, i) => ({ key: String(i), date: String(i), value: i })),
+      label: 'Load progress', format: String
+    }));
+    expect(markup).toContain('aria-valuemax="101"');
+    expect(markup.match(/class="exercise-chart-dot/g)!.length).toBeLessThanOrEqual(81);
+  });
+
   it('labels the selected session separately from the chart range', async () => {
     const { ExerciseProgressChart } = await import('./ExerciseProgressChart');
     const markup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
@@ -318,7 +328,9 @@ describe('defaultChartMetric and ExerciseProgressChart', () => {
     }));
     expect(markup).toContain('Nov 17, 2026');
     expect(markup).toContain('aria-valuetext="Nov 17, 2026: 84 kg"');
-    expect(markup).toContain('exercise-chart-gap');
+    expect(markup).toMatch(/class="exercise-chart-line" d="M [^"]+ L [^"]+"/);
+    expect(markup.match(/class="exercise-chart-dot/g)).toHaveLength(2);
+    expect(markup).not.toContain('exercise-chart-gap');
   });
 });
 

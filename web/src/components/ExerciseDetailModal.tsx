@@ -180,6 +180,16 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
     missingDetail: metric === 'estimated1rm' && point.estimated1RmKg == null ? missingEstimateDetail(point, unit, basis, trackRir) : undefined
   })), [insight.points, metric, unit, basis, trackRir]);
 
+  // Preserve older rep records if the exercise changed tracking mode.
+  if (insight.trackingMode === 'duration' && insight.estimated1RmKg == null && insight.heaviestKg == null
+    && insight.repPr == null && insight.largestSessionVolumeKg == null && !otherResistanceRecords && insight.externalLoadPrKg == null) {
+    return <>
+      <h3>Timed progress</h3>
+      <p>{insight.sessions} {insight.sessions === 1 ? 'workout' : 'workouts'} · {insight.setCount} working {insight.setCount === 1 ? 'set' : 'sets'}</p>
+      <p className="muted">Open History to see each set’s duration and any weight you logged.</p>
+    </>;
+  }
+
   return <>
     <div className="section-heading">
       <h3>Progress</h3>

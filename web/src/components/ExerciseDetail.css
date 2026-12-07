@@ -89,7 +89,6 @@
 .exercise-chart-dot { fill: var(--surface-raised); stroke: var(--accent); stroke-width: 2; }
 .exercise-chart-dot.active { fill: var(--accent); stroke: var(--surface-raised); }
 .exercise-chart-halo { fill: var(--accent-soft-glow); }
-.exercise-chart-gap { fill: var(--surface-raised); stroke: var(--faint); stroke-width: 1.5; }
 @media (max-width: 639px) {
   .exercise-chart { padding: 16px; gap: 10px; }
   .exercise-chart-value strong { font-size: 24px; }
