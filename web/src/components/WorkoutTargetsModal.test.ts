@@ -48,7 +48,7 @@ describe('WorkoutTargetsModal', () => {
     const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {
       exercise: {
         ...exercise, name: 'Weighted Pull-Up', loadModel: 'full_bodyweight', prescription: [plan(false)],
-        sets: [{ ...set(0, false, 10), suggestion: { ...suggestion(10), resistanceMode: 'added', isBodyweightAdjustment: true } }],
+        sets: [{ ...set(0, false, 10), suggestion: { ...suggestion(10), reason, resistanceMode: 'added', isBodyweightAdjustment: true } }],
         progression: { suggestedKg: 10, targetReps: 6, reason, lastE1rmKg: null, trendE1rmKg: null, stepKg: 2.5 }
       },
       unit: 'kg', trackRir: true, previousSets: ['+10 kg × 6 · 2 RIR'], onClose: () => undefined

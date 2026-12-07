@@ -131,7 +131,8 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
                   </div>
                 </div>
                 {reference && <p className="plan-set-note">Target based on {reference}</p>}
-                {suggestion?.reason && (compactBodyweightNote || suggestion.reason !== exercise.progression?.reason) &&
+                {suggestion?.reason && !(compactBodyweightNote && suggestion.isBodyweightAdjustment) &&
+                  (compactBodyweightNote || suggestion.reason !== exercise.progression?.reason) &&
                   <p className="plan-set-note">{suggestion.reason}</p>}
                 <LastTimeRow value={previousSets[setIndex]} status={previousStatus} />
                 {p.notes && <p className="plan-set-note">{p.notes}</p>}
