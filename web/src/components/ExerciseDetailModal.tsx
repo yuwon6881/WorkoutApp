@@ -200,7 +200,7 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
       onViewVolume={() => setSelectedMetric('volume')}
       format={value => formatMetricValue(value, metric, unit, basis)}
       points={chartPoints} />
-    {insight.points.length > 0 && <ExerciseProgressTable points={insight.points} formatDate={rowDateLabel}
+    {insight.points.length > 0 && <ExerciseProgressTable points={insight.points} totalSessions={insight.pointsTotal} formatDate={rowDateLabel}
       formatEstimate={kg => showEstimate(kg, unit, basis)} formatLoad={load} formatVolume={volume} />}
     {insight.partialVolume && insight.points.some(point => point.volumeKg != null)
       && <p className="muted detail-note">* Volume is partial because one or more logged loads were unknown.</p>}

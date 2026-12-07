@@ -15,7 +15,7 @@ public record RepMaxRecord(int Reps, double LoadKg, int ActualReps, string? Rir,
 internal static class ExerciseRepMaxes
 {
     /// Largest first, so a set that stands for a bigger target is not listed again for a smaller one.
-    private static readonly int[] Targets = [10, 8, 5, 3, 1];
+    public static readonly int[] Targets = [10, 8, 5, 3, 1];
 
     /// A set counts as a rep max only when taken close to failure. Three reps in reserve is a
     /// working set, not a maximum; a set with no recorded effort is given the benefit of the doubt.
@@ -25,7 +25,7 @@ internal static class ExerciseRepMaxes
     {
         var candidates = sets
             .Where(x => x.Load > 0 && x.Reps is > 0
-                && (ProgressionEvidence.Reserve(x.Rir, x.Rpe) is not { } reserve || reserve <= MaxReserve))
+                && CloseToFailure(x.Rir, x.Rpe))
             .ToList();
         var records = new List<RepMaxRecord>();
         Guid? listed = null;
@@ -38,6 +38,25 @@ internal static class ExerciseRepMaxes
             if (best is not { } top || top.Id == listed) continue;
             listed = top.Id;
             records.Add(new RepMaxRecord(target, top.Load, top.Reps!.Value, ReserveText(top.Rir, top.Rpe), top.Date));
+        }
+        records.Reverse();
+        return records;
+    }
+
+    public static bool CloseToFailure(string? rir, double? rpe)
+        => ProgressionEvidence.Reserve(rir, rpe) is not { } reserve || reserve <= MaxReserve;
+
+    /// The listed rep maxes from each target's lifetime best set, given largest target first:
+    /// the same set standing for a smaller target too is listed once, under the larger.
+    public static List<RepMaxRecord> Listed(IEnumerable<(Guid SetId, RepMaxRecord Record)> bests)
+    {
+        var records = new List<RepMaxRecord>();
+        Guid? listed = null;
+        foreach (var (setId, record) in bests)
+        {
+            if (setId == listed) continue;
+            listed = setId;
+            records.Add(record);
         }
         records.Reverse();
         return records;

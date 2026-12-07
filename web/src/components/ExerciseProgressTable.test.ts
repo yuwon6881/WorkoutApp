@@ -31,6 +31,17 @@ describe('ExerciseProgressTable', () => {
     expect(markup).toContain('Show all 9 sessions');
   });
 
+  it('counts every session in a thinned range and says the chart shows a spread of them', () => {
+    const points = Array.from({ length: 9 }, (_, i) => point(i + 1, { loadKg: 20 + i, reps: 5 }));
+    const markup = renderToStaticMarkup(createElement(ExerciseProgressTable, {
+      points, totalSessions: 2600, formatDate: value => value, formatEstimate: kg, formatLoad: kg, formatVolume: kg
+    }));
+    expect(markup).toContain('2600 sessions');
+    expect(markup).toContain('This range holds 2600 sessions, so the chart shows 9 spread across it');
+    expect(markup).toContain('Show 9 charted sessions');
+    expect(render(points)).not.toContain('This range holds');
+  });
+
   it('shows no fold control when everything fits', () => {
     expect(render([point(1, { loadKg: 20 }), point(2, { loadKg: 22.5 })])).not.toContain('Show all');
   });

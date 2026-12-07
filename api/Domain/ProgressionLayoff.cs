@@ -10,6 +10,11 @@ internal static class ProgressionLayoff
     public const int HoldDays = 22;
     public const int ReduceDays = 28;
     public const int LongDays = 56;
+    /// Detraining keeps going well past two months, so a half-year or a multi-year break must not
+    /// return at the same load as an eight-week one. The first sessions back then set the new
+    /// baseline, because progression reads the newest completed sessions first.
+    public const int HalfYearDays = 182;
+    public const int YearDays = 365;
 
     /// Whole days since the newest exposure, or null when the clock or the date is unknown.
     public static int? Days(IReadOnlyList<SetExposure> history, DateTime? now) => Days(Newest(history), now);
@@ -22,5 +27,12 @@ internal static class ProgressionLayoff
         => history.Where(exposure => exposure.CompletedAt != DateTime.MinValue)
             .Select(exposure => (DateTime?)exposure.CompletedAt).Max();
 
-    public static double Factor(int days) => days >= LongDays ? .8 : days >= ReduceDays ? .9 : 1;
+    public static double Factor(int days) => days switch
+    {
+        >= YearDays => .6,
+        >= HalfYearDays => .7,
+        >= LongDays => .8,
+        >= ReduceDays => .9,
+        _ => 1
+    };
 }

@@ -1,0 +1,139 @@
+using Microsoft.EntityFrameworkCore;
+using Workout.Api.Data;
+using Workout.Api.Domain;
+
+namespace Workout.Api.Services;
+
+/// Exercise details read from the per-workout summaries (`ExerciseSummaryStore`) rather than from
+/// every set ever logged: lifetime totals and records are a handful of indexed reads, the chart
+/// reads only its range and the History tab only its page, so a read no longer grows with the
+/// sets behind the exercise.
+public sealed partial class ExerciseService
+{
+    public const int MaxPointsPerRange = 2000;
+
+    /// The lifetime part of the insight: totals and records, with no chart points or history rows.
+    /// A tied record keeps the workout that first reached it.
+    private async Task<ExerciseInsight> BuildInsight(Guid id, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var meta = await Metadata(id, ct);
+        await ExerciseSummaryStore.Refresh(db, id, ct);
+        var all = db.ExerciseSessionSummaries.AsNoTracking().Where(x => x.ExerciseId == id);
+        var logged = all.Where(x => x.WorkingSets > 0);
+        var totals = await all.GroupBy(x => x.ExerciseId).Select(g => new
+        {
+            Sessions = g.Count(x => x.WorkingSets > 0),
+            Sets = g.Sum(x => x.WorkingSets),
+            AllSets = g.Sum(x => x.AllSets),
+            Partial = g.Count(x => x.WorkingSets > 0 && x.Partial),
+            External = g.Max(x => x.ExternalLoadMaxKg),
+            Added = g.Max(x => x.AddedLoadMaxKg),
+            Assistance = g.Min(x => x.AssistanceMinKg),
+            System = g.Max(x => x.SystemLoadMaxKg)
+        }).SingleOrDefaultAsync(ct);
+        var bestE = await Earliest(logged.Where(x => x.Estimated1RmKg != null).OrderByDescending(x => x.Estimated1RmKg), ct);
+        var heaviest = await Earliest(logged.Where(x => x.BestLoadKg != null)
+            .OrderByDescending(x => x.BestLoadKg).ThenByDescending(x => x.BestLoadReps ?? -1), ct);
+        var largestSet = await Earliest(logged.Where(x => x.LargestSetVolumeKg != null).OrderByDescending(x => x.LargestSetVolumeKg), ct);
+        var largestSession = await Earliest(logged.Where(x => x.VolumeKg != null).OrderByDescending(x => x.VolumeKg), ct);
+        var repsOnly = meta.LoadModel is LoadModels.RepsOnly or LoadModels.BodyweightContextOnly;
+        var mostReps = repsOnly
+            ? await Earliest(logged.Where(x => x.MaxReps != null).OrderByDescending(x => x.MaxReps), ct)
+            : await Earliest(logged.Where(x => x.MaxLoadedReps != null).OrderByDescending(x => x.MaxLoadedReps), ct);
+        var last = await logged.OrderByDescending(x => x.FinishedAt).ThenByDescending(x => x.SessionId)
+            .Select(x => (DateTime?)x.FinishedAt).FirstOrDefaultAsync(ct);
+        // Rep maxes name a load, so they read only movements whose entered load is the load moved.
+        var repMaxes = meta.LoadModel == LoadModels.External ? await RepMaxes(id, zone, ct) : [];
+        var clears = await db.ExerciseHistoryClears.AsNoTracking().Where(x => x.ExerciseId == id).OrderByDescending(x => x.ClearedAt)
+            .Take(10).Select(x => new ExerciseHistoryClearView(x.ClearedAt, x.RemovedSets, x.AffectedWorkouts)).ToListAsync(ct);
+        DateOnly? Day(ExerciseSessionSummary? row) => row is null ? null : LocalDay(row.FinishedAt, zone);
+        var sessions = totals?.Sessions ?? 0;
+        return new ExerciseInsight(id, meta.Name, meta.Muscle, meta.Equipment, meta.LoadModel, meta.LoadStepKg,
+            meta.IsCustom, meta.Archived, sessions, totals?.Sets ?? 0, totals?.AllSets ?? 0,
+            bestE?.Estimated1RmKg, Day(bestE), heaviest?.BestLoadKg, heaviest?.BestLoadReps, Day(heaviest),
+            largestSet?.LargestSetVolumeKg, Day(largestSet), largestSession?.VolumeKg, Day(largestSession),
+            repsOnly ? mostReps?.MaxReps : mostReps?.MaxLoadedReps, Day(mostReps),
+            last is { } lastAt ? LocalDay(lastAt, zone) : null, (totals?.Partial ?? 0) > 0, [], [], 0, sessions, sessions,
+            totals?.External, totals?.Added, totals?.Assistance, totals?.System, clears,
+            meta.Category, meta.WeightBasis, meta.TrackingMode, meta.SecondaryMuscles, repMaxes);
+    }
+
+    /// The highest value first, then the workout that reached it first.
+    private static Task<ExerciseSessionSummary?> Earliest(IOrderedQueryable<ExerciseSessionSummary> rows, CancellationToken ct)
+        => rows.ThenBy(x => x.FinishedAt).ThenBy(x => x.SessionId).FirstOrDefaultAsync(ct);
+
+    /// Each target's heaviest qualifying set across every workout; a tie at the same load and reps
+    /// names the most recent set, as the rep-max list always has.
+    private async Task<List<RepMaxRecord>> RepMaxes(Guid id, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var bests = new List<(Guid, RepMaxRecord)>();
+        foreach (var target in ExerciseRepMaxes.Targets)
+        {
+            var top = await db.ExerciseSessionRepBests.AsNoTracking().Where(x => x.ExerciseId == id && x.Target == target)
+                .OrderByDescending(x => x.LoadKg).ThenByDescending(x => x.Reps).ThenByDescending(x => x.FinishedAt).ThenBy(x => x.SessionId)
+                .FirstOrDefaultAsync(ct);
+            if (top is not null)
+                bests.Add((top.SetId, new RepMaxRecord(target, top.LoadKg, top.Reps, top.Rir, LocalDay(top.FinishedAt, zone))));
+        }
+        return ExerciseRepMaxes.Listed(bests);
+    }
+
+    /// The selected range's chart points and one page of history. A range holding more sessions
+    /// than a chart can use is thinned across its whole span, and PointsTotal says how many it
+    /// really holds. An internal reader that sums the points (trends) asks for them unthinned.
+    private async Task<ExerciseInsight> Slice(ExerciseInsight lifetime, string? range, int page, int size, TimeZoneInfo zone,
+        bool samplePoints, CancellationToken ct)
+    {
+        var today = LocalDay(DateTime.UtcNow, zone);
+        var cutoff = range switch
+        {
+            "1m" => today.AddMonths(-1),
+            "6m" => today.AddMonths(-6),
+            "1y" => today.AddYears(-1),
+            "all" => DateOnly.MinValue,
+            _ => today.AddMonths(-3)
+        };
+        var logged = db.ExerciseSessionSummaries.AsNoTracking().Where(x => x.ExerciseId == lifetime.Id && x.WorkingSets > 0);
+        var inRangeRows = logged;
+        // Local days are cut in memory; a day of margin covers every zone's offset from UTC.
+        if (cutoff != DateOnly.MinValue)
+        {
+            var from = cutoff.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
+            inRangeRows = inRangeRows.Where(x => x.FinishedAt >= from);
+        }
+        var named = inRangeRows.Join(db.Workouts.AsNoTracking(), s => s.SessionId, w => w.Id, (s, w) => new { s, w.Name });
+        var rows = await named.OrderBy(x => x.s.FinishedAt).ThenBy(x => x.s.SessionId)
+            .Select(x => new { x.s.SessionId, x.s.FinishedAt, x.Name, x.s.Estimated1RmKg, x.s.BestLoadKg, x.s.VolumeKg, x.s.RowReps, x.s.Partial, x.s.RowRir })
+            .ToListAsync(ct);
+        var inRange = rows.Select(x => new ExerciseMetricPoint(LocalDay(x.FinishedAt, zone), x.SessionId, x.Name,
+                x.Estimated1RmKg, x.BestLoadKg, x.VolumeKg, x.RowReps, x.Partial, x.RowRir))
+            .Where(x => x.Date >= cutoff).ToList();
+        return lifetime with
+        {
+            Points = samplePoints ? ExerciseChartSampling.Sample(inRange, MaxPointsPerRange) : inRange,
+            PointsTotal = inRange.Count,
+            History = await HistoryPage(logged, page, size, zone, ct),
+            Page = page, Size = size
+        };
+    }
+
+    /// Newest finished first, the chart's order reversed, paged in the database.
+    private async Task<List<ExerciseHistoryRow>> HistoryPage(IQueryable<ExerciseSessionSummary> logged, int page, int size,
+        TimeZoneInfo zone, CancellationToken ct)
+    {
+        var rows = await logged.Join(db.Workouts.AsNoTracking(), s => s.SessionId, w => w.Id, (s, w) => new { s, w })
+            .OrderByDescending(x => x.s.FinishedAt).ThenByDescending(x => x.s.SessionId)
+            .Skip(page * size).Take(size)
+            .Select(x => new { x.s.SessionId, x.w.Name, x.s.FinishedAt, x.s.WorkingSets, x.s.VolumeKg, x.s.Partial, x.w.ProgramId, x.w.ProgramNameSnapshot })
+            .ToListAsync(ct);
+        var programIds = rows.Where(x => x.ProgramId != null).Select(x => x.ProgramId!.Value).Distinct().ToList();
+        var programNames = programIds.Count == 0 ? new Dictionary<Guid, string>() : await db.Programs.AsNoTracking()
+            .Where(program => programIds.Contains(program.Id))
+            .Select(program => new { program.Id, program.Name })
+            .ToDictionaryAsync(program => program.Id, program => program.Name, ct);
+        return rows.Select(x => new ExerciseHistoryRow(x.SessionId, x.Name, LocalDay(x.FinishedAt, zone), x.WorkingSets, x.VolumeKg, x.Partial,
+            x.FinishedAt, x.ProgramId is { } programId
+                ? programNames.GetValueOrDefault(programId, x.ProgramNameSnapshot ?? "Program unavailable")
+                : x.ProgramNameSnapshot)).ToList();
+    }
+}

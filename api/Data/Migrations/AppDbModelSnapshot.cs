@@ -831,6 +831,118 @@ namespace Workout.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Workout.Api.Data.ExerciseSessionRepBest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("LoadKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Reps")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Rir")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<Guid>("SetId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "ExerciseId", "Target", "SessionId");
+
+                    b.HasIndex("UserId", "SessionId");
+
+                    b.ToTable("ExerciseSessionRepBests");
+                });
+
+            modelBuilder.Entity("Workout.Api.Data.ExerciseSessionSummary", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("AddedLoadMaxKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("AllSets")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("AssistanceMinKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("BestLoadKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("BestLoadReps")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("Estimated1RmKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("ExternalLoadMaxKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("LargestSetVolumeKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("MaxLoadedReps")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxReps")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Partial")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("RowReps")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RowRir")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<double?>("SystemLoadMaxKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("VolumeKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("WorkingSets")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "ExerciseId", "SessionId");
+
+                    b.HasIndex("UserId", "SessionId");
+
+                    b.HasIndex("UserId", "ExerciseId", "FinishedAt");
+
+                    b.ToTable("ExerciseSessionSummaries");
+                });
+
             modelBuilder.Entity("Workout.Api.Data.ExerciseSubstitution", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -887,6 +999,19 @@ namespace Workout.Api.Data.Migrations
                     b.HasIndex("UserId", "SessionId", "PendingRetention");
 
                     b.ToTable("ExerciseSubstitutions");
+                });
+
+            modelBuilder.Entity("Workout.Api.Data.ExerciseSummaryPending", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "SessionId");
+
+                    b.ToTable("ExerciseSummaryPending", (string)null);
                 });
 
             modelBuilder.Entity("Workout.Api.Data.GoogleHealthConnection", b =>
@@ -2311,7 +2436,46 @@ namespace Workout.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Workout.Api.Data.ExerciseSessionRepBest", b =>
+                {
+                    b.HasOne("Workout.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Workout.Api.Data.WorkoutSession", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workout.Api.Data.ExerciseSessionSummary", b =>
+                {
+                    b.HasOne("Workout.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Workout.Api.Data.WorkoutSession", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Workout.Api.Data.ExerciseSubstitution", b =>
+                {
+                    b.HasOne("Workout.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workout.Api.Data.ExerciseSummaryPending", b =>
                 {
                     b.HasOne("Workout.Api.Data.AppUser", null)
                         .WithMany()

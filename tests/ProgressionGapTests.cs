@@ -116,6 +116,8 @@ public sealed class ProgressionGapTests
     [InlineData(24, 60)]
     [InlineData(35, 52.5)]
     [InlineData(70, 47.5)]
+    [InlineData(200, 40)]
+    [InlineData(1100, 35)]
     public void Time_off_holds_or_reduces_the_load(int daysAgo, double expectedLoad)
     {
         var result = Suggest(8, 10, "2", [Exposure(60, 10, "2", daysAgo: daysAgo)]);

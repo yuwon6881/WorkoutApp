@@ -22,6 +22,7 @@ public static class ReadModelMaintenance
                 var first = await db.Workouts.AsNoTracking().OrderBy(x => x.StartedAt).FirstOrDefaultAsync(ct);
                 if (first != null) await WorkoutPrReadService.Get(db, [first], ct);
                 await ProgressReadService.Get(db, scope.ServiceProvider.GetRequiredService<IMemoryCache>(), ct);
+                await ExerciseSummaryStore.Refresh(db, null, ct);
                 Console.WriteLine($"Read models backfilled for account {user:N}.");
             }
             after = users[^1];

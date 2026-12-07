@@ -36,7 +36,7 @@ public record ExerciseInsight(Guid Id, string Name, string Muscle, string Equipm
     double? SystemLoadPrKg = null, List<ExerciseHistoryClearView>? HistoryClears = null,
     string Category = ExerciseCategories.FreeWeights, string WeightBasis = WeightBases.Total,
     string TrackingMode = TrackingModes.Reps, List<string>? SecondaryMuscles = null,
-    List<RepMaxRecord>? RepMaxes = null);
+    List<RepMaxRecord>? RepMaxes = null, int? PointsTotal = null);
 
 public record ExerciseClearPreview(Guid ExerciseId, string Name, int AffectedWorkouts, int AffectedSets,
     bool HasActiveWorkout, bool CanClear, string? ActiveWorkoutName = null, long HistoryRevision = 0);
@@ -116,14 +116,6 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         await gate.Commit(ct);
     }
 
-    public const int MaxPointsPerRange = 2000;
-
-    private sealed record FinishedExerciseRow(Guid Id, Guid SessionId, string LoadModel, string PrescriptionJson);
-    private sealed record FinishedSessionRow(Guid Id, string Name, DateTime? FinishedAt, Guid? ProgramId, string? ProgramNameSnapshot);
-    private sealed record FinishedSetRow(
-        Guid Id, Guid SessionExerciseId, bool Done, bool Warmup, int? DurationSeconds,
-        int Position, double? WeightKg, double? SystemLoadKg, int? Reps, double? Rpe, string? Rir, string ResistanceMode);
-
     private Task<long> HistoryRevision(CancellationToken ct) =>
         db.ResourceGenerations.AsNoTracking().Select(row => row.History).SingleOrDefaultAsync(ct);
 
@@ -197,28 +189,6 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         return new ExerciseClearPreview(id, meta.Name, affectedWorkouts, sets.Count, false, false);
     }
 
-    /// The selected range's chart points and one page of history, cut from the whole-history insight.
-    private static ExerciseInsight Slice(ExerciseInsight full, string? range, int page, int size, TimeZoneInfo zone)
-    {
-        var today = LocalDay(DateTime.UtcNow, zone);
-        var cutoff = range switch
-        {
-            "1m" => today.AddMonths(-1),
-            "6m" => today.AddMonths(-6),
-            "1y" => today.AddYears(-1),
-            "all" => DateOnly.MinValue,
-            _ => today.AddMonths(-3)
-        };
-        var inRange = full.Points.Where(x => x.Date >= cutoff);
-        var cappedPoints = inRange.TakeLast(MaxPointsPerRange).ToList();
-        return full with
-        {
-            Points = cappedPoints,
-            History = full.History.Skip(page * size).Take(size).ToList(),
-            Page = page, Size = size
-        };
-    }
-
     /// The calendar day a stored UTC instant falls on for the reader, so the chart, the records and
     /// the history list name the day the lifter trained on.
     private static DateOnly LocalDay(DateTime utc, TimeZoneInfo zone)
@@ -228,114 +198,6 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
     private static TimeZoneInfo ReaderZone(string? timeZone)
         => !string.IsNullOrWhiteSpace(timeZone) && TimeZoneInfo.TryFindSystemTimeZoneById(timeZone.Trim(), out var zone)
             ? zone : TimeZoneInfo.Utc;
-
-    /// Every chart point and history row; Slice narrows them to what was requested.
-    private async Task<ExerciseInsight> BuildInsight(Guid id, TimeZoneInfo zone, CancellationToken ct)
-    {
-        var meta = await Metadata(id, ct);
-        // This reads the exercise's whole history, so it leaves out the start-of-workout snapshots.
-        var exerciseRowsQuery = FinishedExerciseRowsQuery(id).WithoutSnapshots();
-        var rows = await exerciseRowsQuery
-            .Select(r => new FinishedExerciseRow(r.Id, r.SessionId, r.LoadModel, r.PrescriptionJson))
-            .ToListAsync(ct);
-        var finishedSessionIds = exerciseRowsQuery.Select(r => r.SessionId);
-        var sessions = await db.Workouts.AsNoTracking().WithoutSnapshots()
-            .Where(x => finishedSessionIds.Contains(x.Id))
-            .Select(x => new FinishedSessionRow(x.Id, x.Name, x.FinishedAt, x.ProgramId, x.ProgramNameSnapshot))
-            .ToDictionaryAsync(x => x.Id, ct);
-        var finishedRowIds = exerciseRowsQuery.Select(r => r.Id);
-        var allSets = rows.Count == 0 ? [] : await db.Sets.AsNoTracking().WithoutSnapshots()
-            .Where(x => finishedRowIds.Contains(x.SessionExerciseId))
-            .Select(s => new FinishedSetRow(
-                s.Id, s.SessionExerciseId, s.Done, s.Warmup, s.DurationSeconds,
-                s.Position, s.WeightKg, s.SystemLoadKg, s.Reps, s.Rpe, s.Rir, s.ResistanceMode))
-            .ToListAsync(ct);
-        var sets = allSets.Where(x => x.Done && !x.Warmup).ToList();
-        var byExercise = rows.ToDictionary(x => x.Id);
-        double? RecordedLoad(FinishedSetRow set) => EffectiveLoad(set, byExercise[set.SessionExerciseId].LoadModel);
-        // Technique sets (partials, myo-reps, drop sets) count as work and volume, but their load
-        // and reps are not straight-set strength, so estimates and records read straight sets only.
-        var techniques = rows.ToDictionary(x => x.Id, x => SetTechniques.ByPosition(x.PrescriptionJson));
-        var strengthSets = sets.Where(x => x.DurationSeconds is null && SetTechniques.IsStrengthEvidence(techniques[x.SessionExerciseId], x.Position)).ToList();
-        var strengthIds = strengthSets.Select(x => x.Id).ToHashSet();
-        var setsBySession = sets.ToLookup(x => byExercise[x.SessionExerciseId].SessionId);
-        var records = new List<(Guid SessionId, DateOnly Date, string Name, double? E1rm, double? Load, double? Volume, int? Reps, bool Partial, string? Rir)>();
-        foreach (var group in rows.GroupBy(x => x.SessionId))
-        {
-            var session = sessions[group.Key];
-            var groupSets = setsBySession[group.Key].ToList();
-            if (groupSets.Count == 0) continue;
-            var partial = groupSets.Any(x => x.DurationSeconds is null && byExercise[x.SessionExerciseId].LoadModel is LoadModels.External or LoadModels.FullBodyweight
-                && RecordedLoad(x) is null);
-            var volume = groupSets.Where(x => x.DurationSeconds is null).Select(x => (Load: RecordedLoad(x), x.Reps)).Where(x => x.Load is not null && x.Reps is not null)
-                .Select(x => x.Load!.Value * x.Reps!.Value).ToList();
-            var groupStrength = groupSets.Where(x => strengthIds.Contains(x.Id)).ToList();
-            // The same optional-effort estimate as session records and %1RM loads, so an unrated set counts here too.
-            var estimates = groupStrength.Select(x => Progression.Estimate1Rm(RecordedLoad(x), x.Reps, x.Rpe, x.Rir)).Where(x => x is not null).Select(x => x!.Value).ToList();
-            var best = groupStrength.Where(x => RecordedLoad(x) is not null).OrderByDescending(x => RecordedLoad(x)).ThenByDescending(x => x.Reps).FirstOrDefault();
-            // The row reads as one set: the heaviest load with its own reps, never reps from a lighter
-            // back-off set. Only a session with no load to show falls back to its most reps.
-            var rep = best ?? groupStrength.Where(x => x.Reps is not null).OrderByDescending(x => x.Reps).FirstOrDefault();
-            records.Add((group.Key, LocalDay(session.FinishedAt!.Value, zone), session.Name,
-                estimates.Count == 0 ? null : estimates.Max(), best == null ? null : RecordedLoad(best),
-                volume.Count == 0 ? null : volume.Sum(), rep?.Reps, partial,
-                // The effort behind the row's own set, since it is what separates two rows that read the same load and reps.
-                rep is null ? null : ExerciseRepMaxes.ReserveText(rep.Rir, rep.Rpe)));
-        }
-        var chronological = records.OrderBy(x => x.Date).ToList();
-        var history = records.OrderByDescending(x => x.Date).ThenByDescending(x => sessions[x.SessionId].FinishedAt).ToList();
-        var programIds = sessions.Values.Where(session => session.ProgramId != null)
-            .Select(session => session.ProgramId!.Value).Distinct().ToList();
-        var programNames = programIds.Count == 0 ? new Dictionary<Guid, string>() : await db.Programs.AsNoTracking()
-            .Where(program => programIds.Contains(program.Id))
-            .Select(program => new { program.Id, program.Name })
-            .ToDictionaryAsync(program => program.Id, program => program.Name, ct);
-        var historyRows = history.Select(x => new ExerciseHistoryRow(x.SessionId, x.Name, x.Date,
-            setsBySession[x.SessionId].Count(), x.Volume, x.Partial,
-            sessions[x.SessionId].FinishedAt, sessions[x.SessionId].ProgramId is { } programId
-                ? programNames.GetValueOrDefault(programId, sessions[x.SessionId].ProgramNameSnapshot ?? "Program unavailable")
-                : sessions[x.SessionId].ProgramNameSnapshot)).ToList();
-        var bestE = records.Where(x => x.E1rm is not null).OrderByDescending(x => x.E1rm).FirstOrDefault();
-        var heavy = records.Where(x => x.Load is not null).OrderByDescending(x => x.Load).FirstOrDefault();
-        var heaviestSet = strengthSets.Where(x => RecordedLoad(x) is not null)
-            .OrderByDescending(x => RecordedLoad(x)).ThenByDescending(x => x.Reps).FirstOrDefault();
-        var setRecords = strengthSets.Select(x => (Set: x, Session: sessions[byExercise[x.SessionExerciseId].SessionId], Load: RecordedLoad(x)))
-            .Where(x => x.Load is not null && x.Set.Reps is not null).ToList();
-        var largestSet = setRecords.OrderByDescending(x => x.Load!.Value * x.Set.Reps!.Value).FirstOrDefault();
-        var largestSession = records.Where(x => x.Volume is not null).OrderByDescending(x => x.Volume).FirstOrDefault();
-        var reps = meta.LoadModel is LoadModels.RepsOnly or LoadModels.BodyweightContextOnly
-            ? strengthSets.Where(x => x.Reps is > 0).Select(x => (Set: (FinishedSetRow?)x, Session: sessions[byExercise[x.SessionExerciseId].SessionId], Load: (double?)null))
-                .OrderByDescending(x => x.Set!.Reps).FirstOrDefault()
-            : setRecords.Select(x => (Set: (FinishedSetRow?)x.Set, Session: x.Session, Load: (double?)x.Load)).OrderByDescending(x => x.Set!.Reps).FirstOrDefault();
-        var last = records.OrderByDescending(x => x.Date).FirstOrDefault();
-        var points = chronological.Select(x => new ExerciseMetricPoint(x.Date, x.SessionId, x.Name, x.E1rm, x.Load, x.Volume, x.Reps, x.Partial, x.Rir)).ToList();
-        // Rep maxes name a load, so they read only movements whose entered load is the load moved.
-        var repMaxes = meta.LoadModel == LoadModels.External
-            ? ExerciseRepMaxes.From(setRecords.Select(x => (x.Set.Id, x.Set.Reps, x.Set.Rir, x.Set.Rpe, x.Load!.Value, LocalDay(x.Session.FinishedAt!.Value, zone))))
-            : [];
-        var externalLoads = strengthSets.Where(x => byExercise[x.SessionExerciseId].LoadModel == LoadModels.External && x.WeightKg is not null).Select(x => x.WeightKg!.Value).ToList();
-        var bodyweightSets = strengthSets.Where(x => byExercise[x.SessionExerciseId].LoadModel == LoadModels.FullBodyweight).ToList();
-        var addedLoads = bodyweightSets.Where(x => x.ResistanceMode == ResistanceModes.Added && x.WeightKg is not null).Select(x => x.WeightKg!.Value).ToList();
-        var assistanceLoads = bodyweightSets.Where(x => x.ResistanceMode == ResistanceModes.Assistance && x.WeightKg is not null).Select(x => x.WeightKg!.Value).ToList();
-        var systemLoads = bodyweightSets.Where(x => x.SystemLoadKg is not null).Select(x => x.SystemLoadKg!.Value).ToList();
-        var clears = await db.ExerciseHistoryClears.AsNoTracking().Where(x => x.ExerciseId == id).OrderByDescending(x => x.ClearedAt)
-            .Take(10).Select(x => new ExerciseHistoryClearView(x.ClearedAt, x.RemovedSets, x.AffectedWorkouts)).ToListAsync(ct);
-        return new ExerciseInsight(id, meta.Name, meta.Muscle, meta.Equipment, meta.LoadModel, meta.LoadStepKg,
-            meta.IsCustom, meta.Archived, records.Select(x => x.SessionId).Distinct().Count(), sets.Count, allSets.Count,
-            bestE.E1rm, bestE.E1rm is null ? null : bestE.Date, heavy.Load, heaviestSet?.Reps,
-            heaviestSet is null ? null : LocalDay(sessions[byExercise[heaviestSet.SessionExerciseId].SessionId].FinishedAt!.Value, zone), largestSet.Load is null ? null : largestSet.Load.Value * largestSet.Set.Reps!.Value,
-            largestSet.Load is null ? null : LocalDay(largestSet.Session.FinishedAt!.Value, zone), largestSession.Volume,
-            largestSession.Volume is null ? null : largestSession.Date,
-            // An exercise can have finished sessions and still no set that states both a load and
-            // reps — every load unknown, for instance — and the empty tuple's Set is null.
-            reps.Set?.Reps, reps.Set?.Reps is null ? null : LocalDay(reps.Session.FinishedAt!.Value, zone),
-            last.Date == default ? null : last.Date, records.Any(x => x.Partial), points, historyRows, 0, historyRows.Count, historyRows.Count,
-            externalLoads.Count == 0 ? null : externalLoads.Max(),
-            addedLoads.Count == 0 ? null : addedLoads.Max(),
-            assistanceLoads.Count == 0 ? null : assistanceLoads.Min(),
-            systemLoads.Count == 0 ? null : systemLoads.Max(), clears,
-            meta.Category, meta.WeightBasis, meta.TrackingMode, meta.SecondaryMuscles, repMaxes);
-    }
 
     // Weight basis, tracking mode and secondary muscles ride along so the details of an exercise
     // that has left the library (an archived custom one) still read its numbers the way it logged them.
@@ -360,12 +222,6 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
 
     private IQueryable<SessionExercise> FinishedExerciseRowsQuery(Guid id)
         => db.SessionExercises.AsNoTracking().Where(x => x.ExerciseId == id && db.Workouts.Any(w => w.Id == x.SessionId && w.FinishedAt != null));
-
-    private static double? EffectiveLoad(FinishedSetRow set, string loadModel)
-        => LoadModels.ComparableLoad(loadModel, set.WeightKg, set.SystemLoadKg);
-
-    private static double? EffectiveLoad(CompletedSet set, string loadModel)
-        => LoadModels.ComparableLoad(loadModel, set.WeightKg, set.SystemLoadKg);
 
     private static CustomExerciseView View(CustomExercise row)
         => new(row.Id, row.Name, row.Muscle, row.Equipment, row.LoadStepKg, row.LoadModel, row.MovementPattern, row.Archived, row.CreatedAt,

@@ -12,8 +12,10 @@ type Column = { key: string; label: string; cell: (point: ExerciseMetricPoint) =
 /// value for is left out rather than printed as a column of dashes, and a long history folds to
 /// its latest sessions instead of becoming a second scroll area inside the dialog (the History
 /// tab already lists every session).
-export function ExerciseProgressTable({ points, formatDate, formatEstimate, formatLoad, formatVolume }: {
+export function ExerciseProgressTable({ points, totalSessions, formatDate, formatEstimate, formatLoad, formatVolume }: {
   points: ExerciseMetricPoint[];
+  /** Sessions the range really holds; more than `points` when a very long range was thinned for the chart. */
+  totalSessions?: number | null;
   formatDate: (value: string) => string;
   /** An estimate, a logged load and a session total each read differently, so each has its own format. */
   formatEstimate: (value: number | null | undefined) => string;
@@ -34,6 +36,8 @@ export function ExerciseProgressTable({ points, formatDate, formatEstimate, form
 
   const columns = useMemo(() => allColumns.filter(column => points.some(column.present)), [allColumns, points]);
   const newestFirst = useMemo(() => [...points].reverse(), [points]);
+  const sessionCount = Math.max(totalSessions ?? 0, newestFirst.length);
+  const thinned = sessionCount > newestFirst.length;
   const totalPages = Math.ceil(newestFirst.length / expandedPageSize);
   const currentPage = Math.min(page, Math.max(0, totalPages - 1));
 
@@ -55,7 +59,7 @@ export function ExerciseProgressTable({ points, formatDate, formatEstimate, form
   return <section className="progress-table" aria-label="Session history">
     <div className="section-heading">
       <h3>Session history</h3>
-      <span className="exercise-history-count">{newestFirst.length} {newestFirst.length === 1 ? "session" : "sessions"}</span>
+      <span className="exercise-history-count">{sessionCount} {sessionCount === 1 ? "session" : "sessions"}</span>
     </div>
     <div className="chart-table-wrap">
       <div className="chart-table" role="table" aria-label="Exercise progress table" style={template}>
@@ -69,6 +73,9 @@ export function ExerciseProgressTable({ points, formatDate, formatEstimate, form
         </div>)}
       </div>
     </div>
+    {thinned && <p className="muted detail-note">
+      This range holds {sessionCount} sessions, so the chart shows {newestFirst.length} spread across it, every record included. History lists each one.
+    </p>}
     {expanded && totalPages > 1 && <div className="progress-table-pagination" role="navigation" aria-label="Session history pages">
       <Button variant="tertiary" onClick={() => setPage(p => Math.max(0, p - 1))} disabled={currentPage === 0}>
         Previous
@@ -84,7 +91,7 @@ export function ExerciseProgressTable({ points, formatDate, formatEstimate, form
       setExpanded(value => !value);
       setPage(0);
     }}>
-      {expanded ? 'Show fewer sessions' : `Show all ${newestFirst.length} sessions`}
+      {expanded ? 'Show fewer sessions' : thinned ? `Show ${newestFirst.length} charted sessions` : `Show all ${newestFirst.length} sessions`}
     </Button>}
   </section>;
 }

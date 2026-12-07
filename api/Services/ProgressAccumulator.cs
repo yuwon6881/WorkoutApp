@@ -6,7 +6,10 @@ namespace Workout.Api.Services;
 // Rebuilds hold one source batch and one aggregate per exercise, never all completed sets.
 internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states, DateTime recentCutoff)
 {
-    private readonly Dictionary<(Guid?, string), ExerciseAggregate> exercises = [];
+    /// Keyed as progression keys an exercise: by library id, or by normalized name when unlinked.
+    /// A name snapshot changes over the years (a re-seeded catalog name, an imported spelling), and
+    /// keying on it split one exercise into several entries with its sessions divided between them.
+    private readonly Dictionary<(Guid, string), ExerciseAggregate> exercises = [];
     private int sessions, workingSets, trainingMinutes, weekSessions, weekWorkingSets;
     private double totalVolume, weekVolume;
     private bool hasVolume, hasWeekVolume;
@@ -23,10 +26,14 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
             trainingMinutes += Math.Max(1, (int)Math.Round(Math.Max(0, (ended - session.StartedAt).TotalSeconds - paused) / 60));
             if (ended >= recentCutoff) weekSessions++;
         }
-        foreach (var group in rows.GroupBy(x => (x.ExerciseId, x.NameSnapshot)))
+        foreach (var group in rows.GroupBy(x => ProgressionService.Key(x.ExerciseId, x.NameSnapshot)))
         {
+            // Batches arrive newest workout first, so the first sighting carries the newest name.
             if (!exercises.TryGetValue(group.Key, out var aggregate))
-                exercises[group.Key] = aggregate = new ExerciseAggregate(group.Key.ExerciseId, group.Key.NameSnapshot);
+            {
+                var newest = group.OrderByDescending(x => sessionsById[x.SessionId].FinishedAt).ThenBy(x => x.SessionId).First();
+                exercises[group.Key] = aggregate = new ExerciseAggregate(newest.ExerciseId, newest.NameSnapshot);
+            }
             aggregate.Sessions += group.Select(x => x.SessionId).Distinct().Count();
             foreach (var exercise in group)
             {

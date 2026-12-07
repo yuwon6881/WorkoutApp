@@ -31,6 +31,9 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<SessionExercise> SessionExercises => Set<SessionExercise>();
     public DbSet<CompletedSet> Sets => Set<CompletedSet>();
     public DbSet<ExerciseProgress> Progress => Set<ExerciseProgress>();
+    public DbSet<ExerciseSessionSummary> ExerciseSessionSummaries => Set<ExerciseSessionSummary>();
+    public DbSet<ExerciseSessionRepBest> ExerciseSessionRepBests => Set<ExerciseSessionRepBest>();
+    public DbSet<ExerciseSummaryPending> PendingExerciseSummaries => Set<ExerciseSummaryPending>();
     public DbSet<ExerciseHistoryClear> ExerciseHistoryClears => Set<ExerciseHistoryClear>();
     public DbSet<AiImport> Imports => Set<AiImport>();
     public DbSet<AiUsage> Usage => Set<AiUsage>();
@@ -61,6 +64,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<TrainingReadModel>().HasKey(x => new { x.UserId, x.Kind, x.SourceId });
         m.Entity<TrainingReadModel>().HasQueryFilter(x => x.UserId == CurrentUser);
         m.Entity<TrainingReadModel>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        ConfigureExerciseSummaries(m);
         m.Entity<AppUser>().Property(x => x.DisplayName).HasMaxLength(120);
         m.Entity<AppUser>().Property(x => x.Unit).HasDefaultValue("kg");
         m.Entity<AppUser>().Property(x => x.Theme).HasDefaultValue("dark");
@@ -319,6 +323,32 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 
     private static string StepUnit() => "\"LoadStepUnit\" IN ('kg','lb')";
 
+    /// Summaries leave with their workout (and so with the account); a pending marker outlives a
+    /// deleted workout only until the next read clears it, so it hangs off the account alone.
+    private void ConfigureExerciseSummaries(ModelBuilder m)
+    {
+        var summary = m.Entity<ExerciseSessionSummary>();
+        summary.HasKey(x => new { x.UserId, x.ExerciseId, x.SessionId });
+        summary.HasQueryFilter(x => x.UserId == CurrentUser);
+        summary.HasOne<WorkoutSession>().WithMany().HasForeignKey(x => new { x.UserId, x.SessionId }).OnDelete(DeleteBehavior.Cascade);
+        summary.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        summary.HasIndex(x => new { x.UserId, x.ExerciseId, x.FinishedAt });
+        summary.HasIndex(x => new { x.UserId, x.SessionId });
+        summary.Property(x => x.RowRir).HasMaxLength(4);
+        var repBest = m.Entity<ExerciseSessionRepBest>();
+        repBest.HasKey(x => new { x.UserId, x.ExerciseId, x.Target, x.SessionId });
+        repBest.HasQueryFilter(x => x.UserId == CurrentUser);
+        repBest.HasOne<WorkoutSession>().WithMany().HasForeignKey(x => new { x.UserId, x.SessionId }).OnDelete(DeleteBehavior.Cascade);
+        repBest.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        repBest.HasIndex(x => new { x.UserId, x.SessionId });
+        repBest.Property(x => x.Rir).HasMaxLength(4);
+        var pending = m.Entity<ExerciseSummaryPending>();
+        pending.ToTable("ExerciseSummaryPending");
+        pending.HasKey(x => new { x.UserId, x.SessionId });
+        pending.HasQueryFilter(x => x.UserId == CurrentUser);
+        pending.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+
     private void Configure<T>(ModelBuilder m) where T : OwnedRecord
     {
         m.Entity<T>().HasBaseType((Type?)null);
@@ -363,14 +393,28 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         foreach (var entry in ChangeTracker.Entries<ResourceGeneration>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
             if (!MaintenanceAccess && (CurrentUser == null || entry.Entity.UserId != CurrentUser))
                 throw new InvalidOperationException("Generation ownership violation.");
+        foreach (var entry in ChangeTracker.Entries().Where(e => (e.Entity is ExerciseSessionSummary or ExerciseSessionRepBest or ExerciseSummaryPending)
+            && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            var owner = entry.Entity switch
+            {
+                ExerciseSessionSummary summary => summary.UserId,
+                ExerciseSessionRepBest best => best.UserId,
+                _ => ((ExerciseSummaryPending)entry.Entity).UserId
+            };
+            if (!MaintenanceAccess && (CurrentUser == null || owner != CurrentUser))
+                throw new InvalidOperationException("Exercise summary ownership violation.");
+        }
         var generations = await ResourceGenerationWriter.Changes(this, cancellationToken);
-        await using var transaction = generations.Count > 0 && Database.CurrentTransaction == null
+        var summariesPending = await ExerciseSummaryPendingWriter.Affected(this, cancellationToken);
+        await using var transaction = (generations.Count > 0 || summariesPending.Count > 0) && Database.CurrentTransaction == null
             ? await Database.BeginTransactionAsync(cancellationToken) : null;
         // Changes are accepted only once the generation bump has been written and our own
         // transaction committed: if either fails the rows roll back, and the tracked edits must
         // stay pending so a retry on this context writes them again.
         var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
         foreach (var generation in generations) await ResourceGenerationWriter.Write(this, generation, cancellationToken);
+        await ExerciseSummaryPendingWriter.Write(this, summariesPending, cancellationToken);
         if (transaction != null) await transaction.CommitAsync(cancellationToken);
         if (acceptAllChangesOnSuccess) ChangeTracker.AcceptAllChanges();
         return saved;

@@ -26,6 +26,9 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
         var rows = await (from exercise in db.SessionExercises.AsNoTracking()
                 join session in db.Workouts.AsNoTracking() on exercise.SessionId equals session.Id
                 where !session.Active && session.FinishedAt != null &&
+                    // A slot left in the program but not done is not a session of the exercise; it
+                    // would otherwise take a place in the limit and push real sets out.
+                    db.Sets.Any(set => set.SessionExerciseId == exercise.Id && set.Done && !set.Warmup) &&
                     // Matched the way progression keys history: by exercise when resolved, by name otherwise.
                     (exerciseId != null
                         ? exercise.ExerciseId == exerciseId

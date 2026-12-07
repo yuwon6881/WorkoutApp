@@ -16,10 +16,14 @@ public sealed partial class WorkoutService
         return batch.GetValueOrDefault(key) ?? [];
     }
 
-    /// Loads all planned exercise histories with one bounded set of database reads. Catalog IDs
-    /// use a per-key top-30 query; unresolved names retain the legacy recent-60 matching rule.
-    /// Machines and cables read only workouts done at the active gym, which a workout cannot
-    /// change while open, so it is also the gym the open workout records.
+    /// The most recent sessions each exercise's history reads, matching the per-ordinal cap below.
+    private const int ExposureSessions = 30;
+
+    /// Loads all planned exercise histories with a bounded set of database reads. Only exercise
+    /// rows holding a completed working set are history: a slot left in the program but skipped,
+    /// or a row in a workout where the movement was not done, must not push real sets out of the
+    /// thirty sessions read. Machines and cables read only workouts done at the active gym, which a
+    /// workout cannot change while open, so it is also the gym the open workout records.
     private async Task<Dictionary<(Guid? ExerciseId, string NameKey), Dictionary<int, List<SetExposure>>>> PreviousExposuresBatch(
         IEnumerable<(Guid? ExerciseId, string Name)> requested, CancellationToken ct)
     {
@@ -32,7 +36,8 @@ public sealed partial class WorkoutService
             {
                 Id = e.Id, SessionId = e.SessionId, ExerciseId = e.ExerciseId, NameSnapshot = e.NameSnapshot,
                 PrescriptionJson = e.PrescriptionJson, Position = e.Position, FinishedAt = w.FinishedAt, GymProfileId = w.GymProfileId
-            });
+            })
+            .Where(x => db.Sets.Any(s => s.SessionExerciseId == x.Id && s.Done && !s.Warmup));
         var matches = new List<PreviousExposureMatch>();
         if (ids.Count > 0)
         {
@@ -45,16 +50,7 @@ public sealed partial class WorkoutService
                 await AddCatalogMatches(matches, [.. ids.Where(scoped.Contains)], query.Where(x => x.GymProfileId == activeGym), ct);
         }
         if (names.Count > 0)
-        {
-            // An unlinked machine or cable exercise, named as one, is held to its gym like a linked one.
-            var scopedNames = names.Where(GymScopedHistory.AppliesToName).ToHashSet(StringComparer.Ordinal);
-            var nameGym = scopedNames.Count == 0 ? null : await GymProfiles.ActiveId(db, ct);
-            var unresolvedMatches = await query.Where(x => x.ExerciseId == null).OrderByDescending(x => x.FinishedAt)
-                .Take(Math.Min(600, Math.Max(60, names.Count * 60))).ToListAsync(ct);
-            matches.AddRange(unresolvedMatches.Where(x => names.Contains(CatalogService.Normalize(x.NameSnapshot)) &&
-                    (!scopedNames.Contains(CatalogService.Normalize(x.NameSnapshot)) || nameGym is { } gymId && x.GymProfileId == gymId))
-                .Select(x => new PreviousExposureMatch(x.Id, x.SessionId, x.ExerciseId, x.NameSnapshot, x.PrescriptionJson, x.Position, x.FinishedAt)));
-        }
+            await AddNameMatches(matches, names, query, ct);
         var matchIds = matches.Select(x => (Guid)x.Id).ToList();
         if (matchIds.Count == 0) return [];
         var sets = await db.Sets.AsNoTracking().Where(s => matchIds.Contains(s.SessionExerciseId) && s.Done && !s.Warmup)
@@ -63,7 +59,7 @@ public sealed partial class WorkoutService
         var output = new Dictionary<(Guid? ExerciseId, string NameKey), Dictionary<int, List<SetExposure>>>();
         foreach (var group in matches.GroupBy(x => x.ExerciseId is { } id ? (Guid?)(id) : null))
         {
-            foreach (var match in group.OrderByDescending(x => x.FinishedAt).ThenBy(x => x.Position))
+            foreach (var match in group.OrderByDescending(x => x.FinishedAt).ThenBy(x => x.SessionId).ThenBy(x => x.Position))
             {
                 var key = (match.ExerciseId, match.ExerciseId is null ? CatalogService.Normalize(match.NameSnapshot) : "");
                 if (!output.TryGetValue(key, out var exposures)) { exposures = []; output[key] = exposures; }
@@ -120,29 +116,92 @@ public sealed partial class WorkoutService
         })).ToList();
     }
 
-    /// Keep the shared read bounded for long histories. A sparse exercise gets a targeted top-30
-    /// fill only when it did not appear in the recent window; ordinary starts stay at one query
-    /// without relying on provider-specific window-function translation.
+    /// Keep the shared read bounded for long histories. A sparse exercise gets a targeted fill of
+    /// its newest thirty sessions only when the recent window may not hold them; ordinary starts
+    /// stay at one query without relying on provider-specific window-function translation.
     private static async Task AddCatalogMatches(List<PreviousExposureMatch> matches, List<Guid> ids, IQueryable<ExposureRow> query,
         CancellationToken ct)
     {
         if (ids.Count == 0) return;
         var window = Math.Min(4800, Math.Max(120, ids.Count * 120));
-        var catalogMatches = await query.Where(x => x.ExerciseId != null && ids.Contains(x.ExerciseId.Value))
-            .OrderByDescending(x => x.FinishedAt).Take(window).ToListAsync(ct);
-        // A window that came back short already holds every exposure, so a sparse exercise
-        // only needs its own read when older history may lie beyond the window.
+        var catalogMatches = await Newest(query.Where(x => x.ExerciseId != null && ids.Contains(x.ExerciseId.Value)))
+            .Take(window).ToListAsync(ct);
+        // A window that came back short already holds every exposure. A full one may have cut its
+        // oldest session part-way, so that session never counts toward an exercise's thirty.
         var windowFull = catalogMatches.Count == window;
+        Guid? cut = windowFull ? catalogMatches[^1].SessionId : null;
         foreach (var id in ids)
         {
-            var selected = catalogMatches.Where(x => x.ExerciseId == id).Take(30).ToList();
-            if (selected.Count < 30 && windowFull)
-            {
-                selected = await query.Where(x => x.ExerciseId == id).OrderByDescending(x => x.FinishedAt).Take(30).ToListAsync(ct);
-            }
-            matches.AddRange(selected.Select(x => new PreviousExposureMatch(x.Id, x.SessionId, x.ExerciseId, x.NameSnapshot, x.PrescriptionJson, x.Position, x.FinishedAt)));
+            var rows = catalogMatches.Where(x => x.ExerciseId == id).ToList();
+            var complete = rows.Select(x => x.SessionId).Where(session => session != cut).Distinct().Count();
+            var selected = complete >= ExposureSessions || !windowFull
+                ? NewestSessions(rows)
+                : await NewestSessions(query.Where(x => x.ExerciseId == id), ct);
+            matches.AddRange(selected.Select(Match));
         }
     }
+
+    /// Unlinked rows carry only a written name, and the normalized name key cannot be computed
+    /// in SQL. Instead of judging a fixed recent window of every unlinked exercise (where sixty
+    /// other entries, or another gym's, hid an exercise's whole history), page back through a
+    /// narrow projection until each requested name has its thirty sessions or history runs out.
+    private async Task AddNameMatches(List<PreviousExposureMatch> matches, HashSet<string> names, IQueryable<ExposureRow> query,
+        CancellationToken ct)
+    {
+        // An unlinked machine or cable exercise, named as one, is held to its gym like a linked one.
+        var scopedNames = names.Where(GymScopedHistory.AppliesToName).ToHashSet(StringComparer.Ordinal);
+        var nameGym = scopedNames.Count == 0 ? null : await GymProfiles.ActiveId(db, ct);
+        var found = names.ToDictionary(name => name, _ => new List<Guid>(), StringComparer.Ordinal);
+        var selectedIds = new List<Guid>();
+        const int page = 500;
+        var unlinked = Newest(query.Where(x => x.ExerciseId == null))
+            .Select(x => new { x.Id, x.SessionId, x.NameSnapshot, x.GymProfileId });
+        for (var offset = 0; found.Values.Any(sessions => sessions.Count < ExposureSessions); offset += page)
+        {
+            var rows = await unlinked.Skip(offset).Take(page).ToListAsync(ct);
+            foreach (var row in rows)
+            {
+                var key = CatalogService.Normalize(row.NameSnapshot);
+                if (!found.TryGetValue(key, out var sessions)) continue;
+                if (scopedNames.Contains(key) && (nameGym is not { } gymId || row.GymProfileId != gymId)) continue;
+                if (!sessions.Contains(row.SessionId))
+                {
+                    // Rows arrive newest session first, so a full list has already kept every row
+                    // of its thirty sessions and can skip the older ones.
+                    if (sessions.Count >= ExposureSessions) continue;
+                    sessions.Add(row.SessionId);
+                }
+                selectedIds.Add(row.Id);
+            }
+            if (rows.Count < page) break;
+        }
+        if (selectedIds.Count == 0) return;
+        foreach (var chunk in selectedIds.Chunk(500))
+            matches.AddRange((await query.Where(x => chunk.Contains(x.Id)).ToListAsync(ct)).Select(Match));
+    }
+
+    /// Newest finished workout first, with ties broken the same way on every read.
+    private static IQueryable<ExposureRow> Newest(IQueryable<ExposureRow> rows)
+        => rows.OrderByDescending(x => x.FinishedAt).ThenBy(x => x.SessionId).ThenBy(x => x.Position);
+
+    /// Every row of the newest thirty sessions, so a movement done twice in one workout does not
+    /// spend two of them.
+    private static List<ExposureRow> NewestSessions(List<ExposureRow> newestFirst)
+    {
+        var keep = newestFirst.Select(x => x.SessionId).Distinct().Take(ExposureSessions).ToHashSet();
+        return newestFirst.Where(x => keep.Contains(x.SessionId)).ToList();
+    }
+
+    private static async Task<List<ExposureRow>> NewestSessions(IQueryable<ExposureRow> rows, CancellationToken ct)
+    {
+        var sessions = await rows.GroupBy(x => new { x.SessionId, x.FinishedAt })
+            .Select(group => group.Key).OrderByDescending(x => x.FinishedAt).ThenBy(x => x.SessionId)
+            .Take(ExposureSessions).Select(x => x.SessionId).ToListAsync(ct);
+        return sessions.Count == 0 ? [] : await Newest(rows.Where(x => sessions.Contains(x.SessionId))).ToListAsync(ct);
+    }
+
+    private static PreviousExposureMatch Match(ExposureRow x)
+        => new(x.Id, x.SessionId, x.ExerciseId, x.NameSnapshot, x.PrescriptionJson, x.Position, x.FinishedAt);
 
     private async Task<HashSet<Guid>> GymScopedIds(List<Guid> ids, CancellationToken ct)
     {

@@ -37,8 +37,9 @@ public sealed class PersonalTrendsService(AppDb db, ExerciseService exercises, M
         var trends = new List<PersonalExerciseTrend>(ids.Count);
         foreach (var id in ids)
         {
-            // The insight caps a range at MaxPointsPerRange sessions, so every read stays bounded.
-            var insight = await exercises.Insight(id, value, 0, 1, ct, timeZone);
+            // Every session in the range, unthinned, so period counts and volume sums stay exact;
+            // the trend returns per-period totals, so its own response stays bounded.
+            var insight = await exercises.Insight(id, value, 0, 1, ct, timeZone, samplePoints: false);
             trends.Add(Trend(insight, bucket));
         }
         return new PersonalTrends(value, bucket, muscles.From, muscles.To,
