@@ -84,7 +84,8 @@ public sealed record SetProgressionSuggestion(
     // can let the lifter train at the end of the band they choose. Absent for anything else.
     PercentBandLoads? PercentBand = null,
     // The frozen total resistance from that exposure, separate from the weight the lifter entered.
-    double? PreviousSystemLoadKg = null);
+    double? PreviousSystemLoadKg = null,
+    string? PreviousRir = null, double? PreviousRpe = null);
 
 public sealed record PercentBandLoads(double LowerKg, double MiddleKg, double UpperKg);
 

@@ -87,7 +87,7 @@ public static class BodyweightProgression
         var reason = adjusted
             ? "Bodyweight adjustment: the entered load accounts for your current Nutrition bodyweight. " + suggestion.Reason
             : source is null && resistanceMode == ResistanceModes.Bodyweight
-                ? "First time through at your Nutrition bodyweight. Log actual reps and effort." : suggestion.Reason;
+                ? "No comparable set found at your Nutrition bodyweight. Log actual reps and effort." : suggestion.Reason;
         return suggestion with { SuggestedLoadKg = input, SuggestedSystemLoadKg = system,
             PreviousLoadKg = source?.ResistanceMode == resistanceMode ? source.LoadKg : null,
             PreviousSystemLoadKg = source?.SystemLoadKg,

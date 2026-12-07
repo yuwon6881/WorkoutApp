@@ -1,7 +1,7 @@
 import { Flame, Hash, History, Timer, TrendingUp, Weight } from 'lucide-react';
 import type { Preferences, SessionExercise } from '../types';
 import { DEFAULT_EFFORT_TARGET, showReps, targetRirLabel } from '../lib/training';
-import { previousSetSummaries } from '../lib/previousSets';
+import { previousSetSummaries, summarize } from '../lib/previousSets';
 import { targetReserve } from '../lib/liveAdjustment';
 import { isTimedExercise, showTimedTarget } from '../lib/setDuration';
 import { setTarget } from '../lib/setTarget';
@@ -84,6 +84,17 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
             // The same load the set row shows, so the column and this list never disagree.
             const suggestedWeight = loggedSet ? setTarget(loggedSet, p, exercise, unit, trackRir).load : null;
 
+            const suggestion = loggedSet?.suggestion;
+            const date = suggestion?.sourceDate ? new Date(suggestion.sourceDate) : null;
+            const result = suggestion && summarize({
+              weightKg: suggestion.previousLoadKg ?? null, reps: suggestion.previousReps ?? null,
+              rir: suggestion.previousRir, rpe: suggestion.previousRpe ?? null, warmup: false
+            }, exercise, unit, trackRir);
+            const reference = [
+              date && Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { dateStyle: 'medium' }) : null,
+              result
+            ].filter(Boolean).join(' · ');
+
             return (
               <li key={setIndex}>
                 <div className="plan-set-header">
@@ -119,6 +130,9 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
                     )}
                   </div>
                 </div>
+                {reference && <p className="plan-set-note">Target based on {reference}</p>}
+                {suggestion?.reason && (compactBodyweightNote || suggestion.reason !== exercise.progression?.reason) &&
+                  <p className="plan-set-note">{suggestion.reason}</p>}
                 <LastTimeRow value={previousSets[setIndex]} status={previousStatus} />
                 {p.notes && <p className="plan-set-note">{p.notes}</p>}
               </li>

@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { historyChanged } from './preparedWorkout';
 import type { Session } from '../types';
 import { preparedSessionToPreview } from './preparedWorkoutPreview';
 import { summarizeSets } from './setSummary';
 import { estimateWorkoutMinutes } from './workoutEstimate';
+
+it('detects superseded history without assuming missing offline versions changed', () => {
+  const key = JSON.stringify([{ history: 'a' }, 1, 'gym']);
+  expect(historyChanged(key, 'b')).toBe(true);
+  expect(historyChanged(key, 'a')).toBe(false);
+  expect(historyChanged(key, undefined)).toBe(false);
+  expect(historyChanged('legacy', 'a')).toBe(false);
+});
 
 const preparedSession: Session = {
   id: 'prepared-1',

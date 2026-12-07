@@ -905,6 +905,10 @@ test('build a workout, log a set against the server, and see it in history', asy
     await expect(again.locator('.suggestion-text').first()).toHaveText('60 kg');
     await expect(again.getByRole('spinbutton', { name: 'Barbell bench press set 1 weight', exact: true })).toHaveValue('60');
     await expect(again.getByRole('spinbutton', { name: 'Barbell bench press set 1 reps', exact: true })).toHaveValue('9');
+    await again.getByRole('button', { name: 'Targets', exact: true }).click();
+    const targets = page.getByRole('dialog', { name: /Barbell bench press targets/i });
+    await expect(targets.getByText(/Target based on .*60 kg × 8/).first()).toBeVisible();
+    await targets.getByRole('button', { name: 'Close dialog', exact: true }).click();
     // Discard lives in the workout's options menu, away from the thumb zone's primary actions.
     await again.getByRole('button', { name: 'Workout options', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Discard workout', exact: true }).click();

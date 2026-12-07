@@ -32,6 +32,17 @@ const exercise: SessionExercise = {
 };
 
 describe('WorkoutTargetsModal', () => {
+  it('separates the recommendation source from last time', () => {
+    const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {
+      exercise: { ...exercise, prescription: [plan(false)], sets: [{ ...set(0, false, 60),
+        suggestion: { ...suggestion(60), previousLoadKg: 60, previousReps: 6, previousRir: '2' } }] },
+      unit: 'kg', trackRir: true, previousSets: ['52.5 kg × 6'], onClose: () => {}
+    }));
+    expect(markup).toContain('60 kg × 6 · 2 RIR');
+    expect(markup).toContain('2026');
+    expect(markup).toContain('Last time was easy.');
+  });
+
   it('keeps weighted pull-up targets and history with a one-line adjustment note', () => {
     const reason = 'Bodyweight adjustment: the entered load accounts for your current Nutrition bodyweight. Same load, one more rep.';
     const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {

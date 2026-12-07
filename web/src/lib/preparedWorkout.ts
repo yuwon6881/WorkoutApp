@@ -4,6 +4,15 @@ export type PreparedWorkout = { session: Session; startBy: string };
 type StoredWorkout = PreparedWorkout & { accountId: string; savedAt: number; key: string };
 const storageKey = 'workout-prepared-next-v1';
 
+// The first element of the saved preparation key contains the server resource versions.
+export function historyChanged(key: string, current?: string): boolean {
+  if (!current) return false;
+  try {
+    const previous = JSON.parse(key)?.[0]?.history;
+    return typeof previous === 'string' && previous !== current;
+  } catch { return false; }
+}
+
 export function readPreparedWorkout(accountId: string, templateId: string): StoredWorkout | null {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as StoredWorkout | null;

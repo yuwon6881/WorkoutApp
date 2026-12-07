@@ -23,11 +23,12 @@ internal static class PrescriptionProgression
             ? Suggest(prescription, history, progressionMode, loads, revision, resistanceMode, selectLoad, sameProgressionLoad: sameProgressionLoad)
             : null;
         var technique = SetTechniques.Of(prescription);
-        history = history.Where(exposure => exposure.Technique == technique).ToList();
+        var repsOnly = resistanceMode == ResistanceModes.RepsOnly;
+        history = history.Where(exposure => exposure.Technique == technique && exposure.Reps is not null &&
+            (repsOnly || selector(exposure) is not null)).ToList();
         history = ProgressionHistory.Prepare(history, min, max, goal);
         var source = history.FirstOrDefault();
         var load = source is null ? null : selector(source);
-        var repsOnly = resistanceMode == ResistanceModes.RepsOnly;
         bool SameProgressionLoad(SetExposure exposure) => source is not null &&
             (sameProgressionLoad?.Invoke(source, exposure) ?? ProgressionEvidence.SameLoad(load, selector(exposure)));
 
@@ -36,11 +37,12 @@ internal static class PrescriptionProgression
                 source?.SessionId == Guid.Empty ? null : source?.SessionId,
                 source?.CompletedAt == DateTime.MinValue ? null : source?.CompletedAt,
                 mode, revision, false, selectLoad is null ? null : weight, resistanceMode, transition,
-                PreviousLoadKg: repsOnly ? null : load, PreviousReps: source?.Reps);
+                PreviousLoadKg: repsOnly ? null : load, PreviousReps: source?.Reps,
+                PreviousRir: source?.Rir, PreviousRpe: source?.Rpe);
 
         if (source?.Reps is not { } actual || load is null && !repsOnly)
-            return Result(null, min ?? 0, repsOnly ? "First time through. Log actual reps and effort."
-                : "First time through. Enter the load you actually use.");
+            return Result(null, min ?? 0, repsOnly ? "No comparable completed set found for this target. Log actual reps and effort."
+                : "No comparable completed set found for this target. Check the gym, set number and technique. Enter the load you actually use.");
 
         var reserve = ProgressionEvidence.Reserve(source);
         var lower = min ?? actual;

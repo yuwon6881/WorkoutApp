@@ -9,7 +9,7 @@ type SummarizedExercise = Pick<SessionExercise, 'exerciseId' | 'sets' | 'prescri
 
 /// The weight a finished set was lifted with, as the set row enters it: "15 kg/side", "+10 kg" for
 /// added load, "20 kg assist", "BW" for a plain bodyweight movement. Null when there is none to show.
-function loadText(set: LoggedSet, exercise: SummarizedExercise, unit: Unit): string | null {
+function loadText(set: Pick<LoggedSet, 'weightKg'>, exercise: SummarizedExercise, unit: Unit): string | null {
   const entry = loadEntryFor(exercise);
   if (entry === 'bodyweight') return 'BW';
   if (entry === 'none' || set.weightKg === null) return null;
@@ -20,7 +20,7 @@ function loadText(set: LoggedSet, exercise: SummarizedExercise, unit: Unit): str
 /// What one finished set read last time: "15 kg × 8 · 2 RIR", without the reserve for a warm-up or
 /// when reps in reserve is not tracked, and "40 kg · 0:45" for a hold. The reps alone stand when no
 /// weight was logged, and a set with nothing recorded stays absent.
-function summarize(set: LoggedSet, exercise: SummarizedExercise, unit: Unit, trackRir: boolean): string | null {
+export function summarize(set: Pick<LoggedSet, 'weightKg' | 'reps' | 'durationSeconds' | 'warmup' | 'rir' | 'rpe'>, exercise: SummarizedExercise, unit: Unit, trackRir: boolean): string | null {
   const load = loadText(set, exercise, unit);
   if (exercise.trackingMode === 'duration') {
     const time = set.durationSeconds == null ? null : showSetDuration(set.durationSeconds);

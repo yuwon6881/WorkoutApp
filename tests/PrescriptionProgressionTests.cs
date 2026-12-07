@@ -8,6 +8,28 @@ public sealed class PrescriptionProgressionTests
     private static SetExposure Exposure(double load, int reps, double? rpe, string? rir = null)
         => new(Guid.NewGuid(), DateTime.UtcNow, load, reps, rpe, Rir: rir);
 
+    [Fact]
+    public void Recent_success_beats_an_older_exact_prescription()
+    {
+        var recent = Exposure(60, 6, null, "2") with { HasPrescription = true, RepMin = 5, RepMax = 8, TargetRpe = 8 };
+        var older = recent with { SessionId = Guid.NewGuid(), CompletedAt = recent.CompletedAt.AddDays(-7), LoadKg = 52.5, RepMin = 6, RepMax = 6 };
+        var result = Progression.SuggestSet(6, 6, 8, [recent, older], "normal", 2.5);
+        Assert.Equal(recent.SessionId, result.SourceSessionId);
+        Assert.Equal("2", result.PreviousRir);
+        Assert.True(result.SuggestedLoadKg >= 60);
+        Assert.Equal(6, result.SuggestedReps);
+    }
+
+    [Fact]
+    public void Missing_load_uses_the_last_complete_set()
+    {
+        var complete = Exposure(60, 6, 8);
+        var incomplete = complete with { SessionId = Guid.NewGuid(), LoadKg = null };
+        var result = Progression.SuggestSet(6, 6, 8, [incomplete, complete], "normal", 2.5);
+        Assert.Equal(complete.SessionId, result.SourceSessionId);
+        Assert.DoesNotContain("First time", Progression.SuggestSet(6, 6, 8, [incomplete], "normal", 2.5).Reason);
+    }
+
     // The logger says whether a suggestion adds weight, adds reps or repeats, so each suggestion
     // carries the load and reps of the exposure it was built from.
     [Fact]

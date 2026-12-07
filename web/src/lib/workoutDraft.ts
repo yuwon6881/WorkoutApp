@@ -180,7 +180,7 @@ export function nextPendingSet(exercise: SessionExercise | undefined): number {
 }
 
 // Effort is recorded as RIR; RPE is kept alongside as 10 − RIR for sets below 5 RIR.
-export function effortValue(set: LoggedSet): number | null {
+export function effortValue(set: Pick<LoggedSet, 'rir' | 'rpe'>): number | null {
   if (set.rir === '5+') return 5;
   return set.rpe !== null ? Math.round(10 - set.rpe) : null;
 }

@@ -16,7 +16,18 @@ internal static class ProgressionHistory
 
         var matched = working.Where(exposure => !ProgressionEvidence.Changed(exposure, min, max, goal)).ToList();
         if (matched.Count == 0 || matched.Count == working.Count) return working;
-        return (working[0].CompletedAt - matched[0].CompletedAt).TotalDays <= MatchWindowDays ? matched : working;
+        if ((working[0].CompletedAt - matched[0].CompletedAt).TotalDays > MatchWindowDays) return working;
+
+        // A different printed range can still demonstrate today's exact target. Use
+        // the demonstrated load while retaining the matching days for context.
+        var latest = working[0];
+        if (latest.ResistanceMode == ResistanceModes.External && matched[0].ResistanceMode == ResistanceModes.External &&
+            latest.LoadKg > matched[0].LoadKg && latest.Reps is { } reps && reps >= min && reps <= max &&
+            goal is { } target && ProgressionEvidence.Reserve(latest.Rir, latest.Rpe) >= target &&
+            ProgressionEvidence.Reserve(latest) >= target)
+            return [latest, .. matched];
+
+        return matched;
     }
 
     /// A session that trained the movement twice (a top set and back-off sets as separate rows)

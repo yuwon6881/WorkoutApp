@@ -101,7 +101,7 @@ export default function App() {
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
   const finishPending = recovery?.operations.some(operation => operation.type === 'finish');
-  const prepared = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
+  const { session: prepared, outdated } = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
   const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait, openSavedCopy } = useStartupWait({
     data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
     onConfirmed: () => runDockAction(),
@@ -385,7 +385,7 @@ export default function App() {
           <AlertTriangle size={17} />An earlier workout has local changes that need review. They have not been applied to the current workout.
           <Button variant="secondary" onClick={() => { setReviewRecovery(true); setTraining(true); }}>Review saved workout</Button>
         </div>}
-        {(!online || (app.unconfirmed && !loading)) && <div className="error-banner" role="status"><WifiOff size={17} />{prepared || recovery ? 'Offline. Your saved workout is available.' : 'Offline. Connect to load your next workout.'}<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
+        {(!online || (app.unconfirmed && !loading)) && <div className="error-banner" role="status"><WifiOff size={17} />{prepared && outdated ? 'Offline. Saved targets use older history. Reconnect to refresh or adjust weights while logging.' : prepared || recovery ? 'Offline. Your saved workout is available.' : 'Offline. Connect to load your next workout.'}<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
         {actionError && <CardFeedback title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
 
