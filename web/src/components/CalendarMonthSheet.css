@@ -184,9 +184,8 @@
   border-bottom: 1px solid var(--border);
   margin-bottom: 4px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 620;
-  letter-spacing: 0.02em;
+  font-size: var(--font-secondary);
+  font-weight: 600;
   text-align: center;
 }
 .calendar-sheet-week {
