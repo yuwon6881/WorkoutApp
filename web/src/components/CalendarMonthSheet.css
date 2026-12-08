@@ -1,5 +1,5 @@
-/* The calendar sheet opened from the Overview's week range: year chips, a month bar, the month as
-   whole weeks, and that month's totals. */
+/* The calendar sheet opened from the Overview's week range: a title bar (month and year, Today and
+   the arrows), the month as whole weeks, and that month's totals. */
 .calendar-month-sheet {
   width: min(440px, calc(100% - 28px));
 }
@@ -7,44 +7,76 @@
 .calendar-sheet-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px 20px 20px;
+  gap: 12px;
+  padding: 12px 20px 20px;
 }
-
-/* Years: a short wrapping row of chips, newest first. */
-.calendar-year-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.calendar-year-chips .calendar-year-chip.button {
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 1023px) {
-  .calendar-year-chips .calendar-year-chip.button {
-    min-height: 44px;
+@media (max-width: 639px) {
+  .calendar-sheet-body {
+    padding: 8px 16px 16px;
   }
 }
-.calendar-year-chips .calendar-year-chip.button[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 
-/* Month bar: the same shape as the Overview's week bar, its label opening the month picker. */
-.calendar-sheet-month-nav {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+/* Title bar: the month reads like a heading on the leading edge (its year quieter beside it) and
+   opens the months of the year; Today and the arrows sit together on the trailing edge. */
+.calendar-sheet-toolbar {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+}
+.calendar-sheet-month-label.button {
+  min-width: 0;
+  min-height: 44px;
+  margin-left: -10px;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 740;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+/* Buttons share one forced label size app-wide, so the heading size sits on the label's spans. */
+.calendar-sheet-month-name,
+.calendar-sheet-month-year {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.calendar-sheet-month-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calendar-sheet-month-year {
+  flex: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+.calendar-sheet-month-label[aria-expanded="true"] .calendar-sheet-month-year {
+  color: var(--text);
+  font-weight: 740;
+}
+.calendar-sheet-month-caret {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--motion-control) var(--motion-ease);
+}
+.calendar-sheet-month-label[aria-expanded="true"] .calendar-sheet-month-caret {
+  transform: rotate(180deg);
+}
+.calendar-sheet-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.calendar-sheet-today.button {
+  min-height: 44px;
+  margin-right: 4px;
+  padding: 0 12px;
+  color: var(--accent);
+  font-size: var(--font-secondary);
+  font-weight: 680;
 }
 .calendar-sheet-arrow.button {
   width: 44px;
@@ -52,27 +84,13 @@
   height: 44px;
   padding: 0;
   border-radius: var(--radius-control);
-  color: var(--muted);
+  color: var(--text);
+}
+.calendar-sheet-arrow.button:disabled {
+  color: var(--faint);
 }
 .calendar-sheet-arrow.button:hover:not(:disabled) > svg {
   transform: none;
-}
-.calendar-sheet-month-label.button {
-  justify-self: center;
-  min-height: 40px;
-  padding: 0 12px;
-  gap: 6px;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 720;
-  font-variant-numeric: tabular-nums;
-}
-.calendar-sheet-month-caret {
-  color: var(--muted);
-  transition: transform var(--motion-control) var(--motion-ease);
-}
-.calendar-sheet-month-label[aria-expanded="true"] .calendar-sheet-month-caret {
-  transform: rotate(180deg);
 }
 
 /* Months of the year: the name, how many workouts, and a meter against the year's busiest month.
@@ -81,7 +99,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  min-height: 288px;
+  min-height: 300px;
   align-content: start;
 }
 .calendar-month-grid .calendar-month-tile.button {
@@ -147,13 +165,14 @@
   transition: width var(--motion-control) var(--motion-ease);
 }
 
-/* The month as weeks; the week the Overview shows sits in a soft band. Six rows are reserved so a
-   five-week month does not shift the totals under it. */
+/* The month as weeks; the week the Overview shows sits in a soft band. The grid keeps one height
+   and its weeks share it, so a five-week month fills the space instead of leaving a gap above the
+   totals, and nothing under it moves between months. */
 .calendar-sheet-grid {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-height: 288px;
+  min-height: 300px;
 }
 .calendar-sheet-weekdays,
 .calendar-sheet-week {
@@ -161,13 +180,17 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .calendar-sheet-weekdays {
-  padding-bottom: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
   color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 620;
+  letter-spacing: 0.02em;
   text-align: center;
 }
 .calendar-sheet-week {
+  flex: 1 1 0;
   border-radius: var(--radius-control);
 }
 /* The week the Overview shows: a quiet band with an accent hairline, so it reads as "here". */
@@ -188,6 +211,7 @@
   display: grid;
   place-items: center;
   width: 100%;
+  height: 100%;
   min-height: 44px;
   padding: 3px 0;
   border: 0;
@@ -204,8 +228,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   font-size: 14px;
   font-weight: 620;
@@ -222,17 +246,20 @@
   color: var(--on-accent);
   font-weight: 720;
 }
-/* The open workout's day: a soft disc with a dashed ring, still under way. */
+/* The open workout's day: a soft disc with a ring, still under way. */
 .calendar-sheet-day.state-in_progress .calendar-sheet-day-number {
   background: var(--accent-soft);
   color: var(--accent);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
+/* Days still to come are quieter than past rest days; neighbouring months' days quieter still. */
 .calendar-sheet-day.is-ahead .calendar-sheet-day-number {
-  color: var(--faint);
+  color: var(--muted);
+  font-weight: 560;
 }
 .calendar-sheet-day.is-outside .calendar-sheet-day-number {
   color: var(--faint);
+  font-weight: 520;
 }
 .calendar-sheet-day.is-outside.state-completed .calendar-sheet-day-number {
   background: var(--accent-soft);
@@ -251,20 +278,23 @@
   font-weight: 720;
 }
 
+/* The month's totals: one tray split by hairlines rather than three loose boxes. */
 .calendar-sheet-totals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
   margin: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
 }
 .calendar-sheet-totals > div {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+  padding: 10px 14px;
   min-width: 0;
+}
+.calendar-sheet-totals > div + div {
+  border-left: 1px solid var(--border);
 }
 .calendar-sheet-totals dt {
   color: var(--muted);
@@ -282,21 +312,64 @@
   font-variant-numeric: tabular-nums;
 }
 .calendar-sheet-totals small {
+  color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 560;
 }
 .calendar-sheet-error {
   margin: 0;
+  color: var(--red);
   font-size: var(--font-secondary);
   text-align: center;
 }
-.calendar-sheet-error {
-  color: var(--red);
+
+/* A phone keeps the whole month name beside Today and the arrows. */
+@media (max-width: 639px) {
+  .calendar-sheet-month-name,
+  .calendar-sheet-month-year {
+    font-size: 17px;
+  }
+  .calendar-sheet-toolbar {
+    gap: 4px;
+  }
+  .calendar-sheet-month-label.button {
+    gap: 4px;
+  }
+  .calendar-sheet-today.button {
+    margin-right: 0;
+    padding: 0 6px;
+  }
+  .calendar-sheet-steps {
+    gap: 0;
+  }
 }
 
+/* The narrowest phones abbreviate the month (the button's name still says it in full). */
+.calendar-sheet-month-short {
+  display: none;
+}
+@media (max-width: 359px) {
+  .calendar-sheet-month-long {
+    display: none;
+  }
+  .calendar-sheet-month-short {
+    display: inline;
+  }
+}
+
+/* Expanded windows have a pointer: controls may tighten to 36-40px. */
 @media (min-width: 1024px) {
-  .calendar-sheet-day,
+  .calendar-sheet-toolbar,
+  .calendar-sheet-month-label.button,
+  .calendar-sheet-today.button {
+    min-height: 40px;
+  }
   .calendar-sheet-arrow.button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+  .calendar-sheet-day {
     min-height: 40px;
   }
 }

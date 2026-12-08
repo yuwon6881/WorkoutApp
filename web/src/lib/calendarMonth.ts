@@ -59,16 +59,6 @@ export function monthOf(day: string): CalendarMonth {
   return { year: date.getFullYear(), month: date.getMonth() };
 }
 
-/**
- * The years the sheet offers: from the year of the earliest workout to the current year, newest
- * first. With nothing recorded only the current year is offered.
- */
-export function calendarYears(first: string | null, today: string): number[] {
-  const current = monthOf(today).year;
-  const oldest = first ? Math.min(monthOf(first).year, current) : current;
-  return Array.from({ length: current - oldest + 1 }, (_, index) => current - index);
-}
-
 /** Keeps a month inside the range that can hold a workout: the earliest workout's month to this month. */
 export function clampMonth(value: CalendarMonth, first: string | null, today: string): CalendarMonth {
   const latest = monthOf(today);

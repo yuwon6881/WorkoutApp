@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, calendarYears, clampMonth, monthBounds, monthWeeks, weekOffsetBetween } from './calendarMonth';
+import { addMonths, clampMonth, monthBounds, monthWeeks, weekOffsetBetween } from './calendarMonth';
 
 describe('calendarMonth', () => {
   it('lays a month out as whole Monday-first weeks', () => {
@@ -22,11 +22,6 @@ describe('calendarMonth', () => {
     expect(weekOffsetBetween('2026-11-29', '2026-12-05')).toBe(-1);
     expect(weekOffsetBetween('2025-12-31', '2026-12-05')).toBe(-48);
     expect(weekOffsetBetween('2026-03-01', '2026-11-01')).toBe(-35);
-  });
-
-  it('offers the years from the earliest workout to now, newest first', () => {
-    expect(calendarYears('2024-07-10', '2026-12-05')).toEqual([2026, 2025, 2024]);
-    expect(calendarYears(null, '2026-12-05')).toEqual([2026]);
   });
 
   it('keeps months between the earliest workout and this month', () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import type { Bootstrap, ProgramSummary } from '../types';
 import { ApiError, api } from '../lib/api';
 import { capProgramName } from '../lib/programName';
@@ -275,18 +276,27 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
     }
 
     return (
-      <section className="panel next-workout-hero" aria-label="Next planned workout">
+      <section className="panel next-workout-hero is-actionable" aria-label="Next planned workout">
+        <Button
+          presentation="plain"
+          className="hero-card-trigger"
+          aria-label={`Start ${next.name}`}
+          onClick={() => onStart(next.id)}
+        />
         <div className="hero-eyebrow">
-          <span className="hero-status-pill planned-pill">
-            Next workout
-          </span>
-          {program ? (
-            <span className="hero-program-pill" title={`${program.name} · Week ${week}`}>
-              {capProgramName(program.name)} · Week {week}
+          <div className="hero-eyebrow-meta">
+            <span className="hero-status-pill planned-pill">
+              Next workout
             </span>
-          ) : focus ? (
-            <span className="hero-program-pill">{focus}</span>
-          ) : null}
+            {program ? (
+              <span className="hero-program-pill" title={`${program.name} · Week ${week}`}>
+                {capProgramName(program.name)} · Week {week}
+              </span>
+            ) : focus ? (
+              <span className="hero-program-pill">{focus}</span>
+            ) : null}
+          </div>
+          <ChevronRight size={18} aria-hidden="true" className="hero-card-cue" />
         </div>
 
         <div className="hero-body">
@@ -315,12 +325,6 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
         </div>
 
         <NextWorkoutPlan data={data} templateId={next.id} unconfirmed={unconfirmed} />
-
-        <div className="hero-footer">
-          <Button variant="primary" className="hero-action-btn" onClick={() => onStart(next.id)}>
-            Start workout
-          </Button>
-        </div>
       </section>
     );
   }

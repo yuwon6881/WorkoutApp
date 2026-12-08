@@ -6,7 +6,7 @@ import { Button } from './ui/Button';
 import { useYearActivity } from './useYearActivity';
 import { calendarWeekTotals } from '../lib/calendarWeekSummary';
 import {
-  addMonths, calendarYears, clampMonth, compareMonths, monthBounds, monthOf, monthWeeks, weekOffsetBetween,
+  addMonths, clampMonth, compareMonths, monthBounds, monthOf, monthWeeks, weekOffsetBetween,
   type CalendarMonth
 } from '../lib/calendarMonth';
 import './CalendarMonthSheet.css';
@@ -43,13 +43,13 @@ interface CalendarMonthSheetProps {
   onClose: () => void;
 }
 
-/// A month at a time, with every year that holds a workout one tap away. Picking a day shows its
-/// week on the Overview, so going back months never means swiping through every week between.
+/// A month at a time; its title opens the months of the year, where the arrows step whole years.
+/// Picking a day shows its week on the Overview, so going back months never means swiping through
+/// every week between.
 export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWorkoutId, refreshKey, onPickWeek, onClose }: CalendarMonthSheetProps) {
   const [shown, setShown] = useState<CalendarMonth>(() => monthOf(shownWeekFrom));
   const [choosingMonth, setChoosingMonth] = useState(false);
   const { items, first, error } = useYearActivity({ year: shown.year, accountId, activeWorkoutId, refreshKey });
-  const years = calendarYears(first, today);
   const month = clampMonth(shown, first, today);
   const earliest = first ? monthOf(first) : monthOf(today);
   const latest = monthOf(today);
@@ -77,6 +77,8 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
   };
   const canGoBack = choosingMonth ? month.year > earliest.year : compareMonths(month, earliest) > 0;
   const canGoForward = choosingMonth ? month.year < latest.year : compareMonths(month, latest) < 0;
+  const awayFromToday = compareMonths(month, latest) !== 0;
+  const goToToday = () => { setShown(latest); setChoosingMonth(false); };
   const pickDay = (day: string) => {
     onPickWeek(weekOffsetBetween(day, today));
     onClose();
@@ -85,50 +87,48 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
   return (
     <Modal title="Training calendar" onClose={onClose} className="calendar-month-sheet" animateExit>
       <div className="calendar-sheet-body">
-        {years.length > 0 && (
-          <div className="calendar-year-chips" role="group" aria-label="Year">
-            {years.map(year => (
-              <Button
-                key={year}
-                variant="tertiary"
-                className="calendar-year-chip"
-                aria-pressed={year === month.year}
-                onClick={() => pickYear(year)}
-              >
-                {year}
-              </Button>
-            ))}
-          </div>
-        )}
-
-        <div className="calendar-sheet-month-nav">
-          <Button
-            variant="tertiary"
-            className="calendar-sheet-arrow"
-            aria-label={choosingMonth ? 'Previous year' : 'Previous month'}
-            disabled={!canGoBack}
-            onClick={() => step(-1)}
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </Button>
+        <div className="calendar-sheet-toolbar">
           <Button
             variant="tertiary"
             className="calendar-sheet-month-label"
             aria-expanded={choosingMonth}
+            aria-label={choosingMonth ? `${month.year}. Back to ${monthName(month.month)}` : `${monthName(month.month)} ${month.year}. Choose another month`}
             onClick={() => setChoosingMonth(value => !value)}
           >
-            <span>{choosingMonth ? month.year : `${monthName(month.month)} ${month.year}`}</span>
+            {!choosingMonth && (
+              <span className="calendar-sheet-month-name">
+                <span className="calendar-sheet-month-long">{monthName(month.month)}</span>
+                <span className="calendar-sheet-month-short">{shortMonth(month.month)}</span>
+              </span>
+            )}
+            <span className="calendar-sheet-month-year">{month.year}</span>
             <ChevronDown size={16} aria-hidden="true" className="calendar-sheet-month-caret" />
           </Button>
-          <Button
-            variant="tertiary"
-            className="calendar-sheet-arrow"
-            aria-label={choosingMonth ? 'Next year' : 'Next month'}
-            disabled={!canGoForward}
-            onClick={() => step(1)}
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </Button>
+          <div className="calendar-sheet-steps">
+            {awayFromToday && (
+              <Button variant="tertiary" className="calendar-sheet-today" aria-label="Go to this month" onClick={goToToday}>
+                Today
+              </Button>
+            )}
+            <Button
+              variant="tertiary"
+              className="calendar-sheet-arrow"
+              aria-label={choosingMonth ? 'Previous year' : 'Previous month'}
+              disabled={!canGoBack}
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </Button>
+            <Button
+              variant="tertiary"
+              className="calendar-sheet-arrow"
+              aria-label={choosingMonth ? 'Next year' : 'Next month'}
+              disabled={!canGoForward}
+              onClick={() => step(1)}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </Button>
+          </div>
         </div>
 
         {choosingMonth ? (

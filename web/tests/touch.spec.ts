@@ -63,6 +63,18 @@ test('overview weeks change by tap, and the calendar sheet jumps straight to a p
   const sheet = page.getByRole('dialog', { name: 'Training calendar', exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Previous month', exact: true })).toBeVisible();
+  // The title bar holds the month and its arrows; no lone year chip. Today returns from another
+  // month, and every title-bar control is a phone-size target.
+  await expect(sheet.locator('.calendar-year-chip')).toHaveCount(0);
+  const backToToday = sheet.getByRole('button', { name: 'Go to this month', exact: true });
+  await expect(backToToday).toHaveCount(0);
+  for (const control of await sheet.locator('.calendar-sheet-toolbar .button').all()) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await sheet.getByRole('button', { name: /Choose another month$/ }).tap();
+  await expect(sheet.getByRole('group', { name: /^Months of / })).toBeVisible();
+  await sheet.getByRole('button', { name: /Back to / }).tap();
+  await expect(sheet.getByRole('grid')).toBeVisible();
   const days = sheet.getByRole('grid').getByRole('button', { name: /\. Show this week$/ });
   const current = await days.evaluateAll(cells => cells.map(cell => cell.getAttribute('aria-current')));
   const today = current.indexOf('date');

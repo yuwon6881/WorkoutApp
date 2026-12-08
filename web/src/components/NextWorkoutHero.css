@@ -17,11 +17,71 @@
   background: color-mix(in srgb, var(--surface) 96%, var(--accent));
 }
 
+.panel.next-workout-hero.is-actionable {
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--motion-control) ease, background-color var(--motion-control) ease, box-shadow var(--motion-control) ease, transform var(--motion-control) var(--motion-ease);
+}
+
+.panel.next-workout-hero.is-actionable:hover {
+  border-color: var(--border-hover);
+  background-color: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+.panel.next-workout-hero.is-actionable:active {
+  transform: scale(0.995);
+}
+
+.panel.next-workout-hero.is-actionable:has(.hero-card-trigger:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft-glow);
+}
+
+.hero-card-trigger {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hero-card-trigger:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .hero-eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.hero-eyebrow-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-card-cue {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--motion-control) var(--motion-ease), color var(--motion-control) ease;
+}
+
+.panel.next-workout-hero.is-actionable:hover .hero-card-cue {
+  color: var(--text);
+  transform: translateX(2px);
 }
 
 .hero-status-pill {
@@ -231,6 +291,8 @@
 @media (max-width: 639px) {
   /* The program line sits under the status on phones, so the inline separator would dangle. */
   .hero-eyebrow { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .panel.next-workout-hero.is-actionable .hero-eyebrow { flex-direction: row; align-items: flex-start; gap: 8px; }
+  .hero-eyebrow-meta { flex-direction: column; align-items: flex-start; gap: 2px; }
   .hero-program-pill::before { content: none; }
   .panel.next-workout-hero {
     padding: 20px 18px;
@@ -292,4 +354,6 @@
 .hero-now-track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left center; transition: transform 1s linear; }
 @media (prefers-reduced-motion: reduce) {
   .hero-now-track > span { transition: none; }
+  .panel.next-workout-hero.is-actionable,
+  .hero-card-cue { transition: none; transform: none; }
 }
