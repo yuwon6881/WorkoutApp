@@ -11,9 +11,11 @@ export type NextWorkoutPlan = { minutes: number | null; rows: NextWorkoutPlanRow
 export type PlannedLoads = ReadonlyMap<string, readonly (string | null | undefined)[]>;
 
 /// Today's working sets for one exercise, in the order the preview lists them: the first working
-/// line as "120 kg × 2 · 4 sets", then how many working sets follow on other lines. The load is the
-/// one Start would pre-fill (or the printed load hint when the server has none) and stays absent when
-/// unknown; the line is null when the day prescribes no working sets.
+/// line as "120 kg × 2 · 4 sets", then what follows on other lines. A single following line with a
+/// known load is named ("then 1 at 55 kg", adding its reps when they differ), since a bare "then 1
+/// more" hides that the last set is pre-filled lighter; several lines, or one with no load, are
+/// counted. The load is the one Start would pre-fill (or the printed load hint when the server has
+/// none) and stays absent when unknown; the line is null when the day prescribes no working sets.
 export function plannedWorkingTarget(exercise: DraftExercise, loads: readonly (string | null | undefined)[] | undefined, timed = false): string | null {
   const working = summarizeSets(exercise.sets, false, loads, timed).filter(line => !line.warmup);
   const first = working[0];
@@ -21,8 +23,14 @@ export function plannedWorkingTarget(exercise: DraftExercise, loads: readonly (s
   const reps = first.target === '—' ? null : first.target;
   const set = first.load && reps ? `${first.load} × ${reps}` : first.load ?? reps;
   const counted = set ? `${set} · ${showSetCount(first.count)}` : showSetCount(first.count);
-  const following = working.slice(1).reduce((total, line) => total + line.count, 0);
-  return following > 0 ? `${counted}, then ${following} more` : counted;
+  const rest = working.slice(1);
+  const next = rest[0];
+  if (!next) return counted;
+  if (rest.length === 1 && next.load) {
+    const nextReps = next.target === '—' || next.target === first.target ? null : next.target;
+    return `${counted}, then ${next.count} at ${nextReps ? `${next.load} × ${nextReps}` : next.load}`;
+  }
+  return `${counted}, then ${rest.reduce((total, line) => total + line.count, 0)} more`;
 }
 
 /// The Overview hero's glimpse of the next workout: its estimated length at the planned rests and

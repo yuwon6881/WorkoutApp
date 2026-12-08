@@ -65,11 +65,23 @@ describe('nextWorkoutPlan', () => {
 describe('plannedWorkingTarget', () => {
   const line = (sets: SetPrescription[]) => ({ lineId: 'x', sourceName: 'X', exerciseId: 'x', sets } as unknown as DraftExercise);
 
-  it('names the first working line and counts the working sets that follow it', () => {
+  it('names a single lighter or different line that follows, instead of hiding it behind a count', () => {
     const top = set({ repMin: 3, repMax: 3 });
     const backoff = set({ repMin: 6, repMax: 6 });
     expect(plannedWorkingTarget(line([top, backoff, backoff]), ['100 kg', '85 kg', '85 kg']))
+      .toBe('100 kg × 3 · 1 set, then 2 at 85 kg × 6');
+    // The reported bench day: three like sets whose last one Start pre-fills lighter.
+    const ten = set({ repMin: 10, repMax: 10, rir: '3' });
+    expect(plannedWorkingTarget(line([warmup, ten, ten, ten]), [null, '57.5 kg', '57.5 kg', '55 kg']))
+      .toBe('57.5 kg × 10 · 2 sets, then 1 at 55 kg');
+  });
+
+  it('counts the following sets when they span several lines or carry no load to name', () => {
+    const top = set({ repMin: 3, repMax: 3 });
+    expect(plannedWorkingTarget(line([top, set({ repMin: 5, repMax: 5 }), set({ repMin: 8, repMax: 8 })]), ['100 kg', '90 kg', '80 kg']))
       .toBe('100 kg × 3 · 1 set, then 2 more');
+    expect(plannedWorkingTarget(line([top, set({ repMin: 6, repMax: 6 })]), undefined))
+      .toBe('3 · 1 set, then 1 more');
   });
 
   it('is absent for a day with only warm-ups, and counts sets alone when nothing is prescribed', () => {

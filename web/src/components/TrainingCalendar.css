@@ -86,14 +86,17 @@
 }
 
 /* Week bar: the range between two arrows, the range itself opening the calendar sheet. The same
-   bar on every layout, so changing weeks is a tap rather than a swipe. */
+   bar on every layout, so changing weeks is a tap rather than a swipe. It reads as one segmented
+   control: each of the three segments fills its own cell, so a hover lights a whole segment rather
+   than a box floating in the middle of the bar. */
 .calendar-month-nav {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
-  align-items: center;
+  align-items: stretch;
+  gap: 2px;
   min-width: 0;
-  min-height: 48px;
-  border-radius: var(--radius-control);
+  padding: 2px;
+  border-radius: calc(var(--radius-control) + 2px);
   background: var(--surface-raised);
 }
 .calendar-nav-btn.button {
@@ -110,22 +113,36 @@
   background: var(--surface-hover);
 }
 .calendar-month-label.button {
-  justify-self: center;
-  display: inline-flex;
+  display: flex;
+  justify-content: center;
   align-items: center;
   gap: 10px;
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
   min-height: 44px;
-  padding: 2px 14px;
+  padding: 4px 12px;
   border-radius: var(--radius-control);
   line-height: 1.2;
 }
 .calendar-month-label.button:hover {
   background: var(--surface-hover);
 }
-.calendar-month-icon {
+/* The icon sits in a tile as tall as the two lines beside it, so it reads as their badge rather
+   than a glyph lost beside them. */
+.calendar-month-label.button .calendar-month-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--accent-border);
+  border-radius: 10px;
+  background: var(--accent-soft);
   color: var(--accent);
+  transition: border-color var(--motion-control) var(--motion-ease);
+}
+.calendar-month-label.button:hover .calendar-month-icon {
+  border-color: var(--accent-border-strong);
 }
 .calendar-month-text {
   display: flex;
@@ -249,28 +266,34 @@
   color: var(--muted);
 }
 
-/* Today is the one solid tile in the strip: accent fill, on-accent text, and its status mark in the
-   same ink, whatever the day's state. */
-.calendar-day-cell.today.is-today,
+/* Today is the one lit tile in the strip: a tinted, outlined tile whose date sits on a solid accent
+   disc, the same disc the other days use for their state, so today reads as part of the week rather
+   than a block pasted over it. Weekday and status mark take the accent whatever the day's state. */
+.calendar-day-cell.today.is-today {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
 .calendar-day-cell.today.is-today:hover {
-  background: var(--accent);
+  border-color: var(--accent-border-strong);
+  background: var(--accent-soft);
 }
 .calendar-day-cell.today.is-today .day-weekday,
-.calendar-day-cell.today.is-today .day-number,
 .calendar-day-cell.today.is-today .day-status-disc {
-  color: var(--on-accent);
+  color: var(--accent);
 }
 .calendar-day-cell.today.is-today .day-weekday {
-  font-weight: 680;
+  font-weight: 700;
 }
 .calendar-day-cell.today.is-today .day-number {
-  background: transparent;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 2px 10px var(--accent-soft-glow);
 }
 .calendar-day-cell.today.is-today .rest-ring {
-  border-color: var(--on-accent);
+  border-color: var(--accent);
 }
 .calendar-day-cell.today.is-today .status-dot {
-  background: var(--on-accent);
+  background: var(--accent);
 }
 
 .day-weekday {

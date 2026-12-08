@@ -102,7 +102,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
           onFocus={() => void loadMonthSheet()}
           onClick={() => setSheetOpen(true)}
         >
-          <CalendarDays size={16} aria-hidden="true" className="calendar-month-icon" />
+          <span className="calendar-month-icon" aria-hidden="true"><CalendarDays size={18} /></span>
           <span className="calendar-month-text" aria-live="polite">
             <span className="calendar-range">{rangeLabel}</span>
             <span className="calendar-range-relative">{relativeLabel}</span>
