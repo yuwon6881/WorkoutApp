@@ -37,6 +37,16 @@ public class WorkoutPlugin extends Plugin {
         if (active.get() == this) {
             active = new WeakReference<>(null);
             NotificationSetLogging.publish(null, null);
+            if (getActivity() != null && getActivity().isFinishing()) {
+                try {
+                    RestSnapshot snapshot = store().getRestSnapshot();
+                    if (snapshot == null || snapshot.isWorkoutPaused()) {
+                        WorkoutForegroundService.stop(getContext());
+                    }
+                } catch (RuntimeException ignored) {
+                    // Best-effort cleanup when the activity is finishing.
+                }
+            }
         }
         super.handleOnDestroy();
     }

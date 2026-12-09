@@ -76,6 +76,10 @@ final class RestSnapshot {
         return PAUSED.equals(status) && pausedRemainingMs > 0;
     }
 
+    boolean isWorkoutPaused() {
+        return !isRunning() && (pausedAtMs > 0 || isPaused());
+    }
+
     boolean isCurrent(String session, String restGeneration) {
         return sessionId != null && sessionId.equals(session) && !generation.isEmpty() && generation.equals(restGeneration);
     }

@@ -8,6 +8,16 @@ import { useRestAlertDelivery } from './useRestAlertDelivery';
 import { restAlertCancelNeeded, restAlertPushKey, type RestAlertPushAttempt } from '../lib/restAlertDelivery';
 import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
+export function shellTimerSessionId(
+  data: Bootstrap | null,
+  recovery: WorkoutRecoveryRecord | null,
+  recoverySession: Session | null
+): string | null {
+  const finishPending = recovery?.operations.some(operation => operation.type === 'finish') ?? false;
+  if (finishPending || (recovery?.conflict && !recovery.serverSession.active)) return null;
+  return recoverySession?.id ?? data?.activeWorkout?.id ?? null;
+}
+
 /// The rest timer belongs to the shell, so minimizing the workout never stops its deadline, and
 /// the server-scheduled rest alert follows it: scheduled when a rest starts on this device,
 /// cancelled when it ends or moves, and answered from a visible window instead of a push.
@@ -21,8 +31,7 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
   // The timer belongs to the shell so minimizing the workout does not stop its deadline. The
   // saved timer is account and session scoped and the notification content stays generic.
   const timerAccountId = data?.account.id ?? recovery?.accountId ?? null;
-  const timerSessionId = recovery?.conflict && !recovery.serverSession.active
-    ? null : recoverySession?.id ?? data?.activeWorkout?.id ?? null;
+  const timerSessionId = shellTimerSessionId(data, recovery, recoverySession);
   const restAlerts = data?.preferences.restAlerts ?? recovery?.preferences.restAlerts ?? false;
   const timerNotifications = useRestAlertDelivery(restAlerts);
   const [restState, setRestState] = useState(restTimer.current);

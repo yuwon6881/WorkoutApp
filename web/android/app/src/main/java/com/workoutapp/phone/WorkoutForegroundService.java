@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import androidx.core.app.ServiceCompat;
 
 /// Keeps the active workout visible and its rest on time while the app is in the background. It
 /// holds no state of its own: every start reads the stored snapshot, so a restart after process
@@ -45,6 +46,7 @@ public class WorkoutForegroundService extends Service {
 
     static void stop(Context context) {
         context.stopService(new Intent(context, WorkoutForegroundService.class));
+        RestAlerts.clearOngoing(context);
     }
 
     @Override
@@ -58,14 +60,32 @@ public class WorkoutForegroundService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
         // Being started as a foreground service obliges a notification even when there is no
-        // longer a workout to show, so promote first and stop afterwards.
-        promote(snapshot);
-        if (snapshot == null) {
+        // longer a workout to show, so promote first and stop afterwards. A null intent is a
+        // system restart after process loss, which must not resurrect a paused workout's island.
+        if (snapshot == null || (intent == null && snapshot.isWorkoutPaused())) {
+            if (intent != null) promote(snapshot);
+            dismissOngoing();
             stopSelf();
             return START_NOT_STICKY;
         }
+        promote(snapshot);
         apply(snapshot);
-        return START_STICKY;
+        return snapshot.isWorkoutPaused() ? START_NOT_STICKY : START_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
+        if (snapshot == null || snapshot.isWorkoutPaused()) {
+            dismissOngoing();
+            stopSelf();
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private void dismissOngoing() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        RestAlerts.clearOngoing(this);
     }
 
     private void promote(RestSnapshot snapshot) {

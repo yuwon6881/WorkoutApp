@@ -60,4 +60,20 @@ public class RestSnapshotTest {
         assertNull(RestSnapshot.fromJson("{}"));
         assertNull(RestSnapshot.fromJson("not json"));
     }
+
+    @Test
+    public void workout_paused_state_distinguishes_paused_from_active_and_running_rest() {
+        RestSnapshot training = new RestSnapshot("workout-1", "", RestSnapshot.IDLE, 0, 0, 500_000L, 0, 0,
+                true, true, false, "page-a", 1);
+        RestSnapshot runningRest = new RestSnapshot("workout-1", "gen-1", RestSnapshot.RUNNING, 1_000_000L, 0,
+                500_000L, 0, 0, true, true, false, "page-a", 2);
+        RestSnapshot pausedWorkout = new RestSnapshot("workout-1", "", RestSnapshot.IDLE, 0, 0, 500_000L, 600_000L, 0,
+                true, true, false, "page-a", 3);
+        RestSnapshot pausedRest = new RestSnapshot("workout-1", "gen-1", RestSnapshot.PAUSED, 0, 30_000L, 500_000L, 0,
+                0, true, true, false, "page-a", 4);
+        assertFalse(training.isWorkoutPaused());
+        assertFalse(runningRest.isWorkoutPaused());
+        assertTrue(pausedWorkout.isWorkoutPaused());
+        assertTrue(pausedRest.isWorkoutPaused());
+    }
 }

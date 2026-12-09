@@ -119,6 +119,11 @@ final class RestAlerts {
         if (manager != null) manager.cancel(NOTIFICATION_ID_ALERT);
     }
 
+    static void clearOngoing(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) manager.cancel(NOTIFICATION_ID_ONGOING);
+    }
+
     /// The app vibrates by itself, so it applies the phone's own quiet settings: nothing in silent
     /// mode, and nothing under Do Not Disturb unless the user let this channel through.
     static boolean vibrationAllowed(Context context) {
