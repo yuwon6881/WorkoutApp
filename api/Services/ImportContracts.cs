@@ -80,7 +80,6 @@ public static class ImportAlternativeKinds
     public const string Week = "week";
 }
 public record ImportRestoreInput(int? Revision = null);
-public record ImportSlotMappingInput(Guid ExerciseLineId, Guid? ReplacementExerciseId, int? Revision = null);
 
 public record ImportView(
     Guid Id, string Status, string FileName, int Pages, string Error, DateTime Created, string Model,

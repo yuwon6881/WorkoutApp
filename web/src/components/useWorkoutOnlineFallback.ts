@@ -8,7 +8,7 @@ import { restTimer } from '../lib/restTimer';
 import { clearStopwatches, pauseStopwatches, resumeStopwatches } from '../lib/setStopwatch';
 
 type TimingIntent = { sessionId: string; kind: 'pause' | 'resume'; occurredAt: string; mutationId: string };
-type FinishIntent = { sessionId: string; draft: Session; revision: number; finishedAt: string; saveMutationId: string; finishMutationId: string; retainExerciseSwaps: boolean; planUpdate?: import('../lib/finishPlanContract').FinishPlanUpdateInput };
+type FinishIntent = { sessionId: string; draft: Session; revision: number; finishedAt: string; saveMutationId: string; finishMutationId: string; planUpdate?: import('../lib/finishPlanContract').FinishPlanUpdateInput };
 
 /// Direct requests are a last resort when IndexedDB is unavailable. Stable identities protect
 /// retries in the current page, while the UI must not claim they survive closing the page.
@@ -59,24 +59,24 @@ export function useWorkoutOnlineFallback(args: {
     } finally { args.setBusy(false); }
   }, [args]);
 
-  const finish = useCallback(async (draft: Session, retainExerciseSwaps: boolean, planUpdate?: import('../lib/finishPlanContract').FinishPlanUpdateInput) => {
+  const finish = useCallback(async (draft: Session, planUpdate?: import('../lib/finishPlanContract').FinishPlanUpdateInput) => {
     if (!args.online) throw new Error('This browser cannot save the workout locally. Reconnect before finishing.');
     const local = args.recovery ?? await getRecovery(args.accountId).catch(() => null);
     if (local?.conflict || local?.operations.length)
       throw new Error('Pending workout changes must sync or be reviewed before finishing directly. Your local changes remain saved.');
     let intent = finishIntent.current;
-    if (intent && (!sameWorkoutEdits(intent.draft, draft) || intent.retainExerciseSwaps !== retainExerciseSwaps || JSON.stringify(intent.planUpdate) !== JSON.stringify(planUpdate)))
+    if (intent && (!sameWorkoutEdits(intent.draft, draft) || JSON.stringify(intent.planUpdate) !== JSON.stringify(planUpdate)))
       throw new Error('The workout changed after a finish request. Retry the original finish or reload from the server.');
     intent ??= {
       sessionId: args.sessionId, draft, revision: args.revision.current, finishedAt: new Date().toISOString(),
-      saveMutationId: crypto.randomUUID(), finishMutationId: crypto.randomUUID(), retainExerciseSwaps, planUpdate
+      saveMutationId: crypto.randomUUID(), finishMutationId: crypto.randomUUID(), planUpdate
     };
     finishIntent.current = intent;
     args.setLocalStatus('Device recovery is unavailable. Finishing directly with the server…');
     await args.queue.whenIdle();
     let saved: Session;
     try {
-      saved = await finishOnlineWithoutRecovery(intent.draft, intent.revision, intent.saveMutationId, intent.finishMutationId, intent.finishedAt, intent.retainExerciseSwaps, intent.planUpdate);
+      saved = await finishOnlineWithoutRecovery(intent.draft, intent.revision, intent.saveMutationId, intent.finishMutationId, intent.finishedAt, intent.planUpdate);
     } catch (failure) {
       if (failure instanceof FinishPlanReviewError) {
         finishIntent.current = null;

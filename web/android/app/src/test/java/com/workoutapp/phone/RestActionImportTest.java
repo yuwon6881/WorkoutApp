@@ -90,26 +90,10 @@ public class RestActionImportTest {
         assertEquals(850000, store.getRestSnapshot().deadlineMs);
     }
 
-    @Test public void legacyActionsMigrateOnceWithoutReapplyingNativeDeltas() {
-        db.execSQL("INSERT OR REPLACE INTO recovery_meta(key,value) VALUES ('rest-actions', ?)",
-                new Object[]{"[{\"sessionId\":\"session\",\"generation\":\"g\",\"kind\":\"extend\",\"seconds\":30,\"atMs\":1000},"
-                        + "{\"sessionId\":\"session\",\"generation\":\"g\",\"kind\":\"extend\",\"seconds\":30,\"atMs\":2000}]"});
-        java.util.List<RestAction> migrated = store.getRestActions();
-        assertEquals(2, migrated.size());
-        assertEquals("account", migrated.get(0).accountId);
-        assertEquals(migrated.get(0).resultingGeneration, migrated.get(1).generation);
-        assertEquals(migrated.get(1).resultingGeneration, store.getRestSnapshot().generation);
-        assertEquals(100000, store.getRestSnapshot().deadlineMs);
-        assertEquals(migrated.get(0).id, store.getRestActions().get(0).id);
-        assertEquals(2000, store.getRestActions().get(1).atMs);
-    }
-
-    @Test public void ambiguousLegacyOwnershipCannotMoveActionsAcrossAccounts() {
+    @Test public void ambiguousOwnershipCannotMoveActionsAcrossAccounts() {
         store.saveRecovery("another-account", "session", "{}");
-        db.execSQL("INSERT OR REPLACE INTO recovery_meta(key,value) VALUES ('rest-actions', ?)",
-                new Object[]{"[{\"sessionId\":\"session\",\"generation\":\"g\",\"kind\":\"extend\",\"seconds\":30,\"atMs\":1000}]"});
-        assertTrue(store.getRestActions().isEmpty());
         assertNull(store.applyRestAction(new RestAction("session", "g", RestAction.EXTEND, 30, 1000)));
+        assertTrue(store.getRestActions().isEmpty());
     }
 
     @Test public void failureSavingAnActionRollsBackTheNativeTransition() {

@@ -44,7 +44,7 @@ public sealed class ImportLegacyDraftCompatibilityTests
     public void New_source_references_and_uncertainty_survive_draft_round_trip(string kind, string? sheet, string? cell, string? text)
     {
         var reference = new ImportSourceReference(kind, Sheet: sheet, Cell: cell, Text: text);
-        ImportSourceReference.Validate(reference, null);
+        ImportSourceReference.Validate(reference);
         var uncertainty = new ImportUncertainty(true, "The set count is unclear");
         ImportUncertainty.Validate(uncertainty);
         var draft = Json.Read<ImportDraft>(LegacyDraft);
@@ -68,9 +68,8 @@ public sealed class ImportLegacyDraftCompatibilityTests
     [Fact]
     public void Invalid_or_conflicting_source_references_are_rejected()
     {
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Sheet 1"), null));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("pdfPage", Page: 5), 4));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("unknown"), null));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Sheet 1")));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("unknown")));
         Assert.Throws<DomainException>(() => ImportUncertainty.Validate(new ImportUncertainty(true, new string('x', 201))));
     }
 
@@ -82,19 +81,19 @@ public sealed class ImportLegacyDraftCompatibilityTests
     [InlineData("A1:")]
     public void Invalid_spreadsheet_cells_are_rejected(string cell)
     {
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Sheet1", Cell: cell), null));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Sheet1", Cell: cell)));
     }
 
     [Fact]
     public void Reference_limits_and_sheet_names_are_validated()
     {
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("unknown"), null));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "  ", Cell: "A1"), null));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Bad/Name", Cell: "A1"), null));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("text", Text: new string('x', 201)), null));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("pdfPage", Page: 0), null));
-        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("pdfPage", Page: 1001), null));
-        ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Sheet 1", Cell: "$A$1:XFD1048576"), null);
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("unknown")));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "  ", Cell: "A1")));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Bad/Name", Cell: "A1")));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("text", Text: new string('x', 201))));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("pdfPage", Page: 0)));
+        Assert.Throws<DomainException>(() => ImportSourceReference.Validate(new ImportSourceReference("pdfPage", Page: 1001)));
+        ImportSourceReference.Validate(new ImportSourceReference("sheetCell", Sheet: "Sheet 1", Cell: "$A$1:XFD1048576"));
     }
 
     [Fact]

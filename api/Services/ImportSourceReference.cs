@@ -10,21 +10,20 @@ public sealed record ImportSourceReference(string Kind, int? Page = null, string
     public static ImportSourceReference? FromPage(int? page)
         => page is null ? null : new ImportSourceReference("pdfPage", Page: page);
 
-    public static void Validate(ImportSourceReference? reference, int? legacyPage)
+    public static void Validate(ImportSourceReference? reference)
     {
         if (reference is null) return;
         var valid = reference.Kind switch
         {
             "pdfPage" => reference.Page is > 0 and <= ProgramLimits.MaxSourcePage
-                && reference.Sheet is null && reference.Cell is null && reference.Text is null
-                && (legacyPage is null || legacyPage == reference.Page),
-            "sheetCell" => legacyPage is null && reference.Page is null && reference.Text is null
+                && reference.Sheet is null && reference.Cell is null && reference.Text is null,
+            "sheetCell" => reference.Page is null && reference.Text is null
                 && !string.IsNullOrWhiteSpace(reference.Sheet) && !string.IsNullOrWhiteSpace(reference.Cell)
                 && reference.Sheet.Length <= 31 && reference.Sheet.IndexOfAny(['[', ']', ':', '*', '?', '/', '\\']) < 0
                 && !reference.Sheet.Any(char.IsControl) && IsCellRange(reference.Cell),
-            "text" => legacyPage is null && reference.Page is null && reference.Sheet is null && reference.Cell is null
+            "text" => reference.Page is null && reference.Sheet is null && reference.Cell is null
                 && !string.IsNullOrWhiteSpace(reference.Text) && reference.Text.Length <= 200,
-            "none" => legacyPage is null && reference.Page is null && reference.Sheet is null
+            "none" => reference.Page is null && reference.Sheet is null
                 && reference.Cell is null && reference.Text is null,
             _ => false
         };

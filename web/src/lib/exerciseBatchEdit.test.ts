@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftExercise, DraftSet, DraftWorkout, ImportDraft } from '../types';
-import { countOccurrences, editableSnapshot, previewReach, type UnsavedExercise } from './exerciseEditScope';
+import { editableSnapshot, findOccurrences, previewReach, type UnsavedExercise } from './exerciseEditScope';
 import { applyExerciseEdits, mergeEditedFields, needsReview, pendingEdits, reviewDefaultScope } from './exerciseBatchEdit';
 
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({
@@ -74,7 +74,8 @@ describe('applyExerciseEdits', () => {
     value.workouts.push(day('d3', 'A', [exercise('d3-squat', 'Squat')]));
     const base = find(value, 'd1-squat');
     const lockedDayIds = new Set(['d2']);
-    expect(countOccurrences(value, base, lockedDayIds)).toEqual({ block: 1, program: 1 });
+    expect(findOccurrences(value, base, 'block', lockedDayIds)).toHaveLength(1);
+    expect(findOccurrences(value, base, 'program', lockedDayIds)).toHaveLength(1);
 
     const next = applyExerciseEdits(value, [{ base, edited: { ...base, notes: 'Belt' }, scope: 'program' }], [], lockedDayIds);
     expect(find(next, 'd1-squat').notes).toBe('Belt');

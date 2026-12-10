@@ -61,12 +61,6 @@ export function describeSource(source: LoadSource | undefined, group: string | n
   return 'App default';
 }
 
-/// Fills a list from a starting weight, a step and a count, in the unit the lifter reads.
-export function generateLoads(start: number, step: number, count: number): number[] {
-  if (!Number.isFinite(start) || !Number.isFinite(step) || step <= 0 || !Number.isInteger(count) || count < 1) return [];
-  return Array.from({ length: Math.min(count, 200) }, (_, index) => Number((start + step * index).toFixed(3)));
-}
-
 export function nextAvailableLoad(value: number | null, weights: readonly number[], direction: 1 | -1): number | null {
   if (!weights.length) return value;
   if (value === null) return weights[0];

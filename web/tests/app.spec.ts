@@ -514,7 +514,6 @@ async function clearActiveWorkout(page: Page) {
       }
       db.close();
       try {
-        localStorage.removeItem('workout.rest');
         for (const key of Object.keys(localStorage))
           if (key.startsWith(`workout.rest.v2:${account.id}:`)) localStorage.removeItem(key);
       } catch { /* Test cleanup remains valid if the browser blocks optional timer storage. */ }

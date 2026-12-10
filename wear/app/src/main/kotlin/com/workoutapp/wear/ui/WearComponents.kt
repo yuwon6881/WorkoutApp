@@ -1,19 +1,11 @@
 package com.workoutapp.wear.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -42,7 +34,6 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
-import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
 
 /**
@@ -80,30 +71,6 @@ fun WearIcon(@DrawableRes id: Int, contentDescription: String?, modifier: Modifi
         contentDescription = contentDescription,
         modifier = modifier,
         tint = if (tint == Color.Unspecified) LocalContentColor.current else tint
-    )
-}
-
-/** A tinted disc that gives empty and status screens a focal point without a heavy illustration. */
-@Composable
-fun IconBadge(@DrawableRes id: Int, tint: Color, container: Color, modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    Box(
-        modifier = modifier.size(size).clip(CircleShape).background(container),
-        contentAlignment = Alignment.Center
-    ) {
-        WearIcon(id, contentDescription = null, modifier = Modifier.size(size * 0.5f), tint = tint)
-    }
-}
-
-@Composable
-fun BrandMark(modifier: Modifier = Modifier, size: Dp = 48.dp) {
-    Image(
-        painter = painterResource(R.drawable.ic_launcher_foreground),
-        contentDescription = null,
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Palette.SurfaceRaised)
-            .border(1.dp, Palette.Border, CircleShape)
     )
 }
 

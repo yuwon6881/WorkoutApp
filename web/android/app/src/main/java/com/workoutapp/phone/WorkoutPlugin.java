@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import android.os.PowerManager;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -203,18 +202,13 @@ public class WorkoutPlugin extends Plugin {
     public void getAlertCapabilities(PluginCall call) {
         Context context = getContext();
         RestAlerts.createChannels(context);
-        boolean batteryExempt = false;
-        PowerManager power = context.getSystemService(PowerManager.class);
-        if (power != null) batteryExempt = power.isIgnoringBatteryOptimizations(context.getPackageName());
         JSObject result = new JSObject();
         result.put("exactAlarm", RestSchedule.canScheduleExact(context));
         result.put("notifications", RestAlerts.notificationsEnabled(context));
         result.put("restChannelEnabled", RestAlerts.restChannelEnabled(context));
         result.put("restSoundEnabled", RestAlerts.restSoundEnabled(context));
-        result.put("batteryExempt", batteryExempt);
         result.put("liveUpdates", LiveUpdateNotificationAdapter.canPromote(context));
         result.put("liveUpdatesSupported", LiveUpdateNotificationAdapter.supportsPromotion());
-        result.put("xiaomiIsland", XiaomiFocus.status(context));
         result.put("serviceError", lastServiceError == null ? JSONObject.NULL : lastServiceError);
         call.resolve(result);
     }
@@ -232,8 +226,6 @@ public class WorkoutPlugin extends Plugin {
             intent.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
                     .putExtra(Settings.EXTRA_CHANNEL_ID, RestAlerts.CHANNEL_ALERT);
-        } else if ("battery".equals(type)) {
-            intent.setAction(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
         } else {
             intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:" + context.getPackageName()));
         }

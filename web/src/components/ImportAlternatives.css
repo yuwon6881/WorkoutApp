@@ -200,12 +200,6 @@
   white-space: nowrap;
 }
 
-.ialt-pill--accent {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .ialt-pill--muted {
   color: var(--muted);
 }

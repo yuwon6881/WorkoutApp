@@ -16,20 +16,10 @@ public record ExerciseLoadInfo(string LoadModel, double StepKg, IReadOnlyList<do
 /// this class only supplies it with history and stores what comes back.
 public sealed class ProgressionService(AppDb db)
 {
-    /// The identity a progression row is keyed by. It mirrors how WorkoutService.Previous
+    /// The identity a progression row is keyed by. It mirrors how WorkoutService.PreviousExposures
     /// matches history, so a suggestion always describes the sets it was built from.
     public static (Guid ExerciseId, string NameKey) Key(Guid? exerciseId, string name)
         => exerciseId is { } id ? (id, "") : (Guid.Empty, CatalogService.Normalize(name));
-
-    public async Task<Dictionary<(Guid, string), ProgressionState>> States(IEnumerable<(Guid, string)> keys, CancellationToken ct)
-    {
-        var wanted = keys.Distinct().ToList();
-        if (wanted.Count == 0) return [];
-        var ids = wanted.Select(k => k.Item1).Distinct().ToList();
-        var rows = await db.Progress.AsNoTracking().Where(p => ids.Contains(p.ExerciseId)).ToListAsync(ct);
-        return rows.Where(r => wanted.Contains((r.ExerciseId, r.NameKey)))
-            .ToDictionary(r => (r.ExerciseId, r.NameKey), r => new ProgressionState(r.TrendE1rmKg, r.LastE1rmKg, r.Stalls));
-    }
 
     /// The load rule each exercise is progressed with: its own setting, then the account's rule
     /// for its equipment, then the seed-owned or custom exercise default.

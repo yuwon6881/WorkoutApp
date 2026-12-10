@@ -57,15 +57,6 @@ public sealed class AiToolArgs
             : throw new AiToolArgumentException($"{name} must be between {min} and {max}.");
     }
 
-    public decimal? OptionalDecimal(string name, decimal min, decimal max)
-    {
-        if (!TryGet(name, out var value)) return null;
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var number)) throw Invalid(name, "a number");
-        return number >= min && number <= max
-            ? number
-            : throw new AiToolArgumentException($"{name} must be between {min} and {max}.");
-    }
-
     public DateOnly? OptionalDate(string name)
     {
         var text = OptionalString(name, 10);
@@ -73,24 +64,6 @@ public sealed class AiToolArgs
         return DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date
             : throw new AiToolArgumentException($"{name} must be a date in yyyy-MM-dd form.");
-    }
-
-    public IReadOnlyList<string> OptionalStringArray(string name, int maxItems, int maxLength = 64)
-    {
-        if (!TryGet(name, out var value)) return [];
-        if (value.ValueKind != JsonValueKind.Array) throw Invalid(name, "an array of strings");
-        var items = new List<string>();
-        foreach (var item in value.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.String) throw Invalid(name, "an array of strings");
-            var text = item.GetString()!.Trim();
-            if (text.Length == 0) continue;
-            if (text.Length > maxLength) throw new AiToolArgumentException($"Each {name} entry must be at most {maxLength} characters.");
-            items.Add(text);
-        }
-        return items.Count <= maxItems
-            ? items.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
-            : throw new AiToolArgumentException($"{name} accepts at most {maxItems} entries.");
     }
 
     public string CanonicalJson() => JsonSerializer.Serialize(_root);

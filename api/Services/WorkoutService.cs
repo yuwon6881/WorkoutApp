@@ -24,7 +24,7 @@ public record SessionExerciseView(Guid Id, Guid? ExerciseId, string Name, int Po
     Guid? SwapGroupKey = null, bool IsReplacement = false, Guid? OriginalExerciseId = null, string OriginalName = "", int? SourcePage = null,
     bool CanRestore = false, int? RestSeconds = null, string? DemoUrl = null, bool IsPr = false, double? PrE1rmKg = null,
     double? PreviousBestE1rmKg = null, string? PrKind = null, int? PrReps = null,
-    IReadOnlyDictionary<string, int>? PreviousRepBests = null, IReadOnlyList<PreviousRepRecord>? PreviousRepRecords = null,
+    IReadOnlyList<PreviousRepRecord>? PreviousRepRecords = null,
     string TrackingMode = TrackingModes.Reps, string WeightBasis = WeightBases.Total,
     double? LoadStepKg = null, IReadOnlyList<double>? AvailableLoadsKg = null,
     // The note this exercise started the workout with, so a changed note can go back to it. Active sessions only.

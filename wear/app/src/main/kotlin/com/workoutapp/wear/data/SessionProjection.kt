@@ -28,11 +28,6 @@ object SessionProjection {
         return session
     }
 
-    fun withCounts(session: WorkoutSession): WorkoutSession = session.copy(
-        completedSets = session.exercises.sumOf { exercise -> exercise.sets.count { it.done && !it.warmup } },
-        warmupSets = session.exercises.sumOf { exercise -> exercise.sets.count { it.done && it.warmup } }
-    )
-
     private fun applySet(session: WorkoutSession, setId: String?, request: JsonObject): WorkoutSession {
         val exercise = session.exercises.firstOrNull { row -> row.sets.any { it.id == setId } } ?: return session
         val exercises = session.exercises.map { row ->
@@ -47,7 +42,7 @@ object SessionProjection {
                 )
             })
         }
-        return withCounts(session.copy(exercises = exercises))
+        return session.copy(exercises = exercises)
     }
 
     // An explicit null clears the value; only an absent field keeps the server's copy.

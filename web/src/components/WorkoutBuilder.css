@@ -64,11 +64,6 @@
   margin: -4px 0 12px;
 }
 
-.builder-exercise-badges .superset-badge.button {
-  min-height: 36px;
-  border-radius: var(--radius-pill);
-}
-
 .builder-exercise-fields.import-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));

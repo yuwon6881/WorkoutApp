@@ -66,8 +66,6 @@ public class RestAlertsTest {
         NotificationChannel channel = manager.getNotificationChannel(RestAlerts.CHANNEL_ALERT);
         assertNull(channel.getSound());
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.getImportance());
-        // The channels that played the chime as their own sound are gone.
-        assertNull(manager.getNotificationChannel("workout_rest_complete"));
     }
 
     @Test public void theChimePlaysInSilentModeButNotUnderDoNotDisturb() {

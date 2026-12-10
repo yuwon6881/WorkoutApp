@@ -1,5 +1,5 @@
-import type { LoggedSet, SessionExercise, SetPrescription, Unit } from '../types';
-import { showClock, showReps, showWeight } from './training';
+import type { SessionExercise, SetPrescription } from '../types';
+import { showClock, showReps } from './training';
 
 /** Mirrors the API's Validation.MaxSetSeconds: a single timed set lasts at most two hours. */
 export const MAX_SET_SECONDS = 7200;
@@ -10,12 +10,6 @@ export const isTimedExercise = (exercise: Pick<SessionExercise, 'trackingMode'>)
 /** "0:45", "2:30". A missing time stays missing rather than reading as zero. */
 export const showSetDuration = (seconds: number | null | undefined): string =>
   seconds == null ? '—' : showClock(seconds);
-
-/** A logged timed set for history lists: "0:45", or "20 kg · 0:45" when it was weighted. */
-export function showTimedSet(set: Pick<LoggedSet, 'weightKg' | 'durationSeconds'>, unit: Unit): string {
-  const time = showSetDuration(set.durationSeconds);
-  return set.weightKg === null ? time : `${showWeight(set.weightKg, unit)} · ${time}`;
-}
 
 /**
  * A timed exercise's target: printed text ("30–45 sec") verbatim, otherwise the plan's number read

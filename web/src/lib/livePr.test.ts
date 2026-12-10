@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, SessionExercise } from '../types';
-import { checkLivePr, formatExercisePrBadge, formatSetPrTag, newBestAfterLogging, setEstimate } from './livePr';
+import { checkLivePr, formatExercisePrBadge, formatSetPrTag, setEstimate } from './livePr';
 
 describe('bodyweight strength eligibility', () => {
   it('requires a frozen total load even when added weight was entered', () => {
@@ -41,7 +41,6 @@ function exercise(
     substitutions: [],
     progression: null,
     previousBestE1rmKg,
-    previousRepBests,
     previousRepRecords: previousRepRecords ?? (previousRepBests ? Object.entries(previousRepBests).map(([load, reps]) => ({
       loadModel: loadModel ?? 'external', resistanceMode,
       loadKg: load === 'reps_only' ? null : Number(load), reps
@@ -60,7 +59,6 @@ describe('live personal bests', () => {
 
   it('reports a working set that beats previous e1RM', () => {
     // 65 x 5 @ 8 -> 65 * (1 + 7/30) = 80.17, above a previous best of 74.
-    expect(newBestAfterLogging(exercise([set({ weightKg: 65 })], 74), 0)).toBeCloseTo(80.17, 2);
     const pr = checkLivePr(exercise([set({ weightKg: 65 })], 74), 0);
     expect(pr).not.toBeNull();
     expect(pr?.kind).toBe('e1rm');
@@ -68,12 +66,9 @@ describe('live personal bests', () => {
   });
 
   it('says nothing without finished history, for warm-ups, or for an equal estimate', () => {
-    expect(newBestAfterLogging(exercise([set({ weightKg: 65 })], null), 0)).toBeNull();
-    expect(newBestAfterLogging(exercise([set({ weightKg: 65, warmup: true })], 74), 0)).toBeNull();
-    expect(newBestAfterLogging(exercise([set({ weightKg: 60 })], 74), 0)).toBeNull();
-
     expect(checkLivePr(exercise([set({ weightKg: 65 })], null), 0)).toBeNull();
     expect(checkLivePr(exercise([set({ weightKg: 65, warmup: true })], 74), 0)).toBeNull();
+    expect(checkLivePr(exercise([set({ weightKg: 60 })], 74), 0)).toBeNull();
   });
 
   it('reports separate rep PR at same load even when e1RM is not a PR', () => {

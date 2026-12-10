@@ -12,8 +12,8 @@ using Xunit;
 namespace Workout.Tests;
 
 /// Maintenance routes accept a Google identity token from an allow-listed caller, so Cloud Scheduler
-/// needs no shared secret. The legacy header works only while `Maintenance:Secret` is configured, and
-/// every refusal stays a 404 so the routes are not discoverable.
+/// needs no shared secret. The retired secret header authorizes nothing, and every refusal stays a
+/// 404 so the routes are not discoverable.
 public sealed class MaintenanceOidcTests
 {
     private const string Audience = "https://workout.example.test";
@@ -36,15 +36,13 @@ public sealed class MaintenanceOidcTests
     public async Task Missing_audience_configuration_fails_closed() =>
         Assert.Equal(HttpStatusCode.NotFound, await Post("/internal/import-maintenance", "caller-token", audience: null));
 
-    [Fact]
-    public async Task Legacy_header_is_refused_once_the_secret_is_not_configured() =>
+    /// A deployment that still carries the old secret must not reopen the routes to its header.
+    [Theory]
+    [InlineData("/internal/google-health-workout-sync")]
+    [InlineData("/internal/import-maintenance")]
+    public async Task The_retired_secret_header_is_refused_even_with_the_secret_configured(string route) =>
         Assert.Equal(HttpStatusCode.NotFound,
-            await Post("/internal/import-maintenance", bearer: null, legacyHeader: "old-secret", legacyConfigured: false));
-
-    [Fact]
-    public async Task Legacy_header_still_works_while_the_secret_is_configured() =>
-        Assert.Equal(HttpStatusCode.OK,
-            await Post("/internal/import-maintenance", bearer: null, legacyHeader: "old-secret", legacyConfigured: true));
+            await Post(route, bearer: null, legacyHeader: "old-secret", legacyConfigured: true));
 
     private static async Task<HttpStatusCode> Post(string route, string? bearer, string? audience = Audience,
         string? legacyHeader = null, bool legacyConfigured = false)

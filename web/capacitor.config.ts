@@ -23,8 +23,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: { launchShowDuration: 0, backgroundColor: '#09090C' },
-    StatusBar: { overlaysWebView: false, style: 'DARK', backgroundColor: '#09090C' },
-    LocalNotifications: { smallIcon: 'ic_stat_rest', iconColor: '#A999FF' }
+    StatusBar: { overlaysWebView: false, style: 'DARK', backgroundColor: '#09090C' }
   }
 };
 

@@ -28,7 +28,7 @@ describe('logger and shell recovery subscriptions', () => {
   it('publishes conflicts, pending finishes, account changes, rest changes and erasure to the shell', () => {
     const store = new RecoveryStore();
     const finishing: WorkoutRecoveryRecord = { ...record, operations: [{ id: 'finish', type: 'finish', revision: null,
-      createdAt: '', finishedAt: '2026-11-09T00:30:00Z', retainExerciseSwaps: false }] };
+      createdAt: '', finishedAt: '2026-11-09T00:30:00Z' }] };
     for (const next of [record, finishing, { ...record, conflict: true }, { ...record, accountId: 'b' },
       { ...record, rest: { generation: 'rest', status: 'running' as const, deadlineUtc: '2026-11-09T00:02:00Z',
         durationMs: 120000, pausedRemainingMs: null, originDeviceId: null } }, null]) {

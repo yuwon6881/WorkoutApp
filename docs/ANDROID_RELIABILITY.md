@@ -2,7 +2,7 @@
 
 ## Retained notification actions
 
-`WorkoutRecoveryStore` stores the timer and each accepted notification action together in SQLite under `noBackupFilesDir`. Action JSON schema 2 carries a UUID, account/session ownership, original occurrence time, source generation and resulting generation. Legacy actions receive identities once on read, in their stored order; ambiguous ownership is discarded. Invalid unreadable action JSON fails closed rather than being replaced by an empty list.
+`WorkoutRecoveryStore` stores the timer and each accepted notification action together in SQLite under `noBackupFilesDir`. Action JSON schema 2 carries a UUID, account/session ownership, original occurrence time, source generation and resulting generation; ambiguous ownership is refused. Invalid unreadable action JSON fails closed rather than being replaced by an empty list.
 
 `readRestActions` is non-destructive. `importRestActions` compares the exact serialized recovery revision and, in one SQLite transaction, replaces recovery and removes only the selected action IDs. A stale revision changes neither record. JavaScript retries inside the same account serializer used by ordinary recovery writes. Pending conflicts and unavailable baselines retain actions and report a retry warning.
 
@@ -10,18 +10,14 @@ Projection starts from durable recovery, never from the native notification snap
 
 On startup, pending recovery's committed rest overrides the advisory local timer snapshot before native synchronization. A crash after import but before the display/localStorage write therefore restores the committed absolute deadline without applying the delta again.
 
-## Xiaomi Back Display test
+## Logging a set from the notification
 
-On HyperOS devices that grant Workout Focus notification access, the active rest's Focus card requests one **+30 s** button. It sends the same generation-scoped broadcast as the Android notification button. HyperOS determines where the Focus card and its buttons appear.
+While the active logger is open, **Log set** is automatically available for the first unlogged rep set with valid values on the selected exercise. The Android notification shows the set values alongside a single-use action, including on the lock screen where the system shows the notification. The action waits until rest ends and uses the logger's durable save before starting the next rest. Timed sets use the regular logger. Offers expire when the logger closes or the app process is lost. A tap that cannot reach the page promptly is ignored.
 
-While the active logger is open, **Log set** is automatically available for the first unlogged rep set with valid values on the selected exercise. The Android notification and Xiaomi Focus card both show the set values alongside the same single-use action, including on the lock screen where the system shows the notification. The action waits until rest ends and uses the logger's durable save before starting the next rest. Timed sets use the regular logger. Offers expire when the logger closes or the app process is lost. A tap that cannot reach the page promptly is ignored.
+Device check:
 
-1. Install the test APK on a Xiaomi 18 Pro or 18 Pro Max. In Workout Settings, check that notifications and Super Island are enabled. Enable Back Display notifications and activities in the phone settings if available.
-2. Start a workout with a rest of at least 60 seconds and log the first set. Check for the countdown and **+30 s** in the expanded Super Island while the front screen is on.
-3. Lock the phone and wake the Back Display. Record whether it shows the countdown and whether it offers **+30 s**. If the button appears, tap it once. The timer should gain about 30 seconds without opening the app. Reopen Workout and check that its timer agrees.
-4. Keep the workout logger open and leave a set with reps ready. After rest, check the displayed exercise, set, load and reps in the Android notification, then on the rear screen with the phone locked.
-5. Tap **Log set** on the rear display and check that the shown set completes once and that its rest starts, if prescribed, without opening the front screen. Repeat with the phone offline, then check the logger and confirm sync after reconnecting. Verify that an old button cannot log a set after its inputs change, and that pausing, finishing or closing the logger removes the offer.
-6. Record the model, region, HyperOS build, and which displays actually accepted the tap. A visible rear countdown confirms display only.
+1. Keep the workout logger open and leave a set with reps ready. After rest, check the displayed exercise, set, load and reps in the notification, then on the lock screen.
+2. Tap **Log set** with the phone locked and check that the shown set completes once and that its rest starts, if prescribed. Repeat with the phone offline, then check the logger and confirm sync after reconnecting. Verify that an old button cannot log a set after its inputs change, and that pausing, finishing or closing the logger removes the offer.
 
 ## Renderer and Back recovery
 

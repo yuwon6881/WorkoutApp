@@ -179,16 +179,6 @@ public sealed class ProgramLifecycleService(AppDb db, TemplateService templates,
         await gate.Commit(ct);
     }
 
-    public async Task SkipLegacy(Guid id, Guid templateId, CancellationToken ct)
-    {
-        await EnsureActiveRun(id, ct);
-        var program = await db.Programs.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == id, ct);
-        Validation.Require(program is not null, "That program no longer exists.", 404);
-        var run = await progress.LatestRun(id, ct);
-        Validation.Require(run is not null, "Activate this program before skipping its workouts.", 409);
-        await Skip(id, templateId, new ProgramDayActionInput(program!.Revision, run!.Id, run.CurrentWeek, run.CurrentAttempt, Guid.NewGuid()), ct);
-    }
-
     public async Task AcknowledgeRest(Guid id, Guid templateId, ProgramDayActionInput input, CancellationToken ct)
     {
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
@@ -252,9 +242,6 @@ public sealed class ProgramLifecycleService(AppDb db, TemplateService templates,
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
     }
-
-    public Task Unskip(Guid id, Guid templateId, CancellationToken ct)
-        => throw new DomainException("A passed day cannot be unticked. Reset the current week to clear its checkmarks.", 409);
 
     public async Task<ProgramDayProgress> PendingWorkoutDay(Guid programId, Guid templateId, CancellationToken ct)
     {

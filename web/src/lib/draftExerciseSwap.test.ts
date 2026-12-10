@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftExercise, Exercise } from '../types';
-import { displayExerciseName, draftExerciseName, selectDraftExercise, writtenMovementKey } from './draftExerciseSwap';
+import { draftExerciseName, selectDraftExercise, writtenMovementKey } from './draftExerciseSwap';
 
 const library = [
   { id: 'glute', name: 'Glute Ham Raise', aliases: [] },
@@ -15,11 +15,9 @@ describe('draft exercise selection', () => {
     expect(next.sourceName).toBe('Reverse Hyper');
     expect(next.exerciseId).toBe('reverse');
     expect(next.substitutions).toEqual(['Glute Ham Raise', 'nordic ham curl']);
-    expect(displayExerciseName(next.substitutions[1], library)).toBe('Nordic Ham Curl');
   });
   it('preserves the printed name when initially mapping an import', () => {
     expect(selectDraftExercise({ ...draft, exerciseId: null }, library[0], library, true).sourceName).toBe('GLUTE HAM RAISE');
-    expect(displayExerciseName('unknown movement', library)).toBe('Unknown movement');
     expect(draftExerciseName(draft, library)).toBe('Glute Ham Raise');
     expect(draftExerciseName({ ...draft, exerciseId: null }, library)).toBe('GLUTE HAM RAISE');
   });

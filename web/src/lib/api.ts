@@ -6,7 +6,7 @@ import type { StartPreviewExercise } from './startPreviewLoads';
 import type { ExternalImportPrompt } from './externalImport';
 import { readFieldErrors, type ExternalImportFieldError } from './externalImportErrors';
 import type { Exercise, GymExerciseOverride, GymsView, HistorySummaryPage, ShellBootstrap, TrackingMode, Unit } from '../types';
-import type { Bootstrap, CustomExerciseCreated, DraftWorkout, ExerciseClearPreview, ExerciseInsight, HistoryPage, ImportDraft, ImportView, MuscleBalanceRange, MuscleBalanceView, Preferences, ProgressSummary, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
+import type { CustomExerciseCreated, DraftWorkout, ExerciseClearPreview, ExerciseInsight, ImportDraft, ImportView, MuscleBalanceRange, MuscleBalanceView, Preferences, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly retryAfterMs: number | null = null,
@@ -78,28 +78,16 @@ function safeParse(text: string, status: number): { message?: string } & Record<
 export const api = {
   lastPerformed: (signal?: AbortSignal): Promise<import('./lastPerformed').ExerciseLastPerformed[]> =>
     call('/api/exercises/last-performed', 'GET', undefined, signal),
-  recentExerciseSets: async (id: string, signal?: AbortSignal): Promise<import('../types').RecentExerciseSession[]> => {
-    try { return await call(`/api/exercises/${encodeURIComponent(id)}/recent-sets?limit=3`, 'GET', undefined, signal); }
-    catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 404) throw error;
-      return (await import('./readCompatibility')).recentSets(id, signal);
-    }
-  },
+  recentExerciseSets: (id: string, signal?: AbortSignal): Promise<import('../types').RecentExerciseSession[]> =>
+    call(`/api/exercises/${encodeURIComponent(id)}/recent-sets?limit=3`, 'GET', undefined, signal),
   logout: () => call<void>('/api/auth/logout', 'POST'),
 
   watchDevices: () => call<WatchDevice[]>('/api/watch/devices'),
   approveWatchPairing: (code: string) => call<WatchDevice>('/api/watch/pairing/approve', 'POST', { code }),
   revokeWatchDevice: (id: string) => call<void>(`/api/watch/devices/${encodeURIComponent(id)}`, 'DELETE'),
 
-  bootstrap: (signal?: AbortSignal) => call<Bootstrap>('/api/bootstrap', 'GET', undefined, signal),
-  shell: (signal?: AbortSignal) => call<ShellBootstrap>('/api/bootstrap/shell', 'GET', undefined, signal),
   launch: async (signal?: AbortSignal): Promise<ShellBootstrap> => {
-    let launch: ShellBootstrap;
-    try { launch = await call<ShellBootstrap>('/api/bootstrap/launch', 'GET', undefined, signal); }
-    catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 404) throw error;
-      return api.shell(signal);
-    }
+    const launch = await call<ShellBootstrap>('/api/bootstrap/launch', 'GET', undefined, signal);
     return { ...launch, activeProgram: launch.activeProgram ? { ...launch.activeProgram, days: [], completedTemplateIds: [] } : null,
       imports: launch.imports.map(row => ({ ...row, draft: null, unresolved: [], acceptable: false })) };
   },
@@ -157,24 +145,18 @@ export const api = {
   createTemplate: (input: unknown) => call<Template>('/api/templates', 'POST', input),
   updateTemplate: (id: string, input: unknown) => call<Template>(`/api/templates/${id}`, 'PUT', input),
   restoreTemplate: (id: string, revision?: number) => call<Template>(`/api/templates/${id}/restore`, 'POST', { revision }),
-  substituteTemplateExercise: (id: string, input: { templateExerciseId?: string; slotKey?: string; replacementExerciseId?: string | null; replacementName: string; scope?: 'slot' | 'phase'; revision?: number; idempotencyId?: string }) => call<TemplateSubstitutionResult>(`/api/templates/${id}/substitution`, 'POST', input),
-  previewTemplateSubstitution: (id: string, input: { templateExerciseId?: string; slotKey?: string; replacementExerciseId?: string | null; replacementName: string; scope?: 'slot' | 'phase'; revision?: number }) => call<TemplateSubstitutionResult>(`/api/templates/${id}/substitution/preview`, 'POST', input),
   restoreTemplateSubstitution: (id: string, input: { templateExerciseId?: string; slotKey?: string; scope?: 'slot' | 'phase'; revision?: number; idempotencyId?: string }) => call<TemplateSubstitutionResult>(`/api/templates/${id}/substitution/restore`, 'POST', input),
-  previewRestoreTemplateSubstitution: (id: string, input: { templateExerciseId?: string; slotKey?: string; scope?: 'slot' | 'phase'; revision?: number }) => call<TemplateSubstitutionResult>(`/api/templates/${id}/substitution/restore/preview`, 'POST', input),
   deleteTemplate: (id: string) => call<void>(`/api/templates/${id}`, 'DELETE'),
 
   programs: () => call<ProgramSummary[]>('/api/programs'),
   getProgram: (id: string, signal?: AbortSignal) => call<Program>(`/api/programs/${id}`, 'GET', undefined, signal),
-  createProgram: (input: unknown) => call<Program>('/api/programs', 'POST', input),
   updateProgramPlan: (id: string, input: ProgramEditInput) => call<Program>(`/api/programs/${id}/plan`, 'PUT', input),
   setProgramActive: (id: string, active: boolean, revision: number) => call<Program>(`/api/programs/${id}/active`, 'POST', { active, revision }),
   skipProgramWorkout: (id: string, templateId: string, input: ProgramDayActionInput) => call<Program>(`/api/programs/${id}/workouts/${templateId}/skip`, 'POST', input),
   passProgramRestDay: (id: string, templateId: string, input: ProgramDayActionInput) => call<Program>(`/api/programs/${id}/days/${templateId}/pass`, 'POST', input),
   resetProgramWeek: (id: string, input: ProgramWeekResetInput) => call<Program>(`/api/programs/${id}/week/reset`, 'POST', input),
-  repeatProgram: (id: string) => call<Program>(`/api/programs/${id}/repeat`, 'POST', { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   deleteProgram: (id: string) => call<void>(`/api/programs/${id}`, 'DELETE'),
 
-  activeWorkout: () => call<Session | null>('/api/workouts/active'),
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
   startWorkout: (templateId: string | null, name?: string) =>
     call<Session>('/api/workouts', 'POST', { templateId, name, mutationId: crypto.randomUUID() }),
@@ -187,12 +169,9 @@ export const api = {
   pauseWorkout: (id: string, input: { revision: number; mutationId: string; occurredAt: string }) => call<Session>(`/api/workouts/${id}/pause`, 'POST', input),
   resumeWorkout: (id: string, input: { revision: number; mutationId: string; occurredAt: string }) => call<Session>(`/api/workouts/${id}/resume`, 'POST', input),
   previewFinishPlan: (id: string) => call<import('./finishPlanContract').FinishPlanPreview>(`/api/workouts/${id}/finish/preview`, 'POST'),
-  finishWorkout: (id: string, input: { revision: number; retainExerciseSwaps?: boolean; mutationId?: string; finishedAt?: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput }) => call<Session>(`/api/workouts/${id}/finish`, 'POST', input),
+  finishWorkout: (id: string, input: { revision: number; mutationId?: string; finishedAt?: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput }) => call<Session>(`/api/workouts/${id}/finish`, 'POST', input),
   discardWorkout: (id: string) => call<void>(`/api/workouts/${id}/discard`, 'POST'),
   deleteWorkout: (id: string) => call<void>(`/api/workouts/${id}`, 'DELETE'),
-  history: (page: number, size = 20, signal?: AbortSignal) => call<HistoryPage>(`/api/history?page=${page}&size=${size}`, 'GET', undefined, signal),
-  historyCursor: (beforeAt?: string, beforeId?: string, size = 20, signal?: AbortSignal) => call<{ sessions: import('../types').Session[]; nextBeforeAt: string | null; nextBeforeId: string | null }>(`/api/history/cursor?size=${size}${beforeAt ? `&beforeAt=${encodeURIComponent(beforeAt)}` : ''}${beforeId ? `&beforeId=${encodeURIComponent(beforeId)}` : ''}`, 'GET', undefined, signal),
-  progress: (signal?: AbortSignal) => call<ProgressSummary>('/api/progress', 'GET', undefined, signal),
   muscleBalance: (range: MuscleBalanceRange, timeZone: string, signal?: AbortSignal) => call<MuscleBalanceView>(`/api/progress/muscles?range=${encodeURIComponent(range)}&timeZone=${encodeURIComponent(timeZone)}`, 'GET', undefined, signal),
   connectedApps: () => call<{ peer: string; status: string; connectionState: string; canDisconnect: boolean; syncWarning: boolean; scopes: string[]; grantedAt: string | null; revokedAt: string | null }[]>('/api/integrations/connected'),
   revokeApp: (peer: string) => call<void>(`/api/integrations/connected/${peer}`, 'DELETE'),
@@ -207,7 +186,6 @@ export const api = {
   setGoogleHealthWorkoutSyncPreference: (input: { enabled: boolean; revision: number }) => call<import('./googleHealth').GoogleHealthWorkoutSyncStatus>('/api/integrations/google-health/workout-sync/preference', 'POST', input),
   recoverGoogleHealthWorkoutSync: (input: { workoutSessionId?: string }) => call<import('./googleHealth').GoogleHealthWorkoutSyncStatus>('/api/integrations/google-health/workout-sync/recover', 'POST', input),
 
-  imports: () => call<ImportView[]>('/api/imports'),
   getImport: (id: string) => call<ImportView>(`/api/imports/${id}`),
   externalImportPrompt: () => call<ExternalImportPrompt>('/api/imports/external/prompt'),
   /// Send the original bytes so invalid UTF-8 cannot be silently replaced before validation.

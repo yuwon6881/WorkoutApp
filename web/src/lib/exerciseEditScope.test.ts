@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { DraftExercise, DraftSet, DraftWorkout, Exercise, ImportDraft } from '../types';
 import {
   applyExerciseEdit,
-  countOccurrences,
-  describeChange,
+  changedFields,
   diffExercise,
   diffSets,
+  fieldLabel,
   findOccurrences
 } from './exerciseEditScope';
 
@@ -48,11 +48,10 @@ describe('findOccurrences', () => {
     expect(lineIds(findOccurrences(draft(), base, 'occurrence'))).toEqual([]);
     expect(lineIds(findOccurrences(draft(), base, 'block'))).toEqual(['a2-bench']);
     expect(lineIds(findOccurrences(draft(), base, 'program'))).toEqual(['a2-bench', 'b1-bench']);
-    expect(countOccurrences(draft(), base)).toEqual({ block: 1, program: 2 });
   });
 
   it('reports nothing to apply to when the movement occurs once', () => {
-    expect(countOccurrences(draft(), find(draft(), 'a1-row'))).toEqual({ block: 0, program: 0 });
+    expect(findOccurrences(draft(), find(draft(), 'a1-row'), 'program')).toEqual([]);
   });
 
   it('matches a draft the server has not keyed yet by its written name', () => {
@@ -196,7 +195,7 @@ describe('diffExercise', () => {
     const base = find(draft(), 'a1-bench');
     const change = diffExercise(base, { ...base, restSeconds: 120, notes: 'x', sets: base.sets.slice(1) });
 
-    expect(describeChange(change!)).toEqual(['rest timer', 'notes', 'sets and reps']);
+    expect(changedFields(change!).map(fieldLabel)).toEqual(['rest timer', 'notes', 'sets and reps']);
   });
 });
 

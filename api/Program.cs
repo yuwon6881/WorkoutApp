@@ -203,7 +203,7 @@ app.Use(async(http,next)=>
         var isWatchAuthenticated = false;
         // The account-deletion receiver is server-to-server and authenticated by its signed notice.
         var isAccountDeletionNotice = http.Request.Path.Value == AccountDeletionEndpoints.Path;
-        var isUnprotectedApiPath = isAccountDeletionNotice || http.Request.Path.Value is "/api/auth/dev-reset" or "/api/auth/central/start" or "/api/auth/central/callback" or "/api/integrations/google-health/callback";
+        var isUnprotectedApiPath = isAccountDeletionNotice || http.Request.Path.Value is "/api/auth/central/start" or "/api/auth/central/callback" or "/api/integrations/google-health/callback";
         if (HttpMethods.IsGet(http.Request.Method) && http.Request.Path == "/api/personal-api/openapi.json")
         {
             await next();
@@ -271,7 +271,7 @@ app.MapGet(PersonalApiSpecification.Path, PersonalApiSpecification.Get);
 app.MapPersonalApiTokens();
 app.MapPersonalApiReads();
 app.MapPersonalApiTools();
-app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapRevisions();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
+app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
 // `?db=1` is the page's early warm-up call; the plain probe stays database-free.
 app.MapGet("/health",async(HttpContext http,DatabaseWarmup warmup)=>
 {

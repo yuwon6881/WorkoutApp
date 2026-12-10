@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Google.Apis.Auth;
 
 namespace Workout.Api.Services;
@@ -33,9 +31,7 @@ public sealed class GoogleMaintenanceTokenVerifier(ILogger<GoogleMaintenanceToke
 
 /// Authenticates the `/internal` maintenance routes. This service is reachable without Cloud Run IAM,
 /// so a caller must present a Google identity token whose audience is `Maintenance:Audience` and whose
-/// email is in `Maintenance:AllowedCallers`. The legacy `X-Workout-Maintenance-Secret` header is honoured
-/// only while `Maintenance:Secret` is configured, so removing that secret retires it. Missing
-/// configuration rejects the call.
+/// email is in `Maintenance:AllowedCallers`. Missing configuration rejects the call.
 public sealed class MaintenanceGate(IConfiguration configuration, IMaintenanceTokenVerifier verifier)
 {
     public async Task<bool> Allow(HttpRequest request, CancellationToken ct)
@@ -50,11 +46,7 @@ public sealed class MaintenanceGate(IConfiguration configuration, IMaintenanceTo
                 && AllowedCallers().Contains(email, StringComparer.OrdinalIgnoreCase))
                 return true;
         }
-
-        var expected = configuration["Maintenance:Secret"]?.Trim() ?? "";
-        var presented = request.Headers["X-Workout-Maintenance-Secret"].ToString();
-        return !string.IsNullOrWhiteSpace(expected)
-            && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(presented));
+        return false;
     }
 
     private string[] AllowedCallers() =>

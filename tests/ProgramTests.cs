@@ -155,7 +155,7 @@ public class ProgramTests
         Assert.All(completed.Phases!, phase => Assert.True(phase.Complete));
     }
 
-    [Fact] public async Task Passed_workouts_can_complete_a_program_but_cannot_be_unticked()
+    [Fact] public async Task Passed_workouts_can_complete_a_program()
     {
         var (h, benchId) = await Ready();
         await using var _h = h;
@@ -169,15 +169,11 @@ public class ProgramTests
         await h.Workouts.Finish(session.Id, null, default);
         var remaining = program.Workouts.Where(w => w.Id != first.Id && !w.IsRestDay).ToList();
 
-        var completed = await h.Programs.Skip(program.Id, remaining[0].Id, default);
-        completed = await h.Programs.Skip(program.Id, remaining[1].Id, default);
+        var completed = await h.Programs.Skip(program.Id, remaining[0].Id, Action(await h.Programs.Get(program.Id, default)), default);
+        completed = await h.Programs.Skip(program.Id, remaining[1].Id, Action(completed), default);
         Assert.Equal(ProgramLifecycle.Completed, completed.LifecycleStatus);
         Assert.Contains(remaining[0].Id, completed.SkippedTemplateIds!);
-
-        var failure = await Assert.ThrowsAsync<DomainException>(() => h.Programs.Unskip(program.Id, remaining[1].Id, default));
-        Assert.Equal(409, failure.Status);
-        var stillPassed = await h.Programs.Get(program.Id, default);
-        Assert.Contains(remaining[1].Id, stillPassed.SkippedTemplateIds!);
+        Assert.Contains(remaining[1].Id, completed.SkippedTemplateIds!);
     }
 
     [Fact] public async Task Deleting_a_program_leaves_its_finished_history_behind()

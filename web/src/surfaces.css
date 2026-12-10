@@ -12,7 +12,7 @@ h1{font-weight:680;letter-spacing:-.038em;line-height:1.1}
 h2{font-weight:640;letter-spacing:-.022em}
 .brand{font-weight:720;letter-spacing:-.045em}
 .eyebrow,.tiny-label,.stat-label{text-transform:none;letter-spacing:-.005em;font-weight:560;color:var(--muted)}
-.page-heading .eyebrow,.hero-top .eyebrow{letter-spacing:-.005em}
+.page-heading .eyebrow{letter-spacing:-.005em}
 
 /* Cards: dark cards keep a hairline on the canvas; light cards float on a soft neutral shadow. */
 .panel{border-color:var(--card-border);border-radius:var(--radius);box-shadow:var(--shadow)}

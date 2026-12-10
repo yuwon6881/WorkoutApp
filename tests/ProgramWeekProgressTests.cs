@@ -107,10 +107,6 @@ public class ProgramWeekProgressTests
         var outsideCurrentWeek = await Assert.ThrowsAsync<DomainException>(
             () => h.Workouts.Start(nextWeekWorkout.Id, null, default));
         Assert.Equal(409, outsideCurrentWeek.Status);
-
-        var cannotUntick = await Assert.ThrowsAsync<DomainException>(
-            () => h.Programs.Unskip(program.Id, lastWorkout.Id, default));
-        Assert.Equal(409, cannotUntick.Status);
     }
 
     [Fact]

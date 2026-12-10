@@ -276,7 +276,7 @@ public static class WorkoutViewBuilder
                     isExPr, prE1rmKg,
                     previousBests != null && previousBests.TryGetValue(StrengthKey(e.ExerciseId, e.NameSnapshot, e.LoadModel), out var previousBest) ? previousBest : null,
                     exPrKind, exPrReps,
-                    repRecords is null ? null : LegacyRepBests(repRecords), repRecords,
+                    repRecords,
                     e.ExerciseId is { } trackedId && trackingModes?.GetValueOrDefault(trackedId) is { } mode ? mode : TrackingModes.Reps,
                     e.ExerciseId is { } weightedId ? weightBases?.GetValueOrDefault(weightedId) ?? WeightBases.Total : WeightBases.Total,
                     StartNote: session.Active ? StartNoteOf(e) : null);
@@ -287,10 +287,6 @@ public static class WorkoutViewBuilder
             sessionPrCount, restView, !string.IsNullOrEmpty(session.StartPlanJson),
             ReadOptional<List<FinishPlanEditView>>(session.ProgramUpdatesJson ?? ""));
     }
-
-    private static Dictionary<string, int> LegacyRepBests(IEnumerable<PreviousRepRecord> records)
-        => records.GroupBy(record => record.LoadKg?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "reps_only")
-            .ToDictionary(group => group.Key, group => group.First().Reps, StringComparer.Ordinal);
 
     private static string? StartNoteOf(SessionExercise exercise)
         => ReadOptional<SessionExerciseBaseline>(exercise.BaselineJson)?.Note;

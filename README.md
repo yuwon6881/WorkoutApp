@@ -241,9 +241,9 @@ The cards describe the movement; past sets stay in the exercise details, not on 
 Progress identifies the selected session separately from the chart range. A dash is an absent
 value, not zero; a loaded set above 12 reps including reps in reserve does not yield a 1RM estimate.
 
-The web/Android shell uses `/api/bootstrap/shell` for account/preferences, the active workout,
-next workout, active program, navigation counts, and unfinished import summaries. The original
-`/api/bootstrap` and workout mutation response contracts remain available to older clients and Wear.
+The web/Android shell uses `/api/bootstrap/launch` for account/preferences, the active workout,
+next workout, active program summary, navigation counts, and unfinished import summaries. The full
+`/api/bootstrap` and workout mutation response contracts remain available to Wear and older clients.
 Catalog/program/template reads load on demand; account-scoped in-flight reads share a bounded
 three-request pipeline. Committed resource generations retain unchanged resources across refreshes.
 Pending preferences and workout recovery updates take precedence over older shell responses.

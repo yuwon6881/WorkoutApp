@@ -53,10 +53,6 @@ class SecureTokenStore(context: Context) {
         preferences.edit().remove("pairing-id").remove("pairing-code").remove("pairing-expires").apply()
     }
 
-    fun clearToken() {
-        clearDeviceSession()
-    }
-
     fun clearDeviceSession() {
         securePreferences.edit().remove("device-token").remove("device-token-iv").commit()
         preferences.edit().putBoolean("paired", false).commit()

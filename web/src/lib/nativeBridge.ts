@@ -10,23 +10,16 @@ import type { Haptic } from './platform';
 import { backStack } from './backStack';
 import { APP_LINK_EVENT } from './appLinks';
 import { nativeWorkoutState, type NativeWorkoutContext } from './nativeWorkoutProjection';
-import { hasNativeWorkoutStore } from './platform';
 import type { NativeSetCard } from './notificationSetLogging';
-
-// Kept apart from the ongoing workout notification so a legacy alert never replaces it.
-const LEGACY_REST_NOTIFICATION_ID = 7201;
 
 export interface AlertCapabilities {
   exactAlarm: boolean;
   notifications: boolean;
   restChannelEnabled?: boolean;
   restSoundEnabled?: boolean;
-  batteryExempt: boolean;
   liveUpdates: boolean;
   /// Android 16 and later, where the workout notification can be a Live Update at all.
   liveUpdatesSupported?: boolean;
-  /// Xiaomi HyperOS focus notifications (the Super Island): absent on other phones, or off for this app.
-  xiaomiIsland?: 'unsupported' | 'off' | 'on';
   serviceError: string | null;
 }
 
@@ -46,7 +39,7 @@ export type NativeWorkoutState = {
   vibrate: boolean;
   /// The rest's whole length, for the notification's progress bar; 0 when there is no rest.
   totalMs: number;
-  /// The next set, shown only in the unlocked notification; never on the lock screen or Xiaomi's island.
+  /// The next set, shown only in the unlocked notification; never on the lock screen or in the status-bar island.
   nextUp: string | null;
   setCard?: NativeSetCard;
 };
@@ -72,7 +65,7 @@ export interface WorkoutPluginInterface {
   syncWorkout(options: NativeWorkoutState & { epoch: string; sequence: number }): Promise<void>;
   stopWorkout(): Promise<void>;
   getAlertCapabilities(): Promise<AlertCapabilities>;
-  openSettings(options: { type: 'exact_alarm' | 'notifications' | 'rest_channel' | 'battery' | 'app' }): Promise<void>;
+  openSettings(options: { type: 'exact_alarm' | 'notifications' | 'rest_channel' }): Promise<void>;
   testAlert(options: { sound: boolean; vibrate: boolean }): Promise<void>;
   readRestActions(): Promise<{ actions: NativeRestAction[] }>;
   importRestActions(options: { accountId: string; sessionId: string; expectedJson: string;
@@ -113,33 +106,12 @@ export async function nativeSyncWorkout(state: NativeWorkoutState): Promise<void
 
 export async function nativeSyncWorkoutContext(context: NativeWorkoutContext): Promise<void> {
   const state = nativeWorkoutState(context);
-  if (!hasNativeWorkoutStore()) {
-    if (state?.status === 'running' && state.alert) await nativeScheduleLegacyRest(state.deadlineMs, state.sessionId);
-    else await nativeCancelLegacyRest();
-  } else if (state) await nativeSyncWorkout(state);
+  if (state) await nativeSyncWorkout(state);
   else await nativeStopWorkout();
 }
 
 export async function nativeStopWorkout(): Promise<void> {
   await WorkoutNative.stopWorkout();
-}
-
-/// Apps installed before the workout service keep the scheduled local notification.
-export async function nativeScheduleLegacyRest(at: number, sessionId: string | null) {
-  await LocalNotifications.cancel({ notifications: [{ id: LEGACY_REST_NOTIFICATION_ID }] });
-  await LocalNotifications.schedule({
-    notifications: [{
-      id: LEGACY_REST_NOTIFICATION_ID,
-      title: 'Rest timer',
-      body: 'Your rest is over.',
-      schedule: { at: new Date(at), allowWhileIdle: true },
-      extra: sessionId ? { url: `/?workout=${encodeURIComponent(sessionId)}` } : undefined
-    }]
-  });
-}
-
-export async function nativeCancelLegacyRest() {
-  await LocalNotifications.cancel({ notifications: [{ id: LEGACY_REST_NOTIFICATION_ID }] });
 }
 
 export async function nativeGetRecovery(accountId: string): Promise<string | null> {
@@ -169,22 +141,17 @@ export async function nativeGetAlertCapabilities(lastError: string | null = null
     const capabilities = await WorkoutNative.getAlertCapabilities();
     return { ...capabilities, serviceError: capabilities.serviceError ?? lastError };
   } catch (failure) {
-    return { exactAlarm: false, notifications: false, batteryExempt: false, liveUpdates: false,
+    return { exactAlarm: false, notifications: false, liveUpdates: false,
       serviceError: failure instanceof Error ? failure.message : 'Workout alert status is unavailable.' };
   }
 }
 
-export async function nativeOpenSettings(type: 'exact_alarm' | 'notifications' | 'rest_channel' | 'battery' | 'app'): Promise<void> {
+export async function nativeOpenSettings(type: 'exact_alarm' | 'notifications' | 'rest_channel'): Promise<void> {
   await WorkoutNative.openSettings({ type });
 }
 
 /// Takes the notification's rest changes; once taken they are gone from the device store.
 export async function nativeReadRestActions(): Promise<NativeRestAction[]> {
-  // Method discovery also supports web assets running in an older installed APK.
-  const native = (globalThis as { Capacitor?: { PluginHeaders?: Array<{ name: string; methods: Array<{ name: string }> }> } }).Capacitor;
-  const header = native?.PluginHeaders?.find(plugin => plugin.name === 'WorkoutPlugin');
-  if (!header?.methods.some(method => method.name === 'readRestActions'))
-    throw new Error('Update the Android app to recover notification changes safely.');
   const result = await WorkoutNative.readRestActions();
   return result.actions ?? [];
 }
@@ -206,8 +173,7 @@ export async function nativeTestAlert(sound: boolean, vibrate: boolean): Promise
 }
 
 // Android's back button walks the same history the web app keeps (lib/backStack.ts): the top
-// sheet first, then earlier tabs, and at the first screen it leaves the app. Tapping the rest
-// notification opens the workout it belongs to.
+// sheet first, then earlier tabs, and at the first screen it leaves the app.
 let shellInstalled = false;
 
 export async function installNativeShell() {
@@ -219,10 +185,6 @@ export async function installNativeShell() {
   await App.addListener('backButton', () => {
     if (backStack()?.canGoBack()) window.history.back();
     else void App.minimizeApp();
-  });
-  await LocalNotifications.addListener('localNotificationActionPerformed', action => {
-    const url = (action.notification.extra as { url?: string } | undefined)?.url;
-    if (url) window.location.assign(url);
   });
 }
 

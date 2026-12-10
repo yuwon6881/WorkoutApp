@@ -1,5 +1,5 @@
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
-import { hasNativeWorkoutStore } from './platform';
+import { isNative } from './platform';
 
 export interface RecoveryStorage {
   get(accountId: string): Promise<WorkoutRecoveryRecord | null>;
@@ -14,7 +14,6 @@ const DB_VERSION = 1;
 const STORE_NAME = 'active-sessions';
 const META_STORE = 'metadata';
 const LAST_ACCOUNT_KEY = 'last-account';
-const MIGRATION_KEY = 'workout_native_storage_migrated_v1';
 
 let database: Promise<IDBDatabase> | null = null;
 
@@ -124,7 +123,6 @@ export class NativeRecoveryStorage implements RecoveryStorage {
   }
 
   async get(accountId: string): Promise<WorkoutRecoveryRecord | null> {
-    await migrateIndexedDbToNativeIfNeeded(this);
     const bridge = await this.getBridge();
     const json = await bridge.nativeGetRecovery(accountId);
     if (!json) return null;
@@ -148,7 +146,6 @@ export class NativeRecoveryStorage implements RecoveryStorage {
   }
 
   async getLastAccountId(): Promise<string | null> {
-    await migrateIndexedDbToNativeIfNeeded(this);
     const bridge = await this.getBridge();
     return bridge.nativeGetLastAccountId();
   }
@@ -164,48 +161,10 @@ let idbStorageInstance: IndexedDbRecoveryStorage | null = null;
 let nativeStorageInstance: NativeRecoveryStorage | null = null;
 
 export function getRecoveryStorage(): RecoveryStorage {
-  if (hasNativeWorkoutStore()) {
+  if (isNative()) {
     if (!nativeStorageInstance) nativeStorageInstance = new NativeRecoveryStorage();
     return nativeStorageInstance;
   }
   if (!idbStorageInstance) idbStorageInstance = new IndexedDbRecoveryStorage();
   return idbStorageInstance;
-}
-
-let migrationPromise: Promise<void> | null = null;
-
-export async function migrateIndexedDbToNativeIfNeeded(nativeStorage: NativeRecoveryStorage): Promise<void> {
-  if (!hasNativeWorkoutStore()) return;
-  if (typeof localStorage === 'undefined') return;
-  if (localStorage.getItem(MIGRATION_KEY) === 'true') return;
-
-  if (migrationPromise) return migrationPromise;
-  migrationPromise = (async () => {
-    try {
-      const idb = new IndexedDbRecoveryStorage();
-      const lastAccount = await idb.getLastAccountId().catch(() => null);
-      if (lastAccount) {
-        const existingNative = await (await import('./nativeBridge')).nativeGetRecovery(lastAccount).catch(() => null);
-        if (!existingNative) {
-          const record = await idb.get(lastAccount).catch(() => null);
-          if (record) {
-            await nativeStorage.put(record);
-            // Read the raw record back: nativeStorage.get() would wait on this very migration.
-            const stored = await (await import('./nativeBridge')).nativeGetRecovery(lastAccount);
-            const verified = stored ? validateRecord(JSON.parse(stored), lastAccount) : null;
-            if (verified && verified.sessionId === record.sessionId) {
-              await idb.delete(lastAccount).catch(() => undefined);
-            }
-          }
-        }
-        await nativeStorage.setLastAccountId(lastAccount);
-      }
-      localStorage.setItem(MIGRATION_KEY, 'true');
-    } catch {
-      // Best-effort migration; failsafe fallback continues
-    } finally {
-      migrationPromise = null;
-    }
-  })();
-  return migrationPromise;
 }

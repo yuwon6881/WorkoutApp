@@ -19,16 +19,15 @@ function schedule() {
 export async function coordinateLaunchRequest<T>(url: string, method: string, signal: AbortSignal | null | undefined,
   run: () => Promise<T>): Promise<T> {
   const path = url.split('?')[0];
-  const primary = method === 'GET' && ['/api/auth/me', '/api/bootstrap', '/api/bootstrap/shell', '/api/bootstrap/launch'].includes(path);
+  const primary = method === 'GET' && ['/api/auth/me', '/api/bootstrap/launch'].includes(path);
   if (primary) {
     primaryReads++;
     try { return await run(); }
     finally { primaryReads--; schedule(); }
   }
   const priority = path.endsWith('/google-health/sync-data') ? 3
-    : (path.endsWith('/google-health') || path.endsWith('/google-health/sync')) ? 0
-    : method === 'GET' && ['/api/training/summary', '/api/integrations/connected'].includes(path) ? 1
-    : method === 'GET' && ['/api/notifications/status', '/api/notifications/check-in-reminder'].includes(path) ? 2 : undefined;
+    : path.endsWith('/google-health') ? 0
+    : method === 'GET' && ['/api/integrations/connected'].includes(path) ? 1 : undefined;
   if (priority === undefined) return run();
   signal?.throwIfAborted();
   return new Promise<T>((resolve, reject) => {

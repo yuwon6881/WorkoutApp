@@ -56,9 +56,6 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 3 && !hasColumn(db, "workout_state", "paused_rest_remaining_ms")) {
-            db.execSQL("ALTER TABLE workout_state ADD COLUMN paused_rest_remaining_ms INTEGER")
-        }
         if (oldVersion < 4 && !hasColumn(db, "workout_state", "last_logged_set_id")) {
             db.execSQL("ALTER TABLE workout_state ADD COLUMN last_logged_set_id TEXT")
         }

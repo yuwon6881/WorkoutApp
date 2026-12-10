@@ -114,9 +114,3 @@ export function parseViewBox(value: string): ViewBox {
 export function formatViewBox(box: ViewBox): string {
   return `${box.x} ${box.y} ${box.width} ${box.height}`;
 }
-
-/// Linear blend between two crops, used to glide the zoom from one muscle to the next.
-export function blendViewBox(from: ViewBox, to: ViewBox, progress: number): ViewBox {
-  const at = (a: number, b: number) => a + (b - a) * progress;
-  return { x: at(from.x, to.x), y: at(from.y, to.y), width: at(from.width, to.width), height: at(from.height, to.height) };
-}

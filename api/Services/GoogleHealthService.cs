@@ -35,8 +35,8 @@ public partial class GoogleHealthService(
 
     public const string Scope = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly";
 
-    public string ClientId => (config["GoogleHealth:ClientId"] ?? config["GoogleHealthClientId"] ?? "").Trim();
-    public string ClientSecret => (config["GoogleHealth:ClientSecret"] ?? config["GoogleHealthClientSecret"] ?? "").Trim();
+    public string ClientId => (config["GoogleHealth:ClientId"] ?? "").Trim();
+    public string ClientSecret => (config["GoogleHealth:ClientSecret"] ?? "").Trim();
 
     public string GetCallbackUrl(string? requestOrigin)
     {

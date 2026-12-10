@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { RIR_OPTIONS, RIR_STEPS, RpeControl, RPE_STEPS } from './RpeControl';
+import { RIR_OPTIONS, RIR_STEPS, RpeControl } from './RpeControl';
 
 describe('RpeControl', () => {
   it('renders value in compact trigger without stepper buttons', () => {
@@ -70,12 +70,11 @@ describe('RpeControl', () => {
   });
 
   it('includes valid whole integer RIR steps from 0 to 4 and 5+ option', () => {
-    expect(RPE_STEPS[0]).toBe(0);
-    expect(RPE_STEPS[RPE_STEPS.length - 1]).toBe(4);
-    expect(RPE_STEPS).toContain(2);
-    expect(RPE_STEPS).not.toContain(0.5);
-    expect(RPE_STEPS).not.toContain(1.5);
-    expect(RIR_STEPS).toEqual(RPE_STEPS);
+    expect(RIR_STEPS[0]).toBe(0);
+    expect(RIR_STEPS[RIR_STEPS.length - 1]).toBe(4);
+    expect(RIR_STEPS).toContain(2);
+    expect(RIR_STEPS).not.toContain(0.5);
+    expect(RIR_STEPS).not.toContain(1.5);
 
     const optionValues = RIR_OPTIONS.map(opt => opt.value);
     expect(optionValues).toEqual([0, 1, 2, 3, 4, 5]);

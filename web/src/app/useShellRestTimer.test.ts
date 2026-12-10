@@ -49,7 +49,6 @@ describe('shellTimerSessionId', () => {
         id: 'op-finish',
         type: 'finish',
         finishedAt: '2026-12-09T07:30:00.000Z',
-        retainExerciseSwaps: false,
         revision: null,
         createdAt: '2026-12-09T07:30:00.000Z'
       }]

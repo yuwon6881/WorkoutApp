@@ -1,7 +1,6 @@
 import { cancelAlarm, primeAlarm, releaseAlarm, scheduleAlarm, soundNow, testAlarmSound, warmAlarm } from './alarm';
 import type { SessionRest } from '../types';
 import { hasNativeWorkoutStore, isNative, nativeKeepAwake, notificationPermission, syncNativeWorkout } from './platform';
-import type { NativeRestAction } from './platform';
 import { REST_ALERTS_CHANGED_EVENT } from './restAlertDelivery';
 import { recoveredRestState } from './recoveredRestState';
 import type { NativeSetCard } from './notificationSetLogging';
@@ -9,7 +8,6 @@ import type { NativeSetCard } from './notificationSetLogging';
 /// Rest uses a deadline so its display stays accurate when the browser suspends the page. The
 /// local record is scoped to the signed-in account and active workout; it is never an authority
 /// for training data or a promise that an alarm can run after the browser kills the PWA.
-const LEGACY_STORAGE_KEY = 'workout.rest';
 const STORAGE_PREFIX = 'workout.rest.v2';
 
 export type RestState = {
@@ -77,7 +75,6 @@ export class RestTimer {
       } catch { /* stale records for this account are ignored */ }
     }
     this.state = committedRest !== undefined ? recoveredRestState(committedRest) : this.storageKey ? read(this.storageKey) ?? idle() : idle();
-    try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* the old record is ignored */ }
     if (this.state.endsAt > 0 && this.remainingMs === 0) this.state = { ...this.state, announced: true };
     this.emit();
     this.syncAlarm();
@@ -382,13 +379,6 @@ export function remainingRestSeconds(state: Pick<RestState, 'endsAt' | 'pausedRe
   // A newly started timer can render before the screen's next one-second tick.
   // That older tick must not add a second to the configured rest duration.
   return state.totalSeconds > 0 ? Math.min(state.totalSeconds, remaining) : remaining;
-}
-
-/// The notification's rest changes this workout should make. They were all made on one rest; if
-/// this page has since moved to a different rest, none of them apply to it.
-export function nativeRestActionsToApply(actions: NativeRestAction[], sessionId: string, generation: string): NativeRestAction[] {
-  const mine = actions.filter(action => action.sessionId === sessionId);
-  return mine.length > 0 && generation !== '' && mine[0].generation === generation ? mine : [];
 }
 
 export function isRestAlertOwner(

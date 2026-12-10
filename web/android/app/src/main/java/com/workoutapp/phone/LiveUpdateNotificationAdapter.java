@@ -5,7 +5,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.os.Build;
-import android.os.Bundle;
+import android.provider.Settings;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
@@ -15,8 +15,8 @@ import androidx.core.content.ContextCompat;
 /// rest has passed. The next set appears only in the private version; the version Android shows
 /// on a locked screen that hides sensitive content stays generic. On Android versions with Live
 /// Updates it asks to be promoted; where promotion is unavailable or the user turned it off, it
-/// stays a standard ongoing notification. On Xiaomi phones it also carries the HyperOS focus
-/// format (see XiaomiFocus).
+/// stays a standard ongoing notification. HyperOS draws a promoted notification in its Super
+/// Island, so there the notification carries a short text the island can show.
 final class LiveUpdateNotificationAdapter {
     // The rest bar moves in steps this long; the countdown text itself is the system's, to the second.
     static final long PROGRESS_REFRESH_MS = 5000L;
@@ -45,15 +45,12 @@ final class LiveUpdateNotificationAdapter {
                 : null;
         NotificationSetLogging.Card setCard = NotificationSetLogging.offer(snapshot, now);
         PendingIntent logSet = setCard == null ? null : setCard.intent(context);
-        Bundle focus = XiaomiFocus.notificationExtras(context, snapshot, now, extendRest, setCard, logSet);
         NotificationCompat.Builder builder = create(context, snapshot, now, true, extendRest, setCard, logSet);
         if (snapshot != null && snapshot.nextUp != null) {
             NotificationCompat.Builder publicBuilder = create(context, snapshot, now, false, extendRest, setCard, logSet);
-            if (focus != null) publicBuilder.addExtras(focus);
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPublicVersion(publicBuilder.build());
         }
-        if (focus != null) builder.addExtras(focus);
         return builder.build();
     }
 
@@ -80,8 +77,13 @@ final class LiveUpdateNotificationAdapter {
     /// HyperOS draws a promoted notification's title in the Super Island when it has no short
     /// text, and does not draw the chronometer there, so "Workout in progress" filled the island.
     /// Stock Android shows the ticking chronometer in its chip, which a short text would replace.
+    /// HyperOS reports its notification protocol (1 to 3) in this setting; other phones have none.
     static boolean compactIsland(Context context) {
-        return XiaomiFocus.protocolVersion(context) >= 1;
+        try {
+            return Settings.System.getInt(context.getContentResolver(), "notification_focus_protocol", 0) >= 1;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /// When the workout's elapsed time started counting, less pauses; 0 outside plain training.

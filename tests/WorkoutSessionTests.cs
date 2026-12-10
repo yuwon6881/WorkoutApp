@@ -624,11 +624,9 @@ public class WorkoutSessionTests
         await Complete(h, s1, 50, 8, 8);
         await h.Workouts.Finish(s1.Id, null, default);
 
-        // Active workout carries PreviousRepBests
+        // Active workout carries PreviousRepRecords
         var active = await h.Workouts.Start(templateId, null, default);
         var activeEx = active.Exercises.Single();
-        Assert.NotNull(activeEx.PreviousRepBests);
-        Assert.Equal(8, activeEx.PreviousRepBests!["50"]);
         var structuredBaseline = Assert.Single(activeEx.PreviousRepRecords!);
         Assert.Equal(LoadModels.External, structuredBaseline.LoadModel);
         Assert.Equal(ResistanceModes.External, structuredBaseline.ResistanceMode);

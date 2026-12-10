@@ -77,7 +77,7 @@ describe('durable workout operation replay', () => {
   it('releases a rejected program finish for a fresh review while keeping the saved workout active', async () => {
     const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
     record.operations = [{ id: 'finish-1', type: 'finish', revision: 12, finishedAt: '2026-09-21T08:20:00Z',
-      retainExerciseSwaps: false, createdAt: '2026-09-21T08:20:00Z',
+      createdAt: '2026-09-21T08:20:00Z',
       planUpdate: { scope: 'program', changesHash: 'before', programRevision: 1, dayRevisions: { day: 2 } } }];
     mocks.api.finishWorkout.mockRejectedValue(new ApiError('A program day changed', 409));
     mocks.api.getWorkout.mockResolvedValue(session);
@@ -88,6 +88,21 @@ describe('durable workout operation replay', () => {
     expect(record.operations).toHaveLength(0);
     expect(onFinishReview).toHaveBeenCalledWith(session, record);
     expect(onConflict).not.toHaveBeenCalled();
+  });
+
+  it('replays a finish queued by an older build without its retired swap flag', async () => {
+    const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+    // Builds before the flag was removed stored it on every queued finish.
+    const legacyFinish = { id: 'finish-1', type: 'finish', revision: 12, finishedAt: '2026-09-21T08:20:00Z',
+      createdAt: '2026-09-21T08:20:00Z', retainExerciseSwaps: true };
+    record.operations = [legacyFinish as unknown as import('./workoutRecovery').WorkoutOperation];
+    const finished = { ...session, active: false, finishedAt: '2026-09-21T08:20:00Z', revision: 13 };
+    mocks.api.finishWorkout.mockResolvedValue(finished);
+    const onFinished = vi.fn();
+    await drainWorkoutOutbox('account-1', session.id, () => session, { onSaved: vi.fn(), onFinished, onConflict: vi.fn() });
+    expect(mocks.api.finishWorkout).toHaveBeenCalledWith(session.id,
+      { revision: 12, mutationId: 'finish-1', finishedAt: '2026-09-21T08:20:00Z' });
+    expect(onFinished).toHaveBeenCalledWith(finished);
   });
 
   it('persists one fixed revision and mutation identity across an uncertain set-patch retry', async () => {

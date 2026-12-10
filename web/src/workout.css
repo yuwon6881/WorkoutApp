@@ -4,11 +4,8 @@
 /* The active workout logger itself is styled in components/WorkoutLogger.css. */
 
 /* Targets dialog. The exercise note is a bare field: a tinted box around the textarea's own box buried it. */
-.workout-plan-detail-card .plan-detail-heading { margin: 0 0 8px; }
-.plan-detail-heading { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: var(--font-secondary, 13px); }
 .plan-detail-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--font-secondary, 12px); }
 .plan-detail-list li { display: flex; gap: 6px; color: var(--muted); }
-.plan-set-number { font-weight: 600; color: var(--text); }
 
 .timer-modal-body { display: flex; flex-direction: column; gap: 16px; text-align: center; padding: 20px; }
 .timer-modal-clock { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -27,7 +24,6 @@
 .workout-builder-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .workout-builder-exercises { display: flex; flex-direction: column; gap: 14px; }
 .workout-builder-exercise-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--surface); }
-.set-warmup-toggle { margin-left: auto; font-size: var(--font-secondary, 12px); color: var(--muted); }
 
 @media (max-width: 639px) {
   .workout-builder-meta { grid-template-columns: minmax(0, 1fr); }
@@ -85,13 +81,6 @@
 }
 
 /* Interactive substitutions */
-.substitution-chips-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
 .import-fields > .field { min-width: 0; }
 .substitution-chips-row {
   display: flex;
@@ -162,22 +151,6 @@
 .substitution-chip .chip-remove-btn:hover:not(:disabled) {
   color: var(--red);
   background: var(--red-soft);
-}
-.substitution-add-form {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.substitution-add-input {
-  min-height: 44px !important;
-  padding: 6px 12px !important;
-  font-size: var(--font-secondary) !important;
-  background: var(--surface) !important;
-}
-.substitution-add-btn {
-  min-height: 44px !important;
-  padding: 6px 14px !important;
-  font-size: var(--font-secondary) !important;
 }
 
 .workout-plan-detail-card { display: flex; flex-direction: column; gap: 14px; }

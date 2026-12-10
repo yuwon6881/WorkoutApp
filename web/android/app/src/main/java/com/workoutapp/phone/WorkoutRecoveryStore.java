@@ -7,7 +7,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -137,13 +136,7 @@ public class WorkoutRecoveryStore {
     /// rest, or null when the action is for a rest that is no longer stored.
     public synchronized RestSnapshot applyRestAction(RestAction action) {
         RestSnapshot current = getRestSnapshot();
-        RestSnapshot beforeMigration = current;
         List<RestAction> pending = getRestActions();
-        current = getRestSnapshot();
-        if (!action.belongsTo(current) && action.belongsTo(beforeMigration) && current != null &&
-                beforeMigration.sessionId.equals(current.sessionId)) {
-            action = new RestAction(action.sessionId, current.generation, action.kind, action.seconds, action.atMs);
-        }
         if (!action.belongsTo(current) || !(current.isRunning() || current.isPaused())) return null;
         String accountId = ownerOf(action.sessionId);
         if (accountId == null) return null;
@@ -155,41 +148,9 @@ public class WorkoutRecoveryStore {
         return updated;
     }
 
-    /// Non-destructive read. Legacy identities are assigned and persisted once, before delivery.
+    /// Non-destructive read.
     public synchronized List<RestAction> getRestActions() {
-        List<RestAction> actions = RestAction.listFromJson(getMeta(KEY_REST_ACTIONS));
-        if (actions.stream().noneMatch(action -> action.id.isEmpty())) return actions;
-        List<RestAction> migrated = new ArrayList<>();
-        RestSnapshot nativeRest = getRestSnapshot();
-        String previousSource = null;
-        String previousResult = null;
-        String previousSession = null;
-        for (RestAction action : actions) {
-            if (!action.id.isEmpty()) { migrated.add(action); continue; }
-            String owner = ownerOf(action.sessionId);
-            if (owner == null) continue;
-            String source = action.sessionId.equals(previousSession) && action.generation.equals(previousSource)
-                    ? previousResult : action.generation;
-            String result = UUID.randomUUID().toString();
-            migrated.add(new RestAction(action.sessionId, source, action.kind, action.seconds, action.atMs,
-                    UUID.randomUUID().toString(), owner, result));
-            previousSource = action.generation;
-            previousSession = action.sessionId;
-            previousResult = result;
-            // Legacy native snapshots already include the deltas. Only advance their identity.
-            if (nativeRest != null && nativeRest.isCurrent(action.sessionId, action.generation))
-                nativeRest = nativeRest.withGeneration(result);
-            else if (nativeRest != null && nativeRest.isCurrent(action.sessionId, source))
-                nativeRest = nativeRest.withGeneration(result);
-        }
-        SQLiteDatabase db = helper.getWritableDatabase();
-        db.beginTransaction();
-        try {
-            putMeta(db, KEY_REST_ACTIONS, RestAction.listToJson(migrated));
-            if (nativeRest != null) putMeta(db, KEY_REST_STATE, nativeRest.toJson());
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
-        return migrated;
+        return RestAction.listFromJson(getMeta(KEY_REST_ACTIONS));
     }
 
     private String ownerOf(String sessionId) {

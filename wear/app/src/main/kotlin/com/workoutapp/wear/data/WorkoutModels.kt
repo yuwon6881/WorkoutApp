@@ -18,8 +18,6 @@ data class WorkoutSession(
     val pausedSeconds: Long = 0,
     val revision: Int = 0,
     val exercises: List<WorkoutExercise> = emptyList(),
-    val completedSets: Int = 0,
-    val warmupSets: Int = 0,
     val rest: SessionRest? = null
 )
 
@@ -29,7 +27,6 @@ data class SessionRest(
     val status: String = "idle",
     val deadlineUtc: String? = null,
     val pausedRemainingMs: Long? = null,
-    val durationMs: Long? = null,
     val originDeviceId: String? = null
 )
 
@@ -40,7 +37,6 @@ data class WorkoutExercise(
     val prescription: List<SetPrescription> = emptyList(),
     val sets: List<WorkoutSet> = emptyList(),
     val sequenceGroup: String = "",
-    val loadModel: String = "external",
     val progression: Progression? = null,
     val restSeconds: Int? = null,
     /** "duration" for timed holds, which log seconds instead of reps. */
@@ -57,7 +53,6 @@ data class SetPrescription(
     val rir: String? = null,
     val targetRpe: Double? = null,
     val warmup: Boolean = false,
-    val notes: String? = null,
     /** The rest the plan gives after this set; null when it states none. */
     val restSeconds: Int? = null
 )
@@ -65,8 +60,7 @@ data class SetPrescription(
 data class Progression(val stepKg: Double = 2.5)
 
 data class SetSuggestion(
-    val suggestedLoadKg: Double? = null,
-    val suggestedReps: Int? = null
+    val suggestedLoadKg: Double? = null
 )
 
 data class WorkoutSet(
@@ -127,9 +121,7 @@ data class SetPatch(
     val durationSeconds: Int?,
     val rpe: Double?,
     val rir: String?,
-    val done: Boolean,
-    val warmup: Boolean,
-    val resistanceMode: String
+    val done: Boolean
 )
 
 data class PairingStart(

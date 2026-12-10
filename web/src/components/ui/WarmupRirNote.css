@@ -1,11 +1,3 @@
-.warmup-rir-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
-  min-width: 68px;
-}
-
 .warmup-rir-trigger {
   display: inline-flex;
   align-items: center;

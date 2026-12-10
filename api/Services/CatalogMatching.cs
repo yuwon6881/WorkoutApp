@@ -252,13 +252,10 @@ internal static class CatalogMatching
                 yield return padded.Replace(" unilateral ", $" {form} ", StringComparison.Ordinal).Trim();
     }
 
-    /// The tail of a written name, for a library entry the name ends with: "Smith Machine Incline
-    /// Press" ends with "Incline Press". Only a tail of two words or more is offered, because a
-    /// single trailing word is the movement's family rather than the movement — matching "Squat"
-    /// from "Front Squat" would name a different exercise.
-    public static IEnumerable<string> HeadVariants(string name) => HeadTails(name).Select(item => item.Tail);
-
-    /// Each tail with the leading words it sets aside.
+    /// Each tail of a written name, for a library entry the name ends with ("Smith Machine Incline
+    /// Press" ends with "Incline Press"), with the leading words it sets aside. Only a tail of two
+    /// words or more is offered, because a single trailing word is the movement's family rather
+    /// than the movement — matching "Squat" from "Front Squat" would name a different exercise.
     private static IEnumerable<(string Tail, string Dropped)> HeadTails(string name)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

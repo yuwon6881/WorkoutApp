@@ -19,9 +19,7 @@ public sealed class AskAiTests
         {
             "query": "squat",
             "limit": 10,
-            "fromDate": "2026-09-01",
-            "ratio": 1.5,
-            "tags": ["legs", "heavy"]
+            "fromDate": "2026-09-01"
         }
         """;
         var args = AiToolArgs.Parse(json);
@@ -29,8 +27,6 @@ public sealed class AskAiTests
         Assert.Equal("squat", args.RequiredString("query"));
         Assert.Equal(10, args.OptionalInt("limit", 1, 20));
         Assert.Equal(new DateOnly(2026, 9, 1), args.OptionalDate("fromDate"));
-        Assert.Equal(1.5m, args.OptionalDecimal("ratio", 0, 5));
-        Assert.Equal(2, args.OptionalStringArray("tags", 5).Count);
     }
 
     [Fact]

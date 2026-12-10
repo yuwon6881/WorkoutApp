@@ -72,7 +72,7 @@ describe('device recovery after a direct server change', () => {
     const resumed = (await getRecovery('account'))?.stopwatches?.['set-1'];
     expect(resumed?.startedAtMs).toBe(start + 90_000);
     expect(resumed?.pausedAtMs).toBeUndefined();
-    await enqueueFinish('account', new Date(start + 110_000).toISOString(), false, session());
+    await enqueueFinish('account', new Date(start + 110_000).toISOString(), session());
     expect((await getRecovery('account'))?.stopwatches).toEqual({});
   });
   it('keeps a swap or restore the server confirmed, so a crash reopens it', async () => {

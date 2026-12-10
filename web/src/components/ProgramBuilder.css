@@ -255,35 +255,6 @@
 }
 .draft-day .draft-day-summary-static{cursor:default}
 .draft-day .draft-day-summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.draft-day-heading{
-  grid-column:1;
-  grid-row:1;
-  display:flex;
-  align-items:center;
-  gap:8px;
-  min-width:0;
-  flex-wrap:wrap;
-}
-.draft-day-summary-static>.draft-day-heading{grid-column:1}
-.draft-day-heading>strong{font-size:14px;font-weight:680;letter-spacing:-0.01em;color:var(--text);overflow-wrap:anywhere}
-.draft-day-heading > .draft-day-number {
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.draft-day-heading > .draft-day-count { color: var(--muted); }
-.draft-day-index{
-  flex:0 0 auto;
-  padding:2px 8px;
-  border:1px solid var(--border);
-  border-radius:var(--radius-pill);
-  background:var(--surface);
-  color:var(--muted);
-  font-size:var(--font-secondary);
-  font-weight:650;
-  font-variant-numeric:tabular-nums;
-}
 .draft-day-summary>.day-exercise-preview{
   grid-column:1;
   grid-row:2;

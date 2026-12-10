@@ -2,15 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
 import type { Session } from '../types';
 
-const storageMap = new Map<string, string>();
-const mockLocalStorage = {
-  getItem: (key: string) => storageMap.get(key) ?? null,
-  setItem: (key: string, val: string) => { storageMap.set(key, String(val)); },
-  removeItem: (key: string) => { storageMap.delete(key); },
-  clear: () => { storageMap.clear(); }
-};
-(globalThis as unknown as { localStorage: typeof mockLocalStorage }).localStorage = mockLocalStorage;
-
 const nativeMocks = vi.hoisted(() => ({
   nativeGetRecovery: vi.fn(),
   nativeSaveRecovery: vi.fn(),
@@ -21,7 +12,7 @@ const nativeMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./platform', () => ({
-  hasNativeWorkoutStore: nativeMocks.isNative
+  isNative: nativeMocks.isNative
 }));
 
 vi.mock('./nativeBridge', () => ({
@@ -35,8 +26,7 @@ vi.mock('./nativeBridge', () => ({
 import {
   IndexedDbRecoveryStorage,
   NativeRecoveryStorage,
-  getRecoveryStorage,
-  migrateIndexedDbToNativeIfNeeded
+  getRecoveryStorage
 } from './recoveryStorage';
 
 const session: Session = {
@@ -64,7 +54,6 @@ describe('recoveryStorage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     nativeMocks.isNative.mockReturnValue(false);
-    localStorage.clear();
   });
 
   describe('NativeRecoveryStorage', () => {
@@ -116,7 +105,7 @@ describe('recoveryStorage', () => {
   });
 
   describe('getRecoveryStorage', () => {
-    it('uses native storage only when the app provides the workout plugin', () => {
+    it('uses native storage only inside the Android app', () => {
       nativeMocks.isNative.mockReturnValue(false);
       const webStorage = getRecoveryStorage();
       expect(webStorage).toBeInstanceOf(IndexedDbRecoveryStorage);
@@ -124,42 +113,6 @@ describe('recoveryStorage', () => {
       nativeMocks.isNative.mockReturnValue(true);
       const nativeStorage = getRecoveryStorage();
       expect(nativeStorage).toBeInstanceOf(NativeRecoveryStorage);
-    });
-  });
-
-  describe('migrateIndexedDbToNativeIfNeeded', () => {
-    it('skips migration when not running natively', async () => {
-      nativeMocks.isNative.mockReturnValue(false);
-      const storage = new NativeRecoveryStorage();
-      await migrateIndexedDbToNativeIfNeeded(storage);
-      expect(nativeMocks.nativeSaveRecovery).not.toHaveBeenCalled();
-    });
-
-    it('skips migration when already marked as migrated', async () => {
-      nativeMocks.isNative.mockReturnValue(true);
-      localStorage.setItem('workout_native_storage_migrated_v1', 'true');
-      const storage = new NativeRecoveryStorage();
-      await migrateIndexedDbToNativeIfNeeded(storage);
-      expect(nativeMocks.nativeSaveRecovery).not.toHaveBeenCalled();
-    });
-
-    it('moves a browser-stored workout into native storage without waiting on itself', async () => {
-      nativeMocks.isNative.mockReturnValue(true);
-      localStorage.removeItem('workout_native_storage_migrated_v1');
-      const record = { accountId: 'account-1', sessionId: 'workout-1', schemaVersion: 1, operations: [],
-        draft: { id: 'workout-1' }, serverSession: { id: 'workout-1' } } as unknown as WorkoutRecoveryRecord;
-      vi.spyOn(IndexedDbRecoveryStorage.prototype, 'getLastAccountId').mockResolvedValue('account-1');
-      vi.spyOn(IndexedDbRecoveryStorage.prototype, 'get').mockResolvedValue(record);
-      const removed = vi.spyOn(IndexedDbRecoveryStorage.prototype, 'delete').mockResolvedValue();
-      let stored: string | null = null;
-      nativeMocks.nativeGetRecovery.mockImplementation(async () => stored);
-      nativeMocks.nativeSaveRecovery.mockImplementation(async (_account: string, _session: string, json: string) => { stored = json; });
-
-      await migrateIndexedDbToNativeIfNeeded(new NativeRecoveryStorage());
-
-      expect(JSON.parse(stored!).sessionId).toBe('workout-1');
-      expect(removed).toHaveBeenCalledWith('account-1');
-      expect(localStorage.getItem('workout_native_storage_migrated_v1')).toBe('true');
     });
   });
 });

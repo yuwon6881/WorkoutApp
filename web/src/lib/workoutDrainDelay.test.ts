@@ -181,7 +181,6 @@ describe('workoutDrainDelay', () => {
         id: 'op-finish',
         type: 'finish',
         finishedAt: '2026-09-21T08:20:00.000Z',
-        retainExerciseSwaps: false,
         revision: null,
         createdAt: '2026-09-21T08:20:00.000Z'
       }
@@ -246,7 +245,6 @@ describe('workoutDrainDelay', () => {
         id: 'op-bound-finish',
         type: 'finish',
         finishedAt: '2026-09-21T08:20:00.000Z',
-        retainExerciseSwaps: false,
         revision: 12,
         createdAt: '2026-09-21T08:20:00.000Z'
       },

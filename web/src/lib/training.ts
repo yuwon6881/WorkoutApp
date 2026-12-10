@@ -56,17 +56,6 @@ export const showRir = (rir: number | string | null): string => {
 export const showActualRir = (rir: string | null | undefined, rpe: number | null): string =>
   rir === null || rir === undefined || rir === '' ? showRpe(rpe) : showRir(rir);
 
-/// Mirrors the server's estimate so the app can show one for a set the user is typing, before
-/// anything is saved. Epley extended with reps in reserve: the set is rated as if it had been
-/// carried to failure. Outside the range the equation holds, there is no estimate to give.
-export const estimate1Rm = (weightKg: number | null, reps: number | null, rpe: number | null): number | null => {
-  if (weightKg === null || reps === null || rpe === null) return null;
-  if (weightKg <= 0 || reps <= 0 || rpe < 6) return null;
-  const total = reps + (10 - rpe);
-  if (reps === 1 && rpe === 10) return weightKg;
-  return total > 12 ? null : weightKg * (1 + total / 30);
-};
-
 /// Estimates 1RM using the scientific Epley equation with optional RIR adjustment.
 /// When effort (RPE >= 6) is known, reps are adjusted to failure (reps + (10 - RPE)).
 /// When RPE is absent, the completed reps are taken as performed.
@@ -113,8 +102,6 @@ export const finishBlocker = (session: Session): string | null =>
 
 export const plannedSets = (session: Session): number => session.exercises.reduce((total, e) => total + e.sets.filter(s => !s.warmup).length, 0);
 
-export const normalizeExerciseName = (value: string): string => value.trim().toLowerCase().replace(/[^a-z0-9]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
-
 /// The effort the program asks of a set, or null when it states none.
 export const targetRirLabel = (set: SetPrescription): string | null => {
   const printed = set.rir?.trim();
@@ -157,13 +144,8 @@ export function weekDays(offset = 0): Date[] {
   return Array.from({ length: 7 }, (_, i) => { const day = new Date(start); day.setDate(day.getDate() + i); return day; });
 }
 
-export const validRpe = (value: number | null): boolean =>
-  value !== null && Number.isFinite(value) && value >= 6 && value <= 10 && Math.abs(value * 2 - Math.round(value * 2)) < 1e-9;
-
 export const validReps = (value: number | null): boolean =>
   value !== null && Number.isInteger(value) && value > 0 && value <= 1000;
-
-export const canComplete = (set: LoggedSet): boolean => validReps(set.reps);
 
 export const formatRest = (seconds: number | null | undefined): string => {
   if (seconds === null || seconds === undefined || seconds === 0) return 'No rest';

@@ -13,9 +13,6 @@ public record CatalogExercise(Guid Id, string Slug, string Name, string Muscle, 
     string LoadSource = LoadSources.App, string? LoadEquipmentGroup = null,
     string WeightBasis = WeightBases.Total, List<string>? Requires = null);
 
-public record SubstitutionCandidate(Guid ExerciseId, string Name, string Muscle, string Equipment,
-    string Source, int Rank, bool IsCatalog, string MovementPattern = "", List<string>? SecondaryMuscles = null);
-
 public sealed class CatalogService(AppDb db)
 {
     // Catalog rows are shared across accounts. Keep this process-local and bounded;
@@ -71,13 +68,6 @@ public sealed class CatalogService(AppDb db)
     {
         try { return string.IsNullOrWhiteSpace(json) ? [] : Json.Read<List<string>>(json); }
         catch { return []; }
-    }
-
-    public static bool IsPlaceholder(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return true;
-        var norm = Normalize(text);
-        return norm is "n a" or "na" or "none" or "see notes" or "see note" or "view notes" or "view note" or "null";
     }
 
     public async Task<List<CatalogExercise>> All(CancellationToken ct)
@@ -137,74 +127,6 @@ public sealed class CatalogService(AppDb db)
             });
         return result;
     }
-
-    /// Returns candidates in the server-defined order: imported alternatives first, then curated
-    /// movement matches, followed by the searchable catalog. An unresolved imported name remains
-    /// a valid candidate with a null id and is never silently mapped to a neighbour.
-    public async Task<List<SubstitutionCandidate>> Substitutions(Guid? exerciseId, string? name,
-        IEnumerable<string>? importedAlternatives, string? query, CancellationToken ct)
-    {
-        var all = await All(ct);
-        var current = exerciseId is { } id ? all.FirstOrDefault(x => x.Id == id) :
-            all.FirstOrDefault(x => Normalize(x.Name) == Normalize(name ?? ""));
-        var search = Normalize(query ?? "");
-        var output = new List<SubstitutionCandidate>();
-        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var rank = 0;
-        foreach (var imported in importedAlternatives ?? [])
-        {
-            var clean = imported?.Trim() ?? "";
-            if (clean.Length == 0 || IsPlaceholder(clean) || !seenNames.Add(Normalize(clean))) continue;
-            var match = all.FirstOrDefault(x => Normalize(x.Name) == Normalize(clean) || x.Aliases.Any(a => Normalize(a) == Normalize(clean)));
-            if (match == null) continue;
-            output.Add(new SubstitutionCandidate(match.Id, match.Name, match.Muscle, match.Equipment,
-                "imported", rank++, true, match.MovementPattern, match.SecondaryMuscles));
-        }
-        IEnumerable<CatalogExercise> filtered = all;
-        if (search.Length > 0)
-            filtered = filtered.Where(x => Normalize(x.Name).Contains(search) || Normalize(x.Muscle).Contains(search) ||
-                Normalize(x.Equipment).Contains(search) || (x.SecondaryMuscles ?? []).Any(muscle => Normalize(muscle).Contains(search)) ||
-                x.Aliases.Any(a => Normalize(a).Contains(search)));
-        var similar = current is null ? filtered : filtered.Where(x => x.Id != current.Id &&
-            (!string.IsNullOrWhiteSpace(current.MovementPattern) && string.Equals(x.MovementPattern, current.MovementPattern, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(x.Muscle, current.Muscle, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(x.Equipment, current.Equipment, StringComparison.OrdinalIgnoreCase) ||
-             SharedSecondary(current, x) > 0));
-        foreach (var candidate in similar.OrderBy(x => SimilarityScore(current, x)).ThenBy(x => x.Name))
-        {
-            if (!seenNames.Add(Normalize(candidate.Name))) continue;
-            output.Add(new SubstitutionCandidate(candidate.Id, candidate.Name, candidate.Muscle, candidate.Equipment,
-                "similar", rank++, true, candidate.MovementPattern, candidate.SecondaryMuscles));
-        }
-        foreach (var candidate in filtered.OrderBy(x => x.Name))
-        {
-            if (current?.Id == candidate.Id) continue;
-            if (!seenNames.Add(Normalize(candidate.Name))) continue;
-            output.Add(new SubstitutionCandidate(candidate.Id, candidate.Name, candidate.Muscle, candidate.Equipment,
-                "library", rank++, true, candidate.MovementPattern, candidate.SecondaryMuscles));
-        }
-        return output;
-    }
-
-    private static int SimilarityScore(CatalogExercise? source, CatalogExercise candidate)
-    {
-        if (source is null) return 0;
-        var sourceSecondary = source.SecondaryMuscles ?? [];
-        var candidateSecondary = candidate.SecondaryMuscles ?? [];
-        var sharedSecondary = sourceSecondary.Count(value => candidateSecondary.Any(candidateValue =>
-            string.Equals(value, candidateValue, StringComparison.OrdinalIgnoreCase)));
-        var samePrimary = string.Equals(source.Muscle, candidate.Muscle, StringComparison.OrdinalIgnoreCase);
-        if (samePrimary && sharedSecondary > 0) return -100 - sharedSecondary;
-        if (samePrimary) return -80;
-        if (sharedSecondary > 0) return -60 - sharedSecondary;
-        if (!string.IsNullOrWhiteSpace(source.MovementPattern) && string.Equals(source.MovementPattern, candidate.MovementPattern, StringComparison.OrdinalIgnoreCase)) return -40;
-        if (string.Equals(source.Equipment, candidate.Equipment, StringComparison.OrdinalIgnoreCase)) return -20;
-        return 0;
-    }
-
-    private static int SharedSecondary(CatalogExercise source, CatalogExercise candidate)
-        => (source.SecondaryMuscles ?? []).Count(value => (candidate.SecondaryMuscles ?? []).Any(candidateValue =>
-            string.Equals(value, candidateValue, StringComparison.OrdinalIgnoreCase)));
 
     /// Returns the catalog id for a written name, or null when nothing matches.
     /// An unmatched name stays unresolved; it is never guessed into a neighbouring exercise.

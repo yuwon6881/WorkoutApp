@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoggedSet, SetPrescription } from '../types';
-import { MAX_SET_SECONDS, showSetDuration, showTimedSet, showTimedTarget, stopwatchSeconds, timedTargetSeconds } from './setDuration';
+import { MAX_SET_SECONDS, showSetDuration, showTimedTarget, stopwatchSeconds, timedTargetSeconds } from './setDuration';
 import { discardStopwatch, setStopwatchAnnouncer, startStopwatch, stopStopwatch } from './setStopwatch';
 import { validateLoggedSet } from './validation';
 
@@ -77,8 +77,6 @@ describe('timed sets', () => {
     expect(showSetDuration(45)).toBe('0:45');
     expect(showSetDuration(150)).toBe('2:30');
     expect(showSetDuration(null)).toBe('—');
-    expect(showTimedSet({ weightKg: null, durationSeconds: 60 }, 'kg')).toBe('1:00');
-    expect(showTimedSet({ weightKg: 20, durationSeconds: 60 }, 'kg')).toContain('1:00');
   });
 
   it('shows printed target text verbatim and otherwise reads the number as seconds', () => {

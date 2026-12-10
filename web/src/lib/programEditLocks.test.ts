@@ -4,7 +4,7 @@ import {
   NO_LOCKS, checkProgramEdit, daySignature, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
 } from './programEditLocks';
 import { activeProgram, baseDraft, day, exercise, rest, set } from './programEditFixtures';
-import { applyExerciseEdit, countOccurrences, findOccurrences } from './exerciseEditScope';
+import { applyExerciseEdit, findOccurrences } from './exerciseEditScope';
 
 const withDays = (draft: ImportDraft, change: (days: DraftWorkout[]) => DraftWorkout[]): ImportDraft =>
   ({ ...draft, workouts: change(draft.workouts) });
@@ -220,8 +220,8 @@ describe('scoped exercise edits skip frozen days', () => {
 
   it('counts only the days an edit can still reach', () => {
     // Six training days carry the movement; the edited one is not counted against itself.
-    expect(countOccurrences(draft, base).program).toBe(5);
-    expect(countOccurrences(draft, base, frozen).program).toBe(3);
+    expect(findOccurrences(draft, base, 'program')).toHaveLength(5);
+    expect(findOccurrences(draft, base, 'program', frozen)).toHaveLength(3);
     expect(findOccurrences(draft, base, 'program', frozen).map(item => item.workoutLineId)).not.toContain('w1a');
   });
 

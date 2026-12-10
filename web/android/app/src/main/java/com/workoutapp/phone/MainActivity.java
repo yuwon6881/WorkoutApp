@@ -10,20 +10,11 @@ import android.webkit.WebView;
 import android.webkit.RenderProcessGoneDetail;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
-import com.getcapacitor.CapConfig;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     static final String EXTRA_WORKOUT_ID = "workout_id";
     static final String EXTRA_RETRY = "retry_webview";
-
-    @Override
-    protected void load() {
-        CapConfig nativeConfig = CapConfig.loadDefault(this);
-        WebView view = findViewById(com.getcapacitor.android.R.id.webview);
-        NativeShellUpgrade.install(this, view, nativeConfig.getAndroidScheme() + "://" + nativeConfig.getHostname());
-        super.load();
-    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {

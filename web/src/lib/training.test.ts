@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '../types';
-import { calculateEstimated1Rm, canComplete, completedSets, duration, finishBlocker, estimate1Rm, localDate, normalizeExerciseName, plannedSets, showActualRir, showClock, showDuration, showReps, showRpe, showRir, showTarget, showVolume, showWeight, toDisplay, toKg, validReps, validRpe } from './training';
+import { calculateEstimated1Rm, completedSets, duration, finishBlocker, localDate, plannedSets, showActualRir, showClock, showDuration, showReps, showRpe, showRir, showTarget, showVolume, showWeight, toDisplay, toKg, validReps } from './training';
 
 const set = (overrides: Partial<Session['exercises'][number]['sets'][number]> = {}) =>
   ({ id: 'set', position: 0, weightKg: 60, reps: 10, rpe: 8, done: true, warmup: false, ...overrides });
@@ -67,14 +67,6 @@ describe('prescriptions', () => {
   });
 });
 
-describe('catalog name parity', () => {
-  it.each([
-    ['Barbell Bench-Press', 'barbell bench press'],
-    [' Constant_Tension  Lying Leg Curl ', 'constant tension lying leg curl'],
-    ['Cable / Row 2', 'cable row 2']
-  ])('normalizes %s like the API', (value, expected) => expect(normalizeExerciseName(value)).toBe(expected));
-});
-
 describe('working and warm-up counts', () => {
   it('does not count warm-up rows as working sets', () => {
     const warmup = set({ warmup: true });
@@ -88,23 +80,12 @@ describe('working and warm-up counts', () => {
   });
 });
 
-describe('RPE and reps validation', () => {
-  it.each([6, 7.5, 8, 10])('accepts %s', value => expect(validRpe(value)).toBe(true));
-  it.each([0.5, 5.5, 10.5, 7.3, null])('rejects %s', value => expect(validRpe(value)).toBe(false));
-
+describe('reps validation', () => {
   it('requires whole positive reps', () => {
     expect(validReps(10)).toBe(true);
     expect(validReps(0)).toBe(false);
     expect(validReps(1.5)).toBe(false);
     expect(validReps(null)).toBe(false);
-  });
-
-  it('allows completing a set with reps before RPE is recorded', () => {
-    expect(canComplete(set())).toBe(true);
-    expect(canComplete(set({ rpe: null }))).toBe(true);
-    expect(canComplete(set({ reps: null }))).toBe(false);
-    // A blank weight is allowed: the load is simply not recorded.
-    expect(canComplete(set({ weightKg: null }))).toBe(true);
   });
 });
 
@@ -124,21 +105,6 @@ describe('session summaries', () => {
 describe('strength estimate', () => {
   /// These numbers are the same contract the server holds, so a disagreement here is a
   /// disagreement about what the app is telling the user, not a rounding difference.
-  it('rates a set as if it had been carried to failure', () => {
-    expect(estimate1Rm(60, 3, 8)).toBeCloseTo(60 * (1 + 5 / 30), 6);
-    expect(estimate1Rm(100, 1, 10)).toBeCloseTo(100, 6);
-  });
-
-  it('gives no estimate where the equation does not hold', () => {
-    expect(estimate1Rm(null, 5, 8)).toBeNull();
-    expect(estimate1Rm(60, 5, null)).toBeNull();
-    // Too easy to say anything, and too many reps for the equation to mean much.
-    expect(estimate1Rm(60, 5, 5)).toBeNull();
-    expect(estimate1Rm(60, 20, 9)).toBeNull();
-    // A bodyweight set carries no load to estimate from.
-    expect(estimate1Rm(0, 10, 9)).toBeNull();
-  });
-
   it('calculates estimated 1RM with or without RPE using the Epley relationship', () => {
     // With RPE specified
     expect(calculateEstimated1Rm(60, 3, 8)).toBeCloseTo(60 * (1 + 5 / 30), 6);

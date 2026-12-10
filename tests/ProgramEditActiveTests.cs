@@ -604,7 +604,7 @@ public class ProgramEditActiveTests
         var target = Day(program, "W1 B");
 
         var swapped = await rig.H.Templates.Swap(target.Id, new TemplateSubstitutionInput(target.Exercises.Single().Id, null,
-            rig.Squat, "Back squat", SubstitutionScope.Phase, target.Revision, Guid.NewGuid()), default);
+            rig.Squat, "Back squat", "phase", target.Revision, Guid.NewGuid()), default);
 
         Assert.DoesNotContain(swapped.AffectedSlots, slot => slot.TemplateId == skipped.Id);
         Assert.Contains(swapped.AffectedSlots, slot => slot.TemplateId == Day(program, "W2 A").Id);

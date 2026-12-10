@@ -5,6 +5,4 @@ object RestTimerPolicy {
 
     fun resumeDeadline(remainingMs: Long?, nowEpochMs: Long): Long? =
         remainingMs?.takeIf { it > 0 }?.let { nowEpochMs + it }
-
-    fun isExpired(deadlineEpochMs: Long, nowEpochMs: Long): Boolean = deadlineEpochMs <= nowEpochMs
 }

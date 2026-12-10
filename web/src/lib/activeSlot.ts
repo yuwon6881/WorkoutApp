@@ -140,9 +140,3 @@ export function dayTemplateInput(day: DraftWorkout, revision: number) {
     exercises: day.exercises.map(templateExerciseInput)
   };
 }
-
-/// The days an edit actually changed, so only those are saved.
-export function changedDayIds(before: ImportDraft, after: ImportDraft): string[] {
-  const previous = new Map(before.workouts.map(workout => [workout.lineId, JSON.stringify(workout)]));
-  return after.workouts.filter(workout => previous.get(workout.lineId) !== JSON.stringify(workout)).map(workout => workout.lineId);
-}

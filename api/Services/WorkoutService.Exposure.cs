@@ -104,18 +104,6 @@ public sealed partial class WorkoutService
             prescription is not null, SetTechniques.Of(prescription)) { SessionExerciseId = match.Id };
     }
 
-    /// Compatibility helper used by exports and older callers: the newest completed working sets
-    /// are returned in ordinal order.
-    public async Task<List<CompletedSet>> Previous(Guid? exerciseId, string name, CancellationToken ct)
-    {
-        var histories = await PreviousExposures(exerciseId, name, ct);
-        return histories.OrderBy(pair => pair.Key).SelectMany(pair => pair.Value.Take(1).Select(exposure => new CompletedSet
-        {
-            WeightKg = exposure.LoadKg, Reps = exposure.Reps, Rpe = exposure.Rpe, SystemLoadKg = exposure.SystemLoadKg,
-            ResistanceMode = exposure.ResistanceMode, Done = true, Warmup = false, WorkingSetOrdinal = pair.Key
-        })).ToList();
-    }
-
     /// Keep the shared read bounded for long histories. A sparse exercise gets a targeted fill of
     /// its newest thirty sessions only when the recent window may not hold them; ordinary starts
     /// stay at one query without relying on provider-specific window-function translation.

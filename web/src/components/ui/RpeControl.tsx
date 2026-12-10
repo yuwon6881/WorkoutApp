@@ -14,7 +14,6 @@ export const RIR_OPTIONS = [
 ] as const;
 
 export const RIR_STEPS = [0, 1, 2, 3, 4] as const;
-export const RPE_STEPS = RIR_STEPS;
 
 export function getRirColorClass(value: number | null): string {
   if (value === null) return '';

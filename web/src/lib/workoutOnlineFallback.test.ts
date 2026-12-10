@@ -35,10 +35,10 @@ describe('online workout fallback without device storage', () => {
     const finished = { ...saved, active: false, finishedAt: '2026-09-21T08:10:00.000Z', revision: 7 };
     mocks.saveWorkout.mockResolvedValueOnce(saved);
     mocks.finishWorkout.mockResolvedValueOnce(finished);
-    const result = await finishOnlineWithoutRecovery(session, 5, 'save-id', 'finish-id', finished.finishedAt!, true);
+    const result = await finishOnlineWithoutRecovery(session, 5, 'save-id', 'finish-id', finished.finishedAt!);
     expect(mocks.saveWorkout).toHaveBeenCalledWith(session.id, expect.objectContaining({ note: 'note', revision: 5, idempotencyId: 'save-id' }));
     expect(mocks.finishWorkout).toHaveBeenCalledWith(session.id, {
-      revision: 6, mutationId: 'finish-id', finishedAt: '2026-09-21T08:10:00.000Z', retainExerciseSwaps: true
+      revision: 6, mutationId: 'finish-id', finishedAt: '2026-09-21T08:10:00.000Z'
     });
     expect(result).toEqual(finished);
   });

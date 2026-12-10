@@ -54,38 +54,6 @@ public static class TrainingEndpoints
             };
         });
 
-    public static void MapRevisions(this WebApplication app)
-        => app.MapGet("/api/revisions", async (HttpContext http, AppDb db, CancellationToken ct) =>
-        {
-            var user = await db.Users.AsNoTracking().SingleAsync(x => x.Id == db.CurrentUser, ct);
-            var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();
-            var programs = generation.Programs;
-            var templates = generation.Templates;
-            var sessions = generation.Sessions;
-            var imports = generation.Imports;
-            var progress = generation.Progress;
-            var customExercises = generation.CustomExercises;
-            var exerciseLoads = generation.ExerciseLoads;
-            var etag = $"\"revisions:{user.Id:N}:{programs}:{templates}:{sessions}:{imports}:{progress}:{customExercises}:{exerciseLoads}:{generation.Preferences}\"";
-            if (http.Request.Headers.IfNoneMatch == etag)
-            {
-                http.Response.Headers.ETag = etag;
-                return Results.StatusCode(StatusCodes.Status304NotModified);
-            }
-            http.Response.Headers.ETag = etag;
-            return Results.Ok(new
-            {
-                account = user.Id,
-                programs,
-                templates,
-                sessions,
-                imports,
-                progress,
-                customExercises,
-                exerciseLoads
-            });
-        });
-
     public static void MapCatalog(this WebApplication app)
     {
         app.MapGet("/api/exercises", async (CatalogService catalog, CancellationToken ct) => await catalog.All(ct)).AllowPersonalToken();
@@ -115,21 +83,6 @@ public static class TrainingEndpoints
                 () => GoogleHealthWorkoutFlush.ForActiveUserAsync(scopes, db.CurrentUser, logger, ct));
             return result;
         });
-        app.MapGet("/api/exercises/substitutions", async (Guid? exerciseId, string? name, string? imported, string? q, CatalogService catalog, CancellationToken ct) =>
-        {
-            var alternatives = string.IsNullOrWhiteSpace(imported) ? [] : imported.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return await catalog.Substitutions(exerciseId, name, alternatives, q, ct);
-        });
-        app.MapGet("/api/exercises/{exerciseId:guid}/substitutions", async (Guid exerciseId, string? imported, string? q, CatalogService catalog, CancellationToken ct) =>
-        {
-            var alternatives = string.IsNullOrWhiteSpace(imported) ? [] : imported.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return await catalog.Substitutions(exerciseId, null, alternatives, q, ct);
-        });
-        app.MapGet("/api/substitutions/candidates", async (Guid? exerciseId, string? name, string? imported, string? q, CatalogService catalog, CancellationToken ct) =>
-        {
-            var alternatives = string.IsNullOrWhiteSpace(imported) ? [] : imported.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return await catalog.Substitutions(exerciseId, name, alternatives, q, ct);
-        });
 
         app.MapPut("/api/preferences", async (PreferencesInput input, AppDb db, CancellationToken ct) =>
         {
@@ -149,23 +102,9 @@ public static class TrainingEndpoints
         app.MapGet("/api/templates/{id:guid}/start-preview", async (Guid id, WorkoutService workouts, CancellationToken ct) => await workouts.StartPreview(id, ct));
         app.MapPost("/api/templates", async (TemplateInput input, TemplateService templates, CancellationToken ct) => await templates.Create(input, null, 1, 0, ct));
         app.MapPut("/api/templates/{id:guid}", async (Guid id, TemplateInput input, TemplateService templates, CancellationToken ct) => await templates.Update(id, input, ct));
-        app.MapPost("/api/templates/{id:guid}/substitution/preview", async (Guid id, TemplateSubstitutionInput input, TemplateService templates, CancellationToken ct)
-            => await templates.Preview(id, input, ct));
-        app.MapPost("/api/templates/{id:guid}/exercise-substitution/preview", async (Guid id, TemplateSubstitutionInput input, TemplateService templates, CancellationToken ct)
-            => await templates.Preview(id, input, ct));
-        app.MapPost("/api/templates/{id:guid}/substitution", async (Guid id, TemplateSubstitutionInput input, TemplateService templates, CancellationToken ct)
-            => await templates.Swap(id, input, ct));
-        app.MapPost("/api/templates/{id:guid}/exercise-substitution", async (Guid id, TemplateSubstitutionInput input, TemplateService templates, CancellationToken ct)
-            => await templates.Swap(id, input, ct));
-        app.MapPost("/api/templates/{id:guid}/swap", async (Guid id, TemplateSubstitutionInput input, TemplateService templates, CancellationToken ct)
-            => await templates.Swap(id, input, ct));
         app.MapPost("/api/templates/{id:guid}/restore", async (Guid id, TemplateRestoreInput? input, TemplateService templates, CancellationToken ct)
             => await templates.RestoreTemplate(id, input?.Revision, input?.IdempotencyId, ct));
-        app.MapPost("/api/templates/{id:guid}/substitution/restore/preview", async (Guid id, TemplateSubstitutionRestoreInput input, TemplateService templates, CancellationToken ct)
-            => await templates.PreviewRestore(id, input, ct));
         app.MapPost("/api/templates/{id:guid}/substitution/restore", async (Guid id, TemplateSubstitutionRestoreInput input, TemplateService templates, CancellationToken ct)
-            => await templates.RestoreSubstitution(id, input, ct));
-        app.MapPost("/api/templates/{id:guid}/exercise-substitution/restore", async (Guid id, TemplateSubstitutionRestoreInput input, TemplateService templates, CancellationToken ct)
             => await templates.RestoreSubstitution(id, input, ct));
         app.MapPost("/api/templates/{id:guid}/active", async (Guid id, ActivateInput input, ActiveSlotService slot, CancellationToken ct)
             => await slot.SetTemplateActive(id, input.Active, input.Revision, ct));
@@ -183,8 +122,6 @@ public static class TrainingEndpoints
         app.MapPost("/api/programs/{id:guid}/active", async (Guid id, ActivateInput input, ProgramService programs, CancellationToken ct) => await programs.SetActive(id, input.Active, input.Revision, ct));
         app.MapPost("/api/programs/{id:guid}/workouts/{templateId:guid}/skip", async (Guid id, Guid templateId, ProgramDayActionInput input, ProgramService programs, CancellationToken ct)
             => await programs.Skip(id, templateId, input, ct));
-        app.MapDelete("/api/programs/{id:guid}/workouts/{templateId:guid}/skip", async (Guid id, Guid templateId, ProgramService programs, CancellationToken ct)
-            => await programs.Unskip(id, templateId, ct));
         app.MapPost("/api/programs/{id:guid}/days/{templateId:guid}/pass", async (Guid id, Guid templateId, ProgramDayActionInput input, ProgramService programs, CancellationToken ct)
             => await programs.AcknowledgeRest(id, templateId, input, ct));
         app.MapPost("/api/programs/{id:guid}/week/reset", async (Guid id, ProgramWeekResetInput input, ProgramService programs, CancellationToken ct)
@@ -208,10 +145,6 @@ public static class TrainingEndpoints
         app.MapPatch("/api/workouts/{id:guid}/sets/{setId:guid}", async (Guid id, Guid setId, JsonElement payload, WorkoutService workouts, CancellationToken ct)
             => await workouts.PatchSet(id, setId, payload, ct));
         app.MapPost("/api/workouts/{id:guid}/substitution", async (Guid id, SessionSubstitutionInput input, WorkoutService workouts, CancellationToken ct)
-            => await workouts.Swap(id, input, ct));
-        app.MapPost("/api/workouts/{id:guid}/exercise-substitution", async (Guid id, SessionSubstitutionInput input, WorkoutService workouts, CancellationToken ct)
-            => await workouts.Swap(id, input, ct));
-        app.MapPost("/api/workouts/{id:guid}/swap", async (Guid id, SessionSubstitutionInput input, WorkoutService workouts, CancellationToken ct)
             => await workouts.Swap(id, input, ct));
         app.MapPost("/api/workouts/{id:guid}/exercises/{sessionExerciseId:guid}/restore", async (Guid id, Guid sessionExerciseId, SessionExerciseRestoreInput input, WorkoutService workouts, CancellationToken ct) =>
         {

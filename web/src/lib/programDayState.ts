@@ -58,15 +58,6 @@ export function programDayActionInput(program: ProgramSummary): ProgramDayAction
   };
 }
 
-/// The pending rest day the lifter may pass now (the preferred one when it qualifies, else the
-/// first), or null when the program is not running, still optimistic, or has none pending.
-export function passableRestDayId(program: ProgramSummary | null | undefined, preferredId?: string | null): string | null {
-  const progress = program?.progress;
-  if (!program?.active || !progress || progress.runId === 'optimistic') return null;
-  const pending = progress.days.filter(day => day.isRestDay && day.status === 'pending');
-  return (pending.find(day => day.templateId === preferredId) ?? pending[0])?.templateId ?? null;
-}
-
 /// All pending rest days that should be passed together from the hero view.
 /// When all training days in the current week are completed (or in a rest-only week),
 /// passing clears every remaining pending rest day in the week so the week can advance.

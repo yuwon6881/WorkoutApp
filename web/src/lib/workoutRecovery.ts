@@ -16,7 +16,7 @@ export type WorkoutOperation =
   | { id: string; type: 'setPatch'; setId: string; patch: SetPatch; rest?: RestMutationInput | null; revision: number | null; createdAt: string }
   | { id: string; type: 'rest'; rest: RestMutationInput; revision: number | null; createdAt: string }
   | { id: string; type: 'pause' | 'resume'; occurredAt: string; revision: number | null; createdAt: string }
-  | { id: string; type: 'finish'; finishedAt: string; retainExerciseSwaps: boolean; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput; revision: number | null; createdAt: string };
+  | { id: string; type: 'finish'; finishedAt: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput; revision: number | null; createdAt: string };
 
 export type SetPatch = Partial<Pick<LoggedSet, 'weightKg' | 'reps' | 'durationSeconds' | 'rpe' | 'rir' | 'done' | 'warmup' | 'resistanceMode'>>;
 
@@ -291,13 +291,13 @@ export async function enqueueTiming(accountId: string, type: 'pause' | 'resume',
   });
 }
 
-export async function enqueueFinish(accountId: string, finishedAt: string, retainExerciseSwaps: boolean, draft: Session, planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput): Promise<WorkoutRecoveryRecord> {
+export async function enqueueFinish(accountId: string, finishedAt: string, draft: Session, planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput): Promise<WorkoutRecoveryRecord> {
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
     record.draft = draft;
     record.stopwatches = {};
     record.updatedAt = new Date().toISOString();
-    record.operations.push({ id: crypto.randomUUID(), type: 'finish', finishedAt, retainExerciseSwaps, ...(planUpdate ? { planUpdate } : {}), revision: null, createdAt: record.updatedAt });
+    record.operations.push({ id: crypto.randomUUID(), type: 'finish', finishedAt, ...(planUpdate ? { planUpdate } : {}), revision: null, createdAt: record.updatedAt });
     await putRecord(record);
     return record;
   });

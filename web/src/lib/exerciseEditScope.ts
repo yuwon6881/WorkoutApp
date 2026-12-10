@@ -131,11 +131,6 @@ const FIELD_LABELS: Record<ChangeField, string> = {
   library: 'library exercise', rest: 'rest timer', notes: 'notes', sets: 'sets and reps'
 };
 
-/// The plain-language names of what changed, for the scope prompt's preview.
-export function describeChange(change: ExerciseChange): string[] {
-  return changedFields(change).map(field => FIELD_LABELS[field]);
-}
-
 export const changedFields = (change: ExerciseChange): ChangeField[] => CHANGE_FIELDS.filter(field => change[field]);
 export const fieldLabel = (field: ChangeField) => FIELD_LABELS[field];
 
@@ -166,17 +161,6 @@ function movementOccurrences(draft: ImportDraft, base: DraftExercise, scope: 'bl
     : workout.exercises
       .filter(exercise => exercise.lineId !== base.lineId && writtenMovementKey(exercise) === key)
       .map(exercise => ({ workoutLineId: workout.lineId, exercise })));
-}
-
-export function countOccurrences(
-  draft: ImportDraft,
-  base: DraftExercise,
-  frozenDayIds?: ReadonlySet<string>
-): { block: number; program: number } {
-  return {
-    block: findOccurrences(draft, base, 'block', frozenDayIds).length,
-    program: findOccurrences(draft, base, 'program', frozenDayIds).length
-  };
 }
 
 /// What each scope would change, named by workout, with what it leaves alone and why.

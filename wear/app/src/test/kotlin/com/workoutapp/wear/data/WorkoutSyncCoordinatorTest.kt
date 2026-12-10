@@ -197,8 +197,7 @@ class WorkoutSyncCoordinatorTest {
     private fun patchSession(session: WorkoutSession, setId: String, weightKg: Double, reps: Int): WorkoutSession = session.copy(
         exercises = session.exercises.map { exercise -> exercise.copy(sets = exercise.sets.map { set ->
             if (set.id == setId) set.copy(weightKg = weightKg, reps = reps, rpe = 8.0, rir = "2", done = true) else set
-        }) },
-        completedSets = session.completedSets + 1
+        }) }
     )
 
     private fun WorkoutSession.toSnapshot(pendingFinish: Boolean = false) = WorkoutSnapshot(
@@ -247,7 +246,7 @@ class WorkoutSyncCoordinatorTest {
                 )
             }) }
             val rest = if (startsRest) SessionRest(generation = "rest-${operation.id}", status = "running", deadlineUtc = "2026-09-25T10:12:00Z") else remote.rest
-            return remote.copy(exercises = exercises, revision = remote.revision + 1, completedSets = remote.completedSets + 1, rest = rest)
+            return remote.copy(exercises = exercises, revision = remote.revision + 1, rest = rest)
         }
 
         private fun nullableDouble(json: JsonObject, key: String, fallback: Double?): Double? =

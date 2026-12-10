@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_REGIONS } from '../components/bodyMapPaths';
-import { blendViewBox, focusViewBox, MUSCLE_SIDE, parseViewBox, type ViewBox } from './muscleFocus';
+import { focusViewBox, MUSCLE_SIDE, parseViewBox, type ViewBox } from './muscleFocus';
 
 const frame = parseViewBox(BODY_MAP_VIEW_BOX);
 const regionsFor = (muscle: string) => (MUSCLE_SIDE[muscle] === 'front' ? FRONT_REGIONS : BACK_REGIONS);
@@ -52,13 +52,5 @@ describe('muscle focus crop', () => {
 
   it('falls back to the whole figure for a missing plate', () => {
     expect(focusViewBox('Unknown', '', 4 / 3, frame)).toEqual(frame);
-  });
-
-  it('blends linearly between crops', () => {
-    const from = { x: 0, y: 0, width: 100, height: 100 };
-    const to = { x: 50, y: 20, width: 60, height: 40 };
-    expect(blendViewBox(from, to, 0)).toEqual(from);
-    expect(blendViewBox(from, to, 1)).toEqual(to);
-    expect(blendViewBox(from, to, 0.5)).toEqual({ x: 25, y: 10, width: 80, height: 70 });
   });
 });

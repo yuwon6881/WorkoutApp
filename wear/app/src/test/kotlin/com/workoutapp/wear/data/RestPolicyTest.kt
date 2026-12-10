@@ -30,19 +30,6 @@ class RestPolicyTest {
     }
 
     @Test
-    fun `dropset and myorep notes do not suppress the rest after that set`() {
-        val dropExercise = exercise("drop", "", listOf(
-            set("drop-1", 0, true), set("drop-2", 1)
-        ), notes = listOf("drop set", null))
-        val myoExercise = exercise("myo", "", listOf(
-            set("myo-1", 0, true), set("myo-2", 1)
-        ), notes = listOf("myorep", null))
-
-        assertTrue(RestPolicy.shouldRestAfter(session(dropExercise), "drop", "drop-1"))
-        assertTrue(RestPolicy.shouldRestAfter(session(myoExercise), "myo", "myo-1"))
-    }
-
-    @Test
     fun `a warm-up between working sets does not give the set before it a rest of its own`() {
         // Matches restAppliesAfter: only a warm-up's own rest is gated; a working set always rests.
         val warmup = SetPrescription(10, 10, warmup = true)
@@ -95,8 +82,7 @@ class RestPolicyTest {
         id: String,
         sequenceGroup: String,
         sets: List<WorkoutSet>,
-        notes: List<String?> = sets.map { null },
-        prescriptions: List<SetPrescription> = sets.mapIndexed { index, _ -> SetPrescription(8, 10, notes = notes[index]) }
+        prescriptions: List<SetPrescription> = sets.map { SetPrescription(8, 10) }
     ) = WorkoutExercise(
         id = id,
         name = id,

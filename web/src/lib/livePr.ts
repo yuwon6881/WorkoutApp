@@ -114,11 +114,6 @@ export function checkLivePr(exercise: SessionExercise, setIndex: number, sameLif
   return null;
 }
 
-export function newBestAfterLogging(exercise: SessionExercise, setIndex: number): number | null {
-  const pr = checkLivePr(exercise, setIndex);
-  return pr && (pr.kind === 'e1rm' || pr.kind === 'both') ? pr.e1rm : null;
-}
-
 /// An estimate, so one decimal place is all it carries; the stored value keeps full precision.
 function showEstimate(kg: number, unit: Unit): number {
   return Math.round((toDisplay(kg, unit) ?? 0) * 10) / 10;

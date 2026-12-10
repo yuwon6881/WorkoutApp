@@ -112,7 +112,6 @@
 .muscle-balance-section-heading>.muted{font-size:14px}
 .muscle-balance-range-control{display:flex;align-items:center;gap:10px;min-width:0;flex-shrink:0}
 .muscle-balance-range-control .custom-select-wrap{min-width:144px;width:144px}
-.muscle-balance-empty-note{padding:6px 0;background:transparent;color:var(--muted);text-align:center}
 .muscle-balance-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 14px;margin-top:0;font-size:14px;color:var(--muted)}
 .muscle-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
 .legend-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;flex-shrink:0}
@@ -121,62 +120,15 @@
 .legend-swatch.mid{background:color-mix(in oklch,var(--accent) 65%,var(--muscle-empty));border:1px solid var(--accent-border)}
 .legend-swatch.peak{background:var(--accent);border:1px solid var(--accent)}
 
-.muscle-balance-method>summary,.muscle-balance-untrained>summary{
-  display:flex;
-  align-items:center;
-  min-height:36px;
-  color:var(--muted);
-  font-size:14px;
-  font-weight:550;
-  cursor:pointer;
-  transition:color var(--motion-control) var(--motion-ease);
-}
-.muscle-balance-method>summary:hover,.muscle-balance-untrained>summary:hover,
-.muscle-balance-method[open]>summary,.muscle-balance-untrained[open]>summary{
-  color:var(--text);
-}
-/* The summaries are flex rows, which drops the native marker, so draw the open/closed chevron here. */
-.muscle-balance-method>summary::-webkit-details-marker,.muscle-balance-untrained>summary::-webkit-details-marker{display:none}
-.muscle-balance-method>summary::after,.muscle-balance-untrained>summary::after{content:'';width:6px;height:6px;margin-left:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform var(--motion-control) var(--motion-ease)}
-.muscle-balance-method[open]>summary::after,.muscle-balance-untrained[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
-@media(max-width:1023px){.muscle-balance-method>summary,.muscle-balance-untrained>summary{min-height:44px}}
-@media(prefers-reduced-motion:reduce){.muscle-balance-method>summary::after,.muscle-balance-untrained>summary::after{transition:none}}
-.muscle-balance-method>summary:focus-visible,.muscle-balance-untrained>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-.muscle-balance-method>p{max-width:76ch;margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}
-.muscle-balance-untrained-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 2px}
-
-.muscle-balance-table{position:relative;min-width:0;width:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
-.muscle-balance-table-head,.muscle-balance-table-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(130px,1fr) minmax(140px,1fr);align-items:center;gap:12px;padding:10px 14px}
-.muscle-balance-table-head{background:var(--surface-hover);color:var(--muted);font-size:14px;font-weight:600}
-.muscle-balance-table-head>span:not(:first-child){text-align:left}
-.muscle-balance-table-row{min-height:58px;border-top:1px solid var(--border);color:var(--text);cursor:pointer;outline:none;transition:background .15s ease}
-.muscle-balance-table-row:first-child{border-top:0}
-.muscle-balance-table-row:hover,.muscle-balance-table-row:focus-visible,.muscle-balance-table-row.is-active{background:var(--surface-hover)}
-.muscle-balance-table-row.is-active{outline:2px solid var(--accent);outline-offset:-2px}
-.muscle-balance-cell{min-width:0;overflow-wrap:anywhere}
-.muscle-balance-name{display:grid;gap:6px;font-size:14px;font-weight:600}
-.muscle-balance-bar{
-  display:block;
-  width:100%;
-  height:8px;
-  border-radius:var(--radius-pill);
-  background:linear-gradient(to right,var(--accent) var(--muscle-bar,0%),var(--surface-hover) var(--muscle-bar,0%));
-}
-.muscle-balance-sets,.muscle-balance-last-trained{display:grid;gap:3px}
-.muscle-balance-sets strong{font-size:14px;font-variant-numeric:tabular-nums}
-.muscle-balance-sets small,.muscle-balance-last-trained small{font-size:14px;line-height:1.35;color:var(--muted)}
-.muscle-balance-last-trained>span{font-size:14px;font-variant-numeric:tabular-nums}
 .muscle-balance-unattributed{padding-top:12px;border-top:1px solid var(--border);font-size:14px}
 .muscle-balance-loading-title{width:min(280px,70%);height:24px;border-radius:7px}
 .muscle-balance-loading-map{height:270px;border-radius:10px}
 
 @media(max-width:1023px){
-  .muscle-balance-method>summary,.muscle-balance-untrained>summary{min-height:44px}
   .muscle-balance-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
   .muscle-balance-stat-card:not(:first-child){border-left:none}
   .muscle-balance-stat-card:nth-child(even){border-left:1px solid var(--border)}
   .muscle-balance-stat-card:nth-child(n+3){border-top:1px solid var(--border)}
-  .muscle-balance-table-head,.muscle-balance-table-row{grid-template-columns:minmax(0,1fr) minmax(115px,.9fr) minmax(120px,.9fr);gap:9px;padding-inline:11px}
 }
 
 @media(max-width:639px){
@@ -192,17 +144,11 @@
   .muscle-balance-range-control .custom-select-trigger{padding:9px 12px}
   .muscle-balance-range-control .custom-select-wrap{flex:0 0 auto;min-width:136px;width:136px}
   .muscle-balance-unattributed{font-size:14px}
-  .muscle-balance-table-head{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-  .muscle-balance-table-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:11px 10px}
-  .muscle-balance-cell::before{display:block;margin-bottom:3px;color:var(--muted);font-size:14px;font-weight:550;line-height:1.3;content:attr(data-label)}
-  .muscle-balance-name::before{display:none}
-  .muscle-balance-sets{justify-self:end;text-align:right}
-  .muscle-balance-last-trained{grid-column:1 / -1}
   .muscle-balance-loading-map{height:220px}
 }
 
 @media(prefers-reduced-motion:reduce){
-  .muscle-balance-table-row,.muscle-breakdown-fill{transition:none}
+  .muscle-breakdown-fill{transition:none}
 }
 
 /* Muscle breakdown panel */
@@ -440,7 +386,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .muscle-breakdown-fill,
-  .muscle-balance-fill,
   .muscle-breakdown-item {
     transition: none;
   }

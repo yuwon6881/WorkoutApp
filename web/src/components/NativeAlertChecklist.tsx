@@ -59,13 +59,6 @@ export function alertChecklist(capabilities: AlertCapabilities, sound: boolean):
     status: capabilities.liveUpdates ? 'Countdown pinned to the status bar' : 'Off, so the countdown is not pinned to the status bar',
     fix: { label: 'Open', page: 'notifications' }
   });
-  if (capabilities.xiaomiIsland === 'on' || capabilities.xiaomiIsland === 'off') items.push({
-    key: 'island',
-    label: 'Super Island',
-    ok: capabilities.xiaomiIsland === 'on',
-    status: capabilities.xiaomiIsland === 'on' ? 'On' : 'Off. Allow focus notifications in HyperOS',
-    fix: { label: 'Open', page: 'notifications' }
-  });
   return items;
 }
 

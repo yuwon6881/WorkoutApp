@@ -15,7 +15,6 @@ import './motion.css';
 import './workout.css';
 import './surfaces.css';
 import './tones.css';
-import { prepareNativeShell } from './lib/nativeShellMigration';
 import { isNative } from './lib/platform';
 // The first paint takes the theme outright; only a later change is cross-faded.
 void applyTheme(initialTheme(), false);
@@ -24,9 +23,4 @@ if (isNative()) document.documentElement.dataset.shell = 'android';
 trackInputModality();
 syncSkeletonShimmer();
 installPointerCaptureGuard();
-void prepareNativeShell().then(ready => {
-  if (ready) ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>);
-}).catch(() => {
-  // A WebView with unavailable worker storage still has its bundled assets and native recovery.
-  ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>);
-});
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>);

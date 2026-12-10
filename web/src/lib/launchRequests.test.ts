@@ -3,44 +3,44 @@ import {coordinateLaunchRequest} from './launchRequests';
 
 afterEach(() => vi.useRealTimers());
 
-it('lets a step refresh follow its cache read before starting lower priority integrations', async () => {
+it('lets a Google Health follow-up read run before lower priority integrations', async () => {
   vi.useFakeTimers();
   const calls: string[] = [];
-  const cached = coordinateLaunchRequest('/api/integrations/google-health/sync', 'POST', undefined, async () => {calls.push('cache');});
-  const training = coordinateLaunchRequest('/api/training/summary', 'GET', undefined, async () => {calls.push('training');});
+  const cached = coordinateLaunchRequest('/api/integrations/google-health', 'GET', undefined, async () => {calls.push('cache');});
+  const connected = coordinateLaunchRequest('/api/integrations/connected', 'GET', undefined, async () => {calls.push('connected');});
   void cached.then(() => {setTimeout(() => {
-    void coordinateLaunchRequest('/api/integrations/google-health/sync', 'POST', undefined, async () => {calls.push('refresh');});
+    void coordinateLaunchRequest('/api/integrations/google-health', 'GET', undefined, async () => {calls.push('refresh');});
   }, 0);});
   await vi.runAllTimersAsync();
-  await training;
-  expect(calls).toEqual(['cache', 'refresh', 'training']);
+  await connected;
+  expect(calls).toEqual(['cache', 'refresh', 'connected']);
 });
 
-it('prioritizes bootstrap and steps over optional reads without blocking writes', async () => {
+it('prioritizes launch and Google Health over optional reads without blocking writes', async () => {
   vi.useFakeTimers();
   const calls: string[] = [];
   let finish!: () => void;
-  const bootstrap = coordinateLaunchRequest('/api/bootstrap', 'GET', undefined, () => {
-    calls.push('bootstrap');
+  const launch = coordinateLaunchRequest('/api/bootstrap/launch', 'GET', undefined, () => {
+    calls.push('launch');
     return new Promise<void>(resolve => { finish = resolve; });
   });
-  const notification = coordinateLaunchRequest('/api/notifications/status', 'GET', undefined, async () => { calls.push('notifications'); });
-  const steps = coordinateLaunchRequest('/api/integrations/google-health/sync', 'POST', undefined, async () => { calls.push('steps'); });
+  const connected = coordinateLaunchRequest('/api/integrations/connected', 'GET', undefined, async () => { calls.push('connected'); });
+  const health = coordinateLaunchRequest('/api/integrations/google-health', 'GET', undefined, async () => { calls.push('health'); });
   await coordinateLaunchRequest('/api/sync', 'POST', undefined, async () => { calls.push('write'); });
   await vi.advanceTimersByTimeAsync(1);
-  expect(calls).toEqual(['bootstrap', 'write']);
+  expect(calls).toEqual(['launch', 'write']);
   finish();
-  await bootstrap;
+  await launch;
   await vi.runAllTimersAsync();
-  await Promise.all([steps, notification]);
-  expect(calls).toEqual(['bootstrap', 'write', 'steps', 'notifications']);
+  await Promise.all([health, connected]);
+  expect(calls).toEqual(['launch', 'write', 'health', 'connected']);
 });
 
 it('removes canceled queued reads before they contact the server', async () => {
   vi.useFakeTimers();
   const controller = new AbortController();
   const run = vi.fn();
-  const pending = coordinateLaunchRequest('/api/notifications/status', 'GET', controller.signal, run);
+  const pending = coordinateLaunchRequest('/api/integrations/connected', 'GET', controller.signal, run);
   const rejected = expect(pending).rejects.toMatchObject({name: 'AbortError'});
   controller.abort();
   await rejected;

@@ -24,7 +24,6 @@ final class RestAlerts {
     // A channel's sound cannot change after creation, so the silent channel has a new id; the
     // older ones played the chime as the notification sound.
     static final String CHANNEL_ALERT = "workout_rest_done";
-    private static final String[] LEGACY_ALERT_CHANNELS = {"workout_alerts", "workout_rest_complete"};
     static final int NOTIFICATION_ID_ONGOING = 7101;
     static final int NOTIFICATION_ID_ALERT = 7102;
     private static final long[] VIBRATION = {0, 250, 150, 250};
@@ -36,7 +35,6 @@ final class RestAlerts {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
-        for (String legacy : LEGACY_ALERT_CHANNELS) manager.deleteNotificationChannel(legacy);
 
         NotificationChannel ongoing = new NotificationChannel(CHANNEL_ONGOING, "Workout in progress", NotificationManager.IMPORTANCE_LOW);
         ongoing.setDescription("The workout's elapsed time and the rest countdown.");
@@ -104,7 +102,6 @@ final class RestAlerts {
     /// The chime plays in silent and vibrate mode, like a navigation prompt, but not under Do Not
     /// Disturb unless the user let the rest channel through.
     static boolean chimeAllowed(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return true;
         int filter = manager.getCurrentInterruptionFilter();

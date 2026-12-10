@@ -2,8 +2,6 @@ package com.workoutapp.wear.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class RestTimerPolicyTest {
@@ -12,8 +10,6 @@ class RestTimerPolicyTest {
         val deadline = 2_000_000L
         assertEquals(30_000L, RestTimerPolicy.remainingMs(deadline, 1_970_000L))
         assertEquals(0L, RestTimerPolicy.remainingMs(deadline, deadline + 10_000L))
-        assertTrue(RestTimerPolicy.isExpired(deadline, deadline))
-        assertFalse(RestTimerPolicy.isExpired(deadline, deadline - 1L))
     }
 
     @Test
@@ -32,7 +28,6 @@ class RestTimerPolicyTest {
         assertEquals(50_000L, RestTimerPolicy.remainingMs(initialDeadline, now))
         val replacedDeadline = initialDeadline + 30_000L
         assertEquals(80_000L, RestTimerPolicy.remainingMs(replacedDeadline, now))
-        assertFalse(RestTimerPolicy.isExpired(replacedDeadline, now))
     }
 
     @Test
@@ -46,7 +41,6 @@ class RestTimerPolicyTest {
     fun `finish clears active rest`() {
         val deadline = 2_000_000L
         val finishTime = 2_010_000L
-        assertTrue(RestTimerPolicy.isExpired(deadline, finishTime))
         assertEquals(0L, RestTimerPolicy.remainingMs(deadline, finishTime))
     }
 }

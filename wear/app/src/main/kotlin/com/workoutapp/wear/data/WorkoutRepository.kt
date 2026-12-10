@@ -178,7 +178,7 @@ class WorkoutRepository private constructor(context: Context) {
             baselineKg else listedKg ?: displayWeight?.let { if (snapshot.unit == "lb") it / LB_PER_KG else it }
         val actualRir = RirPolicy.normalize(rir, set.warmup)
         val timed = durationSeconds != null
-        val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true, set.warmup, set.resistanceMode)
+        val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true)
         queueSetPatch(snapshot, exercise, set, patch)
     }
 
@@ -193,7 +193,7 @@ class WorkoutRepository private constructor(context: Context) {
             ?: error("That set is no longer in the workout.")
         val set = exercise.sets.first { it.id == setId }
         check(set.done) { "That set is no longer logged." }
-        queueSetPatch(snapshot, exercise, set, SetPatch(set.weightKg, set.reps, set.durationSeconds, set.rpe, set.rir, false, set.warmup, set.resistanceMode))
+        queueSetPatch(snapshot, exercise, set, SetPatch(set.weightKg, set.reps, set.durationSeconds, set.rpe, set.rir, false))
     }
 
     fun pause() = changePauseState(true)
@@ -368,7 +368,7 @@ class WorkoutRepository private constructor(context: Context) {
         } catch (offline: java.io.IOException) {
             throw IllegalStateException("Connect this watch to the internet to disconnect it from WorkoutApp.", offline)
         }
-        secureStore.clearToken()
+        secureStore.clearDeviceSession()
         secureStore.clearPendingPairing()
         store.clearAll()
         WorkoutOngoingService.stop(application)
@@ -420,7 +420,7 @@ class WorkoutRepository private constructor(context: Context) {
                 weightKg = patch.weightKg, reps = patch.reps, durationSeconds = patch.durationSeconds, rpe = patch.rpe, rir = patch.rir, done = patch.done
             ) else it })
         }
-        val nextSession = SessionProjection.withCounts(snapshot.session.copy(exercises = updated))
+        val nextSession = snapshot.session.copy(exercises = updated)
         val id = UUID.randomUUID().toString()
         // Only the values a lifter logs are sent; the warm-up flag and resistance mode belong to the phone.
         val request = JsonObject().apply {

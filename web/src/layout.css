@@ -70,8 +70,6 @@
 .app-loading .page-heading .skeleton-title { width: 180px; max-width: 60%; height: 35px; }
 .app-loading .skeleton-subtitle { width: 220px; max-width: 70%; height: 16px; margin-top: 8px; }
 @media (max-width: 639px) { .app-loading .page-heading .skeleton-title { height: 31px; } }
-.app-loading-hero { display: grid; gap: 12px; margin-bottom: 24px; }
-.app-loading-hero .hero-top { display: flex; justify-content: space-between; gap: 12px; }
 .skeleton-pill { width: 120px; height: 24px; border-radius: 999px !important; }
 .skeleton-pill.short { width: 88px; }
 .skeleton-hero-title { width: 62%; height: 30px; }
@@ -305,11 +303,6 @@ html[data-keyboard='open'] .resume-workout { display: none; }
   .install-app-actions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 
-/* The Overview hero's actions: Start, then Preview, trailing, wrapping on the narrowest phones. */
-.hero-bottom { flex-wrap: wrap; justify-content: flex-start; }
-/* Start and Preview stay together; the readiness note takes the trailing edge. */
-.hero-bottom > span { margin-left: auto; }
-
 /* Exercise library: rows off screen skip layout and paint until scrolled near, which keeps a long
    catalog smooth without a virtual list. Phones get denser cards, about four rows to a screen. */
 .exercise-grid > .exercise-card,
@@ -389,16 +382,10 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 .ui-menu-item-destructive > svg:first-child { color: var(--red); background: var(--red-soft); }
 .modal > header h2 { color: var(--text); }
 .modal > header .button { color: var(--muted); }
-.import-review-issues { padding: 12px; gap: 10px; }
-.import-review-issues-heading > .pill { flex-shrink: 0; white-space: nowrap; }
 .import-program-card, .import-week-days, .draft-day, .day-editor, .day-editor > *, .set-grid-wrap { min-width: 0; }
 @media (max-width: 639px) {
   .day-editor { padding: 14px 12px; gap: 12px; }
   .import-program-card { padding: 14px 10px; }
-  .import-review-issues { padding: 10px; background: transparent; }
-  .import-issue-table-row { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 8px; }
-  .import-issue-table-detail { grid-column: 1; }
-  .import-issue-action-btn { width: 100%; margin-top: 4px; }
   .import-fields { padding: 10px; margin-bottom: 12px; }
   .import-exercise { padding: 10px; }
   .set-grid-wrap .rep-mode-btn { font-size: 14px; }
@@ -410,7 +397,6 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 @media (max-width: 1023px) {
   .substitution-chip .substitution-swap-btn { min-height: 44px; }
   .import-exercise-title .inline-input { min-height: 44px; height: 44px; }
-  .inline-input-mirror { min-height: 44px; height: 44px; }
 }
 
 @media (max-width: 639px) {

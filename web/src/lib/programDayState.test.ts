@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgramProgressDay, ProgramSummary } from '../types';
-import { canResetProgramWeek, dayRowState, inProgressDayId, nextDayId, passableRestDayId, passableRestDayIds, passRestDaysInOrder, programDayActionInput } from './programDayState';
+import { canResetProgramWeek, dayRowState, inProgressDayId, nextDayId, passableRestDayIds, passRestDaysInOrder, programDayActionInput } from './programDayState';
 
 const day = (templateId: string, status: ProgramProgressDay['status'] = 'pending', isRestDay = false): ProgramProgressDay =>
   ({ templateId, status, isRestDay, position: 0 });
@@ -77,19 +77,6 @@ describe('program day action input', () => {
 
 describe('passable rest day', () => {
   const days = [day('t1', 'completed'), day('r1', 'pending', true), day('r2', 'pending', true)];
-
-  it('names the first pending rest day, or the preferred one when it is pending', () => {
-    expect(passableRestDayId(programWith(days))).toBe('r1');
-    expect(passableRestDayId(programWith(days), 'r2')).toBe('r2');
-  });
-
-  it('is absent when nothing can be passed', () => {
-    expect(passableRestDayId(programWith(days, { active: false }))).toBeNull();
-    expect(passableRestDayId(programWith(days, { progress: { ...programWith(days).progress!, runId: 'optimistic' } }))).toBeNull();
-    expect(passableRestDayId(programWith([day('t1', 'pending'), day('r1', 'completed', true)]))).toBeNull();
-    expect(passableRestDayId(programWith(days), 't1')).toBe('r1');
-    expect(passableRestDayId(null)).toBeNull();
-  });
 
   it('batches all remaining pending rest days when workouts for the week are completed', () => {
     expect(passableRestDayIds(programWith(days))).toEqual(['r1', 'r2']);

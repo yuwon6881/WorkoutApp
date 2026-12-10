@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Workout.Api.Data;
 using Workout.Api.Domain;
@@ -10,19 +9,6 @@ public static class AuthEndpoints
 {
     public static void MapAuth(this WebApplication app)
     {
-        if (app.Environment.IsDevelopment())
-            app.MapPost("/api/auth/dev-reset", async (AppDb db, CancellationToken ct) =>
-            {
-                if (db.Database.IsSqlite())
-                {
-                    await db.Database.CloseConnectionAsync();
-                    SqliteConnection.ClearAllPools();
-                }
-                await db.Database.EnsureDeletedAsync(ct);
-                await db.Database.EnsureCreatedAsync(ct);
-                return Results.Ok(new { reset = true });
-            });
-
         app.MapGet("/api/auth/me", async (AppDb db, CancellationToken ct) =>
         {
             var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == db.CurrentUser, ct);

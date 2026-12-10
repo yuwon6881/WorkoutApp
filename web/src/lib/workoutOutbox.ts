@@ -24,13 +24,13 @@ export function applyOnlineTiming(
 }
 
 export async function finishOnlineWithoutRecovery(
-  draft: Session, revision: number, saveMutationId: string, finishMutationId: string, finishedAt: string, retainExerciseSwaps: boolean,
+  draft: Session, revision: number, saveMutationId: string, finishMutationId: string, finishedAt: string,
   planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput
 ): Promise<Session> {
   const saved = await api.saveWorkout(draft.id, sessionPayload(draft, revision, saveMutationId));
   try {
     return await api.finishWorkout(draft.id, {
-      revision: saved.revision, mutationId: finishMutationId, finishedAt, retainExerciseSwaps, ...(planUpdate ? { planUpdate } : {})
+      revision: saved.revision, mutationId: finishMutationId, finishedAt, ...(planUpdate ? { planUpdate } : {})
     });
   } catch (failure) {
     if (planUpdate && failure instanceof ApiError && failure.conflict) {
@@ -121,7 +121,7 @@ export async function drainWorkoutOutbox(
           case 'finish':
             saved = await api.finishWorkout(sessionId, {
               revision: operation.revision!, mutationId: operation.id,
-              finishedAt: operation.finishedAt, retainExerciseSwaps: operation.retainExerciseSwaps,
+              finishedAt: operation.finishedAt,
               ...(operation.planUpdate ? { planUpdate: operation.planUpdate } : {})
             });
             break;

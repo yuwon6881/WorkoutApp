@@ -64,7 +64,7 @@ internal static class ExternalImportPath
     public static void Reference(string path, ImportSourceReference? reference)
     {
         At(path, () => {
-            try { ImportSourceReference.Validate(reference, null); }
+            try { ImportSourceReference.Validate(reference); }
             catch (DomainException)
             {
                 throw new DomainException("Correct the source reference: use a valid pdfPage, sheetCell, text locator, or none, with only the fields for that kind.");

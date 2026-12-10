@@ -94,14 +94,8 @@
   font-size: var(--font-secondary);
 }
 
-.startup-card .startup-registration,
-.startup-card .startup-status {
+.startup-card .startup-registration {
   font-size: var(--font-secondary);
-}
-
-.startup-status {
-  text-align: center;
-  color: var(--muted);
 }
 
 .startup-features {

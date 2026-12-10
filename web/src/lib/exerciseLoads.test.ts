@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableLoadAtDisplay, describeLoad, describeSource, formatAvailableLoads, generateLoads, loadSettingToKg, nextAvailableDisplayLoad, nextAvailableLoad } from './exerciseLoads';
+import { availableLoadAtDisplay, describeLoad, describeSource, formatAvailableLoads, loadSettingToKg, nextAvailableDisplayLoad, nextAvailableLoad } from './exerciseLoads';
 import { validateExerciseLoads } from './validation';
 
 describe('personal exercise weights', () => {
@@ -37,13 +37,6 @@ describe('personal exercise weights', () => {
 });
 
 describe('shared weight rules', () => {
-  it('fills a list evenly, as an odd machine stack needs', () => {
-    expect(generateLoads(8.75, 8.75, 4)).toEqual([8.75, 17.5, 26.25, 35]);
-    expect(generateLoads(2.5, 2.5, 3)).toEqual([2.5, 5, 7.5]);
-    expect(generateLoads(5, 0, 3)).toEqual([]);
-    expect(generateLoads(5, 5, 500)).toHaveLength(200);
-  });
-
   it('says what rule is in use and where it comes from', () => {
     expect(describeLoad(2.5, null, 'kg')).toBe('2.5 kg steps');
     expect(describeLoad(0, null, 'kg')).toBe('Fixed load, progress by reps');

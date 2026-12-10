@@ -135,22 +135,6 @@
   flex: 1 1 auto;
 }
 
-/* Selected text badge: ensures selected state is conveyed through text, not colour alone */
-.program-muscle-selected-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  font-size: var(--font-secondary);
-  font-weight: 680;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  flex: 0 0 auto;
-}
-
 /* Set counts wrap by word and are never clipped. */
 .program-muscle-set-text {
   color: var(--muted);
@@ -223,11 +207,6 @@
   }
 
   .program-muscle-title-row > strong {
-    font-size: var(--font-secondary);
-  }
-
-  .program-muscle-selected-badge {
-    padding: 1px 4px;
     font-size: var(--font-secondary);
   }
 

@@ -27,7 +27,7 @@ object FakeWorkouts {
                 done = index < done,
                 warmup = index < warmups,
                 resistanceMode = mode,
-                suggestion = suggestion?.let { SetSuggestion(suggestedLoadKg = it, suggestedReps = reps) }
+                suggestion = suggestion?.let { SetSuggestion(suggestedLoadKg = it) }
             )
         }
 
@@ -51,7 +51,7 @@ object FakeWorkouts {
         sets = sets(3, 0, null, null)
     )
     val dips = WorkoutExercise(
-        id = "dips", name = "Bodyweight Dips", position = 3, loadModel = "full_bodyweight",
+        id = "dips", name = "Bodyweight Dips", position = 3,
         prescription = prescription(3, 10, 12, "2"),
         sets = sets(3, 0, null, null, mode = "bodyweight")
     )
@@ -66,12 +66,12 @@ object FakeWorkouts {
         sets = sets(3, 0, null, null, suggestion = 15.0)
     )
     val weightedPullups = WorkoutExercise(
-        id = "pullups", name = "Weighted Pull-Up", position = 6, loadModel = "full_bodyweight",
+        id = "pullups", name = "Weighted Pull-Up", position = 6,
         prescription = prescription(3, 6, 8, "2"),
         sets = listOf(WorkoutSet(id = "pullup-0", position = 0, weightKg = 15.0, reps = 6, done = false, resistanceMode = "added"))
     )
     val assistedDips = WorkoutExercise(
-        id = "assisted-dips", name = "Assisted Dips", position = 7, loadModel = "full_bodyweight",
+        id = "assisted-dips", name = "Assisted Dips", position = 7,
         prescription = prescription(3, 8, 10, "2"),
         sets = listOf(WorkoutSet(id = "adips-0", position = 0, weightKg = 20.0, reps = 8, done = false, resistanceMode = "assistance"))
     )
@@ -83,8 +83,7 @@ object FakeWorkouts {
 
     val session = WorkoutSession(
         id = "session-1", name = "Push Day A — Strength", startedAt = STARTED, revision = 7,
-        exercises = listOf(bench, incline, lateral, dips),
-        completedSets = 1, warmupSets = 1
+        exercises = listOf(bench, incline, lateral, dips)
     )
 
     fun snapshot(
@@ -129,7 +128,7 @@ object FakeWorkouts {
 
     val allDone = session.copy(exercises = session.exercises.map { exercise -> exercise.copy(sets = exercise.sets.map { it.copy(done = true, reps = 10, weightKg = it.weightKg ?: 20.0) }) })
 
-    val nothingLogged = session.copy(completedSets = 0, warmupSets = 0,
+    val nothingLogged = session.copy(
         exercises = session.exercises.map { exercise -> exercise.copy(sets = exercise.sets.map { it.copy(done = false) }) })
 
     fun operation(type: String, setId: String? = null) = PendingOperation(

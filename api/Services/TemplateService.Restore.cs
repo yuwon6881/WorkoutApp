@@ -52,54 +52,6 @@ public sealed partial class TemplateService
         }
     }
 
-    public async Task<TemplateSubstitutionResult> PreviewRestore(Guid templateId, TemplateSubstitutionRestoreInput input, CancellationToken ct)
-    {
-        Validation.Require(input.Scope is "slot" or "phase", "Substitution scope must be slot or phase.");
-        Validation.Require(input.TemplateExerciseId is not null || input.SlotKey is not null, "Choose an exercise slot before restoring.");
-        var template = await db.Templates.AsNoTracking().SingleOrDefaultAsync(t => t.Id == templateId, ct);
-        Validation.Require(template != null, "That workout no longer exists.", 404);
-        var target = await db.TemplateExercises.AsNoTracking().SingleOrDefaultAsync(e => e.TemplateId == templateId &&
-            (input.TemplateExerciseId == null || e.Id == input.TemplateExerciseId) && (input.SlotKey == null || e.SlotKey == input.SlotKey), ct);
-        Validation.Require(target != null, "That exercise slot no longer exists.", 404);
-
-        var templateRow = template!;
-        var targetRow = target!;
-        var locks = await ProgramLockState.ForTemplate(db, templateRow, ct);
-        var candidates = new List<WorkoutTemplate> { templateRow };
-
-        if (input.Scope == "phase")
-        {
-            Validation.Require(templateRow.ProgramId is not null, "Phase substitutions are available for saved programs only.", 409);
-            var phase = templateRow.ProgramPhaseId is { } phaseId
-                ? await db.ProgramPhases.AsNoTracking().SingleOrDefaultAsync(p => p.Id == phaseId, ct)
-                : (await db.ProgramPhases.AsNoTracking().Where(p => p.ProgramId == templateRow.ProgramId).ToListAsync(ct)).Where(p =>
-                    templateRow.Week >= p.WeekFrom && templateRow.Week <= p.WeekTo && p.Block == templateRow.Block &&
-                    (string.IsNullOrWhiteSpace(templateRow.Phase) || p.Name == templateRow.Phase)).SingleOrDefault();
-            Validation.Require(phase is not null, "This phase target is ambiguous. Refresh the program before restoring exercises.", 409);
-            candidates = await db.Templates.AsNoTracking().Where(t => t.ProgramId == templateRow.ProgramId && !t.IsRestDay &&
-                t.Week >= phase!.WeekFrom && t.Week <= phase.WeekTo &&
-                (t.ProgramPhaseId == phase.Id || (t.ProgramPhaseId == null && t.Block == phase.Block && t.Phase == templateRow.Phase)))
-                .OrderBy(t => t.Week).ThenBy(t => t.Position).ToListAsync(ct);
-            var active = await db.Workouts.AsNoTracking().Where(w => w.ProgramId == templateRow.ProgramId && w.Active && w.TemplateId != null)
-                .Select(w => w.TemplateId!.Value).ToHashSetAsync(ct);
-            candidates = candidates.Where(t => !active.Contains(t.Id) && !locks.IsLocked(t)).ToList();
-        }
-
-        var affected = new List<SubstitutionAffectedSlot>();
-        var slotRows = await SlotRows(candidates, targetRow, input.Scope == "phase", tracked: false, ct);
-        foreach (var candidate in candidates)
-        {
-            var row = slotRows[candidate.Id].SingleOrDefault();
-            if (row is not null) affected.Add(new SubstitutionAffectedSlot(candidate.Id, row.Id, row.SlotKey, candidate.Week, candidate.Name));
-        }
-
-        var baselineExercise = ResolveBaselineExercise(templateRow, targetRow.SlotKey, targetRow.Position);
-        var originalName = baselineExercise?.SourceName ?? targetRow.SourceName;
-        var originalId = baselineExercise?.ExerciseId;
-
-        return new TemplateSubstitutionResult(await Get(templateId, ct), input.Scope, affected, originalId, originalName);
-    }
-
     public async Task<TemplateSubstitutionResult> RestoreSubstitution(Guid templateId, TemplateSubstitutionRestoreInput input, CancellationToken ct)
     {
         Validation.Require(input.Scope is "slot" or "phase", "Substitution scope must be slot or phase.");

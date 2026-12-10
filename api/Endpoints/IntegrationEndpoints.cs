@@ -8,7 +8,6 @@ namespace Workout.Api.Endpoints;
 
 public static class IntegrationEndpoints
 {
-    public const string TrainingScope = "nutrition.training_context.read";
     public const string SummaryScope = "workout.training_summary.read";
 
     public static void MapIntegrations(this WebApplication app)

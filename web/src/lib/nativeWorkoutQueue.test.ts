@@ -5,7 +5,7 @@ vi.mock('./nativeBridge', () => native);
 import { syncNativeWorkout } from './platform';
 afterEach(() => vi.unstubAllGlobals());
 it('captures native state and serializes delivery even when the first bridge write fails', async () => {
-  vi.stubGlobal('Capacitor', { isNativePlatform: () => true, isPluginAvailable: () => true });
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
   const context: NativeWorkoutContext = { sessionId: 'session', rest: { endsAt: 1000, generation: 'one', totalSeconds: 90,
     pausedRemainingMs: 0, announced: false }, clock: null, options: { notifications: true, sound: true, vibration: false, keepAwake: false }, nextUp: null };
   let rejectFirst!: (reason: Error) => void;

@@ -18,7 +18,7 @@ export function isNative(): boolean {
 }
 
 /// The Android app loads this site from its origin, so a newer site can run inside an older app
-/// that predates the native workout plugin. Such an app keeps browser storage.
+/// that predates the native workout plugin.
 export function hasNativeWorkoutStore(): boolean {
   return isNative() && Boolean(capacitor()?.isPluginAvailable?.('WorkoutPlugin'));
 }
@@ -86,7 +86,6 @@ function queueNative(work: () => Promise<void>) {
 
 /// The Android app shows and alerts the workout from one snapshot: elapsed time while training,
 /// the countdown while resting, and the paused state. `null` ends the workout notification.
-/// Apps installed before the workout service keep a scheduled local notification for the rest.
 export function syncNativeWorkout(context: NativeWorkoutContext) {
   if (!isNative()) return;
   const captured = structuredClone(context);
@@ -100,7 +99,7 @@ export function syncNativeWorkout(context: NativeWorkoutContext) {
 /// The rest buttons on the Android workout notification change the rest on the device at once;
 /// the page takes those changes here and sends them on like its own.
 export async function readNativeRestActions(): Promise<NativeRestAction[]> {
-  if (!hasNativeWorkoutStore()) return [];
+  if (!isNative()) return [];
   return (await bridge()).nativeReadRestActions();
 }
 
@@ -111,7 +110,7 @@ export async function commitNativeRestImport(options: { accountId: string; sessi
 
 /// Calls `listener` whenever a notification button leaves a rest change for an open page.
 export function onNativeRestAction(listener: () => void): () => void {
-  if (!hasNativeWorkoutStore()) return () => undefined;
+  if (!isNative()) return () => undefined;
   let removed = false;
   let remove: (() => Promise<void>) | null = null;
   void bridge()
@@ -127,19 +126,19 @@ export async function onNativeLogSet(listener: (event: NativeLogSetTap) => void)
 }
 
 export async function getAlertCapabilities(): Promise<AlertCapabilities | null> {
-  if (!hasNativeWorkoutStore()) return null;
+  if (!isNative()) return null;
   try { return await (await bridge()).nativeGetAlertCapabilities(nativeError); }
   catch { return null; }
 }
 
-export async function openNativeSettings(type: 'exact_alarm' | 'notifications' | 'rest_channel' | 'battery' | 'app'): Promise<void> {
-  if (!hasNativeWorkoutStore()) return;
+export async function openNativeSettings(type: 'exact_alarm' | 'notifications' | 'rest_channel'): Promise<void> {
+  if (!isNative()) return;
   await (await bridge()).nativeOpenSettings(type);
 }
 
 /// Posts a real rest-complete alert shortly, without touching the workout's own rest.
 export async function testNativeAlert(sound: boolean, vibrate: boolean): Promise<void> {
-  if (!hasNativeWorkoutStore()) return;
+  if (!isNative()) return;
   await (await bridge()).nativeTestAlert(sound, vibrate);
 }
 

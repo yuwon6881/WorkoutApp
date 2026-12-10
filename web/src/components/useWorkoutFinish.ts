@@ -86,13 +86,13 @@ export function useWorkoutFinish({
       if (!recovery) {
         if (!online) throw new Error('This browser cannot save the workout locally. Reconnect before finishing.');
         setLocalStatus('Device recovery is unavailable. Finishing directly with the server…');
-        const saved = await onlineFallback.finish(finishingDraft, false, planUpdate.input);
+        const saved = await onlineFallback.finish(finishingDraft, planUpdate.input);
         haptic('success');
         onFinish(saved);
         return;
       }
       await enqueueSave(accountId, finishingDraft, { activeIndex });
-      const withFinish = await enqueueFinish(accountId, finishedAt, false, finishingDraft, planUpdate.input);
+      const withFinish = await enqueueFinish(accountId, finishedAt, finishingDraft, planUpdate.input);
       clearStopwatches();
       onRecoveryChange(withFinish);
       setFinishIntentAt(finishedAt);

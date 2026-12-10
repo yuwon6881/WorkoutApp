@@ -10,7 +10,6 @@ import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Bundle;
 import android.provider.Settings;
 import org.json.JSONObject;
 import org.junit.After;
@@ -123,48 +122,13 @@ public class LiveUpdateNotificationAdapterTest {
         assertEquals("1h 05m", LiveUpdateNotificationAdapter.elapsedShort(65 * 60_000L));
         assertEquals("1:31", LiveUpdateNotificationAdapter.remainingShort(90_001L));
         assertEquals("0:05", LiveUpdateNotificationAdapter.remainingShort(5_000L));
+        // The island takes the Live Update itself; no Xiaomi focus payload rides along.
+        assertNull(LiveUpdateNotificationAdapter.build(context, rest).extras.getString("miui.focus.param"));
     }
 
-    @Test public void otherPhonesCarryNoXiaomiExtras() {
-        assertEquals(XiaomiFocus.STATUS_UNSUPPORTED, XiaomiFocus.status(context));
-        assertNull(LiveUpdateNotificationAdapter.build(context, resting(null)).extras.getString(XiaomiFocus.EXTRA_PARAM));
-    }
-
-    @Test public void aXiaomiPhoneWithoutFocusPermissionGetsTheStandardNotification() {
-        Settings.System.putInt(context.getContentResolver(), "notification_focus_protocol", 3);
-        // Robolectric has no HyperOS permission provider, which reads as "not allowed".
-        assertEquals(XiaomiFocus.STATUS_OFF, XiaomiFocus.status(context));
-        assertNull(LiveUpdateNotificationAdapter.build(context, resting(null)).extras.getString(XiaomiFocus.EXTRA_PARAM));
-    }
-
-    @Test public void theXiaomiPayloadCountsDownTheRestWithoutTheNextSet() throws Exception {
-        long now = System.currentTimeMillis();
-        RestSnapshot rest = resting("Bench press · set 2");
-        JSONObject v2 = new JSONObject(XiaomiFocus.param(rest, now, null)).getJSONObject("param_v2");
-        assertEquals("Resting", v2.getString("ticker"));
-        JSONObject timer = v2.getJSONObject("param_island").getJSONObject("bigIslandArea")
-                .getJSONObject("sameWidthDigitInfo").getJSONObject("timerInfo");
-        assertEquals(-1, timer.getInt("timerType"));
-        assertEquals(rest.deadlineMs, timer.getLong("timerWhen"));
-        assertEquals(rest.deadlineMs - now, timer.getLong("timerTotal"));
-        assertEquals(now, timer.getLong("timerSystemCurrent"));
-        assertEquals(XiaomiFocus.PIC_REST, v2.getJSONObject("param_island").getJSONObject("smallIslandArea")
-                .getJSONObject("picInfo").getString("pic"));
-        assertFalse(v2.toString().contains("Bench"));
-    }
-
-    @Test public void theXiaomiRestButtonUsesTheSameBroadcastAsTheAndroidButton() throws Exception {
-        long now = System.currentTimeMillis();
-        RestSnapshot rest = resting(null);
-        PendingIntent extend = LiveUpdateNotificationAdapter.build(context, rest).actions[1].actionIntent;
-        Bundle extras = XiaomiFocus.extras(context, rest, now, extend, null, null);
-        JSONObject v2 = new JSONObject(extras.getString(XiaomiFocus.EXTRA_PARAM)).getJSONObject("param_v2");
-        String key = v2.getJSONArray("actions").getJSONObject(0).getString("action");
-        Notification.Action action = extras.getBundle(XiaomiFocus.EXTRA_ACTIONS)
-                .getParcelable(key, Notification.Action.class);
-        assertEquals("+30 s", action.title.toString());
-        assertEquals(extend, action.actionIntent);
-        Intent broadcast = Shadows.shadowOf(action.actionIntent).getSavedIntent();
+    @Test public void theRestButtonIsAForegroundBroadcast() {
+        Intent broadcast = Shadows.shadowOf(LiveUpdateNotificationAdapter.build(context, resting(null))
+                .actions[1].actionIntent).getSavedIntent();
         assertEquals(RestAction.EXTEND, broadcast.getStringExtra(RestActionReceiver.EXTRA_KIND));
         assertTrue((broadcast.getFlags() & Intent.FLAG_RECEIVER_FOREGROUND) != 0);
     }
@@ -179,25 +143,7 @@ public class LiveUpdateNotificationAdapterTest {
                 .getStringExtra(RestActionReceiver.EXTRA_GENERATION));
     }
 
-    @Test public void theXiaomiPayloadCountsUpTheWorkoutLessPausedTime() throws Exception {
-        long now = System.currentTimeMillis();
-        RestSnapshot training = new RestSnapshot("workout-1", "", RestSnapshot.IDLE, 0, 0, now - 600_000, 0, 60,
-                true, true, false, "page", 1);
-        JSONObject timer = new JSONObject(XiaomiFocus.param(training, now, null)).getJSONObject("param_v2")
-                .getJSONObject("chatInfo").getJSONObject("timerInfo");
-        assertEquals(1, timer.getInt("timerType"));
-        assertEquals(now - 540_000, timer.getLong("timerWhen"));
-        RestSnapshot paused = new RestSnapshot("workout-1", "gen-1", RestSnapshot.PAUSED, 0, 30_000, now - 600_000, 0, 0,
-                true, true, false, "page", 1);
-        JSONObject pausedPayload = new JSONObject(XiaomiFocus.param(paused, now, null)).getJSONObject("param_v2");
-        assertFalse(pausedPayload.has("actions"));
-        JSONObject card = pausedPayload.getJSONObject("chatInfo");
-        assertFalse(card.has("timerInfo"));
-        assertEquals("30 s left", card.getString("content"));
-    }
-
-    @Test public void theLockScreenAndXiaomiCardUseTheSameAvailableSetAction() throws Exception {
-        long now = System.currentTimeMillis();
+    @Test public void theLockScreenOffersTheAvailableSetAction() throws Exception {
         RestSnapshot training = resting("Private next set").withRest(RestSnapshot.IDLE, 0, 0, 0);
         publishSet("set-1");
         Notification notification = LiveUpdateNotificationAdapter.build(context, training);
@@ -205,12 +151,6 @@ public class LiveUpdateNotificationAdapterTest {
         assertEquals("80 kg × 8", text(notification.publicVersion));
         PendingIntent log = notification.publicVersion.actions[0].actionIntent;
         assertEquals("Log set", notification.publicVersion.actions[0].title.toString());
-
-        Bundle focus = XiaomiFocus.extras(context, training, now, null, NotificationSetLogging.offer(training, now), log);
-        JSONObject v2 = new JSONObject(focus.getString(XiaomiFocus.EXTRA_PARAM)).getJSONObject("param_v2");
-        assertEquals("80 kg × 8", v2.getJSONObject("chatInfo").getString("content"));
-        String key = v2.getJSONArray("actions").getJSONObject(0).getString("action");
-        assertEquals(log, focus.getBundle(XiaomiFocus.EXTRA_ACTIONS).getParcelable(key, Notification.Action.class).actionIntent);
         assertEquals("set-1", Shadows.shadowOf(log).getSavedIntent().getStringExtra(NotificationSetLogging.TOKEN));
     }
 
