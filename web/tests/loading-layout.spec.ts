@@ -143,6 +143,9 @@ test('recent workouts loading reserves the cards and heading the workouts then f
   }, [section, card] as const);
 
   await signIn(page);
+  // Each width measures a first read, so no load may open on the history the previous one stored in
+  // the device read cache (which would rightly skip the skeleton).
+  await page.addInitScript(() => { indexedDB.deleteDatabase('workout-read-cache'); });
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     let release!: () => void;
