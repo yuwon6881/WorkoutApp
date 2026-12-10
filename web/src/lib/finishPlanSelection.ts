@@ -1,4 +1,21 @@
-import type { FinishPlanOption, FinishPlanPreview, FinishPlanUpdateInput } from './finishPlanContract';
+import type { FinishPlanOption, FinishPlanPreview, FinishPlanTarget, FinishPlanUpdateInput } from './finishPlanContract';
+
+/// The future workouts a change can cleanly apply to. Linked programs use confirmed repeats only;
+/// unlinked programs use matching future workouts on non-conflicting days. Skipped rows never count.
+export function applicableTargets(option: FinishPlanOption): FinishPlanTarget[] {
+  const eligible = option.targets.filter(target => !target.skipped);
+  const repeats = eligible.filter(target => target.repeat);
+  if (repeats.length > 0) return repeats;
+  if (option.targets.some(target => target.repeat)) return [];
+  return eligible.filter(target => !target.label.includes('· different workout day'));
+}
+
+export function applicableOptions(options?: FinishPlanOption[]): Array<{ option: FinishPlanOption; targets: FinishPlanTarget[] }> {
+  if (!options?.length) return [];
+  return options
+    .map(option => ({ option, targets: applicableTargets(option) }))
+    .filter(item => item.targets.length > 0);
+}
 
 /// An option's key is `<source exercise row>/<change>`; superset pairing is the one day-level key.
 const sourceOf = (key: string) => key === 'pairs' ? 'pairs' : key.split('/')[0];

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../types';
 import { api } from '../lib/api';
 import type { FinishPlanPreview, FinishPlanUpdateInput } from '../lib/finishPlanContract';
-import { selectionConflicts, selectionInput } from '../lib/finishPlanSelection';
+import { applicableOptions, selectionConflicts, selectionInput } from '../lib/finishPlanSelection';
 
 export type FinishPlanUpdate = {
   status: 'idle' | 'loading' | 'ready'; summary: FinishPlanPreview | null;
@@ -35,7 +35,7 @@ export function useFinishPlanUpdate(draft: Session, open: boolean, online: boole
     setStatus('loading');
     save.current().then(() => api.previewFinishPlan(draft.id)).then(preview => {
       if (!current) return;
-      setSummary(preview.options?.some(option => option.targets.length > 0) ? preview : null);
+      setSummary(applicableOptions(preview.options).length > 0 ? preview : null);
       setStatus('ready');
     }).catch(failure => {
       if (!current) return;

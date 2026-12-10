@@ -250,7 +250,7 @@ public sealed class PercentageProgramStartTests
         var set = next.Exercises.Single().Sets.Single();
 
         Assert.Null(set.WeightKg);
-        Assert.Contains("recent heavy set", set.Suggestion!.Reason);
+        Assert.Contains("Log a working set", set.Suggestion!.Reason);
     }
 
     [Fact]

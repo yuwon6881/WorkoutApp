@@ -106,6 +106,30 @@ public sealed class PreparedWorkoutTests
         Assert.Null(await h.Workouts.Active(default));
     }
 
+    [Fact]
+    public async Task Prepared_workout_records_active_gym_so_cable_progression_carries_forward()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("pushdown", "Tricep Pushdown", "Triceps", "Cable", null, 2.5));
+        var pushdown = await h.ExerciseId("pushdown");
+        var template = await h.Templates.Create(Harness.Template("Push",
+            Harness.Exercise(pushdown, "Tricep Pushdown", Harness.Set(10, 12))), null, 1, 0, default);
+
+        var prepared = await h.Workouts.PrepareWorkout(template.Id, default);
+        var started = await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default);
+        var exercise = Assert.Single(started.Exercises);
+        var logged = await h.Workouts.Save(started.Id, new SessionInput(null,
+            [new SessionExerciseInput(pushdown, exercise.Name, exercise.Note, exercise.Prescription,
+                [new SetInput(25, 12, 8, true, Id: exercise.Sets.Single().Id)], Id: exercise.Id)], started.Revision, Guid.NewGuid()), default);
+        await h.Workouts.Finish(logged.Id, logged.Revision, default);
+
+        var next = await h.Workouts.Start(template.Id, null, default);
+        var set = Assert.Single(next.Exercises.Single().Sets);
+        Assert.Equal(27.5, set.WeightKg);
+        Assert.Equal(started.Id, set.Suggestion?.SourceSessionId);
+    }
+
     private static Task<TemplateView> Template(Harness h) => h.Templates.Create(Harness.Template("Solo workout",
         Harness.Exercise(null, "Practice exercise", Harness.Set(8, 10))), null, 1, 0, default);
 }

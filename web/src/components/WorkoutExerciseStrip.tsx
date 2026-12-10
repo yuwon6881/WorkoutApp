@@ -7,7 +7,7 @@ import { useWindowTier } from '../lib/breakpoints';
 import { supersetLayout } from '../lib/supersets';
 import { previewOrder, useStripReorder } from './useStripReorder';
 
-const RING = 2 * Math.PI * 11;
+const RING = 2 * Math.PI * 16;
 
 // Working sets decide an exercise's progress; an all-warm-up exercise counts its warm-ups.
 function countedSets(exercise: SessionExercise) {
@@ -133,19 +133,19 @@ export function WorkoutExerciseStrip({
               onClick={() => onSelect(index)}
             >
               <span className="workout-strip-ring" aria-hidden="true">
-                <svg className="ring-svg" viewBox="0 0 28 28">
-                  <circle className="ring-track" cx="14" cy="14" r="11" />
+                <svg className="ring-svg" viewBox="0 0 36 36">
+                  <circle className="ring-track" cx="18" cy="18" r="16" />
                   <circle
                     className="ring-value"
-                    cx="14"
-                    cy="14"
-                    r="11"
+                    cx="18"
+                    cy="18"
+                    r="16"
                     strokeDasharray={RING}
                     strokeDashoffset={RING * (1 - progress)}
                   />
                 </svg>
                 {slot ? <span className="workout-strip-position">{slot.group}{slot.position}</span>
-                  : completed ? <Check size={13} strokeWidth={3} /> : <span>{shownAt + 1}</span>}
+                  : completed ? <Check size={14} strokeWidth={3} /> : <span>{shownAt + 1}</span>}
               </span>
               <span className="workout-strip-text">
                 <span className="workout-strip-name">{exercise.name}</span>

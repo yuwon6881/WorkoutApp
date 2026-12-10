@@ -9,15 +9,13 @@ public readonly record struct PercentBand(double Low, double High)
     public double Mid => (Low + High) / 2;
 }
 
-/// Turns a program's printed %1RM into a load estimated from recent heavy sets.
+/// Turns a program's printed %1RM into a load estimated from logged working sets.
 public static partial class PercentageLoad
 {
     public const string PriorSetNote = "Percentage of top set";
     public static bool IsRelative(SetPrescription set) => (set.Notes ?? "").Contains(PriorSetNote, StringComparison.OrdinalIgnoreCase)
         || Regex.IsMatch(set.LoadText ?? "", @"%\s+of\s+(?:(?:the\s+)?(?:weight|load)\s+(?:used\s+(?:on|for)|you\s+used\s+(?:on|for))\s+)?(?:(?:the|your)\s+)?(?:top|previous|amrap)\s+set\b", RegexOptions.IgnoreCase);
-    private const double MaxEffectiveReps = 8;
     private const int RecentSessions = 5;
-    private const int MaxEstimateAgeDays = 90;
 
     [GeneratedRegex(@"^\s*(?<a>\d+(?:\.\d+)?)(?:\s*[-–]\s*(?<b>\d+(?:\.\d+)?))?\s*%\s*(?:1\s*RM)?\s*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -31,21 +29,13 @@ public static partial class PercentageLoad
         return low is >= 10 and <= 125 && high is >= 10 and <= 125 && high >= low ? new PercentBand(low, high) : null;
     }
 
-    /// The best honest 1RM the recent heavy sets imply; high-rep sets say too little about a max.
+    /// The best honest 1RM the lift's latest qualifying working sets imply, using the same
+    /// Estimate1Rm rules as progress tracking (straight sets up to 12 effective reps, no 90-day cutoff).
     public static double? EstimateOneRepMax(IEnumerable<SetExposure> history, DateTime? now = null)
     {
-        var cutoff = (now ?? DateTime.UtcNow).AddDays(-MaxEstimateAgeDays);
         return history
-            .Where(set => set.CompletedAt >= cutoff && set.Technique is null && set.LoadKg is > 0 && set.Reps is > 0 && set.Rir != "5+")
-            .Where(set =>
-            {
-                var effectiveRpe = set.Rpe ?? Progression.RpeFromRir(set.Rir);
-                return set.Reps + (effectiveRpe is { } rpe ? 10 - rpe : 0) <= MaxEffectiveReps;
-            })
-            .Select(set =>
-            {
-                return (set.SessionId, set.CompletedAt, Estimate: Progression.Estimate1Rm(set.LoadKg, set.Reps, set.Rpe, set.Rir));
-            })
+            .Where(set => set.Technique is null && set.LoadKg is > 0 && set.Reps is > 0 && set.Rir != "5+")
+            .Select(set => (set.SessionId, set.CompletedAt, Estimate: Progression.Estimate1Rm(set.LoadKg, set.Reps, set.Rpe, set.Rir)))
             .Where(set => set.Estimate is not null)
             .GroupBy(set => set.SessionId)
             .Select(session => (Date: session.Max(set => set.CompletedAt), Best: session.Max(set => set.Estimate)!.Value))
@@ -69,7 +59,7 @@ public static partial class PercentageLoad
         var reps = plan.RepMin ?? engine.SuggestedReps;
         if (oneRepMaxKg is not > 0)
             return engine with { SuggestedLoadKg = null, SuggestedSystemLoadKg = null, SuggestedReps = reps,
-                Reason = $"This set is {Label(band)} of your 1RM. A weight estimate needs a recent heavy set." };
+                Reason = $"This set is {Label(band)} of your 1RM. Log a working set to estimate a weight." };
         var opener = Regex.IsMatch(plan.Notes ?? "", @"\bstart\s+(?:with|at)\s+100\s*%", RegexOptions.IgnoreCase) && band.Low == 100;
         var load = Nearest((opener ? band.Low : band.Mid) / 100 * oneRepMaxKg.Value, loads);
         var middle = opener ? "Start at the bottom of the band: " : band.Low == band.High ? "" : "Middle of the band: ";

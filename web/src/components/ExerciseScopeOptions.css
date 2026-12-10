@@ -238,3 +238,22 @@
     align-items: stretch;
   }
 }
+
+.finish-plan-option {
+  margin: 4px 0 0;
+  gap: 8px;
+}
+
+.finish-plan-choice .finish-plan-option legend {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.finish-plan-summary {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+}

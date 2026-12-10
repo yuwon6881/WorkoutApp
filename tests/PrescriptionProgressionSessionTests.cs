@@ -187,4 +187,27 @@ public sealed class PrescriptionProgressionSessionTests
         var sessionIds = await h.Db.Workouts.Select(session => session.Id).ToListAsync();
         Assert.All(history[1], exposure => Assert.Contains(exposure.SessionId, sessionIds));
     }
+
+    [Fact]
+    public async Task An_added_later_set_with_different_rir_or_reps_adapts_from_the_closest_earlier_set()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("pushdown", "Tricep Pushdown", "Triceps", "Cable", null, 2.5));
+        var id = await h.ExerciseId("pushdown");
+        var twoSets = await h.Templates.Create(Harness.Template("Week 1", Harness.Exercise(id, "Tricep Pushdown",
+            Harness.Set(10, 12) with { Rir = "2", TargetRpe = null },
+            Harness.Set(10, 12) with { Rir = "1", TargetRpe = null })), null, 1, 0, default);
+        var threeSets = await h.Templates.Create(Harness.Template("Week 2", Harness.Exercise(id, "Tricep Pushdown",
+            Harness.Set(10, 12) with { Rir = "2", TargetRpe = null },
+            Harness.Set(10, 12) with { Rir = "1", TargetRpe = null },
+            Harness.Set(10, 12) with { Rir = "0", TargetRpe = null })), null, 1, 0, default);
+
+        await LogSets(h, await h.Workouts.Start(twoSets.Id, null, default), (25, 11, "2"), (25, 11, "1"));
+
+        var next = (await h.Workouts.Start(threeSets.Id, null, default)).Exercises.Single().Sets;
+        Assert.All(next, set => Assert.NotNull(set.WeightKg));
+        Assert.Equal(25, next[2].WeightKg);
+        Assert.DoesNotContain("No comparable completed set", next[2].Suggestion!.Reason);
+    }
 }

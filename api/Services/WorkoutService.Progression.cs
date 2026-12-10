@@ -77,11 +77,11 @@ public sealed partial class WorkoutService
             if (prescription is null) continue;
             var enteredReps = set.Reps;
             var mode = ResolveResistanceMode(loadModel, exercise.NameSnapshot);
-            var suggestion = Progression.ForPrescription(prescription, NoHeavierThanBefore(prescription, AddedSet(prescription,
-                FollowStraightSets(prescription, straight,
-                    MakeSuggestion(prescription, histories.GetValueOrDefault(workingOrdinal) ?? [], result.Mode, step, result, mode, loadModel, bodyWeight,
-                        exercise.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null, lastTrained, oneRepMax)),
-                straightPlan, straight), previousOfKind));
+            var availableLoads = exercise.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null;
+            var suggestion = Progression.ForPrescription(prescription, NoHeavierThanBefore(prescription,
+                PlanWorkingSet(prescription, histories, workingOrdinal, result.Mode, step, result, mode, loadModel, bodyWeight,
+                    availableLoads, lastTrained, oneRepMax, straightPlan, straight),
+                previousOfKind));
             if (SetTechniques.Of(prescription) is null) (straight, straightPlan) = (suggestion, prescription);
             previousOfKind[KindOf(prescription)] = new PlannedSuggestion(prescription, suggestion);
             set.WeightKg = suggestion.SuggestedLoadKg; set.SystemLoadKg = suggestion.SuggestedSystemLoadKg;
@@ -104,6 +104,48 @@ public sealed partial class WorkoutService
         => loadModel == LoadModels.External && plan.Any(set => !set.Warmup && !PercentageLoad.IsRelative(set) && PercentageLoad.Parse(set.LoadText) is not null)
             ? PercentageLoad.EstimateOneRepMax(history)
             : null;
+
+    /// Plans one working set from its own ordinal history first; when a later working set has no
+    /// comparable history of its own (for example, an added set with a different RIR or rep target,
+    /// or a slot that previously held another technique), it falls back to the closest earlier
+    /// working set of the same technique so progression adapts instead of starting blank.
+    private SetProgressionSuggestion PlanWorkingSet(SetPrescription prescription,
+        Dictionary<int, List<SetExposure>> histories, int workingOrdinal, string mode, double step,
+        NutritionContextResult context, string resistanceMode, string loadModel, BodyWeightSnapshot? bodyWeight,
+        IReadOnlyList<double>? availableLoads, DateTime? lastTrained, double? oneRepMax,
+        SetPrescription? straightPlan, SetProgressionSuggestion? straightSuggestion)
+    {
+        var exposures = histories.GetValueOrDefault(workingOrdinal) ?? [];
+        var suggestion = AddedSet(prescription,
+            FollowStraightSets(prescription, straightSuggestion,
+                MakeSuggestion(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight,
+                    availableLoads, lastTrained, oneRepMax)),
+            straightPlan, straightSuggestion);
+        if (suggestion.SourceSessionId is not null || suggestion.SourceDate is not null ||
+            workingOrdinal <= 1 || PercentageLoad.IsRelative(prescription) || PercentageLoad.Parse(prescription.LoadText) is not null)
+            return suggestion;
+        var fallback = EarlierOrdinalExposures(histories, workingOrdinal, prescription, resistanceMode, loadModel);
+        if (fallback is null) return suggestion;
+        return MakeSuggestion(prescription, fallback, mode, step, context, resistanceMode, loadModel, bodyWeight,
+            availableLoads, lastTrained, oneRepMax);
+    }
+
+    private static List<SetExposure>? EarlierOrdinalExposures(Dictionary<int, List<SetExposure>> histories,
+        int workingOrdinal, SetPrescription prescription, string resistanceMode, string loadModel)
+    {
+        var technique = SetTechniques.Of(prescription);
+        var repsOnly = loadModel is LoadModels.BodyweightContextOnly or LoadModels.RepsOnly || resistanceMode == ResistanceModes.RepsOnly;
+        for (var ordinal = workingOrdinal - 1; ordinal >= 1; ordinal--)
+        {
+            if (!histories.TryGetValue(ordinal, out var candidate)) continue;
+            var comparable = candidate.Any(exposure => exposure.Technique == technique && exposure.Reps is not null &&
+                (repsOnly || (loadModel == LoadModels.FullBodyweight
+                    ? exposure.ResistanceMode is ResistanceModes.Bodyweight or ResistanceModes.Added or ResistanceModes.Assistance
+                    : exposure.ResistanceMode == resistanceMode && exposure.LoadKg is not null)));
+            if (comparable) return candidate;
+        }
+        return null;
+    }
 
     /// A technique never done on this movement before has no history of its own; it starts from the
     /// straight-set load the movement already has rather than from a blank first-time suggestion.

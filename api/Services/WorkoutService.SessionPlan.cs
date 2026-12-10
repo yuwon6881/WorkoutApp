@@ -86,11 +86,11 @@ public sealed partial class WorkoutService
                     });
                     continue;
                 }
-                var suggestion = Progression.ForPrescription(planSet, NoHeavierThanBefore(planSet, AddedSet(planSet,
-                    FollowStraightSets(planSet, straightSuggestion,
-                        MakeSuggestion(planSet, exposures, contextResult.Mode, step, contextResult, resistanceMode, loadModel, bodyWeight,
-                            plan.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null, lastTrained, oneRepMax)),
-                    straightPlan, straightSuggestion), previousOfKind));
+                var availableLoads = plan.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null;
+                var suggestion = Progression.ForPrescription(planSet, NoHeavierThanBefore(planSet,
+                    PlanWorkingSet(planSet, previous, workingOrdinal, contextResult.Mode, step, contextResult, resistanceMode,
+                        loadModel, bodyWeight, availableLoads, lastTrained, oneRepMax, straightPlan, straightSuggestion),
+                    previousOfKind));
                 if (SetTechniques.Of(planSet) is null) (straightSuggestion, straightPlan) = (suggestion, planSet);
                 previousOfKind[KindOf(planSet)] = new PlannedSuggestion(planSet, suggestion);
                 firstSuggestion ??= suggestion;

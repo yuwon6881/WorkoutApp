@@ -22,6 +22,13 @@ public sealed partial class WorkoutService
         var template = await db.Templates.AsNoTracking().SingleOrDefaultAsync(row => row.Id == templateId, ct);
         Validation.Require(template is { IsRestDay: false }, "That workout plan no longer exists.", 404);
 
+        var gymId = await GymProfiles.ActiveId(db, ct);
+        if (gymId is null)
+        {
+            await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
+            gymId = await GymProfiles.EnsureActive(db, ct);
+            await gate.Commit(ct);
+        }
         var now = DateTime.UtcNow;
         var bodyWeight = ChooseBodyWeight(context.Context);
         var session = new WorkoutSession
@@ -30,7 +37,7 @@ public sealed partial class WorkoutService
             TemplateId = templateId,
             ProgramId = template!.ProgramId,
             ProgramNameSnapshot = program?.Name,
-            GymProfileId = await GymProfiles.ActiveId(db, ct),
+            GymProfileId = gymId,
             Name = template.Name,
             StartedAt = now,
             BodyWeightSnapshotJson = bodyWeight is null ? "" : Json.Write(bodyWeight),
@@ -80,7 +87,8 @@ public sealed partial class WorkoutService
             start <= session.StartedAt.AddDays(7).AddMinutes(5), "The saved workout start time is outside its available dates.");
         session.StartedAt = start;
         await AttachPreparedProgramDay(snapshot, ct);
-        if (session.GymProfileId is { } gym && !await db.GymProfiles.AnyAsync(row => row.Id == gym, ct)) session.GymProfileId = null;
+        if (session.GymProfileId is not { } gym || !await db.GymProfiles.AnyAsync(row => row.Id == gym, ct))
+            session.GymProfileId = await GymProfiles.EnsureActive(db, ct);
         db.Workouts.Add(session);
         db.SessionExercises.AddRange(snapshot.Exercises);
         db.Sets.AddRange(snapshot.Sets);

@@ -131,15 +131,16 @@
 .workout-strip-ring {
   position: relative;
   display: grid;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   place-items: center;
   border-radius: 50%;
   background: var(--surface);
   color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .workout-strip-item.active .workout-strip-ring {
@@ -199,10 +200,11 @@
   box-shadow: none;
 }
 .workout-strip-position {
-  max-width: calc(100% - 6px);
+  max-width: calc(100% - 8px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  letter-spacing: -0.02em;
 }
 
 /* The add tile stretches with the strip so it matches the exercise tabs' height and edges. */
@@ -234,7 +236,7 @@
     padding: 3px 10px 3px 5px;
     border-radius: var(--radius-control);
   }
-  .workout-strip-ring { flex-basis: 26px; width: 26px; height: 26px; }
+  .workout-strip-ring { flex-basis: 34px; width: 34px; height: 34px; }
   /* Allow a pair and the compact Add button to fit together at phone widths. */
   .workout-strip-item.in-superset { min-width: 126px; width: clamp(126px, calc(50vw - 33px), 170px); }
   .workout-exercise-strip:has(.in-superset) .workout-strip-add-item.button { width: 44px; padding-inline: 0; }

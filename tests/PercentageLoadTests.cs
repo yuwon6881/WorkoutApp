@@ -119,7 +119,7 @@ public sealed class PercentageLoadTests
 
         Assert.Null(result.SuggestedLoadKg);
         Assert.Equal(3, result.SuggestedReps);
-        Assert.Contains("recent heavy set", result.Reason);
+        Assert.Contains("Log a working set", result.Reason);
     }
 
     [Fact]
@@ -161,19 +161,13 @@ public sealed class PercentageLoadTests
     }
 
     [Fact]
-    public void An_old_heavy_set_is_not_used_as_a_current_one_rep_max()
+    public void Moderate_rep_working_sets_and_older_history_still_estimate_one_rep_max()
     {
-        var old = new SetExposure(Guid.NewGuid(), DateTime.UtcNow.AddDays(-100), 100, 3, 9);
-        Assert.Null(PercentageLoad.EstimateOneRepMax([old]));
-    }
+        var moderateReps = new SetExposure(Guid.NewGuid(), DateTime.UtcNow.AddDays(-7), 100, 8, 8);
+        Assert.Equal(100 * (1 + 10 / 30.0), PercentageLoad.EstimateOneRepMax([moderateReps])!.Value, 6);
 
-    [Fact]
-    public void Ninety_day_boundary_is_inclusive()
-    {
-        var now = new DateTime(2026, 11, 8, 0, 0, 0, DateTimeKind.Utc);
-        var boundary = new SetExposure(Guid.NewGuid(), now.AddDays(-90), 100, 3, 9);
-        Assert.NotNull(PercentageLoad.EstimateOneRepMax([boundary], now));
-        Assert.Null(PercentageLoad.EstimateOneRepMax([boundary with { CompletedAt = boundary.CompletedAt.AddTicks(-1) }], now));
+        var older = new SetExposure(Guid.NewGuid(), DateTime.UtcNow.AddDays(-180), 120, 5, 8);
+        Assert.Equal(120 * (1 + 7 / 30.0), PercentageLoad.EstimateOneRepMax([older])!.Value, 6);
     }
 
     [Fact]
