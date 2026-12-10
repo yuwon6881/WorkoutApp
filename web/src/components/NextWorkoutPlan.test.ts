@@ -40,21 +40,31 @@ describe('NextWorkoutPlan', () => {
     expect(previewSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps the plan skeleton reserved while launch confirmation is pending', () => {
+  it('renders cached plan immediately while launch confirmation is pending without fetching, and keeps skeletons when uncached', () => {
     const templateSpy = vi.spyOn(api, 'getTemplate');
     const previewSpy = vi.spyOn(api, 'startPreview');
     const scope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
+
+    const uncachedHtml = renderToStaticMarkup(createElement(
+      ViewReadScopeContext,
+      { value: scope },
+      createElement(NextWorkoutPlan, { data: mockBootstrap({ templates: [] }), templateId: 'tpl-1', unconfirmed: true })
+    ));
+    expect(uncachedHtml).toContain('hero-plan-skeleton');
+    expect(uncachedHtml).not.toContain('Bench Press');
+
     viewReadCache.set(`${scope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
     viewReadCache.set(`${scope}:start-preview:tpl-1:`, 1, preview);
 
-    const html = renderToStaticMarkup(createElement(
+    const cachedHtml = renderToStaticMarkup(createElement(
       ViewReadScopeContext,
       { value: scope },
       createElement(NextWorkoutPlan, { data: mockBootstrap({ templates: [] }), templateId: 'tpl-1', unconfirmed: true })
     ));
 
-    expect(html).toContain('hero-plan-skeleton');
-    expect(html).not.toContain('Bench Press');
+    expect(cachedHtml).toContain('Bench Press');
+    expect(cachedHtml).toContain('72.5 kg × 8–10 · 2 sets');
+    expect(cachedHtml).not.toContain('hero-plan-skeleton');
     expect(templateSpy).not.toHaveBeenCalled();
     expect(previewSpy).not.toHaveBeenCalled();
   });

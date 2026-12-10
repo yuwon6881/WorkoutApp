@@ -147,6 +147,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
             accountId={accountId}
             activeWorkoutId={activeWorkoutId}
             refreshKey={refreshKey}
+            enabled={!unconfirmed}
             onPickWeek={setOffset}
             onClose={() => setSheetOpen(false)}
           />

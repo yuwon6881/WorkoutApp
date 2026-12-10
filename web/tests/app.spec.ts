@@ -864,9 +864,9 @@ test('build a workout, log a set against the server, and see it in history', asy
     if (await chestBreakdown.getAttribute('aria-expanded') !== 'true') await chestBreakdown.click();
     await page.locator('.muscle-breakdown-panel').screenshot({ animations: 'disabled', style: '.topbar, .bottom-nav { visibility: hidden !important; }',
       path: join(screenshotsDirectory, `${testInfo.project.name}-muscle-breakdown.png`) });
-    const liftCatalog = page.waitForResponse(response => new URL(response.url()).pathname === '/api/exercises');
+    // The catalog the lift opens from may come from the device read cache at the version launch
+    // confirmed, so no catalog request is required here; the detail dialog is the contract.
     await page.getByLabel('Chest contributing lifts', { exact: true }).getByRole('button', { name: /Barbell bench press/i }).click();
-    expect((await liftCatalog).ok()).toBe(true);
     const exerciseDetail = page.getByRole('dialog', { name: 'Barbell bench press', exact: true });
     await expect(exerciseDetail.getByRole('group', { name: 'Exercise detail view' })).toBeVisible();
     await exerciseDetail.getByRole('button', { name: 'History', exact: true }).click();

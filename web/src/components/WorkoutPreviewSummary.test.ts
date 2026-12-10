@@ -39,4 +39,15 @@ describe('WorkoutPreviewSummary', () => {
     const without = renderToStaticMarkup(React.createElement(WorkoutDaySkeleton, { label: 'Loading' }));
     expect(without).not.toContain('workout-preview-summary');
   });
+
+  it('renders an optional integrated footer inside the summary card', () => {
+    const html = renderToStaticMarkup(React.createElement(WorkoutPreviewSummary, {
+      exercises: [exercise([false])],
+      minutes: 45,
+      restRange: false,
+      footer: React.createElement('div', { className: 'gym-switcher gym-switcher-quiet' }, 'Home Gym')
+    }));
+    expect(html).toContain('gym-switcher-quiet');
+    expect(html).toContain('Home Gym');
+  });
 });

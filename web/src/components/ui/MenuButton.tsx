@@ -13,6 +13,7 @@ import { ChevronDown, MoreVertical } from 'lucide-react';
 import { Button, type ButtonVariant } from './Button';
 import { useAnchoredLayer } from './useAnchoredLayer';
 import { usePickerSheet } from './usePickerSheet';
+import { PickerSheetBackdrop } from './PickerSheetBackdrop';
 
 const MenuCloseContext = createContext<() => void>(() => {});
 
@@ -98,14 +99,14 @@ export function MenuButton({
         options[next].focus();
       }
     };
-    document.addEventListener('pointerdown', onPointerDown);
+    if (!sheet) document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
       cancelAnimationFrame(focusFirst);
-      document.removeEventListener('pointerdown', onPointerDown);
+      if (!sheet) document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [close, open]);
+  }, [close, open, sheet]);
 
   return <div className={`ui-menu ${align === 'start' ? 'ui-menu-start' : ''}`.trim()} ref={wrapRef}>
     <Button
@@ -141,7 +142,7 @@ export function MenuButton({
         <MenuCloseContext.Provider value={close}>{children}</MenuCloseContext.Provider>
       </div>
     )}
-    {open && portaled && portalTarget && sheet && createPortal(<div className="picker-sheet-backdrop" aria-hidden="true" />, portalTarget)}
+    {open && portaled && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
     {open && portaled && portalTarget && createPortal(
       <div
         ref={menuRef}

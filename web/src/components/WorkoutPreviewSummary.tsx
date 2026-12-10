@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Dumbbell, Layers, Timer } from 'lucide-react';
 import type { DraftExercise } from '../types';
@@ -24,10 +25,12 @@ function SummaryTile({ icon: Icon, tone, value, unit, label, title }: {
 /// The day at a glance before Start: approximate length, exercises and working sets, as tiles
 /// rather than a sentence. When the plan prints rest ranges the estimate uses their average, which
 /// the workout menu can change; that stays in the tile's title and accessible name, not on screen.
-export function WorkoutPreviewSummary({ exercises, minutes, restRange }: {
+export function WorkoutPreviewSummary({ exercises, minutes, restRange, footer }: {
   exercises: DraftExercise[];
   minutes: number | null;
   restRange: boolean;
+  /** Optional integrated full-width row (such as the gym selector) below the summary tiles. */
+  footer?: ReactNode;
 }) {
   const workingSets = exercises.reduce((total, exercise) => total + exercise.sets.filter(set => !set.warmup).length, 0);
   const restNote = restRange
@@ -40,6 +43,7 @@ export function WorkoutPreviewSummary({ exercises, minutes, restRange }: {
       label={exercises.length === 1 ? 'Exercise' : 'Exercises'} />
     <SummaryTile icon={Layers} tone="teal" value={String(workingSets)}
       label={workingSets === 1 ? 'Working set' : 'Working sets'} />
+    {footer}
     {minutes !== null && <span className="sr-only">{`About ${minutes} minutes. ${restNote}.`}</span>}
   </div>;
 }

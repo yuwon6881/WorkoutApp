@@ -10,3 +10,11 @@ export function nextWorkout(data: Bootstrap) {
   if (activeTemplate) return activeTemplate.activeCompletedAt ? null : activeTemplate;
   return data.templates?.[0] ?? null;
 }
+
+/// The name the starting sheet shows: the day or saved workout the tap came from, as far as the
+/// loaded resources know it.
+export function planName(data: Bootstrap, templateId: string): string {
+  if (data.nextWorkout?.id === templateId) return data.nextWorkout.name;
+  const programDay = [data.activeProgram, ...data.programs].flatMap(program => program?.days ?? []).find(day => day.id === templateId);
+  return programDay?.name ?? data.templates.find(template => template.id === templateId)?.name ?? 'Workout';
+}

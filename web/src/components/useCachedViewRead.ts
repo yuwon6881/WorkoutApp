@@ -1,30 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { viewReadCache } from '../lib/viewReadCache';
-import { useViewReadScope } from '../lib/viewReadScope';
+import { useViewReadCanFetch, useViewReadScope } from '../lib/viewReadScope';
 
 /** A changed account/generation cannot render or publish an older request, including one that
- * finishes after cancellation. Responses live only in the bounded, memory-only view cache. */
+ * finishes after cancellation. Cached responses hydrate from the account-scoped read cache
+ * and silently revalidate when online and confirmed. */
 export function useCachedViewRead<T>(key: string, version: string | number,
   load: (signal: AbortSignal) => Promise<T>, enabled = true) {
   const scope = useViewReadScope();
+  const canFetch = useViewReadCanFetch();
   const cacheKey = `${scope}:${key}`;
-  const identity = JSON.stringify([cacheKey, version, enabled]);
+  const identity = JSON.stringify([cacheKey, version, enabled, canFetch]);
   const latest = useRef(identity);
   latest.current = identity;
   const loader = useRef(load);
   loader.current = load;
   const controller = useRef<AbortController | null>(null);
-  const cached = scope && enabled ? viewReadCache.get<T>(cacheKey, version) : undefined;
+  const cached = scope && enabled
+    ? (viewReadCache.get<T>(cacheKey, version) ?? (!canFetch ? viewReadCache.getStale<T>(cacheKey) : undefined))
+    : undefined;
   const [state, setState] = useState<{ identity: string; value?: T; error: string; loading: boolean }>(
-    () => ({ identity, value: cached, error: '', loading: enabled && cached === undefined }));
-  const current = state.identity === identity ? state : { identity, value: cached, error: '', loading: enabled && cached === undefined };
+    () => ({ identity, value: cached, error: '', loading: enabled && canFetch && cached === undefined }));
+  const current = state.identity === identity && (state.value !== undefined || cached === undefined)
+    ? state
+    : { identity, value: cached, error: '', loading: enabled && canFetch && cached === undefined };
 
   const refresh = useCallback(async () => {
-    if (!enabled || latest.current !== identity) return;
+    if (!enabled || !canFetch || latest.current !== identity) return;
     controller.current?.abort();
     const active = new AbortController();
     controller.current = active;
-    setState(previous => ({ identity, value: previous.identity === identity ? previous.value : undefined, error: '', loading: true }));
+    setState(previous => {
+      const preserved = previous.identity === identity ? previous.value : cached;
+      return { identity, value: preserved, error: '', loading: preserved === undefined };
+    });
     try {
       const value = await loader.current(active.signal);
       if (active.signal.aborted || latest.current !== identity) return;
@@ -32,13 +41,21 @@ export function useCachedViewRead<T>(key: string, version: string | number,
       setState({ identity, value, error: '', loading: false });
     } catch (failure) {
       if (active.signal.aborted || latest.current !== identity) return;
-      setState(previous => ({ ...previous, loading: false, error: failure instanceof Error ? failure.message : 'Could not load this view.' }));
+      setState(previous => {
+        const preserved = previous.identity === identity ? previous.value : cached;
+        return {
+          identity,
+          value: preserved,
+          loading: false,
+          error: preserved !== undefined ? '' : (failure instanceof Error ? failure.message : 'Could not load this view.')
+        };
+      });
     }
-  }, [identity, enabled, scope, cacheKey, version]);
+  }, [identity, enabled, canFetch, scope, cacheKey, version, cached]);
 
   useEffect(() => {
-    setState({ identity, value: cached, error: '', loading: enabled && cached === undefined });
-    if (enabled && (!scope || !viewReadCache.fresh(cacheKey, version))) void refresh();
+    setState({ identity, value: cached, error: '', loading: enabled && canFetch && cached === undefined });
+    if (enabled && canFetch && (!scope || !viewReadCache.fresh(cacheKey, version))) void refresh();
     return () => controller.current?.abort();
   }, [identity, refresh]);
 

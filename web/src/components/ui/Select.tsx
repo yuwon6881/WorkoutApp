@@ -4,6 +4,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Button } from './Button';
 import { useAnchoredLayer } from './useAnchoredLayer';
 import { usePickerSheet } from './usePickerSheet';
+import { PickerSheetBackdrop } from './PickerSheetBackdrop';
 import { revealInList } from '../../lib/revealInList';
 
 export type SelectOption<T extends string | number> = {
@@ -60,20 +61,6 @@ export function Select<T extends string | number>({
   }, [open, value, options]);
 
   useEffect(() => {
-    if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleClick);
-    return () => {
-      document.removeEventListener('pointerdown', handleClick);
-    };
-  }, [open]);
-
-  useEffect(() => {
     if (open && listboxRef.current) {
       const item = listboxRef.current.children[highlightedIndex] as HTMLElement | undefined;
       if (item) revealInList(listboxRef.current, item);
@@ -94,6 +81,20 @@ export function Select<T extends string | number>({
 
   const sheet = usePickerSheet(open, () => setOpen(false));
   const selectedOption = options.find(o => o.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open || sheet) return;
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleClick);
+    return () => {
+      document.removeEventListener('pointerdown', handleClick);
+    };
+  }, [open, sheet]);
 
   const handleKeyDown = (e: ReactKeyboardEvent) => {
     if (disabled) return;
@@ -190,7 +191,7 @@ export function Select<T extends string | number>({
         <ChevronDown size={16} className={`custom-select-chevron ${open ? 'rotated' : ''}`} />
       </Button>
 
-      {open && portalTarget && sheet && createPortal(<div className="picker-sheet-backdrop" aria-hidden="true" />, portalTarget)}
+      {open && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
       {open && portalTarget && createPortal(
         <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet', fitMenuToOptions && 'fit-options'].filter(Boolean).join(' ')} style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }} role="listbox" aria-label={accessibleLabel}>
           {options.map((o, idx) => {
@@ -267,18 +268,6 @@ export function MultiSelect<T extends string>({
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target) && !panelRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleClick);
-    return () => document.removeEventListener('pointerdown', handleClick);
-  }, [open]);
-
-  useEffect(() => {
     if (open && listboxRef.current && highlightedIndex !== null) {
       const item = listboxRef.current.children[highlightedIndex] as HTMLElement | undefined;
       if (item) revealInList(listboxRef.current, item);
@@ -298,6 +287,17 @@ export function MultiSelect<T extends string>({
   });
 
   const sheet = usePickerSheet(open, () => setOpen(false));
+  useEffect(() => {
+    if (!open || sheet) return;
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target) && !panelRef.current?.contains(target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleClick);
+    return () => document.removeEventListener('pointerdown', handleClick);
+  }, [open, sheet]);
   useEffect(() => {
     if (!open || !portalTarget || !listboxRef.current) return;
     const firstSelected = options.findIndex(option => values.includes(option.value));
@@ -401,7 +401,7 @@ export function MultiSelect<T extends string>({
         <ChevronDown size={16} className={`custom-select-chevron ${open ? 'rotated' : ''}`} />
       </Button>
 
-      {open && portalTarget && sheet && createPortal(<div className="picker-sheet-backdrop" aria-hidden="true" />, portalTarget)}
+      {open && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
       {open && portalTarget && createPortal(footer ? (
         <div ref={panelRef} className={`custom-select-dropdown custom-select-with-footer ${sheet ? 'picker-sheet' : ''}`}
           style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }}>

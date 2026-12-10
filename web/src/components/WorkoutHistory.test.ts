@@ -10,9 +10,21 @@ afterEach(() => {
 });
 
 describe('WorkoutHistory unconfirmed state', () => {
-  it('keeps the loading skeleton visible and ignores cached snapshots while launch is unconfirmed', () => {
+  it('renders cached history immediately while launch is unconfirmed and shows skeletons only when uncached', () => {
+    const uncachedHtml = renderToStaticMarkup(createElement(WorkoutHistory, {
+      accountId: 'acc-1',
+      refreshKey: 'h:1',
+      unconfirmed: true,
+      unit: 'kg',
+      onSession: () => {},
+      onStart: () => {},
+      recent: { count: 3, onShowAll: () => {} }
+    }));
+    expect(uncachedHtml).toContain('recent-skeleton');
+    expect(uncachedHtml.match(/recent-skeleton-card/g)).toHaveLength(3);
+
     const cached: HistorySummaryPage = {
-      total: 1,
+      total: 4,
       nextBeforeAt: null,
       nextBeforeId: null,
       summaryOnly: true,
@@ -25,7 +37,7 @@ describe('WorkoutHistory unconfirmed state', () => {
     };
     viewReadCache.set('acc-1:history', 'h:1', cached);
 
-    const html = renderToStaticMarkup(createElement(WorkoutHistory, {
+    const cachedHtml = renderToStaticMarkup(createElement(WorkoutHistory, {
       accountId: 'acc-1',
       refreshKey: 'h:1',
       unconfirmed: true,
@@ -35,10 +47,8 @@ describe('WorkoutHistory unconfirmed state', () => {
       recent: { count: 3, onShowAll: () => {} }
     }));
 
-    // Overview's list is drawn as the cards it will become, three of them, with no real rows.
-    expect(html).toContain('recent-skeleton');
-    expect(html.match(/recent-skeleton-card/g)).toHaveLength(3);
-    expect(html).not.toContain('Upper A');
-    expect(html).not.toContain('All history');
+    expect(cachedHtml).not.toContain('recent-skeleton');
+    expect(cachedHtml).toContain('Upper A');
+    expect(cachedHtml).toContain('All history');
   });
 });

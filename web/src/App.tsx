@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AlertTriangle, RefreshCw, Settings, Sparkles, WifiOff } from 'lucide-react';
-import type { AppResource, Bootstrap, Exercise, Session } from './types';
+import type { AppResource, Exercise, Session } from './types';
 import { ApiError, api } from './lib/api';
 import { useApp } from './app/useApp';
 import { useTabNavigation } from './app/useTabNavigation';
@@ -13,7 +13,8 @@ import { useWorkoutLinkRequest } from './app/useWorkoutLinkRequest';
 import { usePreparedWorkout } from './app/usePreparedWorkout';
 import { useStartupWait } from './app/useStartupWait';
 import { clearPreparedWorkout } from './lib/preparedWorkout';
-import { nextWorkout } from './lib/nextWorkout';
+import { cacheSessionDetail } from './lib/sessionDetailLoad';
+import { nextWorkout, planName } from './lib/nextWorkout';
 import { acknowledgeTemplate } from './lib/templateAcknowledgement';
 import { useAppUpdate } from './app/useAppUpdate';
 import { usePullToRefresh } from './app/usePullToRefresh';
@@ -214,7 +215,7 @@ export default function App() {
     const hasOpenSession = Boolean(data!.activeWorkout?.active)
       || Boolean(recovery && recovery.accountId === data!.account.id && hasUnresolvedRecovery(recovery));
     if (hasOpenSession || starting) { void start(templateId); return; }
-    if (mustWait(templateId)) { setWaitingForNext(true); return; }
+    if (mustWait(templateId) && loading && online) { setWaitingForNext(true); return; }
     setActionError('');
     setPreview({ id: templateId, name: planName(data!, templateId) });
   }
@@ -353,7 +354,7 @@ export default function App() {
       onStart={(id, useSavedPlan) => { setPreview(null); void start(id, useSavedPlan); }} /></Suspense>}
     {connectingWorkout}
     {!training && recovery?.pendingStart !== undefined && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
-      onFinished={saved => { setDetail(saved); setFinishedId(saved.id); setToast('Workout saved.'); }}
+      onFinished={saved => { cacheSessionDetail(saved, data.account.id); setDetail(saved); setFinishedId(saved.id); setToast('Workout saved.'); }}
       onFinishReview={() => setToast('The program changed before finishing. Open the workout to review.')}
       onDetached={() => setToast('The plan changed. Your workout will be saved separately.')} /></Suspense>}
 
@@ -385,7 +386,7 @@ export default function App() {
           <AlertTriangle size={17} />An earlier workout has local changes that need review. They have not been applied to the current workout.
           <Button variant="secondary" onClick={() => { setReviewRecovery(true); setTraining(true); }}>Review saved workout</Button>
         </div>}
-        {(!online || (app.unconfirmed && !loading)) && <div className="error-banner" role="status"><WifiOff size={17} />{prepared && outdated ? 'Offline. Saved targets use older history. Reconnect to refresh or adjust weights while logging.' : prepared || recovery ? 'Offline. Your saved workout is available.' : 'Offline. Connect to load your next workout.'}<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
+        {(!online || (app.unconfirmed && !loading)) && <div className="error-banner" role="status"><WifiOff size={17} />{prepared && outdated ? 'Offline. Showing saved data; saved targets use older history.' : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
         {actionError && <CardFeedback title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
 
@@ -406,7 +407,7 @@ export default function App() {
               onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}
             {tab === 'import' && <ImportReview exercises={data.exercises} imports={data.imports}
               onBack={() => setTab('program')} onChanged={app.reload} notify={setToast} />}
-            {tab === 'body' && <MuscleBalanceView unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
+            {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
             {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} onOpen={setExerciseDetail} onChanged={app.reload} />}
             {tab === 'settings' && <SettingsView account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); }}
               version={__APP_VERSION__}
@@ -457,7 +458,7 @@ export default function App() {
               advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
               onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}
               onOpenExercise={id => { void openExercise(id); }}
-              onFinish={async session => { app.queue.clear(); app.setActiveWorkout(null); if (app.recovery?.sessionId === session.id) app.setRecovery(null); setTraining(false); setDetail(session); setFinishedId(session.id); setToast('Workout saved.'); await app.reload(); }}
+              onFinish={async session => { cacheSessionDetail(session, data.account.id); app.queue.clear(); app.setActiveWorkout(null); if (app.recovery?.sessionId === session.id) app.setRecovery(null); setTraining(false); setDetail(session); setFinishedId(session.id); setToast('Workout saved.'); await app.reload(); }}
               onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); setTraining(false); await app.reload(); }}
             />
           ) : null}
@@ -488,12 +489,4 @@ export default function App() {
       trainedExercises={data?.progress?.exercises}
     /></Suspense>}
   </div></AppContexts></>;
-}
-
-/// The name the starting sheet shows: the day or saved workout the tap came from, as far as the
-/// loaded resources know it.
-function planName(data: Bootstrap, templateId: string): string {
-  if (data.nextWorkout?.id === templateId) return data.nextWorkout.name;
-  const programDay = [data.activeProgram, ...data.programs].flatMap(program => program?.days ?? []).find(day => day.id === templateId);
-  return programDay?.name ?? data.templates.find(template => template.id === templateId)?.name ?? 'Workout';
 }

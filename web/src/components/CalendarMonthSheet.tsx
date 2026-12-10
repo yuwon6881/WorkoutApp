@@ -39,6 +39,7 @@ interface CalendarMonthSheetProps {
   accountId: string;
   activeWorkoutId: string | null;
   refreshKey: unknown;
+  enabled?: boolean;
   onPickWeek: (offset: number) => void;
   onClose: () => void;
 }
@@ -46,10 +47,10 @@ interface CalendarMonthSheetProps {
 /// A month at a time; its title opens the months of the year, where the arrows step whole years.
 /// Picking a day shows its week on the Overview, so going back months never means swiping through
 /// every week between.
-export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWorkoutId, refreshKey, onPickWeek, onClose }: CalendarMonthSheetProps) {
+export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWorkoutId, refreshKey, enabled = true, onPickWeek, onClose }: CalendarMonthSheetProps) {
   const [shown, setShown] = useState<CalendarMonth>(() => monthOf(shownWeekFrom));
   const [choosingMonth, setChoosingMonth] = useState(false);
-  const { items, first, error } = useYearActivity({ year: shown.year, accountId, activeWorkoutId, refreshKey });
+  const { items, first, error } = useYearActivity({ year: shown.year, accountId, activeWorkoutId, refreshKey, enabled });
   const month = clampMonth(shown, first, today);
   const earliest = first ? monthOf(first) : monthOf(today);
   const latest = monthOf(today);

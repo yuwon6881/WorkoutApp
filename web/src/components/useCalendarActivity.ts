@@ -14,6 +14,7 @@ interface ActivityRead {
   from: string;
   to: string;
   items: WorkoutActivityItem[];
+  stale?: boolean;
 }
 
 /// The week on screen plus the one on either side, so a single swipe lands on data already read.
@@ -21,9 +22,12 @@ function activityWindow(offset: number) {
   return { from: localDate(weekDays(offset - 1)[0]), to: localDate(weekDays(offset + 1)[6]) };
 }
 
-function cachedRead(scope: string, key: string, from: string, to: string, version: unknown): ActivityRead | null {
-  const items = viewReadCache.get<WorkoutActivityItem[]>(key, version);
-  return items ? { scope, version, from, to, items } : null;
+function cachedRead(scope: string, key: string, from: string, to: string, version: unknown, allowStale: boolean): ActivityRead | null {
+  const exact = viewReadCache.get<WorkoutActivityItem[]>(key, version);
+  if (exact) return { scope, version, from, to, items: exact };
+  if (!allowStale) return null;
+  const stale = viewReadCache.getStale<WorkoutActivityItem[]>(key);
+  return stale ? { scope, version, from, to, items: stale, stale: true } : null;
 }
 
 export function useCalendarActivity({ offset, accountId, activeWorkoutId, refreshKey, weekFrom, weekTo, enabled = true }: {
@@ -38,20 +42,21 @@ export function useCalendarActivity({ offset, accountId, activeWorkoutId, refres
   const { from, to } = useMemo(() => activityWindow(offset), [offset]);
   const scope = `${accountId}:${activeWorkoutId ?? ''}`;
   const key = `${accountId}:activity:${from}:${to}:${activeWorkoutId ?? ''}`;
-  const [read, setRead] = useState<ActivityRead | null>(() => enabled ? cachedRead(scope, key, from, to, refreshKey) : null);
+  const cached = cachedRead(scope, key, from, to, refreshKey, true);
+  const [read, setRead] = useState<ActivityRead | null>(() => cached);
   const [error, setError] = useState('');
   const previousOffset = useRef(offset);
 
   useEffect(() => {
+    const snapshot = cachedRead(scope, key, from, to, refreshKey, true);
+    if (snapshot) setRead(snapshot);
     if (!enabled) {
       setError('');
       return;
     }
     const moved = previousOffset.current !== offset;
     previousOffset.current = offset;
-    const cached = cachedRead(scope, key, from, to, refreshKey);
     setError('');
-    if (cached) setRead(cached);
     if (viewReadCache.fresh(key, refreshKey)) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -62,7 +67,7 @@ export function useCalendarActivity({ offset, accountId, activeWorkoutId, refres
           setRead({ scope, version: refreshKey, from, to, items });
         })
         .catch(() => {
-          if (!controller.signal.aborted) setError('Calendar could not be refreshed.');
+          if (!controller.signal.aborted && !snapshot) setError('Calendar could not be refreshed.');
         });
     }, moved ? CALENDAR_SETTLE_MS : 0);
     return () => {
@@ -71,10 +76,14 @@ export function useCalendarActivity({ offset, accountId, activeWorkoutId, refres
     };
   }, [enabled, scope, key, from, to, offset, refreshKey]);
 
-  // A week inside the window already read shows at once while the next window waits for the
-  // calendar to settle; only a week the read does not cover is unknown.
-  const covered = enabled && read !== null && read.scope === scope && read.version === refreshKey
-    && read.from <= weekFrom && read.to >= weekTo;
-  const items = useMemo(() => (enabled && read && read.scope === scope ? read.items : []), [enabled, read, scope]);
+  const activeRead = (read && read.scope === scope && read.from <= weekFrom && read.to >= weekTo
+    && (!enabled || read.version === refreshKey || !cached || cached.stale))
+    ? read
+    : cached;
+  // A week inside the window already read (or hydrated from the account read cache) shows at once
+  // while a background refresh runs; only a week no cache or read covers stays unknown.
+  const covered = activeRead !== null && activeRead.scope === scope
+    && activeRead.from <= weekFrom && activeRead.to >= weekTo;
+  const items = useMemo(() => (activeRead && activeRead.scope === scope ? activeRead.items : []), [activeRead, scope]);
   return { items, loading: !covered, error };
 }

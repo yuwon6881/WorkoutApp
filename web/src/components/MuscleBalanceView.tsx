@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dumbbell, Layers, RotateCw, BicepsFlexed, Trophy } from 'lucide-react';
 import type { MuscleBalanceRow, MuscleBalanceView as MuscleBalanceData } from '../types';
 import { ApiError, api } from '../lib/api';
+import { viewReadCache } from '../lib/viewReadCache';
 import { formatSets, orderBreakdownGroups, peakSets, RANGES } from '../lib/muscleBalance';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
@@ -33,18 +34,22 @@ function sortMuscles(rows: MuscleBalanceRow[]) {
   return [...rows].sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
 }
 
-export function MuscleBalanceView({ timeZone, onExercise, refreshKey, unconfirmed = false }: { timeZone: string; onExercise: (id: string) => void; refreshKey?: string; unconfirmed?: boolean }) {
+export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refreshKey, unconfirmed = false }: { accountId?: string; timeZone: string; onExercise: (id: string) => void; refreshKey?: string; unconfirmed?: boolean }) {
   const [range, setRange] = useState<BalanceRange>('1w');
   const [retry, setRetry] = useState(0);
-  const scope = `${timeZone}:${refreshKey ?? ''}`;
+  const scope = `${accountId}:${timeZone}:${refreshKey ?? ''}`;
+  const cacheKey = accountId ? `${accountId}:muscle-balance:${range}:${timeZone}` : '';
+  const cachedView = cacheKey
+    ? (viewReadCache.get<MuscleBalanceData>(cacheKey, refreshKey ?? '') ?? viewReadCache.getStale<MuscleBalanceData>(cacheKey))
+    : undefined;
   const [views, setViews] = useState<{ scope: string; ranges: Partial<Record<BalanceRange, MuscleBalanceData>> }>({ scope, ranges: {} });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedView);
   const [error, setError] = useState('');
   const [pinnedMuscle, setPinnedMuscle] = useState<string | null>(null);
   const [hoveredMuscle, setHoveredMuscle] = useState<string | null>(null);
   const requestId = useRef(0);
   const activeMuscle = hoveredMuscle ?? pinnedMuscle;
-  const view = views.scope === scope ? views.ranges[range] : undefined;
+  const view = (views.scope === scope ? views.ranges[range] : undefined) ?? cachedView;
   const muscles = useMemo(() => sortMuscles(view?.muscles ?? []), [view?.muscles]);
   const trained = useMemo(() => muscles.filter(muscle => muscle.sets > 0), [muscles]);
   const peak = useMemo(() => peakSets(muscles), [muscles]);
@@ -60,31 +65,40 @@ export function MuscleBalanceView({ timeZone, onExercise, refreshKey, unconfirme
   ]), [upperMuscles, lowerMuscles]);
 
   useEffect(() => {
+    const cached = cacheKey
+      ? (viewReadCache.get<MuscleBalanceData>(cacheKey, refreshKey ?? '') ?? viewReadCache.getStale<MuscleBalanceData>(cacheKey))
+      : undefined;
     if (unconfirmed) {
-      setLoading(true);
+      setLoading(!cached);
+      setError('');
+      return;
+    }
+    if (cacheKey && retry === 0 && viewReadCache.fresh(cacheKey, refreshKey ?? '')) {
+      setLoading(false);
       setError('');
       return;
     }
     const controller = new AbortController();
     const id = ++requestId.current;
-    setLoading(true);
+    setLoading(!cached);
     setError('');
 
     api.muscleBalance(range, timeZone, controller.signal)
       .then(next => {
         if (controller.signal.aborted || id !== requestId.current) return;
+        if (cacheKey) viewReadCache.set(cacheKey, refreshKey ?? '', next);
         setViews(current => ({ scope, ranges: { ...(current.scope === scope ? current.ranges : {}), [range]: next } }));
       })
       .catch(failure => {
         if (controller.signal.aborted || id !== requestId.current) return;
-        setError(failure instanceof ApiError ? failure.message : 'Muscle coverage could not be loaded.');
+        if (!cached) setError(failure instanceof ApiError ? failure.message : 'Muscle coverage could not be loaded.');
       })
       .finally(() => {
         if (!controller.signal.aborted && id === requestId.current) setLoading(false);
       });
 
     return () => controller.abort();
-  }, [range, retry, timeZone, refreshKey, unconfirmed]);
+  }, [range, retry, timeZone, refreshKey, unconfirmed, cacheKey, scope]);
 
   /// Tapping a muscle pins it, which is how a touch device reads the same stats a pointer gets by
   /// hovering. A pinned muscle stays until it is tapped again.

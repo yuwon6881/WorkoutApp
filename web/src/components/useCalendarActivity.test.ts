@@ -62,19 +62,25 @@ afterEach(() => {
 });
 
 describe('useCalendarActivity', () => {
-  it('stays loading without fetching or reading cache while launch confirmation is pending', async () => {
+  it('renders cached activity immediately while unconfirmed without fetching, then refreshes once confirmed', async () => {
     const windowFrom = localDate(weekDays(-1)[0]);
     const windowTo = localDate(weekDays(1)[6]);
     const item: WorkoutActivityItem = { id: 's-1', name: 'Push', date: localDate(weekDays(0)[0]), status: 'completed', trainingMinutes: 45 };
+    const updated: WorkoutActivityItem = { id: 's-2', name: 'Pull', date: localDate(weekDays(0)[1]), status: 'completed', trainingMinutes: 50 };
+
+    const uncached = renderHook(false);
+    expect(uncached.loading).toBe(true);
+    expect(uncached.items).toEqual([]);
+
     viewReadCache.set(`acc-1:activity:${windowFrom}:${windowTo}:`, 'h:1', [item]);
-    const activitySpy = vi.spyOn(api, 'activity').mockResolvedValue([item]);
+    const activitySpy = vi.spyOn(api, 'activity').mockResolvedValue([item, updated]);
 
     const unconfirmed = renderHook(false);
     effectRunner?.();
     await new Promise(resolve => setTimeout(resolve, 20));
 
-    expect(unconfirmed.loading).toBe(true);
-    expect(unconfirmed.items).toEqual([]);
+    expect(unconfirmed.loading).toBe(false);
+    expect(unconfirmed.items).toEqual([item]);
     expect(activitySpy).not.toHaveBeenCalled();
 
     renderHook(true, 'h:2');
@@ -84,6 +90,6 @@ describe('useCalendarActivity', () => {
 
     expect(activitySpy).toHaveBeenCalledTimes(1);
     expect(confirmed.loading).toBe(false);
-    expect(confirmed.items).toEqual([item]);
+    expect(confirmed.items).toEqual([item, updated]);
   });
 });

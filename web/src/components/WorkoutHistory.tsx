@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Dumbbell, History, Layers, Trash2, Trophy } from 'l
 import type { HistoryPage, HistorySummaryPage, Session, Unit } from '../types';
 import { viewReadCache } from '../lib/viewReadCache';
 import { ApiError, api } from '../lib/api';
-import { forgetSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
+import { forgetSessionDetail, prefetchSessionDetail, readCachedSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView, viewReady } from '../app/lazyViews';
 import { duration, showSetCount, showVolume } from '../lib/training';
 import { historyDay, historyMonths } from '../lib/historyGroups';
@@ -44,10 +44,11 @@ export function WorkoutHistory({
   embedded = false
 }: WorkoutHistoryProps) {
   const readKey = `${accountId ?? ''}:history`;
-  const cached = unconfirmed ? undefined : viewReadCache.get<HistorySummaryPage>(readKey, refreshKey);
+  const cached = viewReadCache.get<HistorySummaryPage>(readKey, refreshKey)
+    ?? viewReadCache.getStale<HistorySummaryPage>(readKey);
   const [page, setPage] = useState<HistoryPage>(initial ?? { total: cached?.total ?? 0, page: 0, size: 20, sessions: cached?.sessions ?? [] });
   const [cursor, setCursor] = useState<{ at: string | null; id: string | null }>({ at: cached?.nextBeforeAt ?? null, id: cached?.nextBeforeId ?? null });
-  const [loading, setLoading] = useState(!initial && (unconfirmed || !cached));
+  const [loading, setLoading] = useState(!initial && !cached);
   const [error, setError] = useState('');
   const [deleteSession, setDeleteSession] = useState<Session | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -62,34 +63,58 @@ export function WorkoutHistory({
     const active = new AbortController(); controller.current = active;
     busy.current = false;
     setError('');
-    if (unconfirmed) {
-      setPage(initial ?? { total: 0, page: 0, size: 20, sessions: [] });
-      setCursor({ at: null, id: null });
-      setLoading(!initial);
-    } else if (initial) {
+    if (initial) {
       setPage(initial); setLoading(false);
       const last = initial.sessions.at(-1);
       setCursor({ at: last?.startedAt ?? null, id: last?.id ?? null });
     } else {
-      const snapshot = viewReadCache.get<HistorySummaryPage>(readKey, refreshKey);
-      setPage({ total: snapshot?.total ?? 0, page: 0, size: 20, sessions: snapshot?.sessions ?? [] });
-      setCursor({ at: snapshot?.nextBeforeAt ?? null, id: snapshot?.nextBeforeId ?? null });
-      setLoading(!snapshot);
-      if (viewReadCache.fresh(readKey, refreshKey)) return () => active.abort();
+      const snapshot = viewReadCache.get<HistorySummaryPage>(readKey, refreshKey)
+        ?? viewReadCache.getStale<HistorySummaryPage>(readKey);
+      if (snapshot) {
+        setPage({ total: snapshot.total ?? snapshot.sessions.length, page: 0, size: 20, sessions: snapshot.sessions });
+        setCursor({ at: snapshot.nextBeforeAt, id: snapshot.nextBeforeId });
+        setLoading(false);
+      } else {
+        setPage({ total: 0, page: 0, size: 20, sessions: [] });
+        setCursor({ at: null, id: null });
+        setLoading(!unconfirmed || navigator.onLine);
+      }
+      if (unconfirmed || viewReadCache.fresh(readKey, refreshKey)) return () => active.abort();
       api.historySummaries(null, null, active.signal).then(next => {
         if (active.signal.aborted || generation !== epoch.current) return;
         viewReadCache.set(readKey, refreshKey, next);
         setPage({ total: next.total ?? next.sessions.length, page: 0, size: 20, sessions: next.sessions });
         setCursor({ at: next.nextBeforeAt, id: next.nextBeforeId });
       }).catch(failure => {
-        if (!active.signal.aborted) setError(failure instanceof ApiError ? failure.message : 'Could not load your history.');
+        if (!active.signal.aborted && !snapshot) setError(failure instanceof ApiError ? failure.message : 'Could not load your history.');
       }).finally(() => { if (generation === epoch.current) setLoading(false); });
     }
     return () => { active.abort(); };
   }, [initial, accountId, refreshKey, unconfirmed]);
 
-  const hasMore = !recent && Boolean(cursor.at && cursor.id);
-  const loadMoreRef = useLoadMoreOnScroll(!loading && hasMore && !error, () => void more());
+  // Warm the newest few finished sessions while connected so tapping them from Overview or the
+  // calendar opens their sets straight from the read cache even offline.
+  useEffect(() => {
+    if (!recent || unconfirmed || !accountId) return;
+    const targets = page.sessions.slice(0, recent.count).filter(session =>
+      !session.active && session.exercises.length === 0 && !readCachedSessionDetail(session.id, { accountId, revision: session.revision })
+    );
+    if (!targets.length) return;
+    const timer = window.setTimeout(() => {
+      for (const session of targets) prefetchSessionDetail(session.id, session.revision);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [recent?.count, unconfirmed, accountId, page.sessions]);
+
+  const effectivePage = !initial && page.sessions.length === 0 && cached
+    ? { total: cached.total ?? cached.sessions.length, page: 0, size: 20, sessions: cached.sessions }
+    : page;
+  const effectiveLoading = loading && effectivePage.sessions.length === 0;
+  const effectiveCursor = !initial && page.sessions.length === 0 && cached
+    ? { at: cached.nextBeforeAt ?? null, id: cached.nextBeforeId ?? null }
+    : cursor;
+  const hasMore = !recent && !unconfirmed && Boolean(effectiveCursor.at && effectiveCursor.id);
+  const loadMoreRef = useLoadMoreOnScroll(!effectiveLoading && hasMore && !error, () => void more());
 
   async function more() {
     if (busy.current || !hasMore) return;
@@ -110,7 +135,7 @@ export function WorkoutHistory({
   /// follows opens the summary straight away and the sets are usually already there.
   function prepareSession(session: Session) {
     prefetchView('sessionDetail');
-    if (session.exercises.length === 0) prefetchSessionDetail(session.id);
+    if (session.exercises.length === 0) prefetchSessionDetail(session.id, session.revision);
   }
 
   async function confirmDelete() {
@@ -135,13 +160,13 @@ export function WorkoutHistory({
     }
   }
 
-  const sessions = recent ? page.sessions.slice(0, recent.count) : page.sessions;
+  const sessions = recent ? effectivePage.sessions.slice(0, recent.count) : effectivePage.sessions;
   // The short list reads newest first without month headings; the full history groups by month.
   const groups: { key: string; label: string | null; sessions: Session[] }[] = recent
     ? (sessions.length ? [{ key: 'recent', label: null, sessions }] : [])
     : historyMonths(sessions);
   // Overview's cards are drawn whole while the first read is out, in the cards' own shape.
-  if (recent && loading && !sessions.length && !error) return <RecentWorkoutsSkeleton count={recent.count} />;
+  if (recent && effectiveLoading && !sessions.length && !error) return <RecentWorkoutsSkeleton count={recent.count} />;
   const surface = embedded ? 'history-embedded' : `panel${recent ? ' history-recent' : ''}`;
 
   return (
@@ -150,17 +175,17 @@ export function WorkoutHistory({
       {recent ? (
         <div className="section-heading">
           <h2>Recent workouts</h2>
-          {page.total > sessions.length && (
+          {effectivePage.total > sessions.length && (
             <Button variant="tertiary" className="history-show-all" onClick={recent.onShowAll}>
               All history<ArrowRight size={15} aria-hidden="true" />
             </Button>
           )}
         </div>
-      ) : (!embedded || page.total > sessions.length) && (
+      ) : (!embedded || effectivePage.total > sessions.length) && (
         <div className="section-heading">
           {!embedded && <h2>Workout history</h2>}
           {/* Only a partly loaded list needs a count; once everything is here it says nothing. */}
-          {page.total > sessions.length && <span className="muted">Showing {sessions.length} of {page.total}</span>}
+          {effectivePage.total > sessions.length && <span className="muted">Showing {sessions.length} of {effectivePage.total}</span>}
         </div>
       )}
 
@@ -220,9 +245,9 @@ export function WorkoutHistory({
         ))}
       </div>
 
-      {loading && !sessions.length && <HistoryRowsSkeleton />}
+      {effectiveLoading && !sessions.length && <HistoryRowsSkeleton />}
 
-      {!sessions.length && !loading && (
+      {!sessions.length && !effectiveLoading && (
         <div className="empty-message" data-tone="teal">
           <History size={26} aria-hidden="true" />
           <h3>No workouts yet</h3>

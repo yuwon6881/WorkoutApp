@@ -3,6 +3,8 @@ import type { DraftWorkout, Exercise, Unit } from '../types';
 import { api } from '../lib/api';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
+import { viewReadCache } from '../lib/viewReadCache';
+import { useViewReadScope } from '../lib/viewReadScope';
 
 type LoadedPreview = {
   templateId: string;
@@ -20,30 +22,45 @@ export type StartPreviewLoads = {
   settled: boolean;
 };
 
-/// Loads the server's planned weights for either read-only start preview, without retaining results
-/// across a different day or a later opening of the same day.
+/// Loads the server's planned weights for either read-only start preview, reusing any cached copy
+/// immediately (stale-while-revalidate) and refreshing silently when connected.
 export function useStartPreviewLoads(templateId: string | null, day: DraftWorkout | null, exercises: Exercise[], unit: Unit,
-  requestId = 0): StartPreviewLoads {
+  requestId = 0, live = true): StartPreviewLoads {
   const { gym } = useContext(GymAvailabilityContext);
+  const scope = useViewReadScope();
   const gymId = gym?.active.id ?? null;
-  const [loaded, setLoaded] = useState<LoadedPreview | null>(null);
+  const cacheKey = scope && templateId ? `${scope}:start-preview:${templateId}:${gymId ?? ''}` : '';
+  const cached = cacheKey
+    ? (viewReadCache.get<StartPreviewExercise[]>(cacheKey, 1) ?? viewReadCache.getStale<StartPreviewExercise[]>(cacheKey))
+    : undefined;
+  const [loaded, setLoaded] = useState<LoadedPreview | null>(() => (
+    templateId && cached ? { templateId, gymId, requestId, exercises: cached } : null
+  ));
 
   useEffect(() => {
     if (!templateId) return;
+    if (cached) setLoaded({ templateId, gymId, requestId, exercises: cached });
+    if (!live) {
+      if (!cached) setLoaded({ templateId, gymId, requestId, exercises: null });
+      return;
+    }
+    if (cacheKey && requestId === 0 && viewReadCache.fresh(cacheKey, 1)) return;
     const controller = new AbortController();
     api.startPreview(templateId, controller.signal).then(preview => {
-      if (!controller.signal.aborted) setLoaded({ templateId, gymId, requestId, exercises: preview });
+      if (controller.signal.aborted) return;
+      if (cacheKey) viewReadCache.set(cacheKey, 1, preview);
+      setLoaded({ templateId, gymId, requestId, exercises: preview });
     }).catch(() => {
-      if (!controller.signal.aborted) setLoaded({ templateId, gymId, requestId, exercises: null });
+      if (!controller.signal.aborted && !cached) setLoaded({ templateId, gymId, requestId, exercises: null });
     });
     return () => controller.abort();
-  }, [templateId, gymId, requestId]);
+  }, [templateId, gymId, requestId, live, cacheKey]);
 
   // Switching gym inside the preview keeps the previous gym's weights until the new ones answer,
-  // so the switcher it was changed from stays put; another day or opening starts from nothing.
+  // so the switcher it was changed from stays put; another day or opening starts from cached or nothing.
   const current = loaded && templateId && loaded.templateId === templateId && loaded.requestId === requestId
     ? loaded
-    : null;
+    : templateId && cached ? { templateId, gymId, requestId, exercises: cached } : null;
   const loads = useMemo(() => day && current?.exercises ? dayPreviewLoads(day, current.exercises, exercises, unit) : undefined,
     [day, current, exercises, unit]);
   return { loads, settled: !templateId || current !== null };

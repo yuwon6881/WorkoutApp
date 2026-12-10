@@ -15,7 +15,8 @@ import { getLastAccountId, getLastRecovery, getRecovery, setLastAccount } from '
 import { sameWorkoutEdits } from '../lib/workoutRecoveryComparison';
 import { clearRecovery, setConflict, startRecovery, reconcileReopenedWorkout } from '../lib/workoutRecoveryAccess';
 import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
-import { forgetSessionDetail } from '../lib/sessionDetailLoad';
+import { forgetSessionDetail, setSessionDetailAccount } from '../lib/sessionDetailLoad';
+import { applyCachedResources, saveCachedResource } from '../lib/resourceReadCache';
 import { clearStartupReloadAttempt, reloadStartupOnce } from '../lib/startupRetry';
 import { StartupStorageTimeoutError, waitForStartupStorage } from '../lib/startupWait';
 
@@ -59,8 +60,14 @@ export function useApp(): AppState {
   // It stays marked as a device copy until the server confirms the account.
   const [data, setData] = useState<Bootstrap | null>(() => {
     const shell = signInFailed() ? null : readLaunchSnapshot();
-    return shell ? shellBootstrap(shell) : null;
+    if (!shell) return null;
+    setSessionDetailAccount(shell.account.id);
+    return applyCachedResources(shellBootstrap(shell), false);
   });
+  useSyncExternalStore(
+    useCallback(listener => viewReadCache.subscribe(listener), []),
+    useCallback(() => viewReadCache.getRevision(), [])
+  );
   const fromDevice = useRef(data !== null);
   // Rendered twin of fromDevice: actions that act on server state wait while it is true.
   const [unconfirmed, setUnconfirmed] = useState(fromDevice.current);
@@ -98,6 +105,7 @@ export function useApp(): AppState {
     setStatus(next);
     if (next.state === 'signed-out') {
       mutationAccount.current = null;
+      setSessionDetailAccount(null);
       clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false);
       void retireCurrentPushDevice();
       void setLastAccount(null).catch(() => undefined);
@@ -148,6 +156,7 @@ export function useApp(): AppState {
       validatedAccountId = shell.account.id;
       if (mutationAccount.current !== null && mutationAccount.current !== shell.account.id) queue.clear();
       mutationAccount.current = shell.account.id;
+      setSessionDetailAccount(shell.account.id);
       const next = shellBootstrap(shell);
       const previous = currentData.current;
       if (previousAccountId && previousAccountId !== next.account.id) setRecovery(null);
@@ -248,7 +257,10 @@ export function useApp(): AppState {
         queue.clear(); resetGoogleHealthState();
       }
       confirmDevice();
-      setData(next); setResourceError(''); setError(''); setSignedOut(false);
+      setData(applyCachedResources(next, true)); setResourceError(''); setError(''); setSignedOut(false);
+      void viewReadCache.hydrate(next.account.id).then(() => {
+        setData(current => current?.account.id === next.account.id ? applyCachedResources(current, !fromDevice.current) : current);
+      });
       if (workoutVersion.current === workoutAtStart && !local?.pendingStart) saveLaunchSnapshot(shell);
       markSignedInDevice();
       if (!queue.unsaved) queue.clear();
@@ -261,7 +273,7 @@ export function useApp(): AppState {
       }
       const problem = failure instanceof ApiError ? failure : new ApiError('Could not load your training.', -1);
       if (problem.signedOut) mutationAccount.current = null;
-      if (problem.signedOut) { clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice(); viewReadCache.reset(); clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false); validatedAccountId = null; resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); setRecovery(null); setSignedOut(true); setData(null); setError(''); queue.clear(); queue.set('signed-out'); }
+      if (problem.signedOut) { setSessionDetailAccount(null); clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice(); viewReadCache.reset(); clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false); validatedAccountId = null; resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); setRecovery(null); setSignedOut(true); setData(null); setError(''); queue.clear(); queue.set('signed-out'); }
       else {
         setError(problem.message);
         if (problem.offline && deviceWasSignedIn()) {
@@ -302,13 +314,17 @@ export function useApp(): AppState {
         if (!force && currentData.current?.resources?.[resource]) return;
         const existing = resourcesInFlight.current.get(resource);
         if (existing) return existing;
+        // The version known at the read's start: a launch landing meanwhile may name a newer one.
+        const version = currentData.current?.resourceVersions?.[resource];
         const flight = (async () => {
           const value = resource === 'catalog' ? await api.exercises()
             : resource === 'programs' ? await api.programs() : await api.templates();
           if (epoch !== loadEpoch.current || currentData.current?.account.id !== accountId) return;
+          saveCachedResource(accountId, resource, version, value as never);
           setData(current => current?.account.id === accountId ? { ...current,
             [resource === 'catalog' ? 'exercises' : resource]: value,
-            resources: { ...current.resources, [resource]: true } } : current);
+            resources: { ...current.resources, [resource]: true },
+            loadedResources: { ...current.loadedResources, [resource]: true } } : current);
         })().finally(() => { if (resourcesInFlight.current.get(resource) === flight) resourcesInFlight.current.delete(resource); });
         resourcesInFlight.current.set(resource, flight);
         return flight;
@@ -318,6 +334,15 @@ export function useApp(): AppState {
       if (throwOnError) throw failure;
     }
   }, []);
+
+  useEffect(() => {
+    const accountId = data?.account.id;
+    if (!accountId) return;
+    setSessionDetailAccount(accountId);
+    void viewReadCache.hydrate(accountId).then(() => {
+      setData(current => current?.account.id === accountId ? applyCachedResources(current, !fromDevice.current) : current);
+    });
+  }, [data?.account.id]);
 
   useEffect(() => { void reload(); }, [reload]);
 
@@ -440,6 +465,7 @@ export function useApp(): AppState {
     await retireCurrentPushDevice();
     await api.logout();
     mutationAccount.current = null;
+    setSessionDetailAccount(null);
     clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false);
     resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); queue.clear();
     clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice();
