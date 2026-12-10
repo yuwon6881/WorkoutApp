@@ -88,8 +88,8 @@ export default function App() {
   const [startingName, setStartingName] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
-    if (preview && online && !app.unconfirmed && !data?.resources?.catalog) void app.ensureResources(['catalog']);
-  }, [preview?.id, data?.account.id, online, app.unconfirmed]);
+    if ((preview || training) && online && !app.unconfirmed && !data?.resources?.catalog) void app.ensureResources(['catalog']);
+  }, [preview?.id, training, data?.account.id, data?.resources?.catalog, online, app.unconfirmed]);
   useEffect(() => { setPreview(null); }, [data?.account.id, data?.activeWorkout?.id]);
   const startCancelled = useRef(false);
   // Set when the workout sheet replaces the stand-in shown while starting, so it does not rise twice.
@@ -177,7 +177,7 @@ export default function App() {
       <div className="error-banner" role="status"><WifiOff size={17} />{loading ? 'Connecting. You can keep logging while we check your account.' : 'Your workout is saved on this device. Changes sync when you reconnect.'}</div>
       {training && workoutSession ? <Suspense fallback={<div className="panel recovery-card" role="status">Opening your saved workout…</div>}><Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
         exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
-        onSaved={() => undefined} onClose={() => setTraining(false)}
+        advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }} onSaved={() => undefined} onClose={() => setTraining(false)}
         onFinish={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }}
         onDiscard={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }} /></Suspense> : <section className="panel recovery-card">
         <h1>{recovery.draft.name}</h1><p>{finishPending ? 'Workout finished. Waiting to sync.' : 'Your workout is saved on this device.'}</p>
@@ -444,7 +444,7 @@ export default function App() {
               continues={sheetContinues}
               accountId={data.account.id}
               isAccountCurrent={app.isAccountCurrent}
-              preferences={recovery?.sessionId === workoutSession.id ? recovery.preferences : data.preferences}
+              preferences={data.preferences}
               onCatalogNeeded={() => app.ensureResources(['catalog'], true)}
               exercises={data.exercises}
               queue={app.queue}

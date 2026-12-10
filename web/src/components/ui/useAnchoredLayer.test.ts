@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeAnchoredLayerStyle } from './useAnchoredLayer';
+import { computeAnchoredLayerStyle, measureContainingBlock } from './useAnchoredLayer';
 
 describe('computeAnchoredLayerStyle', () => {
   it('aligns an end-aligned menu below and flush with the trigger right edge in viewport coordinates', () => {
@@ -114,5 +114,67 @@ describe('computeAnchoredLayerStyle', () => {
     expect(style.width).toBe('180px');
     expect(style.left).toBe('160px');
     expect(style.top).toBe('269px');
+  });
+});
+
+describe('measureContainingBlock', () => {
+  function fakeParent(probeRect: { top: number; left: number; width: number; height: number } | Error) {
+    const children: Array<{ removed: boolean; style: { cssText: string }; attrs: Record<string, string> }> = [];
+    const parent = {
+      ownerDocument: {
+        createElement: () => {
+          const el = {
+            removed: false,
+            style: { cssText: '' },
+            attrs: {} as Record<string, string>,
+            setAttribute(name: string, value: string) {
+              this.attrs[name] = value;
+            },
+            getBoundingClientRect() {
+              if (probeRect instanceof Error) throw probeRect;
+              return probeRect;
+            },
+            remove() {
+              this.removed = true;
+            }
+          };
+          return el;
+        }
+      },
+      appendChild(el: (typeof children)[number]) {
+        children.push(el);
+        return el;
+      }
+    };
+    return { parent: parent as unknown as HTMLElement, children };
+  }
+
+  it('measures containing block origin and scale from an unstyled probe and removes it', () => {
+    const { parent, children } = fakeParent({ top: 180, left: 310, width: 97, height: 97 });
+
+    const block = measureContainingBlock(parent);
+
+    expect(block).toEqual({ top: 180, left: 310, scaleX: 0.97, scaleY: 0.97 });
+    expect(children).toHaveLength(1);
+    expect(children[0].removed).toBe(true);
+    expect(children[0].attrs['aria-hidden']).toBe('true');
+    expect(children[0].style.cssText).toContain('animation:none');
+    expect(children[0].style.cssText).toContain('transform:none');
+  });
+
+  it('falls back to scale 1 when probe has zero layout size (e.g. non-layout test DOM)', () => {
+    const { parent, children } = fakeParent({ top: 0, left: 0, width: 0, height: 0 });
+
+    const block = measureContainingBlock(parent);
+
+    expect(block).toEqual({ top: 0, left: 0, scaleX: 1, scaleY: 1 });
+    expect(children[0].removed).toBe(true);
+  });
+
+  it('removes the probe even if measurement throws', () => {
+    const { parent, children } = fakeParent(new Error('boom'));
+
+    expect(() => measureContainingBlock(parent)).toThrow('boom');
+    expect(children[0].removed).toBe(true);
   });
 });

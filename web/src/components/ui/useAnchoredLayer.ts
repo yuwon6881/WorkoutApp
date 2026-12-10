@@ -38,6 +38,40 @@ const HIDDEN_LAYER_STYLE: CSSProperties = {
   pointerEvents: 'none'
 };
 
+const PROBE_SIZE = 100;
+
+/**
+ * Measures the viewport origin and scale of the `position: fixed` containing block for a layer
+ * using a short-lived unstyled probe sibling. Measuring the layer directly is skewed whenever the
+ * layer itself runs a `@keyframes` transform animation, because CSS animations override inline
+ * `transform: none`.
+ */
+export function measureContainingBlock(parent: HTMLElement): {
+  top: number;
+  left: number;
+  scaleX: number;
+  scaleY: number;
+} {
+  const probe = parent.ownerDocument.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText =
+    `position:fixed;top:0;left:0;width:${PROBE_SIZE}px;height:${PROBE_SIZE}px;` +
+    'margin:0;padding:0;border:0;transform:none;animation:none;transition:none;' +
+    'visibility:hidden;pointer-events:none;';
+  parent.appendChild(probe);
+  try {
+    const rect = probe.getBoundingClientRect();
+    return {
+      top: rect.top,
+      left: rect.left,
+      scaleX: rect.width > 0 ? rect.width / PROBE_SIZE : 1,
+      scaleY: rect.height > 0 ? rect.height / PROBE_SIZE : 1
+    };
+  } finally {
+    probe.remove();
+  }
+}
+
 export function computeAnchoredLayerStyle({
   triggerRect,
   originRect,
@@ -151,11 +185,22 @@ export function useAnchoredLayer({
     layer.style.maxWidth = matchTriggerWidth ? 'calc(100vw - 16px)' : `min(${maxWidth}px, calc(100vw - 16px))`;
     layer.style.maxHeight = `${resolvedMaxHeight}px`;
 
-    const originRect = layer.getBoundingClientRect();
     const offsetWidth = layer.offsetWidth;
     const offsetHeight = layer.offsetHeight;
     const scrollWidth = layer.scrollWidth;
     const scrollHeight = layer.scrollHeight;
+    const parent = layer.parentElement;
+    const originRect = parent
+      ? (() => {
+          const block = measureContainingBlock(parent);
+          return {
+            top: block.top,
+            left: block.left,
+            width: offsetWidth * block.scaleX,
+            height: offsetHeight * block.scaleY
+          };
+        })()
+      : layer.getBoundingClientRect();
     layer.style.cssText = prevCssText;
 
     const nextStyle = computeAnchoredLayerStyle({
@@ -210,7 +255,9 @@ export function useAnchoredLayer({
     positionLayer();
     const handleScroll = () => positionLayer();
     const handleMotionEnd = (event: Event) => {
-      if (event.target !== layerRef.current) positionLayer();
+      const target = event.target;
+      if (target instanceof Node && layerRef.current?.contains(target)) return;
+      positionLayer();
     };
     window.addEventListener('resize', handleScroll);
     document.addEventListener('scroll', handleScroll, true);

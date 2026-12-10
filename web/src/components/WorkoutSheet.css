@@ -104,7 +104,7 @@
 .workout-top-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 
 /* The status row: clock and logged sets lead, the rest timer trails. Its height is fixed, so the

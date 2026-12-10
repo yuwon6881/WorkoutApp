@@ -2,8 +2,8 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {defaultDevicePreferences} from '../lib/workoutDevicePreferences';
-const native=vi.hoisted(()=>({request:vi.fn(),change:undefined as undefined|((wanted:boolean)=>Promise<void>)}));
-vi.mock('../lib/platform',()=>({hasNativeWorkoutStore:()=>true,isNative:()=>true,
+const native=vi.hoisted(()=>({enabled:true,request:vi.fn(),change:undefined as undefined|((wanted:boolean)=>Promise<void>)}));
+vi.mock('../lib/platform',()=>({hasNativeWorkoutStore:()=>native.enabled,isNative:()=>native.enabled,
   getAlertCapabilities:async()=>null,openNativeSettings:vi.fn(),testNativeAlert:vi.fn()}));
 vi.mock('../lib/restTimer',()=>({requestRestAlerts:native.request,testAlarmSound:vi.fn(),warmAlarm:vi.fn()}));
 vi.mock('../lib/push/firebaseMessaging',()=>({getWorkoutPushDeviceId:()=> 'device',
@@ -15,7 +15,7 @@ vi.mock('./ui/Switch',()=>({Switch:(props:{label:string;onChange:(wanted:boolean
 import {RestAlertSettings} from './RestAlertSettings';
 
 describe('native notification preference',()=>{
-  beforeEach(()=>vi.resetAllMocks());
+  beforeEach(()=>{vi.resetAllMocks();native.enabled=true;});
   function render(){
     const save=vi.fn();
     const notify=vi.fn();
@@ -44,5 +44,21 @@ describe('native notification preference',()=>{
     await native.change!(false);
     expect(native.request).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledWith(expect.objectContaining({restAlerts:false}));
+  });
+});
+
+describe('web notification preference',()=>{
+  beforeEach(()=>{vi.resetAllMocks();native.enabled=false;});
+
+  it('catches and notifies when saving web rest alert preference fails',async()=>{
+    native.request.mockResolvedValue('granted');
+    const save=vi.fn().mockRejectedValue(new Error('Rest alert preferences were not saved. Retry in Settings.'));
+    const notify=vi.fn();
+    renderToStaticMarkup(createElement(RestAlertSettings,{
+      accountId:'account',preferences:{unit:'kg',theme:'dark',restAlerts:false},
+      devicePreferences:defaultDevicePreferences,onPreferences:save,onDevicePreferences:vi.fn(),notify,
+    }));
+    await expect(native.change!(true)).resolves.toBeUndefined();
+    expect(notify).toHaveBeenCalledWith('Rest alert preferences were not saved. Retry in Settings.');
   });
 });

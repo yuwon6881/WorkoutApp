@@ -241,7 +241,8 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
             if (wanted && (await requestRestAlerts()) !== 'granted') {
               notify('Workout notifications are not enabled. You can still use the on-screen timer and sound.');
             }
-            onPreferences({ ...preferences, restAlerts: wanted });
+            try { await onPreferences({ ...preferences, restAlerts: wanted }); }
+            catch (failure) { notify(failure instanceof Error ? failure.message : 'Rest alert preferences were not saved.'); }
           }}
         />
       </SettingRow>
