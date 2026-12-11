@@ -55,7 +55,8 @@ fun ConflictReview(
                     operation?.type == "set" -> "This set changed in WorkoutApp and on this watch."
                     else -> "Workout timing changed in WorkoutApp and on this watch."
                 },
-                Modifier.listRow(this, spec)
+                // Kept outside height-morphing (like the title above it) so the 3rd line never clips into the first card.
+                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), bottom = 4.dp)
             )
         }
         if (localSet != null || remoteSet != null) {
@@ -133,5 +134,7 @@ internal fun formatConflictSet(set: WorkoutSet?, unit: String, trackRir: Boolean
     val loadText = set.weightKg?.let { "${formatLoad(kgToDisplay(it, unit))} $unit" } ?: "load not set"
     val rirText = set.rir?.let { "RIR $it" } ?: "RIR not set"
     val performed = if (timed || set.durationSeconds != null) formatSetSeconds(set.durationSeconds) else "${set.reps ?: "—"} reps"
-    return listOfNotNull(performed, loadText, rirText.takeIf { trackRir && !timed && set.durationSeconds == null }).joinToString(" · ")
+    // Each value keeps its number and label together, so a wrap never strands "3" below "RIR".
+    return listOfNotNull(performed, loadText, rirText.takeIf { trackRir && !timed && set.durationSeconds == null })
+        .joinToString(" · ") { it.replace(' ', ' ') }
 }

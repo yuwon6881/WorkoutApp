@@ -37,4 +37,10 @@ class SetDraftReconciliationTest {
         assertTrue(timed.contains(formatSetSeconds(45)))
         assertFalse(formatConflictSet(WorkoutSet(reps = 8, rir = "2"), "kg", false, false).contains("RIR"))
     }
+
+    @Test
+    fun conflictComparisonWrapsOnlyBetweenValues() {
+        val text = formatConflictSet(WorkoutSet(reps = 9, weightKg = 77.5, rir = "3"), "kg", true, false)
+        assertEquals("9 reps · 77.5 kg · RIR 3", text)
+    }
 }

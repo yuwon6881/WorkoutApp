@@ -18,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.material3.AppScaffold
+import com.workoutapp.wear.data.FailureText
 import com.workoutapp.wear.data.SyncOutcome
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSnapshot
@@ -53,7 +54,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
             try {
                 action()
             } catch (failure: Exception) {
-                error = failure.message ?: "WorkoutApp could not complete that action."
+                error = FailureText.of(failure, "WorkoutApp could not complete that action.")
             } finally {
                 paired = repository.isPaired()
                 busy = false
@@ -85,7 +86,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         error = null
                         if (refreshed?.session?.active == true) message = null
                     } catch (failure: Exception) {
-                        error = failure.message ?: "Could not refresh. Showing saved workout data."
+                        error = FailureText.of(failure, "Could not refresh. Showing saved workout data.",
+                            offline = "Offline. Showing saved workout data.")
                     }
                     paired = repository.isPaired()
                     val live = repository.cached()?.session?.active == true
@@ -121,7 +123,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         return@repeatOnLifecycle
                     }
                 } catch (failure: Exception) {
-                    error = failure.message ?: "Could not check pairing approval."
+                    error = FailureText.of(failure, "Could not check pairing approval.")
                 } finally {
                     pairingChecking = false
                 }

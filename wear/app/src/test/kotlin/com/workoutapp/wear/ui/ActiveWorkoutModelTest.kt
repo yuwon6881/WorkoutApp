@@ -118,6 +118,35 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
+    fun carriedLoadSkipsPrescribedWarmupsAndPercentageSets() {
+        // The submit path shares this helper with the set page, so both must ignore a warm-up the plan
+        // (not the set row) marks, and never carry a load onto a %1RM set whose weight is prescribed.
+        val row = WorkoutExercise(
+            id = "squat",
+            name = "Back Squat",
+            prescription = listOf(
+                SetPrescription(repMin = 5, repMax = 5, warmup = true),
+                SetPrescription(repMin = 5, repMax = 5),
+                SetPrescription(repMin = 5, repMax = 5, loadText = "75%")
+            ),
+            sets = listOf(
+                WorkoutSet(id = "w1", position = 0, weightKg = 60.0, reps = 5, done = true),
+                WorkoutSet(id = "s1", position = 1, weightKg = null),
+                WorkoutSet(id = "s2", position = 2, weightKg = null)
+            )
+        )
+        assertNull(carriedLoadKg(row, 1))
+        val afterWorking = row.copy(sets = row.sets.mapIndexed { index, set ->
+            if (index == 1) set.copy(weightKg = 100.0, reps = 5, done = true) else set
+        })
+        assertNull(carriedLoadKg(afterWorking, 2))
+        val straightThird = afterWorking.copy(prescription = afterWorking.prescription.take(2) + SetPrescription(repMin = 5, repMax = 5))
+        assertEquals(100.0, carriedLoadKg(straightThird, 2)!!, 0.0)
+        assertNull(carriedLoadKg(straightThird, 0))
+        assertNull(carriedLoadKg(straightThird, 9))
+    }
+
+    @Test
     fun percentageLoadTextSurfacesInLoadCaption() {
         val row = WorkoutExercise(
             id = "deadlift",

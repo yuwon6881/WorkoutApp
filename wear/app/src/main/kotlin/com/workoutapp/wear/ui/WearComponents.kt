@@ -90,7 +90,7 @@ fun ScreenTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) 
 fun BodyText(text: String, modifier: Modifier = Modifier, color: Color = Palette.Muted) {
     Text(
         text,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
         style = MaterialTheme.typography.bodySmall,
         color = color,
         textAlign = TextAlign.Center
@@ -151,7 +151,7 @@ fun PrimaryEdgeButton(label: String, onClick: () -> Unit, enabled: Boolean = tru
 @Composable
 fun topRowInset(): Dp {
     val config = LocalConfiguration.current
-    return if (config.isScreenRound) (config.screenWidthDp * 0.08f).dp else 0.dp
+    return if (config.isScreenRound) (config.screenWidthDp * 0.08f).dp else 6.dp
 }
 
 /**
@@ -162,7 +162,7 @@ fun topRowInset(): Dp {
 @Composable
 fun underClockMaxWidth(): Dp {
     val config = LocalConfiguration.current
-    return (config.screenWidthDp * if (config.isScreenRound) 0.72f else 0.70f).dp
+    return (config.screenWidthDp * if (config.isScreenRound) 0.65f else 0.70f).dp
 }
 
 /**

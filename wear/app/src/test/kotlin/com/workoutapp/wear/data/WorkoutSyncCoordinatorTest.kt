@@ -166,6 +166,51 @@ class WorkoutSyncCoordinatorTest {
         store.close()
     }
 
+    @Test
+    fun `acknowledging resume adopts the server rest generation`() = runBlocking {
+        val pausedServer = session().copy(
+            pausedAt = "2026-09-25T10:05:00Z",
+            rest = SessionRest(generation = "paused-gen", status = "paused", pausedRemainingMs = 60_000, durationMs = 90_000)
+        )
+        val localDeadlineMs = System.currentTimeMillis() + 60_000L
+        // The server resumes from the request's occurredAt, so its deadline can differ from the watch's guess.
+        val resumedDeadlineMs = localDeadlineMs + 1_500L
+        val resumedDeadlineUtc = java.time.Instant.ofEpochMilli(resumedDeadlineMs).toString()
+        val localResumed = pausedServer.copy(pausedAt = null).toSnapshot().copy(
+            restEndsAtEpochMs = localDeadlineMs,
+            restGeneration = "watch-local-resume-gen",
+            restDurationMs = 90_000L
+        )
+        val resumeOp = PendingOperation(
+            sequence = 0,
+            id = "resume-1",
+            type = "resume",
+            sessionId = pausedServer.id,
+            revision = pausedServer.revision,
+            requestJson = """{"revision":${pausedServer.revision},"mutationId":"resume-1","occurredAt":"2026-09-25T10:06:00Z"}""",
+            baselineJson = gson.toJson(pausedServer),
+            createdAt = "2026-09-25T10:06:00Z",
+            attempted = false
+        )
+        val store = WorkoutStore(context)
+        store.enqueue(localResumed, resumeOp)
+        val gateway = FakeWorkoutGateway(pausedServer, resumedRest = SessionRest(
+            generation = "server-resume-gen",
+            status = "running",
+            deadlineUtc = resumedDeadlineUtc,
+            pausedRemainingMs = 0,
+            durationMs = 90_000L
+        ))
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.pending)
+        assertFalse(outcome.conflict)
+        assertEquals("server-resume-gen", store.readSnapshot()?.restGeneration)
+        assertEquals(resumedDeadlineMs, store.readSnapshot()?.restEndsAtEpochMs)
+        store.close()
+    }
+
     private fun setOperation(id: String, setId: String, baseline: WorkoutSession, weightKg: Double, reps: Int, sequence: Long) = PendingOperation(
         sequence = sequence,
         id = id,
@@ -209,7 +254,12 @@ class WorkoutSyncCoordinatorTest {
     )
 
     /** Enforces revisions like the API; [startsRest] mirrors a logged working set starting a rest. */
-    private class FakeWorkoutGateway(start: WorkoutSession, var offline: Boolean = false, private val startsRest: Boolean = false) : WorkoutGateway {
+    private class FakeWorkoutGateway(
+        start: WorkoutSession,
+        var offline: Boolean = false,
+        private val startsRest: Boolean = false,
+        private val resumedRest: SessionRest? = null
+    ) : WorkoutGateway {
         var remote = start
             private set
         val sentIds = mutableListOf<String>()
@@ -228,7 +278,7 @@ class WorkoutSyncCoordinatorTest {
                 "set" -> applySet(operation, request)
                 "finish" -> remote.copy(active = false, finishedAt = request.get("finishedAt").asString, revision = remote.revision + 1)
                 "pause" -> remote.copy(pausedAt = request.get("occurredAt").asString, revision = remote.revision + 1)
-                "resume" -> remote.copy(pausedAt = null, revision = remote.revision + 1)
+                "resume" -> remote.copy(pausedAt = null, revision = remote.revision + 1, rest = resumedRest ?: remote.rest)
                 else -> error("Unexpected operation ${operation.type}")
             }
             return remote

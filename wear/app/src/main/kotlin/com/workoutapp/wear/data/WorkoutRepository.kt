@@ -11,6 +11,7 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.workoutapp.wear.service.WorkoutOngoingService
+import com.workoutapp.wear.ui.carriedLoadKg
 import com.workoutapp.wear.worker.WorkoutSyncWorker
 import java.time.Instant
 import java.util.UUID
@@ -174,11 +175,9 @@ class WorkoutRepository private constructor(context: Context) {
         val exercise = snapshot.session.exercises.firstOrNull { it.id == exerciseId } ?: error("This exercise is no longer in the workout.")
         val set = exercise.sets.firstOrNull { it.id == setId } ?: error("This set is no longer in the workout.")
         // Preserve canonical values when the UI submits an untouched load in display units,
-        // including loads carried forward from an earlier logged working set.
-        val carriedKg = if (set.weightKg == null && set.suggestion?.suggestedLoadKg == null && !set.warmup) {
-            val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
-            exercise.sets.take(setIndex.coerceAtLeast(0)).lastOrNull { it.done && !it.warmup && it.weightKg != null }?.weightKg
-        } else null
+        // including loads carried forward from an earlier logged working set of the same kind.
+        val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
+        val carriedKg = if (setIndex >= 0) carriedLoadKg(exercise, setIndex) else null
         val baselineKg = set.weightKg ?: set.suggestion?.suggestedLoadKg ?: carriedKg
         val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * LB_PER_KG else it }
         val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->

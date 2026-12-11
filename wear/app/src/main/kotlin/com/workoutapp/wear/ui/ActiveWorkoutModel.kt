@@ -82,16 +82,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         else -> exercise.sets.indices.take(setIndex + 1).count { !isWarmupSet(exercise, it) } to workingCount
     }
 
-    val carriedKg = if (set != null && !warmup && loadEditable && set.weightKg == null &&
-        set.suggestion?.suggestedLoadKg == null && percentLoad == null) {
-        val kind = setKindKey(exercise, setIndex)
-        exercise.sets.indices.take(setIndex)
-            .lastOrNull { idx ->
-                val prev = exercise.sets[idx]
-                prev.done && !isWarmupSet(exercise, idx) && setKindKey(exercise, idx) == kind && prev.weightKg != null
-            }
-            ?.let { exercise.sets[it].weightKg }
-    } else null
+    val carriedKg = if (set != null && !warmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
 
     val startingLoadKg = set?.weightKg ?: set?.suggestion?.suggestedLoadKg ?: carriedKg
     val derivedRir = set?.rir?.takeIf { it in RirPolicy.choices }
@@ -217,6 +208,20 @@ fun nextIncompleteExercise(session: WorkoutSession, afterId: String): WorkoutExe
     val start = session.exercises.indexOfFirst { it.id == afterId }
     val ordered = session.exercises.drop(start + 1) + session.exercises.take(start + 1)
     return ordered.firstOrNull { row -> row.sets.any { !it.done } }
+}
+
+/** Load carried forward from the most recent logged working set of the same kind, when no load or %1RM is prescribed. */
+fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int): Double? {
+    val set = exercise.sets.getOrNull(setIndex) ?: return null
+    if (isWarmupSet(exercise, setIndex) || set.weightKg != null || set.suggestion?.suggestedLoadKg != null) return null
+    if (percentageLoadText(exercise.prescription.getOrNull(setIndex)) != null) return null
+    val kind = setKindKey(exercise, setIndex)
+    return exercise.sets.indices.take(setIndex)
+        .lastOrNull { idx ->
+            val prev = exercise.sets[idx]
+            prev.done && !isWarmupSet(exercise, idx) && setKindKey(exercise, idx) == kind && prev.weightKg != null
+        }
+        ?.let { exercise.sets[it].weightKg }
 }
 
 private fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {

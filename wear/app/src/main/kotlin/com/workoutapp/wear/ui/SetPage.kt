@@ -177,7 +177,7 @@ fun SetPage(
         item {
             Column(
                 // Not height-morphed: this row sits in the top transition area, where morphing clipped its edges.
-                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance()),
+                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance() + 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 SetBadgeRow(
@@ -470,5 +470,5 @@ fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String {
     return model.percentLoad?.let { "$base · $it" } ?: base
 }
 
-// Below this height (a 180 dp square face) a feedback row would push the Log action off the first screen.
-private const val SHORT_FACE_DP = 190
+// Below this height (180 dp square and 192 dp small-round faces) a separate feedback row would push or squish the Log action.
+private const val SHORT_FACE_DP = 200

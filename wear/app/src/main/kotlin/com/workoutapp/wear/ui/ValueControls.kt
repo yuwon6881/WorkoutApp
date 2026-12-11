@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.ButtonDefaults
@@ -150,9 +151,29 @@ fun ValueAdjuster(
                         onStep(true)
                     }
                 }
-                Text(caption, style = MaterialTheme.typography.labelSmall, fontSize = 12.sp, lineHeight = 14.sp, color = Palette.Muted, maxLines = 1)
+                Text(
+                    caption,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    color = Palette.Muted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 // On a short face at large text the hint would sit under the Done button; the crown still works.
-                if (!crowdedEditor) Text("Turn crown", style = MaterialTheme.typography.labelSmall, fontSize = 12.sp, lineHeight = 14.sp, color = Palette.Muted, maxLines = 1)
+                if (!crowdedEditor) Text(
+                    "Turn crown",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    color = Palette.Muted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             EdgeButton(
                 onClick = onDone,

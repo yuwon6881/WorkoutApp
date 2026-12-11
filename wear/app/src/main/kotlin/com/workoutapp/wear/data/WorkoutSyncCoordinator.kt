@@ -58,12 +58,24 @@ class WorkoutSyncCoordinator(
                 catch (_: Exception) { /* Saved workout and durable server queue remain authoritative. */ }
                 return SyncOutcome(finished = true)
             }
+            var resumedRestRunning = false
             store.acknowledge(operation.sequence) { current, remaining ->
+                // Pause and resume mint their rest generation server-side; adopt it once the queue
+                // drains so a later +30/-30/Skip sends the server's generation and never double-buzzes.
+                val rest = if ((operation.type == "pause" || operation.type == "resume") && server.rest != null) {
+                    RestSync.forAdoption(current, server, remaining, System.currentTimeMillis())
+                } else null
+                resumedRestRunning = operation.type == "resume" && rest?.deadlineMs != null && remaining.none { it.sessionId == server.id }
                 current.copy(
                     session = SessionProjection.project(server, remaining),
-                    pendingFinish = remaining.any { it.type == "finish" }
+                    pendingFinish = remaining.any { it.type == "finish" },
+                    restEndsAtEpochMs = if (rest != null) rest.deadlineMs else current.restEndsAtEpochMs,
+                    restGeneration = if (rest != null) rest.generation else current.restGeneration,
+                    pausedRestRemainingMs = if (rest != null) rest.pausedRemainingMs else current.pausedRestRemainingMs,
+                    restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
                 )
             }
+            if (resumedRestRunning) WorkoutOngoingService.startRest(context, server.name)
         }
     }
 

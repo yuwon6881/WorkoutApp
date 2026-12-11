@@ -72,11 +72,15 @@ fun RestPage(
     val round = config.isScreenRound
     val compact = config.screenWidthDp < COMPACT_WATCH_DP
     val shortScreen = config.screenHeightDp <= SHORT_WATCH_DP
+    // Large system text grows the TimeText clock; without the allowance it touches the countdown.
     val topPadding = when {
         shortScreen -> 18.dp
         round -> 18.dp
         else -> 16.dp
-    }
+    } + timeTextAllowance()
+    // On a small face at large text the next-set line pushes the countdown into the clock and the
+    // ±30 buttons into Skip; the overview page still names the next set.
+    val showNextUp = !(largeText() && (compact || shortScreen))
     val bottomPadding = when {
         shortScreen -> 50.dp
         compact -> 56.dp
@@ -115,9 +119,12 @@ fun RestPage(
     ScreenScaffold {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (round) {
+                // Open bottom arc leaves clear space for the Skip/Continue edge button so the ring never collides with it.
                 CircularProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxSize().padding(2.dp),
+                    startAngle = 135f,
+                    endAngle = 45f,
                     strokeWidth = 4.dp,
                     colors = ProgressIndicatorDefaults.colors(
                         indicatorColor = progressColor,
@@ -155,7 +162,7 @@ fun RestPage(
                         )
                     }
                 }
-                if (nextUp != null) {
+                if (nextUp != null && showNextUp) {
                     if (compact) {
                         Text(
                             nextUp.detail,
