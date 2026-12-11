@@ -112,7 +112,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         pairingExpiry = null
                         paired = true
                         message = "Connected."
-                        repository.refresh()
+                        // The refresh loop retries on its own, so a failed first read is not an approval failure.
+                        runCatching { repository.refresh() }
                         return@repeatOnLifecycle
                     }
                     if (status.status == "expired") {
@@ -123,6 +124,15 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         return@repeatOnLifecycle
                     }
                 } catch (failure: Exception) {
+                    if (offlineCodeExpired(failure, pairingExpiry, System.currentTimeMillis())) {
+                        // Offline past its expiry the code can no longer be approved, so stop counting at zero.
+                        // The pending pairing stays saved: if it was approved in time, the next launch online
+                        // still collects it rather than leaving an unclaimed device behind.
+                        pairingCode = null
+                        pairingExpiry = null
+                        message = "Code expired. Pair again."
+                        return@repeatOnLifecycle
+                    }
                     error = FailureText.of(failure, "Couldn't check approval.")
                 } finally {
                     pairingChecking = false

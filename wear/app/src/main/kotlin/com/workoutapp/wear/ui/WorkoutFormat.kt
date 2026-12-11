@@ -88,3 +88,15 @@ private fun parseEpochMs(value: String): Long? = runCatching { Instant.parse(val
 const val MIN_REPS = 1
 const val MAX_REPS = 1000
 private const val DEFAULT_RIR = "2"
+
+/**
+ * A pairing code shown while the watch is offline has run out once its expiry has passed, with a
+ * margin for a watch clock a little ahead of the server's. Online, the server's answer decides.
+ */
+fun offlineCodeExpired(failure: Throwable, expiresAt: String?, nowEpochMs: Long): Boolean {
+    if (failure !is java.io.IOException) return false
+    val expiry = expiresAt?.let(::parseEpochMs) ?: return false
+    return nowEpochMs > expiry + PAIRING_CLOCK_MARGIN_MS
+}
+
+private const val PAIRING_CLOCK_MARGIN_MS = 30_000L

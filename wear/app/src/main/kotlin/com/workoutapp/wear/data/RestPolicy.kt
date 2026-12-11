@@ -89,6 +89,15 @@ object RestPolicy {
             ?: session.exercises.firstOrNull { row -> row.sets.any { !it.done } }?.id
             ?: exerciseId
 
+    /** The superset position the phone shows (A1, A2), or null when the exercise has no partner. */
+    fun supersetLabel(session: WorkoutSession, exercise: WorkoutExercise): String? {
+        val group = supersetGroup(exercise.sequenceGroup).takeIf { it.isNotEmpty() } ?: return null
+        val partners = session.exercises.filter { supersetGroup(it.sequenceGroup) == group }
+            .sortedBy { supersetOrder(it.sequenceGroup, it.position) }
+        if (partners.size < 2) return null
+        return group + (partners.indexOfFirst { it.id == exercise.id } + 1)
+    }
+
     private fun supersetGroup(value: String): String = Regex("^[A-Za-z]+")
         .find(value.trim())?.value?.uppercase().orEmpty()
 

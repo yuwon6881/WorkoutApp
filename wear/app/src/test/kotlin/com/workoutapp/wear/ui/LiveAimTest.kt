@@ -1,0 +1,97 @@
+package com.workoutapp.wear.ui
+
+import com.workoutapp.wear.data.SetPrescription
+import com.workoutapp.wear.data.SetSuggestion
+import com.workoutapp.wear.data.WorkoutExercise
+import com.workoutapp.wear.data.WorkoutSession
+import com.workoutapp.wear.data.WorkoutSet
+import com.workoutapp.wear.ui.FakeWorkouts.snapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Expected values come from the phone's `withLiveAdjustment` (`web/src/lib/liveAdjustment.ts`) run on
+ * the same sessions, so a workout logged from the wrist steers its later sets as the phone would.
+ */
+class LiveAimTest {
+    private val plan = SetPrescription(repMin = 8, repMax = 10, rir = "2")
+    private val history = SetSuggestion(suggestedLoadKg = 100.0, suggestedReps = 8, sourceSessionId = "s0", sourceDate = "2026-12-01")
+
+    private fun set(i: Int, weightKg: Double? = 100.0, reps: Int? = 8, rpe: Double? = 8.0, rir: String? = "2", done: Boolean = false,
+                    suggestion: SetSuggestion? = history) =
+        WorkoutSet(id = "s$i", position = i, weightKg = weightKg, reps = reps, rpe = rpe, rir = rir, done = done, suggestion = suggestion)
+
+    private fun exercise(sets: List<WorkoutSet>, prescription: List<SetPrescription> = List(sets.size) { plan },
+                         loadModel: String = "external", name: String = "Bench Press") =
+        WorkoutExercise(id = "e", name = name, loadModel = loadModel, loadStepKg = 2.5, prescription = prescription, sets = sets)
+
+    private fun aim(exercise: WorkoutExercise, referenceKg: Double? = null) =
+        LiveAim.aimedSets(exercise, trackRir = true, referenceKg = referenceKg, unit = "kg")
+
+    private fun assertAim(expected: AimedInputs, actual: AimedInputs?) = assertEquals(expected, actual)
+
+    @Test
+    fun aHarderSetThanPlannedLightensTheRest() {
+        val aimed = aim(exercise(listOf(set(0, reps = 6, rpe = 9.0, rir = "1", done = true), set(1), set(2))))
+        assertAim(AimedInputs(92.5, 8, 8.0, "2"), aimed[1])
+        assertAim(AimedInputs(92.5, 8, 8.0, "2"), aimed[2])
+    }
+
+    @Test
+    fun anEasierSetCarriesPartOfItsSurplus() {
+        val aimed = aim(exercise(listOf(set(0, reps = 10, rpe = 6.0, rir = "4", done = true), set(1), set(2))))
+        assertAim(AimedInputs(102.5, 10, 8.0, "2"), aimed[1])
+        assertAim(AimedInputs(102.5, 10, 8.0, "2"), aimed[2])
+    }
+
+    @Test
+    fun aFasterFadeThanPlannedIsCarriedForward() {
+        val aimed = aim(exercise(listOf(set(0, done = true), set(1, reps = 7, rpe = 9.0, rir = "1", done = true), set(2), set(3))))
+        assertAim(AimedInputs(90.0, 8, 8.0, "2"), aimed[2])
+        assertAim(AimedInputs(85.0, 8, 8.0, "2"), aimed[3])
+    }
+
+    @Test
+    fun aTechniqueSetFollowsTheStraightSetBeforeIt() {
+        val drop = plan.copy(notes = "Drop set")
+        val aimed = aim(exercise(listOf(set(0, weightKg = 105.0, done = true), set(1), set(2)), listOf(plan, plan, drop)))
+        assertAim(AimedInputs(100.0, 9, 8.0, "2"), aimed[1])
+        // Its own reps and effort stay as planned, so it needs no change and keeps the server's values.
+        assertTrue(2 !in aimed)
+    }
+
+    @Test
+    fun aFirstTimeMovementSteersFromItsFirstLoggedSet() {
+        fun blank(i: Int) = set(i, weightKg = null, reps = null, rpe = null, rir = null, suggestion = null)
+        val first = set(0, weightKg = 60.0, reps = 12, rpe = 9.0, rir = "1", done = true, suggestion = null)
+        val aimed = aim(exercise(listOf(first, blank(1), blank(2))))
+        assertAim(AimedInputs(60.0, 10, 8.0, "2"), aimed[1])
+        assertAim(AimedInputs(60.0, 10, 8.0, "2"), aimed[2])
+    }
+
+    @Test
+    fun weightedBodyweightIsAimedThroughTheFrozenBodyweight() {
+        val added = history.copy(suggestedLoadKg = 20.0)
+        val sets = listOf(set(0, weightKg = 20.0, reps = 6, rpe = 9.0, rir = "1", done = true, suggestion = added), set(1, weightKg = 20.0, suggestion = added))
+        val aimed = aim(exercise(sets, loadModel = "full_bodyweight", name = "Weighted Pull-up"), referenceKg = 80.0)
+        assertAim(AimedInputs(12.5, 8, 8.0, "2"), aimed[1])
+    }
+
+    @Test
+    fun aSetTheLifterAlreadyChangedKeepsTheirValues() {
+        val aimed = aim(exercise(listOf(set(0, reps = 6, rpe = 9.0, rir = "1", done = true), set(1, weightKg = 95.0))))
+        assertTrue(aimed.isEmpty())
+    }
+
+    @Test
+    fun theSetPageStartsFromTheAimAndShowsTheSupersetPosition() {
+        val bench = exercise(listOf(set(0, reps = 6, rpe = 9.0, rir = "1", done = true), set(1))).copy(sequenceGroup = "A1")
+        val row = WorkoutExercise(id = "row", name = "Row", position = 1, sequenceGroup = "A2", prescription = listOf(plan), sets = listOf(set(5)))
+        val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(bench, row)), activeExerciseId = "e"))
+        assertEquals(92.5, model.startingLoad!!, 0.0)
+        assertEquals(8, model.startingReps)
+        assertEquals("2", model.startingRir)
+        assertEquals("A1", model.superset)
+    }
+}

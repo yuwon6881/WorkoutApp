@@ -18,8 +18,12 @@ data class WorkoutSession(
     val pausedSeconds: Long = 0,
     val revision: Int = 0,
     val exercises: List<WorkoutExercise> = emptyList(),
-    val rest: SessionRest? = null
+    val rest: SessionRest? = null,
+    /** The bodyweight frozen with the workout; weighted and assisted movements are aimed through it. */
+    val bodyWeight: BodyWeightReference? = null
 )
+
+data class BodyWeightReference(val referenceKg: Double? = null)
 
 data class SessionRest(
     // The server sends null when no rest has started; Gson would otherwise store null in a String.

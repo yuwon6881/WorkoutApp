@@ -80,7 +80,7 @@ class SetDraft(reps: Int, load: Double?, rir: String?, seconds: Int? = null) {
     fun loadForSubmission(model: ActiveSetModel, unit: String): Double? {
         if (!model.loadEditable) return passthroughLoad(model.set, unit)
         if (load != sourceLoad) return load
-        return (model.set?.weightKg ?: model.set?.suggestion?.suggestedLoadKg)?.let { kgToDisplay(it, unit) } ?: model.carriedLoad
+        return model.startingLoad
     }
 
     fun secondsAt(nowEpochMs: Long): Int? = timerStartedAt?.let { stopwatchSeconds(timerBase, it, timerPausedAt ?: nowEpochMs, timerTarget) } ?: seconds
@@ -391,7 +391,9 @@ private fun SetBadgeRow(
                 val badgeText = when {
                     model.warmup && model.setCount > 1 -> "W${model.setNumber}"
                     model.warmup -> "Warm-up"
+                    model.superset != null && model.technique != null -> "${model.superset} · ${model.technique}"
                     model.technique != null -> "${model.setNumber}/${model.setCount} · ${model.technique}"
+                    model.superset != null -> "${model.superset} · ${model.setNumber}/${model.setCount}"
                     else -> "Set ${model.setNumber}/${model.setCount}"
                 }
                 val badgeColor = when {

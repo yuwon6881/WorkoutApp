@@ -1,5 +1,6 @@
 package com.workoutapp.wear.ui
 
+import com.workoutapp.wear.data.RestPolicy
 import com.workoutapp.wear.data.RirPolicy
 import com.workoutapp.wear.data.SetPrescription
 import com.workoutapp.wear.data.WorkoutExercise
@@ -19,6 +20,8 @@ data class ActiveSetModel(
     val setCount: Int,
     val warmup: Boolean,
     val technique: String? = null,
+    /** The superset position (A1, A2) the phone shows, or null when the exercise is not paired. */
+    val superset: String? = null,
     val percentLoad: String? = null,
     val targetReps: String?,
     val targetRir: String?,
@@ -83,10 +86,12 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     }
 
     val carriedKg = if (set != null && !warmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
+    // Logged sets re-aim the later sets of their kind, as on the phone; the aim is only a starting value.
+    val aim = if (set != null && !warmup) liveAim(snapshot, exercise)[setIndex] else null
 
-    val startingLoadKg = set?.weightKg ?: set?.suggestion?.suggestedLoadKg ?: carriedKg
-    val derivedRir = set?.rir?.takeIf { it in RirPolicy.choices }
-        ?: set?.rpe?.let { rpe -> (10.0 - rpe).roundToInt().takeIf { it in 0..4 }?.toString() }
+    val startingLoadKg = startingLoadKg(set, aim, carriedKg)
+    val derivedRir = (aim?.rir ?: set?.rir)?.takeIf { it in RirPolicy.choices }
+        ?: (aim?.rpe ?: set?.rpe)?.let { rpe -> (10.0 - rpe).roundToInt().takeIf { it in 0..4 }?.toString() }
 
     return ActiveSetModel(
         exercise = exercise,
@@ -95,10 +100,11 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         setCount = setCount,
         warmup = warmup,
         technique = technique,
+        superset = RestPolicy.supersetLabel(snapshot.session, exercise),
         percentLoad = percentLoad,
         targetReps = if (timed) timedTargetText(prescription) else targetRepsText(prescription),
         targetRir = if (snapshot.trackRir && !timed && !warmup) targetRirText(prescription) else null,
-        startingReps = (set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 } ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS)
+        startingReps = (aim?.reps ?: set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 } ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS)
             .coerceIn(MIN_REPS, MAX_REPS),
         startingLoad = startingLoadKg?.let { kgToDisplay(it, unit) },
         suggestedLoad = set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { kgToDisplay(it, unit) },
@@ -146,11 +152,42 @@ fun resolveLoadEntry(exercise: WorkoutExercise, set: WorkoutSet?, warmup: Boolea
     }
 }
 
+/** The live re-aim of an exercise's unlogged working sets, keyed by set index (see [LiveAim]). */
+fun liveAim(snapshot: WorkoutSnapshot, exercise: WorkoutExercise): Map<Int, AimedInputs> =
+    LiveAim.aimedSets(exercise, snapshot.trackRir, snapshot.session.bodyWeight?.referenceKg, snapshot.unit)
+
+/** The canonical load a set starts from: the live aim, else the stored or suggested load, else the carried one. */
+fun startingLoadKg(set: WorkoutSet?, aim: AimedInputs?, carriedKg: Double?): Double? =
+    (if (aim != null) aim.weightKg else set?.weightKg ?: set?.suggestion?.suggestedLoadKg) ?: carriedKg
+
+/** The server's technique key (`api/Domain/SetTechniques.cs`) for a prescribed set, or null for a straight set. */
+fun setTechniqueKey(prescription: SetPrescription?): String? {
+    val notes = prescription?.notes?.takeIf { it.isNotBlank() } ?: return null
+    if (prescription.warmup) return null
+    return TECHNIQUES.firstOrNull { it.pattern.containsMatchIn(notes) }?.key
+}
+
+/** Mirrors `isRelativePercentLoad` in `web/src/lib/oneRepMax.ts`: a percentage of an earlier set, not of 1RM. */
+fun isRelativePercentLoad(prescription: SetPrescription?): Boolean =
+    RELATIVE_PERCENT_NOTE_REGEX.containsMatchIn(prescription?.notes.orEmpty()) ||
+        RELATIVE_PERCENT_TEXT_REGEX.containsMatchIn(prescription?.loadText.orEmpty())
+
+/** Mirrors `isPercentLoad` in `web/src/lib/oneRepMax.ts`: a printed %1RM value or band. */
+fun isPercentLoad(prescription: SetPrescription?): Boolean {
+    if (isRelativePercentLoad(prescription)) return false
+    val text = prescription?.loadText.orEmpty()
+    if (!PERCENT_1RM_REGEX.matches(text)) return false
+    val numbers = NUMBER_REGEX.findAll(text.substringBefore('%')).map { it.value.toDouble() }.toList()
+    val low = numbers.firstOrNull() ?: return false
+    val high = numbers.getOrNull(1) ?: low
+    return low >= 10 && high <= 125 && high >= low
+}
+
 /** Mirrors `web/src/lib/setTechnique.ts`: compact watch label for prescribed intensity techniques. */
 fun setTechniqueLabel(prescription: SetPrescription?): String? {
     val notes = prescription?.notes?.takeIf { it.isNotBlank() } ?: return null
     if (prescription.warmup) return null
-    return TECHNIQUE_LABELS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(notes) }?.second
+    return TECHNIQUES.firstOrNull { it.pattern.containsMatchIn(notes) }?.label
 }
 
 /** Mirrors `web/src/lib/oneRepMax.ts`: surfaces printed percentage prescriptions (e.g. "75% 1RM"). */
@@ -233,7 +270,7 @@ private fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {
 
 private fun setKindKey(exercise: WorkoutExercise, index: Int): String {
     if (isWarmupSet(exercise, index)) return "warmup"
-    return setTechniqueLabel(exercise.prescription.getOrNull(index)) ?: "straight"
+    return setTechniqueKey(exercise.prescription.getOrNull(index)) ?: "straight"
 }
 
 /** The step for an exercise with no resolved rule, matching the server's Progression.DefaultStep. */
@@ -246,14 +283,22 @@ private val RELATIVE_PERCENT_NOTE_REGEX = Regex("percentage of top set", RegexOp
 private val BARE_PERCENT_REGEX = Regex("^\\s*\\d+(?:\\.\\d+)?(?:\\s*[-–]\\s*\\d+(?:\\.\\d+)?)?\\s*%\\s*$")
 private val PERCENT_1RM_REGEX = Regex("^\\s*\\d+(?:\\.\\d+)?(?:\\s*[-–]\\s*\\d+(?:\\.\\d+)?)?\\s*%\\s*(?:1\\s*RM)?\\s*$", RegexOption.IGNORE_CASE)
 private val ONE_RM_REGEX = Regex("1\\s*rm", RegexOption.IGNORE_CASE)
-private val TECHNIQUE_LABELS = listOf(
-    Regex("\\bdrop\\s?sets?\\b", RegexOption.IGNORE_CASE) to "Drop",
-    Regex("\\bmyo[- ]?reps?\\b", RegexOption.IGNORE_CASE) to "Myo",
-    Regex("\\b(?:lengthened|long[- ]length)\\s+partials?\\b", RegexOption.IGNORE_CASE) to "Partials",
-    Regex("\\bintegrated\\s+partials?\\b", RegexOption.IGNORE_CASE) to "Partials",
-    Regex("\\bpartials?\\b|\\bhalf[- ]?rom\\b|\\bhalf\\s+reps?\\b", RegexOption.IGNORE_CASE) to "Partials",
-    Regex("\\bpause set\\b", RegexOption.IGNORE_CASE) to "Pause",
-    Regex("\\btempo set\\b", RegexOption.IGNORE_CASE) to "Tempo"
+private val NUMBER_REGEX = Regex("\\d+(?:\\.\\d+)?")
+private val RELATIVE_PERCENT_TEXT_REGEX = Regex(
+    "%\\s+of\\s+(?:(?:the\\s+)?(?:weight|load)\\s+(?:used\\s+(?:on|for)|you\\s+used\\s+(?:on|for))\\s+)?(?:(?:the|your)\\s+)?(?:top|previous|amrap)\\s+set\\b",
+    RegexOption.IGNORE_CASE
+)
+
+/** Keys match the server's SetTechniques, so each partials variant is its own kind, as the phone groups them. */
+private class Technique(val key: String, val label: String, val pattern: Regex)
+private val TECHNIQUES = listOf(
+    Technique("dropset", "Drop", Regex("\\bdrop\\s?sets?\\b", RegexOption.IGNORE_CASE)),
+    Technique("myoreps", "Myo", Regex("\\bmyo[- ]?reps?\\b", RegexOption.IGNORE_CASE)),
+    Technique("lengthenedPartials", "Partials", Regex("\\b(?:lengthened|long[- ]length)\\s+partials?\\b", RegexOption.IGNORE_CASE)),
+    Technique("integratedPartials", "Partials", Regex("\\bintegrated\\s+partials?\\b", RegexOption.IGNORE_CASE)),
+    Technique("partials", "Partials", Regex("\\bpartials?\\b|\\bhalf[- ]?rom\\b|\\bhalf\\s+reps?\\b", RegexOption.IGNORE_CASE)),
+    Technique("pause", "Pause", Regex("\\bpause set\\b", RegexOption.IGNORE_CASE)),
+    Technique("tempo", "Tempo", Regex("\\btempo set\\b", RegexOption.IGNORE_CASE))
 )
 
 /** The set the lifter can take back from the overview: the last one this watch logged, while it is still logged. */

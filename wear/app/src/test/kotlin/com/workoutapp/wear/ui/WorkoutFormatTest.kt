@@ -101,4 +101,16 @@ class WorkoutFormatTest {
         assertEquals(0L, pairingSecondsLeft("2026-09-25T10:00:00Z", FakeWorkouts.now))
         assertNull(pairingSecondsLeft(null, FakeWorkouts.now))
     }
+
+    @Test
+    fun anOfflinePairingCodeExpiresOnlyPastItsExpiryAndClockMargin() {
+        val expiry = "2026-09-25T10:05:00Z"
+        val atExpiry = java.time.Instant.parse(expiry).toEpochMilli()
+        val offline = java.io.IOException("offline")
+        org.junit.Assert.assertFalse(offlineCodeExpired(offline, expiry, atExpiry + 10_000))
+        org.junit.Assert.assertTrue(offlineCodeExpired(offline, expiry, atExpiry + 31_000))
+        // A server answer, not a dropped connection, is left to the server's own status.
+        org.junit.Assert.assertFalse(offlineCodeExpired(IllegalStateException("refused"), expiry, atExpiry + 60_000))
+        org.junit.Assert.assertFalse(offlineCodeExpired(offline, null, atExpiry + 60_000))
+    }
 }
