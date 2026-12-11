@@ -47,7 +47,7 @@ data class ActiveSetModel(
     val availableLoads: List<Double> = emptyList()
 )
 
-data class NextUp(val exerciseName: String, val detail: String)
+data class NextUp(val exerciseName: String, val detail: String, val shortDetail: String = detail)
 
 data class WorkoutProgress(val doneSets: Int, val plannedSets: Int) {
     val fraction: Float get() = if (plannedSets <= 0) 0f else (doneSets.toFloat() / plannedSets).coerceIn(0f, 1f)
@@ -67,9 +67,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val set = if (setIndex >= 0) exercise.sets[setIndex] else null
     val prescription = if (setIndex >= 0) exercise.prescription.getOrNull(setIndex) else null
     val unit = snapshot.unit
-    val stepKg = exercise.loadStepKg?.takeIf { it > 0 }
-        ?: exercise.progression?.stepKg?.takeIf { it > 0 }
-        ?: defaultStepKg(unit)
+    val stepKg = resolvedLoadStepKg(exercise, unit)
     val warmup = set != null && isWarmupSet(exercise, setIndex)
     val mode = resolveLoadEntry(exercise, set, warmup)
     val loadEditable = mode in EDITABLE_LOAD_MODES
@@ -90,8 +88,8 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val aim = if (set != null && !warmup) liveAim(snapshot, exercise)[setIndex] else null
 
     val startingLoadKg = startingLoadKg(set, aim, carriedKg)
-    val derivedRir = (aim?.rir ?: set?.rir)?.takeIf { it in RirPolicy.choices }
-        ?: (aim?.rpe ?: set?.rpe)?.let { rpe -> (10.0 - rpe).roundToInt().takeIf { it in 0..4 }?.toString() }
+    val derivedRir = if (snapshot.trackRir && aim != null) rirFrom(aim.rir, aim.rpe)
+        else rirFrom(set?.rir, set?.rpe)
 
     return ActiveSetModel(
         exercise = exercise,
@@ -211,12 +209,12 @@ fun passthroughLoad(set: WorkoutSet?, unit: String): Double? = set?.weightKg?.le
 fun nextUp(snapshot: WorkoutSnapshot): NextUp? {
     val model = activeSetModel(snapshot)
     if (model.set == null) return null
-    val detail = when {
-        model.warmup && model.setCount > 1 -> "Next · warm-up ${model.setNumber}"
-        model.warmup -> "Next · warm-up"
-        else -> "Next · set ${model.setNumber} of ${model.setCount}"
+    val (detail, shortDetail) = when {
+        model.warmup && model.setCount > 1 -> "Next · warm-up ${model.setNumber}" to "Warm-up ${model.setNumber}"
+        model.warmup -> "Next · warm-up" to "Warm-up"
+        else -> "Next · set ${model.setNumber} of ${model.setCount}" to "Set ${model.setNumber}/${model.setCount}"
     }
-    return NextUp(model.exercise.name, detail)
+    return NextUp(model.exercise.name, detail, shortDetail)
 }
 
 fun workoutProgress(session: WorkoutSession): WorkoutProgress {
@@ -252,8 +250,9 @@ fun nextIncompleteExercise(session: WorkoutSession, afterId: String): WorkoutExe
 /** Load carried forward from the most recent logged working set of the same kind, when no load or %1RM is prescribed. */
 fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int): Double? {
     val set = exercise.sets.getOrNull(setIndex) ?: return null
+    val plan = exercise.prescription.getOrNull(setIndex)
     if (isWarmupSet(exercise, setIndex) || set.weightKg != null || set.suggestion?.suggestedLoadKg != null) return null
-    if (percentageLoadText(exercise.prescription.getOrNull(setIndex)) != null) return null
+    if (isPercentLoad(plan) || isRelativePercentLoad(plan) || percentageLoadText(plan) != null) return null
     val kind = setKindKey(exercise, setIndex)
     return exercise.sets.indices.take(setIndex)
         .lastOrNull { idx ->
@@ -262,6 +261,23 @@ fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int): Double? {
         }
         ?.let { exercise.sets[it].weightKg }
 }
+
+/** Shared step resolution for the load editor and live re-aiming; falls back to progression and unit defaults. */
+fun resolvedLoadStepKg(exercise: WorkoutExercise, unit: String): Double =
+    exercise.loadStepKg?.takeIf { it > 0 }
+        ?: exercise.progression?.stepKg?.takeIf { it > 0 }
+        ?: defaultStepKg(unit)
+
+private fun rirFrom(rir: String?, rpe: Double?): String? =
+    rir?.takeIf { it in RirPolicy.choices }
+        ?: rpe?.let { value ->
+            val reserve = (10.0 - value).roundToInt()
+            when {
+                reserve >= 5 -> "5+"
+                reserve in 0..4 -> reserve.toString()
+                else -> null
+            }
+        }
 
 private fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {
     val set = exercise.sets.getOrNull(index) ?: return false

@@ -1,5 +1,7 @@
 package com.workoutapp.wear.ui
 
+import com.workoutapp.wear.data.PendingOperation
+import com.workoutapp.wear.data.SessionRest
 import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.ui.FakeWorkouts.snapshot
 import org.junit.Assert.assertEquals
@@ -53,5 +55,21 @@ class SetDraftReconciliationTest {
         val empty = conflictSetLines(WorkoutSet(), "kg", true, false)
         assertEquals(listOf("Nothing entered"), empty.main)
         assertEquals(listOf("No RIR"), empty.extra)
+    }
+
+    @Test
+    fun restAndTimingConflictsDescribeTheirActualActions() {
+        val snap = snapshot()
+        val restOp = PendingOperation(1, "op-rest", "rest", snap.session.id, null, 7, """{"action":"extend","seconds":30}""", "{}", "2026-09-25T10:00:00Z", true)
+        val remoteRest = snap.session.copy(rest = SessionRest(generation = "g2", status = "paused", pausedRemainingMs = 45_000L))
+        val (remoteLines, watchLines) = conflictSessionLines(snap, restOp, remoteRest)
+        assertEquals(listOf("Rest paused"), remoteLines.main)
+        assertEquals(listOf("0:45"), remoteLines.extra)
+        assertEquals(listOf("Rest +30 s"), watchLines.main)
+
+        val pauseOp = PendingOperation(2, "op-pause", "pause", snap.session.id, null, 7, "{}", "{}", "2026-09-25T10:00:00Z", true)
+        val (remotePause, watchPause) = conflictSessionLines(snap, pauseOp, snap.session.copy(pausedAt = "2026-09-25T10:01:00Z"))
+        assertEquals(listOf("Paused"), remotePause.main)
+        assertEquals(listOf("Paused"), watchPause.main)
     }
 }

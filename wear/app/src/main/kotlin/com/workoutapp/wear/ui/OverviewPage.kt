@@ -19,6 +19,7 @@ import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import com.workoutapp.wear.R
+import com.workoutapp.wear.data.RestPolicy
 import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.ui.theme.Palette
 
@@ -169,6 +170,9 @@ fun OverviewPage(
                 val exProgress = exerciseProgress(exercise)
                 val complete = exercise.sets.isNotEmpty() && exercise.sets.all { it.done }
                 val current = exercise.id == activeExerciseId
+                val superset = RestPolicy.supersetLabel(session, exercise)
+                val progressText = if (current) "Now · ${exProgress.doneSets} of ${exProgress.plannedSets}"
+                    else "${exProgress.doneSets} of ${plural(exProgress.plannedSets, "set")}"
                 FilledTonalButton(
                     onClick = { onSelectExercise(exercise.id) },
                     enabled = !busy,
@@ -184,12 +188,7 @@ fun OverviewPage(
                     } else null,
                     // A list row can grow, so the whole name shows however long it is.
                     label = { Text(exercise.name) },
-                    secondaryLabel = {
-                        Text(
-                            if (current) "Now · ${exProgress.doneSets} of ${exProgress.plannedSets}"
-                            else "${exProgress.doneSets} of ${plural(exProgress.plannedSets, "set")}"
-                        )
-                    }
+                    secondaryLabel = { Text(superset?.let { "$it · $progressText" } ?: progressText) }
                 )
             }
         }

@@ -96,7 +96,7 @@ object LiveAim {
     private data class LoadGrid(val stepKg: Double, val availableLoadsKg: List<Double>?)
 
     private fun loadGrid(exercise: WorkoutExercise, unit: String) = LoadGrid(
-        exercise.loadStepKg ?: if (unit == "lb") 5 / LB_PER_KG else 2.5,
+        resolvedLoadStepKg(exercise, unit),
         exercise.availableLoadsKg?.takeIf { it.isNotEmpty() }
     )
 
@@ -150,7 +150,7 @@ object LiveAim {
     private fun effortValue(set: WorkoutSet): Double? = when {
         set.rir == "5+" -> 5.0
         set.rpe != null -> jsRound(10 - set.rpe).toDouble()
-        else -> null
+        else -> set.rir?.trim()?.toIntOrNull()?.takeIf { it in 0..4 }?.toDouble()
     }
 
     private fun repsToFailureAtPlan(set: WorkoutSet, plannedKg: Double?, goal: Double, reading: Reading): Double? {
@@ -319,7 +319,6 @@ object LiveAim {
     private const val LOAD_CHANGE_WEIGHT = 0.5
     private const val SMALL_SURPLUS_CARRY = 0.45
     private const val FATIGUE_ALLOWANCE_REPS = 1.1
-    private const val LB_PER_KG = 2.20462262185
     private val RESERVE_RANGE = Regex("^(\\d+(?:\\.\\d+)?)\\s*(?:(?:-|–|—|to)\\s*(\\d+(?:\\.\\d+)?)|\\+)?$", RegexOption.IGNORE_CASE)
     private val OPEN_REPS = Regex("\\b(?:amrap|max(?:imum)?\\s+reps?|to\\s+failure|failure)\\b", RegexOption.IGNORE_CASE)
 }

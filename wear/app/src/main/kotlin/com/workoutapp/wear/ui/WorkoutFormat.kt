@@ -60,7 +60,7 @@ fun stepReps(current: Int, increase: Boolean): Int = (current + if (increase) 1 
  */
 fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<Double> = emptyList()): Double? {
     if (available.isNotEmpty()) {
-        if (current == null) return available.first()
+        if (current == null) return if (increase) available.first() else null
         return if (increase) available.firstOrNull { it > current + 1e-9 } ?: current
         else available.lastOrNull { it < current - 1e-9 } ?: current
     }

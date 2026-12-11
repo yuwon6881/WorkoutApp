@@ -311,6 +311,28 @@ class WorkoutSyncRecoveryTest {
         assertEquals(1, passes)
     }
 
+    @Test
+    fun `adopting phone changes pauses and resumes watch set timers and prunes logged sets`() {
+        val running = SetTimerSnapshot(startedAt = 10_000L, targetSeconds = 60)
+        val local = snapshot(session(revision = 4)).copy(setTimers = mapOf("s1" to running, "s2" to running))
+
+        val phonePaused = session(revision = 5).copy(
+            pausedAt = "1970-01-01T00:00:25Z",
+            exercises = listOf(session(revision = 5).exercises.single().copy(
+                sets = listOf(WorkoutSet(id = "s1", position = 0, done = true), WorkoutSet(id = "s2", position = 1, done = false))
+            ))
+        )
+        val afterPause = WorkoutRepository.reconcileAdoptedTimers(local, phonePaused, nowMs = 30_000L)
+        assertFalse("s1" in afterPause)
+        assertEquals(25_000L, afterPause["s2"]?.pausedAt)
+
+        val localPaused = local.copy(session = phonePaused, setTimers = afterPause)
+        val phoneResumed = phonePaused.copy(revision = 6, pausedAt = null)
+        val afterResume = WorkoutRepository.reconcileAdoptedTimers(localPaused, phoneResumed, nowMs = 55_000L)
+        assertNull(afterResume["s2"]?.pausedAt)
+        assertEquals(40_000L, afterResume["s2"]?.startedAt)
+    }
+
     private fun session(revision: Int) = WorkoutSession(
         id = "workout-1",
         revision = revision,

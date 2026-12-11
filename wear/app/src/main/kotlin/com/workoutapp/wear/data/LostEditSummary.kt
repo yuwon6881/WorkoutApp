@@ -9,7 +9,6 @@ import com.google.gson.JsonParser
  * an edit is only acceptable when its values are still readable afterwards.
  */
 object LostEditSummary {
-    private const val LB_PER_KG = 2.2046226218
     private const val MAX_LISTED = 3
     private val gson = Gson()
 
@@ -46,7 +45,7 @@ object LostEditSummary {
         request.get(key)?.takeIf { !it.isJsonNull }?.runCatching { asDouble }?.getOrNull()
 
     private fun formatLoad(kg: Double, unit: String): String {
-        val value = if (unit == "lb") kg * LB_PER_KG else kg
+        val value = if (unit == "lb") kg * WorkoutRepository.LB_PER_KG else kg
         val rounded = Math.round(value * 10) / 10.0
         val text = if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
         return "$text $unit"

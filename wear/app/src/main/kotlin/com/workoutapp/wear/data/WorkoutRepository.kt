@@ -13,6 +13,7 @@ import com.google.gson.JsonObject
 import com.workoutapp.wear.service.WorkoutOngoingService
 import com.workoutapp.wear.ui.carriedLoadKg
 import com.workoutapp.wear.ui.liveAim
+import com.workoutapp.wear.ui.resolveLoadEntry
 import com.workoutapp.wear.ui.startingLoadKg
 import com.workoutapp.wear.worker.WorkoutSyncWorker
 import java.time.Instant
@@ -66,9 +67,15 @@ class WorkoutRepository private constructor(context: Context) {
     suspend fun refresh(): WorkoutSnapshot? = gate.withLock {
         if (!isPaired()) return@withLock store.readSnapshot()
         if (store.pendingOperations().isNotEmpty()) {
-            syncLocked()
+            val outcome = syncLocked()
             val local = store.readSnapshot()
-            if (local?.conflictOperationId != null || local?.pendingFinish == true && store.pendingOperations().isNotEmpty()) return@withLock local
+            if (outcome.sessionExpired || !isPaired() || local?.conflictOperationId != null ||
+                (local?.pendingFinish == true && store.pendingOperations().isNotEmpty())) {
+                return@withLock local
+            }
+            if (outcome.pending && outcome.message == WorkoutSyncCoordinator.OFFLINE_MESSAGE) {
+                throw java.io.IOException("offline")
+            }
         }
         val active = try {
             api.active()
@@ -89,10 +96,16 @@ class WorkoutRepository private constructor(context: Context) {
                 ownEdits && remote?.id != local?.session?.id -> local
                 remote == null -> null
                 local?.session?.id == remote.id -> {
-                    val rest = RestSync.forAdoption(local, remote, pending, System.currentTimeMillis())
+                    val nowMs = System.currentTimeMillis()
+                    val rest = RestSync.forAdoption(local, remote, pending, nowMs)
+                    val projected = SessionProjection.project(remote, pending)
+                    val timers = reconcileAdoptedTimers(local, projected, nowMs)
+                    val lastLogged = local.lastLoggedSetId?.takeIf { id ->
+                        projected.exercises.any { e -> e.sets.any { it.id == id && it.done } }
+                    }
 
                     local.copy(
-                        session = SessionProjection.project(remote, pending),
+                        session = projected,
                         unit = active.unit,
                         defaultRestSeconds = active.restSeconds,
                         trackRir = active.trackRir != false,
@@ -101,7 +114,9 @@ class WorkoutRepository private constructor(context: Context) {
                         restEndsAtEpochMs = rest.deadlineMs,
                         restGeneration = rest.generation,
                         pausedRestRemainingMs = rest.pausedRemainingMs,
-                        restDurationMs = rest.durationMs
+                        restDurationMs = rest.durationMs,
+                        lastLoggedSetId = lastLogged,
+                        setTimers = timers
                     )
                 }
                 else -> {
@@ -179,8 +194,10 @@ class WorkoutRepository private constructor(context: Context) {
         // Preserve canonical values when the UI submits an untouched load in display units,
         // including loads carried forward from an earlier logged working set of the same kind.
         val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
-        val carriedKg = if (setIndex >= 0) carriedLoadKg(exercise, setIndex) else null
-        val aim = if (setIndex >= 0 && !set.warmup) liveAim(snapshot, exercise)[setIndex] else null
+        val isWarmup = set.warmup || (setIndex >= 0 && exercise.prescription.getOrNull(setIndex)?.warmup == true)
+        val loadEditable = resolveLoadEntry(exercise, set, isWarmup) in EDITABLE_LOAD_MODES
+        val carriedKg = if (setIndex >= 0 && !isWarmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
+        val aim = if (setIndex >= 0 && !isWarmup) liveAim(snapshot, exercise)[setIndex] else null
         val baselineKg = startingLoadKg(set, aim, carriedKg)
         val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * LB_PER_KG else it }
         val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->
@@ -188,7 +205,7 @@ class WorkoutRepository private constructor(context: Context) {
         } }
         val weightKg = if (displayWeight != null && baselineDisplay != null && kotlin.math.abs(displayWeight - baselineDisplay) < 1e-9)
             baselineKg else listedKg ?: displayWeight?.let { if (snapshot.unit == "lb") it / LB_PER_KG else it }
-        val actualRir = RirPolicy.normalize(rir, set.warmup)
+        val actualRir = RirPolicy.normalize(rir, isWarmup)
         val timed = durationSeconds != null
         val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true)
         queueSetPatch(snapshot, exercise, set, patch)
@@ -397,7 +414,11 @@ class WorkoutRepository private constructor(context: Context) {
 
     fun clearNotice() = store.clearNotice()
 
-    suspend fun syncPending(): SyncOutcome = gate.withLock { syncLocked() }
+    suspend fun syncPending(): SyncOutcome = gate.withLock {
+        syncLocked().also { outcome ->
+            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) scheduleSync()
+        }
+    }
 
     private suspend fun syncLocked(): SyncOutcome {
         if (store.pendingOperations().isNotEmpty() && !isPaired()) {
@@ -411,7 +432,8 @@ class WorkoutRepository private constructor(context: Context) {
     suspend fun resolveConflict(keepWatchValue: Boolean) {
         gate.withLock {
             sync.resolveConflict(keepWatchValue)
-            syncLocked()
+            val outcome = syncLocked()
+            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) scheduleSync()
         }
     }
 
@@ -448,7 +470,7 @@ class WorkoutRepository private constructor(context: Context) {
             addProperty("occurredAt", occurredAt.toString())
         }
         val nowEpochMs = System.currentTimeMillis()
-        val pausedRest = if (pause) snapshot.restEndsAtEpochMs?.let { RestTimerPolicy.remainingMs(it, nowEpochMs) } else null
+        val pausedRest = if (pause) snapshot.restEndsAtEpochMs?.let { RestTimerPolicy.remainingMs(it, nowEpochMs) }?.takeIf { it > 0L } else null
         val resumedDeadline = if (pause) null else RestTimerPolicy.resumeDeadline(snapshot.pausedRestRemainingMs, nowEpochMs)
         val nextSession = if (pause) snapshot.session.copy(pausedAt = occurredAt.toString()) else snapshot.session.copy(
             pausedAt = null,
@@ -516,7 +538,7 @@ class WorkoutRepository private constructor(context: Context) {
                     originDeviceId = secureStore.deviceId()
                 )
             }
-            !patch.done && snapshot.restEndsAtEpochMs != null -> {
+            !shouldRest && (snapshot.restEndsAtEpochMs != null || snapshot.pausedRestRemainingMs != null) -> {
                 val restObj = JsonObject().apply {
                     addProperty("action", "skip")
                     addProperty("generation", UUID.randomUUID().toString())
@@ -575,9 +597,10 @@ class WorkoutRepository private constructor(context: Context) {
 
     companion object {
         const val SYNC_WORK = "workout-wear-sync"
-        const val LB_PER_KG = 2.2046226218
+        const val LB_PER_KG = 2.20462262185
         /** Mirrors the API: one timed set lasts at most two hours. */
         const val MAX_SET_SECONDS = 7_200
+        private val EDITABLE_LOAD_MODES = setOf("external", "added", "assistance")
         private const val SYNC_BACKOFF_SECONDS = 15L
         private const val MAX_RACE_RETRIES = 5
 
@@ -589,6 +612,37 @@ class WorkoutRepository private constructor(context: Context) {
 
         fun hasLoggedWorkingSet(session: WorkoutSession): Boolean =
             session.exercises.any { exercise -> exercise.sets.any { it.done && !it.warmup } }
+
+        /**
+         * Keeps watch-local timed-set stopwatches aligned with phone changes: drops timers for sets
+         * already logged or removed on the phone, and freezes/resumes running timers when the phone
+         * pauses or resumes the workout.
+         */
+        internal fun reconcileAdoptedTimers(
+            local: WorkoutSnapshot,
+            projected: WorkoutSession,
+            nowMs: Long
+        ): Map<String, SetTimerSnapshot> {
+            val timers = local.setTimers.orEmpty()
+            if (timers.isEmpty()) return emptyMap()
+            val openSetIds = projected.exercises.asSequence()
+                .flatMap { it.sets.asSequence() }
+                .filter { !it.done }
+                .map { it.id }
+                .toSet()
+            val becamePaused = local.session.pausedAt == null && projected.pausedAt != null
+            val becameResumed = local.session.pausedAt != null && projected.pausedAt == null
+            val pauseAtMs = if (becamePaused) {
+                projected.pausedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: nowMs
+            } else nowMs
+            return timers.filterKeys { it in openSetIds }.mapValues { (_, timer) ->
+                when {
+                    becamePaused -> timer.pause(pauseAtMs)
+                    becameResumed -> timer.resume(nowMs)
+                    else -> timer
+                }
+            }
+        }
 
         private fun firstIncomplete(session: WorkoutSession): String? =
             session.exercises.firstOrNull { exercise -> exercise.sets.any { !it.done } }?.id

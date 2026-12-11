@@ -222,7 +222,13 @@ class WorkoutOngoingService : Service() {
      */
     private fun scheduleTimerAlert(snapshot: WorkoutSnapshot): Long? {
         if (snapshot.session.pausedAt != null || !snapshot.session.active || snapshot.pendingFinish) return null
+        val doneSetIds = snapshot.session.exercises.asSequence()
+            .flatMap { it.sets.asSequence() }
+            .filter { it.done }
+            .map { it.id }
+            .toSet()
         val (setId, timer) = snapshot.setTimers.orEmpty().entries
+            .filter { (id, _) -> id !in doneSetIds }
             .mapNotNull { (id, timer) -> timer.countdownEndsAt()?.let { id to timer } }
             .minByOrNull { (_, timer) -> timer.countdownEndsAt()!! } ?: return null
         val deadline = timer.countdownEndsAt() ?: return null

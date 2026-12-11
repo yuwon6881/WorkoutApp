@@ -11,12 +11,14 @@ import kotlinx.coroutines.withContext
 class ApiFailure(val statusCode: Int, message: String) : Exception(message)
 
 class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTokenStore) : WorkoutGateway {
-    private var integrationPending = false
+    @Volatile private var integrationPending = false
     private val gson: Gson = GsonBuilder().serializeNulls().create()
     @Volatile private var lastActiveEtag: String? = null
     @Volatile private var lastActiveResponse: ActiveWorkoutResponse? = null
 
     override suspend fun startPairing(): PairingStart {
+        lastActiveEtag = null
+        lastActiveResponse = null
         val deviceToken = secureStore.deviceToken()
         val body = JsonObject().apply {
             addProperty("deviceId", secureStore.deviceId())
@@ -114,6 +116,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             if (connection.getHeaderField("X-Fitness-Integration-Pending") == "1") integrationPending = true
             if (T::class.java == Unit::class.java || responseText.isBlank()) Unit as T
             else gson.fromJson(responseText, T::class.java)
+                ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
         } finally {
             connection.disconnect()
         }
@@ -148,6 +151,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             }
             if (connection.getHeaderField("X-Fitness-Integration-Pending") == "1") integrationPending = true
             val parsed = gson.fromJson(responseText, ActiveWorkoutResponse::class.java)
+                ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
             lastActiveEtag = connection.getHeaderField("ETag")
             lastActiveResponse = parsed
             parsed

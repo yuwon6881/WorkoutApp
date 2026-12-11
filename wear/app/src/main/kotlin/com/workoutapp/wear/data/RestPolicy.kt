@@ -95,14 +95,16 @@ object RestPolicy {
         val partners = session.exercises.filter { supersetGroup(it.sequenceGroup) == group }
             .sortedBy { supersetOrder(it.sequenceGroup, it.position) }
         if (partners.size < 2) return null
-        return group + (partners.indexOfFirst { it.id == exercise.id } + 1)
+        val index = partners.indexOfFirst { it.id == exercise.id }
+        return if (index < 0) null else group + (index + 1)
     }
 
-    private fun supersetGroup(value: String): String = Regex("^[A-Za-z]+")
-        .find(value.trim())?.value?.uppercase().orEmpty()
+    private fun supersetGroup(value: String?): String = value?.trim()?.let {
+        Regex("^[A-Za-z]+").find(it)?.value?.uppercase()
+    }.orEmpty()
 
-    private fun supersetOrder(value: String, position: Int): Int
-        = Regex("\\d+").find(value)?.value?.toIntOrNull() ?: position + 1
+    private fun supersetOrder(value: String?, position: Int): Int =
+        value?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() } ?: (position + 1)
 
     private fun isWarmup(exercise: WorkoutExercise, set: WorkoutSet, setIndex: Int? = null): Boolean {
         val index = setIndex ?: exercise.sets.indexOfFirst { it.id == set.id }.takeIf { it >= 0 } ?: set.position

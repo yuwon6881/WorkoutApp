@@ -164,16 +164,14 @@ fun RestPage(
                 }
                 if (nextUp != null && showNextUp) {
                     if (compact) {
-                        Text(
-                            nextUp.detail,
+                        FittedText(
+                            listOf(nextUp.detail, nextUp.shortDetail).distinct(),
                             modifier = Modifier
                                 .widthIn(max = 148.dp)
                                 .semantics { contentDescription = "Next up: ${nextUp.exerciseName}, ${nextUp.detail}" },
                             style = contextStyle,
                             color = Palette.Muted,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = TextAlign.Center
                         )
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {

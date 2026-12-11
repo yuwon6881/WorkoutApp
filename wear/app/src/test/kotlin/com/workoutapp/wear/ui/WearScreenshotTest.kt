@@ -73,6 +73,12 @@ class WearScreenshotTest {
             val conflicted = snapshot(pendingFinish = true, conflictOperationId = operation.id, conflictSession = FakeWorkouts.session.copy(revision = 9))
             ConflictReview(conflicted, operation, "kg", false, null, false, false, null, {}, {})
         },
+        "22b-conflict-rest" to {
+            val operation = FakeWorkouts.operation("rest").copy(requestJson = """{"action":"extend","seconds":30}""")
+            val remoteRest = com.workoutapp.wear.data.SessionRest(generation = "g2", status = "paused", pausedRemainingMs = 45_000L)
+            val conflicted = snapshot(conflictOperationId = operation.id, conflictSession = FakeWorkouts.session.copy(revision = 9, rest = remoteRest))
+            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, {}, {})
+        },
         "23-disconnect-confirm" to {
             ConfirmDialog(true, "Disconnect watch?", "You'll need to pair it again.", true, {}, {})
         },
@@ -96,7 +102,17 @@ class WearScreenshotTest {
         "31-adjust-seconds" to {
             ValueAdjuster("Time", "0:45", "Target 45 sec", canDecrease = true, onStep = {}, onDone = {})
         },
-        "32-active-set-dropset" to { Active(snapshot(activeExerciseId = "dropset")) }
+        "32-active-set-dropset" to { Active(snapshot(activeExerciseId = "dropset")) },
+        "33-active-set-superset" to {
+            val paired = FakeWorkouts.session.copy(exercises = FakeWorkouts.session.exercises.mapIndexed { index, ex ->
+                when (index) {
+                    0 -> ex.copy(sequenceGroup = "A1")
+                    1 -> ex.copy(sequenceGroup = "A2")
+                    else -> ex
+                }
+            })
+            Active(snapshot(session = paired, activeExerciseId = "bench"))
+        }
     )
 
     @Composable

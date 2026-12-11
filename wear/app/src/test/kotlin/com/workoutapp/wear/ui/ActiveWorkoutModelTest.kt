@@ -1,5 +1,6 @@
 package com.workoutapp.wear.ui
 
+import com.workoutapp.wear.data.RestPolicy
 import com.workoutapp.wear.data.SetPrescription
 import com.workoutapp.wear.data.SetSuggestion
 import com.workoutapp.wear.data.WorkoutExercise
@@ -158,6 +159,26 @@ class ActiveWorkoutModelTest {
         assertEquals(100.0, carriedLoadKg(straightThird, 2)!!, 0.0)
         assertNull(carriedLoadKg(straightThird, 0))
         assertNull(carriedLoadKg(straightThird, 9))
+
+        val relativePercentNote = afterWorking.copy(prescription = afterWorking.prescription.take(2) + SetPrescription(repMin = 5, repMax = 5, notes = "Percentage of top set"))
+        assertNull(carriedLoadKg(relativePercentNote, 2))
+    }
+
+    @Test
+    fun rpeFiveOrLowerMapsToFivePlusRirAndOrphanSupersetHasNoLabel() {
+        val easy = WorkoutExercise(
+            id = "easy",
+            name = "Row",
+            sequenceGroup = "A1",
+            prescription = listOf(SetPrescription(repMin = 10, repMax = 12)),
+            sets = listOf(WorkoutSet(id = "e1", position = 0, weightKg = 50.0, reps = 10, rpe = 5.0, rir = null))
+        )
+        val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(easy)), activeExerciseId = "easy"))
+        assertEquals("5+", model.startingRir)
+        assertNull(model.superset)
+        val partner = WorkoutExercise(id = "p2", name = "Press", sequenceGroup = "A2")
+        val missing = WorkoutExercise(id = "not-in-session", name = "Ghost", sequenceGroup = "A1")
+        assertNull(RestPolicy.supersetLabel(WorkoutSession(exercises = listOf(easy, partner)), missing))
     }
 
     @Test

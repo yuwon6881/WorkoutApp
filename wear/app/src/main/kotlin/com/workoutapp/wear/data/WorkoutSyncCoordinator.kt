@@ -58,14 +58,17 @@ class WorkoutSyncCoordinator(
                 catch (_: Exception) { /* Saved workout and durable server queue remain authoritative. */ }
                 return SyncOutcome(finished = true)
             }
-            var resumedRestRunning = false
+            var adoptedRest: RestSyncState? = null
+            var queueDrained = false
             store.acknowledge(operation.sequence) { current, remaining ->
-                // Pause and resume mint their rest generation server-side; adopt it once the queue
-                // drains so a later +30/-30/Skip sends the server's generation and never double-buzzes.
-                val rest = if ((operation.type == "pause" || operation.type == "resume") && server.rest != null) {
+                // Pause, resume and rest mutations finalize their rest generation and clamped deadline
+                // server-side; adopt them once the queue drains so later +30/-30/Skip send the server's
+                // generation and never double-buzz or keep a cleared rest alive.
+                val rest = if (operation.type in REST_AUTHORITATIVE_OPERATIONS) {
                     RestSync.forAdoption(current, server, remaining, System.currentTimeMillis())
                 } else null
-                resumedRestRunning = operation.type == "resume" && rest?.deadlineMs != null && remaining.none { it.sessionId == server.id }
+                adoptedRest = rest
+                queueDrained = remaining.none { it.sessionId == server.id }
                 current.copy(
                     session = SessionProjection.project(server, remaining),
                     pendingFinish = remaining.any { it.type == "finish" },
@@ -75,7 +78,10 @@ class WorkoutSyncCoordinator(
                     restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
                 )
             }
-            if (resumedRestRunning) WorkoutOngoingService.startRest(context, server.name)
+            if (adoptedRest != null && queueDrained) {
+                if (adoptedRest?.deadlineMs != null) WorkoutOngoingService.startRest(context, server.name)
+                else WorkoutOngoingService.update(context, server.name)
+            }
         }
     }
 
@@ -93,21 +99,35 @@ class WorkoutSyncCoordinator(
             val request = gson.fromJson(operation.requestJson, JsonObject::class.java)
             request.addProperty("revision", remote.revision)
             request.addProperty("mutationId", id)
-            if (operation.type == "pause" || operation.type == "resume") request.addProperty("occurredAt", Instant.now().toString())
+            val eventInstant = workoutEventInstant(Instant.now(), remote).toString()
+            if (operation.type == "pause" || operation.type == "resume") request.addProperty("occurredAt", eventInstant)
             // A same-revision refusal is about the timestamp itself (it no longer follows the last
             // pause or resume), so keeping the watch's finish means finishing now.
-            if (operation.type == "finish" && remote.revision == operation.revision) request.addProperty("finishedAt", Instant.now().toString())
+            if (operation.type == "finish" && remote.revision == operation.revision) request.addProperty("finishedAt", eventInstant)
+            if (operation.type == "rest") SyncMergePolicy.addExpectedGeneration(request, remote.rest?.generation)
             store.rewriteOperation(operation.sequence, id, remote.revision, request.toString(), gson.toJson(remote))
         } else {
             store.removeOperation(operation.sequence)
         }
-        store.update { current, remaining ->
-            current?.copy(
+        var updatedRest: RestSyncState? = null
+        val updated = store.update { current, remaining ->
+            if (current == null) return@update null
+            val rest = if (!keepWatchValue) RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis()) else null
+            updatedRest = rest
+            current.copy(
                 session = SessionProjection.project(remote, remaining),
                 pendingFinish = remaining.any { it.type == "finish" },
                 conflictOperationId = null,
-                conflictSession = null
+                conflictSession = null,
+                restEndsAtEpochMs = if (rest != null) rest.deadlineMs else current.restEndsAtEpochMs,
+                restGeneration = if (rest != null) rest.generation else current.restGeneration,
+                pausedRestRemainingMs = if (rest != null) rest.pausedRemainingMs else current.pausedRestRemainingMs,
+                restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
             )
+        }
+        if (updated != null && updatedRest != null) {
+            if (updatedRest?.deadlineMs != null) WorkoutOngoingService.startRest(context, updated.session.name)
+            else WorkoutOngoingService.update(context, updated.session.name)
         }
     }
 
@@ -199,9 +219,28 @@ class WorkoutSyncCoordinator(
         } catch (lookup: Exception) {
             null
         } ?: return
-        store.update { current, remaining ->
+        var adoptedRest: RestSyncState? = null
+        val updated = store.update { current, remaining ->
             if (current?.session?.id != remote.id) current
-            else current.copy(session = SessionProjection.project(remote, remaining), pendingFinish = remaining.any { it.type == "finish" })
+            else {
+                val rest = if (operation.type in REST_AUTHORITATIVE_OPERATIONS) {
+                    RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis())
+                } else null
+                adoptedRest = rest
+                current.copy(
+                    session = SessionProjection.project(remote, remaining),
+                    pendingFinish = remaining.any { it.type == "finish" },
+                    lastLoggedSetId = current.lastLoggedSetId?.takeUnless { it == operation.setId },
+                    restEndsAtEpochMs = if (rest != null) rest.deadlineMs else current.restEndsAtEpochMs,
+                    restGeneration = if (rest != null) rest.generation else current.restGeneration,
+                    pausedRestRemainingMs = if (rest != null) rest.pausedRemainingMs else current.pausedRestRemainingMs,
+                    restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
+                )
+            }
+        }
+        if (updated != null && adoptedRest != null) {
+            if (adoptedRest?.deadlineMs != null) WorkoutOngoingService.startRest(context, updated.session.name)
+            else WorkoutOngoingService.update(context, updated.session.name)
         }
     }
 
@@ -228,6 +267,7 @@ class WorkoutSyncCoordinator(
     private fun countLabel(count: Int, noun: String) = "$count ${if (count == 1) noun else "${noun}s"}"
 
     companion object {
+        private val REST_AUTHORITATIVE_OPERATIONS = setOf("pause", "resume", "rest")
         private const val MAX_REBASES_PER_SYNC = 3
         const val OFFLINE_MESSAGE = "Waiting for a connection to sync this workout."
     }

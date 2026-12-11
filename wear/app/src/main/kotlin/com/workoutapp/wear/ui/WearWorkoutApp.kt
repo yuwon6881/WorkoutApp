@@ -23,6 +23,7 @@ import com.workoutapp.wear.data.SyncOutcome
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSnapshot
 import com.workoutapp.wear.ui.theme.WearWorkoutTheme
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -107,13 +108,20 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                 pairingChecking = true
                 try {
                     val status = repository.pollPairing()
+                    error = null
                     if (status.status == "approved") {
                         pairingCode = null
                         pairingExpiry = null
                         paired = true
                         message = "Connected."
                         // The refresh loop retries on its own, so a failed first read is not an approval failure.
-                        runCatching { repository.refresh() }
+                        try {
+                            repository.refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Refresh loop handles retry cleanly.
+                        }
                         return@repeatOnLifecycle
                     }
                     if (status.status == "expired") {
@@ -123,6 +131,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         message = "Code expired. Pair again."
                         return@repeatOnLifecycle
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     if (offlineCodeExpired(failure, pairingExpiry, System.currentTimeMillis())) {
                         // Offline past its expiry the code can no longer be approved, so stop counting at zero.
@@ -130,6 +140,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         // still collects it rather than leaving an unclaimed device behind.
                         pairingCode = null
                         pairingExpiry = null
+                        error = null
                         message = "Code expired. Pair again."
                         return@repeatOnLifecycle
                     }
@@ -237,6 +248,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         error = error,
                         runAction = ::runAction,
                         setMessage = { message = it },
+                        setError = { error = it },
                         onStartPairing = { startPairing("Waiting for approval.") },
                         onEnableNotifications = onEnableNotifications
                     )
@@ -261,9 +273,19 @@ private fun ActiveRoute(
     error: String?,
     runAction: (suspend () -> Unit) -> Unit,
     setMessage: (String?) -> Unit,
+    setError: (String?) -> Unit,
     onStartPairing: () -> Unit,
     onEnableNotifications: () -> Unit
 ) {
+    fun runRestChange(change: () -> Unit) {
+        try {
+            setError(null)
+            change()
+        } catch (failure: Exception) {
+            setError(FailureText.of(failure, "That didn't work. Try again."))
+        }
+    }
+
     ActiveWorkoutScreen(
         snapshot = active,
         nowEpochMs = nowEpochMs,
@@ -285,9 +307,9 @@ private fun ActiveRoute(
         onCountdownFinished = repository::claimSetTimerAlert,
         onRestExpired = repository::claimRestAlert,
         onUndoLastSet = { runAction { repository.undoLastSet(); setMessage("Set undone. Log it again when ready.") } },
-        onExtendRest = { repository.extendRest(REST_ADJUST_SECONDS) },
-        onShortenRest = { repository.shortenRest(REST_ADJUST_SECONDS) },
-        onSkipRest = { repository.skipRest() },
+        onExtendRest = { runRestChange { repository.extendRest(REST_ADJUST_SECONDS) } },
+        onShortenRest = { runRestChange { repository.shortenRest(REST_ADJUST_SECONDS) } },
+        onSkipRest = { runRestChange { repository.skipRest() } },
         onPauseResume = {
             val pausing = active.session.pausedAt == null
             runAction {

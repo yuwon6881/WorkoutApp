@@ -55,6 +55,8 @@ class WorkoutFormatTest {
         assertNull(stepLoad(0.0, 2.5, increase = false))
         assertEquals(66.11, stepLoad(60.6, 5.51, increase = true)!!, 1e-9)
         val rack = listOf(2.5, 6.0, 12.5)
+        assertNull(stepLoad(null, 0.0, increase = false, available = rack))
+        assertEquals(2.5, stepLoad(null, 0.0, increase = true, available = rack)!!, 0.0)
         assertEquals(6.0, stepLoad(2.5, 0.0, increase = true, available = rack)!!, 0.0)
         assertEquals(6.0, stepLoad(12.5, 0.0, increase = false, available = rack)!!, 0.0)
     }

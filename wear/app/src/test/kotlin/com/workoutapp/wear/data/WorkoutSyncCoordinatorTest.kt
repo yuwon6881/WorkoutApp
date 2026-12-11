@@ -211,6 +211,81 @@ class WorkoutSyncCoordinatorTest {
         store.close()
     }
 
+    @Test
+    fun `acknowledging a rest shorten that cleared on the server clears the watch rest`() = runBlocking {
+        val runningServer = session().copy(
+            rest = SessionRest(generation = "gen-1", status = "running", deadlineUtc = "2026-09-25T10:05:00Z", durationMs = 90_000L)
+        )
+        val localShortened = runningServer.toSnapshot().copy(
+            restEndsAtEpochMs = System.currentTimeMillis() + 15_000L,
+            restGeneration = "watch-short-gen",
+            restDurationMs = 90_000L
+        )
+        val shortenOp = PendingOperation(
+            sequence = 0,
+            id = "shorten-1",
+            type = "rest",
+            sessionId = runningServer.id,
+            revision = runningServer.revision,
+            requestJson = """{"revision":${runningServer.revision},"mutationId":"shorten-1","action":"shorten","seconds":30,"generation":"watch-short-gen","expectedGeneration":"gen-1"}""",
+            baselineJson = gson.toJson(runningServer),
+            createdAt = "2026-09-25T10:04:50Z",
+            attempted = false
+        )
+        val store = WorkoutStore(context)
+        store.enqueue(localShortened, shortenOp)
+        val gateway = FakeWorkoutGateway(runningServer, restResult = SessionRest(generation = null, status = "idle"))
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.pending)
+        assertFalse(outcome.conflict)
+        assertEquals(null, store.readSnapshot()?.restGeneration)
+        assertEquals(null, store.readSnapshot()?.restEndsAtEpochMs)
+        store.close()
+    }
+
+    @Test
+    fun `choosing use workoutapp on a rest conflict immediately adopts the server rest`() = runBlocking {
+        val serverDeadlineMs = System.currentTimeMillis() + 90_000L
+        val serverRest = SessionRest(
+            generation = "phone-rest-gen",
+            status = "running",
+            deadlineUtc = java.time.Instant.ofEpochMilli(serverDeadlineMs).toString(),
+            durationMs = 120_000L
+        )
+        val remote = session().copy(revision = 5, rest = serverRest)
+        val restOp = PendingOperation(
+            sequence = 0,
+            id = "rest-conflict-op",
+            type = "rest",
+            sessionId = remote.id,
+            revision = 4,
+            requestJson = """{"revision":4,"mutationId":"rest-conflict-op","action":"skip","generation":"watch-skip","expectedGeneration":"old-gen"}""",
+            baselineJson = gson.toJson(session()),
+            createdAt = "2026-09-25T10:00:00Z",
+            attempted = true
+        )
+        val conflicted = session().toSnapshot().copy(
+            restEndsAtEpochMs = null,
+            restGeneration = null,
+            conflictOperationId = restOp.id,
+            conflictSession = remote
+        )
+        val store = WorkoutStore(context)
+        store.enqueue(conflicted, restOp)
+        val gateway = FakeWorkoutGateway(remote)
+
+        WorkoutSyncCoordinator(context, store, gateway).resolveConflict(keepWatchValue = false)
+
+        val resolved = store.readSnapshot()!!
+        assertEquals(null, resolved.conflictOperationId)
+        assertEquals("phone-rest-gen", resolved.restGeneration)
+        assertEquals(serverDeadlineMs, resolved.restEndsAtEpochMs)
+        assertEquals(120_000L, resolved.restDurationMs)
+        store.close()
+    }
+
     private fun setOperation(id: String, setId: String, baseline: WorkoutSession, weightKg: Double, reps: Int, sequence: Long) = PendingOperation(
         sequence = sequence,
         id = id,
@@ -258,7 +333,8 @@ class WorkoutSyncCoordinatorTest {
         start: WorkoutSession,
         var offline: Boolean = false,
         private val startsRest: Boolean = false,
-        private val resumedRest: SessionRest? = null
+        private val resumedRest: SessionRest? = null,
+        private val restResult: SessionRest? = null
     ) : WorkoutGateway {
         var remote = start
             private set
@@ -279,6 +355,7 @@ class WorkoutSyncCoordinatorTest {
                 "finish" -> remote.copy(active = false, finishedAt = request.get("finishedAt").asString, revision = remote.revision + 1)
                 "pause" -> remote.copy(pausedAt = request.get("occurredAt").asString, revision = remote.revision + 1)
                 "resume" -> remote.copy(pausedAt = null, revision = remote.revision + 1, rest = resumedRest ?: remote.rest)
+                "rest" -> remote.copy(revision = remote.revision + 1, rest = restResult ?: remote.rest)
                 else -> error("Unexpected operation ${operation.type}")
             }
             return remote

@@ -1,5 +1,6 @@
 package com.workoutapp.wear.ui
 
+import com.workoutapp.wear.data.Progression
 import com.workoutapp.wear.data.SetPrescription
 import com.workoutapp.wear.data.SetSuggestion
 import com.workoutapp.wear.data.WorkoutExercise
@@ -93,5 +94,39 @@ class LiveAimTest {
         assertEquals(8, model.startingReps)
         assertEquals("2", model.startingRir)
         assertEquals("A1", model.superset)
+    }
+
+    @Test
+    fun fallsBackToProgressionStepWhenLoadStepIsMissingOrZero() {
+        val half = history.copy(suggestedLoadKg = 50.0)
+        val sets = listOf(
+            set(0, weightKg = 50.0, reps = 6, rpe = 9.0, rir = "1", done = true, suggestion = half),
+            set(1, weightKg = 50.0, suggestion = half)
+        )
+        val zeroStep = exercise(sets).copy(loadStepKg = 0.0, progression = Progression(stepKg = 1.25))
+        val aimed = aim(zeroStep)
+        // 46.25 kg is reachable only through progression.stepKg (1.25), not 2.5 or a disabled 0.0 step.
+        assertEquals(46.25, aimed[1]!!.weightKg!!, 0.001)
+    }
+
+    @Test
+    fun readsRirWhenRpeIsNullAndHonorsHiddenRirOnSetPage() {
+        val sets = listOf(set(0, reps = 6, rpe = null, rir = "1", done = true), set(1))
+        val aimed = aim(exercise(sets))
+        assertAim(AimedInputs(92.5, 8, 8.0, "2"), aimed[1])
+
+        // When trackRir is false, live aiming reads logged effort as the target reserve (so 6 vs 8 reps = -2,
+        // aiming 95 kg) and keeps startingRir null instead of leaking a hidden target.
+        val unrated = listOf(
+            set(0, reps = 6, rpe = 9.0, rir = "1", done = true),
+            set(1, rpe = null, rir = null)
+        )
+        val hiddenModel = activeSetModel(snapshot(
+            session = WorkoutSession(exercises = listOf(exercise(unrated))),
+            activeExerciseId = "e",
+            trackRir = false
+        ))
+        assertEquals(95.0, hiddenModel.startingLoad!!, 0.0)
+        assertEquals(null, hiddenModel.startingRir)
     }
 }

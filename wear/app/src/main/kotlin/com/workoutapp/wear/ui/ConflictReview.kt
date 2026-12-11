@@ -19,6 +19,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
+import com.google.gson.JsonParser
 import com.workoutapp.wear.R
 import com.workoutapp.wear.data.PendingOperation
 import com.workoutapp.wear.data.WorkoutSession
@@ -65,20 +66,9 @@ fun ConflictReview(
             item { ComparisonCard("WorkoutApp", conflictSetLines(remoteSet, unit, snapshot.trackRir, timed), highlighted = false, spec = spec, scope = this) }
             item { ComparisonCard("This watch", conflictSetLines(localSet, unit, snapshot.trackRir, timed), highlighted = true, spec = spec, scope = this) }
         } else if (remote != null) {
-            item {
-                ComparisonCard(
-                    "WorkoutApp",
-                    ConflictLines(listOf(if (remote.active) "In progress" else "Finished"), loggedSetsSummary(remote)),
-                    highlighted = false, spec = spec, scope = this
-                )
-            }
-            item {
-                ComparisonCard(
-                    "This watch",
-                    ConflictLines(listOf(if (snapshot.pendingFinish) "Finished" else "Paused or resumed"), loggedSetsSummary(snapshot.session)),
-                    highlighted = true, spec = spec, scope = this
-                )
-            }
+            val (remoteLines, watchLines) = conflictSessionLines(snapshot, operation, remote)
+            item { ComparisonCard("WorkoutApp", remoteLines, highlighted = false, spec = spec, scope = this) }
+            item { ComparisonCard("This watch", watchLines, highlighted = true, spec = spec, scope = this) }
         }
         if (pairingPromptVisible(pairingRequired, pairingCode)) item {
             PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, Modifier.listRow(this, spec))
@@ -144,6 +134,53 @@ internal fun loggedSetsSummary(session: WorkoutSession): List<String> {
     val sets = session.exercises.flatMap { it.sets }
     val count = "${sets.count { it.done }}/${sets.size}"
     return listOf("$count sets logged", "$count sets")
+}
+
+/** Pair of (WorkoutApp, This watch) cards for session-level conflicts: finish, pause/resume, and rest. */
+internal fun conflictSessionLines(
+    snapshot: WorkoutSnapshot,
+    operation: PendingOperation?,
+    remote: WorkoutSession
+): Pair<ConflictLines, ConflictLines> {
+    if (operation?.type == "rest") {
+        val remoteRest = remote.rest
+        val remoteMain = when (remoteRest?.status) {
+            "running" -> "Rest running"
+            "paused" -> "Rest paused"
+            else -> "No rest"
+        }
+        val remoteExtra = when {
+            remoteRest?.status == "paused" && (remoteRest.pausedRemainingMs ?: 0L) > 0L ->
+                listOf(formatClock(((remoteRest.pausedRemainingMs ?: 0L) + 999L) / 1_000L))
+            else -> emptyList()
+        }
+        return ConflictLines(listOf(remoteMain), remoteExtra) to ConflictLines(listOf(watchRestActionLabel(operation)))
+    }
+    val remoteState = when {
+        !remote.active -> "Finished"
+        operation?.type in setOf("pause", "resume") && remote.pausedAt != null -> "Paused"
+        else -> "In progress"
+    }
+    val watchState = when {
+        snapshot.pendingFinish || operation?.type == "finish" -> "Finished"
+        operation?.type == "pause" -> "Paused"
+        operation?.type == "resume" -> "Resumed"
+        else -> "Paused or resumed"
+    }
+    return ConflictLines(listOf(remoteState), loggedSetsSummary(remote)) to
+        ConflictLines(listOf(watchState), loggedSetsSummary(snapshot.session))
+}
+
+private fun watchRestActionLabel(operation: PendingOperation): String {
+    val request = runCatching { JsonParser.parseString(operation.requestJson).asJsonObject }.getOrNull()
+    val action = request?.get("action")?.takeIf { !it.isJsonNull }?.asString
+    val seconds = request?.get("seconds")?.takeIf { !it.isJsonNull }?.runCatching { asInt }?.getOrNull()
+    return when (action) {
+        "extend" -> if (seconds != null) "Rest +${seconds} s" else "Rest extended"
+        "shorten" -> if (seconds != null) "Rest −${seconds} s" else "Rest shortened"
+        "skip" -> "Rest skipped"
+        else -> "Rest changed"
+    }
 }
 
 internal fun conflictSetLines(set: WorkoutSet?, unit: String, trackRir: Boolean, timed: Boolean): ConflictLines {
