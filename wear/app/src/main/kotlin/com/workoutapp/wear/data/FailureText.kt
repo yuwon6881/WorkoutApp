@@ -16,5 +16,5 @@ object FailureText {
         else -> fallback
     }
 
-    const val OFFLINE = "No connection. Try again when the watch is online."
+    const val OFFLINE = "No connection."
 }

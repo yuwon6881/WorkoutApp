@@ -36,7 +36,7 @@ class WearScreenshotTest {
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "01-pairing-start" to { PairingScreen(null, null, now, false, null, null) {} },
         "02-pairing-code" to { PairingScreen("K7QM2XRP", "2026-09-25T10:36:47Z", now, false, null, null) {} },
-        "03-pairing-error" to { PairingScreen(null, null, now, false, null, "WorkoutApp is unreachable. Check the watch's connection and try again.") {} },
+        "03-pairing-error" to { PairingScreen(null, null, now, false, null, "No connection.") {} },
         "04-no-workout" to { NoWorkoutScreen(false, null, null, {}, {}) },
         "05-active-set" to { Active(snapshot()) },
         "06-active-set-warmup" to { Active(snapshot(session = FakeWorkouts.warmupFirst)) },
@@ -56,7 +56,7 @@ class WearScreenshotTest {
         "13-overview-paused-pending" to { Active(snapshot(session = FakeWorkouts.paused), queued = 2, page = 1) },
         "14-overview-reconnect" to { Active(snapshot(), queued = 4, pairingRequired = true, page = 1, notifications = false) },
         "15-set-paused" to { Active(snapshot(session = FakeWorkouts.paused, pausedRestRemainingMs = 45_000)) },
-        "16-set-error" to { Active(snapshot(), error = "WorkoutApp could not complete that action.") },
+        "16-set-error" to { Active(snapshot(), error = "That didn't work. Try again.") },
         "17-all-logged" to { Active(snapshot(session = FakeWorkouts.allDone)) },
         "18-finish-confirm" to {
             ConfirmDialog(true, "Finish workout?", finishConfirmationMessage(1, 13), false, {}, {})
@@ -74,7 +74,7 @@ class WearScreenshotTest {
             ConflictReview(conflicted, operation, "kg", false, null, false, false, null, {}, {})
         },
         "23-disconnect-confirm" to {
-            ConfirmDialog(true, "Disconnect watch?", "You will need a new pairing code to use this watch again.", true, {}, {})
+            ConfirmDialog(true, "Disconnect watch?", "You'll need to pair it again.", true, {}, {})
         },
         "24-active-set-timed-countdown" to { Active(snapshot(activeExerciseId = "plank")) },
         "24b-active-set-timed-countdown-running" to {

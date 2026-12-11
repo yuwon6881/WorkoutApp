@@ -54,7 +54,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
             try {
                 action()
             } catch (failure: Exception) {
-                error = FailureText.of(failure, "WorkoutApp could not complete that action.")
+                error = FailureText.of(failure, "That didn't work. Try again.")
             } finally {
                 paired = repository.isPaired()
                 busy = false
@@ -86,8 +86,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         error = null
                         if (refreshed?.session?.active == true) message = null
                     } catch (failure: Exception) {
-                        error = FailureText.of(failure, "Could not refresh. Showing saved workout data.",
-                            offline = "Offline. Showing saved workout data.")
+                        error = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
+                            offline = "Offline. Showing saved data.")
                     }
                     paired = repository.isPaired()
                     val live = repository.cached()?.session?.active == true
@@ -111,7 +111,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         pairingCode = null
                         pairingExpiry = null
                         paired = true
-                        message = "Watch connected. Looking for an active workout."
+                        message = "Connected."
                         repository.refresh()
                         return@repeatOnLifecycle
                     }
@@ -119,11 +119,11 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         pairingCode = null
                         pairingExpiry = null
                         paired = false
-                        message = "The code expired. Request a new one to pair this watch."
+                        message = "Code expired. Pair again."
                         return@repeatOnLifecycle
                     }
                 } catch (failure: Exception) {
-                    error = FailureText.of(failure, "Could not check pairing approval.")
+                    error = FailureText.of(failure, "Couldn't check approval.")
                 } finally {
                     pairingChecking = false
                 }
@@ -175,7 +175,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         busy = busy || pairingChecking,
                         message = shownMessage,
                         error = error,
-                        onStartPairing = { startPairing("Waiting for approval in WorkoutApp.") }
+                        onStartPairing = { startPairing("Waiting for approval.") }
                     )
                     is Route.Conflict -> ConflictReview(
                         snapshot = screen.snapshot,
@@ -208,7 +208,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         onJoin = {
                             runAction {
                                 val joined = repository.refresh()
-                                message = if (joined == null) "No active workout found. Start one in WorkoutApp first." else null
+                                message = if (joined == null) "Still no workout." else null
                             }
                         },
                         onDisconnect = { runAction { repository.disconnect(); message = "Watch disconnected." } }
@@ -227,7 +227,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         error = error,
                         runAction = ::runAction,
                         setMessage = { message = it },
-                        onStartPairing = { startPairing("Waiting for approval in WorkoutApp.") },
+                        onStartPairing = { startPairing("Waiting for approval.") },
                         onEnableNotifications = onEnableNotifications
                     )
                 }

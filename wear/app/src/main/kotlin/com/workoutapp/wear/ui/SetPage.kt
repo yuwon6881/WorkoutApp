@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -170,6 +171,9 @@ fun SetPage(
     // With large text or on a short face the page only fits above the Log action without a separate
     // feedback row, so the message briefly replaces the badge row; the overview still shows it in full.
     val compactFeedback = largeText() || LocalConfiguration.current.screenHeightDp < SHORT_FACE_DP
+    // Beside a hold's time and its start button there is room for the passive bodyweight tile only on a
+    // wide face at normal text; elsewhere it clipped to "Bod", and the time matters more than the reminder.
+    val hideBodyweightTile = model.timed && (largeText() || LocalConfiguration.current.screenWidthDp < SHORT_FACE_DP)
     WearListScreen(
         edgeButton = { SetEdgeButton(action, busy, timerState) { onAction(action) } },
         edgeButtonSpacing = ScreenScaffoldDefaults.EdgeButtonMinSpacing
@@ -184,22 +188,21 @@ fun SetPage(
                     model, paused, pausedRestSeconds, restComplete, sync,
                     feedback = if (compactFeedback) inlineFeedback(message, error) else null
                 )
-                Text(
-                    model.exercise.name,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .semantics { contentDescription = model.exercise.name },
+                // The name is what the lifter is doing, so it never drops: a name too long for its lines
+                // scrolls through once in full rather than ending in "…". Enlarged text gets one line so
+                // the Log action stays on the first screen.
+                FittedText(
+                    listOf(model.exercise.name),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     style = MaterialTheme.typography.titleSmall.let { it.copy(lineHeight = it.fontSize * 1.2f) },
                     textAlign = TextAlign.Center,
-                    // Enlarged text would push the Log action below the fold; the overview keeps the full name.
                     maxLines = if (largeText()) 1 else 2,
-                    overflow = TextOverflow.Ellipsis
+                    scrollWhenTooLong = true
                 )
             }
         }
-        if (model.set == null) {
-            item { BodyText("All planned sets for this exercise are logged.", Modifier.listRow(this, spec)) }
-        } else {
+        // With every set logged the "All N done" badge and the Next/Finish action say it all.
+        if (model.set != null) {
             item {
                 Row(
                     Modifier.listRow(this, spec),
@@ -211,6 +214,7 @@ fun SetPage(
                         val shown = remaining ?: draft.secondsAt(nowEpochMs)
                         MetricTile(
                             "time",
+                            TileWidth.Lead,
                             formatSetSeconds(shown ?: model.targetSeconds),
                             when {
                                 remaining != null -> "left"
@@ -223,17 +227,17 @@ fun SetPage(
                             highlighted = draft.timing
                         ) { onAdjust(SetField.Time) }
                     } else {
-                        MetricTile("reps", draft.reps.toString(), "reps", editable) { onAdjust(SetField.Reps) }
+                        MetricTile("reps", TileWidth.Standard, draft.reps.toString(), "reps", editable) { onAdjust(SetField.Reps) }
                     }
                     if (model.loadEditable) {
-                        MetricTile("load", draft.load?.let(::formatLoad) ?: "—", loadUnitCaption(model, unit), editable) {
+                        MetricTile("load", TileWidth.Wide, loadTileValue(model, draft.load), loadTileCaption(model, unit), editable) {
                             onAdjust(SetField.Load)
                         }
-                    } else if (model.resistanceMode == "bodyweight") {
-                        MetricTile("bodyweight load", "BW", "body", enabled = true, valueColor = Palette.Muted, onClick = null)
+                    } else if (model.resistanceMode == "bodyweight" && !hideBodyweightTile) {
+                        MetricTile("load", TileWidth.Passive, "Body", "weight", enabled = true, valueColor = Palette.Muted, onClick = null)
                     }
                     if (!model.warmup && !model.timed && model.trackRir) {
-                        MetricTile("RIR", draft.rir ?: "—", "RIR", editable, valueColor = rirColor(draft.rir)) {
+                        MetricTile("RIR", TileWidth.Narrow, draft.rir ?: "—", "RIR", editable, valueColor = rirColor(draft.rir)) {
                             onAdjust(SetField.Rir)
                         }
                     }
@@ -250,6 +254,7 @@ fun SetPage(
 @Composable
 private fun RowScope.MetricTile(
     name: String,
+    width: TileWidth,
     value: String,
     caption: String,
     enabled: Boolean,
@@ -257,7 +262,11 @@ private fun RowScope.MetricTile(
     highlighted: Boolean = false,
     onClick: (() -> Unit)?
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val config = LocalConfiguration.current
+    // A larger face has room under the tiles; spending it on taller tiles and larger numerals makes
+    // the values readable at arm's length instead of leaving a gap above the Log action.
+    val roomy = config.screenHeightDp >= ROOMY_FACE_DP && !largeText()
+    val shape = RoundedCornerShape(if (roomy) 18.dp else 14.dp)
     val surface = when {
         highlighted -> Palette.AccentContainer
         onClick == null -> Palette.Surface
@@ -270,8 +279,8 @@ private fun RowScope.MetricTile(
     }
     Column(
         modifier = Modifier
-            .weight(1f)
-            .heightIn(min = 48.dp)
+            .weight(width.weight)
+            .heightIn(min = if (roomy) 64.dp else 48.dp)
             .clip(shape)
             .background(surface)
             .border(1.dp, borderColor, shape)
@@ -280,7 +289,8 @@ private fun RowScope.MetricTile(
                 else Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = "Adjust $name", onClick = onClick)
             )
             .padding(horizontal = 2.dp, vertical = 1.dp)
-            .semantics { contentDescription = "$name $value" },
+            // Spoken with its unit ("load 82.5 kg"); a caption that repeats the name ("RIR") is not read twice.
+            .semantics { contentDescription = if (caption == name) "$name $value" else "$name $value $caption" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -289,24 +299,33 @@ private fun RowScope.MetricTile(
             value.length > 3 -> 16.sp
             value.length > 2 -> 18.sp
             else -> 20.sp
-        }
-        // Line heights hug the glyphs so the tile stays one touch target tall at large text sizes.
+        } * (if (roomy) 1.25f else 1f) * (if (onClick == null) PASSIVE_VALUE_SCALE else 1f)
+        // Line heights hug the glyphs so the tile stays one touch target tall at large text sizes, and the
+        // font's spare leading above the first line and below the last is trimmed so the value and its
+        // caption sit on the tile's true vertical centre instead of riding high.
         Text(
             value,
-            style = MaterialTheme.typography.numeralExtraSmall.copy(fontSize = tunedFontSize, lineHeight = tunedFontSize * 1.1f),
+            style = MaterialTheme.typography.numeralExtraSmall.copy(fontSize = tunedFontSize, lineHeight = tunedFontSize * 1.1f, lineHeightStyle = TrimmedLines),
             color = if (enabled || highlighted || onClick == null) valueColor else Palette.Muted,
             maxLines = 1
         )
         Text(
             caption,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
+            style = MaterialTheme.typography.labelSmall.copy(lineHeightStyle = TrimmedLines),
+            fontSize = if (roomy) 12.sp else 10.sp,
+            lineHeight = if (roomy) 14.sp else 12.sp,
             color = if (highlighted) Palette.Accent else Palette.Muted,
             maxLines = 1
         )
     }
 }
+
+/**
+ * Share of the row each tile takes, by how much the value matters and how long it runs: a hold's time
+ * leads, a load (82.5, +15) needs room for four characters, reps two, and RIR at most "5+". The passive
+ * bodyweight tile is context, not an input, so it gives way to the values the lifter adjusts.
+ */
+enum class TileWidth(val weight: Float) { Lead(1.5f), Wide(1.25f), Standard(1.1f), Passive(0.95f), Narrow(0.8f) }
 
 /** Where a timed set stands, so the one edge button can start the hold, then stop and log it. */
 data class TimerState(val running: Boolean, val hasTime: Boolean)
@@ -390,7 +409,13 @@ private fun SetBadgeRow(
                     // Sync trouble outranks the target, which the crown editors repeat anyway.
                     sync.tone != SyncTone.Synced -> SyncStatusLine(sync, Modifier.weight(1f, fill = false))
                     restComplete -> Badge("Rest done", Palette.Teal, Palette.TealContainer)
-                    else -> targetLine(model)?.let { BadgeRowText(it, Palette.Muted, small = true) }
+                    // The target steps down to its rep range, then drops; the crown editors repeat it in full.
+                    else -> FittedText(
+                        targetLineForms(model),
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                        color = Palette.Muted
+                    )
                 }
             }
         }
@@ -405,7 +430,7 @@ private fun RowScope.BadgeRowText(text: String, color: Color, small: Boolean = f
         text,
         modifier = Modifier
             .weight(1f, fill = false)
-            .then(if (scrolls) Modifier.basicMarquee(iterations = 3, initialDelayMillis = 2_200) else Modifier)
+            .then(if (scrolls) Modifier.marqueeFade().basicMarquee(iterations = 3, initialDelayMillis = 2_200) else Modifier)
             .semantics { contentDescription = text },
         style = MaterialTheme.typography.labelSmall.let { if (small) it.copy(fontSize = 10.sp, lineHeight = 13.sp) else it },
         color = color,
@@ -442,6 +467,9 @@ fun Badge(text: String, color: Color, container: Color) {
     )
 }
 
+/** The badge row's target, longest first: reps and effort, then reps alone for a narrow row. */
+fun targetLineForms(model: ActiveSetModel): List<String> = listOfNotNull(targetLine(model), model.targetReps).distinct()
+
 fun targetLine(model: ActiveSetModel): String? {
     val parts = listOfNotNull(
         model.targetReps,
@@ -451,6 +479,23 @@ fun targetLine(model: ActiveSetModel): String? {
 }
 
 /** Short tile caption: the unit, qualified only when the number means something other than total load. */
+/**
+ * The load tile shows weight added to or taken off bodyweight as a signed number (+15, −20) under the
+ * plain unit, which reads as a load where a signed unit caption ("+kg") read as a code.
+ */
+fun loadTileValue(model: ActiveSetModel, load: Double?): String {
+    val value = load?.let(::formatLoad) ?: return "—"
+    return when {
+        load == 0.0 -> value
+        model.resistanceMode == "added" -> "+$value"
+        model.resistanceMode == "assistance" -> "−$value"
+        else -> value
+    }
+}
+
+fun loadTileCaption(model: ActiveSetModel, unit: String): String =
+    if (model.exercise.weightBasis == "per_side") "$unit/side" else unit
+
 fun loadUnitCaption(model: ActiveSetModel, unit: String): String = when (model.resistanceMode) {
     "added" -> "+$unit"
     "assistance" -> "−$unit"
@@ -470,5 +515,13 @@ fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String {
     return model.percentLoad?.let { "$base · $it" } ?: base
 }
 
+private val TrimmedLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+
+// A passive tile (the bodyweight reminder) is context, so its word sits a step below the editable numbers.
+private const val PASSIVE_VALUE_SCALE = 0.85f
+
 // Below this height (180 dp square and 192 dp small-round faces) a separate feedback row would push or squish the Log action.
 private const val SHORT_FACE_DP = 200
+
+// From this height (a 227 dp large round face) the set tiles grow to use the space above the Log action.
+private const val ROOMY_FACE_DP = 210

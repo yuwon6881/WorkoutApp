@@ -196,8 +196,10 @@ fun exerciseProgress(exercise: WorkoutExercise): WorkoutProgress {
     return WorkoutProgress(doneSets = target.count { it.done }, plannedSets = target.size)
 }
 
+/** The count, plus the consequence only when there is one: unlogged sets are left out of the saved workout. */
 fun finishConfirmationMessage(doneSets: Int, plannedSets: Int): String =
-    "$doneSets of ${plural(plannedSets, "set")} logged. Only logged sets are saved after sync."
+    if (doneSets >= plannedSets) "All ${plural(plannedSets, "set")} logged."
+    else "$doneSets of ${plural(plannedSets, "set")} logged. The rest are skipped."
 
 fun finishConfirmationMessage(progress: WorkoutProgress): String =
     finishConfirmationMessage(progress.doneSets, progress.plannedSets)

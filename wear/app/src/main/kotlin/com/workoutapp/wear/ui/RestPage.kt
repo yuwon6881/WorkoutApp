@@ -177,14 +177,13 @@ fun RestPage(
                         )
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                nextUp.exerciseName,
+                            // The next exercise is named only when it fits whole; the set line below still shows.
+                            FittedText(
+                                listOf(nextUp.exerciseName),
                                 modifier = Modifier.widthIn(max = 160.dp),
                                 style = contextStyle,
                                 color = Palette.Text,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                textAlign = TextAlign.Center
                             )
                             Text(nextUp.detail, style = contextStyle, color = Palette.Muted, maxLines = 1)
                         }

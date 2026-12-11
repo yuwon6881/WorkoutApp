@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -59,12 +58,11 @@ fun SyncStatusLine(status: SyncStatus, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         SyncDot(status.tone)
-        Text(
-            status.label,
+        // Where "3 to sync" does not fit whole, the coloured dot alone carries the state.
+        FittedText(
+            listOf(status.label),
             style = MaterialTheme.typography.labelSmall,
-            color = if (status.tone == SyncTone.Synced) Palette.Muted else status.tone.color(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = if (status.tone == SyncTone.Synced) Palette.Muted else status.tone.color()
         )
     }
 }

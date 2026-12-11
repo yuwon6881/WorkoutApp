@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
@@ -68,13 +67,12 @@ fun OverviewPage(
     ) { spec ->
         item {
             Column(Modifier.fillMaxWidth().padding(start = topRowInset() + 4.dp, end = topRowInset() + 4.dp, top = timeTextAllowance()), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    session.name,
+                // Shown only when the whole name fits on one line; the clock is what this page is for.
+                FittedText(
+                    listOf(session.name),
                     style = MaterialTheme.typography.labelMedium,
                     color = Palette.Muted,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
                 Text(
                     elapsedWorkoutSeconds(session, nowEpochMs)?.let(::formatClock) ?: "—",
@@ -98,9 +96,10 @@ fun OverviewPage(
                 transformation = SurfaceTransformation(spec),
                 colors = secondaryButtonColors(),
                 icon = { WearIcon(R.drawable.ic_undo, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text("Undo last set", maxLines = 1) },
+                label = { FittedText(listOf("Undo last set", "Undo set", "Undo")) },
+                // The exercise and values, or the values alone, or nothing: never half a name.
                 secondaryLabel = {
-                    Text("${undoableSet.exerciseName} · ${undoableSet.summary}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FittedText(listOf("${undoableSet.exerciseName} · ${undoableSet.summary}", undoableSet.summary))
                 }
             )
         }
@@ -120,7 +119,7 @@ fun OverviewPage(
                 )
                 if (!canFinish && !pendingFinish) {
                     Text(
-                        "Log a working set to enable Finish",
+                        "Log a set to finish",
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = Palette.Muted,
@@ -150,7 +149,7 @@ fun OverviewPage(
                     transformation = SurfaceTransformation(spec),
                     icon = { WearIcon(R.drawable.ic_sync, null, Modifier.size(ButtonDefaults.IconSize), tint = sync.tone.color()) },
                     label = { Text("Sync now") },
-                    secondaryLabel = { Text(sync.detail, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    secondaryLabel = { FittedText(listOf(sync.detail), maxLines = 2) }
                 )
             } else {
                 Box(Modifier.listRow(this, spec), contentAlignment = Alignment.Center) { SyncStatusLine(sync) }
@@ -183,7 +182,8 @@ fun OverviewPage(
                     icon = if (complete) {
                         { WearIcon(R.drawable.ic_check, "Complete", Modifier.size(ButtonDefaults.SmallIconSize), tint = Palette.Teal) }
                     } else null,
-                    label = { Text(exercise.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    // A list row can grow, so the whole name shows however long it is.
+                    label = { Text(exercise.name) },
                     secondaryLabel = {
                         Text(
                             if (current) "Now · ${exProgress.doneSets} of ${exProgress.plannedSets}"
@@ -200,8 +200,7 @@ fun OverviewPage(
                 transformation = SurfaceTransformation(spec),
                 colors = secondaryButtonColors(),
                 icon = { WearIcon(R.drawable.ic_bell, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text("Allow notifications") },
-                secondaryLabel = { Text("One-tap return from the watch face") }
+                label = { Text("Allow notifications") }
             )
         }
         disconnectItem(

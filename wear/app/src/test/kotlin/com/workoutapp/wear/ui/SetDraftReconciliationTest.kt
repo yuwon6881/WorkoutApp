@@ -3,7 +3,6 @@ package com.workoutapp.wear.ui
 import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.ui.FakeWorkouts.snapshot
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,16 +30,28 @@ class SetDraftReconciliationTest {
 
     @Test
     fun conflictComparisonUsesTimeAndHonorsHiddenRir() {
-        val timed = formatConflictSet(WorkoutSet(durationSeconds = 45, rir = "2"), "kg", true, true)
-        assertFalse(timed.contains("reps"))
-        assertFalse(timed.contains("RIR"))
-        assertTrue(timed.contains(formatSetSeconds(45)))
-        assertFalse(formatConflictSet(WorkoutSet(reps = 8, rir = "2"), "kg", false, false).contains("RIR"))
+        val timed = conflictSetLines(WorkoutSet(durationSeconds = 45, rir = "2"), "kg", true, true)
+        assertEquals(listOf(formatSetSeconds(45)), timed.main)
+        assertTrue(timed.extra.isEmpty())
+        assertTrue(conflictSetLines(WorkoutSet(reps = 8, rir = "2"), "kg", false, false).extra.isEmpty())
     }
 
     @Test
-    fun conflictComparisonWrapsOnlyBetweenValues() {
-        val text = formatConflictSet(WorkoutSet(reps = 9, weightKg = 77.5, rir = "3"), "kg", true, false)
-        assertEquals("9 reps · 77.5 kg · RIR 3", text)
+    fun workoutConflictSummarisesLoggedSetsInsteadOfRevisions() {
+        val session = snapshot().session
+        val done = session.exercises.sumOf { exercise -> exercise.sets.count { it.done } }
+        val total = session.exercises.sumOf { it.sets.size }
+        assertEquals(listOf("$done/$total sets logged", "$done/$total sets"), loggedSetsSummary(session))
+    }
+
+    @Test
+    fun conflictSetStepsDownToLifterShorthandAndKeepsEffortOnItsOwnLine() {
+        val lines = conflictSetLines(WorkoutSet(reps = 9, weightKg = 77.5, rir = "3"), "kg", true, false)
+        assertEquals(listOf("9\u00A0reps · 77.5\u00A0kg", "9 × 77.5\u00A0kg"), lines.main)
+        assertEquals(listOf("RIR\u00A03"), lines.extra)
+        // Unknown values stay unknown rather than turning into zero.
+        val empty = conflictSetLines(WorkoutSet(), "kg", true, false)
+        assertEquals(listOf("Nothing entered"), empty.main)
+        assertEquals(listOf("No RIR"), empty.extra)
     }
 }

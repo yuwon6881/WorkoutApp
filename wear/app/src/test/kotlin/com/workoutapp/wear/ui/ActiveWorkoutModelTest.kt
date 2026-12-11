@@ -118,6 +118,20 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
+    fun loadTileSignsAddedAndAssistedLoadsUnderThePlainUnit() {
+        val weighted = activeSetModel(snapshot(activeExerciseId = "pullups"))
+        val assisted = activeSetModel(snapshot(activeExerciseId = "assisted-dips"))
+        val external = activeSetModel(snapshot())
+        assertEquals("+15", loadTileValue(weighted, 15.0))
+        assertEquals("−20", loadTileValue(assisted, 20.0))
+        assertEquals("0", loadTileValue(assisted, 0.0))
+        assertEquals("82.5", loadTileValue(external, 82.5))
+        assertEquals("—", loadTileValue(weighted, null))
+        assertEquals("kg", loadTileCaption(weighted, "kg"))
+        assertEquals("lb", loadTileCaption(assisted, "lb"))
+    }
+
+    @Test
     fun carriedLoadSkipsPrescribedWarmupsAndPercentageSets() {
         // The submit path shares this helper with the set page, so both must ignore a warm-up the plan
         // (not the set row) marks, and never carry a load onto a %1RM set whose weight is prescribed.
@@ -261,10 +275,20 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
+    fun badgeTargetStepsDownToTheRepRangeForANarrowRow() {
+        val model = activeSetModel(snapshot())
+        val full = targetLine(model)!!
+        assertEquals(listOf(full, model.targetReps), targetLineForms(model))
+        assertEquals("${model.targetReps} · ${model.targetRir} RIR", full)
+    }
+
+    @Test
     fun finishConfirmationDisclosesLoggedSetsAndSync() {
         assertEquals(
-            "1 of 13 sets logged. Only logged sets are saved after sync.",
+            "1 of 13 sets logged. The rest are skipped.",
             finishConfirmationMessage(1, 13)
         )
+        // Nothing is left out, so there is no consequence to state.
+        assertEquals("All 13 sets logged.", finishConfirmationMessage(13, 13))
     }
 }

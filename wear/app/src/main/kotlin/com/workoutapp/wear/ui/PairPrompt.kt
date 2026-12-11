@@ -22,7 +22,8 @@ import androidx.wear.compose.material3.Text
 import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
 
-const val PAIRING_INSTRUCTION = "Enter it in WorkoutApp under Settings → Wear\u00A0OS."
+// A path, not a sentence: the watch has room for where to go, and the phone says what to do there.
+const val PAIRING_INSTRUCTION = "WorkoutApp › Settings › Wear\u00A0OS"
 
 fun pairingPromptVisible(pairingRequired: Boolean, pairingCode: String?): Boolean = pairingRequired || pairingCode != null
 
@@ -43,18 +44,17 @@ fun PairPrompt(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (pairingCode == null) {
-            BodyText("Reconnect to WorkoutApp to sync the changes saved here.")
             Button(
                 onClick = onStartPairing,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
+                // Sized to its label and centred, like the other single actions in a list.
                 icon = { WearIcon(R.drawable.ic_watch, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text("Pair this watch") }
+                label = { Text("Pair again") }
             )
         } else {
             Text("Pairing code", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             PairingCodeText(pairingCode)
-            BodyText(if (checking) "Checking approval…" else PAIRING_INSTRUCTION)
+            BodyText(if (checking) "Checking…" else PAIRING_INSTRUCTION)
         }
     }
 }

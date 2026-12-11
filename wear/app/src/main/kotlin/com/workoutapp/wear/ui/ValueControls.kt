@@ -22,12 +22,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.ButtonDefaults
@@ -80,7 +78,6 @@ fun ValueAdjuster(
     val lowResolutionInput = remember(context) { context.packageManager.hasSystemFeature(LOW_RES_ROTARY_FEATURE) }
     val focusRequester = remember { FocusRequester() }
     val accumulated = remember { floatArrayOf(0f) }
-    val crowdedEditor = largeText() && LocalConfiguration.current.screenHeightDp < 200
     BackHandler(onBack = onDone)
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     ScreenScaffold {
@@ -151,28 +148,13 @@ fun ValueAdjuster(
                         onStep(true)
                     }
                 }
-                Text(
-                    caption,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
+                // "kg · suggested · 75%" steps down to its first part ("kg") where the whole caption does not fit.
+                FittedText(
+                    listOf(caption, caption.substringBefore(" · ")).distinct(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 14.sp),
                     color = Palette.Muted,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // On a short face at large text the hint would sit under the Done button; the crown still works.
-                if (!crowdedEditor) Text(
-                    "Turn crown",
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
-                    color = Palette.Muted,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
             }
             EdgeButton(

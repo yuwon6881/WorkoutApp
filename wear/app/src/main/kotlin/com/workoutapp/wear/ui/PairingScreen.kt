@@ -20,6 +20,7 @@ import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
+import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
 
 @Composable
@@ -42,26 +43,17 @@ fun PairingScreen(
 @Composable
 private fun PairingStart(busy: Boolean, message: String?, error: String?, onStartPairing: () -> Unit) {
     val failed = !error.isNullOrBlank()
-    val compact = largeText()
-    val allowance = timeTextAllowance()
-    WearListScreen(
-        edgeButton = {
-            PrimaryEdgeButton(if (busy) "Wait…" else "Pair", onStartPairing, enabled = !busy, description = "Pair this watch with WorkoutApp")
-        }
-    ) { spec ->
-        // A failure replaces the introduction (and, at large text, the title) so the explanation and the
-        // Pair action share the first screen.
-        if (!failed || !compact) {
-            item { ScreenTitle("Pair watch", Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance())) }
-        }
-        if (!failed) item { BodyText("Log WorkoutApp sets from your wrist.", Modifier.listRow(this, spec)) }
-        if (hasFeedback(message, error)) {
-            item {
-                val top = if (failed && compact) allowance else 0.dp
-                Feedback(message, error, Modifier.listRow(this, spec).padding(start = topRowInset(), end = topRowInset(), top = top))
-            }
-        }
-    }
+    // After a failure the same action is a retry, and its label says so; at large text "Try again" is cut off.
+    CenteredStatus(
+        title = "Pair watch",
+        body = error?.takeIf { failed } ?: message,
+        bodyColor = if (failed) Palette.Red else Palette.Muted,
+        icon = if (failed) null else R.drawable.ic_watch,
+        action = when { busy -> "Wait…"; failed -> if (largeText()) "Retry" else "Try again"; else -> "Pair" },
+        actionEnabled = !busy,
+        actionDescription = if (failed) "Try pairing this watch again" else "Pair this watch with WorkoutApp",
+        onAction = onStartPairing
+    )
 }
 
 @Composable
@@ -108,12 +100,7 @@ private fun PairingCode(code: String, secondsLeft: Long?, checking: Boolean, mes
             item {
                 BodyText(PAIRING_INSTRUCTION, Modifier.listRow(this, spec).padding(start = ringInset, end = ringInset, top = 4.dp), color = Palette.Text)
             }
-            item {
-                BodyText(
-                    if (checking) "Checking approval…" else "Approve only if this code matches your watch.",
-                    Modifier.listRow(this, spec).padding(horizontal = ringInset)
-                )
-            }
+            if (checking) item { BodyText("Checking…", Modifier.listRow(this, spec).padding(horizontal = ringInset)) }
             if (hasFeedback(message, error)) item { Feedback(message, error, Modifier.listRow(this, spec).padding(horizontal = ringInset)) }
         }
     }

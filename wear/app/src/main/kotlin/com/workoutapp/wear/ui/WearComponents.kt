@@ -1,11 +1,17 @@
 package com.workoutapp.wear.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +78,16 @@ fun WearIcon(@DrawableRes id: Int, contentDescription: String?, modifier: Modifi
         modifier = modifier,
         tint = if (tint == Color.Unspecified) LocalContentColor.current else tint
     )
+}
+
+/** A decorative mark in a soft accent disc that names a screen's subject at a glance; screen readers skip it. */
+@Composable
+fun HeroIcon(@DrawableRes id: Int, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Palette.AccentContainer), contentAlignment = Alignment.Center) {
+            WearIcon(id, null, Modifier.size(24.dp), tint = Palette.Accent)
+        }
+    }
 }
 
 @Composable
