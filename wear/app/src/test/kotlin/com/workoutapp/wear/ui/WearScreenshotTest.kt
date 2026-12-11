@@ -95,7 +95,8 @@ class WearScreenshotTest {
         },
         "31-adjust-seconds" to {
             ValueAdjuster("Time", "0:45", "Target 45 sec", canDecrease = true, onStep = {}, onDone = {})
-        }
+        },
+        "32-active-set-dropset" to { Active(snapshot(activeExerciseId = "dropset")) }
     )
 
     @Composable

@@ -8,6 +8,11 @@ on:
     branches: [master]
     paths: ['wear/**', '.github/workflows/wear.yml']
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish signed Wear APK directly to the wear-release GitHub Release for 1-tap download'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
       - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4
         with:
           distribution: temurin
@@ -30,8 +38,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Prepare stable device-test signing key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ] && [ -n "$ANDROID_DEBUG_KEY_ALIAS" ] && [ -n "$ANDROID_DEBUG_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_DEBUG_KEY_PASSWORD" ]; then
+            keystore="$RUNNER_TEMP/workout-wear-device-test.p12"
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            chmod 600 "$keystore"
+            echo "ANDROID_DEBUG_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_DEBUG_KEY_ALIAS=$ANDROID_DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_DEBUG_KEYSTORE_PASSWORD=$ANDROID_DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_DEBUG_KEY_PASSWORD=$ANDROID_DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+          fi
       - name: Test, render screens and build the debug APK
         run: gradle --no-daemon -p wear :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify stable device-test APK certificate and manifest
+        if: github.event_name != 'pull_request' && env.ANDROID_DEBUG_KEYSTORE_PATH != ''
+        env:
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_DEBUG_SIGNING_CERT_SHA256 }}
+        run: node wear/scripts/wear-release-manifest.mjs wear/app/build/outputs/apk/debug/app-debug.apk device-test
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -41,9 +71,104 @@ jobs:
             wear/app/build/wear-shots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: wear-debug-apk
-          path: wear/app/build/outputs/apk/debug/app-debug.apk
+          name: workout-wear-debug-${{ github.event_name == 'pull_request' && 'pull-request' || 'device-test' }}
+          path: |
+            wear/app/build/outputs/apk/debug/app-debug.apk
+            wear/app/build/outputs/apk/debug/wear-release.json
           if-no-files-found: error
+
+  # Builds a compact, R8-optimized signed release APK for direct sideloading onto Wear OS watches.
+  release-apk:
+    needs: unit
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Prepare signing key for sideloadable release APK
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
+          ANDROID_RELEASE_SIGNING_CERT_SHA256: ${{ vars.ANDROID_RELEASE_SIGNING_CERT_SHA256 }}
+          ANDROID_DEBUG_SIGNING_CERT_SHA256: ${{ vars.ANDROID_DEBUG_SIGNING_CERT_SHA256 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            keystore="$RUNNER_TEMP/workout-wear-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            chmod 600 "$keystore"
+            echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EXPECTED_CERT_SHA256=$ANDROID_RELEASE_SIGNING_CERT_SHA256" >> "$GITHUB_ENV"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ] && [ -n "$ANDROID_DEBUG_KEY_ALIAS" ] && [ -n "$ANDROID_DEBUG_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_DEBUG_KEY_PASSWORD" ]; then
+            keystore="$RUNNER_TEMP/workout-wear-release.p12"
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            chmod 600 "$keystore"
+            echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EXPECTED_CERT_SHA256=$ANDROID_DEBUG_SIGNING_CERT_SHA256" >> "$GITHUB_ENV"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and verify signed release APK
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          ANDROID_SIGNING_CERT_SHA256: ${{ env.EXPECTED_CERT_SHA256 }}
+        run: |
+          gradle --no-daemon -p wear :app:lintVitalRelease :app:assembleRelease
+          mkdir -p wear/dist
+          cp wear/app/build/outputs/apk/release/app-release.apk wear/dist/workout-wear-release.apk
+          node wear/scripts/wear-release-manifest.mjs wear/dist/workout-wear-release.apk release
+          sha256sum wear/dist/workout-wear-release.apk > wear/dist/workout-wear-release.apk.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.signing.outputs.configured == 'true'
+        with:
+          name: workout-wear-release-apk
+          path: |
+            wear/dist/workout-wear-release.apk
+            wear/dist/wear-release.json
+            wear/dist/workout-wear-release.apk.sha256
+          if-no-files-found: error
+      - name: Publish direct-download APK to GitHub Release
+        if: steps.signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="wear-release"
+          notes="Standalone signed Wear OS release APK (no Play Store required). Download \`workout-wear-release.apk\` directly and install via Wear Installer 2, Bugjaeger, or \`adb install -r\`."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" wear/dist/workout-wear-release.apk wear/dist/wear-release.json wear/dist/workout-wear-release.apk.sha256 --clobber
+          else
+            gh release create "$tag" wear/dist/workout-wear-release.apk wear/dist/wear-release.json wear/dist/workout-wear-release.apk.sha256 --title "WorkoutApp Wear OS (APK)" --notes "$notes" --prerelease
+          fi
 
   # Boots a Wear OS virtual device per face shape, installs the same APK and checks it launches
   # without a crash, keeping a screenshot of the first screen.
@@ -58,7 +183,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/download-artifact@v4
         with:
-          name: wear-debug-apk
+          name: workout-wear-debug-${{ github.event_name == 'pull_request' && 'pull-request' || 'device-test' }}
           path: wear-apk
       - name: Enable emulator acceleration
         run: |

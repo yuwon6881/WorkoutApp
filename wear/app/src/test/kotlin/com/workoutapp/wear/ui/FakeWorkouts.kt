@@ -26,7 +26,8 @@ object FakeWorkouts {
                 rir = if (index < done && index >= warmups) "2" else null,
                 done = index < done,
                 warmup = index < warmups,
-                resistanceMode = mode,
+                // Matches the server's WarmupResistanceMode: external-exercise warm-ups carry "bodyweight".
+                resistanceMode = if (index < warmups && mode == "external") "bodyweight" else mode,
                 suggestion = suggestion?.let { SetSuggestion(suggestedLoadKg = it) }
             )
         }
@@ -51,14 +52,14 @@ object FakeWorkouts {
         sets = sets(3, 0, null, null)
     )
     val dips = WorkoutExercise(
-        id = "dips", name = "Bodyweight Dips", position = 3,
+        id = "dips", name = "Bodyweight Dips", position = 3, loadModel = "full_bodyweight",
         prescription = prescription(3, 10, 12, "2"),
         sets = sets(3, 0, null, null, mode = "bodyweight")
     )
     val plank = WorkoutExercise(
-        id = "plank", name = "Plank Hold", position = 4, trackingMode = "duration",
+        id = "plank", name = "Plank Hold", position = 4, loadModel = "bodyweight_context_only", trackingMode = "duration",
         prescription = listOf(SetPrescription(repMin = 45, repMax = 45, repsText = "45 sec")),
-        sets = listOf(WorkoutSet(id = "plank-0", position = 0, done = false, durationSeconds = null))
+        sets = listOf(WorkoutSet(id = "plank-0", position = 0, done = false, durationSeconds = null, resistanceMode = "reps_only"))
     )
     val longNameExercise = WorkoutExercise(
         id = "long-name", name = "Standing Dual Cable Incline Chest Fly With Supinated Grip", position = 5,
@@ -66,19 +67,24 @@ object FakeWorkouts {
         sets = sets(3, 0, null, null, suggestion = 15.0)
     )
     val weightedPullups = WorkoutExercise(
-        id = "pullups", name = "Weighted Pull-Up", position = 6,
+        id = "pullups", name = "Weighted Pull-Up", position = 6, loadModel = "full_bodyweight",
         prescription = prescription(3, 6, 8, "2"),
         sets = listOf(WorkoutSet(id = "pullup-0", position = 0, weightKg = 15.0, reps = 6, done = false, resistanceMode = "added"))
     )
     val assistedDips = WorkoutExercise(
-        id = "assisted-dips", name = "Assisted Dips", position = 7,
+        id = "assisted-dips", name = "Assisted Dips", position = 7, loadModel = "full_bodyweight",
         prescription = prescription(3, 8, 10, "2"),
         sets = listOf(WorkoutSet(id = "adips-0", position = 0, weightKg = 20.0, reps = 8, done = false, resistanceMode = "assistance"))
     )
     val deadHang = WorkoutExercise(
-        id = "hang", name = "Dead Hang", position = 8, trackingMode = "duration",
+        id = "hang", name = "Dead Hang", position = 8, loadModel = "full_bodyweight", trackingMode = "duration",
         prescription = listOf(SetPrescription()),
-        sets = listOf(WorkoutSet(id = "hang-0", position = 0, done = false, durationSeconds = null))
+        sets = listOf(WorkoutSet(id = "hang-0", position = 0, done = false, durationSeconds = null, resistanceMode = "bodyweight"))
+    )
+    val dropSetCurl = WorkoutExercise(
+        id = "dropset", name = "Cable Bicep Curl", position = 9,
+        prescription = listOf(SetPrescription(repMin = 10, repMax = 12, rir = "0", notes = "Drop set")),
+        sets = listOf(WorkoutSet(id = "drop-0", position = 0, weightKg = 22.5, reps = 10, done = false))
     )
 
     val session = WorkoutSession(
@@ -105,6 +111,7 @@ object FakeWorkouts {
             "long-name" -> longNameExercise
             "pullups" -> weightedPullups
             "assisted-dips" -> assistedDips
+            "dropset" -> dropSetCurl
             else -> null
         }
         val resolvedSession = if (extra != null && session.exercises.none { it.id == extra.id }) {
@@ -114,7 +121,7 @@ object FakeWorkouts {
         }
         return WorkoutSnapshot(
             session = resolvedSession, unit = unit, defaultRestSeconds = 90, activeExerciseId = activeExerciseId,
-            restEndsAtEpochMs = restEndsAtEpochMs, restGeneration = restEndsAtEpochMs?.let { "rest-1" },
+            restEndsAtEpochMs = restEndsAtEpochMs, restDurationMs = restEndsAtEpochMs?.let { 150_000L }, restGeneration = restEndsAtEpochMs?.let { "rest-1" },
             alertedRestGeneration = alertedRestGeneration, pausedRestRemainingMs = pausedRestRemainingMs,
             pendingFinish = pendingFinish, conflictOperationId = conflictOperationId, conflictSession = conflictSession,
             trackRir = trackRir,

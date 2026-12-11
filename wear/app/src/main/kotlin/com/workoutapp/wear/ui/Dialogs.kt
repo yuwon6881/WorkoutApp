@@ -34,7 +34,7 @@ fun ConfirmDialog(
                 ) else IconButtonDefaults.filledIconButtonColors()
             )
         },
-        // Cancel is the secondary choice, so its icon stays neutral; lime belongs to the confirm action.
+        // Cancel is the secondary choice, so its icon stays neutral; iris belongs to the confirm action.
         dismissButton = {
             AlertDialogDefaults.DismissButton(
                 onClick = onDismiss,

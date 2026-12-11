@@ -271,6 +271,7 @@ private fun ActiveRoute(
         },
         onSetTimerChanged = repository::saveSetTimer,
         onCountdownFinished = repository::claimSetTimerAlert,
+        onRestExpired = repository::claimRestAlert,
         onUndoLastSet = { runAction { repository.undoLastSet(); setMessage("Set undone. Log it again when ready.") } },
         onExtendRest = { repository.extendRest(REST_ADJUST_SECONDS) },
         onShortenRest = { repository.shortenRest(REST_ADJUST_SECONDS) },
@@ -310,8 +311,8 @@ internal fun syncResultMessage(outcome: SyncOutcome): String = when {
     else -> "All changes synced."
 }
 
-/** Each rest tap moves the countdown by this much, matching the phone. */
-private const val REST_ADJUST_SECONDS = 15
+/** Each rest tap moves the countdown by this much, matching the phone and Android notification. */
+private const val REST_ADJUST_SECONDS = 30
 private const val ACTIVE_REFRESH_INTERVAL_MS = 15_000L
 private const val IDLE_REFRESH_INTERVAL_MS = 30_000L
 private const val PAIRING_POLL_MS = 4_000L

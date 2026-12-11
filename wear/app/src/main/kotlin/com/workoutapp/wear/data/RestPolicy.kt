@@ -11,13 +11,17 @@ object RestPolicy {
      */
     fun shouldRestAfter(session: WorkoutSession, exerciseId: String, setId: String): Boolean {
         val currentExercise = session.exercises.firstOrNull { it.id == exerciseId } ?: return false
-        val currentSet = currentExercise.sets.firstOrNull { it.id == setId } ?: return false
+        val currentSetIndex = currentExercise.sets.indexOfFirst { it.id == setId }
+        if (currentSetIndex < 0) return false
+        val currentSet = currentExercise.sets[currentSetIndex]
         val next = nextSet(session, exerciseId, setId)
-        if (isWarmup(currentExercise, currentSet)) return next != null && !isWarmup(next.exercise, next.set)
+        if (isWarmup(currentExercise, currentSet, currentSetIndex)) return next != null && !isWarmup(next.exercise, next.set)
         if (next == null) return true
         val currentGroup = supersetGroup(currentExercise.sequenceGroup)
         val nextGroup = supersetGroup(next.exercise.sequenceGroup)
-        return !(currentGroup.isNotEmpty() && currentGroup == nextGroup && currentSet.position == next.set.position &&
+        val nextSetIndex = next.exercise.sets.indexOfFirst { it.id == next.set.id }
+        return !(currentGroup.isNotEmpty() && currentGroup == nextGroup && currentExercise.id != next.exercise.id &&
+            currentSetIndex == nextSetIndex &&
             supersetOrder(currentExercise.sequenceGroup, currentExercise.position) <
             supersetOrder(next.exercise.sequenceGroup, next.exercise.position))
     }
@@ -26,8 +30,10 @@ object RestPolicy {
      * How long to rest after this set, matching the phone: the exercise's own rest timer, else the
      * rest its plan gives this set, else the account default.
      */
-    fun restSecondsAfter(exercise: WorkoutExercise, set: WorkoutSet, accountDefault: Int): Int =
-        exercise.restSeconds ?: exercise.prescription.getOrNull(set.position)?.restSeconds ?: accountDefault
+    fun restSecondsAfter(exercise: WorkoutExercise, set: WorkoutSet, accountDefault: Int): Int {
+        val setIndex = exercise.sets.indexOfFirst { it.id == set.id }.takeIf { it >= 0 } ?: set.position
+        return exercise.restSeconds ?: exercise.prescription.getOrNull(setIndex)?.restSeconds ?: accountDefault
+    }
 
     /**
      * The set a lifter moves to after this one, in session order: the next superset partner first,
@@ -89,6 +95,8 @@ object RestPolicy {
     private fun supersetOrder(value: String, position: Int): Int
         = Regex("\\d+").find(value)?.value?.toIntOrNull() ?: position + 1
 
-    private fun isWarmup(exercise: WorkoutExercise, set: WorkoutSet): Boolean =
-        set.warmup || exercise.prescription.getOrNull(set.position)?.warmup == true
+    private fun isWarmup(exercise: WorkoutExercise, set: WorkoutSet, setIndex: Int? = null): Boolean {
+        val index = setIndex ?: exercise.sets.indexOfFirst { it.id == set.id }.takeIf { it >= 0 } ?: set.position
+        return set.warmup || exercise.prescription.getOrNull(index)?.warmup == true
+    }
 }

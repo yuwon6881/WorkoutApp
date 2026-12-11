@@ -3,19 +3,25 @@ package com.workoutapp.wear.ui
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,16 +38,18 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
 
 /**
- * Full-screen rest countdown. The ring drains toward the deadline persisted in the snapshot, so it
- * stays correct across recreation; each restart or ±15 s gets a new generation and a full ring.
+ * Full-screen rest countdown. The progress indicator drains toward the deadline persisted in the
+ * snapshot against its total duration, so it stays accurate across recreation and page swipes.
+ * Round faces use the bezel ring; square faces use a full-width bar under the clock so the ring
+ * never collides with the corners or the edge button.
  */
 @Composable
 fun RestPage(
     restEndsAtEpochMs: Long,
+    restDurationMs: Long? = null,
     restGeneration: String?,
     nowEpochMs: Long,
     nextUp: NextUp?,
@@ -51,7 +59,8 @@ fun RestPage(
     onSkip: () -> Unit
 ) {
     val remainingMs = (restEndsAtEpochMs - nowEpochMs).coerceAtLeast(0)
-    val baselineMs = remember(restGeneration, restEndsAtEpochMs) { remainingMs.coerceAtLeast(1) }
+    val rememberedBaseline = remember(restGeneration, restEndsAtEpochMs) { remainingMs.coerceAtLeast(1) }
+    val baselineMs = restDurationMs?.takeIf { it > 0 }?.coerceAtLeast(remainingMs) ?: rememberedBaseline
     val progress by animateFloatAsState(
         restProgress(remainingMs, baselineMs),
         tween(durationMillis = 1_000, easing = LinearEasing),
@@ -60,22 +69,28 @@ fun RestPage(
     val seconds = remainingSeconds(restEndsAtEpochMs, nowEpochMs)
     val finished = seconds == 0L
     val config = LocalConfiguration.current
+    val round = config.isScreenRound
     val compact = config.screenWidthDp < COMPACT_WATCH_DP
     val shortScreen = config.screenHeightDp <= SHORT_WATCH_DP
     val topPadding = when {
-        shortScreen -> 23.dp
-        config.isScreenRound -> 20.dp
+        shortScreen -> 18.dp
+        round -> 18.dp
         else -> 16.dp
+    }
+    val bottomPadding = when {
+        shortScreen -> 50.dp
+        compact -> 56.dp
+        else -> 58.dp
     }
     val clockStyle = MaterialTheme.typography.numeralMedium.copy(
         fontSize = when {
-            shortScreen -> 20.sp
+            shortScreen -> 22.sp
             compact -> 28.sp
             else -> 40.sp
         },
         lineHeight = when {
-            shortScreen -> 20.sp
-            compact -> 32.sp
+            shortScreen -> 24.sp
+            compact -> 30.sp
             else -> 44.sp
         }
     )
@@ -96,38 +111,59 @@ fun RestPage(
         },
         letterSpacing = if (shortScreen) 0.sp else 0.5.sp
     )
+    val progressColor = if (finished) Palette.Teal else Palette.Accent
     ScreenScaffold {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxSize().padding(2.dp),
-                strokeWidth = 4.dp,
-                colors = ProgressIndicatorDefaults.colors(
-                    indicatorColor = if (finished) Palette.Teal else Palette.Accent,
-                    trackColor = Palette.SurfaceRaised
+            if (round) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxSize().padding(2.dp),
+                    strokeWidth = 4.dp,
+                    colors = ProgressIndicatorDefaults.colors(
+                        indicatorColor = progressColor,
+                        trackColor = Palette.SurfaceRaised
+                    )
                 )
-            )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = topPadding, bottom = if (shortScreen) 38.dp else 48.dp),
+                    .padding(top = topPadding, bottom = bottomPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (shortScreen) 2.dp else 4.dp)
+                verticalArrangement = Arrangement.spacedBy(if (shortScreen) 2.dp else 4.dp, Alignment.CenterVertically)
             ) {
                 Text(
                     formatClock(seconds),
                     style = clockStyle,
                     color = if (finished) Palette.Teal else Palette.Text
                 )
+                if (!round) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 2.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Palette.SurfaceRaised)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(progressColor)
+                        )
+                    }
+                }
                 if (nextUp != null) {
                     if (compact) {
                         Text(
                             nextUp.detail,
                             modifier = Modifier
-                                .widthIn(max = 140.dp)
+                                .widthIn(max = 148.dp)
                                 .semantics { contentDescription = "Next up: ${nextUp.exerciseName}, ${nextUp.detail}" },
                             style = contextStyle,
-                            color = Palette.Text,
+                            color = Palette.Muted,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -136,7 +172,7 @@ fun RestPage(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 nextUp.exerciseName,
-                                modifier = Modifier.widthIn(max = 150.dp),
+                                modifier = Modifier.widthIn(max = 160.dp),
                                 style = contextStyle,
                                 color = Palette.Text,
                                 textAlign = TextAlign.Center,
@@ -148,18 +184,19 @@ fun RestPage(
                     }
                 }
                 Row(
+                    modifier = Modifier.padding(top = if (shortScreen) 1.dp else 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RestAdjustButton("−15", "Take 15 seconds off the rest", enabled = !busy && !finished, onClick = onShorten)
-                    RestAdjustButton("+15", "Add 15 seconds of rest", enabled = !busy, onClick = onExtend)
+                    RestAdjustButton("−30", "Take 30 seconds off the rest", enabled = !busy && !finished, onClick = onShorten)
+                    RestAdjustButton("+30", "Add 30 seconds of rest", enabled = !busy, onClick = onExtend)
                 }
             }
             EdgeButton(
                 onClick = onSkip,
                 enabled = !busy,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                buttonSize = EdgeButtonSize.Small
+                buttonSize = if (shortScreen) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small
             ) {
                 Text(
                     if (finished) "Continue" else "Skip",

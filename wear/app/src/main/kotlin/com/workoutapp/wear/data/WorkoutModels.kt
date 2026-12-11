@@ -27,6 +27,7 @@ data class SessionRest(
     val status: String = "idle",
     val deadlineUtc: String? = null,
     val pausedRemainingMs: Long? = null,
+    val durationMs: Long? = null,
     val originDeviceId: String? = null
 )
 
@@ -38,6 +39,7 @@ data class WorkoutExercise(
     val sets: List<WorkoutSet> = emptyList(),
     val sequenceGroup: String = "",
     val progression: Progression? = null,
+    val loadModel: String = "external",
     val restSeconds: Int? = null,
     /** "duration" for timed holds, which log seconds instead of reps. */
     val trackingMode: String = "reps",
@@ -54,13 +56,19 @@ data class SetPrescription(
     val targetRpe: Double? = null,
     val warmup: Boolean = false,
     /** The rest the plan gives after this set; null when it states none. */
-    val restSeconds: Int? = null
+    val restSeconds: Int? = null,
+    val restText: String? = null,
+    val loadText: String? = null,
+    val notes: String? = null
 )
 
 data class Progression(val stepKg: Double = 2.5)
 
 data class SetSuggestion(
-    val suggestedLoadKg: Double? = null
+    val suggestedLoadKg: Double? = null,
+    val suggestedReps: Int? = null,
+    val sourceSessionId: String? = null,
+    val sourceDate: String? = null
 )
 
 data class WorkoutSet(
@@ -84,6 +92,7 @@ data class WorkoutSnapshot(
     val activeExerciseId: String? = null,
     val restEndsAtEpochMs: Long? = null,
     val pausedRestRemainingMs: Long? = null,
+    val restDurationMs: Long? = null,
     val restGeneration: String? = null,
     val alertedRestGeneration: String? = null,
     val conflictOperationId: String? = null,

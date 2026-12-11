@@ -2,6 +2,7 @@ package com.workoutapp.wear.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,7 +79,7 @@ class SetDraft(reps: Int, load: Double?, rir: String?, seconds: Int? = null) {
     fun loadForSubmission(model: ActiveSetModel, unit: String): Double? {
         if (!model.loadEditable) return passthroughLoad(model.set, unit)
         if (load != sourceLoad) return load
-        return (model.set?.weightKg ?: model.set?.suggestion?.suggestedLoadKg)?.let { kgToDisplay(it, unit) }
+        return (model.set?.weightKg ?: model.set?.suggestion?.suggestedLoadKg)?.let { kgToDisplay(it, unit) } ?: model.carriedLoad
     }
 
     fun secondsAt(nowEpochMs: Long): Int? = timerStartedAt?.let { stopwatchSeconds(timerBase, it, timerPausedAt ?: nowEpochMs, timerTarget) } ?: seconds
@@ -218,7 +219,8 @@ fun SetPage(
                                 else -> "time"
                             },
                             editable && !draft.timing,
-                            valueColor = if (draft.timing) Palette.Accent else if (shown == null) Palette.Muted else Palette.Text
+                            valueColor = if (draft.timing) Palette.Accent else if (shown == null) Palette.Muted else Palette.Text,
+                            highlighted = draft.timing
                         ) { onAdjust(SetField.Time) }
                     } else {
                         MetricTile("reps", draft.reps.toString(), "reps", editable) { onAdjust(SetField.Reps) }
@@ -228,7 +230,7 @@ fun SetPage(
                             onAdjust(SetField.Load)
                         }
                     } else if (model.resistanceMode == "bodyweight") {
-                        MetricTile("bodyweight load", "BW", "body", enabled = true, onClick = null)
+                        MetricTile("bodyweight load", "BW", "body", enabled = true, valueColor = Palette.Muted, onClick = null)
                     }
                     if (!model.warmup && !model.timed && model.trackRir) {
                         MetricTile("RIR", draft.rir ?: "—", "RIR", editable, valueColor = rirColor(draft.rir)) {
@@ -252,14 +254,27 @@ private fun RowScope.MetricTile(
     caption: String,
     enabled: Boolean,
     valueColor: Color = Palette.Text,
+    highlighted: Boolean = false,
     onClick: (() -> Unit)?
 ) {
+    val shape = RoundedCornerShape(14.dp)
+    val surface = when {
+        highlighted -> Palette.AccentContainer
+        onClick == null -> Palette.Surface
+        else -> Palette.SurfaceRaised
+    }
+    val borderColor = when {
+        highlighted -> Palette.Accent.copy(alpha = 0.45f)
+        onClick == null -> Palette.Border.copy(alpha = 0.6f)
+        else -> Palette.Border
+    }
     Column(
         modifier = Modifier
             .weight(1f)
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Palette.SurfaceRaised)
+            .clip(shape)
+            .background(surface)
+            .border(1.dp, borderColor, shape)
             .then(
                 if (onClick == null) Modifier
                 else Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = "Adjust $name", onClick = onClick)
@@ -279,10 +294,17 @@ private fun RowScope.MetricTile(
         Text(
             value,
             style = MaterialTheme.typography.numeralExtraSmall.copy(fontSize = tunedFontSize, lineHeight = tunedFontSize * 1.1f),
-            color = if (enabled) valueColor else Palette.Muted,
+            color = if (enabled || highlighted || onClick == null) valueColor else Palette.Muted,
             maxLines = 1
         )
-        Text(caption, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, lineHeight = 12.sp, color = Palette.Muted, maxLines = 1)
+        Text(
+            caption,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            color = if (highlighted) Palette.Accent else Palette.Muted,
+            maxLines = 1
+        )
     }
 }
 
@@ -341,20 +363,34 @@ private fun SetBadgeRow(
             // Feedback is short-lived and takes the whole row so as much of it as possible shows.
             feedback != null -> BadgeRowText(feedback.text, if (feedback.error) Palette.Red else Palette.Muted, scrolls = true)
             paused -> {
-                Badge("Paused", Palette.Amber, Palette.SurfaceRaised)
+                Badge("Paused", Palette.Amber, Palette.AmberContainer)
                 // The frozen rest is trailing text so a narrow row shortens it rather than the state.
                 pausedRestSeconds?.let { BadgeRowText("Rest ${formatClock(it)}", Palette.Amber, small = true) }
             }
             model.set == null -> Badge("All ${model.setCount} done", Palette.Teal, Palette.TealContainer)
             else -> {
-                Badge(if (model.warmup) "Warm-up" else "Set ${model.setNumber}/${model.setCount}",
-                    if (model.warmup) Palette.Blue else Palette.Muted,
-                    if (model.warmup) Palette.BlueContainer else Palette.SurfaceRaised)
+                val badgeText = when {
+                    model.warmup && model.setCount > 1 -> "W${model.setNumber}"
+                    model.warmup -> "Warm-up"
+                    model.technique != null -> "${model.setNumber}/${model.setCount} · ${model.technique}"
+                    else -> "Set ${model.setNumber}/${model.setCount}"
+                }
+                val badgeColor = when {
+                    model.warmup -> Palette.Blue
+                    model.technique != null -> Palette.Accent
+                    else -> Palette.Muted
+                }
+                val badgeContainer = when {
+                    model.warmup -> Palette.BlueContainer
+                    model.technique != null -> Palette.AccentContainer
+                    else -> Palette.SurfaceRaised
+                }
+                Badge(badgeText, badgeColor, badgeContainer)
                 when {
                     // Sync trouble outranks the target, which the crown editors repeat anyway.
                     sync.tone != SyncTone.Synced -> SyncStatusLine(sync, Modifier.weight(1f, fill = false))
                     restComplete -> Badge("Rest done", Palette.Teal, Palette.TealContainer)
-                    else -> targetLine(model)?.let { BadgeRowText(it, Palette.Muted) }
+                    else -> targetLine(model)?.let { BadgeRowText(it, Palette.Muted, small = true) }
                 }
             }
         }
@@ -369,7 +405,7 @@ private fun RowScope.BadgeRowText(text: String, color: Color, small: Boolean = f
         text,
         modifier = Modifier
             .weight(1f, fill = false)
-            .then(if (scrolls) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
+            .then(if (scrolls) Modifier.basicMarquee(iterations = 3, initialDelayMillis = 2_200) else Modifier)
             .semantics { contentDescription = text },
         style = MaterialTheme.typography.labelSmall.let { if (small) it.copy(fontSize = 10.sp, lineHeight = 13.sp) else it },
         color = color,
@@ -409,7 +445,7 @@ fun Badge(text: String, color: Color, container: Color) {
 fun targetLine(model: ActiveSetModel): String? {
     val parts = listOfNotNull(
         model.targetReps,
-        model.targetRir?.takeIf { !model.warmup }?.let { "RIR $it" }
+        model.targetRir?.takeIf { !model.warmup }?.let { "$it RIR" }
     )
     return if (parts.isEmpty()) null else parts.joinToString(" · ")
 }
@@ -422,12 +458,16 @@ fun loadUnitCaption(model: ActiveSetModel, unit: String): String = when (model.r
 }
 
 /** Longer caption for the full-screen editor, where there is room to say where the value came from. */
-fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String = when {
-    load == null -> "${loadUnitCaption(model, unit)} · not recorded"
-    model.resistanceMode == "added" -> "$unit added"
-    model.resistanceMode == "assistance" -> "$unit assistance"
-    model.suggestedLoad != null && load == model.suggestedLoad -> "${loadUnitCaption(model, unit)} · suggested"
-    else -> loadUnitCaption(model, unit)
+fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String {
+    val base = when {
+        load == null -> "${loadUnitCaption(model, unit)} · not recorded"
+        model.resistanceMode == "added" -> "$unit added"
+        model.resistanceMode == "assistance" -> "$unit assistance"
+        model.suggestedLoad != null && load == model.suggestedLoad -> "${loadUnitCaption(model, unit)} · suggested"
+        model.carriedLoad != null && load == model.carriedLoad -> "${loadUnitCaption(model, unit)} · last set"
+        else -> loadUnitCaption(model, unit)
+    }
+    return model.percentLoad?.let { "$base · $it" } ?: base
 }
 
 // Below this height (a 180 dp square face) a feedback row would push the Log action off the first screen.

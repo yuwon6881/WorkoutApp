@@ -2,22 +2,30 @@ package com.workoutapp.wear.data
 
 import java.time.Instant
 
+data class RestSyncState(
+    val deadlineMs: Long? = null,
+    val generation: String? = null,
+    val pausedRemainingMs: Long? = null,
+    val durationMs: Long? = null
+)
+
 /** Reads the server's shared rest into what the watch counts: a deadline, or a paused remainder. */
 object RestSync {
-    /** (deadline, generation, paused remainder) for a server rest at [nowMs]. */
-    fun fromServer(rest: SessionRest?, nowMs: Long): Triple<Long?, String?, Long?> {
-        if (rest == null) return Triple(null, null, null)
+    /** Rest state (deadline, generation, paused remainder, total duration) for a server rest at [nowMs]. */
+    fun fromServer(rest: SessionRest?, nowMs: Long): RestSyncState {
+        if (rest == null) return RestSyncState()
+        val duration = rest.durationMs?.takeIf { it > 0 }
         return when (rest.status) {
             "running" -> {
                 val deadline = rest.deadlineUtc?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
                 // An ended rest is shown as over; its alert belonged to its own moment.
-                if (deadline != null && deadline > nowMs) Triple(deadline, rest.generation, null) else Triple(null, null, null)
+                if (deadline != null && deadline > nowMs) RestSyncState(deadline, rest.generation, null, duration) else RestSyncState()
             }
             "paused" -> {
                 val remaining = rest.pausedRemainingMs
-                if (remaining != null && remaining > 0) Triple(null, rest.generation, remaining) else Triple(null, null, null)
+                if (remaining != null && remaining > 0) RestSyncState(null, rest.generation, remaining, duration) else RestSyncState()
             }
-            else -> Triple(null, null, null)
+            else -> RestSyncState()
         }
     }
 
@@ -32,10 +40,10 @@ object RestSync {
         remote: WorkoutSession,
         pending: List<PendingOperation>,
         nowMs: Long
-    ): Triple<Long?, String?, Long?> {
+    ): RestSyncState {
         val keepLocal = pending.any { it.sessionId == local.session.id } || remote.revision < local.session.revision
-        if (keepLocal) return Triple(local.restEndsAtEpochMs, local.restGeneration, local.pausedRestRemainingMs)
+        if (keepLocal) return RestSyncState(local.restEndsAtEpochMs, local.restGeneration, local.pausedRestRemainingMs, local.restDurationMs)
         val rest = fromServer(remote.rest, nowMs)
-        return if (rest.second != null && rest.second == local.alertedRestGeneration) Triple(null, null, null) else rest
+        return if (rest.generation != null && rest.generation == local.alertedRestGeneration) RestSyncState() else rest
     }
 }

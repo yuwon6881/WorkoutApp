@@ -120,14 +120,36 @@ class SyncMergePolicyTest {
     }
 
     @Test
+    fun `a rest mutation queued right after a set carries the new rest generation for server chaining`() {
+        val startedRest = SessionRest(generation = "gen-from-set", status = "running", deadlineUtc = "2026-09-25T10:02:30Z", durationMs = 150_000L)
+        val afterSetBaseline = session().copy(rest = startedRest)
+        val extendOp = PendingOperation(
+            sequence = 2,
+            id = "extend-id",
+            type = "rest",
+            sessionId = afterSetBaseline.id,
+            revision = 4,
+            requestJson = """{"revision":4,"mutationId":"extend-id","action":"extend","seconds":30,"generation":"gen-ext","expectedGeneration":"gen-from-set"}""",
+            baselineJson = gson.toJson(afterSetBaseline),
+            createdAt = "2026-09-25T10:00:05Z",
+            attempted = false
+        )
+        // After the preceding set synced on the server, server revision advanced to 5 with rest.generation = "gen-from-set".
+        val serverAfterSet = session().copy(revision = 5, rest = startedRest)
+        val rebased = SyncMergePolicy.rebaseRest(extendOp, serverAfterSet)
+        assertNotNull(rebased)
+        assertEquals("gen-from-set", rebased!!["expectedGeneration"].asString)
+    }
+
+    @Test
     fun `a server rest reads as a deadline, a paused remainder, or nothing once it ended`() {
         val now = java.time.Instant.parse("2026-09-25T10:00:00Z").toEpochMilli()
-        val running = SessionRest(generation = "gen-a", status = "running", deadlineUtc = "2026-09-25T10:01:30Z")
-        assertEquals(Triple(now + 90_000L, "gen-a", null), RestSync.fromServer(running, now))
-        assertEquals(Triple(null, null, null), RestSync.fromServer(running.copy(deadlineUtc = "2026-09-25T09:59:00Z"), now))
-        assertEquals(Triple(null, "gen-p", 40_000L), RestSync.fromServer(SessionRest(generation = "gen-p", status = "paused", pausedRemainingMs = 40_000L), now))
-        assertEquals(Triple(null, null, null), RestSync.fromServer(SessionRest(generation = null, status = "idle"), now))
-        assertEquals(Triple(null, null, null), RestSync.fromServer(null, now))
+        val running = SessionRest(generation = "gen-a", status = "running", deadlineUtc = "2026-09-25T10:01:30Z", durationMs = 90_000L)
+        assertEquals(RestSyncState(now + 90_000L, "gen-a", null, 90_000L), RestSync.fromServer(running, now))
+        assertEquals(RestSyncState(), RestSync.fromServer(running.copy(deadlineUtc = "2026-09-25T09:59:00Z"), now))
+        assertEquals(RestSyncState(null, "gen-p", 40_000L, null), RestSync.fromServer(SessionRest(generation = "gen-p", status = "paused", pausedRemainingMs = 40_000L), now))
+        assertEquals(RestSyncState(), RestSync.fromServer(SessionRest(generation = null, status = "idle"), now))
+        assertEquals(RestSyncState(), RestSync.fromServer(null, now))
     }
 
     private fun setOperation(baseline: WorkoutSession) = PendingOperation(

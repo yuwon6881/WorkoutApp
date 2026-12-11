@@ -5,9 +5,68 @@ The standalone Wear OS companion (`wear/`) provides on-wrist logging and rest ti
 ## Core capabilities
 
 - **Active workout pairing & discovery**: Discovers the active workout started on phone or web via a short 5-minute approval code.
-- **Manual strength logging**: Interactive entry and crown-adjusted editing of reps, load (kg/lb), and RIR with undo of the last logged set.
-- **Rest timer & ongoing activity**: Tracks prescribed rest intervals, presents an active ongoing activity chip on the watch face, and buzzes with a single vibration when rest completes.
+- **Manual strength logging**: Interactive entry and crown-adjusted editing of reps, load (kg/lb, total or per-side, weighted/assisted/bodyweight, warm-ups, empty-load carry-forward), RIR (respecting the account RIR toggle), and timed holds (countdown or count-up) with undo of the last logged set.
+- **Rest timer & ongoing activity**: Tracks prescribed rest intervals (−30/+30 s and skip, synced two-way with the phone), presents an active ongoing activity chip on the watch face, and buzzes with a single vibration when rest completes.
 - **Offline queue & conflict safeguards**: Queues watch edits in local SQLite for ordered replay. Revision-only server bumps rebase cleanly; concurrent edits to the same set or external edits during session finish are held for user review.
+
+## Installing on a Wear OS watch (APK sideloading, no Play Store)
+
+The Wear OS app is standalone (`com.google.android.wearable.standalone = true`, `minSdk = 30` / Wear OS 3+) and targets the production API by default (`https://workout-api-i47taxhzba-as.a.run.app`). Release APKs are R8-minified for smooth Compose performance and small transfer size.
+
+Always install with a **consistent signing key** so future updates upgrade in-place (`adb install -r`) without uninstalling or losing your watch pairing.
+
+### Option 1 — Download directly from GitHub (same flow as the Android phone app)
+
+Every push to `master` that touches `wear/` runs the **Wear OS** GitHub Actions workflow, signs the APK with the repo's stable certificate (`ANDROID_DEBUG_KEYSTORE_BASE64`, verified against `ANDROID_DEBUG_SIGNING_CERT_SHA256`), generates `wear-release.json`, and uploads two downloadable artifacts:
+
+- **`workout-wear-release-apk`** *(recommended)* — compact (~2.7 MB), R8-minified signed `workout-wear-release.apk` + `wear-release.json` + SHA-256 checksum.
+- **`workout-wear-debug-device-test`** — debug APK + `wear-release.json` (matching `workout-android-debug-device-test`).
+
+For a **1-tap direct `.apk` link** on the GitHub Releases page (no `.zip` extraction needed on your phone), run the **Wear OS** workflow manually (`Actions → Wear OS → Run workflow`) with **Publish signed Wear APK directly to the `wear-release` GitHub Release** checked, then download `workout-wear-release.apk` from `Releases → WorkoutApp Wear OS (APK)`.
+
+Once downloaded to your Android phone:
+1. On your watch, turn on **Settings → Developer options → Wireless debugging**.
+2. On your phone, open **Wear Installer 2** or **Bugjaeger**, pick `workout-wear-release.apk`, and push it to the watch.
+
+### Option 2 — One-command wireless install from Windows PC
+
+1. On your watch, enable Developer options: **Settings → System → About → Versions** and tap **Build number** 7 times.
+2. Open **Settings → Developer options → Wireless debugging**, turn it on, and ensure your watch and PC are on the same Wi-Fi network.
+3. First time only, tap **Pair new device** on the watch to see the pairing IP:port and 6-digit code, plus note the main Wireless debugging IP:port:
+
+```powershell
+.\wear\scripts\install-on-watch.cmd -PairAddress 192.168.1.42:41235 -PairCode 123456 -Address 192.168.1.42:37891
+```
+
+4. On later updates (already paired with your PC):
+
+```powershell
+.\wear\scripts\install-on-watch.cmd -Address 192.168.1.42:37891
+```
+
+If `ANDROID_KEYSTORE_PATH` and `wear/keystore.properties` are not set, the script automatically generates and reuses a persistent local signing key at `%USERPROFILE%\.android\workout-wear-sideload.jks` so every update installs in-place.
+
+### Option 3 — Build locally and push from your phone
+
+1. Build a signed sideloadable APK locally:
+   ```powershell
+   .\wear\scripts\install-on-watch.cmd -BuildOnly
+   ```
+   (This writes `wear/dist/workout-wear-release.apk` and verifies its signature.)
+2. Copy `workout-wear-release.apk` to your Android phone.
+3. On the watch, turn on **Developer options → Wireless debugging**.
+4. On your phone, open **Wear Installer 2** or **Bugjaeger**, select `workout-wear-release.apk`, and push it to the watch.
+
+### Option 4 — Custom signing key (optional)
+
+Set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` (same variables as the phone APK), or create a gitignored `wear/keystore.properties`:
+
+```properties
+storeFile=C:/path/to/your-keystore.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
 
 ## Manual-logging use case and foreground service review
 

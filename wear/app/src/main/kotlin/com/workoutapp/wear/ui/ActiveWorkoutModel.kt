@@ -1,25 +1,33 @@
 package com.workoutapp.wear.ui
 
 import com.workoutapp.wear.data.RirPolicy
+import com.workoutapp.wear.data.SetPrescription
 import com.workoutapp.wear.data.WorkoutExercise
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.data.WorkoutSnapshot
+import kotlin.math.roundToInt
 
 /** Everything the set page needs, derived once from the persisted snapshot. */
 data class ActiveSetModel(
     val exercise: WorkoutExercise,
     val set: WorkoutSet?,
+    /** Working-set ordinal (1..N), or warm-up ordinal (1..W) while on a warm-up. */
     val setNumber: Int,
+    /** Total working sets (or total warm-ups while on a warm-up). */
     val setCount: Int,
     val warmup: Boolean,
+    val technique: String? = null,
+    val percentLoad: String? = null,
     val targetReps: String?,
     val targetRir: String?,
     val startingReps: Int,
     /** Display-unit load the editor starts from; null means no load is known yet. */
     val startingLoad: Double?,
     val suggestedLoad: Double?,
+    /** Display-unit load carried forward from an earlier logged working set when no load was prefilled. */
+    val carriedLoad: Double? = null,
     val loadStep: Double,
     /** Bodyweight and reps-only sets carry their stored load through untouched instead of offering an editor. */
     val loadEditable: Boolean,
@@ -52,25 +60,58 @@ fun activeExercise(snapshot: WorkoutSnapshot): WorkoutExercise {
 
 fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val exercise = activeExercise(snapshot)
-    val set = exercise.sets.firstOrNull { !it.done }
-    val prescription = set?.let { exercise.prescription.getOrNull(it.position) }
+    val setIndex = exercise.sets.indexOfFirst { !it.done }
+    val set = if (setIndex >= 0) exercise.sets[setIndex] else null
+    val prescription = if (setIndex >= 0) exercise.prescription.getOrNull(setIndex) else null
     val unit = snapshot.unit
-    val stepKg = exercise.loadStepKg ?: exercise.progression?.stepKg?.takeIf { it > 0 } ?: defaultStepKg(unit)
-    val mode = set?.resistanceMode ?: "external"
+    val stepKg = exercise.loadStepKg?.takeIf { it > 0 }
+        ?: exercise.progression?.stepKg?.takeIf { it > 0 }
+        ?: defaultStepKg(unit)
+    val warmup = set != null && isWarmupSet(exercise, setIndex)
+    val mode = resolveLoadEntry(exercise, set, warmup)
     val loadEditable = mode in EDITABLE_LOAD_MODES
     val timed = exercise.trackingMode == "duration"
+    val technique = if (!warmup) setTechniqueLabel(prescription) else null
+    val percentLoad = if (!warmup) percentageLoadText(prescription) else null
+
+    val warmupCount = exercise.sets.indices.count { isWarmupSet(exercise, it) }
+    val workingCount = exercise.sets.size - warmupCount
+    val (setNumber, setCount) = when {
+        set == null -> (workingCount.takeIf { it > 0 } ?: exercise.sets.size) to (workingCount.takeIf { it > 0 } ?: exercise.sets.size)
+        warmup -> exercise.sets.indices.take(setIndex + 1).count { isWarmupSet(exercise, it) } to warmupCount
+        else -> exercise.sets.indices.take(setIndex + 1).count { !isWarmupSet(exercise, it) } to workingCount
+    }
+
+    val carriedKg = if (set != null && !warmup && loadEditable && set.weightKg == null &&
+        set.suggestion?.suggestedLoadKg == null && percentLoad == null) {
+        val kind = setKindKey(exercise, setIndex)
+        exercise.sets.indices.take(setIndex)
+            .lastOrNull { idx ->
+                val prev = exercise.sets[idx]
+                prev.done && !isWarmupSet(exercise, idx) && setKindKey(exercise, idx) == kind && prev.weightKg != null
+            }
+            ?.let { exercise.sets[it].weightKg }
+    } else null
+
+    val startingLoadKg = set?.weightKg ?: set?.suggestion?.suggestedLoadKg ?: carriedKg
+    val derivedRir = set?.rir?.takeIf { it in RirPolicy.choices }
+        ?: set?.rpe?.let { rpe -> (10.0 - rpe).roundToInt().takeIf { it in 0..4 }?.toString() }
+
     return ActiveSetModel(
         exercise = exercise,
         set = set,
-        setNumber = (set?.position ?: exercise.sets.size - 1) + 1,
-        setCount = exercise.sets.size,
-        warmup = set?.warmup == true,
+        setNumber = setNumber,
+        setCount = setCount,
+        warmup = warmup,
+        technique = technique,
+        percentLoad = percentLoad,
         targetReps = if (timed) timedTargetText(prescription) else targetRepsText(prescription),
-        targetRir = if (snapshot.trackRir && !timed && set?.warmup != true) targetRirText(prescription) else null,
-        startingReps = (set?.reps ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS)
+        targetRir = if (snapshot.trackRir && !timed && !warmup) targetRirText(prescription) else null,
+        startingReps = (set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 } ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS)
             .coerceIn(MIN_REPS, MAX_REPS),
-        startingLoad = (set?.weightKg ?: set?.suggestion?.suggestedLoadKg)?.let { kgToDisplay(it, unit) },
+        startingLoad = startingLoadKg?.let { kgToDisplay(it, unit) },
         suggestedLoad = set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { kgToDisplay(it, unit) },
+        carriedLoad = carriedKg?.let { kgToDisplay(it, unit) },
         loadStep = kgToDisplay(stepKg, unit),
         loadEditable = loadEditable,
         resistanceMode = mode,
@@ -81,13 +122,58 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
             "reps_only" -> "Reps only"
             else -> if (exercise.weightBasis == "per_side") "Load/side" else "Load"
         },
-        startingRir = set?.rir?.takeIf { it in RirPolicy.choices },
+        startingRir = derivedRir,
         timed = timed,
         startingSeconds = set?.durationSeconds,
         targetSeconds = if (timed) timedTargetSeconds(prescription) else null,
         trackRir = snapshot.trackRir,
-        availableLoads = exercise.availableLoadsKg.orEmpty().map { kgToDisplay(it, unit) }
+        availableLoads = exercise.availableLoadsKg.orEmpty().sorted().map { kgToDisplay(it, unit) }
     )
+}
+
+/**
+ * Mirrors `loadEntryFor` in `web/src/lib/resistanceVariant.ts`: the exercise's load model and name
+ * decide whether load is entered (so external-exercise warm-ups stay editable even though the server
+ * stamps `resistanceMode = "bodyweight"` on them). Non-warmup sets keep an explicit non-external
+ * `set.resistanceMode` when an older snapshot omitted `exercise.loadModel`.
+ */
+fun resolveLoadEntry(exercise: WorkoutExercise, set: WorkoutSet?, warmup: Boolean): String {
+    val name = exercise.name
+    return when (exercise.loadModel) {
+        "full_bodyweight" -> when {
+            ASSISTED_REGEX.containsMatchIn(name) -> "assistance"
+            WEIGHTED_REGEX.containsMatchIn(name) -> "added"
+            else -> "bodyweight"
+        }
+        "bodyweight_context_only", "reps_only" -> "reps_only"
+        else -> {
+            val setMode = set?.resistanceMode
+            if (!warmup && setMode != null && setMode != "external") setMode
+            else if (ASSISTED_REGEX.containsMatchIn(name)) "assistance"
+            else "external"
+        }
+    }
+}
+
+/** Mirrors `web/src/lib/setTechnique.ts`: compact watch label for prescribed intensity techniques. */
+fun setTechniqueLabel(prescription: SetPrescription?): String? {
+    val notes = prescription?.notes?.takeIf { it.isNotBlank() } ?: return null
+    if (prescription.warmup) return null
+    return TECHNIQUE_LABELS.firstOrNull { (pattern, _) -> pattern.containsMatchIn(notes) }?.second
+}
+
+/** Mirrors `web/src/lib/oneRepMax.ts`: surfaces printed percentage prescriptions (e.g. "75% 1RM"). */
+fun percentageLoadText(prescription: SetPrescription?): String? {
+    val text = prescription?.loadText?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (!PERCENT_NUMBER_REGEX.containsMatchIn(text)) return null
+    val notes = prescription.notes.orEmpty()
+    if (RELATIVE_PERCENT_NOTE_REGEX.containsMatchIn(notes) && BARE_PERCENT_REGEX.matches(text)) {
+        return "$text of top set"
+    }
+    if (PERCENT_1RM_REGEX.matches(text) && !ONE_RM_REGEX.containsMatchIn(text)) {
+        return "$text 1RM"
+    }
+    return text
 }
 
 /** Load to submit for a set whose load is not edited on the watch: the stored value, in display units. */
@@ -96,14 +182,27 @@ fun passthroughLoad(set: WorkoutSet?, unit: String): Double? = set?.weightKg?.le
 /** What the set page will show once rest ends, so the rest screen can preview it. */
 fun nextUp(snapshot: WorkoutSnapshot): NextUp? {
     val model = activeSetModel(snapshot)
-    val set = model.set ?: return null
-    val detail = if (set.warmup) "Next · warm-up" else "Next · set ${model.setNumber} of ${model.setCount}"
+    if (model.set == null) return null
+    val detail = when {
+        model.warmup && model.setCount > 1 -> "Next · warm-up ${model.setNumber}"
+        model.warmup -> "Next · warm-up"
+        else -> "Next · set ${model.setNumber} of ${model.setCount}"
+    }
     return NextUp(model.exercise.name, detail)
 }
 
 fun workoutProgress(session: WorkoutSession): WorkoutProgress {
-    val working = session.exercises.flatMap { it.sets }.filterNot { it.warmup }
+    val working = session.exercises.flatMap { exercise ->
+        exercise.sets.indices.filterNot { isWarmupSet(exercise, it) }.map { exercise.sets[it] }
+    }
     return WorkoutProgress(doneSets = working.count { it.done }, plannedSets = working.size)
+}
+
+/** Per-exercise progress matching [workoutProgress]: counts working sets, falling back to all sets if warm-ups only. */
+fun exerciseProgress(exercise: WorkoutExercise): WorkoutProgress {
+    val working = exercise.sets.indices.filterNot { isWarmupSet(exercise, it) }.map { exercise.sets[it] }
+    val target = if (working.isNotEmpty()) working else exercise.sets
+    return WorkoutProgress(doneSets = target.count { it.done }, plannedSets = target.size)
 }
 
 fun finishConfirmationMessage(doneSets: Int, plannedSets: Int): String =
@@ -120,9 +219,35 @@ fun nextIncompleteExercise(session: WorkoutSession, afterId: String): WorkoutExe
     return ordered.firstOrNull { row -> row.sets.any { !it.done } }
 }
 
+private fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {
+    val set = exercise.sets.getOrNull(index) ?: return false
+    return set.warmup || exercise.prescription.getOrNull(index)?.warmup == true
+}
+
+private fun setKindKey(exercise: WorkoutExercise, index: Int): String {
+    if (isWarmupSet(exercise, index)) return "warmup"
+    return setTechniqueLabel(exercise.prescription.getOrNull(index)) ?: "straight"
+}
+
 /** The step for an exercise with no resolved rule, matching the server's Progression.DefaultStep. */
 private fun defaultStepKg(unit: String): Double = if (unit == "lb") 5 / WorkoutRepository.LB_PER_KG else 2.5
 private val EDITABLE_LOAD_MODES = setOf("external", "added", "assistance")
+private val ASSISTED_REGEX = Regex("\\bassist(?:ed|ance)?\\b", RegexOption.IGNORE_CASE)
+private val WEIGHTED_REGEX = Regex("\\bweighted\\b", RegexOption.IGNORE_CASE)
+private val PERCENT_NUMBER_REGEX = Regex("\\d\\s*%")
+private val RELATIVE_PERCENT_NOTE_REGEX = Regex("percentage of top set", RegexOption.IGNORE_CASE)
+private val BARE_PERCENT_REGEX = Regex("^\\s*\\d+(?:\\.\\d+)?(?:\\s*[-–]\\s*\\d+(?:\\.\\d+)?)?\\s*%\\s*$")
+private val PERCENT_1RM_REGEX = Regex("^\\s*\\d+(?:\\.\\d+)?(?:\\s*[-–]\\s*\\d+(?:\\.\\d+)?)?\\s*%\\s*(?:1\\s*RM)?\\s*$", RegexOption.IGNORE_CASE)
+private val ONE_RM_REGEX = Regex("1\\s*rm", RegexOption.IGNORE_CASE)
+private val TECHNIQUE_LABELS = listOf(
+    Regex("\\bdrop\\s?sets?\\b", RegexOption.IGNORE_CASE) to "Drop",
+    Regex("\\bmyo[- ]?reps?\\b", RegexOption.IGNORE_CASE) to "Myo",
+    Regex("\\b(?:lengthened|long[- ]length)\\s+partials?\\b", RegexOption.IGNORE_CASE) to "Partials",
+    Regex("\\bintegrated\\s+partials?\\b", RegexOption.IGNORE_CASE) to "Partials",
+    Regex("\\bpartials?\\b|\\bhalf[- ]?rom\\b|\\bhalf\\s+reps?\\b", RegexOption.IGNORE_CASE) to "Partials",
+    Regex("\\bpause set\\b", RegexOption.IGNORE_CASE) to "Pause",
+    Regex("\\btempo set\\b", RegexOption.IGNORE_CASE) to "Tempo"
+)
 
 /** The set the lifter can take back from the overview: the last one this watch logged, while it is still logged. */
 data class UndoableSet(val exerciseName: String, val summary: String)

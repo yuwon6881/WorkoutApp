@@ -43,7 +43,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         db.execSQL("""CREATE TABLE workout_state (
             id INTEGER PRIMARY KEY CHECK (id = 1), session_json TEXT NOT NULL, unit TEXT NOT NULL,
             default_rest_seconds INTEGER NOT NULL, active_exercise_id TEXT, rest_ends_at INTEGER,
-            paused_rest_remaining_ms INTEGER, rest_generation TEXT, alerted_rest_generation TEXT, conflict_operation_id TEXT,
+            paused_rest_remaining_ms INTEGER, rest_duration_ms INTEGER, rest_generation TEXT, alerted_rest_generation TEXT, conflict_operation_id TEXT,
             conflict_session_json TEXT, pending_finish INTEGER NOT NULL DEFAULT 0, last_logged_set_id TEXT,
             track_rir INTEGER NOT NULL DEFAULT 1, set_timers_json TEXT
         )""".trimIndent())
@@ -65,6 +65,9 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         if (oldVersion < 6 && !hasColumn(db, "workout_state", "set_timers_json")) {
             db.execSQL("ALTER TABLE workout_state ADD COLUMN set_timers_json TEXT")
         }
+        if (oldVersion < 7 && !hasColumn(db, "workout_state", "rest_duration_ms")) {
+            db.execSQL("ALTER TABLE workout_state ADD COLUMN rest_duration_ms INTEGER")
+        }
     }
 
     @Synchronized
@@ -79,6 +82,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             activeExerciseId = cursor.stringOrNull("active_exercise_id"),
             restEndsAtEpochMs = cursor.longOrNull("rest_ends_at"),
             pausedRestRemainingMs = cursor.longOrNull("paused_rest_remaining_ms"),
+            restDurationMs = cursor.longOrNull("rest_duration_ms"),
             restGeneration = cursor.stringOrNull("rest_generation"),
             alertedRestGeneration = cursor.stringOrNull("alerted_rest_generation"),
             conflictOperationId = cursor.stringOrNull("conflict_operation_id"),
@@ -211,6 +215,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     fun claimRestAlert(generation: String): Boolean {
         val values = ContentValues().apply {
             putNull("rest_ends_at")
+            putNull("rest_duration_ms")
             putNull("rest_generation")
             put("alerted_rest_generation", generation)
         }
@@ -290,6 +295,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         put("active_exercise_id", snapshot.activeExerciseId)
         put("rest_ends_at", snapshot.restEndsAtEpochMs)
         put("paused_rest_remaining_ms", snapshot.pausedRestRemainingMs)
+        put("rest_duration_ms", snapshot.restDurationMs)
         put("rest_generation", snapshot.restGeneration)
         put("alerted_rest_generation", snapshot.alertedRestGeneration)
         put("conflict_operation_id", snapshot.conflictOperationId)
@@ -331,7 +337,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 
     companion object {
         private const val DATABASE_NAME = "workout-wear.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         private const val NOTICE_PREFERENCES = "workout-wear-notices"
         private const val NOTICE_KEY = "sync-notice"
         private const val NOTICE_SEPARATOR = "\n"

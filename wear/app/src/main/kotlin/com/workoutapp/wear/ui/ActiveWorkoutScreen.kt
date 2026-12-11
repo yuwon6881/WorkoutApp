@@ -54,6 +54,8 @@ fun ActiveWorkoutScreen(
     onSetTimerChanged: (String, com.workoutapp.wear.data.SetTimerSnapshot) -> Unit,
     /** Records a countdown that reached its target; true when this caller should give the pulse. */
     onCountdownFinished: (setId: String, startedAt: Long) -> Boolean,
+    /** Records a rest that reached its deadline while on screen; true when this caller should pulse. */
+    onRestExpired: (generation: String) -> Boolean = { false },
     onUndoLastSet: () -> Unit,
     onExtendRest: () -> Unit,
     onShortenRest: () -> Unit,
@@ -99,8 +101,29 @@ fun ActiveWorkoutScreen(
     val restEndsAt = snapshot.restEndsAtEpochMs
     val undoableSet = if (paused) null else undoableSet(snapshot)
     val canFinish = WorkoutRepository.hasLoggedWorkingSet(session)
+    var showRestDoneBadge by remember(snapshot.alertedRestGeneration) {
+        mutableStateOf(snapshot.alertedRestGeneration != null && restEndsAt == null)
+    }
 
     val context = LocalContext.current
+    // Keep "Rest done" brief so the next set's rep and RIR target always returns to view.
+    LaunchedEffect(snapshot.alertedRestGeneration, restEndsAt) {
+        if (snapshot.alertedRestGeneration != null && restEndsAt == null) {
+            showRestDoneBadge = true
+            delay(REST_DONE_BADGE_MS)
+            showRestDoneBadge = false
+        } else {
+            showRestDoneBadge = false
+        }
+    }
+    // If the foreground service was deferred, finish an elapsed rest on screen with a single pulse.
+    LaunchedEffect(restEndsAt, snapshot.restGeneration, paused) {
+        if (paused || restEndsAt == null) return@LaunchedEffect
+        val generation = snapshot.restGeneration ?: return@LaunchedEffect
+        val wait = restEndsAt - System.currentTimeMillis()
+        if (wait > 0) delay(wait)
+        if (onRestExpired(generation)) vibrateAlert(context)
+    }
     // A countdown finishes itself at its target with the rest-end pulse; the draft keeps the time.
     // The ongoing service watches the same deadline with the screen off; whichever claims it pulses.
     LaunchedEffect(draft, draft.timerStartedAt, draft.timerTarget, paused) {
@@ -158,6 +181,7 @@ fun ActiveWorkoutScreen(
                             if (resting && restEndsAt != null) {
                                 RestPage(
                                     restEndsAtEpochMs = restEndsAt,
+                                    restDurationMs = snapshot.restDurationMs,
                                     restGeneration = snapshot.restGeneration,
                                     nowEpochMs = nowEpochMs,
                                     nextUp = nextUp(snapshot),
@@ -174,13 +198,13 @@ fun ActiveWorkoutScreen(
                                     action = setAction(model, paused, allSetsLogged(session)),
                                     paused = paused,
                                     pausedRestSeconds = snapshot.pausedRestRemainingMs?.let { (it + 999) / 1_000 },
-                                    restComplete = snapshot.alertedRestGeneration != null && restEndsAt == null,
+                                    restComplete = showRestDoneBadge && restEndsAt == null,
                                     sync = sync,
                                     busy = busy,
                                     message = message,
                                     error = error,
                                     nowEpochMs = nowEpochMs,
-                                    onAdjust = { adjusting = it },
+                                    onAdjust = { showRestDoneBadge = false; adjusting = it },
                                     onToggleTimer = {
                                         val now = System.currentTimeMillis()
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -292,3 +316,4 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
 }
 
 private const val PAGE_COUNT = 2
+private const val REST_DONE_BADGE_MS = 6_000L

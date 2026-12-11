@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,6 +14,35 @@ val workoutApiOrigin = rawWorkoutApiOrigin
     .replace("\"", "\\\"")
 val allowCleartextWorkoutApi = rawWorkoutApiOrigin.startsWith("http://", ignoreCase = true)
 
+val localKeystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use(::load)
+}
+
+fun signingProp(envName: String, propName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: localKeystoreProps.getProperty(propName)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingProp("ANDROID_KEYSTORE_PATH", "storeFile")
+val releaseStorePassword = signingProp("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingProp("ANDROID_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingProp("ANDROID_KEY_PASSWORD", "keyPassword")
+val releaseStoreType = signingProp("ANDROID_KEYSTORE_TYPE", "storeType")
+val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
+    releaseKeyAlias != null && releaseKeyPassword != null
+
+val debugStoreFile = System.getenv("ANDROID_DEBUG_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val debugStorePassword = System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val debugKeyAlias = System.getenv("ANDROID_DEBUG_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val debugKeyPassword = System.getenv("ANDROID_DEBUG_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasStableDebugSigning = debugStoreFile != null && debugStorePassword != null &&
+    debugKeyAlias != null && debugKeyPassword != null
+
+val resolvedVersionCode = System.getenv("WEAR_VERSION_CODE")?.toIntOrNull()
+    ?: System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull()
+    ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1000 + it }
+    ?: 2
+
 android {
     namespace = "com.workoutapp.wear"
     compileSdk = 36
@@ -20,17 +51,51 @@ android {
         applicationId = "com.workoutapp.wear"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = resolvedVersionCode
+        versionName = "1.0.1"
         buildConfigField("String", "API_BASE_URL", "\"$workoutApiOrigin\"")
+    }
+
+    signingConfigs {
+        if (hasStableDebugSigning) {
+            create("deviceTestDebug") {
+                storeFile = file(debugStoreFile!!)
+                storeType = "PKCS12"
+                storePassword = debugStorePassword
+                keyAlias = debugKeyAlias
+                keyPassword = debugKeyPassword
+            }
+        }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                if (releaseStoreType != null) storeType = releaseStoreType
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         getByName("debug") {
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"device-test\"")
             manifestPlaceholders["allowCleartextTraffic"] = allowCleartextWorkoutApi.toString()
+            manifestPlaceholders["distributionChannel"] = "device-test"
+            if (hasStableDebugSigning) {
+                signingConfig = signingConfigs.getByName("deviceTestDebug")
+            }
         }
         getByName("release") {
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"release\"")
             manifestPlaceholders["allowCleartextTraffic"] = "false"
+            manifestPlaceholders["distributionChannel"] = "release"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

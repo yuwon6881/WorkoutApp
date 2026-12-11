@@ -55,6 +55,9 @@ class WorkoutRepository private constructor(context: Context) {
     /** True for the one caller that ends this countdown run and should give its pulse. */
     fun claimSetTimerAlert(setId: String, startedAt: Long): Boolean = store.claimSetTimerAlert(setId, startedAt)
 
+    /** True for the one caller that ends this rest generation and should give its pulse. */
+    fun claimRestAlert(generation: String): Boolean = store.claimRestAlert(generation)
+
     fun isPaired(): Boolean = secureStore.isDevicePaired() && secureStore.pendingPairing() == null
 
     suspend fun refresh(): WorkoutSnapshot? = gate.withLock {
@@ -83,7 +86,7 @@ class WorkoutRepository private constructor(context: Context) {
                 ownEdits && remote?.id != local?.session?.id -> local
                 remote == null -> null
                 local?.session?.id == remote.id -> {
-                    val (restEndsAt, restGen, pausedRest) = RestSync.forAdoption(local, remote, pending, System.currentTimeMillis())
+                    val rest = RestSync.forAdoption(local, remote, pending, System.currentTimeMillis())
 
                     local.copy(
                         session = SessionProjection.project(remote, pending),
@@ -92,13 +95,14 @@ class WorkoutRepository private constructor(context: Context) {
                         trackRir = active.trackRir != false,
                         activeExerciseId = local.activeExerciseId?.takeIf { id -> remote.exercises.any { it.id == id } }
                             ?: firstIncomplete(remote),
-                        restEndsAtEpochMs = restEndsAt,
-                        restGeneration = restGen,
-                        pausedRestRemainingMs = pausedRest
+                        restEndsAtEpochMs = rest.deadlineMs,
+                        restGeneration = rest.generation,
+                        pausedRestRemainingMs = rest.pausedRemainingMs,
+                        restDurationMs = rest.durationMs
                     )
                 }
                 else -> {
-                    val (restEndsAt, restGen, pausedRest) = remoteRestState(remote.rest)
+                    val rest = remoteRestState(remote.rest)
 
                     WorkoutSnapshot(
                         session = remote,
@@ -106,9 +110,10 @@ class WorkoutRepository private constructor(context: Context) {
                         defaultRestSeconds = active.restSeconds,
                         trackRir = active.trackRir != false,
                         activeExerciseId = firstIncomplete(remote),
-                        restEndsAtEpochMs = restEndsAt,
-                        restGeneration = restGen,
-                        pausedRestRemainingMs = pausedRest
+                        restEndsAtEpochMs = rest.deadlineMs,
+                        restGeneration = rest.generation,
+                        pausedRestRemainingMs = rest.pausedRemainingMs,
+                        restDurationMs = rest.durationMs
                     )
                 }
             }
@@ -168,8 +173,13 @@ class WorkoutRepository private constructor(context: Context) {
         check(snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish) { "Resume the workout before logging a set." }
         val exercise = snapshot.session.exercises.firstOrNull { it.id == exerciseId } ?: error("This exercise is no longer in the workout.")
         val set = exercise.sets.firstOrNull { it.id == setId } ?: error("This set is no longer in the workout.")
-        // Preserve canonical values when the UI submits an untouched load in display units.
-        val baselineKg = set.weightKg ?: set.suggestion?.suggestedLoadKg
+        // Preserve canonical values when the UI submits an untouched load in display units,
+        // including loads carried forward from an earlier logged working set.
+        val carriedKg = if (set.weightKg == null && set.suggestion?.suggestedLoadKg == null && !set.warmup) {
+            val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
+            exercise.sets.take(setIndex.coerceAtLeast(0)).lastOrNull { it.done && !it.warmup && it.weightKg != null }?.weightKg
+        } else null
+        val baselineKg = set.weightKg ?: set.suggestion?.suggestedLoadKg ?: carriedKg
         val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * LB_PER_KG else it }
         val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->
             kotlin.math.abs((if (snapshot.unit == "lb") load * LB_PER_KG else load) - entered) < 1e-9
@@ -219,6 +229,7 @@ class WorkoutRepository private constructor(context: Context) {
             restEndsAtEpochMs = null,
             restGeneration = null,
             pausedRestRemainingMs = null,
+            restDurationMs = null,
             pendingFinish = true,
             lastLoggedSetId = null
         )
@@ -238,7 +249,7 @@ class WorkoutRepository private constructor(context: Context) {
     }
 
     /** The server's rest as the watch holds it; an ended or idle rest leaves nothing to count. */
-    private fun remoteRestState(rest: SessionRest?): Triple<Long?, String?, Long?> = RestSync.fromServer(rest, System.currentTimeMillis())
+    private fun remoteRestState(rest: SessionRest?): RestSyncState = RestSync.fromServer(rest, System.currentTimeMillis())
 
     fun extendRest(seconds: Int = 30): WorkoutSnapshot? = retryOnRace { extendRestOnce(seconds) }
 
@@ -246,8 +257,10 @@ class WorkoutRepository private constructor(context: Context) {
         val snapshot = store.readSnapshot() ?: return null
         if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || seconds <= 0) return snapshot
         val now = System.currentTimeMillis()
+        val occurredAt = workoutEventInstant(Instant.ofEpochMilli(now), snapshot.session).toString()
         val gen = UUID.randomUUID().toString()
         val mutationId = UUID.randomUUID().toString()
+        val expectedGen = snapshot.restGeneration ?: snapshot.session.rest?.generation
         val request = JsonObject().apply {
             addProperty("revision", snapshot.session.revision)
             addProperty("mutationId", mutationId)
@@ -255,11 +268,29 @@ class WorkoutRepository private constructor(context: Context) {
             addProperty("seconds", seconds)
             addProperty("generation", gen)
             addProperty("originDeviceId", secureStore.deviceId())
-            addProperty("occurredAt", Instant.ofEpochMilli(now).toString())
-            SyncMergePolicy.addExpectedGeneration(this, snapshot.session.rest?.generation)
+            addProperty("occurredAt", occurredAt)
+            SyncMergePolicy.addExpectedGeneration(this, expectedGen)
         }
+        val baseDeadline = snapshot.restEndsAtEpochMs?.coerceAtLeast(now) ?: now
+        val extensionMs = seconds * 1_000L
+        val nextDeadline = baseDeadline + extensionMs
+        val priorDuration = snapshot.restDurationMs?.takeIf { snapshot.restEndsAtEpochMs != null && snapshot.restEndsAtEpochMs > now }
+            ?: (baseDeadline - now).coerceAtLeast(0L)
+        val nextDuration = priorDuration + extensionMs
+        val nextSession = snapshot.session.copy(
+            rest = SessionRest(
+                generation = gen,
+                status = "running",
+                deadlineUtc = Instant.ofEpochMilli(nextDeadline).toString(),
+                pausedRemainingMs = 0,
+                durationMs = nextDuration,
+                originDeviceId = secureStore.deviceId()
+            )
+        )
         val next = snapshot.copy(
-            restEndsAtEpochMs = (snapshot.restEndsAtEpochMs?.coerceAtLeast(now) ?: now) + seconds * 1_000L,
+            session = nextSession,
+            restEndsAtEpochMs = nextDeadline,
+            restDurationMs = nextDuration,
             restGeneration = gen,
             alertedRestGeneration = null,
             pausedRestRemainingMs = null
@@ -272,16 +303,18 @@ class WorkoutRepository private constructor(context: Context) {
     }
 
     /** Takes time off a running rest; cutting past zero ends the rest, as the server does. */
-    fun shortenRest(seconds: Int = 15): WorkoutSnapshot? = retryOnRace { shortenRestOnce(seconds) }
+    fun shortenRest(seconds: Int = 30): WorkoutSnapshot? = retryOnRace { shortenRestOnce(seconds) }
 
     private fun shortenRestOnce(seconds: Int): WorkoutSnapshot? {
         val snapshot = store.readSnapshot() ?: return null
         val endsAt = snapshot.restEndsAtEpochMs
         if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || seconds <= 0 || endsAt == null) return snapshot
         val now = System.currentTimeMillis()
+        val occurredAt = workoutEventInstant(Instant.ofEpochMilli(now), snapshot.session).toString()
         val shortened = RestPolicy.shortenedDeadline(endsAt, seconds, now)
         val gen = if (shortened == null) null else UUID.randomUUID().toString()
         val mutationId = UUID.randomUUID().toString()
+        val expectedGen = snapshot.restGeneration ?: snapshot.session.rest?.generation
         val request = JsonObject().apply {
             addProperty("revision", snapshot.session.revision)
             addProperty("mutationId", mutationId)
@@ -290,11 +323,25 @@ class WorkoutRepository private constructor(context: Context) {
             // An ended rest carries no generation, matching the server clearing it.
             addProperty("generation", gen ?: UUID.randomUUID().toString())
             addProperty("originDeviceId", secureStore.deviceId())
-            addProperty("occurredAt", Instant.ofEpochMilli(now).toString())
-            SyncMergePolicy.addExpectedGeneration(this, snapshot.session.rest?.generation)
+            addProperty("occurredAt", occurredAt)
+            SyncMergePolicy.addExpectedGeneration(this, expectedGen)
         }
+        val nextDuration = if (shortened == null) null else snapshot.restDurationMs
+        val nextSession = snapshot.session.copy(
+            rest = if (shortened == null) SessionRest(generation = null, status = "idle")
+            else SessionRest(
+                generation = gen,
+                status = "running",
+                deadlineUtc = Instant.ofEpochMilli(shortened).toString(),
+                pausedRemainingMs = 0,
+                durationMs = nextDuration,
+                originDeviceId = secureStore.deviceId()
+            )
+        )
         val next = snapshot.copy(
+            session = nextSession,
             restEndsAtEpochMs = shortened,
+            restDurationMs = nextDuration,
             restGeneration = gen,
             alertedRestGeneration = null,
             pausedRestRemainingMs = null
@@ -316,16 +363,25 @@ class WorkoutRepository private constructor(context: Context) {
         if (snapshot.restEndsAtEpochMs == null && snapshot.pausedRestRemainingMs == null) return snapshot
         val gen = UUID.randomUUID().toString()
         val mutationId = UUID.randomUUID().toString()
+        val occurredAt = workoutEventInstant(Instant.now(), snapshot.session).toString()
+        val expectedGen = snapshot.restGeneration ?: snapshot.session.rest?.generation
         val request = JsonObject().apply {
             addProperty("revision", snapshot.session.revision)
             addProperty("mutationId", mutationId)
             addProperty("action", "skip")
             addProperty("generation", gen)
             addProperty("originDeviceId", secureStore.deviceId())
-            addProperty("occurredAt", Instant.now().toString())
-            SyncMergePolicy.addExpectedGeneration(this, snapshot.session.rest?.generation)
+            addProperty("occurredAt", occurredAt)
+            SyncMergePolicy.addExpectedGeneration(this, expectedGen)
         }
-        val next = snapshot.copy(restEndsAtEpochMs = null, restGeneration = null, pausedRestRemainingMs = null, alertedRestGeneration = null)
+        val next = snapshot.copy(
+            session = snapshot.session.copy(rest = SessionRest(generation = null, status = "idle")),
+            restEndsAtEpochMs = null,
+            restDurationMs = null,
+            restGeneration = null,
+            pausedRestRemainingMs = null,
+            alertedRestGeneration = null
+        )
         store.enqueueIfCurrent(snapshot, next, PendingOperation(0, mutationId, "rest", snapshot.session.id, null, snapshot.session.revision,
             request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
         WorkoutOngoingService.update(application, next.session.name)
@@ -437,31 +493,49 @@ class WorkoutRepository private constructor(context: Context) {
         val restSeconds = RestPolicy.restSecondsAfter(exercise, set, snapshot.defaultRestSeconds)
         val restGeneration = if (shouldRest && restSeconds > 0) UUID.randomUUID().toString() else null
         val restDeadline = if (restGeneration != null) System.currentTimeMillis() + restSeconds * 1_000L else null
-        if (shouldRest && restGeneration != null) {
-            val restObj = JsonObject().apply {
-                addProperty("action", "start")
-                addProperty("seconds", restSeconds)
-                addProperty("generation", restGeneration)
-                addProperty("originDeviceId", secureStore.deviceId())
-                addProperty("occurredAt", Instant.now().toString())
+        val restDurationMs = if (restGeneration != null) restSeconds * 1_000L else null
+        val restOccurredAt = workoutEventInstant(Instant.now(), snapshot.session).toString()
+        val updatedSessionRest = when {
+            shouldRest && restGeneration != null && restDeadline != null -> {
+                val restObj = JsonObject().apply {
+                    addProperty("action", "start")
+                    addProperty("seconds", restSeconds)
+                    addProperty("generation", restGeneration)
+                    addProperty("originDeviceId", secureStore.deviceId())
+                    addProperty("occurredAt", restOccurredAt)
+                }
+                request.add("rest", restObj)
+                SessionRest(
+                    generation = restGeneration,
+                    status = "running",
+                    deadlineUtc = Instant.ofEpochMilli(restDeadline).toString(),
+                    pausedRemainingMs = 0,
+                    durationMs = restDurationMs,
+                    originDeviceId = secureStore.deviceId()
+                )
             }
-            request.add("rest", restObj)
-        } else if (!patch.done && snapshot.restEndsAtEpochMs != null) {
-            val restObj = JsonObject().apply {
-                addProperty("action", "skip")
-                addProperty("generation", UUID.randomUUID().toString())
-                addProperty("originDeviceId", secureStore.deviceId())
+            !patch.done && snapshot.restEndsAtEpochMs != null -> {
+                val restObj = JsonObject().apply {
+                    addProperty("action", "skip")
+                    addProperty("generation", UUID.randomUUID().toString())
+                    addProperty("originDeviceId", secureStore.deviceId())
+                    addProperty("occurredAt", restOccurredAt)
+                }
+                request.add("rest", restObj)
+                SessionRest(generation = null, status = "idle")
             }
-            request.add("rest", restObj)
+            else -> nextSession.rest
         }
         val nextSnapshot = snapshot.copy(
-            session = nextSession,
+            session = nextSession.copy(rest = updatedSessionRest),
             activeExerciseId = if (patch.done) RestPolicy.nextExerciseId(nextSession, exercise.id, set.id) else exercise.id,
             restEndsAtEpochMs = restDeadline,
+            restDurationMs = restDurationMs,
             restGeneration = restGeneration,
             pausedRestRemainingMs = null,
             alertedRestGeneration = null,
-            lastLoggedSetId = if (patch.done) set.id else null
+            lastLoggedSetId = if (patch.done) set.id else null,
+            setTimers = if (patch.done) snapshot.setTimers.orEmpty() - set.id else snapshot.setTimers
         )
         store.enqueueIfCurrent(snapshot, nextSnapshot, PendingOperation(0, id, "set", snapshot.session.id, set.id, snapshot.session.revision,
             request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))

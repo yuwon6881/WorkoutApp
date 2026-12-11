@@ -22,7 +22,7 @@ import androidx.wear.compose.material3.Text
 import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
 
-const val PAIRING_INSTRUCTION = "Enter it in WorkoutApp under Settings → Wear OS."
+const val PAIRING_INSTRUCTION = "Enter it in WorkoutApp under Settings → Wear\u00A0OS."
 
 fun pairingPromptVisible(pairingRequired: Boolean, pairingCode: String?): Boolean = pairingRequired || pairingCode != null
 

@@ -109,7 +109,7 @@ fun Feedback(message: String?, error: String?, modifier: Modifier = Modifier) {
 fun hasFeedback(message: String?, error: String?): Boolean = !message.isNullOrBlank() || !error.isNullOrBlank()
 
 /**
- * Tonal rows are secondary actions. Material tints their icons with the primary colour, but lime is
+ * Tonal rows are secondary actions. Material tints their icons with the primary colour, but iris is
  * kept for the primary action, the current item and progress, so their icons stay neutral.
  */
 @Composable
@@ -162,7 +162,7 @@ fun topRowInset(): Dp {
 @Composable
 fun underClockMaxWidth(): Dp {
     val config = LocalConfiguration.current
-    return (config.screenWidthDp * if (config.isScreenRound) 0.65f else 0.7f).dp
+    return (config.screenWidthDp * if (config.isScreenRound) 0.72f else 0.70f).dp
 }
 
 /**

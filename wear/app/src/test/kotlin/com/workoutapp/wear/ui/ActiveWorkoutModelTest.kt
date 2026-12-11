@@ -1,6 +1,11 @@
 package com.workoutapp.wear.ui
 
+import com.workoutapp.wear.data.SetPrescription
+import com.workoutapp.wear.data.SetSuggestion
+import com.workoutapp.wear.data.WorkoutExercise
 import com.workoutapp.wear.data.WorkoutRepository
+import com.workoutapp.wear.data.WorkoutSession
+import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.ui.FakeWorkouts.snapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,8 +31,9 @@ class ActiveWorkoutModelTest {
     fun currentSetStartsFromTheServerSuggestionAndTarget() {
         val model = activeSetModel(snapshot())
         assertEquals("bench", model.exercise.id)
-        assertEquals(3, model.setNumber)
-        assertEquals(5, model.setCount)
+        // Working sets are numbered separately from warm-ups, matching web/phone setNumberLabel.
+        assertEquals(2, model.setNumber)
+        assertEquals(4, model.setCount)
         assertEquals("6–8", model.targetReps)
         assertEquals("2", model.targetRir)
         assertEquals(6, model.startingReps)
@@ -35,6 +41,93 @@ class ActiveWorkoutModelTest {
         assertEquals(82.5, model.suggestedLoad!!, 0.0)
         assertNull(model.startingRir)
         assertTrue(model.loadEditable)
+    }
+
+    @Test
+    fun externalWarmupWithServerBodyweightMarkerStaysEditable() {
+        val warmupExercise = WorkoutExercise(
+            id = "squat",
+            name = "Barbell Back Squat",
+            loadModel = "external",
+            prescription = listOf(SetPrescription(repMin = 5, repMax = 5, warmup = true)),
+            sets = listOf(WorkoutSet(id = "w1", position = 0, weightKg = 60.0, warmup = true, resistanceMode = "bodyweight"))
+        )
+        val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(warmupExercise)), activeExerciseId = "squat"))
+        assertTrue(model.warmup)
+        assertTrue(model.loadEditable)
+        assertEquals("external", model.resistanceMode)
+        assertEquals(60.0, model.startingLoad!!, 0.0)
+    }
+
+    @Test
+    fun assistedMachineAndFullBodyweightModesFollowExerciseLoadModel() {
+        val assistedMachine = WorkoutExercise(
+            id = "assist",
+            name = "Assisted Pull-Up Machine",
+            loadModel = "external",
+            prescription = listOf(SetPrescription(repMin = 8, repMax = 10)),
+            sets = listOf(WorkoutSet(id = "a1", position = 0, weightKg = 25.0, resistanceMode = "external"))
+        )
+        val assistedModel = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(assistedMachine)), activeExerciseId = "assist"))
+        assertTrue(assistedModel.loadEditable)
+        assertEquals("assistance", assistedModel.resistanceMode)
+        assertEquals("Assistance", assistedModel.loadLabel)
+
+        val plainPullup = WorkoutExercise(
+            id = "pu",
+            name = "Pull-Up",
+            loadModel = "full_bodyweight",
+            prescription = listOf(SetPrescription(repMin = 6, repMax = 8, warmup = true)),
+            sets = listOf(WorkoutSet(id = "p1", position = 0, warmup = true, resistanceMode = "bodyweight"))
+        )
+        val pullupModel = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(plainPullup)), activeExerciseId = "pu"))
+        assertFalse(pullupModel.loadEditable)
+        assertEquals("bodyweight", pullupModel.resistanceMode)
+    }
+
+    @Test
+    fun emptyLoadCarriesForwardFromPreviousLoggedWorkingSetAndHonorsSuggestedRepsAndRpe() {
+        val row = WorkoutExercise(
+            id = "curl",
+            name = "Dumbbell Curl",
+            loadModel = "external",
+            loadStepKg = 0.0,
+            prescription = listOf(
+                SetPrescription(repMin = 8, repMax = 12),
+                SetPrescription(repMin = 8, repMax = 12, notes = "Pause set", loadText = null)
+            ),
+            sets = listOf(
+                WorkoutSet(id = "c1", position = 0, weightKg = 14.0, reps = 10, done = true),
+                WorkoutSet(id = "c2", position = 1, weightKg = null, reps = null, rpe = 8.0,
+                    suggestion = SetSuggestion(suggestedReps = 11))
+            )
+        )
+        val pauseRow = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(row)), activeExerciseId = "curl"))
+        // Different set kind (pause vs straight) does not blindly copy straight-set load.
+        assertNull(pauseRow.startingLoad)
+        assertEquals("Pause", pauseRow.technique)
+        assertEquals(11, pauseRow.startingReps)
+        assertEquals("2", pauseRow.startingRir)
+        assertEquals(2.5, pauseRow.loadStep, 0.0001)
+
+        val straightRow = row.copy(prescription = listOf(SetPrescription(8, 12), SetPrescription(8, 12)))
+        val carried = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(straightRow)), activeExerciseId = "curl"))
+        assertEquals(14.0, carried.startingLoad!!, 0.0)
+        assertEquals(14.0, carried.carriedLoad!!, 0.0)
+        assertEquals("kg · last set", loadCaption(carried, 14.0, "kg"))
+    }
+
+    @Test
+    fun percentageLoadTextSurfacesInLoadCaption() {
+        val row = WorkoutExercise(
+            id = "deadlift",
+            name = "Deadlift",
+            prescription = listOf(SetPrescription(repMin = 5, repMax = 5, loadText = "80%")),
+            sets = listOf(WorkoutSet(id = "d1", position = 0, weightKg = 140.0))
+        )
+        val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(row)), activeExerciseId = "deadlift"))
+        assertEquals("80% 1RM", model.percentLoad)
+        assertEquals("kg · 80% 1RM", loadCaption(model, 140.0, "kg"))
     }
 
     @Test
@@ -81,7 +174,7 @@ class ActiveWorkoutModelTest {
     fun nextUpPreviewsTheSetThePageWillShowAfterRest() {
         val next = nextUp(snapshot())!!
         assertEquals("Barbell Bench Press", next.exerciseName)
-        assertEquals("Next · set 3 of 5", next.detail)
+        assertEquals("Next · set 2 of 4", next.detail)
         assertNull(nextUp(snapshot(session = FakeWorkouts.allDone)))
     }
 
@@ -91,6 +184,7 @@ class ActiveWorkoutModelTest {
         assertEquals(1, progress.doneSets)
         assertEquals(13, progress.plannedSets)
         assertEquals(1f / 13, progress.fraction, 0.0001f)
+        assertEquals(WorkoutProgress(1, 4), exerciseProgress(FakeWorkouts.bench))
     }
 
     @Test

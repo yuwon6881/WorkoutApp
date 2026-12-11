@@ -35,6 +35,7 @@ class WorkoutStoreTest {
         val snapshot = snapshot().copy(
             restEndsAtEpochMs = 9_000_000L,
             pausedRestRemainingMs = 25_000L,
+            restDurationMs = 90_000L,
             restGeneration = "rest-1"
         )
         store.enqueue(snapshot, operation("op-1", 1))
@@ -46,6 +47,7 @@ class WorkoutStoreTest {
             assertEquals(listOf("op-1", "op-2"), restarted.pendingOperations().map { it.id })
             assertEquals(9_000_000L, restarted.readSnapshot()?.restEndsAtEpochMs)
             assertEquals(25_000L, restarted.readSnapshot()?.pausedRestRemainingMs)
+            assertEquals(90_000L, restarted.readSnapshot()?.restDurationMs)
             assertEquals("rest-1", restarted.readSnapshot()?.restGeneration)
         } finally {
             restarted.close()

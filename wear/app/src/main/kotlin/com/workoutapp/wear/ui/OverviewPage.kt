@@ -167,8 +167,8 @@ fun OverviewPage(
         }
         session.exercises.forEach { exercise ->
             item(key = exercise.id) {
-                val done = exercise.sets.count { it.done }
-                val complete = exercise.sets.isNotEmpty() && done == exercise.sets.size
+                val exProgress = exerciseProgress(exercise)
+                val complete = exercise.sets.isNotEmpty() && exercise.sets.all { it.done }
                 val current = exercise.id == activeExerciseId
                 FilledTonalButton(
                     onClick = { onSelectExercise(exercise.id) },
@@ -184,7 +184,12 @@ fun OverviewPage(
                         { WearIcon(R.drawable.ic_check, "Complete", Modifier.size(ButtonDefaults.SmallIconSize), tint = Palette.Teal) }
                     } else null,
                     label = { Text(exercise.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    secondaryLabel = { Text(if (current) "Now · $done of ${exercise.sets.size}" else "$done of ${plural(exercise.sets.size, "set")}") }
+                    secondaryLabel = {
+                        Text(
+                            if (current) "Now · ${exProgress.doneSets} of ${exProgress.plannedSets}"
+                            else "${exProgress.doneSets} of ${plural(exProgress.plannedSets, "set")}"
+                        )
+                    }
                 )
             }
         }

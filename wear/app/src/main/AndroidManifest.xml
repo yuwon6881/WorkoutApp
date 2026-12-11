@@ -15,6 +15,7 @@
         android:theme="@style/Theme.WorkoutWear"
         android:usesCleartextTraffic="${allowCleartextTraffic}">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+        <meta-data android:name="com.workoutapp.wear.distribution_channel" android:value="${distributionChannel}" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

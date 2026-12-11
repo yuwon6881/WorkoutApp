@@ -2,6 +2,10 @@ node_modules/
 web/dist/
 wear/.gradle/
 wear/**/build/
+wear/dist/
+wear/keystore.properties
+*.jks
+*.keystore
 **/bin/
 **/obj/
 **/wwwroot/

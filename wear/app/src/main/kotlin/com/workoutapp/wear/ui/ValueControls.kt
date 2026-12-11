@@ -129,6 +129,7 @@ fun ValueAdjuster(
                         onStep(false)
                     }
                     val tunedFontSize = when {
+                        value.length > 5 -> 16.sp
                         value.length > 4 -> 20.sp
                         value.length > 3 -> 24.sp
                         value.length > 2 -> 26.sp
