@@ -83,7 +83,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const openedRecovery = useRef<string | null>(null);
   const markOpenedRecovery = useCallback((id: string) => { openedRecovery.current = id; }, []);
-  const completion = useWorkoutCompletion({ app, setTraining, setReviewRecovery, setToast, markOpenedRecovery });
+  const completion = useWorkoutCompletion({ app, training, setTraining, setReviewRecovery, setToast, markOpenedRecovery });
   const { detail, setDetail, finishedId } = completion;
   const handleFinishReview = useCallback((saved: Session) => completion.onFinishInterrupted(saved.id, 'The program changed before finishing. Open the workout to review.'), [completion.onFinishInterrupted]);
   const handleFinishConflict = useCallback((record: { sessionId: string }) => completion.onFinishInterrupted(record.sessionId, 'This workout changed on another device. Review both versions before saving.', { reviewRecovery: true }), [completion.onFinishInterrupted]);

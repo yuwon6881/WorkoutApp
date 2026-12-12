@@ -11,12 +11,14 @@ type CompletionApp = Pick<AppState, 'data' | 'online' | 'unconfirmed' | 'recover
 /// finishes in the background and upgrades the modal in place (or reopens the workout on conflict).
 export function useWorkoutCompletion({
   app,
+  training,
   setTraining,
   setReviewRecovery,
   setToast,
   markOpenedRecovery
 }: {
   app: CompletionApp;
+  training: boolean;
   setTraining: (open: boolean) => void;
   setReviewRecovery: (review: boolean) => void;
   setToast: (message: string) => void;
@@ -28,6 +30,8 @@ export function useWorkoutCompletion({
   const optimisticFinished = useRef(new Set<string>());
   const latestApp = useRef(app);
   latestApp.current = app;
+  const latestTraining = useRef(training);
+  latestTraining.current = training;
 
   const onWorkoutFinish = useCallback(async (session: Session, options?: FinishOptions) => {
     const currentApp = latestApp.current;
@@ -46,7 +50,9 @@ export function useWorkoutCompletion({
 
     const accountId = currentApp.data?.account.id;
     if (accountId) cacheSessionDetail(session, accountId);
-    const wasOptimistic = optimisticFinished.current.delete(session.id);
+    // A pending finish the user reopened (View workout) is confirmed from the open sheet, so it
+    // closes the sheet and opens its summary like a direct finish rather than updating in place.
+    const wasOptimistic = optimisticFinished.current.delete(session.id) && !latestTraining.current;
     if (!wasOptimistic) currentApp.queue.clear();
     currentApp.setActiveWorkout(null);
     if (currentApp.recovery?.sessionId === session.id) currentApp.setRecovery(null);

@@ -52,11 +52,6 @@ final class LiveUpdateNotificationAdapter {
         return builder.build();
     }
 
-    /// Whether the notification changes over time in a way the system cannot draw by itself.
-    static boolean needsProgressRefresh(RestSnapshot snapshot, long now) {
-        return snapshot != null && snapshot.isRunning() && snapshot.deadlineMs > now && snapshot.totalMs > 0;
-    }
-
     /// How long until the notification must be redrawn, or 0 when the system keeps it current: a
     /// running rest every second, because some surfaces (the Xiaomi rear display) render neither
     /// the chronometer nor the action buttons, so the seconds left ride in the title and text;
@@ -113,13 +108,12 @@ final class LiveUpdateNotificationAdapter {
         String sessionId = snapshot == null ? null : snapshot.sessionId;
         String nextUp = detailed && snapshot != null ? snapshot.nextUp : null;
         // Surfaces without action buttons (the Xiaomi rear display shows title, text and the
-        // bar only) can still deliver a card tap, so while a set is on offer and no rest is
-        // running, tapping the notification logs that set; the button stays for other surfaces.
-        // The public (lock-screen) version keeps the tap as open-workout: logging a set
-        // should not happen from a locked screen that hides the set's values.
-        boolean tapLogsSet = detailed && setCard != null && logSet != null &&
-                !(snapshot != null && snapshot.isRunning() && snapshot.deadlineMs > now) &&
-                !(snapshot != null && (snapshot.isPaused() || snapshot.pausedAtMs > 0));
+        // bar only) can still deliver a card tap, so while a set is on offer (never during a rest
+        // or a pause; see NotificationSetLogging.offer), tapping the notification logs that set,
+        // and the button stays for other surfaces. The public version behaves the same: it shows
+        // the same set values and Log set button, and a surface that draws it (a locked screen
+        // hiding sensitive content) must not turn the same tap into opening the app.
+        boolean tapLogsSet = setCard != null && logSet != null;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, RestAlerts.CHANNEL_ONGOING)
                 .setSmallIcon(R.drawable.ic_stat_rest)
                 .setColor(ContextCompat.getColor(context, R.color.brand_icon))
@@ -167,7 +161,7 @@ final class LiveUpdateNotificationAdapter {
         } else {
             if (setCard != null) {
                 builder.setContentTitle(setCard.title())
-                        .setContentText(setCard.values() + (detailed ? " · Tap to log" : ""))
+                        .setContentText(setCard.values() + " · Tap to log")
                         .addAction(0, NotificationSetLogging.LABEL, logSet)
                         .addAction(0, "Return to workout",
                                 RestAlerts.openWorkout(context, sessionId, RestAlerts.NOTIFICATION_ID_ONGOING + 1));

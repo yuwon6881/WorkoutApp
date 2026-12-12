@@ -64,13 +64,16 @@ function setup(overrides: { online?: boolean; unconfirmed?: boolean; recoverySes
   const setToast = vi.fn();
   const markOpenedRecovery = vi.fn();
 
-  const render = () => {
-    stateCursor = 0;
-    refCursor = 0;
-    return useWorkoutCompletion({ app, setTraining, setReviewRecovery, setToast, markOpenedRecovery });
+  const ctx = {
+    app, queueClear, setTraining, setReviewRecovery, setToast, markOpenedRecovery,
+    training: false,
+    render: () => {
+      stateCursor = 0;
+      refCursor = 0;
+      return useWorkoutCompletion({ app, training: ctx.training, setTraining, setReviewRecovery, setToast, markOpenedRecovery });
+    }
   };
-
-  return { app, queueClear, setTraining, setReviewRecovery, setToast, markOpenedRecovery, render };
+  return ctx;
 }
 
 describe('useWorkoutCompletion', () => {
@@ -144,6 +147,23 @@ describe('useWorkoutCompletion', () => {
     expect(state.detail).toBe(optimistic);
     expect(state.finishedId).toBe('session-1');
     expect(ctx.setToast).toHaveBeenCalledWith('Saved on this device. Will sync when online.');
+  });
+
+  it('closes a reopened pending-finish workout and shows its summary once the server confirms', async () => {
+    const ctx = setup({ online: false, recoverySessionId: 'session-1' });
+    await ctx.render().onWorkoutFinish(makeSession(), { optimistic: true });
+    // The user closes the summary, then opens the workout again with View workout.
+    ctx.render().closeDetail();
+    ctx.training = true;
+    ctx.setTraining.mockClear();
+
+    const authoritative = makeSession({ revision: 4, prCount: 1 });
+    await ctx.render().onWorkoutFinish(authoritative);
+    const state = ctx.render();
+
+    expect(ctx.setTraining).toHaveBeenCalledWith(false);
+    expect(state.detail).toBe(authoritative);
+    expect(state.finishedId).toBe('session-1');
   });
 
   it('dismisses the optimistic modal and reopens the workout if background sync needs review or hits a conflict', async () => {

@@ -83,18 +83,22 @@ public class LiveUpdateNotificationAdapterTest {
         Notification notification = LiveUpdateNotificationAdapter.build(context, training);
         assertEquals(1, notification.actions.length);
         assertEquals("Return to workout", notification.actions[0].title.toString());
-        assertFalse(LiveUpdateNotificationAdapter.needsProgressRefresh(training, now));
+        // Off HyperOS the chronometer keeps training time current without a redraw.
+        assertEquals(0, LiveUpdateNotificationAdapter.refreshDelayMs(context, training, now));
         RestSnapshot paused = new RestSnapshot("workout-1", "gen-1", RestSnapshot.PAUSED, 0, 30_000, now - 600_000, 0, 0,
                 true, true, false, "page", 1);
         assertNull(LiveUpdateNotificationAdapter.build(context, paused).actions);
     }
 
-    @Test public void onlyARunningRestOfKnownLengthNeedsTheBarRedrawn() {
+    @Test public void aRestOfUnknownLengthStillCountsItsSecondsWithoutABar() {
         long now = System.currentTimeMillis();
-        assertTrue(LiveUpdateNotificationAdapter.needsProgressRefresh(resting(null), now));
         RestSnapshot unknownLength = new RestSnapshot("workout-1", "gen-1", RestSnapshot.RUNNING, now + 60_000, 0, now, 0, 0,
                 true, true, false, "page", 1);
-        assertFalse(LiveUpdateNotificationAdapter.needsProgressRefresh(unknownLength, now));
+        Notification notification = LiveUpdateNotificationAdapter.build(context, unknownLength);
+        assertNull(notification.extras.getString(Notification.EXTRA_TEMPLATE));
+        assertTrue(notification.extras.getString(Notification.EXTRA_TITLE).endsWith(" left"));
+        long delay = LiveUpdateNotificationAdapter.refreshDelayMs(context, unknownLength, now);
+        assertTrue(delay > 0 && delay <= 1_020);
     }
 
     @Test public void hyperOsKeepsTheIslandToShortTextWhileStockAndroidKeepsTheChronometer() {
@@ -148,10 +152,15 @@ public class LiveUpdateNotificationAdapterTest {
         publishSet("set-1");
         Notification notification = LiveUpdateNotificationAdapter.build(context, training);
         assertEquals("Bench press · Set 2", notification.publicVersion.extras.getString(Notification.EXTRA_TITLE));
-        assertEquals("80 kg × 8", text(notification.publicVersion));
+        assertEquals("80 kg × 8 · Tap to log", text(notification.publicVersion));
         PendingIntent log = notification.publicVersion.actions[0].actionIntent;
         assertEquals("Log set", notification.publicVersion.actions[0].title.toString());
         assertEquals("set-1", Shadows.shadowOf(log).getSavedIntent().getStringExtra(NotificationSetLogging.TOKEN));
+        // The card tap matches the private version, so whichever version a buttonless surface
+        // draws, a tap logs the same set rather than opening the app.
+        Intent tap = Shadows.shadowOf(notification.publicVersion.contentIntent).getSavedIntent();
+        assertEquals(NotificationSetLogging.ACTION, tap.getAction());
+        assertEquals("set-1", tap.getStringExtra(NotificationSetLogging.TOKEN));
     }
 
     @Test public void theRestTitleCarriesSecondsLeftForSurfacesWithoutButtonsOrChronometer() {
