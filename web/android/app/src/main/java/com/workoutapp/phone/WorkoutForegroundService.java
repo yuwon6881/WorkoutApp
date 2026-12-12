@@ -128,7 +128,16 @@ public class WorkoutForegroundService extends Service {
     /// no help; the notification is redrawn only while something the system cannot draw changes.
     private void onProgress() {
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
-        if (snapshot == null || LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, System.currentTimeMillis()) <= 0) return;
+        if (snapshot == null) return;
+        long now = System.currentTimeMillis();
+        // A rest that has run out redraws into the training state here too, not only in the
+        // deadline callback: a delayed callback otherwise leaves surfaces that cache the
+        // promoted notification (the Xiaomi rear display) stuck on "Resting" at a full bar.
+        if (snapshot.isRunning() && snapshot.deadlineMs <= now) {
+            promote(snapshot);
+            return;
+        }
+        if (LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, now) <= 0) return;
         promote(snapshot);
         handler.postDelayed(progress, LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, System.currentTimeMillis()));
     }

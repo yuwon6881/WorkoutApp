@@ -59,11 +59,12 @@ final class LiveUpdateNotificationAdapter {
         return snapshot != null && snapshot.isRunning() && snapshot.deadlineMs > now && snapshot.totalMs > 0;
     }
 
-    /// How long until the notification must be redrawn, or 0 when the system keeps it current: the
-    /// rest bar every few seconds, and on HyperOS the island's rest countdown every second and its
-    /// elapsed minutes at each new minute.
+    /// How long until the notification must be redrawn, or 0 when the system keeps it current: a
+    /// running rest every second, because some surfaces (the Xiaomi rear display) render neither
+    /// the chronometer nor the action buttons, so the seconds left ride in the title and text;
+    /// and on HyperOS the island's elapsed minutes at each new minute.
     static long refreshDelayMs(Context context, RestSnapshot snapshot, long now) {
-        if (resting(snapshot, now) && compactIsland(context)) {
+        if (resting(snapshot, now)) {
             // Redraw just after each whole second turns over, so the shown second is never stale.
             long untilNextSecond = (snapshot.deadlineMs - now) % SECOND_MS;
             return untilNextSecond == 0 ? SECOND_MS : untilNextSecond + 20;
@@ -114,10 +115,17 @@ final class LiveUpdateNotificationAdapter {
                                                       NotificationSetLogging.Card setCard, PendingIntent logSet) {
         String sessionId = snapshot == null ? null : snapshot.sessionId;
         String nextUp = detailed && snapshot != null ? snapshot.nextUp : null;
+        // Surfaces without action buttons (the Xiaomi rear display shows title, text and the
+        // bar only) can still deliver a card tap, so while a set is on offer and no rest is
+        // running, tapping the notification logs that set; the button stays for other surfaces.
+        boolean tapLogsSet = setCard != null && logSet != null &&
+                !(snapshot != null && snapshot.isRunning() && snapshot.deadlineMs > now) &&
+                !(snapshot != null && (snapshot.isPaused() || snapshot.pausedAtMs > 0));
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, RestAlerts.CHANNEL_ONGOING)
                 .setSmallIcon(R.drawable.ic_stat_rest)
                 .setColor(ContextCompat.getColor(context, R.color.brand_icon))
-                .setContentIntent(RestAlerts.openWorkout(context, sessionId, RestAlerts.NOTIFICATION_ID_ONGOING))
+                .setContentIntent(tapLogsSet ? logSet
+                        : RestAlerts.openWorkout(context, sessionId, RestAlerts.NOTIFICATION_ID_ONGOING))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
@@ -134,8 +142,9 @@ final class LiveUpdateNotificationAdapter {
             // HyperOS does not draw it in the island, so there the countdown is the short text,
             // redrawn every second by the service.
             if (compactIsland(context)) builder.setShortCriticalText(remainingShort(snapshot.deadlineMs - now));
-            builder.setContentTitle("Resting")
-                    .setContentText(nextUp != null ? "Next: " + nextUp : "Rest ends at the countdown.")
+            String left = remainingShort(snapshot.deadlineMs - now);
+            builder.setContentTitle("Resting · " + left + " left")
+                    .setContentText(nextUp != null ? left + " left · Next: " + nextUp : left + " left")
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
                     .setWhen(snapshot.deadlineMs)
@@ -159,7 +168,7 @@ final class LiveUpdateNotificationAdapter {
         } else {
             if (setCard != null) {
                 builder.setContentTitle(setCard.title())
-                        .setContentText(setCard.values())
+                        .setContentText(setCard.values() + " · Tap to log")
                         .addAction(0, NotificationSetLogging.LABEL, logSet);
             } else {
                 builder.setContentTitle("Workout in progress")
