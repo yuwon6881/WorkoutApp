@@ -48,11 +48,23 @@ public sealed class ProgressionRetargetTests
     {
         // 8 reps at 2 RIR is 7 reps at the new 3 RIR target, one more than the exact 6 asked
         // for: the spare rep buys load, 100 x 40 / 39 = 102.5 kg for 6, not a capped hold.
-        var result = Progression.SuggestSet(6, 6, 7, [Exposure(100, 8, 8)], ProgressionModes.Normal, 2.5);
+        var last = Exposure(100, 8, 8) with { RepMin = 8, RepMax = 8, TargetRpe = 8, HasPrescription = true };
+        var result = Progression.SuggestSet(6, 6, 7, [last], ProgressionModes.Normal, 2.5);
 
         Assert.Equal(102.5, result.SuggestedLoadKg);
         Assert.Equal(6, result.SuggestedReps);
         Assert.Contains("heavier", result.Reason);
+    }
+
+    [Fact]
+    public void Spare_reps_under_the_same_prescription_do_not_raise_the_load_on_a_hard_set()
+    {
+        // Same 8-10 at RPE 8 target, logged harder than asked: a hard exposure holds the
+        // load, it does not convert the spare reps into a heavier suggestion.
+        var last = Exposure(100, 13, 9) with { RepMin = 8, RepMax = 10, TargetRpe = 8, HasPrescription = true };
+        var result = Progression.SuggestSet(8, 10, 8, [last], ProgressionModes.Normal, 2.5);
+
+        Assert.Equal(100, result.SuggestedLoadKg);
     }
 
     [Fact]
