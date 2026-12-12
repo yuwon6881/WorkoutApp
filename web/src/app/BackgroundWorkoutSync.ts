@@ -1,13 +1,20 @@
 import { useCallback } from 'react';
 import type { Session } from '../types';
+import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { useWorkoutDrainSchedule } from '../components/useWorkoutDrainSchedule';
 import type { AppState } from './useApp';
 
-/** A minimized offline-started workout still registers and replays when the app reconnects. */
-export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onFinishReview }: {
-  app: AppState; onFinished: (session: Session) => void; onDetached: () => void; onFinishReview?: () => void;
+/** A minimized offline-started or optimistically finished workout still registers and replays in the background. */
+export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onFinishReview, onConflict }: {
+  app: AppState;
+  onFinished: (session: Session) => void | Promise<void>;
+  onDetached: () => void;
+  onFinishReview?: (session: Session) => void;
+  onConflict?: (record: WorkoutRecoveryRecord) => void;
 }) {
-  const { data, recovery, unconfirmed, online, queue, isAccountCurrent, setRecovery, setActiveWorkout, reload } = app;
+  const { data, recovery, unconfirmed, online, queue, isAccountCurrent, setRecovery, setActiveWorkout } = app;
+  const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
+  const syncable = recovery && (recovery.pendingStart !== undefined || finishPending) ? recovery : null;
   const drain = useCallback(async () => {
     if (!recovery || !isAccountCurrent(recovery.accountId)) return;
     const { drainWorkoutOutbox } = await import('../lib/workoutOutbox');
@@ -19,27 +26,29 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
         if (baseline.templateId && !saved.templateId) onDetached();
         baseline = saved;
         setRecovery(record);
-        setActiveWorkout(saved);
+        if (!record?.operations.some(operation => operation.type === 'finish')) setActiveWorkout(saved);
       },
       onFinished: async saved => {
         if (!isAccountCurrent(recovery.accountId)) return;
         setRecovery(null);
         setActiveWorkout(null);
-        onFinished(saved);
-        await reload();
+        await onFinished(saved);
       },
       onFinishReview: (saved, record) => {
         if (!isAccountCurrent(recovery.accountId)) return;
         baseline = saved;
         setRecovery(record);
         setActiveWorkout(saved);
-        onFinishReview?.();
+        onFinishReview?.(saved);
       },
-      onConflict: record => { if (isAccountCurrent(recovery.accountId)) setRecovery(record); }
+      onConflict: record => {
+        if (!isAccountCurrent(recovery.accountId)) return;
+        setRecovery(record);
+        onConflict?.(record);
+      }
     });
-  }, [data?.activeWorkout, recovery, isAccountCurrent, onDetached, onFinished, onFinishReview, setRecovery, setActiveWorkout, reload]);
+  }, [data?.activeWorkout, recovery, isAccountCurrent, onDetached, onFinished, onFinishReview, onConflict, setRecovery, setActiveWorkout]);
 
-  useWorkoutDrainSchedule({ online: online && !unconfirmed,
-    recovery: recovery?.pendingStart !== undefined ? recovery : null, queue, drain });
+  useWorkoutDrainSchedule({ online: online && !unconfirmed, recovery: syncable, queue, drain, immediate: finishPending });
   return null;
 }

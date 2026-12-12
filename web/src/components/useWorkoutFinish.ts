@@ -1,6 +1,7 @@
 import type { Session } from '../types';
-import { ApiError } from '../lib/api';
+import { prefetchView } from '../app/lazyViews';
 import { withFinishedSetTimers } from '../lib/finishedSetTimers';
+import { buildOptimisticFinishedSession, type FinishOptions } from '../lib/optimisticFinish';
 import { haptic } from '../lib/platform';
 import type { SaveQueue } from '../lib/queue';
 import { restTimer } from '../lib/restTimer';
@@ -14,19 +15,18 @@ import type { useWorkoutOnlineFallback } from './useWorkoutOnlineFallback';
 type WorkoutConfirm = 'finish' | 'discard' | 'restore' | null;
 
 /// Finishing a workout: the finish is recorded on the device first (with any program update it
-/// carries) and then synced, or sent straight to the server when the browser keeps no recovery
-/// copy. The finish is felt the moment it is committed, a refusal the moment it is refused.
+/// carries), then the completion modal opens immediately while sync finishes in the background.
+/// Without local recovery the request goes straight to the server before opening the modal.
 export function useWorkoutFinish({
   accountId,
   draft,
   activeIndex,
   online,
-  queue,
   recovery,
   recoveryConflict,
   planUpdate,
   onlineFallback,
-  drain,
+  cancelPendingDrain,
   onFinish,
   onRecoveryChange,
   setBusy,
@@ -39,13 +39,14 @@ export function useWorkoutFinish({
   draft: Session;
   activeIndex: number;
   online: boolean;
-  queue: SaveQueue;
+  queue?: SaveQueue;
   recovery: WorkoutRecoveryRecord | null;
   recoveryConflict: boolean;
   planUpdate: FinishPlanUpdate;
   onlineFallback: ReturnType<typeof useWorkoutOnlineFallback>;
-  drain: () => Promise<void>;
-  onFinish: (session: Session) => void;
+  drain?: () => Promise<void>;
+  cancelPendingDrain?: () => void;
+  onFinish: (session: Session, options?: FinishOptions) => void;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
   setBusy: (busy: boolean) => void;
   setConfirm: (confirm: WorkoutConfirm) => void;
@@ -61,6 +62,8 @@ export function useWorkoutFinish({
   function requestFinish() {
     const blocker = finishBlocker(draft);
     if (blocker) { refuse(blocker); return; }
+    prefetchView('sessionDetail');
+    prefetchView('backgroundWorkoutSync');
     setConfirm('finish');
   }
 
@@ -73,12 +76,6 @@ export function useWorkoutFinish({
     if (recoveryConflict) { refuse('Resolve the workout version conflict before finishing.'); return; }
     setBusy(true);
     try {
-      if (online) {
-        try { await queue.whenIdle(); }
-        catch (failure) {
-          if (!(failure instanceof ApiError && failure.offline)) throw failure;
-        }
-      }
       // The program update travels with the finish operation and commits atomically.
       if (!(await planUpdate.apply())) { setBusy(false); return; }
       finishingDraft = withFinishedSetTimers(finishingDraft);
@@ -94,18 +91,15 @@ export function useWorkoutFinish({
       await enqueueSave(accountId, finishingDraft, { activeIndex });
       const withFinish = await enqueueFinish(accountId, finishedAt, finishingDraft, planUpdate.input);
       clearStopwatches();
+      cancelPendingDrain?.();
       onRecoveryChange(withFinish);
       setFinishIntentAt(finishedAt);
       haptic('success');
       setLocalStatus(`Finished on this device at ${new Date(finishedAt).toLocaleTimeString()}. Waiting to sync.`);
       restTimer.skip();
-      if (online) {
-        queue.push('workout', drain);
-        await queue.whenIdle();
-      } else {
-        setBusy(false);
-        setConfirm(null);
-      }
+      setBusy(false);
+      setConfirm(null);
+      onFinish(buildOptimisticFinishedSession(finishingDraft, finishedAt), { optimistic: true });
     } catch (failure) {
       refuse(failure instanceof Error ? failure.message : 'Could not save this workout.');
       setBusy(false);

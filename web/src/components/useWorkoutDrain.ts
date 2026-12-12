@@ -9,6 +9,8 @@ type Options = {
   serverSession: MutableRefObject<Session>; revision: MutableRefObject<number>;
   onSaved: (session: Session) => void; onFinish: (session: Session) => void;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
+  onFinishReview?: (session: Session) => void;
+  onConflict?: (record: WorkoutRecoveryRecord) => void;
   setDraft: Dispatch<SetStateAction<Session>>;
   setFinishIntentAt: (at: string | null) => void;
   setBusy: (busy: boolean) => void; setConfirm: (value: null) => void;
@@ -18,7 +20,7 @@ type Options = {
 
 export function useWorkoutDrain(options: Options) {
   const { accountId, sessionId, online, recoveryConflict, serverSession, revision, onSaved, onFinish,
-    onRecoveryChange, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict } = options;
+    onRecoveryChange, onFinishReview, onConflict, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict } = options;
   return useCallback(async () => {
     if (!online || recoveryConflict) return;
     await drainWorkoutOutbox(accountId, sessionId, () => serverSession.current, {
@@ -46,12 +48,14 @@ export function useWorkoutDrain(options: Options) {
         setConfirm(null);
         setError('The program changed before finishing. Review the program changes again, or save just this workout.');
         setLocalStatus('Workout changes are saved. Finish needs review.');
+        onFinishReview?.(saved);
       },
       onConflict: nextRecovery => {
         setRecoveryConflict(true);
         onRecoveryChange(nextRecovery);
         setError('This workout changed on another device. Your local copy is safe; choose which version to keep.');
+        onConflict?.(nextRecovery);
       }
     });
-  }, [accountId, sessionId, online, recoveryConflict, onSaved, onFinish, onRecoveryChange]);
+  }, [accountId, sessionId, online, recoveryConflict, onSaved, onFinish, onRecoveryChange, onFinishReview, onConflict]);
 }

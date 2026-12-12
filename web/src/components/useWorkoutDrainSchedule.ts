@@ -6,11 +6,12 @@ import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 /// Sends the durable workout queue after a short pause so a lifter's typing becomes one request.
 /// A pause still waiting when the page is hidden or the sheet closes is sent at once, so leaving
 /// never strands an edit the watch and other devices are waiting for.
-export function useWorkoutDrainSchedule({ online, recovery, queue, drain }: {
+export function useWorkoutDrainSchedule({ online, recovery, queue, drain, immediate = false }: {
   online: boolean;
   recovery: WorkoutRecoveryRecord | null;
   queue: SaveQueue;
   drain: () => Promise<void>;
+  immediate?: boolean;
 }) {
   const pending = useRef<(() => void) | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -38,14 +39,14 @@ export function useWorkoutDrainSchedule({ online, recovery, queue, drain }: {
       queue.push('workout', () => latestDrain.current());
     };
     pending.current = send;
-    timerRef.current = setTimeout(send, workoutDrainDelay(recovery));
+    timerRef.current = setTimeout(send, immediate ? 0 : workoutDrainDelay(recovery));
     return () => {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
     };
-  }, [online, recovery, queue]);
+  }, [online, recovery, queue, immediate]);
 
   useEffect(() => {
     const flush = () => pending.current?.();

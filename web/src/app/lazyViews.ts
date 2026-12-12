@@ -14,7 +14,8 @@ const loaders = {
   workoutSheet: () => import('../components/WorkoutSheet'),
   workoutPreview: () => import('../components/WorkoutPreviewModal'),
   resumeWorkout: () => import('../components/ResumeWorkoutButton'),
-  shellRestTimer: () => import('./ShellRestTimer')
+  shellRestTimer: () => import('./ShellRestTimer'),
+  backgroundWorkoutSync: () => import('./BackgroundWorkoutSync')
 };
 type View = keyof typeof loaders;
 export type LazyView = View;
@@ -97,6 +98,7 @@ export const ResumeWorkoutButton = instantLazy('resumeWorkout', module => module
 // The rest timer, alarm and rest-alert scheduling serve only a workout in progress, so the shell
 // mounts them beside the first screen instead of carrying them in the entry chunk.
 export const ShellRestTimer = lazy(() => load('shellRestTimer').then(module => ({ default: module.ShellRestTimer })));
+export const BackgroundWorkoutSync = instantLazy('backgroundWorkoutSync', module => module.default);
 
 export function prefetchView(view: View) { void load(view).catch(() => undefined); }
 

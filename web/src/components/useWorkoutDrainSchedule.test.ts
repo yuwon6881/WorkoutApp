@@ -31,10 +31,10 @@ const recovery = {
   activeIndex: 0, conflict: false, operations: [], pendingStart: true, updatedAt: '2026-12-06T08:00:00.000Z'
 } as WorkoutRecoveryRecord;
 
-function render(queue: SaveQueue, drain: () => Promise<void>) {
+function render(queue: SaveQueue, drain: () => Promise<void>, immediate = false) {
   refCursor = 0;
   effectCursor = 0;
-  return useWorkoutDrainSchedule({ online: true, recovery, queue, drain });
+  return useWorkoutDrainSchedule({ online: true, recovery, queue, drain, immediate });
 }
 
 beforeEach(() => {
@@ -83,5 +83,14 @@ describe('workout drain schedule', () => {
     for (const slot of effects) if (typeof slot.cleanup === 'function') slot.cleanup();
 
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('schedules immediately without debounce when requested for a pending finish', () => {
+    const push = vi.fn();
+    const queue = { push } as unknown as SaveQueue;
+    render(queue, async () => undefined, true);
+    vi.advanceTimersByTime(0);
+
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });
