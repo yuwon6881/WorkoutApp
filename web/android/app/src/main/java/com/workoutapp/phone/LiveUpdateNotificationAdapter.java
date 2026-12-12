@@ -18,8 +18,6 @@ import androidx.core.content.ContextCompat;
 /// stays a standard ongoing notification. HyperOS draws a promoted notification in its Super
 /// Island, so there the notification carries a short text the island can show.
 final class LiveUpdateNotificationAdapter {
-    // The rest bar moves in steps this long; the countdown text itself is the system's, to the second.
-    static final long PROGRESS_REFRESH_MS = 5000L;
     private static final long MINUTE_MS = 60_000L;
     private static final long SECOND_MS = 1000L;
     private static final int REQUEST_SHORTEN = RestAlerts.NOTIFICATION_ID_ONGOING + 10;
@@ -69,7 +67,6 @@ final class LiveUpdateNotificationAdapter {
             long untilNextSecond = (snapshot.deadlineMs - now) % SECOND_MS;
             return untilNextSecond == 0 ? SECOND_MS : untilNextSecond + 20;
         }
-        if (needsProgressRefresh(snapshot, now)) return PROGRESS_REFRESH_MS;
         long start = trainingStart(snapshot, now);
         if (start <= 0 || !compactIsland(context)) return 0;
         return MINUTE_MS - (now - start) % MINUTE_MS;
@@ -118,7 +115,9 @@ final class LiveUpdateNotificationAdapter {
         // Surfaces without action buttons (the Xiaomi rear display shows title, text and the
         // bar only) can still deliver a card tap, so while a set is on offer and no rest is
         // running, tapping the notification logs that set; the button stays for other surfaces.
-        boolean tapLogsSet = setCard != null && logSet != null &&
+        // The public (lock-screen) version keeps the tap as open-workout: logging a set
+        // should not happen from a locked screen that hides the set's values.
+        boolean tapLogsSet = detailed && setCard != null && logSet != null &&
                 !(snapshot != null && snapshot.isRunning() && snapshot.deadlineMs > now) &&
                 !(snapshot != null && (snapshot.isPaused() || snapshot.pausedAtMs > 0));
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, RestAlerts.CHANNEL_ONGOING)
@@ -168,8 +167,10 @@ final class LiveUpdateNotificationAdapter {
         } else {
             if (setCard != null) {
                 builder.setContentTitle(setCard.title())
-                        .setContentText(setCard.values() + " · Tap to log")
-                        .addAction(0, NotificationSetLogging.LABEL, logSet);
+                        .setContentText(setCard.values() + (detailed ? " · Tap to log" : ""))
+                        .addAction(0, NotificationSetLogging.LABEL, logSet)
+                        .addAction(0, "Return to workout",
+                                RestAlerts.openWorkout(context, sessionId, RestAlerts.NOTIFICATION_ID_ONGOING + 1));
             } else {
                 builder.setContentTitle("Workout in progress")
                         .setContentText(nextUp != null ? "Next: " + nextUp : "Return to the app to log your next set.")

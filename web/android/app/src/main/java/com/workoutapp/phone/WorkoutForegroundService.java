@@ -116,16 +116,25 @@ public class WorkoutForegroundService extends Service {
     }
 
     private void onDeadline() {
+        handler.removeCallbacks(progress);
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
         if (snapshot != null && snapshot.isRunning() && snapshot.deadlineMs <= System.currentTimeMillis() + 500) {
             alertOnce(this, snapshot);
         }
         releaseWakeLock();
-        if (snapshot != null) promote(snapshot);
+        if (snapshot != null) {
+            promote(snapshot);
+            scheduleProgress(snapshot);
+        }
     }
 
-    /// Moves the rest bar (and on HyperOS the island's elapsed minutes) on. The countdown text needs
-    /// no help; the notification is redrawn only while something the system cannot draw changes.
+    private void scheduleProgress(RestSnapshot snapshot) {
+        long refresh = LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, System.currentTimeMillis());
+        if (refresh > 0) handler.postDelayed(progress, refresh);
+    }
+
+    /// Redraws the notification while something the system cannot draw changes: the rest
+    /// seconds left in the title/text every second, and on HyperOS the island's elapsed minutes.
     private void onProgress() {
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
         if (snapshot == null) return;
@@ -133,13 +142,15 @@ public class WorkoutForegroundService extends Service {
         // A rest that has run out redraws into the training state here too, not only in the
         // deadline callback: a delayed callback otherwise leaves surfaces that cache the
         // promoted notification (the Xiaomi rear display) stuck on "Resting" at a full bar.
+        // Either way the next tick is scheduled, so elapsed-minute updates continue.
         if (snapshot.isRunning() && snapshot.deadlineMs <= now) {
             promote(snapshot);
+            scheduleProgress(snapshot);
             return;
         }
         if (LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, now) <= 0) return;
         promote(snapshot);
-        handler.postDelayed(progress, LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, System.currentTimeMillis()));
+        scheduleProgress(snapshot);
     }
 
     /// Alerts for the stored rest at most once on this device, whichever of the page, this
