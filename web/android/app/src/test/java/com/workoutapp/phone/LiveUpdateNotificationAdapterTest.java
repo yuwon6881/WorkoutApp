@@ -148,7 +148,7 @@ public class LiveUpdateNotificationAdapterTest {
         publishSet("set-1");
         Notification notification = LiveUpdateNotificationAdapter.build(context, training);
         assertEquals("Bench press · Set 2", notification.publicVersion.extras.getString(Notification.EXTRA_TITLE));
-        assertEquals("80 kg × 8 · Tap to log", text(notification.publicVersion));
+        assertEquals("80 kg × 8", text(notification.publicVersion));
         PendingIntent log = notification.publicVersion.actions[0].actionIntent;
         assertEquals("Log set", notification.publicVersion.actions[0].title.toString());
         assertEquals("set-1", Shadows.shadowOf(log).getSavedIntent().getStringExtra(NotificationSetLogging.TOKEN));
@@ -172,6 +172,9 @@ public class LiveUpdateNotificationAdapterTest {
         Intent tap = Shadows.shadowOf(notification.contentIntent).getSavedIntent();
         assertEquals(NotificationSetLogging.ACTION, tap.getAction());
         assertEquals("set-1", tap.getStringExtra(NotificationSetLogging.TOKEN));
+        // Opening the workout stays available beside Log set.
+        assertEquals(2, notification.actions.length);
+        assertEquals("Return to workout", notification.actions[1].title.toString());
         // While a rest runs the card tap opens the workout instead of logging early.
         Notification restingNotification = LiveUpdateNotificationAdapter.build(context, resting(null));
         Intent restTap = Shadows.shadowOf(restingNotification.contentIntent).getSavedIntent();
