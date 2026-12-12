@@ -34,6 +34,21 @@ public sealed class BodyweightProgressionTests
     }
 
     [Fact]
+    public void A_lower_rep_target_never_rounds_the_added_weight_below_what_was_already_used()
+    {
+        // +4 kg x 8 at 2 RIR (71.21 kg total at 67.21 kg bodyweight), now 6 reps at RPE 7 and
+        // 68.2 kg bodyweight. Holding total resistance leaves +3 kg, which the 2.5 kg step
+        // floored to +2.5; the +4 already used still predicts 6 reps, so it is kept.
+        var last = Exposure(71.21, 8, 8) with { LoadKg = 4, RepMin = 8, RepMax = 8, TargetRpe = 8 };
+        var result = BodyweightProgression.Suggest(Harness.Set(6, 6, 7), [last],
+            ProgressionModes.Normal, 2.5, null, ResistanceModes.Added, 68.2);
+
+        Assert.Equal(4, result.SuggestedLoadKg);
+        Assert.Equal(6, result.SuggestedReps);
+        Assert.Equal(72.2, result.SuggestedSystemLoadKg!.Value, 6);
+    }
+
+    [Fact]
     public void Alternating_heavy_and_light_days_keep_their_own_bodyweight_load_evidence()
     {
         var result = BodyweightProgression.Suggest(Harness.Set(8, 12, 8),

@@ -52,6 +52,17 @@ public class ProgressionFormulaTests
         Assert.Equal(100, Progression.Estimate1Rm(100, 1, rir: "0")!.Value, 6);
     }
 
+    [Fact] public void PrEstimate1Rm_clamps_past_the_cap_instead_of_returning_nothing()
+    {
+        // 60 kg x 10 at 3 RIR is 13 effective reps: no honest estimate, but a record floor of
+        // the 12-rep value, the same floor the set at 2 RIR earns exactly.
+        Assert.Null(Progression.Estimate1Rm(60, 10, rir: "3"));
+        Assert.Equal(84, Progression.PrEstimate1Rm(60, 10, rir: "3")!.Value, 6);
+        Assert.Equal(84, Progression.PrEstimate1Rm(60, 10, rir: "2")!.Value, 6);
+        Assert.Null(Progression.PrEstimate1Rm(60, 10, rir: "5+"));
+        Assert.Null(Progression.PrEstimate1Rm(60, 5, 5));
+    }
+
     [Fact] public void Estimate1Rm_supports_optional_effort_rating()
     {
         // With RPE

@@ -44,6 +44,18 @@ public sealed class ProgressionRetargetTests
     }
 
     [Fact]
+    public void Spare_reps_above_a_lower_exact_target_convert_to_load()
+    {
+        // 8 reps at 2 RIR is 7 reps at the new 3 RIR target, one more than the exact 6 asked
+        // for: the spare rep buys load, 100 x 40 / 39 = 102.5 kg for 6, not a capped hold.
+        var result = Progression.SuggestSet(6, 6, 7, [Exposure(100, 8, 8)], ProgressionModes.Normal, 2.5);
+
+        Assert.Equal(102.5, result.SuggestedLoadKg);
+        Assert.Equal(6, result.SuggestedReps);
+        Assert.Contains("heavier", result.Reason);
+    }
+
+    [Fact]
     public void A_half_rep_overshoot_trims_one_rep_rather_than_repeating()
     {
         var result = Progression.SuggestSet(8, 12, 8, [Exposure(50, 10, 8.5)], ProgressionModes.Normal, 2.5);
