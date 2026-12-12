@@ -91,6 +91,23 @@ describe('live personal bests', () => {
     expect(pr?.reps).toBe(12);
   });
 
+  it('counts a set past the effective-rep cap at the capped floor, once', () => {
+    // 60 kg x 10 at 3 RIR is 13 effective reps: past the cap it used to estimate nothing, so
+    // only the harder third set at 2 RIR popped a record. Both now floor at 60 x 1.4 = 84.
+    const sets = [
+      set({ position: 0, weightKg: 60, reps: 10, rpe: 7 }),
+      set({ position: 1, weightKg: 60, reps: 10, rpe: 7, done: false }),
+      set({ position: 2, weightKg: 60, reps: 10, rpe: 8, done: false })
+    ];
+    const ex = exercise(sets, 80, { '60': 10 });
+    expect(checkLivePr(ex, 0)?.kind).toBe('e1rm');
+    expect(checkLivePr(ex, 0)?.e1rm).toBeCloseTo(84, 6);
+    sets[1].done = true;
+    expect(checkLivePr(ex, 1)).toBeNull();
+    sets[2].done = true;
+    expect(checkLivePr(ex, 2)).toBeNull();
+  });
+
   it('reports both e1RM and Rep PR when both bars are cleared', () => {
     // 70kg x 8 @ RPE 9 -> e1RM = 70 * (1 + 9/30) = 91. Prev e1RM = 85.
     // Previous rep best at 70kg was 6 reps.
