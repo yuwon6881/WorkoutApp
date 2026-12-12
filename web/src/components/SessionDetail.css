@@ -74,6 +74,18 @@
 
 .session-summary-sync svg { flex: 0 0 auto; }
 
+/* A refused finish wraps its action under the message on narrow sheets. */
+.session-summary-sync.failed {
+  flex-wrap: wrap;
+  border-color: var(--red-border);
+  background: var(--red-soft);
+  color: var(--text);
+}
+
+.session-summary-sync.failed svg { color: var(--red); }
+
+.session-summary-sync.failed .button { margin-inline-start: auto; }
+
 .session-summary-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

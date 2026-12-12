@@ -5,6 +5,7 @@ import type { RecoveryDrainHandlers } from '../lib/workoutOutbox';
 
 const mocks = vi.hoisted(() => ({
   schedule: vi.fn(),
+  retry: vi.fn(),
   drainWorkoutOutbox: vi.fn()
 }));
 
@@ -13,6 +14,9 @@ vi.mock('react', () => ({
 }));
 vi.mock('../components/useWorkoutDrainSchedule', () => ({
   useWorkoutDrainSchedule: mocks.schedule
+}));
+vi.mock('./useBackgroundSyncRetry', () => ({
+  useBackgroundSyncRetry: mocks.retry
 }));
 vi.mock('../lib/workoutOutbox', () => ({
   drainWorkoutOutbox: mocks.drainWorkoutOutbox
@@ -89,6 +93,13 @@ describe('BackgroundWorkoutSync', () => {
     expect(scheduleArgs.immediate).toBe(true);
     expect(scheduleArgs.online).toBe(true);
 
+    // A finish the server fails to take is sent again by the retry watcher, through the queue.
+    const retryArgs = mocks.retry.mock.calls[0][0];
+    expect(retryArgs.enabled).toBe(true);
+    expect(retryArgs.queue).toBe((app as { queue: unknown }).queue);
+    retryArgs.retry();
+    expect((app as { queue: { push: ReturnType<typeof vi.fn> } }).queue.push).toHaveBeenCalledWith('workout', scheduleArgs.drain);
+
     const savedIntermediate = session({ revision: 3 });
     const finished = session({ revision: 4, active: false, finishedAt: '2026-12-12T06:45:00.000Z', prCount: 1 });
     mocks.drainWorkoutOutbox.mockImplementationOnce(async (_acc: string, _sid: string, _get: () => Session, handlers: RecoveryDrainHandlers) => {
@@ -103,6 +114,22 @@ describe('BackgroundWorkoutSync', () => {
     expect(setRecovery).toHaveBeenLastCalledWith(null);
     expect(setActiveWorkout).toHaveBeenLastCalledWith(null);
     expect(onFinished).toHaveBeenCalledWith(finished);
+  });
+
+  it('does not retry a finish waiting on a conflict review or a connection', () => {
+    const base = {
+      data: { activeWorkout: null },
+      unconfirmed: false,
+      queue: { push: vi.fn() },
+      isAccountCurrent: () => true,
+      setRecovery: vi.fn(),
+      setActiveWorkout: vi.fn()
+    };
+    BackgroundWorkoutSync({ app: { ...base, online: true, recovery: pendingFinishRecovery({ conflict: true }) } as never,
+      onFinished: vi.fn(), onDetached: vi.fn() });
+    BackgroundWorkoutSync({ app: { ...base, online: false, recovery: pendingFinishRecovery() } as never,
+      onFinished: vi.fn(), onDetached: vi.fn() });
+    expect(mocks.retry.mock.calls.map(([args]) => args.enabled)).toEqual([false, false]);
   });
 
   it('forwards finish review and conflict events so the shell can reopen the workout', async () => {

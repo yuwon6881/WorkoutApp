@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { Clock3, Dumbbell, Layers, RotateCcw, Trophy, WifiOff } from 'lucide-react';
+import { AlertTriangle, Clock3, Dumbbell, Layers, RefreshCw, RotateCcw, Trophy, WifiOff } from 'lucide-react';
 import type { Exercise, Preferences, Session, SessionExercise } from '../types';
+import type { FinishSync } from '../lib/backgroundSyncRetry';
 import { getSessionMuscleCredits } from '../lib/sessionMuscles';
 import { duration, showVolume } from '../lib/training';
 import { Button } from './ui/Button';
@@ -15,15 +16,17 @@ import './SessionDetail.css';
 /// A finished workout. Straight after Finish it opens as the session's result; from history it is
 /// the same summary without the celebration. A history row opens it at once from its summary, and
 /// the exercises fill in when the full session arrives.
-export function SessionDetail({ session: initial, preferences, exercises = [], catalogLoading = false, justFinished = false, syncPending = false, onClose, onExercise, onRepeat }: {
+export function SessionDetail({ session: initial, preferences, exercises = [], catalogLoading = false, justFinished = false, sync = null, onReviewSync, onClose, onExercise, onRepeat }: {
   session: Session;
   preferences: Preferences;
   exercises?: Exercise[];
   /** The library decides which muscles an exercise trains; until it arrives the muscles wait. */
   catalogLoading?: boolean;
   justFinished?: boolean;
-  /** True when the finish is saved locally on this device and still waiting to sync. */
-  syncPending?: boolean;
+  /** A finish saved on this device that has not reached the server yet, and why. */
+  sync?: FinishSync | null;
+  /** Opens the workout so a finish the server refused can be reviewed and sent again. */
+  onReviewSync?: () => void;
   onClose: () => void;
   onExercise?: (id: string) => void;
   /** Offered only for a saved standalone workout while nothing is open; it opens the usual preview. */
@@ -68,10 +71,7 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
             <p className="session-summary-when">{when}</p>
           </div>
         </div>
-        {syncPending && <p className="session-summary-sync" role="status">
-          <WifiOff size={15} aria-hidden="true" />
-          <span>Finished on this device. Waiting to sync.</span>
-        </p>}
+        {sync && <SyncNote sync={sync} onReview={onReviewSync} />}
         {/* No records is not news: the tile appears only when the workout set one. */}
         <dl className={`session-summary-stats${prCount > 0 ? '' : ' no-records'}`}>
           <div><dt><Clock3 size={14} aria-hidden="true" />Duration</dt><dd>{duration(session)}<small>min</small></dd></div>
@@ -105,4 +105,20 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
       <Button variant="primary" onClick={onClose}>Done</Button>
     </div>
   </Modal>;
+}
+
+/// Where a finish saved on this device stands. A refusal is an alert with a way to the workout,
+/// since nothing else reaches a finished workout that is still waiting to be saved.
+function SyncNote({ sync, onReview }: { sync: FinishSync; onReview?: () => void }) {
+  if (sync.kind === 'failed') return <div className="session-summary-sync failed" role="alert">
+    <AlertTriangle size={15} aria-hidden="true" />
+    <span>Not saved yet: {sync.message}</span>
+    {onReview && <Button variant="tertiary" onClick={onReview}>Open workout</Button>}
+  </div>;
+  return <p className="session-summary-sync" role="status">
+    {sync.kind === 'retrying' ? <RefreshCw size={15} aria-hidden="true" /> : <WifiOff size={15} aria-hidden="true" />}
+    <span>{sync.kind === 'retrying'
+      ? 'Finished on this device. The server did not answer; trying again.'
+      : 'Finished on this device. Waiting to sync.'}</span>
+  </p>;
 }

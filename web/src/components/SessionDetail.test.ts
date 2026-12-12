@@ -43,7 +43,7 @@ describe('SessionDetail', () => {
       session: sampleSession,
       preferences,
       justFinished: true,
-      syncPending: true,
+      sync: { kind: 'waiting' },
       onClose: () => undefined
     }));
 
@@ -52,12 +52,39 @@ describe('SessionDetail', () => {
     expect(markup).toContain('role="status"');
   });
 
+  it('says a finish the server failed to take is being retried', () => {
+    const markup = renderToStaticMarkup(createElement(SessionDetail, {
+      session: sampleSession,
+      preferences,
+      justFinished: true,
+      sync: { kind: 'retrying' },
+      onClose: () => undefined
+    }));
+
+    expect(markup).toContain('Finished on this device. The server did not answer; trying again.');
+  });
+
+  it('names a refused finish and offers to open the workout to review it', () => {
+    const markup = renderToStaticMarkup(createElement(SessionDetail, {
+      session: sampleSession,
+      preferences,
+      justFinished: true,
+      sync: { kind: 'failed', message: 'A set is missing its reps.' },
+      onReviewSync: () => undefined,
+      onClose: () => undefined
+    }));
+
+    expect(markup).toContain('Not saved yet: A set is missing its reps.');
+    expect(markup).toContain('Open workout');
+    expect(markup).toContain('role="alert"');
+  });
+
   it('omits the pending-sync status when the workout is already synced', () => {
     const markup = renderToStaticMarkup(createElement(SessionDetail, {
       session: sampleSession,
       preferences,
       justFinished: true,
-      syncPending: false,
+      sync: null,
       onClose: () => undefined
     }));
 

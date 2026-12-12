@@ -3,6 +3,7 @@ import type { Session } from '../types';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { useWorkoutDrainSchedule } from '../components/useWorkoutDrainSchedule';
 import type { AppState } from './useApp';
+import { useBackgroundSyncRetry } from './useBackgroundSyncRetry';
 
 /** A minimized offline-started or optimistically finished workout still registers and replays in the background. */
 export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onFinishReview, onConflict }: {
@@ -49,6 +50,8 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
     });
   }, [data?.activeWorkout, recovery, isAccountCurrent, onDetached, onFinished, onFinishReview, onConflict, setRecovery, setActiveWorkout]);
 
-  useWorkoutDrainSchedule({ online: online && !unconfirmed, recovery: syncable, queue, drain, immediate: finishPending });
+  const connected = online && !unconfirmed;
+  useWorkoutDrainSchedule({ online: connected, recovery: syncable, queue, drain, immediate: finishPending });
+  useBackgroundSyncRetry({ queue, enabled: connected && syncable !== null && !syncable.conflict, retry: () => queue.push('workout', drain) });
   return null;
 }

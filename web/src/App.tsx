@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AlertTriangle, RefreshCw, Settings, Sparkles, WifiOff } from 'lucide-react';
 import type { AppResource, Exercise, Session } from './types';
+import { finishSyncState } from './lib/backgroundSyncRetry';
 import { ApiError, api } from './lib/api';
 import { useApp } from './app/useApp';
 import { useTabNavigation } from './app/useTabNavigation';
@@ -104,7 +105,9 @@ export default function App() {
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
-  const detailSyncPending = Boolean(detail && finishPending && recovery?.sessionId === detail.id && (!data || !online || app.unconfirmed || status.state === 'offline'));
+  const detailSync = detail && finishPending && recovery?.sessionId === detail.id
+    ? finishSyncState(Boolean(data) && online && !app.unconfirmed, status) : null;
+  const reviewFinishSync = useCallback(() => { completion.closeDetail(); setTraining(true); }, [completion.closeDetail]);
   const { session: prepared, outdated } = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
   const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait, openSavedCopy } = useStartupWait({
     data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
@@ -194,7 +197,7 @@ export default function App() {
       </section>}
       {!training && <Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={16} />Try to reconnect</Button>}
     </main>
-    <Suspense fallback={null}>{detail && <SessionDetail session={detail} preferences={data?.preferences ?? recovery.preferences} exercises={data?.exercises ?? []} catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} syncPending={detailSyncPending} onClose={completion.closeDetail} />}</Suspense>
+    <Suspense fallback={null}>{detail && <SessionDetail session={detail} preferences={data?.preferences ?? recovery.preferences} exercises={data?.exercises ?? []} catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} sync={detailSync} onReviewSync={reviewFinishSync} onClose={completion.closeDetail} />}</Suspense>
     {toast && <ShellToast message={toast} />}
   </div></>;
 
@@ -455,7 +458,7 @@ export default function App() {
 
     <Suspense fallback={null}>
     {detail && <SessionDetail session={detail} preferences={data.preferences} exercises={data.exercises}
-      catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} syncPending={detailSyncPending} onClose={completion.closeDetail}
+      catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} sync={detailSync} onReviewSync={reviewFinishSync} onClose={completion.closeDetail}
       onExercise={id => { void openExercise(id); }}
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
     {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} onChanged={async () => { await app.reload(); }} />}
