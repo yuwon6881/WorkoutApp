@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Clock3, Dumbbell, Layers, RotateCcw, Trophy } from 'lucide-react';
+import { Clock3, Dumbbell, Layers, RotateCcw, Trophy, WifiOff } from 'lucide-react';
 import type { Exercise, Preferences, Session, SessionExercise } from '../types';
 import { getSessionMuscleCredits } from '../lib/sessionMuscles';
 import { duration, showVolume } from '../lib/training';
@@ -15,13 +15,15 @@ import './SessionDetail.css';
 /// A finished workout. Straight after Finish it opens as the session's result; from history it is
 /// the same summary without the celebration. A history row opens it at once from its summary, and
 /// the exercises fill in when the full session arrives.
-export function SessionDetail({ session: initial, preferences, exercises = [], catalogLoading = false, justFinished = false, onClose, onExercise, onRepeat }: {
+export function SessionDetail({ session: initial, preferences, exercises = [], catalogLoading = false, justFinished = false, syncPending = false, onClose, onExercise, onRepeat }: {
   session: Session;
   preferences: Preferences;
   exercises?: Exercise[];
   /** The library decides which muscles an exercise trains; until it arrives the muscles wait. */
   catalogLoading?: boolean;
   justFinished?: boolean;
+  /** True when the finish is saved locally on this device and still waiting to sync. */
+  syncPending?: boolean;
   onClose: () => void;
   onExercise?: (id: string) => void;
   /** Offered only for a saved standalone workout while nothing is open; it opens the usual preview. */
@@ -66,6 +68,10 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
             <p className="session-summary-when">{when}</p>
           </div>
         </div>
+        {syncPending && <p className="session-summary-sync" role="status">
+          <WifiOff size={15} aria-hidden="true" />
+          <span>Finished on this device. Waiting to sync.</span>
+        </p>}
         {/* No records is not news: the tile appears only when the workout set one. */}
         <dl className={`session-summary-stats${prCount > 0 ? '' : ' no-records'}`}>
           <div><dt><Clock3 size={14} aria-hidden="true" />Duration</dt><dd>{duration(session)}<small>min</small></dd></div>

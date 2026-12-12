@@ -60,6 +60,11 @@ test('program finish waits for review even when the saved exercise has no restor
     await expect(save).toBeEnabled();
     await save.click();
     await expect(page.getByText('Workout complete', { exact: true })).toBeVisible();
+    await expect.poll(async () => {
+      const saved = await page.request.get(`/api/workouts/${sessionId}`);
+      if (!saved.ok()) return null;
+      return (await saved.json()).active;
+    }, { timeout: 15000 }).toBe(false);
   } finally {
     release?.();
     if (!page.isClosed()) {
@@ -67,17 +72,22 @@ test('program finish waits for review even when the saved exercise has no restor
       try {
         if (sessionId) {
           const check = await page.request.get(`/api/workouts/${sessionId}`);
-          if (check.ok()) {
+          if (check.status() !== 404) {
+            expect(check.ok(), await check.text()).toBeTruthy();
             const latest = await check.json();
             if (latest?.active) {
-              const res = await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
-              expect(res.ok(), await res.text()).toBeTruthy();
+              const discard = await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
+              if (!discard.ok()) {
+                // An in-flight background finish can save the workout between GET and discard.
+                const deleted = await page.request.delete(`/api/workouts/${sessionId}`, { headers });
+                expect(deleted.ok() || deleted.status() === 404,
+                  `discard (${discard.status()}): ${await discard.text()}; delete (${deleted.status()}): ${await deleted.text()}`
+                ).toBeTruthy();
+              }
             } else {
-              const res = await page.request.delete(`/api/workouts/${sessionId}`, { headers });
-              expect(res.ok(), await res.text()).toBeTruthy();
+              const deleted = await page.request.delete(`/api/workouts/${sessionId}`, { headers });
+              expect(deleted.ok() || deleted.status() === 404, await deleted.text()).toBeTruthy();
             }
-          } else {
-            expect(check.ok(), await check.text()).toBeTruthy();
           }
         }
       } finally {

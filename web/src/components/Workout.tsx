@@ -49,6 +49,7 @@ import { useWorkoutDrainSchedule } from './useWorkoutDrainSchedule';
 import { useAccountWorkoutCallbacks } from './useAccountWorkoutCallbacks';
 import { withSessionSystemLoads } from '../lib/workoutSystemLoads';
 import { useNotificationSetLogging } from './useNotificationSetLogging';
+import type { FinishOptions } from '../lib/optimisticFinish';
 import './WorkoutSheet.css';
 import './ActiveWorkout.css';
 
@@ -56,7 +57,8 @@ export type WorkoutProps = {
   session: Session; accountId: string; preferences: Preferences; exercises: Exercise[];
   queue: SaveQueue; online: boolean; recovery: WorkoutRecoveryRecord | null;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
-  onSaved: (s: Session) => void; onClose: () => void; onFinish: (s: Session) => void; onDiscard: () => void;
+  onSaved: (s: Session) => void; onClose: () => void; onFinish: (s: Session, options?: FinishOptions) => void; onDiscard: () => void;
+  onFinishReview?: (s: Session) => void; onConflict?: (record: WorkoutRecoveryRecord) => void;
   advance?: AdvanceOptions; onCatalogChanged?: () => void | Promise<void>;
   onCatalogNeeded?: () => Promise<void>; continues?: boolean; wrapModal?: boolean;
   isAccountCurrent?: (id: string) => boolean;
@@ -66,12 +68,13 @@ export type WorkoutProps = {
 
 export function Workout({
   session, accountId, preferences, exercises, queue, online: connected, recovery,
-  onRecoveryChange: recoveryChanged, onSaved: savedWorkout, onClose, onFinish: finishedWorkout, onDiscard: discardedWorkout, advance,
+  onRecoveryChange: recoveryChanged, onSaved: savedWorkout, onClose, onFinish: finishedWorkout, onDiscard: discardedWorkout,
+  onFinishReview: finishReviewCallback, onConflict: conflictCallback, advance,
   onCatalogChanged, onCatalogNeeded, isAccountCurrent, continues = false, wrapModal = true, onOpenExercise
 }: WorkoutProps) {
   const online = connected && !recovery?.pendingStart;
-  const { onSaved, onFinish, onDiscard, onRecoveryChange } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
-    { onSaved: savedWorkout, onFinish: finishedWorkout, onDiscard: discardedWorkout, onRecoveryChange: recoveryChanged });
+  const { onSaved, onFinish, onDiscard, onRecoveryChange, onFinishReview, onConflict } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
+    { onSaved: savedWorkout, onFinish: finishedWorkout, onDiscard: discardedWorkout, onRecoveryChange: recoveryChanged, onFinishReview: finishReviewCallback, onConflict: conflictCallback });
   const [storedDraft, setDraft] = useState(recovery?.sessionId === session.id ? recovery.draft : session);
   const draft = useMemo(() => withSessionSystemLoads(storedDraft), [storedDraft]);
   const restMode = useRestMode(draft.exercises, preferences.restSeconds ?? 90);
@@ -124,7 +127,7 @@ export function Workout({
 
   const drain = useWorkoutDrain({
     accountId, sessionId: session.id, online: connected, recoveryConflict, serverSession, revision, onSaved, onFinish,
-    onRecoveryChange, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
+    onRecoveryChange, onFinishReview, onConflict, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
   });
 
   const cancelPendingDrain = useWorkoutDrainSchedule({ online: connected, recovery, queue, drain });
@@ -336,7 +339,7 @@ export function Workout({
 
   const { finish, requestFinish } = useWorkoutFinish({
     accountId, draft, activeIndex, online, queue, recovery, recoveryConflict, planUpdate, onlineFallback, drain,
-    onFinish, onRecoveryChange, setBusy, setConfirm, setError, setFinishIntentAt, setLocalStatus
+    cancelPendingDrain, onFinish, onRecoveryChange, setBusy, setConfirm, setError, setFinishIntentAt, setLocalStatus
   });
 
   useFinishedSetTimers(draft, change, draft.active && !finishIntentAt && !busy && !recoveryConflict);

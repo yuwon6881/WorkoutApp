@@ -146,7 +146,8 @@ internal static class PrescriptionProgression
         // own: otherwise a set far short of the minimum would repeat its load for the full count.
         var assumedTarget = goal is null && reserve is not null;
         var aimed = rebuilding || (goal ?? (assumedTarget ? EffortPrefill.DefaultReserve : null)) is not { } target ? null
-            : ProgressionRetarget.Aim(source, load, lower, upper, target, loads, repsOnly);
+            : ProgressionRetarget.Aim(source, load, lower, upper, target, loads, repsOnly,
+                allowHeavier: changed && !assumedTarget);
         if (hardStreak > 0)
         {
             if (aimed is not null && (hardStreak == 1 || !loads.Adjustable || repsOnly))

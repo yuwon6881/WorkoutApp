@@ -12,7 +12,7 @@ On startup, pending recovery's committed rest overrides the advisory local timer
 
 ## Logging a set from the notification
 
-While the active logger is open, **Log set** is automatically available for the first unlogged rep set with valid values on the selected exercise. The Android notification shows the set values alongside a single-use action, including on the lock screen where the system shows the notification. The action waits until rest ends and uses the logger's durable save before starting the next rest. Timed sets use the regular logger. Offers expire when the logger closes or the app process is lost. A tap that cannot reach the page promptly is ignored.
+While the active logger is open, **Log set** is automatically available for the first unlogged rep set with valid values on the selected exercise. The Android notification shows the set values alongside a single-use action, including on the lock screen where the system shows the notification. Surfaces that render no action buttons or chronometer (the Xiaomi rear display shows title, text and the rest bar only) get the seconds left in the rest title and text, redrawn every second, and tapping the card logs the offered set while no rest is running; an expired rest redraws into the training state instead of freezing at a full bar. The action waits until rest ends and uses the logger's durable save before starting the next rest. Timed sets use the regular logger. Offers expire when the logger closes or the app process is lost. A tap that cannot reach the page promptly is ignored.
 
 Device check:
 

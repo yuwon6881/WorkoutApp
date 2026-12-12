@@ -144,7 +144,7 @@ public static class WorkoutViewBuilder
                 foreach (var s in exGroup)
                 {
                     var load = LoadModels.ComparableLoad(s.LoadModel, s.WeightKg, s.SystemLoadKg);
-                    var estimate = Progression.Estimate1Rm(load, s.Reps, s.Rpe, s.Rir);
+                    var estimate = Progression.PrEstimate1Rm(load, s.Reps, s.Rpe, s.Rir);
                     if (estimate is { } eVal)
                     {
                         setEstimates[s.SetId] = eVal;

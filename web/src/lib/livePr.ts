@@ -1,5 +1,5 @@
 import type { LoggedSet, PreviousRepRecord, SessionExercise, Unit } from '../types';
-import { calculateEstimated1Rm, sameLoadKg, toDisplay } from './training';
+import { sameLoadKg, toDisplay } from './training';
 import { isStrengthSet } from './setTechnique';
 
 export type LivePrResult = {
@@ -20,7 +20,24 @@ export function setEstimate(exercise: SessionExercise, set: LoggedSet): number |
   if (!isStrengthSet(exercise, set)) return null;
   const load = exercise.loadModel === 'full_bodyweight' ? set.systemLoadKg ?? null
     : exercise.loadModel === 'bodyweight_context_only' || exercise.loadModel === 'reps_only' ? null : set.weightKg;
-  return calculateEstimated1Rm(load, set.reps, set.rpe, set.rir);
+  return prEstimate(load, set.reps, set.rpe, set.rir);
+}
+
+// Records are judged on a floor estimate: effective reps clamp at the 12-rep cap instead of
+// returning nothing past it, so 60 kg x 10 at 3 RIR (13 effective reps) counts at the same
+// floor as the same set at 2 RIR, and the stronger set is not the one left without a record.
+// Mirrors Progression.PrEstimate1Rm on the server; display estimates stay uncapped-null.
+function prEstimate(weightKg: number | null, reps: number | null, rpe?: number | null, rir?: string | null): number | null {
+  if (rir === '5+') return null;
+  if (rpe == null && rir?.trim()) {
+    const reserve = Number(rir);
+    if (reserve >= 0 && reserve <= 4) rpe = 10 - Math.round(reserve);
+  }
+  if (weightKg === null || reps === null || weightKg <= 0 || reps <= 0) return null;
+  if (rpe !== undefined && rpe !== null && rpe < 6) return null;
+  if (reps === 1 && (rpe === undefined || rpe === null || rpe === 10)) return weightKg;
+  const total = rpe !== undefined && rpe !== null ? reps + (10 - rpe) : reps;
+  return weightKg * (1 + Math.min(total, 12) / 30);
 }
 
 export function getLoadKey(exercise: SessionExercise, set: LoggedSet): {

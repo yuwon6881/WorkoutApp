@@ -14,7 +14,9 @@ public sealed record WorkoutSessionPrSummary(int Count, List<WorkoutPrMark> Exer
 public static class WorkoutPrReadService
 {
     // Rebuild strength records with the logged reserve included in the estimate.
-    private const int Version = 6;
+    // Version 7: records are judged on the capped floor estimate (PrEstimate1Rm), so
+    // baselines stored under the old null-past-the-cap rule must rebuild, not append.
+    private const int Version = 7;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
 
