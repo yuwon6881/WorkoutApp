@@ -9,7 +9,7 @@ namespace Workout.Tests;
 public sealed class DuplicateExercisePrTests
 {
     [Theory]
-    [InlineData(50, 15, "reps", 1)]
+    [InlineData(50, 15, "both", 1)] // past the 12-rep cap, judged on the capped floor estimate
     [InlineData(70, 5, "e1rm", 1)]
     [InlineData(50, 12, "both", 1)]
     [InlineData(50, 5, null, 0)]
