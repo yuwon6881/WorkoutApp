@@ -88,7 +88,8 @@ test('prepared workout starts, survives a cold offline reload and syncs a finish
     await expect(workout).toContainText('Workout complete');
     await expect(workout).toContainText('Finished on this device. Waiting to sync.');
     await expect.poll(async () => (await deviceCopy(page, sessionId!))?.finishing, { timeout: 15000 }).toBe(true);
-    await workout.getByRole('button', { name: 'Done', exact: true }).click();
+    // Phone sheets hide a footer holding only Done (surfaces.css), so the header's close button works across viewports.
+    await workout.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await expect(page.getByText('Workout finished. Waiting to sync.', { exact: true })).toBeVisible();
     await context.setOffline(false);
     await expect.poll(async () => {

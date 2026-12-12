@@ -104,7 +104,7 @@ export default function App() {
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
-  const detailSyncPending = Boolean(detail && finishPending && recovery?.sessionId === detail.id && (!online || app.unconfirmed || status.state === 'offline'));
+  const detailSyncPending = Boolean(detail && finishPending && recovery?.sessionId === detail.id && (!data || !online || app.unconfirmed || status.state === 'offline'));
   const { session: prepared, outdated } = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
   const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait, openSavedCopy } = useStartupWait({
     data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
