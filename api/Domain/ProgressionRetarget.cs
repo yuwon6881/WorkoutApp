@@ -11,18 +11,23 @@ public sealed record RetargetedSet(double? LoadKg, int Reps, bool Lighter, bool 
 internal static class ProgressionRetarget
 {
     public static RetargetedSet? Aim(SetExposure source, double? load, int lower, int upper, double goal,
-        LoadOptions loads, bool repsOnly)
+        LoadOptions loads, bool repsOnly, bool allowHeavier = false)
     {
         if (source.Reps is not { } reps || ProgressionEvidence.Reserve(source) is not { } reserve) return null;
         var aim = (int)Math.Floor(reps + reserve - goal + 1e-9);
         // More reps at the target effort than the prescription asks for is spare capacity:
         // when a lower rep target replaced a higher one, spend it on load for the ceiling
         // instead of capping the reps and holding a load the new target has outgrown.
-        if (aim > upper && loads.Adjustable && !repsOnly && load is > 0 &&
+        // Only a prescription that changed to a lower target may spend spare reps on load.
+        // Under the same prescription a harder-than-target set is a hard exposure, not a
+        // promotion, and an untargeted set that missed its minimum earns no increase either.
+        if (allowHeavier && aim > upper && loads.Adjustable && !repsOnly && load is > 0 &&
             ProgressionEvidence.Capacity(source, load) is { } spare)
         {
-            var selected = loads.AtMost(spare / (30 + upper + goal));
-            if (selected > load) return new RetargetedSet(selected, upper, false, Heavier: true);
+            var selected = Math.Min(loads.AtMost(spare / (30 + upper + goal)), load.Value * 1.10);
+            selected = loads.AtMost(selected);
+            if (selected > load + ProgressionEvidence.LoadToleranceKg)
+                return new RetargetedSet(selected, upper, false, Heavier: true);
         }
         if (aim >= lower) return new RetargetedSet(load, Math.Min(aim, upper), false);
         if (loads.Adjustable && !repsOnly && load is > 0 && ProgressionEvidence.Capacity(source, load) is { } capacity)
@@ -37,7 +42,7 @@ internal static class ProgressionRetarget
     /// <paramref name="defaultTarget"/> marks a set whose program printed no effort, aimed at the
     /// default reserve instead, so the reason never claims a target the program does not state.
     public static string Reason(RetargetedSet aimed, double? before, bool defaultTarget = false)
-        => aimed.Heavier
+        => aimed.Heavier && !defaultTarget
             ? $"Last time left more reps than this target asks for: heavier for {aimed.Reps} reps at the target effort."
             : aimed.Lighter && aimed.LoadKg is { } lighter && before is > 0
             ? $"Last time fell short of the range at {(defaultTarget ? $"the default {EffortPrefill.DefaultReserve} RIR" : "the target effort")}: about {(int)Math.Round((1 - lighter / before.Value) * 100)}% lighter for {aimed.Reps} reps."

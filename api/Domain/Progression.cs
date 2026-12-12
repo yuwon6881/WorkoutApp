@@ -169,8 +169,9 @@ public static class Progression
     /// estimate is unknown, but returning nothing made a stronger set ineligible: 60 kg x 10
     /// at 3 RIR (13 effective reps) could not be a record while the same set at 2 RIR could.
     /// Clamping to the cap gives a floor the set has certainly earned, so the first such set
-    /// counts and an equal later set does not count again. Display and trend estimates keep
-    /// using Estimate1Rm, which still returns null past the cap.
+    /// counts and an equal later set does not count again. Trend estimates keep using
+    /// Estimate1Rm, which still returns null past the cap; a set's stored record estimate
+    /// is this floor, so a PR badge can show it where exercise detail shows no estimate.
     public static double? PrEstimate1Rm(double? weightKg, int? reps, double? rpe = null, string? rir = null)
     {
         if (rir == "5+") return null;

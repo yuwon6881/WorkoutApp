@@ -57,14 +57,24 @@ public static class BodyweightProgression
         // A load already demonstrated is physically available whatever the step says, so keep
         // it when the capacity estimate says it still reaches the prescription minimum.
         var keptPrevious = false;
+        var keptReps = (int?)null;
         if (resistanceMode == ResistanceModes.Added && input is { } rounded &&
-            comparable.FirstOrDefault() is { LoadKg: { } previousAdded, SystemLoadKg: { } previousSystem } source0 &&
-            previousAdded > rounded && min is { } minimum &&
-            ProgressionEvidence.Capacity(source0, previousSystem) is { } capacity &&
-            capacity / (weight + previousAdded) - 30 - (goal ?? ProgressionEvidence.Reserve(source0) ?? 0) >= minimum - 1e-9)
+            comparable.FirstOrDefault() is { ResistanceMode: ResistanceModes.Added, LoadKg: { } previousAdded, SystemLoadKg: { } previousSystem } source0 &&
+            previousAdded > rounded + ProgressionEvidence.LoadToleranceKg && min is { } minimum &&
+            // Only when the policy itself held or raised total resistance: a deload, plateau
+            // reset, layoff decay or lighter retarget asked for less on purpose and stands.
+            suggestion.SuggestedLoadKg is { } policyTotal &&
+            policyTotal >= previousSystem - ProgressionEvidence.LoadToleranceKg &&
+            // An explicit equipment list is the lifter's word on what can be loaded.
+            (availableLoads is not { Count: > 0 } ||
+                availableLoads.Any(load => ProgressionEvidence.SameLoad(load, previousAdded))) &&
+            ProgressionEvidence.RepsAt(source0, previousSystem, weight + previousAdded, goal) is { } predicted &&
+            predicted >= minimum)
         {
             input = previousAdded;
             keptPrevious = true;
+            // The heavier entered load earns fewer reps than the rounded suggestion promised.
+            keptReps = Math.Clamp(Math.Min(suggestion.SuggestedReps, predicted), minimum, max ?? predicted);
         }
         var system = resistanceMode switch
         {
@@ -107,10 +117,11 @@ public static class BodyweightProgression
         if (keptPrevious)
             reason += " Kept your last added weight: it still meets the target at today's bodyweight.";
         return suggestion with { SuggestedLoadKg = input, SuggestedSystemLoadKg = system,
+            SuggestedReps = keptReps ?? suggestion.SuggestedReps,
             PreviousLoadKg = source?.ResistanceMode == resistanceMode ? source.LoadKg : null,
             PreviousSystemLoadKg = source?.SystemLoadKg,
             IsBodyweightAdjustment = adjusted,
-            Reason = reason + (equipmentAdjustment
+            Reason = reason + (equipmentAdjustment && !keptPrevious
                 ? " Adjusted to an available equipment weight; total resistance differs from the estimate. Log actual effort." : "") };
     }
 
