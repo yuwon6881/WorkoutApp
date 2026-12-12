@@ -63,9 +63,9 @@ public class LiveUpdateNotificationAdapterTest {
     @Test public void theNextSetIsPrivateAndTheLockScreenVersionStaysGeneric() {
         Notification notification = LiveUpdateNotificationAdapter.build(context, resting("Bench press · set 2 · 80 kg × 8"));
         assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility);
-        assertEquals("Next: Bench press · set 2 · 80 kg × 8", text(notification));
+        assertTrue(text(notification).endsWith("left · Next: Bench press · set 2 · 80 kg × 8"));
         assertNotNull(notification.publicVersion);
-        assertEquals("Rest ends at the countdown.", text(notification.publicVersion));
+        assertTrue(text(notification.publicVersion).endsWith(" left"));
         // The lock screen keeps the rest buttons.
         assertEquals(3, notification.publicVersion.actions.length);
     }
@@ -148,10 +148,33 @@ public class LiveUpdateNotificationAdapterTest {
         publishSet("set-1");
         Notification notification = LiveUpdateNotificationAdapter.build(context, training);
         assertEquals("Bench press · Set 2", notification.publicVersion.extras.getString(Notification.EXTRA_TITLE));
-        assertEquals("80 kg × 8", text(notification.publicVersion));
+        assertEquals("80 kg × 8 · Tap to log", text(notification.publicVersion));
         PendingIntent log = notification.publicVersion.actions[0].actionIntent;
         assertEquals("Log set", notification.publicVersion.actions[0].title.toString());
         assertEquals("set-1", Shadows.shadowOf(log).getSavedIntent().getStringExtra(NotificationSetLogging.TOKEN));
+    }
+
+    @Test public void theRestTitleCarriesSecondsLeftForSurfacesWithoutButtonsOrChronometer() {
+        Notification notification = LiveUpdateNotificationAdapter.build(context, resting(null));
+        String title = notification.extras.getString(Notification.EXTRA_TITLE);
+        assertTrue(title.startsWith("Resting · 0:"));
+        assertTrue(title.endsWith(" left"));
+        long delay = LiveUpdateNotificationAdapter.refreshDelayMs(context, resting(null),
+                System.currentTimeMillis());
+        assertTrue(delay > 0 && delay <= 1_020);
+    }
+
+    @Test public void tappingTheCardLogsTheOfferedSetWhenNoRestIsRunning() throws Exception {
+        RestSnapshot training = resting(null).withRest(RestSnapshot.IDLE, 0, 0, 0);
+        publishSet("set-1");
+        Notification notification = LiveUpdateNotificationAdapter.build(context, training);
+        Intent tap = Shadows.shadowOf(notification.contentIntent).getSavedIntent();
+        assertEquals(NotificationSetLogging.ACTION, tap.getAction());
+        assertEquals("set-1", tap.getStringExtra(NotificationSetLogging.TOKEN));
+        // While a rest runs the card tap opens the workout instead of logging early.
+        Notification restingNotification = LiveUpdateNotificationAdapter.build(context, resting(null));
+        Intent restTap = Shadows.shadowOf(restingNotification.contentIntent).getSavedIntent();
+        assertFalse(NotificationSetLogging.ACTION.equals(restTap.getAction()));
     }
 
     @Test public void aSetActionCanBeClaimedOnceAndOnlyFromTheCurrentTrainingCard() throws Exception {
