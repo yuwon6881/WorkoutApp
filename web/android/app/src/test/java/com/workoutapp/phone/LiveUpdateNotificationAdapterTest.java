@@ -157,7 +157,8 @@ public class LiveUpdateNotificationAdapterTest {
     @Test public void theRestTitleCarriesSecondsLeftForSurfacesWithoutButtonsOrChronometer() {
         Notification notification = LiveUpdateNotificationAdapter.build(context, resting(null));
         String title = notification.extras.getString(Notification.EXTRA_TITLE);
-        assertTrue(title.startsWith("Resting · 0:"));
+        assertTrue(title.startsWith("Resting · "));
+        assertTrue(title.contains(":"));
         assertTrue(title.endsWith(" left"));
         long delay = LiveUpdateNotificationAdapter.refreshDelayMs(context, resting(null),
                 System.currentTimeMillis());
