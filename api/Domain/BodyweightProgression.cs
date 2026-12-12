@@ -50,6 +50,22 @@ public static class BodyweightProgression
                 PhysicalInput(Math.Max(0, weight - total), step, availableLoads, assistance: true),
             _ => (double?)null
         };
+        // Conservative rounding to the equipment step can drop the entered load below what the
+        // lifter already used, even when that load still meets today's target at today's
+        // bodyweight: +4 kg x 8 at 2 RIR became +2.5 kg x 6 at 3 RIR after a small weigh-in
+        // gain, because holding total resistance left +3 kg and the step floored it to +2.5.
+        // A load already demonstrated is physically available whatever the step says, so keep
+        // it when the capacity estimate says it still reaches the prescription minimum.
+        var keptPrevious = false;
+        if (resistanceMode == ResistanceModes.Added && input is { } rounded &&
+            comparable.FirstOrDefault() is { LoadKg: { } previousAdded, SystemLoadKg: { } previousSystem } source0 &&
+            previousAdded > rounded && min is { } minimum &&
+            ProgressionEvidence.Capacity(source0, previousSystem) is { } capacity &&
+            capacity / (weight + previousAdded) - 30 - (goal ?? ProgressionEvidence.Reserve(source0) ?? 0) >= minimum - 1e-9)
+        {
+            input = previousAdded;
+            keptPrevious = true;
+        }
         var system = resistanceMode switch
         {
             ResistanceModes.Bodyweight => weight,
@@ -88,6 +104,8 @@ public static class BodyweightProgression
             ? "Bodyweight adjustment: the entered load accounts for your current Nutrition bodyweight. " + suggestion.Reason
             : source is null && resistanceMode == ResistanceModes.Bodyweight
                 ? "No comparable set found at your Nutrition bodyweight. Log actual reps and effort." : suggestion.Reason;
+        if (keptPrevious)
+            reason += " Kept your last added weight: it still meets the target at today's bodyweight.";
         return suggestion with { SuggestedLoadKg = input, SuggestedSystemLoadKg = system,
             PreviousLoadKg = source?.ResistanceMode == resistanceMode ? source.LoadKg : null,
             PreviousSystemLoadKg = source?.SystemLoadKg,

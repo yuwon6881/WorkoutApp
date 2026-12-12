@@ -165,6 +165,32 @@ public static class Progression
         return weight * (1 + total / 30.0);
     }
 
+    /// The estimate a personal record is judged by. Past the effective-rep cap the honest
+    /// estimate is unknown, but returning nothing made a stronger set ineligible: 60 kg x 10
+    /// at 3 RIR (13 effective reps) could not be a record while the same set at 2 RIR could.
+    /// Clamping to the cap gives a floor the set has certainly earned, so the first such set
+    /// counts and an equal later set does not count again. Display and trend estimates keep
+    /// using Estimate1Rm, which still returns null past the cap.
+    public static double? PrEstimate1Rm(double? weightKg, int? reps, double? rpe = null, string? rir = null)
+    {
+        if (rir == "5+") return null;
+        rpe ??= RpeFromRir(rir);
+        if (weightKg is not { } weight || reps is not { } count) return null;
+        if (weight <= 0 || count <= 0) return null;
+        double total;
+        if (rpe is { } effort)
+        {
+            if (effort < MinEstimatedRpe) return null;
+            total = count + (10 - effort);
+        }
+        else
+        {
+            total = count;
+        }
+        if (count == 1 && (rpe is null || rpe == 10)) return weight;
+        return weight * (1 + Math.Min(total, MaxEstimatedReps) / 30.0);
+    }
+
     /// Round to the nearest available step for legacy displays.
     public static double RoundToStep(double value, double stepKg)
         => stepKg <= 0 ? value : Math.Round(value / stepKg, MidpointRounding.AwayFromZero) * stepKg;

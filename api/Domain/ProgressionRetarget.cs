@@ -1,7 +1,7 @@
 namespace Workout.Api.Domain;
 
 /// Where a set lands when it was logged harder than the effort now asked of it.
-public sealed record RetargetedSet(double? LoadKg, int Reps, bool Lighter);
+public sealed record RetargetedSet(double? LoadKg, int Reps, bool Lighter, bool Heavier = false);
 
 /// Re-aims a set that went closer to failure than its target. Its reps to failure (reps + reserve)
 /// is what the load allows; minus the target reserve, that is the honest rep target at the same load
@@ -15,6 +15,15 @@ internal static class ProgressionRetarget
     {
         if (source.Reps is not { } reps || ProgressionEvidence.Reserve(source) is not { } reserve) return null;
         var aim = (int)Math.Floor(reps + reserve - goal + 1e-9);
+        // More reps at the target effort than the prescription asks for is spare capacity:
+        // when a lower rep target replaced a higher one, spend it on load for the ceiling
+        // instead of capping the reps and holding a load the new target has outgrown.
+        if (aim > upper && loads.Adjustable && !repsOnly && load is > 0 &&
+            ProgressionEvidence.Capacity(source, load) is { } spare)
+        {
+            var selected = loads.AtMost(spare / (30 + upper + goal));
+            if (selected > load) return new RetargetedSet(selected, upper, false, Heavier: true);
+        }
         if (aim >= lower) return new RetargetedSet(load, Math.Min(aim, upper), false);
         if (loads.Adjustable && !repsOnly && load is > 0 && ProgressionEvidence.Capacity(source, load) is { } capacity)
         {
@@ -28,7 +37,9 @@ internal static class ProgressionRetarget
     /// <paramref name="defaultTarget"/> marks a set whose program printed no effort, aimed at the
     /// default reserve instead, so the reason never claims a target the program does not state.
     public static string Reason(RetargetedSet aimed, double? before, bool defaultTarget = false)
-        => aimed.Lighter && aimed.LoadKg is { } lighter && before is > 0
+        => aimed.Heavier
+            ? $"Last time left more reps than this target asks for: heavier for {aimed.Reps} reps at the target effort."
+            : aimed.Lighter && aimed.LoadKg is { } lighter && before is > 0
             ? $"Last time fell short of the range at {(defaultTarget ? $"the default {EffortPrefill.DefaultReserve} RIR" : "the target effort")}: about {(int)Math.Round((1 - lighter / before.Value) * 100)}% lighter for {aimed.Reps} reps."
             : defaultTarget
                 ? $"Last time fell short of the range: aim for {aimed.Reps} reps at the same load, leaving about {EffortPrefill.DefaultReserve} in reserve."
