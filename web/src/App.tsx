@@ -104,6 +104,7 @@ export default function App() {
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
+  const detailSyncPending = Boolean(detail && finishPending && recovery?.sessionId === detail.id && (!online || app.unconfirmed || status.state === 'offline'));
   const { session: prepared, outdated } = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
   const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait, openSavedCopy } = useStartupWait({
     data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
@@ -193,7 +194,7 @@ export default function App() {
       </section>}
       {!training && <Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={16} />Try to reconnect</Button>}
     </main>
-    <Suspense fallback={null}>{detail && <SessionDetail session={detail} preferences={data?.preferences ?? recovery.preferences} exercises={data?.exercises ?? []} catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} onClose={completion.closeDetail} />}</Suspense>
+    <Suspense fallback={null}>{detail && <SessionDetail session={detail} preferences={data?.preferences ?? recovery.preferences} exercises={data?.exercises ?? []} catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} syncPending={detailSyncPending} onClose={completion.closeDetail} />}</Suspense>
     {toast && <ShellToast message={toast} />}
   </div></>;
 
@@ -454,7 +455,7 @@ export default function App() {
 
     <Suspense fallback={null}>
     {detail && <SessionDetail session={detail} preferences={data.preferences} exercises={data.exercises}
-      catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} onClose={completion.closeDetail}
+      catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} syncPending={detailSyncPending} onClose={completion.closeDetail}
       onExercise={id => { void openExercise(id); }}
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
     {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} onChanged={async () => { await app.reload(); }} />}

@@ -85,8 +85,10 @@ test('prepared workout starts, survives a cold offline reload and syncs a finish
 
     await workout.getByRole('button', { name: 'Finish workout', exact: true }).click();
     await page.getByRole('dialog', { name: 'Finish your workout?', exact: true }).getByRole('button', { name: 'Save workout', exact: true }).click();
-    await expect(workout).toContainText('Finished on this device');
-    await workout.getByRole('button', { name: 'Minimize workout' }).click();
+    await expect(workout).toContainText('Workout complete');
+    await expect(workout).toContainText('Finished on this device. Waiting to sync.');
+    await expect.poll(async () => (await deviceCopy(page, sessionId!))?.finishing, { timeout: 15000 }).toBe(true);
+    await workout.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByText('Workout finished. Waiting to sync.', { exact: true })).toBeVisible();
     await context.setOffline(false);
     await expect.poll(async () => {
@@ -95,7 +97,8 @@ test('prepared workout starts, survives a cold offline reload and syncs a finish
       const session = await saved.json();
       return [session.active, session.exercises[0]?.sets[0]?.done];
     }, { timeout: 30000 }).toEqual([false, true]);
-    await expect(page.getByRole('button', { name: 'Minimize workout' })).toHaveCount(0);
+    await expect(page.getByText('Workout finished. Waiting to sync.', { exact: true })).toHaveCount(0);
+    await expect.poll(() => deviceCopy(page, sessionId!), { timeout: 15000 }).toBeNull();
   } finally {
     await reconnectWithoutApp(page, context);
     if (sessionId) {
@@ -371,7 +374,8 @@ test('offline: pause, a removed set and quitting the app all survive and sync on
     await expect.poll(() => deviceCopy(page, sessionId), { timeout: 15000 }).toMatchObject({ sets: [true, true], pausedAt: null });
     await workout.getByRole('button', { name: 'Finish workout', exact: true }).click();
     await page.getByRole('dialog', { name: 'Finish your workout?', exact: true }).getByRole('button', { name: 'Save workout', exact: true }).click();
-    await expect(workout).toContainText('Finished on this device');
+    await expect(workout).toContainText('Workout complete');
+    await expect(workout).toContainText('Finished on this device. Waiting to sync.');
     await expect.poll(async () => (await deviceCopy(page, sessionId))?.finishing, { timeout: 15000 }).toBe(true);
 
     // Quit again after finishing offline, then reconnect with the app open.
