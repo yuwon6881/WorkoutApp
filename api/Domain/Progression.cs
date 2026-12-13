@@ -145,7 +145,9 @@ public static class Progression
     /// Caps at 12 effective reps where the Epley relationship is valid.
     public static double? Estimate1Rm(double? weightKg, int? reps, double? rpe = null, string? rir = null)
     {
-        if (rir == "5+") return null;
+        // A reserve past what the estimate reads (5+, or a logged count above 4) is a lower bound,
+        // not an unrated set: reading it as reps performed to failure would understate it.
+        if (rpe is null && LoggedReserve(null, rir) > MaxEstimatedReserve) return null;
         rpe ??= RpeFromRir(rir);
         if (weightKg is not { } weight || reps is not { } count) return null;
         if (weight <= 0 || count <= 0) return null;
@@ -165,31 +167,38 @@ public static class Progression
         return weight * (1 + total / 30.0);
     }
 
-    /// The estimate a personal record is judged by. Past the effective-rep cap the honest
-    /// estimate is unknown, but returning nothing made a stronger set ineligible: 60 kg x 10
-    /// at 3 RIR (13 effective reps) could not be a record while the same set at 2 RIR could.
-    /// Clamping to the cap gives a floor the set has certainly earned, so the first such set
-    /// counts and an equal later set does not count again. Trend estimates keep using
-    /// Estimate1Rm, which still returns null past the cap; a set's stored record estimate
-    /// is this floor, so a PR badge can show it where exercise detail shows no estimate.
+    /// The estimate a personal record is judged by: a floor the set has certainly earned, so a set
+    /// further from failure never scores below the same set closer to it. Past the effective-rep
+    /// cap the honest estimate is unknown, so effective reps clamp at the cap: 60 kg x 10 at 3 RIR
+    /// (13) counts at the same floor as at 2 RIR (12), and the first such set is the record. A
+    /// reserve past what the estimate reads (5+ RIR, a count above 4, an RPE under 6) is credited
+    /// as the most it reads, 4, never as nothing: otherwise 60 kg x 10 at 5+ RIR could not be a
+    /// record where the same set at 4 RIR is. Trend estimates keep using Estimate1Rm, which stays
+    /// null in both cases. Exercise records read this floor too (ExerciseSessionSummaryBuilder), so
+    /// a record badge and the exercise's records never disagree.
     public static double? PrEstimate1Rm(double? weightKg, int? reps, double? rpe = null, string? rir = null)
     {
-        if (rir == "5+") return null;
-        rpe ??= RpeFromRir(rir);
         if (weightKg is not { } weight || reps is not { } count) return null;
         if (weight <= 0 || count <= 0) return null;
-        double total;
-        if (rpe is { } effort)
-        {
-            if (effort < MinEstimatedRpe) return null;
-            total = count + (10 - effort);
-        }
-        else
-        {
-            total = count;
-        }
-        if (count == 1 && (rpe is null || rpe == 10)) return weight;
+        var reserve = LoggedReserve(rpe, rir);
+        // A single taken at face value (to failure, or unrated) is the max itself.
+        if (count == 1 && reserve is null or 0) return weight;
+        var total = count + Math.Min(reserve ?? 0, MaxEstimatedReserve);
         return weight * (1 + Math.Min(total, MaxEstimatedReps) / 30.0);
+    }
+
+    /// The most reserve an estimate reads: the reserve at the lowest RPE it accepts.
+    private const double MaxEstimatedReserve = 10 - MinEstimatedRpe;
+
+    /// The reserve a logged effort states: 10 - RPE when rated, else the logged RIR (5+ read as its
+    /// bound, 5), rounded as RpeFromRir rounds it. Null for an unrated set.
+    private static double? LoggedReserve(double? rpe, string? rir)
+    {
+        if (rpe is { } effort) return Math.Max(0, 10 - effort);
+        var text = rir?.Trim();
+        if (text == "5+") return 5;
+        return double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            && value >= 0 ? Math.Round(value, MidpointRounding.AwayFromZero) : null;
     }
 
     /// Round to the nearest available step for legacy displays.

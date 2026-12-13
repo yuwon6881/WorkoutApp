@@ -49,6 +49,36 @@ public sealed class BodyweightProgressionTests
     }
 
     [Fact]
+    public void A_heavier_weigh_in_never_rounds_the_assistance_above_what_was_already_used()
+    {
+        // 20 kg of help x 10 at 2 RIR at 80 kg bodyweight (60 kg moved), now 81 kg. Holding the
+        // total asks for 21 kg of help, which the 2.5 kg step rounds up to 22.5: more help than
+        // last time. The 20 kg already used still predicts 9 reps, so it is kept, and the extra
+        // 1 kg moved is worth less than a rep, so the policy's next rep stands.
+        var last = Exposure(60, 10, 3) with { ResistanceMode = ResistanceModes.Assistance, LoadKg = 20 };
+        var result = BodyweightProgression.Suggest(Harness.Set(8, 12, 8), [last],
+            ProgressionModes.Normal, 2.5, null, ResistanceModes.Assistance, 81);
+
+        Assert.Equal(20, result.SuggestedLoadKg);
+        Assert.Equal(61, result.SuggestedSystemLoadKg!.Value, 6);
+        Assert.Equal(11, result.SuggestedReps);
+        Assert.Contains("Kept your last assistance", result.Reason);
+    }
+
+    [Fact]
+    public void A_weight_list_starting_above_zero_can_still_ease_a_weighted_dip_back_to_bodyweight()
+    {
+        // Two hard sessions at +5 kg ask for one step lighter. The list names +5, +10 and +15 kg,
+        // but bodyweight alone is always on hand, as it is with an increment.
+        var hard = Exposure(85, 8, 3) with { LoadKg = 5, Rpe = 9.5 };
+        var result = BodyweightProgression.Suggest(Harness.Set(8, 12, 8), [hard, hard with { SessionId = Guid.NewGuid(), CompletedAt = hard.CompletedAt.AddDays(-3) }],
+            ProgressionModes.Normal, 2.5, null, ResistanceModes.Added, 80, [5, 10, 15]);
+
+        Assert.Equal(0, result.SuggestedLoadKg);
+        Assert.Equal(80, result.SuggestedSystemLoadKg);
+    }
+
+    [Fact]
     public void Alternating_heavy_and_light_days_keep_their_own_bodyweight_load_evidence()
     {
         var result = BodyweightProgression.Suggest(Harness.Set(8, 12, 8),

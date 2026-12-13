@@ -16,7 +16,8 @@ public static class WorkoutPrReadService
     // Rebuild strength records with the logged reserve included in the estimate.
     // Version 7: records are judged on the capped floor estimate (PrEstimate1Rm), so
     // baselines stored under the old null-past-the-cap rule must rebuild, not append.
-    private const int Version = 7;
+    // Version 8: a reserve past what the estimate reads (5+ RIR, RPE under 6) counts as its floor.
+    private const int Version = 8;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
 

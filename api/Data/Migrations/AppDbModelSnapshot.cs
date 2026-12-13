@@ -915,6 +915,9 @@ namespace Workout.Api.Data.Migrations
                     b.Property<bool>("Partial")
                         .HasColumnType("boolean");
 
+                    b.Property<double?>("RecordEstimated1RmKg")
+                        .HasColumnType("double precision");
+
                     b.Property<int?>("RowReps")
                         .HasColumnType("integer");
 

@@ -59,8 +59,37 @@ public class ProgressionFormulaTests
         Assert.Null(Progression.Estimate1Rm(60, 10, rir: "3"));
         Assert.Equal(84, Progression.PrEstimate1Rm(60, 10, rir: "3")!.Value, 6);
         Assert.Equal(84, Progression.PrEstimate1Rm(60, 10, rir: "2")!.Value, 6);
-        Assert.Null(Progression.PrEstimate1Rm(60, 10, rir: "5+"));
-        Assert.Null(Progression.PrEstimate1Rm(60, 5, 5));
+    }
+
+    [Theory]
+    [InlineData(10, null, "5+")]
+    [InlineData(10, 5.0, null)]
+    [InlineData(10, null, "6")]
+    [InlineData(3, null, "5+")]
+    [InlineData(3, 4.0, null)]
+    [InlineData(1, null, "5+")]
+    public void PrEstimate1Rm_never_scores_a_set_further_from_failure_below_the_same_set_at_4_RIR(int reps, double? rpe, string? rir)
+    {
+        // 5+ RIR, a count past 4, or an RPE under 6 reads no honest estimate, but the set has
+        // certainly earned what the same set at 4 RIR earns: it must not be the one left recordless.
+        var atFour = Progression.PrEstimate1Rm(60, reps, rir: "4")!.Value;
+        Assert.Equal(atFour, Progression.PrEstimate1Rm(60, reps, rpe, rir)!.Value, 6);
+        Assert.True(atFour > Progression.PrEstimate1Rm(60, reps, rir: "3")! - 1e-9);
+        // The trend estimate stays honest: no number, rather than one read as reps to failure.
+        Assert.Null(Progression.Estimate1Rm(60, reps, rpe, rir));
+    }
+
+    [Fact] public void PrEstimate1Rm_only_rises_as_the_logged_reserve_rises()
+    {
+        double? previous = null;
+        foreach (var rir in new[] { "0", "1", "2", "3", "4", "5+" })
+        {
+            var estimate = Progression.PrEstimate1Rm(60, 10, rir: rir)!.Value;
+            Assert.True(previous is null || estimate >= previous - 1e-9, $"{rir} RIR scored below a harder set");
+            previous = estimate;
+        }
+        Assert.Equal(60, Progression.PrEstimate1Rm(60, 1)!.Value, 6);
+        Assert.Equal(60, Progression.PrEstimate1Rm(60, 1, rir: "0")!.Value, 6);
     }
 
     [Fact] public void Estimate1Rm_supports_optional_effort_rating()

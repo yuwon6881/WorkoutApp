@@ -61,7 +61,8 @@ internal static class SqliteImportCompatibility
             foreach (var (table, column, definition) in new[] {
                 ("Templates", "RepeatGroup", "TEXT"),
                 ("TemplateExercises", "RepeatRole", "TEXT"),
-                ("Programs", "AllowUnspecifiedEffort", "INTEGER NOT NULL DEFAULT 0")
+                ("Programs", "AllowUnspecifiedEffort", "INTEGER NOT NULL DEFAULT 0"),
+                ("ExerciseSessionSummaries", "RecordEstimated1RmKg", "REAL")
             })
             {
                 async Task<bool> HasColumn()

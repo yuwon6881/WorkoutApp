@@ -31,7 +31,9 @@ public sealed partial class ExerciseService
             Assistance = g.Min(x => x.AssistanceMinKg),
             System = g.Max(x => x.SystemLoadMaxKg)
         }).SingleOrDefaultAsync(ct);
-        var bestE = await Earliest(logged.Where(x => x.Estimated1RmKg != null).OrderByDescending(x => x.Estimated1RmKg), ct);
+        // The record reads the same floor estimate as record badges, so a set past the 12-rep cap
+        // (or at 5+ RIR) that earned a badge is also the exercise's record.
+        var bestE = await Earliest(logged.Where(x => x.RecordEstimated1RmKg != null).OrderByDescending(x => x.RecordEstimated1RmKg), ct);
         var heaviest = await Earliest(logged.Where(x => x.BestLoadKg != null)
             .OrderByDescending(x => x.BestLoadKg).ThenByDescending(x => x.BestLoadReps ?? -1), ct);
         var largestSet = await Earliest(logged.Where(x => x.LargestSetVolumeKg != null).OrderByDescending(x => x.LargestSetVolumeKg), ct);
@@ -50,7 +52,7 @@ public sealed partial class ExerciseService
         var sessions = totals?.Sessions ?? 0;
         return new ExerciseInsight(id, meta.Name, meta.Muscle, meta.Equipment, meta.LoadModel, meta.LoadStepKg,
             meta.IsCustom, meta.Archived, sessions, totals?.Sets ?? 0, totals?.AllSets ?? 0,
-            bestE?.Estimated1RmKg, Day(bestE), heaviest?.BestLoadKg, heaviest?.BestLoadReps, Day(heaviest),
+            bestE?.RecordEstimated1RmKg, Day(bestE), heaviest?.BestLoadKg, heaviest?.BestLoadReps, Day(heaviest),
             largestSet?.LargestSetVolumeKg, Day(largestSet), largestSession?.VolumeKg, Day(largestSession),
             repsOnly ? mostReps?.MaxReps : mostReps?.MaxLoadedReps, Day(mostReps),
             last is { } lastAt ? LocalDay(lastAt, zone) : null, (totals?.Partial ?? 0) > 0, [], [], 0, sessions, sessions,

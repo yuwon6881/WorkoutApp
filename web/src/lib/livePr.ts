@@ -23,21 +23,30 @@ export function setEstimate(exercise: SessionExercise, set: LoggedSet): number |
   return prEstimate(load, set.reps, set.rpe, set.rir);
 }
 
-// Records are judged on a floor estimate: effective reps clamp at the 12-rep cap instead of
-// returning nothing past it, so 60 kg x 10 at 3 RIR (13 effective reps) counts at the same
-// floor as the same set at 2 RIR, and the stronger set is not the one left without a record.
-// Mirrors Progression.PrEstimate1Rm on the server; display estimates stay uncapped-null.
+// Records are judged on a floor estimate, so a set further from failure never scores below the
+// same set closer to it: effective reps clamp at the 12-rep cap (60 kg x 10 at 3 RIR counts at
+// the same floor as at 2 RIR), and a reserve past what the estimate reads (5+ RIR, an RPE under 6)
+// is credited as 4, never as nothing. Mirrors Progression.PrEstimate1Rm on the server; display
+// estimates stay null in both cases.
+const MAX_ESTIMATED_RESERVE = 4;
+
 function prEstimate(weightKg: number | null, reps: number | null, rpe?: number | null, rir?: string | null): number | null {
-  if (rir === '5+') return null;
-  if (rpe == null && rir?.trim()) {
-    const reserve = Number(rir);
-    if (reserve >= 0 && reserve <= 4) rpe = 10 - Math.round(reserve);
-  }
   if (weightKg === null || reps === null || weightKg <= 0 || reps <= 0) return null;
-  if (rpe !== undefined && rpe !== null && rpe < 6) return null;
-  if (reps === 1 && (rpe === undefined || rpe === null || rpe === 10)) return weightKg;
-  const total = rpe !== undefined && rpe !== null ? reps + (10 - rpe) : reps;
+  const reserve = loggedReserve(rpe, rir);
+  if (reps === 1 && (reserve === null || reserve === 0)) return weightKg;
+  const total = reps + Math.min(reserve ?? 0, MAX_ESTIMATED_RESERVE);
   return weightKg * (1 + Math.min(total, 12) / 30);
+}
+
+/// 10 − RPE when rated, else the logged RIR (5+ read as its bound, 5), rounded half away from zero
+/// as the server rounds it. Null for an unrated set.
+function loggedReserve(rpe: number | null | undefined, rir: string | null | undefined): number | null {
+  if (rpe !== undefined && rpe !== null) return Math.max(0, 10 - rpe);
+  const text = rir?.trim();
+  if (!text) return null;
+  if (text === '5+') return 5;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 }
 
 export function getLoadKey(exercise: SessionExercise, set: LoggedSet): {

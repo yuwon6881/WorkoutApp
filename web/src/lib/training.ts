@@ -61,9 +61,11 @@ export const showActualRir = (rir: string | null | undefined, rpe: number | null
 /// When RPE is absent, the completed reps are taken as performed.
 /// Caps at 12 effective reps where the Epley relationship is valid.
 export const calculateEstimated1Rm = (weightKg: number | null, reps: number | null, rpe?: number | null, rir?: string | null): number | null => {
-  if (rir === '5+') return null;
   if (rpe == null && rir?.trim()) {
+    // 5+, or a logged count past 4, is a lower bound: not an unrated set taken to failure.
+    if (rir.trim() === '5+') return null;
     const reserve = Number(rir);
+    if (reserve >= 0 && Math.round(reserve) > 4) return null;
     if (reserve >= 0 && reserve <= 4) rpe = 10 - Math.round(reserve);
   }
   if (weightKg === null || reps === null) return null;

@@ -63,11 +63,13 @@ public sealed class BodyweightLoadGridTests
     }
 
     [Fact]
-    public void A_list_without_an_easier_weight_uses_a_real_weight_and_discloses_the_difference()
+    public void A_list_without_an_easier_listed_weight_falls_back_to_bodyweight_and_discloses_the_difference()
     {
+        // The target is 85 kg moved at 83 kg bodyweight, +2 kg. The list starts at +5 kg, but
+        // bodyweight alone is always on hand: +0 kg (83 kg) is easier and nearer than +5 (88 kg).
         var result = Suggest(ResistanceModes.Added, 85, 83, [5, 10]);
-        Assert.Equal(5, result.SuggestedLoadKg);
-        Assert.Equal(88, result.SuggestedSystemLoadKg);
+        Assert.Equal(0, result.SuggestedLoadKg);
+        Assert.Equal(83, result.SuggestedSystemLoadKg);
         Assert.Contains("total resistance differs", result.Reason);
     }
 

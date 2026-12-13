@@ -9,7 +9,8 @@ namespace Workout.Api.Services;
 /// figure here is calculated differently, so stored summaries are rebuilt before they are read.
 internal static class ExerciseSessionSummaryBuilder
 {
-    public const int Version = 1;
+    // Version 2: records read the PR floor estimate (RecordEstimated1RmKg).
+    public const int Version = 2;
 
     public sealed record Row(Guid Id, Guid SessionId, Guid ExerciseId, string LoadModel, string PrescriptionJson);
 
@@ -50,6 +51,7 @@ internal static class ExerciseSessionSummaryBuilder
             WorkingSets = sets.Count,
             AllSets = allSets.Count,
             Estimated1RmKg = Max(estimates),
+            RecordEstimated1RmKg = Max(strength.Select(x => Progression.PrEstimate1Rm(Load(x), x.Reps, x.Rpe, x.Rir)).OfType<double>()),
             BestLoadKg = best is null ? null : Load(best),
             BestLoadReps = best?.Reps,
             RowReps = rowSet?.Reps,

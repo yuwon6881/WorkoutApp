@@ -35,7 +35,7 @@ internal static class LegacyInsight
         var strengthSets = sets.Where(x => x.DurationSeconds is null && SetTechniques.IsStrengthEvidence(techniques[x.SessionExerciseId], x.Position)).ToList();
         var strengthIds = strengthSets.Select(x => x.Id).ToHashSet();
         var setsBySession = sets.ToLookup(x => byExercise[x.SessionExerciseId].SessionId);
-        var records = new List<(Guid SessionId, DateOnly Date, string Name, double? E1rm, double? Load, double? Volume, int? Reps, bool Partial, string? Rir)>();
+        var records = new List<(Guid SessionId, DateOnly Date, string Name, double? E1rm, double? Record, double? Load, double? Volume, int? Reps, bool Partial, string? Rir)>();
         foreach (var group in rows.GroupBy(x => x.SessionId))
         {
             var session = sessions[group.Key];
@@ -47,10 +47,11 @@ internal static class LegacyInsight
                 .Select(x => x.Load!.Value * x.Reps!.Value).ToList();
             var groupStrength = groupSets.Where(x => strengthIds.Contains(x.Id)).ToList();
             var estimates = groupStrength.Select(x => Progression.Estimate1Rm(Load(x), x.Reps, x.Rpe, x.Rir)).Where(x => x is not null).Select(x => x!.Value).ToList();
+            var floors = groupStrength.Select(x => Progression.PrEstimate1Rm(Load(x), x.Reps, x.Rpe, x.Rir)).OfType<double>().ToList();
             var best = groupStrength.Where(x => Load(x) is not null).OrderByDescending(Load).ThenByDescending(x => x.Reps).FirstOrDefault();
             var rep = best ?? groupStrength.Where(x => x.Reps is not null).OrderByDescending(x => x.Reps).FirstOrDefault();
             records.Add((group.Key, Day(session.FinishedAt!.Value), session.Name,
-                estimates.Count == 0 ? null : estimates.Max(), best == null ? null : Load(best),
+                estimates.Count == 0 ? null : estimates.Max(), floors.Count == 0 ? null : floors.Max(), best == null ? null : Load(best),
                 volume.Count == 0 ? null : volume.Sum(), rep?.Reps, partial,
                 rep is null ? null : ExerciseRepMaxes.ReserveText(rep.Rir, rep.Rpe)));
         }
@@ -59,7 +60,7 @@ internal static class LegacyInsight
         var historyRows = history.Select(x => new ExerciseHistoryRow(x.SessionId, x.Name, x.Date,
             setsBySession[x.SessionId].Count(), x.Volume, x.Partial, sessions[x.SessionId].FinishedAt,
             sessions[x.SessionId].ProgramNameSnapshot)).ToList();
-        var bestE = chronological.Where(x => x.E1rm is not null).OrderByDescending(x => x.E1rm).FirstOrDefault();
+        var bestE = chronological.Where(x => x.Record is not null).OrderByDescending(x => x.Record).FirstOrDefault();
         var heavy = chronological.Where(x => x.Load is not null).OrderByDescending(x => x.Load).FirstOrDefault();
         var heaviestSet = strengthSets.Where(x => Load(x) is not null).OrderByDescending(Load).ThenByDescending(x => x.Reps).FirstOrDefault();
         DateOnly SetDay(CompletedSet set) => Day(sessions[byExercise[set.SessionExerciseId].SessionId].FinishedAt!.Value);
@@ -81,7 +82,7 @@ internal static class LegacyInsight
         var systemLoads = bodyweightSets.Where(x => x.SystemLoadKg is not null).Select(x => x.SystemLoadKg!.Value).ToList();
         var lifetime = new ExerciseInsight(id, exercise.Name, exercise.Muscle, exercise.Equipment, exercise.LoadModel, exercise.LoadStepKg,
             false, !exercise.Active, records.Count, sets.Count, allSets.Count,
-            bestE.E1rm, bestE.E1rm is null ? null : bestE.Date, heavy.Load, heaviestSet?.Reps,
+            bestE.Record, bestE.Record is null ? null : bestE.Date, heavy.Load, heaviestSet?.Reps,
             heaviestSet is null ? null : SetDay(heaviestSet),
             largestSet.Load is null ? null : largestSet.Load.Value * largestSet.Set.Reps!.Value,
             largestSet.Load is null ? null : SetDay(largestSet.Set), largestSession.Volume,

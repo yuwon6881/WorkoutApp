@@ -19,6 +19,9 @@ public sealed class ExerciseSessionSummary
     /// Every set of the exercise in the workout, logged or not, warm-ups included.
     public int AllSets { get; set; }
     public double? Estimated1RmKg { get; set; }
+    /// The record floor (Progression.PrEstimate1Rm): what the exercise's estimated-strength record
+    /// is read from, so it agrees with record badges. Estimated1RmKg stays the honest chart point.
+    public double? RecordEstimated1RmKg { get; set; }
     /// The heaviest straight set's comparable load and its reps.
     public double? BestLoadKg { get; set; }
     public int? BestLoadReps { get; set; }

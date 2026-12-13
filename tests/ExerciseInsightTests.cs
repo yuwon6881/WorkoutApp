@@ -143,7 +143,7 @@ public sealed class ExerciseInsightTests
     }
 
     [Fact]
-    public async Task Five_plus_RIR_cannot_set_a_strength_record_or_chart_estimate()
+    public async Task Five_plus_RIR_sets_a_strength_record_at_its_floor_but_no_chart_estimate()
     {
         var (h, templateId, benchId) = await Ready();
         await using var owned = h;
@@ -166,8 +166,12 @@ public sealed class ExerciseInsightTests
 
         var reference = await Log(70, "2");
         var easier = await Log(100, "5+");
-        Assert.False(Assert.Single(easier.Exercises).IsPr);
+        // 100 x 3 at 5+ RIR is at least what 100 x 3 at 4 RIR is (123.3 kg), far past 70 x 3 at
+        // 2 RIR: the stronger set is a record, at its floor, and the exercise's record agrees.
+        Assert.True(Assert.Single(easier.Exercises).IsPr);
         var insight = await new ExerciseService(h.Db).Insight(benchId, "all", 0, 20, default);
+        Assert.Equal(Progression.PrEstimate1Rm(100, 3, rir: "4")!.Value, insight.Estimated1RmKg!.Value, 6);
+        // The chart keeps only honest estimates.
         Assert.Null(insight.Points.Single(point => point.SessionId == easier.Id).Estimated1RmKg);
         Assert.Equal(Progression.Estimate1Rm(70, 3, 8),
             insight.Points.Single(point => point.SessionId == reference.Id).Estimated1RmKg);

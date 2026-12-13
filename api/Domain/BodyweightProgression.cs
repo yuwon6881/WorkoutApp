@@ -24,6 +24,10 @@ public static class BodyweightProgression
             return WithoutTotal(prescription, history, mode, revision, resistanceMode, reference, max, now, lastTrained);
 
         var weight = reference.Value;
+        // Bodyweight alone (no added weight, or no help) is always on hand, whatever the weight list
+        // names, as it is on an increment: without it a list starting at +5 kg could never ease a
+        // weighted dip back to bodyweight, nor an assisted pull-up progress off the last plate.
+        availableLoads = availableLoads is { Count: > 0 } listed ? listed.Append(0).Distinct().Order().ToList() : availableLoads;
         var loads = resistanceMode switch
         {
             ResistanceModes.Added => new LoadOptions(step, weight, weight, weight + 1000,
@@ -50,32 +54,16 @@ public static class BodyweightProgression
                 PhysicalInput(Math.Max(0, weight - total), step, availableLoads, assistance: true),
             _ => (double?)null
         };
-        // Conservative rounding to the equipment step can drop the entered load below what the
+        // Conservative rounding to the equipment step can make the entered load easier than what the
         // lifter already used, even when that load still meets today's target at today's
         // bodyweight: +4 kg x 8 at 2 RIR became +2.5 kg x 6 at 3 RIR after a small weigh-in
-        // gain, because holding total resistance left +3 kg and the step floored it to +2.5.
-        // A load already demonstrated is physically available whatever the step says, so keep
-        // it when the capacity estimate says it still reaches the prescription minimum.
-        var keptPrevious = false;
-        var keptReps = (int?)null;
-        if (resistanceMode == ResistanceModes.Added && input is { } rounded &&
-            comparable.FirstOrDefault() is { ResistanceMode: ResistanceModes.Added, LoadKg: { } previousAdded, SystemLoadKg: { } previousSystem } source0 &&
-            previousAdded > rounded + ProgressionEvidence.LoadToleranceKg && min is { } minimum &&
-            // Only when the policy itself held or raised total resistance: a deload, plateau
-            // reset, layoff decay or lighter retarget asked for less on purpose and stands.
-            suggestion.SuggestedLoadKg is { } policyTotal &&
-            policyTotal >= previousSystem - ProgressionEvidence.LoadToleranceKg &&
-            // An explicit equipment list is the lifter's word on what can be loaded.
-            (availableLoads is not { Count: > 0 } ||
-                availableLoads.Any(load => ProgressionEvidence.SameLoad(load, previousAdded))) &&
-            ProgressionEvidence.RepsAt(source0, previousSystem, weight + previousAdded, goal) is { } predicted &&
-            predicted >= minimum)
-        {
-            input = previousAdded;
-            keptPrevious = true;
-            // The heavier entered load earns fewer reps than the rounded suggestion promised.
-            keptReps = Math.Clamp(Math.Min(suggestion.SuggestedReps, predicted), minimum, max ?? predicted);
-        }
+        // gain, because holding total resistance left +3 kg and the step floored it to +2.5. An
+        // assisted movement has the mirror case: a heavier weigh-in rounds the help up past what
+        // was used. A load already demonstrated is physically available whatever the step says,
+        // so keep it when the capacity estimate says it still reaches the prescription minimum.
+        var (keptPrevious, keptReps) = KeepDemonstratedInput(comparable.FirstOrDefault(), input, suggestion, resistanceMode,
+            weight, min, max, goal, availableLoads);
+        if (keptPrevious) input = comparable[0].LoadKg;
         var system = resistanceMode switch
         {
             ResistanceModes.Bodyweight => weight,
@@ -115,7 +103,9 @@ public static class BodyweightProgression
             : source is null && resistanceMode == ResistanceModes.Bodyweight
                 ? "No comparable set found at your Nutrition bodyweight. Log actual reps and effort." : suggestion.Reason;
         if (keptPrevious)
-            reason += " Kept your last added weight: it still meets the target at today's bodyweight.";
+            reason += resistanceMode == ResistanceModes.Added
+                ? " Kept your last added weight: it still meets the target at today's bodyweight."
+                : " Kept your last assistance: it still meets the target at today's bodyweight.";
         return suggestion with { SuggestedLoadKg = input, SuggestedSystemLoadKg = system,
             SuggestedReps = keptReps ?? suggestion.SuggestedReps,
             PreviousLoadKg = source?.ResistanceMode == resistanceMode ? source.LoadKg : null,
@@ -123,6 +113,38 @@ public static class BodyweightProgression
             IsBodyweightAdjustment = adjusted,
             Reason = reason + (equipmentAdjustment && !keptPrevious
                 ? " Adjusted to an available equipment weight; total resistance differs from the estimate. Log actual effort." : "") };
+    }
+
+    /// Whether the entered load the lifter used last time should stand in for a rounded suggestion
+    /// that is easier than it (less added weight, or more assistance), with the reps it allows.
+    private static (bool Kept, int? Reps) KeepDemonstratedInput(SetExposure? source, double? input,
+        SetProgressionSuggestion suggestion, string resistanceMode, double weight, int? min, int? max, double? goal,
+        IReadOnlyList<double>? availableLoads)
+    {
+        if (resistanceMode is not (ResistanceModes.Added or ResistanceModes.Assistance) || input is not { } rounded ||
+            min is not { } minimum || source is not { LoadKg: { } previous, SystemLoadKg: { } previousSystem } ||
+            source.ResistanceMode != resistanceMode)
+            return (false, null);
+        var easier = resistanceMode == ResistanceModes.Added
+            ? previous > rounded + ProgressionEvidence.LoadToleranceKg
+            : previous < rounded - ProgressionEvidence.LoadToleranceKg;
+        // Only when the policy itself held or raised total resistance: a deload, plateau reset,
+        // layoff decay or lighter retarget asked for less on purpose and stands.
+        if (!easier || suggestion.SuggestedLoadKg is not { } policyTotal ||
+            policyTotal < previousSystem - ProgressionEvidence.LoadToleranceKg)
+            return (false, null);
+        // An explicit equipment list is the lifter's word on what can be loaded.
+        if (availableLoads is { Count: > 0 } && !availableLoads.Any(load => ProgressionEvidence.SameLoad(load, previous)))
+            return (false, null);
+        var total = resistanceMode == ResistanceModes.Added ? weight + previous : Math.Max(0, weight - previous);
+        if (ProgressionEvidence.RepsAt(source, previousSystem, total, goal) is not { } predicted || predicted < minimum ||
+            ProgressionEvidence.Capacity(source, previousSystem, ProgressionEvidence.AssumedReserve(source, goal)) is not { } capacity)
+            return (false, null);
+        // The policy's reps were set for its own total; the kept load moves them by the whole reps the
+        // difference is worth, as a bodyweight change moves plain bodyweight reps, never by sub-rep drift.
+        var shift = capacity / total - capacity / policyTotal;
+        var reps = suggestion.SuggestedReps + (Math.Abs(shift) < 1 ? 0 : (int)Math.Floor(shift));
+        return (true, Math.Clamp(Math.Min(reps, Math.Max(predicted, suggestion.SuggestedReps)), minimum, Math.Max(minimum, max ?? reps)));
     }
 
     private static SetProgressionSuggestion WithoutTotal(SetPrescription prescription, IReadOnlyList<SetExposure> history,

@@ -50,12 +50,28 @@ function exercise(
 }
 
 describe('live personal bests', () => {
-  it('excludes 5+ RIR from strength estimates and uses a numeric RIR without RPE', () => {
+  it('credits 5+ RIR at the 4 RIR floor and uses a numeric RIR without RPE', () => {
+    // 100 kg x 1 with 5+ in reserve is at least 100 x 1 at 4 RIR (116.7 kg): a record over 90.
     const easy = exercise([set({ weightKg: 100, reps: 1, rir: '5+', rpe: null })], 90);
-    expect(checkLivePr(easy, 0)).toBeNull();
+    expect(checkLivePr(easy, 0)?.e1rm).toBeCloseTo(116.67, 2);
+    const atFour = exercise([set({ weightKg: 100, reps: 1, rir: '4', rpe: 6 })]);
+    expect(setEstimate(easy, easy.sets[0])).toBeCloseTo(setEstimate(atFour, atFour.sets[0])!, 6);
     const rated = exercise([set({ rir: '2', rpe: null })]);
     expect(setEstimate(rated, rated.sets[0])).toBeCloseTo(74);
   });
+
+  it.each([['3', 7, '2', 8], ['5+', null, '4', 6]] as const)(
+    'gives the record to the first of two equal sets past the cap (%s RIR, then %s RIR)', (firstRir, firstRpe, secondRir, secondRpe) => {
+      // 60 x 10 at 3 RIR is 13 effective reps: it earns the 12-rep floor (84 kg), the same as the
+      // later set at 2 RIR, so the stronger first set is the record and the second is not.
+      const row = exercise([
+        set({ weightKg: 60, reps: 10, rir: firstRir, rpe: firstRpe }),
+        set({ weightKg: 60, reps: 10, rir: secondRir, rpe: secondRpe, done: false })
+      ], 80);
+      expect(checkLivePr(row, 0)?.e1rm).toBeCloseTo(84, 6);
+      const logged = { ...row, sets: row.sets.map(item => ({ ...item, done: true })) };
+      expect(checkLivePr(logged, 1)).toBeNull();
+    });
 
   it('reports a working set that beats previous e1RM', () => {
     // 65 x 5 @ 8 -> 65 * (1 + 7/30) = 80.17, above a previous best of 74.

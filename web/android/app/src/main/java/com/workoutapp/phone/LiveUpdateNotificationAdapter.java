@@ -12,8 +12,9 @@ import androidx.core.content.ContextCompat;
 /// The ongoing workout notification: elapsed time while training, the rest countdown while
 /// resting, and a paused state, all counted by the system chronometer rather than by the page.
 /// While a rest runs it carries −30 s, +30 s, and Skip buttons and a bar showing how much of the
-/// rest has passed. The next set appears only in the private version; the version Android shows
-/// on a locked screen that hides sensitive content stays generic. On Android versions with Live
+/// rest has passed. The upcoming set named during a rest appears only in the private version; the
+/// version Android shows on a locked screen that hides sensitive content names no set except the
+/// one offered for Log set, which must be readable to be logged there. On Android versions with Live
 /// Updates it asks to be promoted; where promotion is unavailable or the user turned it off, it
 /// stays a standard ongoing notification. HyperOS draws a promoted notification in its Super
 /// Island, so there the notification carries a short text the island can show.
@@ -146,12 +147,14 @@ final class LiveUpdateNotificationAdapter {
                     .addAction(0, "Skip", RestActionReceiver.intent(context, RestAction.SKIP, snapshot, REQUEST_SKIP));
             if (snapshot.totalMs > 0) builder.setStyle(restProgress(context, snapshot, now));
         } else if (snapshot != null && snapshot.isPaused()) {
-            long seconds = (snapshot.pausedRemainingMs + 999) / 1000;
-            builder.setContentTitle("Rest paused")
-                    .setContentText(seconds + " s left")
+            // The same m:ss as a running rest, in the title too, so the rear display (title and
+            // text only) and the island read a paused rest the way they read a running one.
+            String left = remainingShort(snapshot.pausedRemainingMs);
+            builder.setContentTitle("Rest paused · " + left + " left")
+                    .setContentText(left + " left")
                     .setUsesChronometer(false)
                     .setShowWhen(false)
-                    .setShortCriticalText(seconds + "s");
+                    .setShortCriticalText(left);
         } else if (snapshot != null && snapshot.pausedAtMs > 0) {
             builder.setContentTitle("Workout paused")
                     .setContentText("Return to the app to resume.")
@@ -175,7 +178,13 @@ final class LiveUpdateNotificationAdapter {
                 // elapsed time without any per-second update from the app.
                 long start = snapshot.startedAtMs + snapshot.pausedSeconds * 1000L;
                 builder.setUsesChronometer(true).setWhen(start);
-                if (compactIsland(context)) builder.setShortCriticalText(elapsedShort(now - start));
+                if (compactIsland(context)) {
+                    String elapsed = elapsedShort(now - start);
+                    builder.setShortCriticalText(elapsed);
+                    // HyperOS draws no chronometer, and its rear display shows only the title and
+                    // text, so the elapsed minutes (redrawn each minute) ride in the title there.
+                    if (setCard == null) builder.setContentTitle("Workout in progress · " + elapsed);
+                }
             } else {
                 builder.setShowWhen(false);
                 if (compactIsland(context)) builder.setShortCriticalText("Workout");

@@ -88,6 +88,12 @@ public class LiveUpdateNotificationAdapterTest {
         RestSnapshot paused = new RestSnapshot("workout-1", "gen-1", RestSnapshot.PAUSED, 0, 30_000, now - 600_000, 0, 0,
                 true, true, false, "page", 1);
         assertNull(LiveUpdateNotificationAdapter.build(context, paused).actions);
+        // A paused rest reads like a running one, m:ss, in the title the rear display shows.
+        Notification pausedRest = LiveUpdateNotificationAdapter.build(context, paused);
+        assertEquals("Rest paused · 0:30 left", pausedRest.extras.getString(Notification.EXTRA_TITLE));
+        assertEquals("0:30", pausedRest.getShortCriticalText());
+        // Off HyperOS the training title stays plain: the chip's chronometer shows the time.
+        assertEquals("Workout in progress", notification.extras.getString(Notification.EXTRA_TITLE));
     }
 
     @Test public void aRestOfUnknownLengthStillCountsItsSecondsWithoutABar() {
@@ -116,6 +122,10 @@ public class LiveUpdateNotificationAdapterTest {
                 true, true, false, "page", 1);
         assertEquals("Paused", LiveUpdateNotificationAdapter.build(context, paused).getShortCriticalText());
         assertEquals(0, LiveUpdateNotificationAdapter.refreshDelayMs(context, paused, now));
+        // The rear display draws neither the island's short text nor the chronometer, only the
+        // title and text, so the elapsed minutes ride in the title there as well.
+        assertEquals("Workout in progress · 10m",
+                LiveUpdateNotificationAdapter.build(context, training).extras.getString(Notification.EXTRA_TITLE));
         // HyperOS does not draw the chronometer in the island, so a rest counts down in the short
         // text, redrawn every second.
         RestSnapshot rest = resting(null);
