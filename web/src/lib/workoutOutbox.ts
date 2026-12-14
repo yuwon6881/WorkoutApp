@@ -1,9 +1,10 @@
 import { ApiError, api } from './api';
 import {
-  acknowledgeOperation, acknowledgePreparedStart, bindOperation, clearRecovery, getRecovery, sameWorkoutEdits,
+  acknowledgeOperation, acknowledgePreparedStart, bindOperation, clearRecovery, collapseRejectedSetPatch, getRecovery, sameWorkoutEdits,
   setConflict, withRecoveryLock
 } from './workoutRecovery';
 import { canRebaseSetPatch, canRebaseRestOperation, findSetInSession } from './workoutRecoveryComparison';
+import { validateSessionDraft } from './validation';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
 import type { Session } from '../types';
 
@@ -140,6 +141,14 @@ export async function drainWorkoutOutbox(
             }
             recovery = await setConflict(accountId, true, remote) ?? recovery;
             handlers.onConflict(recovery, remote);
+          }
+        }
+        if (operation.type === 'setPatch' && failure instanceof ApiError && failure.status === 400 &&
+            !validateSessionDraft(recovery.draft)) {
+          const repaired = await collapseRejectedSetPatch(accountId, sessionId, operation.id);
+          if (repaired) {
+            recovery = repaired;
+            continue;
           }
         }
         throw failure;

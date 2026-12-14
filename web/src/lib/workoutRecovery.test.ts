@@ -100,6 +100,42 @@ describe('set patch coalescing', () => {
     expect(operations).toHaveLength(1);
     expect(operations[0]).toMatchObject({ id: 'unsent', patch: newer });
   });
+
+  it('moves a set completion behind an earlier set completion instead of mutating it in place ahead of it', () => {
+    const operations: WorkoutOperation[] = [
+      { id: 'edit-2', type: 'setPatch', setId: 'set-2', patch: { ...baseline, weightKg: 7 }, revision: null, createdAt: 't1' },
+      { id: 'done-1', type: 'setPatch', setId: 'set-1', patch: { ...baseline, done: true }, revision: null, createdAt: 't2' }
+    ];
+    reconcileSetPatchOperation(operations, 'set-2', { ...baseline, weightKg: 7, done: true }, baseline, 't3');
+    expect(operations.map(op => op.type === 'setPatch' ? [op.setId, op.patch.done] : null)).toEqual([
+      ['set-1', true],
+      ['set-2', true]
+    ]);
+  });
+
+  it('never coalesces a set patch across an intervening full save', () => {
+    const operations: WorkoutOperation[] = [
+      { id: 'edit-2', type: 'setPatch', setId: 'set-2', patch: changed, revision: null, createdAt: 't1' },
+      { id: 'save-1', type: 'save', draft: session, revision: null, createdAt: 't2' }
+    ];
+    reconcileSetPatchOperation(operations, 'set-2', { ...changed, done: true }, baseline, 't3');
+    expect(operations.map(op => op.type)).toEqual(['setPatch', 'save', 'setPatch']);
+    expect(operations[0].type === 'setPatch' && operations[0].patch.done).toBe(false);
+    expect(operations[2].type === 'setPatch' && operations[2].patch.done).toBe(true);
+  });
+
+  it('appends an unlog after a later completion instead of deleting the earlier completion', () => {
+    const operations: WorkoutOperation[] = [
+      { id: 'done-1', type: 'setPatch', setId: 'set-1', patch: { ...baseline, done: true }, revision: null, createdAt: 't1' },
+      { id: 'done-2', type: 'setPatch', setId: 'set-2', patch: { ...baseline, done: true }, revision: null, createdAt: 't2' }
+    ];
+    reconcileSetPatchOperation(operations, 'set-1', baseline, baseline, 't3');
+    expect(operations.map(op => op.type === 'setPatch' ? [op.setId, op.patch.done] : null)).toEqual([
+      ['set-1', true],
+      ['set-2', true],
+      ['set-1', false]
+    ]);
+  });
 });
 
 describe('cross-tab recovery mutation serialization', () => {

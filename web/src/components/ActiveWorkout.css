@@ -275,7 +275,24 @@
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
 }
 .workout-footer-actions:empty { display: none; }
-.workout-footer-actions > .modal-actions-error { margin: 0; text-align: left; }
+.workout-footer-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in srgb, var(--red) 28%, var(--border));
+  background: var(--red-soft, color-mix(in srgb, var(--red) 10%, var(--surface-raised)));
+  color: var(--red);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.workout-footer-error > svg { flex-shrink: 0; }
+.workout-footer-error > span { min-width: 0; overflow-wrap: anywhere; }
 .workout-footer-actions .workout-finish-btn.button {
   min-height: 52px;
   justify-content: center;

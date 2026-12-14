@@ -1,6 +1,7 @@
 package com.workoutapp.phone;
 
 import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -30,6 +31,7 @@ public class WorkoutForegroundService extends Service {
     private final Runnable deadline = this::onDeadline;
     private final Runnable progress = this::onProgress;
     private PowerManager.WakeLock wakeLock;
+    private int activeNotificationId;
 
     static boolean isRunning() {
         return running;
@@ -84,6 +86,7 @@ public class WorkoutForegroundService extends Service {
     }
 
     private void dismissOngoing() {
+        activeNotificationId = 0;
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         RestAlerts.clearOngoing(this);
     }
@@ -93,11 +96,22 @@ public class WorkoutForegroundService extends Service {
     }
 
     private void promote(RestSnapshot snapshot, long now) {
+        boolean resting = LiveUpdateNotificationAdapter.isResting(snapshot, now);
+        int id = resting ? RestAlerts.NOTIFICATION_ID_ONGOING_REST : RestAlerts.NOTIFICATION_ID_ONGOING;
+        int otherId = resting ? RestAlerts.NOTIFICATION_ID_ONGOING : RestAlerts.NOTIFICATION_ID_ONGOING_REST;
         Notification notification = LiveUpdateNotificationAdapter.build(this, snapshot, now);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(RestAlerts.NOTIFICATION_ID_ONGOING, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
-            startForeground(RestAlerts.NOTIFICATION_ID_ONGOING, notification);
+            startForeground(id, notification);
+        }
+        // Switching between the ProgressStyle rest card and the plain training card under separate
+        // IDs tears down the old card cleanly without leaving foreground, avoiding rear-display
+        // freezes when a skip arrives right after a 1-second tick.
+        if (activeNotificationId != id) {
+            activeNotificationId = id;
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.cancel(otherId);
         }
     }
 

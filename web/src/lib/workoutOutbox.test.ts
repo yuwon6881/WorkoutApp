@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '../types';
 
 const mocks = vi.hoisted(() => ({
-  api: { startPreparedWorkout: vi.fn(), patchWorkoutSet: vi.fn(), mutateWorkoutRest: vi.fn(), finishWorkout: vi.fn(), getWorkout: vi.fn() },
+  api: { startPreparedWorkout: vi.fn(), saveWorkout: vi.fn(), patchWorkoutSet: vi.fn(), mutateWorkoutRest: vi.fn(), finishWorkout: vi.fn(), getWorkout: vi.fn() },
   record: null as unknown
 }));
 
@@ -11,30 +11,39 @@ vi.mock('./api', () => ({
   api: mocks.api
 }));
 
-vi.mock('./workoutRecovery', () => ({
-  getRecovery: vi.fn(async () => mocks.record),
-  sameWorkoutEdits: (left: Session, right: Session) => JSON.stringify({ ...left, revision: 0 }) === JSON.stringify({ ...right, revision: 0 }),
-  setConflict: vi.fn(),
-  clearRecovery: vi.fn(),
-  acknowledgePreparedStart: vi.fn(async () => {
-    const record = mocks.record as { pendingStart: boolean };
-    record.pendingStart = false;
-    return record;
-  }),
-  withRecoveryLock: vi.fn(async (_accountId: string, _sessionId: string, action: () => Promise<void>) => action()),
-  bindOperation: vi.fn(async (_accountId: string, operationId: string, revision: number) => {
-    const record = mocks.record as { operations: Array<{ id: string; revision: number | null }> };
-    const operation = record.operations.find(item => item.id === operationId)!;
-    operation.revision = revision;
-    return record;
-  }),
-  acknowledgeOperation: vi.fn(async (_accountId: string, operationId: string, saved: Session) => {
-    const record = mocks.record as { operations: Array<{ id: string }>; serverSession: Session };
-    record.operations = record.operations.filter(item => item.id !== operationId);
-    record.serverSession = saved;
-    return record;
-  })
-}));
+vi.mock('./workoutRecovery', async () => {
+  const { collapseSetPatchPrefix } = await import('./workoutRecoveryComparison');
+  return {
+    getRecovery: vi.fn(async () => mocks.record),
+    sameWorkoutEdits: (left: Session, right: Session) => JSON.stringify({ ...left, revision: 0 }) === JSON.stringify({ ...right, revision: 0 }),
+    setConflict: vi.fn(),
+    clearRecovery: vi.fn(),
+    collapseRejectedSetPatch: vi.fn(async (_accountId: string, _sessionId: string, operationId: string) => {
+      const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+      if (record.operations[0]?.id !== operationId || record.operations[0].type !== 'setPatch') return null;
+      record.operations = collapseSetPatchPrefix(record.operations, record.draft, '2026-09-21T08:05:00.000Z');
+      return record;
+    }),
+    acknowledgePreparedStart: vi.fn(async () => {
+      const record = mocks.record as { pendingStart: boolean };
+      record.pendingStart = false;
+      return record;
+    }),
+    withRecoveryLock: vi.fn(async (_accountId: string, _sessionId: string, action: () => Promise<void>) => action()),
+    bindOperation: vi.fn(async (_accountId: string, operationId: string, revision: number) => {
+      const record = mocks.record as { operations: Array<{ id: string; revision: number | null }> };
+      const operation = record.operations.find(item => item.id === operationId)!;
+      operation.revision = revision;
+      return record;
+    }),
+    acknowledgeOperation: vi.fn(async (_accountId: string, operationId: string, saved: Session) => {
+      const record = mocks.record as { operations: Array<{ id: string }>; serverSession: Session };
+      record.operations = record.operations.filter(item => item.id !== operationId);
+      record.serverSession = saved;
+      return record;
+    })
+  };
+});
 
 import { drainWorkoutOutbox } from './workoutOutbox';
 import { ApiError, api } from './api';
@@ -171,5 +180,51 @@ describe('durable workout operation replay', () => {
     });
     expect((mocks.record as { operations: unknown[] }).operations).toHaveLength(0);
     expect(handlers.onSaved).toHaveBeenCalledOnce();
+  });
+
+  it('recovers from an out-of-order 400 setPatch by collapsing into a full save and keeping its rest', async () => {
+    const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+    record.operations = [
+      { id: 'patch-2', type: 'setPatch', setId: 'set-2', patch: { done: true },
+        rest: { revision: 12, action: 'start', seconds: 90, generation: 'gen-1' }, revision: null, createdAt: '2026-09-21T08:01:00.000Z' },
+      { id: 'patch-1', type: 'setPatch', setId: 'set-1', patch: { done: true }, revision: null, createdAt: '2026-09-21T08:01:01.000Z' }
+    ];
+    mocks.api.patchWorkoutSet.mockRejectedValueOnce(new ApiError('Log or remove the earlier sets in this exercise first.', 400));
+    let baseline = session;
+    mocks.api.saveWorkout.mockResolvedValueOnce({ ...session, revision: 13 });
+    mocks.api.mutateWorkoutRest.mockResolvedValueOnce({ ...session, revision: 14 });
+    const handlers = { onSaved: vi.fn((saved: Session) => { baseline = saved; }), onFinished: vi.fn(), onConflict: vi.fn() };
+
+    await drainWorkoutOutbox('account-1', session.id, () => baseline, handlers);
+    expect(mocks.api.saveWorkout).toHaveBeenCalledOnce();
+    expect(mocks.api.mutateWorkoutRest).toHaveBeenCalledWith(session.id, expect.objectContaining({
+      action: 'start', seconds: 90, generation: 'gen-1', revision: 13
+    }));
+    expect(record.operations).toHaveLength(0);
+  });
+
+  it('recovers a pending finish blocked behind an out-of-order 400 setPatch without replaying stale rests', async () => {
+    const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+    record.operations = [
+      { id: 'patch-2', type: 'setPatch', setId: 'set-2', patch: { done: true },
+        rest: { revision: 12, action: 'start', seconds: 90, generation: 'gen-1' }, revision: 12, createdAt: '2026-09-21T08:01:00.000Z' },
+      { id: 'finish-1', type: 'finish', finishedAt: '2026-09-21T08:30:00.000Z', revision: null, createdAt: '2026-09-21T08:30:00.000Z' }
+    ];
+    mocks.api.patchWorkoutSet.mockRejectedValueOnce(new ApiError('Log or remove the earlier sets in this exercise first.', 400));
+    let baseline = session;
+    const saved = { ...session, revision: 13 };
+    const finished = { ...saved, active: false, finishedAt: '2026-09-21T08:30:00.000Z', revision: 14 };
+    mocks.api.saveWorkout.mockResolvedValueOnce(saved);
+    mocks.api.finishWorkout.mockResolvedValueOnce(finished);
+    const onFinished = vi.fn();
+    const handlers = { onSaved: vi.fn((next: Session) => { baseline = next; }), onFinished, onConflict: vi.fn() };
+
+    await drainWorkoutOutbox('account-1', session.id, () => baseline, handlers);
+    expect(mocks.api.saveWorkout).toHaveBeenCalledOnce();
+    expect(mocks.api.mutateWorkoutRest).not.toHaveBeenCalled();
+    expect(mocks.api.finishWorkout).toHaveBeenCalledWith(session.id, {
+      revision: 13, mutationId: 'finish-1', finishedAt: '2026-09-21T08:30:00.000Z'
+    });
+    expect(onFinished).toHaveBeenCalledWith(finished);
   });
 });

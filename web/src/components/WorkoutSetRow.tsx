@@ -176,7 +176,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
         />
       ) : (
         <RepsRirControl name={`reps-${exercise.id}-${si}`} label={`${exercise.name} set ${si + 1}`}
-          hint={target.reps && target.reps !== '—' ? target.reps : null} targetRir={trackRir ? plannedRirChoices(plan) : []}
+          hint={target.reps && target.reps !== '—' ? target.reps : null} targetRir={trackRir && !warmup ? plannedRirChoices(plan) : []}
           reps={set.reps} rir={effortValue(set)} trackRir={trackRir}
           onChange={(reps, rir) => editSet(ei, si, { reps, ...(trackRir ? effortPatch(rir) : {}) })} />
       )}

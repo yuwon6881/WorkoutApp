@@ -139,4 +139,21 @@ describe('active workout set types', () => {
     expect(next.prescription).toHaveLength(2);
     expect(next.prescription[1].notes).toBe('Dropset');
   });
+
+  it('clears the copied rep and RIR target when an added set becomes a warm-up ahead of the working set', async () => {
+    const { plannedRirChoices } = await import('./rirTarget');
+    const { setTarget } = await import('./setTarget');
+    const { showTarget } = await import('./training');
+    const item = rampWithAddedSet();
+    item.prescription[3] = plan({ repMin: 2, repMax: 2, rir: '1' });
+    item.prescription[4] = plan({ repMin: 2, repMax: 2, rir: '1' });
+    const next = withSetType(draft(item), 0, 3, 'warmup').exercises[0];
+    expect(next.sets[3].warmup).toBe(true);
+    expect(next.prescription[3]).toMatchObject({ warmup: true, repMin: null, repMax: null, targetRpe: null, rir: null });
+    expect(setTarget(next.sets[3], next.prescription[3], next, 'kg', true).reps).toBe('—');
+    expect(plannedRirChoices(next.prescription[3])).toEqual([]);
+    expect(showTarget(next.prescription[3], true)).toBe('—');
+    expect(next.prescription[4]).toMatchObject({ warmup: false, repMin: 2, repMax: 2, rir: '1' });
+    expect(plannedRirChoices(next.prescription[4])).toEqual([1]);
+  });
 });

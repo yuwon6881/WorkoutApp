@@ -81,9 +81,16 @@ describe('adding a set', () => {
 
   it('does not carry a warm-up dash onto a working set', () => {
     const warm = exercise('warm', [loggedSet('warm-1', { warmup: true })]);
-    warm.prescription = [{ ...blankPrescription(), warmup: true, rir: '-' }];
+    warm.prescription = [{ ...blankPrescription(), warmup: true, rir: '-', targetRpe: 8 }];
     const added = withSetAdded({ ...session, exercises: [warm] }, 0).exercises[0];
-    expect(added.prescription[1]).toMatchObject({ warmup: false, rir: null });
+    expect(added.prescription[1]).toMatchObject({ warmup: false, rir: null, targetRpe: null });
+  });
+
+  it('does not invent a 2 RIR target when adding a set to an unplanned exercise', () => {
+    const unplanned = exercise('unplanned', [loggedSet('u1', { weightKg: null, reps: null })]);
+    unplanned.prescription = [{ ...blankPrescription(), repMin: null, repMax: null, targetRpe: null, rir: null }];
+    const added = withSetAdded({ ...session, exercises: [unplanned] }, 0).exercises[0];
+    expect(added.prescription[1]).toMatchObject({ repMin: null, repMax: null, targetRpe: null, rir: null });
   });
 
   it('repeats the previous load and reps as an unlogged set', () => {

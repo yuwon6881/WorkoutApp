@@ -91,8 +91,12 @@ final class LiveUpdateNotificationAdapter {
         return snapshot.startedAtMs + snapshot.pausedSeconds * 1000L;
     }
 
-    private static boolean resting(RestSnapshot snapshot, long now) {
+    static boolean isResting(RestSnapshot snapshot, long now) {
         return snapshot != null && snapshot.isRunning() && snapshot.deadlineMs > now;
+    }
+
+    private static boolean resting(RestSnapshot snapshot, long now) {
+        return isResting(snapshot, now);
     }
 
     /// Rest left for the island, rounded up like the system countdown: "1:31", "0:05".

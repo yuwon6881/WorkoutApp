@@ -106,8 +106,13 @@ export function withSetType(draft: Session, exerciseIndex: number, setIndex: num
       while (prescription.length < exercise.sets.length) {
         prescription.push({ ...(prescription.at(-1) ?? blankPrescription(exercise.restSeconds ?? null, exercise.loadModel, exercise.name)), warmup: false, notes: null });
       }
-      prescription[from] = livePrescriptionFor(prescription[from], type);
       const warmup = type === 'warmup';
+      const targetPlan = prescription[from];
+      const addedWarmup = warmup && (from !== setIndex ||
+        (!exercise.sets[from].suggestion && targetPlan.repsSource === 'userEdited' && targetPlan.rpeSource === 'userEdited'));
+      prescription[from] = addedWarmup
+        ? { ...livePrescriptionFor(targetPlan, type), repMin: null, repMax: null, repsText: null, targetRpe: null, rir: null }
+        : livePrescriptionFor(targetPlan, type);
       const sets = exercise.sets.map((set, si) => si !== from ? set
         : warmup ? { ...set, warmup, rpe: null, rir: null } : { ...set, warmup });
       if (from === to) return { ...exercise, prescription, sets };
