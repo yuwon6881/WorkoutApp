@@ -1,3 +1,4 @@
+import { AlertTriangle } from 'lucide-react';
 import type { RestState } from '../lib/restTimer';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
@@ -35,7 +36,12 @@ export function WorkoutFooter({
       {dock}
       <div className="workout-footer">
         <div className="workout-footer-actions">
-          {error && <p className="error-text modal-actions-error" role="alert">{error}</p>}
+          {error && (
+            <div className="workout-footer-error" role="alert">
+              <AlertTriangle size={15} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
           {canFinish && (
             <Button variant="primary" className="workout-finish-btn" aria-label="Finish workout" disabled={busy} onClick={onFinish}>
               Finish workout

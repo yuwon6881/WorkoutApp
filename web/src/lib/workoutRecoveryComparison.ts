@@ -7,17 +7,26 @@ export function hasUnresolvedRecovery(record: WorkoutRecoveryRecord): boolean {
 
 /// Coalesce only operations that have not been bound to a request. An already-bound operation
 /// may have reached the server, so a later revert must be represented by a compensating patch.
+/// Never coalesce across a full save or move a completion ahead of an earlier set patch, or the
+/// server's in-order set check can reject the patch and strand the queue.
 export function reconcileSetPatchOperation(
   operations: WorkoutOperation[], setId: string, desired: SetPatch, baseline: SetPatch, createdAt: string
 ): void {
-  const latestIndex = findLastIndex(operations, operation => operation.type === 'setPatch' && operation.setId === setId);
+  const afterSave = findLastIndex(operations, operation => operation.type === 'save');
+  const latestIndex = findLastIndex(operations, (operation, index) => index > afterSave && operation.type === 'setPatch' && operation.setId === setId);
   const latest = latestIndex < 0 ? null : operations[latestIndex];
-  const pendingIndex = findLastIndex(operations, operation => operation.type === 'setPatch' && operation.setId === setId && operation.revision === null);
+  const pendingIndex = findLastIndex(operations, (operation, index) => index > afterSave && operation.type === 'setPatch' && operation.setId === setId && operation.revision === null);
   const desiredIsBaseline = JSON.stringify(desired) === JSON.stringify(baseline);
 
   if (desiredIsBaseline) {
-    if (pendingIndex >= 0) operations.splice(pendingIndex, 1);
-    const remainingLatestIndex = findLastIndex(operations, operation => operation.type === 'setPatch' && operation.setId === setId);
+    if (pendingIndex >= 0) {
+      const pending = operations[pendingIndex];
+      const blocksLaterDone = pending.type === 'setPatch' && pending.patch.done === true &&
+        operations.slice(pendingIndex + 1).some(op => op.type === 'setPatch' && op.patch.done === true);
+      if (blocksLaterDone) operations.push({ id: crypto.randomUUID(), type: 'setPatch', setId, patch: desired, revision: null, createdAt });
+      else operations.splice(pendingIndex, 1);
+    }
+    const remainingLatestIndex = findLastIndex(operations, (operation, index) => index > afterSave && operation.type === 'setPatch' && operation.setId === setId);
     const remainingLatest = remainingLatestIndex < 0 ? null : operations[remainingLatestIndex];
     if (remainingLatest?.type === 'setPatch' && remainingLatest.revision !== null && JSON.stringify(remainingLatest.patch) !== JSON.stringify(desired))
       operations.push({ id: crypto.randomUUID(), type: 'setPatch', setId, patch: desired, revision: null, createdAt });
@@ -26,10 +35,45 @@ export function reconcileSetPatchOperation(
 
   if (pendingIndex >= 0) {
     const pending = operations[pendingIndex];
-    if (pending.type === 'setPatch' && JSON.stringify(pending.patch) !== JSON.stringify(desired)) pending.patch = desired;
+    if (pending.type === 'setPatch' && JSON.stringify(pending.patch) !== JSON.stringify(desired)) {
+      const later = operations.slice(pendingIndex + 1);
+      const promotesDone = desired.done === true && pending.patch.done !== true;
+      const demotesDone = desired.done !== true && pending.patch.done === true;
+      if (promotesDone && later.some(op => op.type === 'setPatch')) {
+        if (!pending.rest) {
+          operations.splice(pendingIndex, 1);
+          operations.push({ ...pending, patch: desired, createdAt });
+        } else {
+          operations.push({ id: crypto.randomUUID(), type: 'setPatch', setId, patch: desired, revision: null, createdAt });
+        }
+      } else if (demotesDone && later.some(op => op.type === 'setPatch' && op.patch.done === true)) {
+        operations.push({ id: crypto.randomUUID(), type: 'setPatch', setId, patch: desired, revision: null, createdAt });
+      } else {
+        pending.patch = desired;
+      }
+    }
   } else if (!(latest?.type === 'setPatch' && JSON.stringify(latest.patch) === JSON.stringify(desired))) {
     operations.push({ id: crypto.randomUUID(), type: 'setPatch', setId, patch: desired, revision: null, createdAt });
   }
+}
+
+/// Replaces a rejected leading setPatch (and any contiguous setPatch/save prefix) with one full
+/// save of the valid draft, preserving any attached rest mutations as standalone rest operations
+/// unless the workout is already queued to finish.
+export function collapseSetPatchPrefix(operations: WorkoutOperation[], draft: Session, now: string): WorkoutOperation[] {
+  let end = 0;
+  const preservedRests: WorkoutOperation[] = [];
+  while (end < operations.length && (operations[end].type === 'setPatch' || operations[end].type === 'save')) {
+    const op = operations[end];
+    if (op.type === 'setPatch' && op.rest) {
+      preservedRests.push({ id: crypto.randomUUID(), type: 'rest', rest: op.rest, revision: null, createdAt: op.createdAt });
+    }
+    end++;
+  }
+  const rest = operations.slice(end);
+  const finishing = rest.some(op => op.type === 'finish');
+  const save: WorkoutOperation = { id: crypto.randomUUID(), type: 'save', draft, revision: null, createdAt: now };
+  return [save, ...(finishing ? [] : preservedRests), ...rest];
 }
 
 export function sameWorkoutEdits(left: Session, right: Session): boolean {
@@ -103,7 +147,7 @@ export function canRebaseRestOperation(currentServer: Session, baselineServer: S
   return false;
 }
 
-function findLastIndex<T>(values: T[], predicate: (value: T) => boolean): number {
-  for (let index = values.length - 1; index >= 0; index--) if (predicate(values[index])) return index;
+function findLastIndex<T>(values: T[], predicate: (value: T, index: number) => boolean): number {
+  for (let index = values.length - 1; index >= 0; index--) if (predicate(values[index], index)) return index;
   return -1;
 }

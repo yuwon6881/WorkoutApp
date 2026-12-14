@@ -24,8 +24,8 @@ export function targetRirChoices(rir: string | null | undefined): number[] {
 /// The effort a set's plan asks for, as chip choices: the printed RIR, else its RPE as RIR, else
 /// the default 2 RIR the target column names for a working set that states none.
 export function plannedRirChoices(plan: SetPrescription | undefined): number[] {
-  if (!plan) return [];
+  if (!plan || plan.warmup) return [];
   const label = targetRirLabel(plan);
   if (label) return targetRirChoices(label.replace(/\s*RIR$/, ''));
-  return plan.warmup ? [] : [DEFAULT_RIR];
+  return [DEFAULT_RIR];
 }

@@ -26,6 +26,9 @@ final class RestAlerts {
     static final String CHANNEL_ALERT = "workout_rest_done";
     static final int NOTIFICATION_ID_ONGOING = 7101;
     static final int NOTIFICATION_ID_ALERT = 7102;
+    // Running rests use ProgressStyle and redraw every second; using a distinct ongoing ID lets
+    // skipping or ending a rest cancel the rest card cleanly instead of downgrading in place.
+    static final int NOTIFICATION_ID_ONGOING_REST = 7103;
     private static final long[] VIBRATION = {0, 250, 150, 250};
     private static final long FINISHED_TIMEOUT_MS = 5 * 60 * 1000L;
 
@@ -118,7 +121,10 @@ final class RestAlerts {
 
     static void clearOngoing(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager != null) manager.cancel(NOTIFICATION_ID_ONGOING);
+        if (manager != null) {
+            manager.cancel(NOTIFICATION_ID_ONGOING);
+            manager.cancel(NOTIFICATION_ID_ONGOING_REST);
+        }
     }
 
     /// The app vibrates by itself, so it applies the phone's own quiet settings: nothing in silent

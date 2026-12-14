@@ -79,7 +79,7 @@ export function withSetAdded(draft: Session, exerciseIndex: number): Session {
           ...prevPlan,
           repMin: prevPlan ? prevPlan.repMin : timed ? null : 8,
           repMax: prevPlan ? prevPlan.repMax : timed ? null : 12,
-          targetRpe: timed ? null : prevPlan?.targetRpe ?? 8,
+          targetRpe: timed ? null : prevPlan ? (prevPlan.warmup ? null : prevPlan.targetRpe) : 8,
           restSeconds: prevPlan?.restSeconds ?? 90, tempo: null, loadText: null, notes: null,
           repsText: timed ? prevPlan?.repsText ?? null : null, restText: null,
           // A warm-up's dash is not a working-set reserve, so only a working set's target carries over.

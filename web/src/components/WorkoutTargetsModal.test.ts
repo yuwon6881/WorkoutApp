@@ -32,15 +32,30 @@ const exercise: SessionExercise = {
 };
 
 describe('WorkoutTargetsModal', () => {
-  it('separates the recommendation source from last time', () => {
+  it('separates the recommendation source from last time when they differ', () => {
     const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {
       exercise: { ...exercise, prescription: [plan(false)], sets: [{ ...set(0, false, 60),
-        suggestion: { ...suggestion(60), previousLoadKg: 60, previousReps: 6, previousRir: '2' } }] },
+        suggestion: { ...suggestion(60), sourceDate: '2025-10-05T10:00:00Z', previousLoadKg: 60, previousReps: 6, previousRir: '2' } }] },
       unit: 'kg', trackRir: true, previousSets: ['52.5 kg × 6'], onClose: () => {}
     }));
+    expect(markup).toContain('Target basis');
     expect(markup).toContain('60 kg × 6 · 2 RIR');
-    expect(markup).toContain('2026');
-    expect(markup).toContain('Last time was easy.');
+    expect(markup).toContain('2025');
+    expect(markup).toContain('52.5 kg × 6');
+    expect(markup).toContain('Last time was easy');
+  });
+
+  it('merges the date into Last time when basis and last time match and keeps verbose reasons concise', () => {
+    const verbose = "Earlier sets were pushed closer to failure than the session before, so this set's dip reflects carried-over fatigue, not lost strength. Repeat the load for 25 reps.";
+    const markup = renderToStaticMarkup(createElement(WorkoutTargetsView, {
+      exercise: { ...exercise, prescription: [plan(false)], sets: [{ ...set(0, false, 60),
+        suggestion: { ...suggestion(60), reason: verbose, previousLoadKg: 60, previousReps: 6, previousRir: '2' } }] },
+      unit: 'kg', trackRir: true, previousSets: ['60 kg × 6 · 2 RIR'], onClose: () => {}
+    }));
+    expect(markup).not.toContain('Target basis');
+    expect(markup).toContain('plan-date-chip');
+    expect(markup).toContain('Carried-over fatigue');
+    expect(markup.replace(/title="[^"]*"/g, '')).not.toContain('reflects carried-over fatigue');
   });
 
   it('keeps weighted pull-up targets and history with a one-line adjustment note', () => {

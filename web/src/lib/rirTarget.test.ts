@@ -31,6 +31,7 @@ describe('plannedRirChoices', () => {
     expect(plannedRirChoices(plan({ targetRpe: 9 }))).toEqual([1]);
     expect(plannedRirChoices(plan({}))).toEqual([2]);
     expect(plannedRirChoices(plan({ warmup: true }))).toEqual([]);
+    expect(plannedRirChoices(plan({ warmup: true, targetRpe: 8, rir: '2' }))).toEqual([]);
     expect(plannedRirChoices(undefined)).toEqual([]);
   });
 });

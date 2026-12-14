@@ -161,8 +161,21 @@
 .workout-set-rows { display: flex; flex-direction: column; gap: 4px; }
 
 .workout-set-order-feedback .card-feedback {
-  margin: 2px 0 6px;
+  margin: 4px 0 8px;
   padding: 10px 12px;
+  align-items: center;
+  justify-content: center;
+  border-color: color-mix(in srgb, var(--amber) 32%, var(--border));
+  background: color-mix(in srgb, var(--amber) 8%, var(--surface-raised));
+}
+.workout-set-order-feedback .card-feedback-content {
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workout-set-order-feedback .card-feedback p {
+  color: var(--text);
+  font-weight: 550;
+  text-align: center;
 }
 
 .workout-set-rows .workout-set-row {

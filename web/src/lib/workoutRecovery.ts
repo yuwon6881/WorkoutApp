@@ -1,5 +1,5 @@
 import type { LoggedSet, Preferences, RestMutationInput, Session, SessionRest } from '../types';
-import { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
+import { collapseSetPatchPrefix, hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
 import { getRecovery, setLastAccount } from './workoutRecoveryReads';
 import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
@@ -484,7 +484,16 @@ export async function adoptServerSession(accountId: string, saved: Session): Pro
     if (record.operations.length === 0) record.draft = saved;
     if (saved.rest !== undefined) record.rest = saved.rest;
     record.updatedAt = new Date().toISOString();
-    await putRecord(record);
-    return record;
+    await putRecord(record); return record;
+  });
+}
+
+export async function collapseRejectedSetPatch(accountId: string, sessionId: string, operationId: string): Promise<WorkoutRecoveryRecord | null> {
+  return serializeWrite(accountId, async () => {
+    const record = await getRecovery(accountId);
+    if (!record || record.sessionId !== sessionId || record.operations[0]?.id !== operationId || record.operations[0].type !== 'setPatch') return null;
+    record.updatedAt = new Date().toISOString();
+    record.operations = collapseSetPatchPrefix(record.operations, record.draft, record.updatedAt);
+    await putRecord(record); return record;
   });
 }
