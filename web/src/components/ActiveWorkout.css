@@ -286,7 +286,7 @@
   border: 1px solid color-mix(in srgb, var(--red) 28%, var(--border));
   background: var(--red-soft, color-mix(in srgb, var(--red) 10%, var(--surface-raised)));
   color: var(--red);
-  font-size: 13.5px;
+  font-size: var(--font-secondary);
   font-weight: 600;
   line-height: 1.4;
   text-align: center;
