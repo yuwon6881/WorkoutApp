@@ -136,6 +136,29 @@ describe('set patch coalescing', () => {
       ['set-1', false]
     ]);
   });
+
+  it('preserves an attached rest mutation when reverting a set back to baseline', () => {
+    const operations: WorkoutOperation[] = [
+      {
+        id: 'done-1',
+        type: 'setPatch',
+        setId: 'set-1',
+        patch: { ...baseline, done: true },
+        rest: { revision: 1, action: 'start', seconds: 90, generation: 'g1' },
+        revision: null,
+        createdAt: 't1'
+      }
+    ];
+    reconcileSetPatchOperation(operations, 'set-1', baseline, baseline, 't2');
+    expect(operations).toHaveLength(1);
+    expect(operations[0].type).toBe('rest');
+  });
+
+  it('normalizes trailing fractional zeros on timestamps in sameWorkoutEdits', () => {
+    const left = { ...session, pausedAt: '2026-09-21T08:10:00.100Z' };
+    const right = { ...session, pausedAt: '2026-09-21T08:10:00.1Z' };
+    expect(sameWorkoutEdits(left, right)).toBe(true);
+  });
 });
 
 describe('cross-tab recovery mutation serialization', () => {

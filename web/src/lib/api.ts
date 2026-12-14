@@ -168,6 +168,7 @@ export const api = {
   restoreWorkout: (id: string, input: { revision?: number; idempotencyId?: string }) => call<Session>(`/api/workouts/${id}/restore`, 'POST', input),
   pauseWorkout: (id: string, input: { revision: number; mutationId: string; occurredAt: string }) => call<Session>(`/api/workouts/${id}/pause`, 'POST', input),
   resumeWorkout: (id: string, input: { revision: number; mutationId: string; occurredAt: string }) => call<Session>(`/api/workouts/${id}/resume`, 'POST', input),
+  adjustWorkoutDuration: (id: string, input: { revision: number; mutationId: string; durationSeconds: number; occurredAt: string }) => call<Session>(`/api/workouts/${id}/duration`, 'POST', input),
   previewFinishPlan: (id: string) => call<import('./finishPlanContract').FinishPlanPreview>(`/api/workouts/${id}/finish/preview`, 'POST'),
   finishWorkout: (id: string, input: { revision: number; mutationId?: string; finishedAt?: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput }) => call<Session>(`/api/workouts/${id}/finish`, 'POST', input),
   discardWorkout: (id: string) => call<void>(`/api/workouts/${id}/discard`, 'POST'),

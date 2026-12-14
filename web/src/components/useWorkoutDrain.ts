@@ -29,7 +29,16 @@ export function useWorkoutDrain(options: Options) {
         serverSession.current = saved;
         revision.current = saved.revision;
         onSaved(saved);
-        setDraft(current => ({ ...withServerFlags(current, saved), templateId: saved.templateId, programId: saved.programId }));
+        setDraft(current => ({
+          ...withServerFlags(current, saved),
+          templateId: saved.templateId,
+          programId: saved.programId,
+          ...(!nextRecovery?.operations.length ? {
+            startedAt: saved.startedAt,
+            pausedAt: saved.pausedAt,
+            pausedSeconds: saved.pausedSeconds
+          } : {})
+        }));
         onRecoveryChange(nextRecovery);
         if (savedSeparately) setError('The plan changed on another device. This workout will be saved separately.');
         setLocalStatus(nextRecovery?.operations.length ? 'Saving…' : 'Synced.');

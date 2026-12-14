@@ -60,7 +60,9 @@ class WorkoutSyncCoordinator(
             }
             var adoptedRest: RestSyncState? = null
             var queueDrained = false
+            var remainingAfterAck: List<PendingOperation> = emptyList()
             store.acknowledge(operation.sequence) { current, remaining ->
+                remainingAfterAck = remaining
                 // Pause, resume and rest mutations finalize their rest generation and clamped deadline
                 // server-side; adopt them once the queue drains so later +30/-30/Skip send the server's
                 // generation and never double-buzz or keep a cleared rest alive.
@@ -78,6 +80,19 @@ class WorkoutSyncCoordinator(
                     restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
                 )
             }
+            if (operation.type == "resume") {
+                val nextRestOp = remainingAfterAck.firstOrNull { it.sessionId == server.id }
+                if (nextRestOp?.type == "rest") {
+                    val request = runCatching { gson.fromJson(nextRestOp.requestJson, JsonObject::class.java) }.getOrNull()
+                    if (request != null) {
+                        val mutationId = UUID.randomUUID().toString()
+                        request.addProperty("revision", server.revision)
+                        request.addProperty("mutationId", mutationId)
+                        SyncMergePolicy.addExpectedGeneration(request, server.rest?.generation)
+                        store.rewriteOperation(nextRestOp.sequence, mutationId, server.revision, request.toString(), gson.toJson(server))
+                    }
+                }
+            }
             if (adoptedRest != null && queueDrained) {
                 if (adoptedRest?.deadlineMs != null) WorkoutOngoingService.startRest(context, server.name)
                 else WorkoutOngoingService.update(context, server.name)
@@ -94,16 +109,29 @@ class WorkoutSyncCoordinator(
             return
         }
 
-        if (keepWatchValue) {
+        val alreadySatisfied = keepWatchValue && (
+            (operation.type == "pause" && remote.pausedAt != null) ||
+                (operation.type == "resume" && remote.pausedAt == null)
+        )
+        val adoptRemoteRest = !keepWatchValue || alreadySatisfied
+        if (keepWatchValue && !alreadySatisfied) {
             val id = UUID.randomUUID().toString()
             val request = gson.fromJson(operation.requestJson, JsonObject::class.java)
             request.addProperty("revision", remote.revision)
             request.addProperty("mutationId", id)
             val eventInstant = workoutEventInstant(Instant.now(), remote).toString()
             if (operation.type == "pause" || operation.type == "resume") request.addProperty("occurredAt", eventInstant)
-            // A same-revision refusal is about the timestamp itself (it no longer follows the last
-            // pause or resume), so keeping the watch's finish means finishing now.
-            if (operation.type == "finish" && remote.revision == operation.revision) request.addProperty("finishedAt", eventInstant)
+            // Keep the watch's finish timestamp when it still follows remote timing; otherwise
+            // advance it so keeping the watch's finish does not hit a second 409.
+            if (operation.type == "finish") {
+                val existing = runCatching { Instant.parse(request.get("finishedAt")?.asString) }.getOrNull()
+                val nextFinishedAt = if (remote.revision == operation.revision || remote.pausedAt != null || existing == null) {
+                    eventInstant
+                } else {
+                    workoutEventInstant(existing, remote).toString()
+                }
+                request.addProperty("finishedAt", nextFinishedAt)
+            }
             if (operation.type == "rest") SyncMergePolicy.addExpectedGeneration(request, remote.rest?.generation)
             store.rewriteOperation(operation.sequence, id, remote.revision, request.toString(), gson.toJson(remote))
         } else {
@@ -112,7 +140,7 @@ class WorkoutSyncCoordinator(
         var updatedRest: RestSyncState? = null
         val updated = store.update { current, remaining ->
             if (current == null) return@update null
-            val rest = if (!keepWatchValue) RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis()) else null
+            val rest = if (adoptRemoteRest) RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis()) else null
             updatedRest = rest
             current.copy(
                 session = SessionProjection.project(remote, remaining),
@@ -209,6 +237,14 @@ class WorkoutSyncCoordinator(
         val values = LostEditSummary.describe(operation, store.readSnapshot()?.unit ?: "kg")
         store.postNotice(if (values == null) reason else "$reason Not saved: $values.")
         store.removeOperation(operation.sequence)
+        // Clear pendingFinish immediately so a failed follow-up GET never strands FinishPendingScreen.
+        val afterRemove = store.update { current, remaining ->
+            if (current?.session?.id != operation.sessionId) current
+            else current.copy(
+                pendingFinish = remaining.any { it.type == "finish" },
+                lastLoggedSetId = current.lastLoggedSetId?.takeUnless { it == operation.setId }
+            )
+        }
         val remote = knownRemote ?: try {
             api.workout(operation.sessionId)
         } catch (cancelled: CancellationException) {
@@ -218,23 +254,27 @@ class WorkoutSyncCoordinator(
             null
         } catch (lookup: Exception) {
             null
-        } ?: return
+        }
+        if (remote == null) {
+            if (afterRemove != null && operation.type == "finish") {
+                WorkoutOngoingService.update(context, afterRemove.session.name)
+            }
+            return
+        }
         var adoptedRest: RestSyncState? = null
         val updated = store.update { current, remaining ->
             if (current?.session?.id != remote.id) current
             else {
-                val rest = if (operation.type in REST_AUTHORITATIVE_OPERATIONS) {
-                    RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis())
-                } else null
+                val rest = RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis())
                 adoptedRest = rest
                 current.copy(
                     session = SessionProjection.project(remote, remaining),
                     pendingFinish = remaining.any { it.type == "finish" },
                     lastLoggedSetId = current.lastLoggedSetId?.takeUnless { it == operation.setId },
-                    restEndsAtEpochMs = if (rest != null) rest.deadlineMs else current.restEndsAtEpochMs,
-                    restGeneration = if (rest != null) rest.generation else current.restGeneration,
-                    pausedRestRemainingMs = if (rest != null) rest.pausedRemainingMs else current.pausedRestRemainingMs,
-                    restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
+                    restEndsAtEpochMs = rest.deadlineMs,
+                    restGeneration = rest.generation,
+                    pausedRestRemainingMs = rest.pausedRemainingMs,
+                    restDurationMs = rest.durationMs
                 )
             }
         }

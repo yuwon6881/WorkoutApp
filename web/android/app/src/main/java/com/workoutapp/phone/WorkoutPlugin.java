@@ -36,15 +36,20 @@ public class WorkoutPlugin extends Plugin {
         if (active.get() == this) {
             active = new WeakReference<>(null);
             NotificationSetLogging.publish(null, null);
+            boolean stopped = false;
             if (getActivity() != null && getActivity().isFinishing()) {
                 try {
                     RestSnapshot snapshot = store().getRestSnapshot();
                     if (snapshot == null || snapshot.isWorkoutPaused()) {
                         WorkoutForegroundService.stop(getContext());
+                        stopped = true;
                     }
                 } catch (RuntimeException ignored) {
                     // Best-effort cleanup when the activity is finishing.
                 }
+            }
+            if (!stopped && WorkoutForegroundService.isRunning()) {
+                try { WorkoutForegroundService.start(getContext()); } catch (RuntimeException ignored) { /* Best-effort refresh to clear stale Log set card. */ }
             }
         }
         super.handleOnDestroy();
@@ -59,7 +64,13 @@ public class WorkoutPlugin extends Plugin {
 
     static void notifyLogSet(Context context, String token) {
         WorkoutPlugin plugin = active.get();
-        if (plugin == null || !plugin.hasListeners("logSet")) return;
+        if (plugin == null || !plugin.hasListeners("logSet")) {
+            NotificationSetLogging.publish(null, null);
+            if (WorkoutForegroundService.isRunning()) {
+                try { WorkoutForegroundService.start(context); } catch (RuntimeException ignored) { /* Best-effort self-heal of stale Log set card. */ }
+            }
+            return;
+        }
         long now = System.currentTimeMillis();
         try {
             RestSnapshot snapshot = WorkoutRecoveryStore.get(context).getRestSnapshot();
@@ -197,6 +208,7 @@ public class WorkoutPlugin extends Plugin {
             NotificationSetLogging.publish(null, null);
             store().clearRestSnapshot();
             RestSchedule.cancel(getContext());
+            RestAlerts.clearFinished(getContext());
             WorkoutForegroundService.stop(getContext());
         });
     }

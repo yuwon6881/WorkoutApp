@@ -367,7 +367,7 @@ export default function App() {
       unit={data.preferences.unit} defaultRestSeconds={data.preferences.restSeconds ?? 90}
       onStart={(id, useSavedPlan) => { setPreview(null); void start(id, useSavedPlan); }} /></Suspense>}
     {connectingWorkout}
-    {!training && recovery && (recovery.pendingStart !== undefined || finishPending) && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
+    {!training && recovery && (recovery.pendingStart !== undefined || recovery.operations.length > 0) && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
       onFinished={completion.onWorkoutFinish}
       onFinishReview={handleFinishReview}
       onConflict={handleFinishConflict}

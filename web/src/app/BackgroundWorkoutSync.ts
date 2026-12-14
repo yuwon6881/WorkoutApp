@@ -15,7 +15,7 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
 }) {
   const { data, recovery, unconfirmed, online, queue, isAccountCurrent, setRecovery, setActiveWorkout } = app;
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
-  const syncable = recovery && (recovery.pendingStart !== undefined || finishPending) ? recovery : null;
+  const syncable = recovery && (recovery.pendingStart !== undefined || recovery.operations.length > 0) ? recovery : null;
   const drain = useCallback(async () => {
     if (!recovery || !isAccountCurrent(recovery.accountId)) return;
     const { drainWorkoutOutbox } = await import('../lib/workoutOutbox');

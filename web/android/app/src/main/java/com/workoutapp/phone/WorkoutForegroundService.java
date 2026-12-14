@@ -47,6 +47,7 @@ public class WorkoutForegroundService extends Service {
     }
 
     static void stop(Context context) {
+        running = false;
         context.stopService(new Intent(context, WorkoutForegroundService.class));
         RestAlerts.clearOngoing(context);
     }
@@ -70,8 +71,9 @@ public class WorkoutForegroundService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        promote(snapshot);
-        apply(snapshot);
+        long now = System.currentTimeMillis();
+        promote(snapshot, now);
+        apply(snapshot, now);
         return snapshot.isWorkoutPaused() ? START_NOT_STICKY : START_STICKY;
     }
 
@@ -86,6 +88,7 @@ public class WorkoutForegroundService extends Service {
     }
 
     private void dismissOngoing() {
+        running = false;
         activeNotificationId = 0;
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         RestAlerts.clearOngoing(this);
@@ -115,14 +118,14 @@ public class WorkoutForegroundService extends Service {
         }
     }
 
-    private void apply(RestSnapshot snapshot) {
+    private void apply(RestSnapshot snapshot, long now) {
         handler.removeCallbacks(deadline);
         handler.removeCallbacks(progress);
         releaseWakeLock();
-        long refresh = LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, System.currentTimeMillis());
+        long refresh = LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, now);
         if (refresh > 0) handler.postDelayed(progress, refresh);
         RestSchedule.apply(this, snapshot);
-        long remaining = snapshot.deadlineMs - System.currentTimeMillis();
+        long remaining = snapshot.deadlineMs - now;
         if (snapshot.isRunning() && remaining > 0) {
             // The alarm is the fallback for process loss; while this process lives, a bounded
             // wake lock keeps the callback on time through the rest and releases itself after.
@@ -138,10 +141,13 @@ public class WorkoutForegroundService extends Service {
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
         long now = System.currentTimeMillis();
         boolean ended = snapshot != null && snapshot.isRunning() && snapshot.deadlineMs <= now + 500;
+        PowerManager.WakeLock held = wakeLock;
+        wakeLock = null;
         if (ended) {
-            alertOnce(this, snapshot);
+            alertOnce(this, snapshot, () -> releaseWakeLock(held));
+        } else {
+            releaseWakeLock(held);
         }
-        releaseWakeLock();
         if (snapshot != null) {
             // When the callback fires a few hundred milliseconds early, build at the deadline so
             // the notification and rear display leave "Resting · 0:01 left" immediately instead of
@@ -207,8 +213,12 @@ public class WorkoutForegroundService extends Service {
     }
 
     private void releaseWakeLock() {
-        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        releaseWakeLock(wakeLock);
         wakeLock = null;
+    }
+
+    private static void releaseWakeLock(PowerManager.WakeLock lock) {
+        if (lock != null && lock.isHeld()) lock.release();
     }
 
     @Override

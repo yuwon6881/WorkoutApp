@@ -13,15 +13,14 @@ import { firstOpenExercise, nextUpText, type AdvanceOptions } from '../lib/worko
 import { useAfterLog } from './useAfterLog';
 import { validateLoggedSet, validateLoggedWeight, validateSessionDraft } from '../lib/validation';
 import { restTimer } from '../lib/restTimer';
-import { pauseStopwatches, resumeStopwatches, stopStopwatch } from '../lib/setStopwatch';
+import { stopStopwatch } from '../lib/setStopwatch';
 import { findNextStep, isWarmupStep, restAppliesAfter } from '../lib/restRules';
 import { skippedRest, startedRest } from '../lib/restMutations';
 import { useRestMode } from './useRestMode';
 import { useLoadBand } from './useLoadBand';
 import {
-  enqueueSave, enqueueSetEdits, enqueueTiming, getRecovery,
-  isStorageFailure, persistDraftOnly, saveNavigation,
-  startRecovery
+  enqueueSave, enqueueSetEdits,
+  isStorageFailure, persistDraftOnly, saveNavigation
 } from '../lib/workoutRecovery';
 import { startRestAfterSetIsDurable } from '../lib/workoutRecoveryActions';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
@@ -30,11 +29,14 @@ import { Modal } from './ui/Modal';
 import { WorkoutFooter } from './WorkoutFooter';
 import { WorkoutCelebration } from './WorkoutCelebration';
 import { WorkoutDetailsModal, hasWorkoutDetails } from './WorkoutDetails';
+import { WorkoutDurationModal } from './WorkoutDurationModal';
 import { WorkoutTopBar } from './WorkoutTopBar';
 import { WorkoutEditor } from './WorkoutEditor';
 import { WorkoutRecoveryConflict } from './WorkoutRecoveryConflict';
 import { PendingStartBanner } from './PendingStartBanner';
 import { useWorkoutOnlineFallback } from './useWorkoutOnlineFallback';
+import { useWorkoutRecoverySync } from './useWorkoutRecoverySync';
+import { useWorkoutTiming } from './useWorkoutTiming';
 import { useWorkoutRest } from './useWorkoutRest';
 import { useWorkoutConflictResolution } from './useWorkoutConflictResolution';
 import { useWorkoutExerciseList, type PendingExerciseListWrite } from './useWorkoutExerciseList';
@@ -46,6 +48,7 @@ import { useFinishedSetTimers } from './useFinishedSetTimers';
 import { discardWorkout } from './workoutDiscard';
 import { useWorkoutDrain } from './useWorkoutDrain';
 import { useWorkoutDrainSchedule } from './useWorkoutDrainSchedule';
+import { useBackgroundSyncRetry } from '../app/useBackgroundSyncRetry';
 import { useAccountWorkoutCallbacks } from './useAccountWorkoutCallbacks';
 import { withSessionSystemLoads } from '../lib/workoutSystemLoads';
 import { useNotificationSetLogging } from './useNotificationSetLogging';
@@ -86,6 +89,7 @@ export function Workout({
   const [pauseHint, setPauseHint] = useState(0);
   const [confirm, setConfirm] = useState<'finish' | 'discard' | 'restore' | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [durationOpen, setDurationOpen] = useState(false);
   const planUpdate = useFinishPlanUpdate(draft, confirm === 'finish', online, async () => { await queue.whenIdle(); await drain(); });
   const [error, setError] = useState('');
   const loadCatalog = () => { void onCatalogNeeded?.().catch(failure => setError(failure instanceof Error ? failure.message : 'Exercises could not be loaded. Try again.')); };
@@ -99,6 +103,10 @@ export function Workout({
 
   const serverSession = useRef(recovery?.serverSession ?? session);
   const revision = useRef(serverSession.current.revision);
+  const reportRecovery = useWorkoutRecoverySync({
+    accountId, session, preferences, recovery, activeIndex, serverSession, revision,
+    onRecoveryChange, setRecoveryConflict, setFinishIntentAt, setDraft, setActiveIndex, setLocalStatus
+  });
   const setToggleGenerations = useRef(new Map<string, number>());
   const written = useFillProvenance(accountId, session.id, recovery, draft);
   const trackRir = useTrackRir();
@@ -107,33 +115,20 @@ export function Workout({
   });
   const onlineFallback = useWorkoutOnlineFallback({
     sessionId: session.id, accountId, online, queue, preferences, recovery, revision,
-    serverSession, onSaved, onRecoveryChange, setDraft, setBusy, setError, setLocalStatus
+    serverSession, onSaved, onRecoveryChange: reportRecovery, setDraft, setBusy, setError, setLocalStatus
   });
-
-  useEffect(() => {
-    if (recovery) {
-      serverSession.current = recovery.serverSession;
-      revision.current = recovery.serverSession.revision;
-      setRecoveryConflict(recovery.conflict);
-      const pendingFinish = recovery.operations.find(operation => operation.type === 'finish');
-      setFinishIntentAt(pendingFinish?.type === 'finish' ? pendingFinish.finishedAt : null);
-      setDraft(recovery.draft);
-      setActiveIndex(recovery.activeIndex);
-      return;
-    }
-    void startRecovery({
-      accountId, displayName: '', sessionId: session.id, draft: session, serverSession: session,
-      preferences, activeIndex
-    }).then(async () => onRecoveryChange(await getRecovery(accountId)))
-      .catch(() => setLocalStatus('This workout is not recoverable on this device.'));
-  }, [accountId, session.id]);
 
   const drain = useWorkoutDrain({
     accountId, sessionId: session.id, online: connected, recoveryConflict, serverSession, revision, onSaved, onFinish,
-    onRecoveryChange, onFinishReview, onConflict, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
+    onRecoveryChange: reportRecovery, onFinishReview, onConflict, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
   });
 
   const cancelPendingDrain = useWorkoutDrainSchedule({ online: connected, recovery, queue, drain });
+  useBackgroundSyncRetry({
+    queue,
+    enabled: connected && Boolean(recovery) && !recoveryConflict && Boolean(recovery?.pendingStart || recovery?.operations.length),
+    retry: () => queue.push('workout', drain)
+  });
 
   useEffect(() => queue.subscribe(status => {
     setQueueStatus(status);
@@ -164,7 +159,7 @@ export function Workout({
     setDraft(next);
     if (validationError) {
       setError(validationError);
-      try { onRecoveryChange(await persistDraftOnly(accountId, next, { activeIndex })); }
+      try { reportRecovery(await persistDraftOnly(accountId, next, { activeIndex })); }
       catch { setLocalStatus('This unfinished edit could not be saved on the device.'); }
       return false;
     }
@@ -175,11 +170,11 @@ export function Workout({
       : enqueueSave(accountId, next, { activeIndex });
     try {
       const record = await persist;
-      onRecoveryChange(record);
+      reportRecovery(record);
       setLocalStatus(online ? 'Saved on this device. Syncing…' : 'Saved on this device. Waiting for a connection to sync.');
       return true;
     } catch (failure) {
-      if (!expectedDraft && online && !recoveryConflict && (!recovery || isStorageFailure(failure))) {
+      if (!(changedSet && expectedDraft) && online && !recoveryConflict && (!recovery || isStorageFailure(failure))) {
         const message = failure instanceof Error ? failure.message : '';
         if (/changed on the server|another device|review both versions/i.test(message)) { setError(message); return false; }
         try {
@@ -310,50 +305,25 @@ export function Workout({
     return saved;
   }
 
-  async function togglePause() {
-    if (busy || finishIntentAt || recoveryConflict) return;
-    const kind = draft.pausedAt ? 'resume' : 'pause';
-    const occurredAt = new Date().toISOString();
-    const next = kind === 'resume'
-      ? { ...draft, pausedAt: null, pausedSeconds: (draft.pausedSeconds ?? 0) + Math.max(0, Math.round((Date.parse(occurredAt) - Date.parse(draft.pausedAt!)) / 1000)) }
-      : { ...draft, pausedAt: occurredAt };
-    setBusy(true);
-    try {
-      if (!recovery) {
-        setLocalStatus('Device recovery is unavailable. Saving pause timing directly…');
-        await onlineFallback.sendTiming(kind, occurredAt);
-        return;
-      }
-      const record = await enqueueTiming(accountId, kind, occurredAt, next);
-      if (kind === 'pause') pauseStopwatches(Date.parse(occurredAt)); else resumeStopwatches(Date.parse(occurredAt));
-      setDraft(next);
-      if (kind === 'pause') restTimer.pause(); else restTimer.resume();
-      onRecoveryChange(record);
-      setLocalStatus(online ? 'Pause timing saved on this device. Syncing…' : 'Pause timing saved on this device. Waiting for a connection.');
-    } catch (failure) {
-      if (online && isStorageFailure(failure)) {
-        setBusy(false);
-        await onlineFallback.sendTiming(kind, occurredAt);
-        return;
-      }
-      setError(failure instanceof Error ? failure.message : 'Could not save pause timing on this device.');
-    } finally { setBusy(false); }
-  }
+  const { togglePause, adjustDuration } = useWorkoutTiming({
+    accountId, draft, online, busy, finishIntentAt, recoveryConflict, recovery,
+    onlineFallback, setDraft, reportRecovery, setBusy, setError, setLocalStatus
+  });
 
   const { finish, requestFinish } = useWorkoutFinish({
     accountId, draft, activeIndex, online, queue, recovery, recoveryConflict, planUpdate, onlineFallback, drain,
-    cancelPendingDrain, onFinish, onRecoveryChange, setBusy, setConfirm, setError, setFinishIntentAt, setLocalStatus
+    cancelPendingDrain, onFinish, onRecoveryChange: reportRecovery, setBusy, setConfirm, setError, setFinishIntentAt, setLocalStatus
   });
 
   useFinishedSetTimers(draft, change, draft.active && !finishIntentAt && !busy && !recoveryConflict);
 
   const exerciseListRetry = useRef<PendingExerciseListWrite | null>(null);
   const { swapExercise, restoreExercise, restoreWorkout } = useWorkoutExerciseList({
-    accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange, setBusy, setError
+    accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange: reportRecovery, setBusy, setError
   });
 
   const discard = () => discardWorkout({ accountId, sessionId: draft.id, connected, recovery, queue, cancelPendingDrain,
-    onRecoveryChange, onDiscard, setBusy, setConfirm, setError });
+    onRecoveryChange: reportRecovery, onDiscard, setBusy, setConfirm, setError });
 
   function removeExercise(ei: number) {
     const remaining = draft.exercises.filter((_, i) => i !== ei);
@@ -384,7 +354,7 @@ export function Workout({
 
   const resolveConflict = useWorkoutConflictResolution({
     accountId, online, recovery, revision, serverSession,
-    setDraft, setFinishIntentAt, setRecoveryConflict, setError, onRecoveryChange, onClose
+    setDraft, setFinishIntentAt, setRecoveryConflict, setError, onRecoveryChange: reportRecovery, onClose
   });
 
   const currentExercise = draft.exercises[activeIndex] ?? draft.exercises[0];
@@ -393,7 +363,7 @@ export function Workout({
   const defaultRestSeconds = currentExercise ? restMode.exerciseSeconds(currentExercise) : restMode.accountDefault;
 
   const { rest, handleRestMutate } = useWorkoutRest({
-    accountId, draft, revision, paused, finishIntentAt, recoveryConflict, recovery, defaultRestSeconds, onRecoveryChange,
+    accountId, draft, revision, paused, finishIntentAt, recoveryConflict, recovery, defaultRestSeconds, onRecoveryChange: reportRecovery,
     onError: setError,
     saveDirect: async mutation => {
       if (!online) throw new Error('Reconnect to share this rest change with your other devices.');
@@ -449,6 +419,7 @@ export function Workout({
         onRestMutate={handleRestMutate}
         onClose={onClose}
         onTogglePause={() => void togglePause()}
+        onAdjustDuration={() => setDurationOpen(true)}
         {...restMode.topBarProps}
         {...loadBand.topBarProps}
       />
@@ -471,6 +442,7 @@ export function Workout({
         canFinish={canFinish} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} onRestMutate={handleRestMutate} />
 
       {detailsOpen && <WorkoutDetailsModal draft={draft} unit={unit} onClose={() => setDetailsOpen(false)} />}
+      {durationOpen && <WorkoutDurationModal session={draft} busy={busy} onSave={adjustDuration} onClose={() => setDurationOpen(false)} />}
 
       {confirm && (
         <WorkoutConfirmModal

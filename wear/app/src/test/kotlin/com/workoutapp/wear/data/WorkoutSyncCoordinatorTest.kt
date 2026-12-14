@@ -286,6 +286,91 @@ class WorkoutSyncCoordinatorTest {
         store.close()
     }
 
+    @Test
+    fun `keep watch on already paused workout resolves instead of looping`() = runBlocking {
+        val remote = session().copy(revision = 5, pausedAt = "2026-09-25T10:05:00Z")
+        val pauseOp = PendingOperation(
+            sequence = 0,
+            id = "pause-conflict-op",
+            type = "pause",
+            sessionId = remote.id,
+            revision = 4,
+            requestJson = """{"revision":4,"mutationId":"pause-conflict-op","occurredAt":"2026-09-25T10:04:00Z"}""",
+            baselineJson = gson.toJson(session()),
+            createdAt = "2026-09-25T10:04:00Z",
+            attempted = true
+        )
+        val conflicted = session().toSnapshot().copy(
+            conflictOperationId = pauseOp.id,
+            conflictSession = remote
+        )
+        val store = WorkoutStore(context)
+        store.enqueue(conflicted, pauseOp)
+        val gateway = FakeWorkoutGateway(remote)
+
+        WorkoutSyncCoordinator(context, store, gateway).resolveConflict(keepWatchValue = true)
+
+        assertTrue(store.pendingOperations().isEmpty())
+        assertEquals(null, store.readSnapshot()?.conflictOperationId)
+        assertEquals("2026-09-25T10:05:00Z", store.readSnapshot()?.session?.pausedAt)
+        store.close()
+    }
+
+    @Test
+    fun `session projection accumulates pausedSeconds for queued resume operations`() {
+        val paused = session().copy(pausedAt = "2026-09-25T10:05:00Z", pausedSeconds = 60L)
+        val resumeOp = PendingOperation(
+            sequence = 1,
+            id = "resume-1",
+            type = "resume",
+            sessionId = paused.id,
+            revision = paused.revision,
+            requestJson = """{"revision":${paused.revision},"mutationId":"resume-1","occurredAt":"2026-09-25T10:10:00Z"}""",
+            baselineJson = gson.toJson(paused),
+            createdAt = "2026-09-25T10:10:00Z",
+            attempted = false
+        )
+
+        val projected = SessionProjection.project(paused, listOf(resumeOp))
+
+        assertEquals(null, projected.pausedAt)
+        assertEquals(360L, projected.pausedSeconds)
+    }
+
+    @Test
+    fun `rejected finish clears pendingFinish even when follow up lookup fails`() = runBlocking {
+        val base = session()
+        val finishOp = PendingOperation(
+            sequence = 0,
+            id = "finish-bad",
+            type = "finish",
+            sessionId = base.id,
+            revision = base.revision,
+            requestJson = """{"revision":${base.revision},"mutationId":"finish-bad","finishedAt":"2026-09-25T10:20:00Z"}""",
+            baselineJson = gson.toJson(base),
+            createdAt = "2026-09-25T10:20:00Z",
+            attempted = false
+        )
+        val store = WorkoutStore(context)
+        store.enqueue(base.toSnapshot().copy(pendingFinish = true), finishOp)
+        val gateway = object : WorkoutGateway {
+            override suspend fun startPairing(): PairingStart = error("Unused in this test")
+            override suspend fun pairingStatus(pairingId: String): PairingStatus = error("Unused in this test")
+            override suspend fun active(): ActiveWorkoutResponse = ActiveWorkoutResponse(session = base)
+            override suspend fun revoke() = Unit
+            override suspend fun send(operation: PendingOperation): WorkoutSession =
+                throw ApiFailure(400, "Complete at least one working set to save this workout.")
+            override suspend fun workout(sessionId: String): WorkoutSession =
+                throw java.io.IOException("offline")
+        }
+
+        WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertTrue(store.pendingOperations().isEmpty())
+        assertFalse(store.readSnapshot()!!.pendingFinish)
+        store.close()
+    }
+
     private fun setOperation(id: String, setId: String, baseline: WorkoutSession, weightKg: Double, reps: Int, sequence: Long) = PendingOperation(
         sequence = sequence,
         id = id,

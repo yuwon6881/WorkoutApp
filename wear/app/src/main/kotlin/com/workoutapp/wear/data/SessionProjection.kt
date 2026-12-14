@@ -2,6 +2,9 @@ package com.workoutapp.wear.data
 
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
+import java.time.Duration
+import java.time.Instant
+import kotlin.math.roundToLong
 
 /**
  * Replays queued watch edits over a server session so the screen shows what the lifter did even
@@ -20,12 +23,23 @@ object SessionProjection {
             session = when (operation.type) {
                 "set" -> applySet(session, operation.setId, request)
                 "pause" -> session.copy(pausedAt = request.get("occurredAt")?.asString)
-                "resume" -> session.copy(pausedAt = null)
+                "resume" -> applyResume(session, request)
                 "finish" -> session.copy(active = false, finishedAt = request.get("finishedAt")?.asString)
                 else -> session
             }
         }
         return session
+    }
+
+    private fun applyResume(session: WorkoutSession, request: JsonObject): WorkoutSession {
+        val pausedAt = session.pausedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        val resumedAt = request.get("occurredAt")?.asString?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        val addedSeconds = if (pausedAt != null && resumedAt != null) {
+            (Duration.between(pausedAt, resumedAt).toMillis() / 1000.0).roundToLong().coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        return session.copy(pausedAt = null, pausedSeconds = session.pausedSeconds + addedSeconds)
     }
 
     private fun applySet(session: WorkoutSession, setId: String?, request: JsonObject): WorkoutSession {

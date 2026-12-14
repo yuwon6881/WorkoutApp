@@ -24,7 +24,9 @@ export function reconcileSetPatchOperation(
       const blocksLaterDone = pending.type === 'setPatch' && pending.patch.done === true &&
         operations.slice(pendingIndex + 1).some(op => op.type === 'setPatch' && op.patch.done === true);
       if (blocksLaterDone) operations.push({ id: crypto.randomUUID(), type: 'setPatch', setId, patch: desired, revision: null, createdAt });
-      else operations.splice(pendingIndex, 1);
+      else if (pending.type === 'setPatch' && pending.rest) {
+        operations[pendingIndex] = { id: crypto.randomUUID(), type: 'rest', rest: pending.rest, revision: null, createdAt: pending.createdAt };
+      } else operations.splice(pendingIndex, 1);
     }
     const remainingLatestIndex = findLastIndex(operations, (operation, index) => index > afterSave && operation.type === 'setPatch' && operation.setId === setId);
     const remainingLatest = remainingLatestIndex < 0 ? null : operations[remainingLatestIndex];
@@ -76,12 +78,19 @@ export function collapseSetPatchPrefix(operations: WorkoutOperation[], draft: Se
   return [save, ...(finishing ? [] : preservedRests), ...rest];
 }
 
+function normalizedTimestamp(value: string | null | undefined): number | string | null {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : value;
+}
+
 export function sameWorkoutEdits(left: Session, right: Session): boolean {
   const comparable = (session: Session) => ({
     id: session.id,
     active: session.active,
-    finishedAt: session.finishedAt,
-    pausedAt: session.pausedAt ?? null,
+    startedAt: normalizedTimestamp(session.startedAt),
+    finishedAt: normalizedTimestamp(session.finishedAt),
+    pausedAt: normalizedTimestamp(session.pausedAt),
     pausedSeconds: session.pausedSeconds ?? 0,
     note: session.note,
     exercises: session.exercises.map(exercise => ({

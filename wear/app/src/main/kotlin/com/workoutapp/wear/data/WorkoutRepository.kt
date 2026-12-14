@@ -90,7 +90,7 @@ class WorkoutRepository private constructor(context: Context) {
     private fun adopt(active: ActiveWorkoutResponse): WorkoutSnapshot? {
         val remote = active.session
         val next = store.update { local, pending ->
-            val ownEdits = local != null && (pending.any { it.sessionId == local.session.id } || local.pendingFinish || local.conflictOperationId != null)
+            val ownEdits = local != null && (pending.any { it.sessionId == local.session.id } || local.conflictOperationId != null)
             when {
                 // Edits that could not be sent stay visible until a later sync settles them.
                 ownEdits && remote?.id != local?.session?.id -> local
@@ -111,6 +111,7 @@ class WorkoutRepository private constructor(context: Context) {
                         trackRir = active.trackRir != false,
                         activeExerciseId = local.activeExerciseId?.takeIf { id -> remote.exercises.any { it.id == id } }
                             ?: firstIncomplete(remote),
+                        pendingFinish = pending.any { it.sessionId == remote.id && it.type == "finish" },
                         restEndsAtEpochMs = rest.deadlineMs,
                         restGeneration = rest.generation,
                         pausedRestRemainingMs = rest.pausedRemainingMs,

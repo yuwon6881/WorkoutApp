@@ -930,4 +930,85 @@ public class WorkoutSessionTests
         var exInvalid = await Assert.ThrowsAsync<DomainException>(() => h.Workouts.Activity(today, today, "Moon/Mare_Tranquillitatis", default));
         Assert.Equal(400, exInvalid.Status);
     }
+
+    [Fact] public async Task Active_workout_duration_can_be_shortened_and_replayed_idempotently()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, null, default);
+        var entity = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
+        var startedAt = DateTime.UtcNow.AddHours(-3);
+        entity.StartedAt = startedAt;
+        await h.Db.SaveChangesAsync();
+
+        var occurredAt = startedAt.AddHours(3);
+        var mutationId = Guid.NewGuid();
+        var targetSeconds = 105 * 60; // 1 hour 45 minutes
+        var adjusted = await h.Workouts.AdjustDuration(
+            session.Id,
+            new WorkoutDurationInput(session.Revision, mutationId, targetSeconds, occurredAt),
+            default);
+
+        Assert.Equal(startedAt, adjusted.StartedAt);
+        Assert.Equal(75 * 60, adjusted.PausedSeconds);
+        Assert.Equal(session.Revision + 1, adjusted.Revision);
+
+        var replay = await h.Workouts.AdjustDuration(
+            session.Id,
+            new WorkoutDurationInput(session.Revision, mutationId, targetSeconds, occurredAt),
+            default);
+        Assert.Equal(adjusted.Revision, replay.Revision);
+        Assert.Equal(75 * 60, replay.PausedSeconds);
+    }
+
+    [Fact] public async Task Active_workout_duration_can_be_lengthened_past_wall_time_and_adjusted_while_paused()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, null, default);
+        var entity = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
+        var startedAt = DateTime.UtcNow.AddMinutes(-5);
+        entity.StartedAt = startedAt;
+        await h.Db.SaveChangesAsync();
+
+        var lengthenAt = startedAt.AddMinutes(5);
+        var lengthened = await h.Workouts.AdjustDuration(
+            session.Id,
+            new WorkoutDurationInput(session.Revision, Guid.NewGuid(), 20 * 60, lengthenAt),
+            default);
+        Assert.Equal(0, lengthened.PausedSeconds);
+        Assert.Equal(lengthenAt.AddMinutes(-20), lengthened.StartedAt);
+
+        var pauseAt = lengthenAt.AddSeconds(10);
+        var paused = await h.Workouts.Pause(session.Id, new WorkoutTimingInput(lengthened.Revision, Guid.NewGuid(), pauseAt), default);
+        var adjustedPaused = await h.Workouts.AdjustDuration(
+            session.Id,
+            new WorkoutDurationInput(paused.Revision, Guid.NewGuid(), 15 * 60, pauseAt.AddSeconds(5)),
+            default);
+        Assert.Equal(paused.PausedAt, adjustedPaused.PausedAt);
+        Assert.Equal(5 * 60 + 10, adjustedPaused.PausedSeconds);
+    }
+
+    [Fact] public async Task Active_workout_duration_rejects_out_of_bounds_and_finish_handles_future_last_timing_event()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, null, default);
+        await Complete(h, session, 60, 10, 8);
+        var current = await h.Workouts.Get(session.Id, default);
+
+        var tooShort = await Assert.ThrowsAsync<DomainException>(() => h.Workouts.AdjustDuration(
+            session.Id,
+            new WorkoutDurationInput(current.Revision, Guid.NewGuid(), 30, DateTime.UtcNow),
+            default));
+        Assert.Equal(400, tooShort.Status);
+
+        var entity = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
+        entity.LastTimingEventAt = DateTime.UtcNow.AddMinutes(1);
+        await h.Db.SaveChangesAsync();
+
+        var finished = await h.Workouts.Finish(session.Id, current.Revision, default);
+        Assert.False(finished.Active);
+        Assert.True(finished.FinishedAt >= entity.LastTimingEventAt);
+    }
 }

@@ -1,4 +1,4 @@
-import { ChevronDown, Flag, Info, Pause, Percent, Play, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { ChevronDown, Clock3, Flag, Info, Pause, Percent, Play, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import type { RestAction, Session } from '../types';
 import type { RestState } from '../lib/restTimer';
 import type { RestMode } from '../lib/restRange';
@@ -39,6 +39,7 @@ export function WorkoutTopBar({
   onRestMutate,
   onClose,
   onTogglePause,
+  onAdjustDuration,
   onFinish,
   onDetails,
   onRestore,
@@ -74,6 +75,7 @@ export function WorkoutTopBar({
   onRestMutate: (action: RestAction, seconds?: number) => void;
   onClose: () => void;
   onTogglePause: () => void;
+  onAdjustDuration: () => void;
   onFinish: () => void;
   onDetails: () => void;
   onRestore: () => void;
@@ -147,6 +149,10 @@ export function WorkoutTopBar({
                 )}
               </div>
             )}
+            <MenuItem disabled={pauseDisabled} onClick={onAdjustDuration}>
+              <Clock3 size={16} />
+              Adjust duration
+            </MenuItem>
             {hasDetails && <MenuItem onClick={onDetails}>
               <Info size={16} />
               Workout details

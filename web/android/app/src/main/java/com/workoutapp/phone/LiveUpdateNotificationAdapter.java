@@ -24,6 +24,7 @@ final class LiveUpdateNotificationAdapter {
     private static final int REQUEST_SHORTEN = RestAlerts.NOTIFICATION_ID_ONGOING + 10;
     private static final int REQUEST_EXTEND = RestAlerts.NOTIFICATION_ID_ONGOING + 11;
     private static final int REQUEST_SKIP = RestAlerts.NOTIFICATION_ID_ONGOING + 12;
+    private static final int REQUEST_OPEN_WORKOUT = RestAlerts.NOTIFICATION_ID_ONGOING + 13;
 
     private LiveUpdateNotificationAdapter() {}
 
@@ -175,11 +176,11 @@ final class LiveUpdateNotificationAdapter {
                         .setContentText(setCard.values() + " · Tap to log")
                         .addAction(0, NotificationSetLogging.LABEL, logSet)
                         .addAction(0, "Return to workout",
-                                RestAlerts.openWorkout(context, sessionId, RestAlerts.NOTIFICATION_ID_ONGOING + 1));
+                                RestAlerts.openWorkout(context, sessionId, REQUEST_OPEN_WORKOUT));
             } else {
                 builder.setContentTitle("Workout in progress")
                         .setContentText(nextUp != null ? "Next: " + nextUp : "Return to the app to log your next set.")
-                        .addAction(0, "Return to workout", RestAlerts.openWorkout(context, sessionId, RestAlerts.NOTIFICATION_ID_ONGOING + 1));
+                        .addAction(0, "Return to workout", RestAlerts.openWorkout(context, sessionId, REQUEST_OPEN_WORKOUT));
             }
             if (snapshot != null && snapshot.startedAtMs > 0) {
                 // Counting up from the start, less the time spent paused, reads the workout's

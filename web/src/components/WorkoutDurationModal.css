@@ -1,0 +1,25 @@
+.workout-duration-form {
+  display: grid;
+  gap: 14px;
+}
+
+.workout-duration-current {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.workout-duration-current strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.workout-duration-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.workout-duration-fields input {
+  font-variant-numeric: tabular-nums;
+}

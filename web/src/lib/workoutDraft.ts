@@ -203,3 +203,33 @@ export function withServerFlags(draft: Session, saved: Session): Session {
   });
   return changed ? { ...draft, exercises } : draft;
 }
+
+/// Clamps client timing timestamps to at least the workout's start and active pause so small
+/// backward clock skew or NTP adjustments never trigger a 409 conflict loop.
+export function workoutEventIso(session: Pick<Session, 'startedAt' | 'pausedAt'>, nowMs = Date.now()): string {
+  const startedMs = Date.parse(session.startedAt);
+  const pausedMs = session.pausedAt ? Date.parse(session.pausedAt) : Number.NaN;
+  const floorMs = Math.max(
+    Number.isFinite(startedMs) ? startedMs : 0,
+    Number.isFinite(pausedMs) ? pausedMs : 0
+  );
+  return new Date(Math.max(nowMs, floorMs)).toISOString();
+}
+
+/// Computes the updated workout timing fields for an active duration adjustment, matching the API:
+/// shortening increases pausedSeconds (preserving startedAt and its calendar day), while lengthening
+/// past wall-clock time resets pausedSeconds to 0 and moves startedAt earlier.
+export function withAdjustedDuration(session: Session, durationSeconds: number, occurredAt: string): Session {
+  const referenceMs = session.pausedAt ? Date.parse(session.pausedAt) : Date.parse(occurredAt);
+  const startedMs = Date.parse(session.startedAt);
+  const wallSeconds = Math.max(0, Math.round((referenceMs - startedMs) / 1000));
+  const desiredPaused = wallSeconds - durationSeconds;
+  if (desiredPaused >= 0) {
+    return { ...session, pausedSeconds: desiredPaused };
+  }
+  return {
+    ...session,
+    pausedSeconds: 0,
+    startedAt: new Date(referenceMs - durationSeconds * 1000).toISOString()
+  };
+}

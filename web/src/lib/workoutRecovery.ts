@@ -5,6 +5,9 @@ import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
 import { storedProvenance, type FillProvenance, type StoredFillProvenance } from './fillProvenance';
 import { withCarriedLoadGrids } from './exerciseLoadGrid';
+import { hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
+
+export { createRecoveryMutationSerializer, hasPendingTimingOperations, isStorageFailure, writeRecoveryMutation, type RecoveryLockManager } from './workoutRecoveryLock';
 
 export { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits };
 export { getRecovery, getLastRecovery, getLastAccountId, setLastAccount } from './workoutRecoveryReads';
@@ -14,8 +17,9 @@ export type { DevicePreferences } from './workoutDevicePreferences';
 export type WorkoutOperation =
   | { id: string; type: 'save'; draft: Session; revision: number | null; createdAt: string }
   | { id: string; type: 'setPatch'; setId: string; patch: SetPatch; rest?: RestMutationInput | null; revision: number | null; createdAt: string }
-  | { id: string; type: 'rest'; rest: RestMutationInput; revision: number | null; createdAt: string }
+  | { id: string; type: 'rest'; rest: RestMutationInput; expectedGeneration?: string | null; revision: number | null; createdAt: string }
   | { id: string; type: 'pause' | 'resume'; occurredAt: string; revision: number | null; createdAt: string }
+  | { id: string; type: 'duration'; durationSeconds: number; occurredAt: string; revision: number | null; createdAt: string }
   | { id: string; type: 'finish'; finishedAt: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput; revision: number | null; createdAt: string };
 
 export type SetPatch = Partial<Pick<LoggedSet, 'weightKg' | 'reps' | 'durationSeconds' | 'rpe' | 'rir' | 'done' | 'warmup' | 'resistanceMode'>>;
@@ -273,6 +277,7 @@ export async function saveNavigation(accountId: string, sessionId: string, navig
 export async function enqueueTiming(accountId: string, type: 'pause' | 'resume', occurredAt: string, draft: Session): Promise<WorkoutRecoveryRecord> {
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
+    if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
     record.draft = draft;
     const now = Date.parse(occurredAt);
     record.stopwatches = Object.fromEntries(Object.entries(record.stopwatches ?? {}).map(([id, timer]) => {
@@ -291,9 +296,22 @@ export async function enqueueTiming(accountId: string, type: 'pause' | 'resume',
   });
 }
 
+export async function enqueueDuration(accountId: string, durationSeconds: number, occurredAt: string, draft: Session): Promise<WorkoutRecoveryRecord> {
+  return serializeWrite(accountId, async () => {
+    const record = await requireRecovery(accountId, draft.id);
+    if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
+    record.draft = draft;
+    record.updatedAt = new Date().toISOString();
+    record.operations.push({ id: crypto.randomUUID(), type: 'duration', durationSeconds, occurredAt, revision: null, createdAt: record.updatedAt });
+    await putRecord(record);
+    return record;
+  });
+}
+
 export async function enqueueFinish(accountId: string, finishedAt: string, draft: Session, planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput): Promise<WorkoutRecoveryRecord> {
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
+    if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
     record.draft = draft;
     record.stopwatches = {};
     record.updatedAt = new Date().toISOString();
@@ -303,12 +321,15 @@ export async function enqueueFinish(accountId: string, finishedAt: string, draft
   });
 }
 
-export async function bindOperation(accountId: string, operationId: string, revision: number): Promise<WorkoutRecoveryRecord> {
+export async function bindOperation(accountId: string, operationId: string, revision: number, expectedGeneration?: string | null): Promise<WorkoutRecoveryRecord> {
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId);
     const operation = record.operations.find(item => item.id === operationId);
     if (!operation) throw new Error('The pending workout change is no longer available.');
-    if (operation.revision === null) operation.revision = revision;
+    if (operation.revision === null) {
+      operation.revision = revision;
+      if (operation.type === 'rest' && expectedGeneration !== undefined) operation.expectedGeneration = expectedGeneration;
+    }
     await putRecord(record);
     return record;
   });
@@ -321,7 +342,17 @@ export async function acknowledgeOperation(accountId: string, operationId: strin
     record.operations = record.operations.filter(item => item.id !== operationId);
     record.serverSession = withCarriedLoadGrids(saved, record.serverSession);
     record.conflict = false;
-    if (record.operations.length === 0 && sameWorkoutEdits(record.draft, saved)) record.draft = withCarriedLoadGrids(saved, record.draft);
+    if (record.operations.length === 0) {
+      // Adopt server-authoritative timing fields so rounding or timestamp formatting differences
+      // never leave hasUnresolvedRecovery stuck true after the queue drains.
+      const timingAligned = {
+        ...record.draft,
+        startedAt: saved.startedAt,
+        pausedAt: saved.pausedAt,
+        pausedSeconds: saved.pausedSeconds
+      };
+      if (sameWorkoutEdits(timingAligned, saved)) record.draft = withCarriedLoadGrids(saved, record.draft);
+    }
     record.updatedAt = new Date().toISOString();
     await putRecord(record);
     return record;
@@ -412,40 +443,6 @@ async function putRecord(record: WorkoutRecoveryRecord): Promise<void> {
 
 function serializeWrite<T>(key: string, operation: () => Promise<T>): Promise<T> {
   return writeRecoveryMutation(key, operation);
-}
-
-export type RecoveryLockManager = {
-  request<T>(name: string, options: { mode: 'exclusive' }, callback: () => Promise<T>): Promise<T>;
-};
-
-export function createRecoveryMutationSerializer(lockManager?: RecoveryLockManager) {
-  const writes = new Map<string, Promise<void>>();
-  return function serialize<T>(key: string, operation: () => Promise<T>): Promise<T> {
-    const runInThisTab = () => {
-      const previous = writes.get(key) ?? Promise.resolve();
-      const current = previous.catch(() => undefined).then(operation);
-      writes.set(key, current.then(() => undefined, () => undefined));
-      return current;
-    };
-    // IndexedDB transactions are atomic, but the record mutations intentionally span a read
-    // followed by a write transaction. Serialize those read/modify/write sections across tabs.
-    return lockManager ? lockManager.request(`workout-recovery-write:${key}`, { mode: 'exclusive' }, runInThisTab) : runInThisTab();
-  };
-}
-
-function getRecoveryLockManager(): RecoveryLockManager | undefined {
-  if (typeof navigator === 'undefined') return undefined;
-  return (navigator as Navigator & { locks?: RecoveryLockManager }).locks;
-}
-
-export const writeRecoveryMutation = createRecoveryMutationSerializer(getRecoveryLockManager());
-
-export function hasPendingTimingOperations(record: WorkoutRecoveryRecord): boolean {
-  return record.operations.some(operation => operation.type === 'pause' || operation.type === 'resume');
-}
-
-export function isStorageFailure(failure: unknown): boolean {
-  return failure instanceof Error && /device|storage|quota|indexeddb|transaction/i.test(failure.message);
 }
 
 /// Keeps the running timed-set stopwatches with the workout. Only this session's sets are kept.

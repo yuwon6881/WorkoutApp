@@ -12,6 +12,7 @@ export function useNotificationSetLogging({
 }) {
   const [listening, setListening] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [republishCount, setRepublishCount] = useState(0);
   const action = useRef<((token: string) => void) | null>(null);
   const inFlight = useRef(false);
   const offer = useRef<{ key: string; token: string } | null>(null);
@@ -26,8 +27,10 @@ export function useNotificationSetLogging({
     let disposed = false;
     let remove: (() => Promise<void>) | undefined;
     void onNativeLogSet(({ token, atMs }) => {
-      // A suspended WebView can receive callbacks when it wakes. Do not log an old tap then.
+      // A suspended WebView can receive callbacks when it wakes. Do not log an old tap then,
+      // but rotate the card token so native does not stay stuck with the previous token claimed.
       if (Date.now() - atMs <= 15_000) action.current?.(token);
+      else setRepublishCount(count => count + 1);
     }).then(unsubscribe => {
       if (disposed) return unsubscribe();
       remove = unsubscribe;
@@ -45,12 +48,16 @@ export function useNotificationSetLogging({
       offer.current = null;
       restTimer.setNotificationSetCard(sessionId, null);
     };
-  }, [sessionId, key, title, values]);
+  }, [sessionId, key, title, values, republishCount]);
 
   useLayoutEffect(() => {
     action.current = token => {
+      if (inFlight.current) return;
       if (!target || offer.current?.token !== token || offer.current.key !== target.key ||
-          inFlight.current || restTimer.remainingMs > 0) return;
+          restTimer.remainingMs > 0) {
+        if (offer.current?.token === token) setRepublishCount(count => count + 1);
+        return;
+      }
       inFlight.current = true;
       setLogging(true);
       void log(target.exerciseIndex, target.setIndex).finally(() => {

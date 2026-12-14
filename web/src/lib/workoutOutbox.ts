@@ -24,6 +24,12 @@ export function applyOnlineTiming(
   return kind === 'pause' ? api.pauseWorkout(sessionId, input) : api.resumeWorkout(sessionId, input);
 }
 
+export function applyOnlineDuration(
+  sessionId: string, durationSeconds: number, revision: number, mutationId: string, occurredAt: string
+): Promise<Session> {
+  return api.adjustWorkoutDuration(sessionId, { revision, mutationId, durationSeconds, occurredAt });
+}
+
 export async function finishOnlineWithoutRecovery(
   draft: Session, revision: number, saveMutationId: string, finishMutationId: string, finishedAt: string,
   planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput
@@ -86,7 +92,12 @@ export async function drainWorkoutOutbox(
         }
         if (currentServer.revision !== recovery.serverSession.revision)
           recovery = await setConflict(accountId, false, currentServer) ?? recovery;
-        recovery = await bindOperation(accountId, operation.id, currentServer.revision);
+        recovery = await bindOperation(
+          accountId,
+          operation.id,
+          currentServer.revision,
+          operation.type === 'rest' ? (currentServer.rest?.generation ?? null) : undefined
+        );
         operation = recovery.operations[0];
       }
 
@@ -105,10 +116,13 @@ export async function drainWorkoutOutbox(
             });
             break;
           case 'rest':
-            // The rest this request replaces is the one the rebase check just compared against.
+            // Freeze expectedGeneration at bind time so a lost-response retry matches the server's
+            // idempotency receipt even if currentServer already reflects the committed generation.
             saved = await api.mutateWorkoutRest(sessionId, {
               ...operation.rest,
-              expectedGeneration: currentServer.rest?.generation ?? null,
+              expectedGeneration: operation.expectedGeneration !== undefined
+                ? operation.expectedGeneration
+                : (currentServer.rest?.generation ?? null),
               revision: operation.revision!,
               mutationId: operation.id
             });
@@ -118,6 +132,9 @@ export async function drainWorkoutOutbox(
             break;
           case 'resume':
             saved = await api.resumeWorkout(sessionId, { revision: operation.revision!, mutationId: operation.id, occurredAt: operation.occurredAt });
+            break;
+          case 'duration':
+            saved = await api.adjustWorkoutDuration(sessionId, { revision: operation.revision!, mutationId: operation.id, durationSeconds: operation.durationSeconds, occurredAt: operation.occurredAt });
             break;
           case 'finish':
             saved = await api.finishWorkout(sessionId, {

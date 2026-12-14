@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '../types';
 
 const mocks = vi.hoisted(() => ({
-  api: { startPreparedWorkout: vi.fn(), saveWorkout: vi.fn(), patchWorkoutSet: vi.fn(), mutateWorkoutRest: vi.fn(), finishWorkout: vi.fn(), getWorkout: vi.fn() },
+  api: { startPreparedWorkout: vi.fn(), saveWorkout: vi.fn(), patchWorkoutSet: vi.fn(), mutateWorkoutRest: vi.fn(), adjustWorkoutDuration: vi.fn(), finishWorkout: vi.fn(), getWorkout: vi.fn() },
   record: null as unknown
 }));
 
@@ -30,10 +30,11 @@ vi.mock('./workoutRecovery', async () => {
       return record;
     }),
     withRecoveryLock: vi.fn(async (_accountId: string, _sessionId: string, action: () => Promise<void>) => action()),
-    bindOperation: vi.fn(async (_accountId: string, operationId: string, revision: number) => {
-      const record = mocks.record as { operations: Array<{ id: string; revision: number | null }> };
+    bindOperation: vi.fn(async (_accountId: string, operationId: string, revision: number, expectedGeneration?: string | null) => {
+      const record = mocks.record as { operations: Array<{ id: string; type: string; revision: number | null; expectedGeneration?: string | null }> };
       const operation = record.operations.find(item => item.id === operationId)!;
       operation.revision = revision;
+      if (operation.type === 'rest' && expectedGeneration !== undefined) operation.expectedGeneration = expectedGeneration;
       return record;
     }),
     acknowledgeOperation: vi.fn(async (_accountId: string, operationId: string, saved: Session) => {
@@ -226,5 +227,43 @@ describe('durable workout operation replay', () => {
       revision: 13, mutationId: 'finish-1', finishedAt: '2026-09-21T08:30:00.000Z'
     });
     expect(onFinished).toHaveBeenCalledWith(finished);
+  });
+
+  it('freezes expectedGeneration on rest operations so lost-response retries match the original receipt', async () => {
+    const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+    record.operations = [
+      { id: 'rest-1', type: 'rest', rest: { revision: 12, action: 'extend', seconds: 30, generation: 'gen-2' }, revision: null, createdAt: '2026-09-21T08:02:00.000Z' }
+    ];
+    let baseline: Session = { ...session, rest: { generation: 'gen-1', status: 'running', deadlineUtc: '2026-09-21T08:03:30.000Z', pausedRemainingMs: null, durationMs: 90_000, originDeviceId: null } };
+    record.serverSession = baseline;
+    mocks.api.mutateWorkoutRest.mockRejectedValueOnce(new Error('network drop'));
+    const handlers = { onSaved: vi.fn((next: Session) => { baseline = next; }), onFinished: vi.fn(), onConflict: vi.fn() };
+
+    await expect(drainWorkoutOutbox('account-1', session.id, () => baseline, handlers)).rejects.toThrow('network drop');
+
+    // Even if currentServer refreshes to gen-2 before retry, the bound rest op replays gen-1.
+    baseline = { ...baseline, revision: 13, rest: { ...baseline.rest!, generation: 'gen-2' } };
+    mocks.api.mutateWorkoutRest.mockResolvedValueOnce(baseline);
+    await drainWorkoutOutbox('account-1', session.id, () => baseline, handlers);
+    expect(mocks.api.mutateWorkoutRest).toHaveBeenLastCalledWith(session.id, expect.objectContaining({
+      expectedGeneration: 'gen-1', revision: 12, mutationId: 'rest-1'
+    }));
+  });
+
+  it('drains queued duration adjustment operations', async () => {
+    const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
+    record.operations = [
+      { id: 'dur-1', type: 'duration', durationSeconds: 6300, occurredAt: '2026-09-21T11:00:00.000Z', revision: null, createdAt: '2026-09-21T11:00:00.000Z' }
+    ];
+    let baseline = session;
+    const saved = { ...session, pausedSeconds: 4500, revision: 13 };
+    mocks.api.adjustWorkoutDuration.mockResolvedValueOnce(saved);
+    const handlers = { onSaved: vi.fn((next: Session) => { baseline = next; }), onFinished: vi.fn(), onConflict: vi.fn() };
+
+    await drainWorkoutOutbox('account-1', session.id, () => baseline, handlers);
+    expect(mocks.api.adjustWorkoutDuration).toHaveBeenCalledWith(session.id, {
+      revision: 12, mutationId: 'dur-1', durationSeconds: 6300, occurredAt: '2026-09-21T11:00:00.000Z'
+    });
+    expect(record.operations).toHaveLength(0);
   });
 });

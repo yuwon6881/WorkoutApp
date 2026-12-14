@@ -8,6 +8,7 @@ import { restTimer } from '../lib/restTimer';
 import { clearStopwatches } from '../lib/setStopwatch';
 import { finishBlocker } from '../lib/training';
 import { validateSessionDraft } from '../lib/validation';
+import { workoutEventIso } from '../lib/workoutDraft';
 import { enqueueFinish, enqueueSave, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import type { FinishPlanUpdate } from './useFinishPlanUpdate';
 import type { useWorkoutOnlineFallback } from './useWorkoutOnlineFallback';
@@ -79,7 +80,7 @@ export function useWorkoutFinish({
       // The program update travels with the finish operation and commits atomically.
       if (!(await planUpdate.apply())) { setBusy(false); return; }
       finishingDraft = withFinishedSetTimers(finishingDraft);
-      const finishedAt = new Date().toISOString();
+      const finishedAt = workoutEventIso(finishingDraft);
       if (!recovery) {
         if (!online) throw new Error('This browser cannot save the workout locally. Reconnect before finishing.');
         setLocalStatus('Device recovery is unavailable. Finishing directly with the server…');

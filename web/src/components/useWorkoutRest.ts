@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import type { RestAction, RestMutationInput, Session, SessionRest } from '../types';
 import { hasNativeWorkoutStore, onNativeRestAction } from '../lib/platform';
 import { restTimer, type RestState } from '../lib/restTimer';
+import { workoutEventIso } from '../lib/workoutDraft';
 import { committedRestState, importNativeRestActions } from '../lib/nativeRestImport';
 import { enqueueRest, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
@@ -49,7 +50,7 @@ export function useWorkoutRest({
       catch (failure) { onError(failure instanceof Error ? failure.message : 'Notification changes could not be recovered.'); return; }
     }
     const gen = crypto.randomUUID();
-    const occurredAt = new Date().toISOString();
+    const occurredAt = workoutEventIso(draft);
     let mutation: RestMutationInput;
     let nextRestState: SessionRest | null = null;
 

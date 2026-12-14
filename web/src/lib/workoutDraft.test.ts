@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SessionExercise } from '../types';
-import { blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, withSetAdded, withSetRemoved, withServerFlags, withSetRestored } from './workoutDraft';
+import { blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, withAdjustedDuration, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
 
 function loggedSet(id: string, patch: Partial<LoggedSet> = {}): LoggedSet {
   return { id, position: 0, weightKg: 60, reps: 8, rpe: null, done: false, warmup: false, resistanceMode: 'external', ...patch };
@@ -165,5 +165,33 @@ describe('logging sets in order', () => {
     expect(earlierPendingSet(row, 3)).toBe(1);
     expect(setOrderProblem(row, 3)).toBe('Log set 2 first, or remove it if you are skipping it.');
     expect(setOrderProblem(row, 1)).toBeNull();
+  });
+});
+
+describe('workout timing helpers', () => {
+  it('clamps client timestamps to at least startedAt and pausedAt', () => {
+    const startedAt = '2026-09-21T08:00:00.000Z';
+    const pausedAt = '2026-09-21T08:15:00.000Z';
+    expect(workoutEventIso({ startedAt, pausedAt: null }, Date.parse('2026-09-21T07:59:50.000Z'))).toBe(startedAt);
+    expect(workoutEventIso({ startedAt, pausedAt }, Date.parse('2026-09-21T08:14:55.000Z'))).toBe(pausedAt);
+  });
+
+  it('shortens a stalled workout via pausedSeconds and lengthens past wall time via startedAt', () => {
+    const base: Session = {
+      id: 's1', templateId: null, programId: null, name: 'Upper', startedAt: '2026-09-21T08:00:00.000Z', finishedAt: null,
+      pausedAt: null, pausedSeconds: 0, note: '', active: true, revision: 1, volumeKg: 0, completedSets: 0, warmupSets: 0,
+      exercises: []
+    };
+    const shortened = withAdjustedDuration(base, 105 * 60, '2026-09-21T11:00:00.000Z');
+    expect(shortened.startedAt).toBe(base.startedAt);
+    expect(shortened.pausedSeconds).toBe(75 * 60);
+
+    const lengthened = withAdjustedDuration(base, 20 * 60, '2026-09-21T08:05:00.000Z');
+    expect(lengthened.pausedSeconds).toBe(0);
+    expect(lengthened.startedAt).toBe('2026-09-21T07:45:00.000Z');
+
+    const paused = withAdjustedDuration({ ...base, pausedAt: '2026-09-21T10:00:00.000Z' }, 60 * 60, '2026-09-21T11:00:00.000Z');
+    expect(paused.startedAt).toBe(base.startedAt);
+    expect(paused.pausedSeconds).toBe(60 * 60);
   });
 });
