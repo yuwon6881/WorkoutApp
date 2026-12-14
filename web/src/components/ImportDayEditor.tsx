@@ -9,6 +9,7 @@ import { ExerciseEditor, blankExercise } from './ImportExerciseEditor';
 import { SupersetGroupHeader } from './SupersetTag';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
 import './ImportDaySheet.css';
+import {InlineError} from './ui/InlineError';
 
 export function DayEditor({
   day,
@@ -95,7 +96,7 @@ export function DayEditor({
 
   return (
     <div className="ids-day-editor day-editor">
-      {saveError && <p className="error-text" role="alert">{saveError}</p>}
+      {saveError && <InlineError>{saveError}</InlineError>}
       <div className="ids-day-fields day-editor-fields">
         <Field
           name={`day-name-${draft.lineId}`}

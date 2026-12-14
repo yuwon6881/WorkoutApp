@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { AlertTriangle, ClipboardCopy, ClipboardPaste, FileJson, Trash2, UploadCloud, X } from 'lucide-react';
+import { ClipboardCopy, ClipboardPaste, FileJson, Trash2, UploadCloud, X } from 'lucide-react';
 import { ApiError, api } from '../lib/api';
 import { correctionRequest, describeFailure, type ExternalImportPrompt } from '../lib/externalImport';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { LiftLoader } from './ui/LiftLoader';
 import { SegmentedControl } from './ui/SegmentedControl';
 import type { ExternalImportFailure, ImportProgress } from './useImportPipeline';
 import './ImportExternalPanel.css';
+import {InlineError} from './ui/InlineError';
 
 type CopyState = 'idle' | 'copied' | 'manual' | 'failed';
 type Mode = 'file' | 'paste';
@@ -146,7 +148,7 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
             <span className="iep-status" role="status">
               {promptState === 'copied' ? 'The prompt is on your clipboard.' : ''}
             </span>
-            {promptError && <p className="iep-inline-error" role="alert">{promptError}</p>}
+            {promptError && <InlineError className="iep-inline-error">{promptError}</InlineError>}
             {promptState === 'manual' && prompt && (
               <label className="iep-manual">
                 <span className="small-copy">Your browser blocked copying. Select and copy this text instead.</span>
@@ -210,7 +212,7 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
                     </Button>
                   </div>
                 </div>
-                {pasteHint && <p className="iep-inline-error" role="status">{pasteHint}</p>}
+                {pasteHint && <InlineError className="iep-inline-error" tone="hint">{pasteHint}</InlineError>}
               </div>
             )}
             {progress && <p className="iep-status iep-status-busy" role="status"><LiftLoader size="sm" />{progress.label}: {progress.detail}</p>}
@@ -219,14 +221,10 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
       </ol>
 
       {failure && shown && (
-        <div className="iep-failure" role="alert">
-          <div className="iep-failure-head">
-            <AlertTriangle size={16} aria-hidden="true" />
-            <p className="iep-failure-message">{shown.headline}</p>
-            <Button variant="tertiary" aria-label="Dismiss this message" onClick={onDismissFailure}>
-              <X size={16} aria-hidden="true" />
-            </Button>
-          </div>
+        <CardFeedback className="iep-failure" message={shown.headline}
+          actions={<Button variant="tertiary" className="iep-failure-dismiss" aria-label="Dismiss this message" onClick={onDismissFailure}>
+            <X size={16} aria-hidden="true" />
+          </Button>}>
           {failure.excerpt && (
             <div className="iep-excerpt">
               <span className="small-copy">Line {failure.excerpt.line}, near column {failure.excerpt.column} of your file:</span>
@@ -256,7 +254,7 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
             {errorsState === 'copied' ? 'Paste it into the same chat and ask for the corrected file.'
               : errorsState === 'failed' ? 'Your browser blocked copying. Select the errors above and copy them.' : ''}
           </span>
-        </div>
+        </CardFeedback>
       )}
     </section>
   );

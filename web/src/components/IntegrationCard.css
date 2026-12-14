@@ -96,7 +96,7 @@
   background: var(--amber);
 }
 
-.integration-card .error-banner {
+.integration-card .card-feedback {
   margin-top: 16px;
 }
 

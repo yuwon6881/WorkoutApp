@@ -6,6 +6,7 @@ import { createEmptyProgramDraft } from '../lib/importDraftWeeks';
 import { slotItemId, slotItemName, type SlotItem } from '../lib/activeSlot';
 import { resumableImport } from '../lib/importSelection';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { WorkoutEditorModal, type WorkoutDraft } from './WorkoutEditorModal';
 import { ProgramBuilderPage } from './ProgramBuilderPage';
@@ -236,7 +237,7 @@ export function Programs({ data, exercises, onStart, onPreview, onImport, onChan
         </section>
       )}
 
-      {slot.error && <div className="error-banner" role="alert"><span>{slot.error}</span></div>}
+      {slot.error && <CardFeedback message={slot.error} />}
 
       <section className="program-section">
         <div className="section-heading"><h2>Active plan</h2></div>

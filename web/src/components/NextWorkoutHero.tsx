@@ -12,6 +12,7 @@ import { NextWorkoutPlan } from './NextWorkoutPlan';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import { ActiveWorkoutNow } from './ActiveWorkoutNow';
 import './NextWorkoutHero.css';
+import {InlineError} from './ui/InlineError';
 
 interface NextWorkoutHeroProps {
   data: Bootstrap;
@@ -81,7 +82,7 @@ function HeroStatusCard({
           {actionLabel}
         </Button>
       </div>
-      {error && <p className="error-text hero-error" role="alert">{error}</p>}
+      {error && <InlineError className="hero-error">{error}</InlineError>}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { forgetSessionDetail } from '../lib/sessionDetailLoad';
 import { showSetCount } from '../lib/training';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
+import {InlineError} from './ui/InlineError';
 
 /// An open workout that includes the exercise reads its history for the targets and records it froze
 /// at start, its "Last time" figures and the progress rebuilt at finish. The server refuses to clear
@@ -94,7 +95,7 @@ export function ExerciseHistoryClearing({ exerciseId, clearableSets, onCleared }
       : <Button variant="destructive" onClick={() => void prepare()} disabled={checking || checked?.canClear === false}>
         <RotateCcw size={15} aria-hidden="true" />{checking ? 'Checking…' : 'Clear history'}
       </Button>}
-    {error && !dialog && <p className="error-text" role="alert">{error}</p>}
+    {error && !dialog && <InlineError>{error}</InlineError>}
 
     {dialog?.hasActiveWorkout && <Modal title="Workout in progress" onClose={close}>
       <div className="modal-body">
@@ -105,7 +106,7 @@ export function ExerciseHistoryClearing({ exerciseId, clearableSets, onCleared }
     {dialog && !dialog.hasActiveWorkout && <Modal title="Clear exercise history?" onClose={close}>
       <div className="modal-body">
         <p>This permanently removes <strong>{showSetCount(dialog.affectedSets)}</strong> from <strong>{dialog.affectedWorkouts} {dialog.affectedWorkouts === 1 ? 'workout' : 'workouts'}</strong> and resets the exercise's progress records. The workouts themselves stay saved. This cannot be undone.</p>
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <InlineError>{error}</InlineError>}
       </div>
       <div className="modal-actions">
         <Button variant="tertiary" onClick={close} disabled={clearing}>Cancel</Button>

@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes
 } from 'react';
+import { AlertCircle } from 'lucide-react';
+import './InlineError.css';
 
 type FieldChrome = {
   label: ReactNode;
@@ -39,7 +41,7 @@ export function Field({ label, error, className = '', id, name, type, onWheel, .
       aria-describedby={errorId}
       {...props}
     />
-    {error && <span id={errorId} className="field-error" role="alert">{error}</span>}
+    {error && <span id={errorId} className="field-error" role="alert"><AlertCircle size={13} aria-hidden="true" />{error}</span>}
   </label>;
 }
 
@@ -137,6 +139,6 @@ export function TextAreaField({
     <textarea id={controlId} name={controlName} ref={setRef} className={autoGrow ? 'auto-grow-textarea' : undefined}
       aria-invalid={error ? true : undefined} aria-describedby={errorId} onInput={handleInput}
       style={style} {...props} />
-    {error && <span id={errorId} className="field-error" role="alert">{error}</span>}
+    {error && <span id={errorId} className="field-error" role="alert"><AlertCircle size={13} aria-hidden="true" />{error}</span>}
   </label>;
 }

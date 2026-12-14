@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Delete, Minus, Plus } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
+import { InlineError } from './ui/InlineError';
 import { haptic } from '../lib/platform';
 import { formatTypedNumber, parseTypedNumber } from '../lib/numberInput';
 import './ui/RepsRirControl.css';
@@ -81,7 +82,7 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, onStep, valid
             <Plus size={18} aria-hidden="true" />{stepLabel && <span>{stepLabel}</span>}
           </Button>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <InlineError className="load-entry-error">{error}</InlineError>}
         <div className="reps-entry-keypad load-entry-keypad" role="group" aria-label="Numeric keypad">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => <Button key={digit} variant="tertiary" className="reps-key"
             onClick={() => type(String(digit))}>{digit}</Button>)}

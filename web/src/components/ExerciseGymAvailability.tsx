@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api';
 import { GymAvailabilityContext, gymAvailability } from '../lib/gymAvailability';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { SettingRow } from './ui/SettingRow';
+import {InlineError} from './ui/InlineError';
 
 type Choice = 'equipment' | GymExerciseOverride;
 
@@ -48,6 +49,6 @@ export function ExerciseGymAvailability({ exerciseId, requires }: { exerciseId: 
           { value: 'unavailable', label: 'Unavailable' }
         ]} />
     </SettingRow>
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <InlineError>{error}</InlineError>}
   </>;
 }

@@ -407,8 +407,6 @@
 
 .calendar-error {
   margin: 6px 0 0;
-  color: var(--red);
-  font-size: var(--font-secondary);
 }
 
 /* Responsive */

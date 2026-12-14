@@ -2,7 +2,7 @@
 // featureCss, so navigating later cannot invert the existing cascade.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import { AlertTriangle, RefreshCw, Settings, Sparkles, WifiOff } from 'lucide-react';
+import { RefreshCw, Settings, Sparkles, WifiOff } from 'lucide-react';
 import type { AppResource, Exercise, Session } from './types';
 import { finishSyncState } from './lib/backgroundSyncRetry';
 import { ApiError, api } from './lib/api';
@@ -186,7 +186,7 @@ export default function App() {
 
   if ((!data || app.unconfirmed) && recovery) return <>{restTimerDriver}<div className="app-shell recovery-shell">
     <main className="recovery-main">
-      <div className="error-banner" role="status"><WifiOff size={17} />{loading ? 'Connecting. You can keep logging while we check your account.' : 'Your workout is saved on this device. Changes sync when you reconnect.'}</div>
+      <CardFeedback tone="info" icon={WifiOff} message={loading ? 'Connecting. You can keep logging while we check your account.' : 'Your workout is saved on this device. Changes sync when you reconnect.'} />
       {training && workoutSession ? <Suspense fallback={<div className="panel recovery-card" role="status">Opening your saved workout…</div>}><Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
         exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
         advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
@@ -392,16 +392,16 @@ export default function App() {
 
       <main>
         {/* Settings reports its own failed preference save beside Retry and Revert, so the page never shows it twice. */}
-        {status.state === 'failed' && !(tab === 'settings' && app.preferencePending) && <div className="error-banner" role="alert">
-          <AlertTriangle size={17} />{status.message || 'A change could not be saved.'}
-          <Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Refresh</Button>
-        </div>}
+        {status.state === 'failed' && !(tab === 'settings' && app.preferencePending) && <CardFeedback
+          message={status.message || 'A change could not be saved.'}
+          actions={<Button variant="secondary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Refresh</Button>} />}
         {recovery && data.account.id === recovery.accountId && data.activeWorkout?.active && data.activeWorkout.id !== recovery.sessionId &&
-          hasUnresolvedRecovery(recovery) && <div className="error-banner" role="alert">
-          <AlertTriangle size={17} />An earlier workout has local changes that need review. They have not been applied to the current workout.
-          <Button variant="secondary" onClick={() => { setReviewRecovery(true); setTraining(true); }}>Review saved workout</Button>
-        </div>}
-        {(!online || (app.unconfirmed && !loading)) && <div className="error-banner" role="status"><WifiOff size={17} />{prepared && outdated ? 'Offline. Showing saved data; saved targets use older history.' : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} />Retry</Button></div>}
+          hasUnresolvedRecovery(recovery) && <CardFeedback tone="warning"
+          message="An earlier workout has local changes that need review. They have not been applied to the current workout."
+          action={{ label: 'Review saved workout', onClick: () => { setReviewRecovery(true); setTraining(true); } }} />}
+        {(!online || (app.unconfirmed && !loading)) && <CardFeedback tone="info" icon={WifiOff}
+          message={prepared && outdated ? 'Offline. Showing saved data; saved targets use older history.' : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}
+          actions={<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Retry</Button>} />}
         {actionError && <CardFeedback title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
 

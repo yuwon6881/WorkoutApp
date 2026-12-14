@@ -4,6 +4,7 @@ import { validateProgramEditorDocument } from '../lib/validation';
 import { ApiError, api } from '../lib/api';
 import { DraftOutline, type DraftOutlineHandle } from './ImportDraftTree';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { BackButton } from './ui/BackButton';
 import { Modal } from './ui/Modal';
 import './ProgramTimeline.css';
@@ -87,7 +88,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
       </div>
     </div>
 
-    {validationError && <div className="error-banner" role="alert"><span>{validationError}</span></div>}
+    {validationError && <CardFeedback message={validationError} />}
 
     <DraftOutline ref={outlineRef} draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
       exercises={exercises} onDayChange={changeDay} onDraftChange={async next => update(next)}

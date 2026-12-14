@@ -3,10 +3,7 @@
 .muscle-balance-page .page-heading{margin-bottom:0;flex-wrap:nowrap;align-items:center;gap:12px}
 .muscle-balance-page .page-heading>h1{flex:1 1 auto;min-width:0}
 .muscle-balance-page .button{min-height:44px;font-size:14px}
-.muscle-balance-page .error-banner{font-size:14px}
-.muscle-balance-error{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
-.muscle-balance-error>span{min-width:0;overflow-wrap:anywhere}
-.muscle-balance-error .button{flex:0 0 auto}
+.card-feedback.muscle-balance-error{margin:0}
 
 .muscle-balance-stats-strip{
   display:grid;
@@ -136,8 +133,6 @@
   .muscle-balance-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
   .muscle-balance-stat-card{padding:10px 12px}
   .muscle-balance-stat-value{font-size:16px}
-  .muscle-balance-error{align-items:flex-start}
-  .muscle-balance-error .button{min-height:44px;padding-inline:10px}
   .muscle-balance-map-panel,.muscle-balance-loading{gap:12px}
   .muscle-balance-section-heading{align-items:stretch;flex-direction:column;gap:8px}
   .muscle-balance-page .page-heading>h1{font-size:clamp(20px,5.5vw,26px)!important;line-height:1.2}

@@ -77,7 +77,7 @@
 .iep-status { min-height: 1.2em; font-size: var(--font-secondary); color: var(--muted); }
 .iep-status:empty { display: none; }
 
-.iep-inline-error { margin: 0; color: var(--red); font-size: 0.9rem; }
+.iep-inline-error { margin: 0; }
 
 .iep-manual, .iep-paste-field { display: flex; flex-direction: column; gap: 6px; }
 .iep-manual textarea, .iep-paste-field textarea {
@@ -93,25 +93,9 @@
   padding: 10px;
 }
 
-.iep-failure {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: var(--radius-control);
-  background: var(--red-soft);
-  border: 1px solid var(--red-border);
-  min-width: 0;
-}
-
-.iep-failure-head {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  color: var(--red);
-}
-
-.iep-failure-message { margin: 0; flex: 1; color: var(--text); font-weight: 600; }
+.card-feedback.iep-failure { margin: 0; }
+.iep-failure .card-feedback-copy { gap: 10px; }
+.iep-failure-dismiss.button { min-width: 44px; min-height: 44px; padding: 0; color: var(--muted); }
 
 .iep-error-list {
   display: flex;

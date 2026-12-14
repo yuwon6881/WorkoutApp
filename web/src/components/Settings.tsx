@@ -91,13 +91,11 @@ export function SettingsView(props: SettingsViewProps) {
         </Button>
       </section>
 
-      {saveError && <div className="settings-save-failure">
-        <CardFeedback title="Settings not saved" message={saveError} />
-        {props.preferencePending && <div className="settings-save-actions">
+      {saveError && <CardFeedback className="settings-save-failure" title="Settings not saved" message={saveError}
+        actions={props.preferencePending && <>
           <Button variant="tertiary" onClick={() => { props.onRevertPreferences?.(); setSaveError(''); }}>Revert</Button>
           <Button onClick={() => void props.onRetryPreferences?.().then(() => setSaveError('')).catch(failure => setSaveError(failure instanceof Error ? failure.message : 'Could not save preferences.'))}>Retry save</Button>
-        </div>}
-      </div>}
+        </>} />}
 
       <div className="settings-shell">
         <SettingsNav links={sections} />

@@ -4,6 +4,7 @@ import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
 import { ShieldCheck, ArrowUpRight } from 'lucide-react';
 import './GoogleHealthDisclosure.css';
+import {InlineError} from './ui/InlineError';
 
 interface GoogleHealthDisclosureProps {
   onClose: () => void;
@@ -71,7 +72,7 @@ export function GoogleHealthDisclosure({
           </span>
         </p>
 
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <InlineError>{error}</InlineError>}
       </div>
       <div className="modal-actions">
         <Button variant="tertiary" onClick={onClose} disabled={loading}>

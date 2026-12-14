@@ -8,12 +8,14 @@ import { prefetchView, viewReady } from '../app/lazyViews';
 import { duration, showSetCount, showVolume } from '../lib/training';
 import { historyDay, historyMonths } from '../lib/historyGroups';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { Modal } from './ui/Modal';
 import { useLoadMoreOnScroll } from './ui/useLoadMoreOnScroll';
 import './History.css';
 import './RenderWindow.css';
 import { HistoryRowsSkeleton, RecentWorkoutsSkeleton } from './RecentWorkoutsSkeleton';
+import {InlineError} from './ui/InlineError';
 
 interface WorkoutHistoryProps {
   initial?: HistoryPage;
@@ -189,7 +191,7 @@ export function WorkoutHistory({
         </div>
       )}
 
-      {error && <div className="error-banner" role="alert">{error}</div>}
+      {error && <CardFeedback title="Could not load workout history" message={error} />}
 
       <div className="history-list">
         {groups.map(month => (
@@ -266,7 +268,7 @@ export function WorkoutHistory({
         <Modal title="Delete workout?" onClose={() => { if (!deleting) setDeleteSession(null); }}>
           <div className="modal-body">
             <p>Are you sure you want to delete &ldquo;{deleteSession.name}&rdquo; from your history? This action cannot be undone.</p>
-            {deleteError && <p className="error-text" role="alert">{deleteError}</p>}
+            {deleteError && <InlineError>{deleteError}</InlineError>}
             <div className="modal-actions">
               <Button variant="tertiary" disabled={deleting} onClick={() => setDeleteSession(null)}>Cancel</Button>
               <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>

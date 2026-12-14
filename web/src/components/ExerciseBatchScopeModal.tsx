@@ -5,6 +5,7 @@ import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { Select, type SelectOption } from './ui/Select';
 import './ExerciseScopeOptions.css';
+import {InlineError} from './ui/InlineError';
 
 type RowState = { scope: EditScope; carry: ChangeField[] };
 
@@ -91,7 +92,7 @@ export function ExerciseBatchScopeModal({ pending, busy, error, onConfirm, onCan
         })}
       </ul>
       <p role="status">{changedWorkouts.size ? `${workouts(changedWorkouts.size)} will also be updated.` : 'Only this workout will be updated.'}</p>
-      {error && <p className="error-text" role="alert">{error}</p>}
+      {error && <InlineError>{error}</InlineError>}
     </div>
     <div className="modal-actions">
       <Button variant="tertiary" disabled={busy} onClick={onCancel}>Back</Button>

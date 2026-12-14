@@ -3,6 +3,7 @@ import { ClipboardCopy, Download, RefreshCw } from 'lucide-react';
 import type { Session, Unit } from '../types';
 import { downloadWorkoutLog, formatWorkoutLogText } from '../lib/workoutExport';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 
 /// Shown when an offline-started workout cannot register with the server:
 /// - 410 (expired): offers copying or downloading the logged sets before discarding.
@@ -45,23 +46,9 @@ export function PendingStartBanner({
   }
 
   return (
-    <div className="error-banner workout-recovery-conflict" role="alert">
-      <div>
-        <span>{message || 'This saved workout could not sync.'}</span>
-        {copyState === 'copied' && <p className="small-copy muted">Workout log copied to your clipboard.</p>}
-        {downloadNote && <p className="small-copy muted">{downloadNote}</p>}
-        {copyState === 'manual' && (
-          <textarea
-            className="input small-copy"
-            readOnly
-            rows={6}
-            aria-label="Workout log text"
-            value={exportText}
-            onFocus={event => event.currentTarget.select()}
-          />
-        )}
-      </div>
-      <div className="setting-action-controls">
+    <CardFeedback className="workout-recovery-conflict" title="Workout not synced"
+      message={message || 'This saved workout could not sync.'}
+      actions={<>
         {!expired && (
           <Button variant="primary" disabled={busy || !online} onClick={onRetry}>
             <RefreshCw size={15} aria-hidden="true" />Retry sync
@@ -75,7 +62,19 @@ export function PendingStartBanner({
             <Download size={15} aria-hidden="true" />Download log
           </Button>
         )}
-      </div>
-    </div>
+      </>}>
+        {copyState === 'copied' && <p className="small-copy muted">Workout log copied to your clipboard.</p>}
+        {downloadNote && <p className="small-copy muted">{downloadNote}</p>}
+        {copyState === 'manual' && (
+          <textarea
+            className="input small-copy"
+            readOnly
+            rows={6}
+            aria-label="Workout log text"
+            value={exportText}
+            onFocus={event => event.currentTarget.select()}
+          />
+        )}
+    </CardFeedback>
   );
 }

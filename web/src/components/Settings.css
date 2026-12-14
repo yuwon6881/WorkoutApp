@@ -65,27 +65,8 @@
 }
 
 /* A failed preference save sits above the sections with its two remedies on the trailing edge. */
-.settings-save-failure {
-  display: grid;
-  gap: 10px;
+.card-feedback.settings-save-failure {
   margin: -12px 0 28px;
-}
-
-.settings-save-failure > .card-feedback {
-  margin: 0;
-}
-
-.settings-save-actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-@media (max-width: 639px) {
-  .settings-save-actions .button {
-    min-height: 44px;
-  }
 }
 
 .settings-shell {

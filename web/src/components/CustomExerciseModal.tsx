@@ -9,6 +9,7 @@ import { Modal } from './ui/Modal';
 import { MultiSelect, Select } from './ui/Select';
 import { SegmentedControl } from './ui/SegmentedControl';
 import './CustomExerciseModal.css';
+import {InlineError} from './ui/InlineError';
 
 const MUSCLE_OPTIONS = [
   'Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Biceps',
@@ -148,7 +149,7 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
         </div>
       </details>
       <p className="muted">Weights follow the default for its equipment. Give it its own from the exercise details or Settings.</p>
-      {error && <div className="error-text" role="alert">{error}</div>}
+      {error && <InlineError>{error}</InlineError>}
     </form>
     {/* A direct child of the dialog, so the shared sticky footer keeps it in view on long forms. */}
     <div className="modal-actions">

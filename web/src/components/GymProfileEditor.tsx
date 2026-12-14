@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import type { Exercise, GymEquipmentGroup, GymEquipmentItem, GymExerciseOverride, GymProfile } from '../types';
 import { api } from '../lib/api';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { Switch } from './ui/Switch';
@@ -71,7 +72,7 @@ export function GymProfileEditor({ profile, equipment, busy, error, onClose, onS
   return <Modal title={`Edit ${profile.name}`} wide onClose={onClose}>
     <form className="gym-dialog-form" noValidate onSubmit={event => { event.preventDefault(); save(); }}>
       <div className="modal-body gym-editor">
-      {error && <div className="error-banner" role="alert">{error}</div>}
+      {error && <CardFeedback message={error} />}
       <Field label="Name" name="gym-name" value={name} maxLength={NAME_LIMIT} autoComplete="off" error={nameError}
         onChange={event => { setName(event.target.value); setNameError(''); }} />
       <p className="muted small-copy">Turn off what this gym does not have. Exercises that need it are flagged wherever they appear.</p>

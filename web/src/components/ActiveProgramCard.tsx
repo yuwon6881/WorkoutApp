@@ -13,6 +13,7 @@ import { ProgramWeekChecklist } from './ProgramWeekChecklist';
 import { ProgramWeekMeter } from './ProgramWeekMeter';
 import { SlotCardHeader } from './SlotCardHeader';
 import { useCachedViewRead } from './useCachedViewRead';
+import {InlineError} from './ui/InlineError';
 
 export type SlotCardActions = {
   busy: boolean;
@@ -182,8 +183,8 @@ export function ActiveProgramCard({ program, exercises, unit, onStart, onPreview
             onChange={event => setResetPhrase(event.target.value.trim().toUpperCase())} aria-describedby={`reset-program-week-hint-${program.id}`} />
         </label>
         <small id={`reset-program-week-hint-${program.id}`}>This cannot be undone. The current week will start again at day one.</small>
-        {hasActiveWorkout && <p className="error-text" role="alert">Finish or discard the active workout first.</p>}
-        {resetError && <p className="error-text" role="alert">{resetError}</p>}
+        {hasActiveWorkout && <InlineError>Finish or discard the active workout first.</InlineError>}
+        {resetError && <InlineError>{resetError}</InlineError>}
         <div className="modal-actions">
           <Button type="button" disabled={resetBusy} onClick={() => { setResetOpen(false); setResetPhrase(''); }}>Cancel</Button>
           <Button type="submit" variant="destructive" disabled={resetPhrase !== 'RESET' || resetBusy || hasActiveWorkout}>

@@ -13,6 +13,7 @@ import { Select } from './ui/Select';
 import { ExerciseLibrary } from './Exercises';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
 import { WorkoutPrescriptionCard } from './WorkoutPrescriptionCard';
+import {InlineError} from './ui/InlineError';
 
 const FOCUS_OPTIONS = [
   'Hypertrophy', 'Strength', 'Powerbuilding', 'Full Body', 'Upper Body', 'Lower Body',
@@ -332,9 +333,9 @@ export function WorkoutEditorModal({
 
         <div className="modal-actions">
           {error && (
-            <p role="alert" className="error-text modal-actions-error">
+            <InlineError className="modal-actions-error" live="off">
               {error}
-            </p>
+            </InlineError>
           )}
           {draft.id && draft.canRestore && (
             <Button variant="tertiary" disabled={busy} onClick={() => void handleRestoreWorkout()}>

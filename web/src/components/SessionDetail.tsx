@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { AlertTriangle, Clock3, Dumbbell, Layers, RefreshCw, RotateCcw, Trophy, WifiOff } from 'lucide-react';
+import { Clock3, Dumbbell, Layers, RefreshCw, RotateCcw, Trophy, WifiOff } from 'lucide-react';
 import type { Exercise, Preferences, Session, SessionExercise } from '../types';
 import type { FinishSync } from '../lib/backgroundSyncRetry';
 import { getSessionMuscleCredits } from '../lib/sessionMuscles';
@@ -110,11 +110,8 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
 /// Where a finish saved on this device stands. A refusal is an alert with a way to the workout,
 /// since nothing else reaches a finished workout that is still waiting to be saved.
 function SyncNote({ sync, onReview }: { sync: FinishSync; onReview?: () => void }) {
-  if (sync.kind === 'failed') return <div className="session-summary-sync failed" role="alert">
-    <AlertTriangle size={15} aria-hidden="true" />
-    <span>Not saved yet: {sync.message}</span>
-    {onReview && <Button variant="tertiary" onClick={onReview}>Open workout</Button>}
-  </div>;
+  if (sync.kind === 'failed') return <CardFeedback className="session-summary-sync-failed" title="Not saved yet" message={sync.message}
+    action={onReview ? { label: 'Open workout', onClick: onReview } : undefined} />;
   return <p className="session-summary-sync" role="status">
     {sync.kind === 'retrying' ? <RefreshCw size={15} aria-hidden="true" /> : <WifiOff size={15} aria-hidden="true" />}
     <span>{sync.kind === 'retrying'

@@ -5,6 +5,7 @@ import { targetReserve } from '../lib/liveAdjustment';
 import { restOptions, targetRirLabel } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { DemoLink } from './ui/DemoLink';
 import { Select } from './ui/Select';
 import { RpeControl } from './ui/RpeControl';
@@ -191,10 +192,7 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
       </div>
     </div>
     {restoreError && (
-      <div className="inline-error restore-error" role="alert">
-        <span>{restoreError}</span>
-        <Button variant="tertiary" onClick={() => void handleRestore()}>Retry</Button>
-      </div>
+      <CardFeedback className="restore-error" message={restoreError} action={{ label: 'Retry', onClick: () => void handleRestore() }} />
     )}
     <div className="import-exercise-body iex-body">
       <div className="import-exercise-col import-exercise-details-col iex-details-col">

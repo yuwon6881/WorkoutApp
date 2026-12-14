@@ -5,6 +5,7 @@ import { Modal } from './ui/Modal';
 import { AddWeekModal } from './AddWeekModal';
 import { isExerciseEmpty } from '../lib/importDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
+import {InlineError} from './ui/InlineError';
 
 /// Every confirmation the structure editor can raise. They are grouped so the outline itself stays
 /// a layout, and each one names exactly what it removes before it removes it.
@@ -38,7 +39,7 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
           <Field label="Block name" name="block-name" value={renameValue} autoFocus maxLength={80}
             onChange={event => setRenameValue(event.currentTarget.value)} />
           {duplicateName(renameValue, renameBlock.id)
-            && <p className="error-text" role="alert">Each block needs a different name.</p>}
+            && <InlineError>Each block needs a different name.</InlineError>}
         </div>
         <div className="modal-actions">
           <Button variant="tertiary" onClick={() => setRenameBlock(null)}>Cancel</Button>

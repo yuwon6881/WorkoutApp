@@ -6,6 +6,7 @@ import { getRirColorClass, RirChips } from './RpeControl';
 import './RepsRirControl.css';
 import { haptic } from '../../lib/platform';
 import { validateInteger } from '../../lib/validation';
+import {InlineError} from './InlineError';
 
 type Entry = { text: string; rir: number | null; replace: boolean };
 
@@ -106,7 +107,7 @@ export function RepsRirControl({ name, label, hint = null, targetRir = [], reps,
       <div className="modal-body reps-rir-entry">
         <p>{label}{hint && <span className="reps-entry-hint">Target {hint}</span>}</p>
         <div className="reps-entry-value" aria-live="polite"><strong>{entry.text || '—'}</strong><span>reps</span></div>
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <InlineError>{error}</InlineError>}
         {trackRir && <div className="reps-entry-effort">
           <span className="muted">Reps in reserve</span>
           <div className="reps-entry-effort-rail"><RirChips value={entry.rir} ariaLabel={`${label} RIR`}

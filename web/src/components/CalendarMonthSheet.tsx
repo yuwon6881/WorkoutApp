@@ -10,6 +10,7 @@ import {
   type CalendarMonth
 } from '../lib/calendarMonth';
 import './CalendarMonthSheet.css';
+import {InlineError} from './ui/InlineError';
 
 const MONTH_LONG = new Intl.DateTimeFormat('en', { month: 'long' });
 const MONTH_SHORT = new Intl.DateTimeFormat('en', { month: 'short' });
@@ -192,7 +193,7 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
           <div><dt>Sets</dt><dd>{totals?.workingSets ?? '–'}</dd></div>
           <div><dt>Time</dt><dd>{totals?.trainingMinutes != null ? <>{totals.trainingMinutes}<small> min</small></> : '–'}</dd></div>
         </dl>
-        {error && <p className="calendar-sheet-error" role="status">{error}</p>}
+        {error && <InlineError className="calendar-sheet-error" live="status">{error}</InlineError>}
       </div>
     </Modal>
   );

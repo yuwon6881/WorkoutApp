@@ -1,0 +1,51 @@
+/* Inline messages pair the tone colour with an icon so the meaning never rests on colour alone. */
+.inline-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--red);
+  font-size: var(--font-secondary);
+  font-weight: 560;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.inline-error > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.inline-error > span {
+  min-width: 0;
+}
+
+.inline-error.hint {
+  color: var(--muted);
+}
+
+.inline-error.hint > svg {
+  color: var(--blue);
+}
+
+/* Beats `.field span`, which truncates the field's label to one line. */
+.field > .field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 0;
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.45;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.field > .field-error > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}

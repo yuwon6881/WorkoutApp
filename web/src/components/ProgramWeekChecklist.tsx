@@ -13,6 +13,7 @@ import { WorkoutDaySkeleton } from './WorkoutDaySkeleton';
 import { ReadOnlyDay } from './ReadOnlyDay';
 import { useStartPreviewLoads } from './useStartPreviewLoads';
 import './ProgramWeekChecklist.css';
+import {InlineError} from './ui/InlineError';
 
 export function ProgramWeekChecklist({
   program,
@@ -212,7 +213,7 @@ export function ProgramWeekChecklist({
       {hasActiveWorkout && program.active && <p className="program-week-note">Finish or discard the active workout before starting, skipping, or resetting a day.</p>}
     </> : <p className="program-week-note">Activate this program to begin its first week.</p>}
 
-    {error && <p className="error-text program-week-error" role="alert">{error}</p>}
+    {error && <InlineError className="program-week-error">{error}</InlineError>}
 
     {openDay && (
       <Modal

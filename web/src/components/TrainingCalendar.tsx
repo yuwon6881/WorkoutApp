@@ -12,6 +12,7 @@ import { TrainingCalendarWeek } from './TrainingCalendarWeek';
 import { useCalendarActivity } from './useCalendarActivity';
 import { calendarWeekRange, calendarWeekRelative, calendarWeekTotals, type CalendarWeekSummary } from '../lib/calendarWeekSummary';
 import { ProgressStats } from './ProgressPanels';
+import {InlineError} from './ui/InlineError';
 
 const loadMonthSheet = () => import('./CalendarMonthSheet');
 const CalendarMonthSheet = lazy(() => loadMonthSheet().then(module => ({ default: module.CalendarMonthSheet })));
@@ -138,7 +139,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
         </div>
       </div>
 
-      {calendarError && <p className="muted calendar-error">{calendarError}</p>}
+      {calendarError && <InlineError className="calendar-error" live="status">{calendarError}</InlineError>}
       {sheetOpen && (
         <Suspense fallback={null}>
           <CalendarMonthSheet

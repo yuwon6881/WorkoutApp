@@ -307,7 +307,7 @@
   border: 1px solid var(--red-border);
 }
 
-.exercise-history-clearing > .error-text {
+.exercise-history-clearing > .inline-error {
   flex-basis: 100%;
 }
 

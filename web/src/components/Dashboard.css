@@ -44,7 +44,4 @@
   .overview-hero-calendar-grid > .overview-calendar-column {
     order: 2;
   }
-  .overview-hero-calendar-grid > .overview-main-column > .error-banner {
-    order: 3;
-  }
 }

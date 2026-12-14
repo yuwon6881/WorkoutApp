@@ -3,6 +3,7 @@ import { Watch } from 'lucide-react';
 import { api } from '../lib/api';
 import type { WatchDevice } from '../types';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { Field } from './ui/Field';
 import { formatPairingCode, isCompletePairingCode } from '../lib/watchPairingCode';
 import './WatchPairingSettings.css';
@@ -69,7 +70,7 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
           </Button>
         </div>
       </form>
-      {error && <p className="error-banner watch-pairing-error" role="alert">{error}</p>}
+      {error && <CardFeedback className="watch-pairing-error" message={error} />}
       {devices.length > 0 && <ul className="watch-device-list" aria-label="Connected Wear OS devices">
         {devices.map(device => (
           <li className="watch-device-row" key={device.id}>

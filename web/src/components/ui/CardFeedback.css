@@ -12,6 +12,14 @@
   overflow-wrap: anywhere;
 }
 
+.card-feedback:where(:first-child) {
+  margin-top: 0;
+}
+
+.card-feedback:where(:last-child) {
+  margin-bottom: 0;
+}
+
 .card-feedback.warning {
   color: var(--amber);
 }
@@ -42,6 +50,19 @@
   min-width: 0;
   min-height: 34px;
   flex: 1;
+}
+
+.card-feedback-content.no-actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
 }
 
 .card-feedback-copy {
@@ -92,14 +113,6 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   user-select: text;
-}
-
-.error-banner > svg {
-  color: var(--red);
-}
-
-.error-banner[role=status] > svg {
-  color: var(--blue);
 }
 
 .recovery-error-icon {
@@ -166,7 +179,6 @@
   }
 
   .card-feedback .button {
-    justify-self: end;
     min-height: 44px;
   }
 

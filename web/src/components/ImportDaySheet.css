@@ -90,14 +90,7 @@
 }
 
 /* Save error text */
-.ids-day-editor .error-text {
-  padding: 10px 14px;
-  border-radius: var(--radius-control, 10px);
-  border: 1px solid var(--red-border);
-  background: var(--red-soft);
-  color: var(--red);
-  font-size: var(--font-secondary);
-  line-height: 1.4;
+.ids-day-editor .inline-error {
   margin: 0;
 }
 
@@ -422,7 +415,7 @@
   outline-offset: -2px;
   color: var(--text);
 }
-.gym-switcher-quiet .error-text {
+.gym-switcher-quiet .inline-error {
   margin: 0;
   padding: 0 14px 10px;
 }
@@ -430,7 +423,7 @@
   .gym-switcher-quiet .custom-select-trigger {
     padding: 8px 12px;
   }
-  .gym-switcher-quiet .error-text {
+  .gym-switcher-quiet .inline-error {
     padding: 0 12px 10px;
   }
 }

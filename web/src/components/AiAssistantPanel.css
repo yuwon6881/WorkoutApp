@@ -329,14 +329,9 @@
 }
 
 /* Error: the shared banner, docked above the composer */
-.ai-chat-error {
+.card-feedback.ai-chat-error {
   flex-shrink: 0;
   margin: 0 16px 12px;
-}
-
-.ai-chat-error > span {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Composer */
@@ -423,7 +418,7 @@
     padding-inline: 12px;
   }
 
-  .ai-chat-error {
+  .card-feedback.ai-chat-error {
     margin-inline: 12px;
   }
 }

@@ -3,6 +3,7 @@ import { Dumbbell, MapPin } from 'lucide-react';
 import { ApiError } from '../lib/api';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { Select } from './ui/Select';
+import {InlineError} from './ui/InlineError';
 
 /// Picks the gym the next workout is done at. Only shown when there is more than one gym; the
 /// server refuses a switch while a workout is open, so this lives on the start preview. The quiet
@@ -36,6 +37,6 @@ export function GymSwitcher({ quiet = false }: { quiet?: boolean }) {
       options={gym.profiles.map(profile => ({ value: profile.id, label: profile.name }))}
       onChange={id => void change(id)}
     />
-    {error && <p className="error-text" role="alert">{error}</p>}
+    {error && <InlineError>{error}</InlineError>}
   </div>;
 }

@@ -1,8 +1,8 @@
-import { AlertTriangle } from 'lucide-react';
 import type { RestState } from '../lib/restTimer';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
 import { WorkoutRestDock } from './WorkoutRestDock';
+import {InlineError} from './ui/InlineError';
 
 /// The bottom of the sheet. Sets are logged with their own tick, so the footer only appears when it
 /// has something to say: an error or, once every working set is logged, the way to finish. Above it,
@@ -36,12 +36,7 @@ export function WorkoutFooter({
       {dock}
       <div className="workout-footer">
         <div className="workout-footer-actions">
-          {error && (
-            <div className="workout-footer-error" role="alert">
-              <AlertTriangle size={15} aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
+          {error && <InlineError className="workout-footer-error">{error}</InlineError>}
           {canFinish && (
             <Button variant="primary" className="workout-finish-btn" aria-label="Finish workout" disabled={busy} onClick={onFinish}>
               Finish workout

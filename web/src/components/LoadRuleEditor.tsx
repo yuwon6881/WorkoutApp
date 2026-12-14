@@ -8,6 +8,7 @@ import { Field } from './ui/Field';
 import { SegmentedControl, type SegmentOption } from './ui/SegmentedControl';
 import { AvailableWeightPicker } from './AvailableWeightPicker';
 import './LoadRuleEditor.css';
+import {InlineError} from './ui/InlineError';
 
 type Mode = 'increment' | 'weights' | 'reps';
 
@@ -72,7 +73,7 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
     </div>}
     {mode === 'weights' && <div className="load-rule-body">
       <AvailableWeightPicker unit={unit} initial={weights} busy={busy} onChange={next => { setWeights(next); setFieldError(''); }} />
-      {fieldError ? <p className="load-rule-error" role="alert">{fieldError}</p> : <p>Suggested weights come only from this list.</p>}
+      {fieldError ? <InlineError className="load-rule-error">{fieldError}</InlineError> : <p>Suggested weights come only from this list.</p>}
     </div>}
     {mode === 'reps' && <div className="load-rule-body"><p>Keep the same weight and progress by reps.</p></div>}
     <div className="modal-actions load-rule-actions">

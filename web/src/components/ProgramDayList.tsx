@@ -14,6 +14,7 @@ import { ExerciseBatchScopeModal } from './ExerciseBatchScopeModal';
 import { dayTitle, isGenericDayTitle } from '../lib/dayTitle';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import './ProgramDayList.css';
+import {InlineError} from './ui/InlineError';
 
 type DragState = { lineId: string; overIndex: number; side: 'before' | 'after' };
 
@@ -257,7 +258,7 @@ export function ProgramDayList({
           />}
         </div>
         <div className={`modal-actions ${daySave.unsavedCount > 0 ? '' : 'dismiss-only'}`.trim()}>
-          {daySave.error && !daySave.review && <span className="error-text" role="alert">{daySave.error}</span>}
+          {daySave.error && !daySave.review && <InlineError>{daySave.error}</InlineError>}
           {/* Edits are held until this one save, so it leads while anything is unsaved. */}
           <Button variant={daySave.unsavedCount > 0 ? 'secondary' : 'primary'} onClick={closeModal}>Done</Button>
           {daySave.unsavedCount > 0 && <Button variant="primary" disabled={daySave.saving} onClick={daySave.requestSave}>

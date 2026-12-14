@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { AlertTriangle, SquarePen, Sparkles, X } from 'lucide-react';
+import { SquarePen, Sparkles, X } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { AiActionReview } from './ai/AiActionReview';
 import { AiComposer } from './ai/AiComposer';
 import { AiEmptyState } from './ai/AiEmptyState';
@@ -57,12 +58,10 @@ export function AiAssistantPanel({ isOpen, onClose, onActions, invocation, onInv
           {chat.pendingActionBatches.map(batch => <AiActionReview key={batch.batchId} batch={batch} disabled={disabled}
             onResolve={decision => void chat.resolveBatch(batch.batchId, decision)} />)}
         </AiLog>
-        {chat.error && <div className="error-banner ai-chat-error" role="alert">
-          <AlertTriangle size={17} aria-hidden="true" />
-          <span>{chat.error}</span>
-          {chat.lastFailedTurn ? <Button disabled={disabled} onClick={chat.retryLastFailedTurn}>Retry message</Button>
-            : <Button disabled={disabled} onClick={() => void chat.hydrate()}>Reload conversation</Button>}
-        </div>}
+        {chat.error && <CardFeedback className="ai-chat-error" message={chat.error}
+          action={chat.lastFailedTurn
+            ? {label: 'Retry message', onClick: chat.retryLastFailedTurn, disabled}
+            : {label: 'Reload conversation', onClick: () => void chat.hydrate(), disabled}} />}
         <AiComposer value={chat.input} onChange={chat.setInput} onSubmit={() => void chat.sendMessage()}
           onStop={chat.stopTurn} isSending={chat.isSending} disabled={disabled} />
       </div>

@@ -3,6 +3,7 @@ import { Loader2, RotateCcw } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import './ImportRestoreDraftModal.css';
+import {InlineError} from './ui/InlineError';
 
 /// Confirms throwing away every manual change and returning the draft to the first extraction.
 export function ImportRestoreDraftModal({ onClose, onRestore }: {
@@ -33,7 +34,7 @@ export function ImportRestoreDraftModal({ onClose, onRestore }: {
         <p className="muted irev-modal-secondary">
           All manual adjustments made since extraction will be replaced with the default baseline.
         </p>
-        {error && <p className="error-text irev-modal-error" role="alert">{error}</p>}
+        {error && <InlineError className="irev-modal-error">{error}</InlineError>}
       </div>
       <div className="modal-actions irev-modal-actions">
         <Button variant="secondary" className="irev-modal-btn" disabled={restoring} onClick={onClose}>

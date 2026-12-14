@@ -5,6 +5,7 @@ import { ApiError, api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
 import { formatSets, orderBreakdownGroups, peakSets, RANGES } from '../lib/muscleBalance';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { Select } from './ui/Select';
 import { MotionPanel, useReducedMotion } from './ui/Motion';
 import { BodyMap, MuscleDetail } from './BodyMap';
@@ -138,12 +139,10 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
       </div>
 
       {error && (
-        <div className="error-banner muscle-balance-error" role="alert">
-          <span>{error}</span>
-          <Button variant="tertiary" onClick={() => setRetry(value => value + 1)}>
+        <CardFeedback className="muscle-balance-error" message={error}
+          actions={<Button variant="secondary" onClick={() => setRetry(value => value + 1)}>
             <RotateCw size={15} />Retry
-          </Button>
-        </div>
+          </Button>} />
       )}
 
       {!view && loading && (

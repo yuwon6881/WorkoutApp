@@ -13,6 +13,7 @@ import { useGymAvailabilityCheck } from '../lib/gymAvailability';
 import { writtenMovementKey } from '../lib/draftExerciseSwap';
 import './ImportReview.css';
 import './ImportUncertainty.css';
+import {InlineError} from './ui/InlineError';
 
 /// Decides which field or surface within an exercise to highlight when inspecting an uncertainty issue.
 export function resolveUncertaintyTargetField(issue: {
@@ -74,7 +75,7 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
       <details open={repeatIssues.length > 0}>
         <summary>Review repeating days{repeatIssues.length ? ` · ${repeatIssues.length} to fix` : ''}</summary>
         <p>Days in one group are the same workout day, even in alternating weeks. Exercises with the same link on those days receive each other's changes when you finish a workout. Open a day to edit its group and links. Unlinked exercises change only when you pick each workout.</p>
-        {repeatIssues.map(issue => <p className="error-text" role="alert" key={issue}>{issue}</p>)}
+        {repeatIssues.map(issue => <InlineError key={issue}>{issue}</InlineError>)}
         {[...new Set(draft.workouts.filter(d => !d.isRestDay).map(d => d.repeatGroup || ''))].map(group =>
           <section key={group}><strong>{group || 'Unlinked'}</strong>
             {draft.workouts.filter(d => !d.isRestDay && (d.repeatGroup || '') === group).map(d =>

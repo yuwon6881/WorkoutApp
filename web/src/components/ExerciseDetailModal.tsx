@@ -20,6 +20,7 @@ import { ExerciseProgressTable } from './ExerciseProgressTable';
 import { ExerciseRepMaxes } from './ExerciseRepMaxes';
 import { useExerciseInsight } from './useExerciseInsight';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { Modal } from './ui/Modal';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { Select } from './ui/Select';
@@ -110,7 +111,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
           {(loadNote || adjustable) && <p className="muted">{loadNote ?? weightBasisDescription(exercise)}</p>}
         </div>
 
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <CardFeedback title="Could not load this exercise" message={error} />}
         {!insight && !error && <div className="skeleton detail-loading" aria-label="Loading exercise details" />}
         {insight && !hasHistory && <div className="exercise-detail-panel" hidden={!onProgress}>
           <ExerciseProgressEmpty exerciseName={exercise.name} />

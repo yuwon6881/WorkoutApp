@@ -431,12 +431,13 @@ export function WorkoutActiveExercise({
               perSide={canEnterPerSide(libraryExercise)} onClose={closeWeights} onChanged={settings => {
                 setSavedLoads({ exerciseId: libraryExercise.id, unit, settings });
                 return onWeightSettingsSaved?.(libraryExercise.id, settings);
-              }} /> : <div role="status">
-              <p>{catalogError || (catalogAnswered
-                ? 'This exercise is no longer in your library, so its weights cannot be changed here.'
-                : 'Loading weight settings…')}</p>
-              {catalogError && <Button variant="secondary" onClick={loadCatalog}>Retry</Button>}
-            </div>}
+              }} /> : catalogError
+              ? <CardFeedback message={catalogError} action={{ label: 'Retry', onClick: loadCatalog }} />
+              : <div role="status">
+                <p>{catalogAnswered
+                  ? 'This exercise is no longer in your library, so its weights cannot be changed here.'
+                  : 'Loading weight settings…'}</p>
+              </div>}
           </div>
         </Modal>
       )}
@@ -465,7 +466,7 @@ export function WorkoutActiveExercise({
       {swapOpen && (
         <Modal wide title={`Swap ${exercise.name}`} onClose={() => setSwapOpen(false)}>
           <div className="modal-body">
-            {catalogError && <div role="status"><p>{catalogError}</p><Button variant="secondary" onClick={loadCatalog}>Retry exercises</Button></div>}
+            {catalogError && <CardFeedback message={catalogError} action={{ label: 'Retry exercises', onClick: loadCatalog }} />}
             <p className="source">
               Prescribed sets, reps, and targets stay with the slot. Swapping is only available before any sets are completed.
             </p>

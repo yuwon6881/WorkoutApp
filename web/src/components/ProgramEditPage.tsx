@@ -138,7 +138,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
         Weeks and blocks with passed days cannot be moved or deleted, but pending days in them are still editable.
         {locks.pinnedDayIds.size > 0 && ' A day with a workout in progress can still be edited, but cannot be deleted or moved to another week.'}
       </p>}
-      {notice && <div className="error-banner" role="alert"><span>{notice}</span></div>}
+      {notice && <CardFeedback message={notice} />}
       {saveError && <CardFeedback message={saveError.message}
         action={saveError.conflict ? { label: 'Reload program', onClick: () => void load() } : undefined} />}
       <DraftOutline draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}

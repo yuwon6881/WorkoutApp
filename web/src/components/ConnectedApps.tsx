@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Link2, RefreshCw, Salad, Unlink } from 'lucide-react';
+import { Link2, RefreshCw, Salad, Unlink } from 'lucide-react';
 import { ApiError, api } from '../lib/api';
 import { consumeCentralAuthError } from '../lib/centralAuthError';
 import { Button } from './ui/Button';
@@ -106,10 +106,7 @@ export function ConnectedApps() {
         </span>
       </header>
       {bannerNotice && (
-        <div className="error-banner" role="alert">
-          <AlertTriangle size={17} aria-hidden="true" />
-          <span>{bannerNotice.message}</span>
-        </div>
+        <CardFeedback message={bannerNotice.message} />
       )}
       <div className="integration-description">
         {connectionState === 'loading' && 'Checking Fitness Account…'}

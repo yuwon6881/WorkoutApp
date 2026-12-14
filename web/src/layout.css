@@ -3,11 +3,10 @@
 
 /* A form error pinned in a dialog footer, directly above the action that raised it, so it is
    never scrolled out of sight at the bottom of a long form. */
-.modal-actions-error.error-text {
+.modal-actions-error.inline-error {
   flex: 1 0 100%;
+  justify-content: flex-end;
   margin: 0 0 4px;
-  color: var(--red);
-  font-size: var(--font-secondary);
   text-align: right;
 }
 

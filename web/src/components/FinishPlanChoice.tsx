@@ -4,6 +4,7 @@ import type { FinishPlanOption, FinishPlanTarget } from '../lib/finishPlanContra
 import { applicableOptions, selectionPreview } from '../lib/finishPlanSelection';
 import './ExerciseScopeOptions.css';
 import { CardFeedback } from './ui/CardFeedback';
+import {InlineError} from './ui/InlineError';
 
 function OptionReview({ option, targets, ids, choose }: {
   option: FinishPlanOption;
@@ -53,8 +54,8 @@ export function FinishPlanChoice({ update, disabled }: { update: FinishPlanUpdat
         {affected.length} future {affected.length === 1 ? 'workout' : 'workouts'} will be updated.
       </p>
     )}
-    {update.conflicts.length > 0 && <p className="error-text" role="alert">
+    {update.conflicts.length > 0 && <InlineError>
       Two changed exercises would both update {update.conflicts.join(', ')}. Keep only one of them for that workout.
-    </p>}
+    </InlineError>}
   </fieldset>;
 }

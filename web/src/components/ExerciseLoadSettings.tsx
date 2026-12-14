@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api';
 import { describeLoad, describeSource, type ExerciseLoadSettings as Settings, type LoadRule } from '../lib/exerciseLoads';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { Modal } from './ui/Modal';
 import { SettingRow } from './ui/SettingRow';
 import { LoadRuleEditor } from './LoadRuleEditor';
@@ -78,8 +79,8 @@ export function ExerciseLoadSettings({ exerciseId, exerciseName, unit, perSide =
     : gym?.active.name ?? 'your active gym';
   const inherited = settings?.inherited;
   const group = inherited?.equipmentGroup ?? null;
-  const failure = error && <div className="error-banner" role="alert">{error} <Button variant="secondary" disabled={busy}
-    onClick={() => setReload(current => current + 1)}>Reload settings</Button></div>;
+  const failure = error && <CardFeedback message={error}
+    action={{label: 'Reload settings', onClick: () => setReload(current => current + 1), disabled: busy}} />;
   const weightEditor = <>
     {failure}
     {!settings && !error && <p className="muted" role="status">Loading weight settings…</p>}

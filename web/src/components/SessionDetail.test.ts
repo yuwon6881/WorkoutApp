@@ -74,7 +74,8 @@ describe('SessionDetail', () => {
       onClose: () => undefined
     }));
 
-    expect(markup).toContain('Not saved yet: A set is missing its reps.');
+    expect(markup).toContain('<strong>Not saved yet</strong>');
+    expect(markup).toContain('A set is missing its reps.');
     expect(markup).toContain('Open workout');
     expect(markup).toContain('role="alert"');
   });

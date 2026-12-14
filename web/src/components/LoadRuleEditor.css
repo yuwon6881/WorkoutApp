@@ -7,7 +7,6 @@
 .load-rule-heading, .load-weight-label, .load-stepper-field > span:first-child { color: var(--muted); font-size: 14px; font-weight: 500; }
 .load-rule-modes.segmented { display: grid; width: 100%; min-width: 0; }
 .load-rule-modes.segmented > .button { padding-inline: 8px; }
-.load-rule-editor .load-rule-error { color: var(--red); }
 
 /* Phones stack the label, a full-width −/+ field, then the explanation. Wider dialogs read it as a
    settings row: label and explanation on the left, a compact stepper on the trailing edge, so the

@@ -5,6 +5,7 @@ import { api, ApiError } from '../lib/api';
 import { describeLoad, describeSource, type EquipmentLoad, type LoadRule, type LoadSettingsOverview } from '../lib/exerciseLoads';
 import { equipmentGroupInfo } from '../lib/equipmentGroups';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { LiftLoader } from './ui/LiftLoader';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
@@ -92,9 +93,8 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
     } finally { setBusy(false); }
   }
 
-  if (error && (!loaded || loaded.gymId !== gym.id)) return <div className="error-banner" role="alert">
-    {error} <Button variant="secondary" onClick={() => setReload(value => value + 1)}>Retry</Button>
-  </div>;
+  if (error && (!loaded || loaded.gymId !== gym.id)) return <CardFeedback title="Could not load weight settings" message={error}
+    action={{label: 'Retry', onClick: () => setReload(value => value + 1)}} />;
   if (!loaded) return <div role="status" aria-label="Loading weight settings">
     {[0, 1, 2, 3].map(row => <SettingRow key={row} className="load-settings-placeholder"
       label={<span className="skeleton load-settings-label-placeholder" />} description={<span className="skeleton load-settings-value-placeholder" />}>
@@ -111,8 +111,8 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
   const groups = overview.equipment.filter(item => item.exerciseCount > 0 || item.source === 'equipment');
 
   return <>
-    {error && !editing && <div className="error-banner" role="alert">{error} <Button variant="secondary"
-      onClick={() => { setLoaded(null); setReload(value => value + 1); }}>Reload settings</Button></div>}
+    {error && !editing && <CardFeedback message={error}
+      action={{label: 'Reload settings', onClick: () => { setLoaded(null); setReload(value => value + 1); }}} />}
 
     <div className="load-settings-rows">
       <div inert={switching} className={loadingGymId === gym.id && switching ? 'load-settings-pending' : undefined}>
@@ -138,11 +138,11 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
     {editing && <Modal title={`${equipmentGroupInfo(editing.group).label} weights`} onClose={() => !busy && setEditing(null)}>
       <div className="modal-body">
         <p className="muted">Weight settings for {gym.name}.</p>
-        {error && <div className="error-banner" role="alert">{error} <Button variant="secondary" onClick={() => {
+        {error && <CardFeedback message={error} action={{label: 'Reload settings', onClick: () => {
           setLoaded(null);
           setEditing(null);
           setReload(value => value + 1);
-        }}>Reload settings</Button></div>}
+        }}} />}
         <LoadRuleEditor unit={shown} name={`equipment-${editing.group}`} busy={busy}
           rule={{ loadStepKg: editing.ownStepKg, availableLoadsKg: editing.ownAvailableLoadsKg }}
           perSide={equipmentGroupInfo(editing.group).perSide} inheritedStepKg={editing.appDefaultStepKg}

@@ -4,6 +4,7 @@ import { Pencil, Plus } from 'lucide-react';
 import type { GymProfile, GymsView, Unit } from '../types';
 import { api, ApiError } from '../lib/api';
 import { Button } from './ui/Button';
+import { CardFeedback } from './ui/CardFeedback';
 import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
@@ -93,7 +94,7 @@ export function GymProfileSettings({ unit, notify, onWeightsChanged }: {
   }
 
   if (!view) return error
-    ? <div className="error-banner" role="alert">{error} <Button variant="secondary" onClick={() => setReload(value => value + 1)}>Retry</Button></div>
+    ? <CardFeedback title="Could not load your gyms" message={error} action={{label: 'Retry', onClick: () => setReload(value => value + 1)}} />
     : <div className="panel settings-card" role="status" aria-label="Loading your gyms"><Skeleton className="load-settings-skeleton" /></div>;
 
   const editingProfile = view.profiles.find(profile => profile.id === editing) ?? null;
@@ -101,7 +102,7 @@ export function GymProfileSettings({ unit, notify, onWeightsChanged }: {
 
   return <>
     {/* An open dialog shows its own failure; the page banner would sit behind it. */}
-    {error && !adding && !editing && <div className="error-banner" role="alert">{error}</div>}
+    {error && !adding && !editing && <CardFeedback message={error} />}
     <article className="panel settings-card load-settings-group gym-settings" aria-labelledby="gym-settings-title">
       <h3 id="gym-settings-title">Your gyms</h3>
       <p className="muted">
@@ -133,7 +134,7 @@ export function GymProfileSettings({ unit, notify, onWeightsChanged }: {
     {adding && <Modal title="Add a gym" onClose={() => !busy && setAdding(false)}>
       <form className="gym-dialog-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
         <div className="modal-body gym-create-form">
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <CardFeedback message={error} />}
         <Field label="Name" name="gym-name" value={name} maxLength={NAME_LIMIT} autoComplete="off" error={nameError}
           onChange={event => { setName(event.target.value); setNameError(''); }} />
         <Select label="Start from" value={copyFrom} onChange={setCopyFrom}
