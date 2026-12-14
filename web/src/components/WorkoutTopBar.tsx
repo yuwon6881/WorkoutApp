@@ -1,4 +1,4 @@
-import { ChevronDown, Clock3, Flag, Info, Pause, Percent, Play, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Clock3, Flag, Info, Pause, Percent, Play, RotateCcw, Timer, Trash2, WifiOff } from 'lucide-react';
 import type { RestAction, Session } from '../types';
 import type { RestState } from '../lib/restTimer';
 import type { RestMode } from '../lib/restRange';
@@ -185,8 +185,17 @@ export function WorkoutTopBar({
               Paused
             </span>
           )}
-          {planned > 0 && <span className="workout-top-sets">{Math.min(done, planned)}/{planned} sets</span>}
-          {problem && <span className={`workout-sync-status ${problem.tone}`} aria-hidden="true">{problem.label}</span>}
+          {(planned > 0 || problem) && (
+            <div className="workout-top-submeta">
+              {planned > 0 && <span className="workout-top-sets">{Math.min(done, planned)}/{planned} sets</span>}
+              {problem && (
+                <span className={`workout-sync-status ${problem.tone}`} aria-hidden="true">
+                  {problem.tone === 'offline' ? <WifiOff size={12} /> : <AlertTriangle size={12} />}
+                  {problem.label}
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <WorkoutRestBar rest={rest} nextUp={nextUp} disabled={restDisabled} onRestMutate={onRestMutate} />
       </div>

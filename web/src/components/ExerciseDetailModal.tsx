@@ -69,7 +69,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   onChanged?: () => Promise<void> | void;
 }) {
   const [detailTab, setDetailTab] = useState<DetailTab>('progress');
-  const { insight, range, setRange, error, setError, rangeLoading, historyBusy, moreHistory, historyCleared } = useExerciseInsight(exercise.id, onChanged);
+  const { insight, range, setRange, error, setError, retry, rangeLoading, historyBusy, moreHistory, historyCleared } = useExerciseInsight(exercise.id, onChanged);
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const customDeletable = exercise.isCustom && !exercise.archived && !insight?.archived;
@@ -111,7 +111,8 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
           {(loadNote || adjustable) && <p className="muted">{loadNote ?? weightBasisDescription(exercise)}</p>}
         </div>
 
-        {error && <CardFeedback title="Could not load this exercise" message={error} />}
+        {error && <CardFeedback title="Could not load this exercise" message={error}
+          action={{ label: 'Retry', onClick: () => void retry() }} />}
         {!insight && !error && <div className="skeleton detail-loading" aria-label="Loading exercise details" />}
         {insight && !hasHistory && <div className="exercise-detail-panel" hidden={!onProgress}>
           <ExerciseProgressEmpty exerciseName={exercise.name} />

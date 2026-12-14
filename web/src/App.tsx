@@ -42,6 +42,7 @@ import { useWorkoutCompletion } from './app/useWorkoutCompletion';
 const AiAssistantPanel = lazy(() => import('./components/AiAssistantPanel').then(module => ({ default: module.AiAssistantPanel })));
 const InstallAppCard = lazy(() => import('./components/InstallAppCard').then(module => ({ default: module.InstallAppCard })));
 const ConnectionRecovery = lazy(() => import('./components/ui/ConnectionRecovery').then(module => ({ default: module.ConnectionRecovery })));
+const OfflineRecoveryShell = lazy(() => import('./components/OfflineRecoveryShell').then(module => ({ default: module.OfflineRecoveryShell })));
 const StartupWorkoutDialog = lazy(() => import('./components/StartupWorkoutDialog'));
 import type { AiUiAction } from './lib/api/ai';
 import type { RestState } from './lib/restTimer';
@@ -184,23 +185,27 @@ export default function App() {
 
   if (loading && !data && !recovery) return <>{restTimerDriver}<AppFirstFrame onWorkout={() => setWaitingForNext(true)} />{connectingWorkout}</>;
 
-  if ((!data || app.unconfirmed) && recovery) return <>{restTimerDriver}<div className="app-shell recovery-shell">
-    <main className="recovery-main">
-      <CardFeedback tone="info" icon={WifiOff} message={loading ? 'Connecting. You can keep logging while we check your account.' : 'Your workout is saved on this device. Changes sync when you reconnect.'} />
-      {training && workoutSession ? <Suspense fallback={<div className="panel recovery-card" role="status">Opening your saved workout…</div>}><Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
-        exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
-        advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
-        notificationSetLogging={app.devicePreferences.notificationSetLogging} onSaved={() => undefined} onClose={() => setTraining(false)}
-        onFinish={completion.onWorkoutFinish} onFinishReview={handleFinishReview} onConflict={handleFinishConflict}
-        onDiscard={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }} /></Suspense> : <section className="panel recovery-card">
-        <h1>{recovery.draft.name}</h1><p>{finishPending ? 'Workout finished. Waiting to sync.' : 'Your workout is saved on this device.'}</p>
-        <Button variant="primary" onClick={() => setTraining(true)}>{finishPending ? 'View workout' : 'Resume workout'}</Button>
-      </section>}
-      {!training && <Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={16} />Try to reconnect</Button>}
-    </main>
+  if ((!data || app.unconfirmed) && recovery) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><OfflineRecoveryShell
+    recovery={recovery}
+    loading={loading}
+    training={Boolean(training && workoutSession)}
+    finishPending={finishPending}
+    onOpenWorkout={() => setTraining(true)}
+    onReconnect={app.reload}
+    workoutContent={training && workoutSession ? (
+      <Suspense fallback={<div className="panel recovery-card recovery-loading-card" role="status">Opening your saved workout…</div>}>
+        <Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
+          exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
+          advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
+          notificationSetLogging={app.devicePreferences.notificationSetLogging} onSaved={() => undefined} onClose={() => setTraining(false)}
+          onFinish={completion.onWorkoutFinish} onFinishReview={handleFinishReview} onConflict={handleFinishConflict}
+          onDiscard={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }} />
+      </Suspense>
+    ) : null}
+  >
     <Suspense fallback={null}>{detail && <SessionDetail session={detail} preferences={data?.preferences ?? recovery.preferences} exercises={data?.exercises ?? []} catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} sync={detailSync} onReviewSync={reviewFinishSync} onClose={completion.closeDetail} />}</Suspense>
     {toast && <ShellToast message={toast} />}
-  </div></>;
+  </OfflineRecoveryShell></Suspense></>;
 
   if (!data) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><ConnectionRecovery message={app.error} onRetry={app.reload}/></Suspense>{connectingWorkout}</>;
 
@@ -392,20 +397,20 @@ export default function App() {
 
       <main>
         {/* Settings reports its own failed preference save beside Retry and Revert, so the page never shows it twice. */}
-        {status.state === 'failed' && !(tab === 'settings' && app.preferencePending) && <CardFeedback
+        {status.state === 'failed' && !(tab === 'settings' && app.preferencePending) && <CardFeedback className="shell-banner"
           message={status.message || 'A change could not be saved.'}
           actions={<Button variant="secondary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Refresh</Button>} />}
         {recovery && data.account.id === recovery.accountId && data.activeWorkout?.active && data.activeWorkout.id !== recovery.sessionId &&
-          hasUnresolvedRecovery(recovery) && <CardFeedback tone="warning"
+          hasUnresolvedRecovery(recovery) && <CardFeedback tone="warning" className="shell-banner"
           message="An earlier workout has local changes that need review. They have not been applied to the current workout."
           action={{ label: 'Review saved workout', onClick: () => { setReviewRecovery(true); setTraining(true); } }} />}
-        {(!online || (app.unconfirmed && !loading)) && <CardFeedback tone="info" icon={WifiOff}
+        {(!online || (app.unconfirmed && !loading)) && <CardFeedback tone="info" icon={WifiOff} className="shell-banner"
           message={prepared && outdated ? 'Offline. Showing saved data; saved targets use older history.' : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}
           actions={<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Retry</Button>} />}
-        {actionError && <CardFeedback title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
+        {actionError && <CardFeedback className="shell-banner" title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
 
-        {app.resourceError && <CardFeedback tone="warning" title="Could not load this view" message={app.resourceError}
+        {app.resourceError && <CardFeedback tone="warning" className="shell-banner" title="Could not load this view" message={app.resourceError}
           action={{label:'Retry',onClick:()=>void app.ensureResources(neededResources),disabled:loading}}/>}
         <MotionScene sceneKey={tab}>
         {!resourcesReady ? (
@@ -465,7 +470,7 @@ export default function App() {
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
     {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} onChanged={async () => { await app.reload(); }} />}
     {appUpdate.ready && !training && !workoutSession?.active && <div className="update-banner" role="status">
-      <span>A new version of Workout is ready.</span>
+      <span className="update-banner-copy"><RefreshCw size={15} aria-hidden="true" />A new version of Workout is ready.</span>
       <Button variant="primary" onClick={appUpdate.apply}>Reload</Button>
     </div>}
     </Suspense>

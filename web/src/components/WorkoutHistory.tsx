@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Clock3, Dumbbell, History, Layers, Trash2, Trophy } from 'lucide-react';
+import { ArrowRight, Clock3, Dumbbell, History, Layers, Trash2, Trophy, WifiOff } from 'lucide-react';
 import type { HistoryPage, HistorySummaryPage, Session, Unit } from '../types';
 import { viewReadCache } from '../lib/viewReadCache';
 import { ApiError, api } from '../lib/api';
@@ -52,6 +52,7 @@ export function WorkoutHistory({
   const [cursor, setCursor] = useState<{ at: string | null; id: string | null }>({ at: cached?.nextBeforeAt ?? null, id: cached?.nextBeforeId ?? null });
   const [loading, setLoading] = useState(!initial && !cached);
   const [error, setError] = useState('');
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const [deleteSession, setDeleteSession] = useState<Session | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -92,7 +93,7 @@ export function WorkoutHistory({
       }).finally(() => { if (generation === epoch.current) setLoading(false); });
     }
     return () => { active.abort(); };
-  }, [initial, accountId, refreshKey, unconfirmed]);
+  }, [initial, accountId, refreshKey, unconfirmed, retryAttempt]);
 
   // Warm the newest few finished sessions while connected so tapping them from Overview or the
   // calendar opens their sets straight from the read cache even offline.
@@ -191,7 +192,8 @@ export function WorkoutHistory({
         </div>
       )}
 
-      {error && <CardFeedback title="Could not load workout history" message={error} />}
+      {error && <CardFeedback title="Could not load workout history" message={error}
+        action={{ label: 'Retry', onClick: () => setRetryAttempt(value => value + 1), disabled: loading }} />}
 
       <div className="history-list">
         {groups.map(month => (
@@ -249,13 +251,21 @@ export function WorkoutHistory({
 
       {effectiveLoading && !sessions.length && <HistoryRowsSkeleton />}
 
-      {!sessions.length && !effectiveLoading && (
-        <div className="empty-message" data-tone="teal">
-          <History size={26} aria-hidden="true" />
-          <h3>No workouts yet</h3>
-          <p>Finish a workout to see its sets and volume here.</p>
-          <Button onClick={onStart}>Explore workouts<ArrowRight size={16} /></Button>
-        </div>
+      {!sessions.length && !effectiveLoading && !error && (
+        unconfirmed && typeof navigator !== 'undefined' && !navigator.onLine ? (
+          <div className="empty-message" data-tone="blue" role="status">
+            <WifiOff size={26} aria-hidden="true" />
+            <h3>Offline</h3>
+            <p>Connect to load your workout history on this device.</p>
+          </div>
+        ) : (
+          <div className="empty-message" data-tone="teal">
+            <History size={26} aria-hidden="true" />
+            <h3>No workouts yet</h3>
+            <p>Finish a workout to see its sets and volume here.</p>
+            <Button onClick={onStart}>Explore workouts<ArrowRight size={16} /></Button>
+          </div>
+        )
       )}
 
       {hasMore && (

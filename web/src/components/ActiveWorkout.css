@@ -275,7 +275,15 @@
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
 }
 .workout-footer-actions:empty { display: none; }
-.workout-footer-actions > .workout-footer-error { justify-content: center; margin: 0; text-align: center; }
+.workout-footer-actions > .workout-footer-error {
+  justify-content: center;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--red-border);
+  border-radius: var(--radius-control);
+  background: var(--red-soft);
+  text-align: left;
+}
 .workout-footer-actions .workout-finish-btn.button {
   min-height: 52px;
   justify-content: center;
@@ -370,6 +378,76 @@
 }
 .workout-note-drawer textarea:hover { border-color: var(--border-hover); }
 .workout-note-drawer textarea:focus { border-color: var(--accent); }
+
+/* In-workout recovery conflict and pending-start banners sit inset inside the flex workout sheet
+   so they never touch the dialog edges or crush the exercise area on small phone screens. */
+.modal.workout-sheet .card-feedback.workout-recovery-conflict {
+  flex: 0 0 auto;
+  margin: 12px 16px 0;
+  max-height: min(44dvh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.recovery-conflict-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--font-secondary);
+}
+.recovery-conflict-compare strong {
+  color: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.pending-start-note {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: var(--font-secondary);
+  font-weight: 560;
+}
+.pending-start-export {
+  margin-top: 8px;
+  max-height: 120px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px !important;
+  line-height: 1.45;
+  resize: none;
+}
+
+/* Status row submeta keeps set count and offline/warning pill on one horizontal line on phones,
+   preventing a 3-line vertical stack inside the fixed-height header. */
+.workout-top-submeta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.workout-top-submeta .workout-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--amber-border);
+  background: var(--amber-soft);
+  line-height: 1.35;
+}
+.workout-top-submeta .workout-sync-status.warning {
+  border-color: var(--red-border);
+  background: var(--red-soft);
+}
+@media (max-width: 639px) {
+  .modal.workout-sheet .card-feedback.workout-recovery-conflict {
+    margin: 10px 12px 0;
+    max-height: min(46dvh, 300px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .workout-strip-item.held,

@@ -58,21 +58,30 @@
 }
 
 .session-summary-sync {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
+  padding: 10px 12px;
+  border: 1px solid var(--blue-border);
   border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--muted);
+  background: var(--blue-soft);
+  color: var(--text);
   font-size: var(--font-secondary);
-  font-weight: 550;
-  line-height: 1.4;
+  font-weight: 560;
+  line-height: 1.45;
 }
 
-.session-summary-sync svg { flex: 0 0 auto; }
+.session-summary-sync svg { flex: 0 0 auto; color: var(--blue); }
+
+.session-summary-sync.is-retrying {
+  border-color: var(--amber-border);
+  background: var(--amber-soft);
+}
+
+.session-summary-sync.is-retrying svg { color: var(--amber); }
+
+.session-summary-hero .session-summary-sync-failed { margin: 0; }
 
 
 .session-summary-stats {

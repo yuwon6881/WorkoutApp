@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Play } from 'lucide-react';
+import { CloudOff, Play, WifiOff } from 'lucide-react';
 import type { Exercise, Session, Template, Unit } from '../types';
 import { lastPerformedLabel } from '../lib/lastPerformed';
 import { estimateWorkoutMinutes } from '../lib/workoutEstimate';
@@ -57,7 +57,11 @@ function SavedWorkoutPreview({ templateId, name, savedWorkout, exercises, unit, 
         ? <SavedWorkoutDetails workout={savedWorkout} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
         : cachedTemplate
           ? <CachedTemplateDetails template={cachedTemplate} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
-          : <p role="status">Connect to load this workout on this device.</p>}
+          : <div className="empty-message" data-tone="blue" role="status">
+            <WifiOff size={24} aria-hidden="true" />
+            <h3>Not saved on this device</h3>
+            <p>Connect to load this workout on this device.</p>
+          </div>}
     </div>
     <div className="modal-actions">
       <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -77,7 +81,7 @@ function CachedTemplateDetails({ template, exercises, unit, defaultRestSeconds }
   const minutes = useMemo(() => estimateWorkoutMinutes(day.exercises, defaultRestSeconds, exercises), [day.exercises, defaultRestSeconds, exercises]);
   const hasRange = useMemo(() => day.exercises.some(exercise => draftRestRange(exercise) !== null), [day.exercises]);
   return <>
-    <p className="muted small-copy">Saved on this device for viewing. Connect to start this workout.</p>
+    <p className="preview-offline-notice" role="status"><WifiOff size={15} aria-hidden="true" /><span>Saved on this device for viewing. Connect to start this workout.</span></p>
     <WorkoutPreviewSummary exercises={day.exercises} minutes={minutes} restRange={hasRange} />
     {template.note && <p className="muted small-copy">{template.note}</p>}
     <ReadOnlyDay
@@ -106,7 +110,7 @@ function SavedWorkoutDetails({ workout, exercises, unit, defaultRestSeconds }: {
     [preview.day.exercises]
   );
   return <>
-    <p className="muted small-copy">Saved on this device. You can start now and sync when connected.</p>
+    <p className="preview-offline-notice is-ready" role="status"><CloudOff size={15} aria-hidden="true" /><span>Saved on this device. You can start now and sync when connected.</span></p>
     <WorkoutPreviewSummary exercises={preview.day.exercises} minutes={minutes} restRange={hasRange} />
     {workout.note && <p className="muted small-copy">{workout.note}</p>}
     <ReadOnlyDay

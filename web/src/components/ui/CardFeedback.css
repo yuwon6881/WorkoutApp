@@ -1,14 +1,16 @@
-/* Feedback keeps the page's surface and typography; only the compact icon carries the tone. */
+/* Feedback keeps the page's flat surface and typography; the semantic tone tints the icon tile
+   and subtle card hairline without gradients or glows. */
 .card-feedback {
+  --feedback-tone: var(--red);
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 14px 16px;
-  margin: 16px 0;
-  border: 1px solid var(--border);
+  margin: 14px 0;
+  border: 1px solid color-mix(in srgb, var(--feedback-tone) 24%, var(--border));
   border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--red);
+  background: color-mix(in srgb, var(--feedback-tone) 4%, var(--surface-raised));
+  color: var(--feedback-tone);
   overflow-wrap: anywhere;
 }
 
@@ -21,15 +23,23 @@
 }
 
 .card-feedback.warning {
-  color: var(--amber);
+  --feedback-tone: var(--amber);
 }
 
 .card-feedback.success {
-  color: var(--green);
+  --feedback-tone: var(--green);
 }
 
 .card-feedback.info {
-  color: var(--blue);
+  --feedback-tone: var(--blue);
+}
+
+/* Shell-level status banners (offline, sync failures, recovery notices) sit compactly at the top
+   of the page so they inform without pushing the primary content off-screen on phones. */
+.card-feedback.shell-banner {
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  border-radius: var(--radius);
 }
 
 .card-feedback-icon {
@@ -39,7 +49,8 @@
   height: 34px;
   flex: 0 0 34px;
   border-radius: 10px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 13%, transparent);
 }
 
 .card-feedback-content {
@@ -92,9 +103,15 @@
   text-align: center;
 }
 
+.card-feedback-detail {
+  margin-top: 4px;
+}
+
 .card-feedback-detail summary {
+  display: inline-flex;
+  align-items: center;
   width: fit-content;
-  min-height: 24px;
+  min-height: 36px;
   color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 600;
@@ -109,10 +126,22 @@
 
 .card-feedback-detail p {
   margin-top: 6px;
-  color: var(--faint);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
+  line-height: 1.5;
   user-select: text;
+}
+
+/* Inline tab-level error boundary: centered card with breathing room so a failed tab feels
+   intentional rather than a bare banner at the top of an empty page. */
+.view-error-panel {
+  max-width: 520px;
+  margin: 24px auto;
 }
 
 .recovery-error-icon {
@@ -120,16 +149,29 @@
   place-items: center;
   width: 52px;
   height: 52px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   color: var(--accent);
   margin-bottom: 4px;
 }
 
+.recovery-error-icon.tone-offline {
+  background: var(--blue-soft);
+  border-color: var(--blue-border);
+  color: var(--blue);
+}
+
+.recovery-error-icon.tone-warning {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
 .connection-recovery,
 .reload-recovery {
   max-width: 440px;
+  margin-inline: auto;
   gap: 16px;
   padding: 32px 28px;
   border-radius: var(--radius);
@@ -156,6 +198,25 @@
   text-transform: none;
 }
 
+.recovery-reassurance {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  line-height: 1.45;
+}
+
+.recovery-reassurance svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--green);
+}
+
 .connection-recovery .recovery-actions,
 .reload-recovery .recovery-actions {
   display: flex;
@@ -172,14 +233,49 @@
   min-height: 44px;
 }
 
+@media (max-width: 1023px) {
+  .card-feedback-detail summary {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 639px) {
+  .card-feedback {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 12px;
+    padding: 13px 14px;
+  }
+
   .card-feedback-content {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    display: contents;
+  }
+
+  .card-feedback-copy {
+    grid-column: 2;
+    align-self: center;
+  }
+
+  .card-feedback-actions {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-self: stretch;
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+
+  .card-feedback-actions:has(> .button:nth-child(2)) > .button {
+    flex: 1 1 auto;
   }
 
   .card-feedback .button {
     min-height: 44px;
+  }
+
+  .view-error-panel {
+    margin: 12px 0;
   }
 
   .connection-recovery,

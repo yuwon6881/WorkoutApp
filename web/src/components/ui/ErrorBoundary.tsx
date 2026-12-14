@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, RefreshCw, RotateCcw, WifiOff } from 'lucide-react';
 import { reloadWithFreshShell } from '../../lib/freshShell';
 import { Button } from './Button';
 import { StartupScreen } from './StartupScreen';
@@ -77,15 +77,24 @@ export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?:
     if (!this.state.failed) return this.props.children;
     const { reloading, stale, detail } = this.state;
     if (this.props.inlineView) {
-      return <CardFeedback title="Could not open this view"
-        message={navigator.onLine ? 'Try opening this view again.' : 'Reconnect and try again.'}
-        action={{ label: 'Try this view again', onClick: this.reset }} />;
+      const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+      return <div className="view-error-panel">
+        <CardFeedback
+          tone={online ? 'error' : 'info'}
+          icon={online ? AlertTriangle : WifiOff}
+          title="Could not open this view"
+          message={online ? 'Try opening this view again.' : 'Reconnect and try again.'}
+          action={{ label: 'Try this view again', onClick: this.reset }}
+        />
+      </div>;
     }
     return (
       <StartupScreen className="startup-recovery reload-recovery" headingId="reload-heading">
         <div role="alert" className="startup-recovery-copy">
-          <span className="recovery-error-icon" aria-hidden="true"><AlertTriangle size={24}/></span>
-          <p className="eyebrow">VIEW RECOVERY</p>
+          <span className={`recovery-error-icon${stale ? '' : ' tone-warning'}`} aria-hidden="true">
+            {stale ? <RefreshCw size={24} /> : <AlertTriangle size={24} />}
+          </span>
+          <p className="eyebrow">{stale ? 'App update' : 'View recovery'}</p>
           <h1 id="reload-heading">{stale ? 'A new version is available' : 'This view needs a reload'}</h1>
           <p>An active workout stays saved on this device. Reload to continue where you left off.</p>
           {detail && (
@@ -97,7 +106,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?:
         </div>
         <div className="recovery-actions">
           <Button variant="primary" className="full-width" disabled={reloading} onClick={this.reload}>
-            <RotateCcw size={16} />
+            <RotateCcw size={16} className={reloading ? 'spin' : undefined} />
             {reloading ? 'Reloading…' : 'Reload workout app'}
           </Button>
           {!stale && <Button variant="secondary" className="full-width" disabled={reloading} onClick={this.reset}>

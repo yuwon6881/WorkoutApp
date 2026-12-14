@@ -281,8 +281,10 @@ html[data-keyboard='open'] .resume-workout { display: none; }
   box-shadow: 0 8px 30px var(--overlay);
   font-size: var(--font-secondary);
 }
+.update-banner-copy { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--text); font-weight: 560; }
+.update-banner-copy > svg { color: var(--accent); flex-shrink: 0; }
 @media (max-width: 639px) {
-  .update-banner { left: 16px; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); max-width: none; justify-content: space-between; }
+  .update-banner { left: 12px; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom)); max-width: none; justify-content: space-between; padding: 10px 10px 10px 14px; }
 }
 
 .install-app-card {

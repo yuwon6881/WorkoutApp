@@ -112,8 +112,8 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
 function SyncNote({ sync, onReview }: { sync: FinishSync; onReview?: () => void }) {
   if (sync.kind === 'failed') return <CardFeedback className="session-summary-sync-failed" title="Not saved yet" message={sync.message}
     action={onReview ? { label: 'Open workout', onClick: onReview } : undefined} />;
-  return <p className="session-summary-sync" role="status">
-    {sync.kind === 'retrying' ? <RefreshCw size={15} aria-hidden="true" /> : <WifiOff size={15} aria-hidden="true" />}
+  return <p className={`session-summary-sync is-${sync.kind}`} role="status">
+    {sync.kind === 'retrying' ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : <WifiOff size={15} aria-hidden="true" />}
     <span>{sync.kind === 'retrying'
       ? 'Finished on this device. The server did not answer; trying again.'
       : 'Finished on this device. Waiting to sync.'}</span>

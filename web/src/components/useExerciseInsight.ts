@@ -84,7 +84,7 @@ export function useExerciseInsight(exerciseId: string, onChanged?: () => Promise
     }
   }
 
-  return { insight, range, setRange, error: read.error, setError: read.setError,
+  return { insight, range, setRange, error: read.error, setError: read.setError, retry: read.refresh,
     /** The shown figures belong to the previous range while the chosen one is still being read. */
     rangeLoading: merged === null && previous !== null && !read.error,
     historyBusy: loadingTarget === target, moreHistory, historyCleared };

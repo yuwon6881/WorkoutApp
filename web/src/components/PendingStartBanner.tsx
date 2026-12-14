@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardCopy, Download, RefreshCw } from 'lucide-react';
+import { Check, ClipboardCopy, CloudOff, Download, RefreshCw } from 'lucide-react';
 import type { Session, Unit } from '../types';
 import { downloadWorkoutLog, formatWorkoutLogText } from '../lib/workoutExport';
 import { Button } from './ui/Button';
@@ -46,16 +46,21 @@ export function PendingStartBanner({
   }
 
   return (
-    <CardFeedback className="workout-recovery-conflict" title="Workout not synced"
+    <CardFeedback
+      tone={expired ? 'error' : 'warning'}
+      icon={CloudOff}
+      className="workout-recovery-conflict pending-start-banner"
+      title={expired ? 'Saved workout expired' : 'Workout not synced'}
       message={message || 'This saved workout could not sync.'}
       actions={<>
         {!expired && (
           <Button variant="primary" disabled={busy || !online} onClick={onRetry}>
-            <RefreshCw size={15} aria-hidden="true" />Retry sync
+            <RefreshCw size={15} className={busy ? 'spin' : undefined} aria-hidden="true" />Retry sync
           </Button>
         )}
         <Button variant="secondary" disabled={busy} onClick={() => void copyLog()}>
-          <ClipboardCopy size={15} aria-hidden="true" />{copyState === 'copied' ? 'Copied' : 'Copy log'}
+          {copyState === 'copied' ? <Check size={15} aria-hidden="true" /> : <ClipboardCopy size={15} aria-hidden="true" />}
+          {copyState === 'copied' ? 'Copied' : 'Copy log'}
         </Button>
         {expired && (
           <Button variant="secondary" disabled={busy} onClick={saveLogFile}>
@@ -63,13 +68,13 @@ export function PendingStartBanner({
           </Button>
         )}
       </>}>
-        {copyState === 'copied' && <p className="small-copy muted">Workout log copied to your clipboard.</p>}
-        {downloadNote && <p className="small-copy muted">{downloadNote}</p>}
+        {copyState === 'copied' && <p className="pending-start-note" role="status">Workout log copied to your clipboard.</p>}
+        {downloadNote && <p className="pending-start-note" role="status">{downloadNote}</p>}
         {copyState === 'manual' && (
           <textarea
-            className="input small-copy"
+            className="input pending-start-export"
             readOnly
-            rows={6}
+            rows={5}
             aria-label="Workout log text"
             value={exportText}
             onFocus={event => event.currentTarget.select()}

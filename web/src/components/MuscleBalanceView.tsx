@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dumbbell, Layers, RotateCw, BicepsFlexed, Trophy } from 'lucide-react';
+import { Dumbbell, Layers, RotateCw, BicepsFlexed, Trophy, WifiOff } from 'lucide-react';
 import type { MuscleBalanceRow, MuscleBalanceView as MuscleBalanceData } from '../types';
 import { ApiError, api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
@@ -70,7 +70,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
       ? (viewReadCache.get<MuscleBalanceData>(cacheKey, refreshKey ?? '') ?? viewReadCache.getStale<MuscleBalanceData>(cacheKey))
       : undefined;
     if (unconfirmed) {
-      setLoading(!cached);
+      setLoading(!cached && (typeof navigator === 'undefined' || navigator.onLine !== false));
       setError('');
       return;
     }
@@ -149,6 +149,16 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
         <section className="panel muscle-balance-loading is-placeholder" aria-label="Loading muscle coverage" aria-busy="true">
           <div className="skeleton muscle-balance-loading-title" />
           <div className="skeleton muscle-balance-loading-map" />
+        </section>
+      )}
+
+      {!view && !loading && !error && (
+        <section className="panel">
+          <div className="empty-message" data-tone="blue" role="status">
+            <WifiOff size={26} aria-hidden="true" />
+            <h3>Offline</h3>
+            <p>Connect to load muscle coverage for this period.</p>
+          </div>
         </section>
       )}
 
