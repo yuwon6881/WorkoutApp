@@ -312,4 +312,44 @@ class ActiveWorkoutModelTest {
         // Nothing is left out, so there is no consequence to state.
         assertEquals("All 13 sets logged.", finishConfirmationMessage(13, 13))
     }
+
+    @Test
+    fun weightedAndAssistedLoadListsAlwaysIncludeBodyweightZero() {
+        val weighted = WorkoutExercise(
+            id = "dip",
+            name = "Weighted Dip",
+            loadModel = "full_bodyweight",
+            availableLoadsKg = listOf(5.0, 10.0, 15.0),
+            sets = listOf(WorkoutSet(id = "s1", position = 0, reps = 8, weightKg = 5.0))
+        )
+        val assisted = WorkoutExercise(
+            id = "pullup",
+            name = "Assisted Pull-up",
+            loadModel = "full_bodyweight",
+            availableLoadsKg = listOf(10.0, 20.0),
+            sets = listOf(WorkoutSet(id = "s1", position = 0, reps = 8, weightKg = 10.0))
+        )
+        val external = WorkoutExercise(
+            id = "curl",
+            name = "Dumbbell Curl",
+            loadModel = "external_load",
+            availableLoadsKg = listOf(10.0, 12.5),
+            sets = listOf(WorkoutSet(id = "s1", position = 0, reps = 10, weightKg = 10.0))
+        )
+        val weightedModel = activeSetModel(snapshot().copy(
+            session = WorkoutSession(id = "w1", name = "Upper", exercises = listOf(weighted)),
+            activeExerciseId = "dip"
+        ))
+        val assistedModel = activeSetModel(snapshot().copy(
+            session = WorkoutSession(id = "w1", name = "Upper", exercises = listOf(assisted)),
+            activeExerciseId = "pullup"
+        ))
+        val externalModel = activeSetModel(snapshot().copy(
+            session = WorkoutSession(id = "w1", name = "Upper", exercises = listOf(external)),
+            activeExerciseId = "curl"
+        ))
+        assertEquals(listOf(0.0, 5.0, 10.0, 15.0), weightedModel.availableLoads)
+        assertEquals(listOf(0.0, 10.0, 20.0), assistedModel.availableLoads)
+        assertEquals(listOf(10.0, 12.5), externalModel.availableLoads)
+    }
 }

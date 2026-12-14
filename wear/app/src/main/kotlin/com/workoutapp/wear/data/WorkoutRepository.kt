@@ -250,7 +250,8 @@ class WorkoutRepository private constructor(context: Context) {
             pausedRestRemainingMs = null,
             restDurationMs = null,
             pendingFinish = true,
-            lastLoggedSetId = null
+            lastLoggedSetId = null,
+            setTimers = emptyMap()
         )
         store.enqueueIfCurrent(snapshot, locallyFinished, PendingOperation(
             sequence = 0,
@@ -475,7 +476,7 @@ class WorkoutRepository private constructor(context: Context) {
         val nextSession = if (pause) snapshot.session.copy(pausedAt = occurredAt.toString()) else snapshot.session.copy(
             pausedAt = null,
             pausedSeconds = snapshot.session.pausedSeconds + (snapshot.session.pausedAt?.let {
-                ((occurredAt.toEpochMilli() - Instant.parse(it).toEpochMilli()).coerceAtLeast(0) / 1_000L)
+                runCatching { ((occurredAt.toEpochMilli() - Instant.parse(it).toEpochMilli()).coerceAtLeast(0) / 1_000L) }.getOrNull()
             } ?: 0L)
         )
         val next = snapshot.copy(

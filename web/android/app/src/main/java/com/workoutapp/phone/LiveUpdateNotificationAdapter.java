@@ -38,7 +38,10 @@ final class LiveUpdateNotificationAdapter {
     }
 
     static Notification build(Context context, RestSnapshot snapshot) {
-        long now = System.currentTimeMillis();
+        return build(context, snapshot, System.currentTimeMillis());
+    }
+
+    static Notification build(Context context, RestSnapshot snapshot, long now) {
         PendingIntent extendRest = resting(snapshot, now)
                 ? RestActionReceiver.intent(context, RestAction.EXTEND, snapshot, REQUEST_EXTEND)
                 : null;
@@ -65,7 +68,8 @@ final class LiveUpdateNotificationAdapter {
         }
         long start = trainingStart(snapshot, now);
         if (start <= 0 || !compactIsland(context)) return 0;
-        return MINUTE_MS - (now - start) % MINUTE_MS;
+        long elapsed = Math.max(0L, now - start);
+        return MINUTE_MS - elapsed % MINUTE_MS;
     }
 
     /// HyperOS draws a promoted notification's title in the Super Island when it has no short

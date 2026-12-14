@@ -143,4 +143,24 @@ public class WorkoutForegroundServiceTest {
         assertFalse(shadow.isStoppedBySelf());
         assertFalse(shadow.isForegroundStopped());
     }
+
+    @Test public void earlyDeadlineCallbackTransitionsNotificationToTrainingState() throws Exception {
+        long now = System.currentTimeMillis();
+        RestSnapshot resting = new RestSnapshot("workout-1", "gen-1", RestSnapshot.RUNNING, now + 200, 0,
+                now - 600_000, 0, 0, false, false, false, "page", 1, 90_000, null);
+        store.saveRestSnapshotIfNewer(resting);
+
+        ServiceController<WorkoutForegroundService> controller = Robolectric.buildService(WorkoutForegroundService.class);
+        WorkoutForegroundService service = controller.create().get();
+        service.onStartCommand(refreshIntent(context), 0, 1);
+
+        java.lang.reflect.Method onDeadline = WorkoutForegroundService.class.getDeclaredMethod("onDeadline");
+        onDeadline.setAccessible(true);
+        onDeadline.invoke(service);
+
+        ShadowService shadow = Shadows.shadowOf(service);
+        String title = shadow.getLastForegroundNotification().extras.getString(android.app.Notification.EXTRA_TITLE);
+        assertFalse("Notification should leave resting state on early deadline callback, got: " + title,
+                title != null && title.startsWith("Resting"));
+    }
 }

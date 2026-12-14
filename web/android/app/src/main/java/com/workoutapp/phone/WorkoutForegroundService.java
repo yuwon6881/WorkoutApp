@@ -89,7 +89,11 @@ public class WorkoutForegroundService extends Service {
     }
 
     private void promote(RestSnapshot snapshot) {
-        Notification notification = LiveUpdateNotificationAdapter.build(this, snapshot);
+        promote(snapshot, System.currentTimeMillis());
+    }
+
+    private void promote(RestSnapshot snapshot, long now) {
+        Notification notification = LiveUpdateNotificationAdapter.build(this, snapshot, now);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(RestAlerts.NOTIFICATION_ID_ONGOING, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
@@ -118,18 +122,28 @@ public class WorkoutForegroundService extends Service {
     private void onDeadline() {
         handler.removeCallbacks(progress);
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
-        if (snapshot != null && snapshot.isRunning() && snapshot.deadlineMs <= System.currentTimeMillis() + 500) {
+        long now = System.currentTimeMillis();
+        boolean ended = snapshot != null && snapshot.isRunning() && snapshot.deadlineMs <= now + 500;
+        if (ended) {
             alertOnce(this, snapshot);
         }
         releaseWakeLock();
         if (snapshot != null) {
-            promote(snapshot);
-            scheduleProgress(snapshot);
+            // When the callback fires a few hundred milliseconds early, build at the deadline so
+            // the notification and rear display leave "Resting · 0:01 left" immediately instead of
+            // risking a stale card once the wake lock is released.
+            long effectiveNow = ended ? Math.max(now, snapshot.deadlineMs) : now;
+            promote(snapshot, effectiveNow);
+            scheduleProgress(snapshot, effectiveNow);
         }
     }
 
     private void scheduleProgress(RestSnapshot snapshot) {
-        long refresh = LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, System.currentTimeMillis());
+        scheduleProgress(snapshot, System.currentTimeMillis());
+    }
+
+    private void scheduleProgress(RestSnapshot snapshot, long now) {
+        long refresh = LiveUpdateNotificationAdapter.refreshDelayMs(this, snapshot, now);
         if (refresh > 0) handler.postDelayed(progress, refresh);
     }
 

@@ -122,8 +122,16 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         startingSeconds = set?.durationSeconds,
         targetSeconds = if (timed) timedTargetSeconds(prescription) else null,
         trackRir = snapshot.trackRir,
-        availableLoads = exercise.availableLoadsKg.orEmpty().sorted().map { kgToDisplay(it, unit) }
+        availableLoads = availableLoadsFor(exercise, mode, unit)
     )
+}
+
+private fun availableLoadsFor(exercise: WorkoutExercise, mode: String, unit: String): List<Double> {
+    val listed = exercise.availableLoadsKg.orEmpty()
+    if (listed.isEmpty()) return emptyList()
+    // Bodyweight alone (+0 / no assistance) is always reachable on a load list, matching the server and LiveAim.
+    val withZero = if ((mode == "added" || mode == "assistance") && listed.none { it == 0.0 }) listed + 0.0 else listed
+    return withZero.sorted().map { kgToDisplay(it, unit) }
 }
 
 /**

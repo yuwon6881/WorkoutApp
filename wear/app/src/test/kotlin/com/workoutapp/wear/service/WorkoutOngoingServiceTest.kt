@@ -190,6 +190,22 @@ class WorkoutOngoingServiceTest {
         // A paused workout has no running rest to watch.
         val paused = snapshot(at + 10_000, "g").let { it.copy(session = it.session.copy(pausedAt = "2026-01-01T00:00:00Z")) }
         assertNull(WorkoutOngoingService.refreshDelayMs(paused, at))
+        // An already-expired rest stops polling instead of looping forever.
+        assertNull(WorkoutOngoingService.refreshDelayMs(snapshot(at, "g"), at))
+        assertNull(WorkoutOngoingService.refreshDelayMs(snapshot(at - 5_000, "g"), at))
+    }
+
+    @Test
+    fun `a pending-finish workout arms no rest alert even if a stale rest deadline remains`() {
+        val pendingFinish = snapshot(restEndsAt = now() + 60_000, generation = "stale").copy(
+            session = WorkoutSession(id = "workout-test", name = "Test workout", active = false),
+            pendingFinish = true
+        )
+        store.saveSnapshot(pendingFinish)
+        val controller = newService()
+        dispatch(controller, 1)
+        assertNull(privateField(controller, "restAlert"))
+        assertTrue(ShadowPowerManager.getLatestWakeLock()?.isHeld != true)
     }
 
     @Test

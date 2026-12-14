@@ -64,13 +64,16 @@ export type WorkoutProps = {
   isAccountCurrent?: (id: string) => boolean;
   /// Opens an exercise's library details (progress chart and history) over the workout.
   onOpenExercise?: (exerciseId: string) => void;
+  /// Offers a "Log set" card/action on the Android workout notification when enabled on this device.
+  notificationSetLogging?: boolean;
 };
 
 export function Workout({
   session, accountId, preferences, exercises, queue, online: connected, recovery,
   onRecoveryChange: recoveryChanged, onSaved: savedWorkout, onClose, onFinish: finishedWorkout, onDiscard: discardedWorkout,
   onFinishReview: finishReviewCallback, onConflict: conflictCallback, advance,
-  onCatalogChanged, onCatalogNeeded, isAccountCurrent, continues = false, wrapModal = true, onOpenExercise
+  onCatalogChanged, onCatalogNeeded, isAccountCurrent, continues = false, wrapModal = true, onOpenExercise,
+  notificationSetLogging = false
 }: WorkoutProps) {
   const online = connected && !recovery?.pendingStart;
   const { onSaved, onFinish, onDiscard, onRecoveryChange, onFinishReview, onConflict } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
@@ -411,7 +414,7 @@ export function Workout({
   // The Android notification shows the next set once the phone is unlocked.
   useEffect(() => { restTimer.setNextUp(draft.id, nextUp); }, [draft.id, nextUp]);
   useNotificationSetLogging({
-    enabled: Boolean(recovery) && !busy && !finishIntentAt && !recoveryConflict && !confirm,
+    enabled: Boolean(recovery) && notificationSetLogging && !busy && !finishIntentAt && !recoveryConflict && !confirm,
     draft, exerciseIndex: activeIndex, unit, trackRir,
     log: (ei, si) => toggle(ei, si, storedDraft)
   });

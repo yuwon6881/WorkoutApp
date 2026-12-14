@@ -215,6 +215,16 @@ public class LiveUpdateNotificationAdapterTest {
         assertFalse(NotificationSetLogging.claim(training, "set-2", now));
     }
 
+    @Test public void refreshDelayClampsNegativeElapsedTimeOnHyperOs() {
+        Settings.System.putInt(context.getContentResolver(), "notification_focus_protocol", 3);
+        long now = System.currentTimeMillis();
+        // Slight clock skew where startedAt + pausedSeconds is ahead of now.
+        RestSnapshot training = new RestSnapshot("workout-1", "", RestSnapshot.IDLE, 0, 0,
+                now + 5_000, 0, 0, true, true, false, "page", 1);
+        long delay = LiveUpdateNotificationAdapter.refreshDelayMs(context, training, now);
+        assertEquals(60_000L, delay);
+    }
+
     private static void publishSet(String token) throws Exception {
         NotificationSetLogging.publish("workout-1", new JSONObject()
                 .put("token", token).put("title", "Bench press · Set 2").put("values", "80 kg × 8"));

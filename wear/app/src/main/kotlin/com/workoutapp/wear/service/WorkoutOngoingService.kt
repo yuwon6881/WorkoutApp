@@ -132,7 +132,8 @@ class WorkoutOngoingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val paused = snapshot?.session?.pausedAt != null
-        val restEndsAt = snapshot?.restEndsAtEpochMs?.takeIf { statusOverride == null && !paused }
+        val nowWall = System.currentTimeMillis()
+        val restEndsAt = snapshot?.restEndsAtEpochMs?.takeIf { statusOverride == null && !paused && it > nowWall }
         val content = statusOverride ?: when {
             snapshot?.pendingFinish == true -> "Finish saved on watch • Sync pending"
             paused -> "Workout paused • Tap to return"
@@ -257,7 +258,7 @@ class WorkoutOngoingService : Service() {
     private fun scheduleRestAlert(snapshot: WorkoutSnapshot): Long? {
         val deadline = snapshot.restEndsAtEpochMs
         val generation = snapshot.restGeneration
-        if (deadline == null || generation == null || snapshot.session.pausedAt != null) return null
+        if (deadline == null || generation == null || !snapshot.session.active || snapshot.pendingFinish || snapshot.session.pausedAt != null) return null
         val alert = object : Runnable {
             override fun run() {
                 val remaining = deadline - System.currentTimeMillis()
@@ -311,10 +312,10 @@ class WorkoutOngoingService : Service() {
         /**
          * How long to wait before the next background refresh while a rest runs, with one last check
          * just before it ends so a skip made on the phone in that window is seen before the watch
-         * buzzes. Null when no rest is running (or it is paused): nothing to watch.
+         * buzzes. Null when no rest is running (or it is paused or expired): nothing to watch.
          */
         internal fun refreshDelayMs(snapshot: WorkoutSnapshot, nowEpochMs: Long): Long? {
-            val restEndsAt = snapshot.restEndsAtEpochMs?.takeIf { snapshot.session.pausedAt == null }
+            val restEndsAt = snapshot.restEndsAtEpochMs?.takeIf { snapshot.session.pausedAt == null && it > nowEpochMs }
                 ?: return null
             val untilCheck = restEndsAt - PRE_ALERT_CHECK_MS - nowEpochMs
             return if (untilCheck in MIN_POLL_MS until REST_POLL_MS) untilCheck else REST_POLL_MS

@@ -140,6 +140,19 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
         </SettingRow>
 
         <SettingRow
+          label={<strong>Log set from notification</strong>}
+          description="Show the next set on the workout notification so a tap logs it (also used by the rear display)."
+          descriptionId="notification-set-logging-description"
+        >
+          <Switch
+            label="Log set from notification"
+            describedBy="notification-set-logging-description"
+            checked={devicePreferences.notificationSetLogging}
+            onChange={notificationSetLogging => onDevicePreferences({ ...devicePreferences, notificationSetLogging })}
+          />
+        </SettingRow>
+
+        <SettingRow
           className="setting-row-stacked"
           label={<strong>Workout alerts on this phone</strong>}
           info={{

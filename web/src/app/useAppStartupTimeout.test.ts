@@ -44,8 +44,8 @@ vi.mock('../lib/launchSnapshot', () => ({ readLaunchSnapshot: () => null, saveLa
 vi.mock('../lib/signedInDevice', () => ({ deviceWasSignedIn: () => true, markSignedInDevice: vi.fn(), forgetSignedInDevice: vi.fn() }));
 vi.mock('../lib/googleHealthAccount', () => ({ resetGoogleHealthState: vi.fn() }));
 vi.mock('../lib/workoutDevicePreferences', () => ({
-  defaultDevicePreferences: { sound: true, vibration: true, keepAwake: true, autoAdvance: true, supersetAdvance: true },
-  loadDevicePreferences: vi.fn(async () => ({ sound: true, vibration: true, keepAwake: true, autoAdvance: true, supersetAdvance: true })),
+  defaultDevicePreferences: { sound: true, vibration: true, keepAwake: true, autoAdvance: true, supersetAdvance: true, notificationSetLogging: false },
+  loadDevicePreferences: vi.fn(async () => ({ sound: true, vibration: true, keepAwake: true, autoAdvance: true, supersetAdvance: true, notificationSetLogging: false })),
   saveDevicePreferences: vi.fn()
 }));
 

@@ -67,6 +67,9 @@ public class WorkoutPlugin extends Plugin {
         } catch (RuntimeException unreadableRecovery) {
             return;
         }
+        if (WorkoutForegroundService.isRunning()) {
+            try { WorkoutForegroundService.start(context); } catch (RuntimeException ignored) { /* JS sync refreshes next */ }
+        }
         JSObject data = new JSObject();
         data.put("token", token);
         data.put("atMs", now);

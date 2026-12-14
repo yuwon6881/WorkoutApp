@@ -114,7 +114,8 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
                 throw ApiFailure(status, error ?: "WorkoutApp could not complete that request.")
             }
             if (connection.getHeaderField("X-Fitness-Integration-Pending") == "1") integrationPending = true
-            if (T::class.java == Unit::class.java || responseText.isBlank()) Unit as T
+            if (T::class.java == Unit::class.java) Unit as T
+            else if (responseText.isBlank()) throw ApiFailure(502, "WorkoutApp returned an empty response.")
             else gson.fromJson(responseText, T::class.java)
                 ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
         } finally {
