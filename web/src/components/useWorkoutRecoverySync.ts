@@ -1,5 +1,7 @@
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Preferences, Session } from '../types';
+import { withAdoptedChanges } from '../lib/workoutLiveMerge';
+import { sameWorkoutNonSetEdits } from '../lib/workoutRecoveryComparison';
 import { getRecovery, startRecovery, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
 export function useWorkoutRecoverySync(args: {
@@ -13,7 +15,7 @@ export function useWorkoutRecoverySync(args: {
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
   setRecoveryConflict: (conflict: boolean) => void;
   setFinishIntentAt: (at: string | null) => void;
-  setDraft: (session: Session) => void;
+  setDraft: Dispatch<SetStateAction<Session>>;
   setActiveIndex: (index: number) => void;
   setLocalStatus: (status: string) => void;
 }) {
@@ -24,6 +26,13 @@ export function useWorkoutRecoverySync(args: {
   const lastAppliedRecovery = useRef<WorkoutRecoveryRecord | null>(recovery);
   const reportRecovery = (record: WorkoutRecoveryRecord | null) => {
     lastAppliedRecovery.current = record;
+    // Saving this page's edit may have taken in a set another device logged a moment before, which
+    // the page had not shown yet.
+    if (record && record.serverSession.revision > serverSession.current.revision) {
+      serverSession.current = record.serverSession;
+      revision.current = record.serverSession.revision;
+      setDraft(current => withAdoptedChanges(current));
+    }
     onRecoveryChange(record);
   };
 
@@ -56,7 +65,12 @@ export function useWorkoutRecoverySync(args: {
     setRecoveryConflict(recovery.conflict);
     const pendingFinish = recovery.operations.find(operation => operation.type === 'finish');
     setFinishIntentAt(pendingFinish?.type === 'finish' ? pendingFinish.finishedAt : null);
-    if (recovery.operations.length === 0) setDraft(recovery.draft);
+    // A set logged on another device joins the page around an entry still being typed here.
+    setDraft(current => {
+      const merged = withAdoptedChanges(current);
+      if (recovery.operations.length > 0) return merged;
+      return merged !== current && sameWorkoutNonSetEdits(merged, recovery.draft) ? merged : recovery.draft;
+    });
   }, [recovery, session.id]);
 
   return reportRecovery;

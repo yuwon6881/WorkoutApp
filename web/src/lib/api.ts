@@ -75,6 +75,9 @@ function safeParse(text: string, status: number): { message?: string } & Record<
   try { return JSON.parse(text); } catch { return { message: [429,502,503,504].includes(status)?'The service is temporarily unavailable. Try again shortly.':'The server sent a response this app could not read.' }; }
 }
 
+/// The open workout's identity and revision, or nulls when none is open.
+export type ActiveWorkoutVersion = { id: string | null; revision: number | null };
+
 export const api = {
   lastPerformed: (signal?: AbortSignal): Promise<import('./lastPerformed').ExerciseLastPerformed[]> =>
     call('/api/exercises/last-performed', 'GET', undefined, signal),
@@ -157,6 +160,7 @@ export const api = {
   resetProgramWeek: (id: string, input: ProgramWeekResetInput) => call<Program>(`/api/programs/${id}/week/reset`, 'POST', input),
   deleteProgram: (id: string) => call<void>(`/api/programs/${id}`, 'DELETE'),
 
+  activeWorkoutVersion: (signal?: AbortSignal) => call<ActiveWorkoutVersion>('/api/workouts/active/version', 'GET', undefined, signal),
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
   startWorkout: (templateId: string | null, name?: string) =>
     call<Session>('/api/workouts', 'POST', { templateId, name, mutationId: crypto.randomUUID() }),

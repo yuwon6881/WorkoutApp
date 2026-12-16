@@ -118,8 +118,11 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             else if (responseText.isBlank()) throw ApiFailure(502, "WorkoutApp returned an empty response.")
             else gson.fromJson(responseText, T::class.java)
                 ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
-        } finally {
+        } catch (failure: java.io.IOException) {
+            // Answered connections are kept for the next request: a live workout asks every couple of
+            // seconds, and a new secure connection each time costs the watch more than the answer.
             connection.disconnect()
+            throw failure
         }
     }
 
@@ -156,8 +159,11 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             lastActiveEtag = connection.getHeaderField("ETag")
             lastActiveResponse = parsed
             parsed
-        } finally {
+        } catch (failure: java.io.IOException) {
+            // Answered connections are kept for the next request: a live workout asks every couple of
+            // seconds, and a new secure connection each time costs the watch more than the answer.
             connection.disconnect()
+            throw failure
         }
     }
 

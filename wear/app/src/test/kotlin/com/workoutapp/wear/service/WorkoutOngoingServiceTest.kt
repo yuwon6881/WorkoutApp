@@ -114,7 +114,6 @@ class WorkoutOngoingServiceTest {
         vibrator.setHasVibrator(true)
         staleAlert.run()
         assertFalse(vibrator.isVibrating)
-        assertFalse(latestWakeLock().isHeld)
         assertEquals("current", store.readSnapshot()?.restGeneration)
         assertNull(store.readSnapshot()?.alertedRestGeneration)
 
@@ -168,9 +167,11 @@ class WorkoutOngoingServiceTest {
     }
 
     @Test
-    fun `a paused countdown arms no alert and holds no wake lock`() {
+    fun `a countdown paused with its workout arms no alert and holds no wake lock`() {
         val paused = SetTimerSnapshot(startedAt = now(), targetSeconds = 30, pausedAt = now())
-        store.saveSnapshot(snapshot(restEndsAt = null, generation = null).copy(setTimers = mapOf("plank-1" to paused)))
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null).let {
+            it.copy(session = it.session.copy(pausedAt = "2026-09-27T10:00:00Z"), setTimers = mapOf("plank-1" to paused))
+        })
         val controller = newService()
         dispatch(controller, 1)
         assertNull(privateField(controller, "timerAlert"))
@@ -178,21 +179,46 @@ class WorkoutOngoingServiceTest {
     }
 
     @Test
-    fun `background refresh only runs while a rest does and checks just before it ends`() {
+    fun `background refresh follows an open workout and checks just before a rest ends`() {
         val at = 1_000_000L
-        assertNull(WorkoutOngoingService.refreshDelayMs(snapshot(null, null), at))
-        // A long rest is polled steadily.
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 120_000, "g"), at))
+        // Between sets the phone can still log a set or start a rest.
+        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(null, null), at))
+        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 120_000, "g"), at))
         // Within one interval of the end, the next check lands two seconds before the deadline.
-        assertEquals(8_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 10_000, "g"), at))
+        assertEquals(6_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 8_000, "g"), at))
         // Too close to check ahead of the buzz: fall back to the steady interval, never a busy loop.
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 1_500, "g"), at))
-        // A paused workout has no running rest to watch.
+        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 1_500, "g"), at))
+        // A paused workout only waits to be resumed.
         val paused = snapshot(at + 10_000, "g").let { it.copy(session = it.session.copy(pausedAt = "2026-01-01T00:00:00Z")) }
-        assertNull(WorkoutOngoingService.refreshDelayMs(paused, at))
-        // An already-expired rest stops polling instead of looping forever.
-        assertNull(WorkoutOngoingService.refreshDelayMs(snapshot(at, "g"), at))
-        assertNull(WorkoutOngoingService.refreshDelayMs(snapshot(at - 5_000, "g"), at))
+        assertEquals(30_000L, WorkoutOngoingService.refreshDelayMs(paused, at))
+        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at - 5_000, "g"), at))
+        // A finished workout has nothing left to follow.
+        val over = snapshot(null, null).let { it.copy(session = it.session.copy(active = false), pendingFinish = true) }
+        assertNull(WorkoutOngoingService.refreshDelayMs(over, at))
+    }
+
+    @Test
+    fun `a rest adopted from the phone is armed by the running service without another foreground start`() {
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
+        val controller = newService()
+        dispatch(controller, 1)
+        assertNull(privateField(controller, "restAlert"))
+        // Between sets the CPU stays up for a while, so a set logged on the phone still gets here.
+        assertTrue(latestWakeLock().isHeld)
+        val application = Shadows.shadowOf(RuntimeEnvironment.getApplication())
+        while (application.nextStartedService != null) { /* drain earlier starts */ }
+
+        store.saveSnapshot(snapshot(restEndsAt = now() + 60_000, generation = "phone-rest"))
+        WorkoutOngoingService.startRest(context, "Test workout")
+        idle()
+
+        assertNotNull(privateField(controller, "restAlert"))
+        assertNull(application.nextStartedService)
+
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
+        WorkoutOngoingService.start(context, "Test workout")
+        idle()
+        assertNull(privateField(controller, "restAlert"))
     }
 
     @Test

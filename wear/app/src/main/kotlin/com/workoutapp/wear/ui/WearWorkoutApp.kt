@@ -42,6 +42,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var refreshError by remember { mutableStateOf<String?>(null) }
     var nowEpochMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
 
@@ -72,29 +73,41 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
 
     LaunchedEffect(Unit) { repository.resumeBackgroundTracking() }
 
-    // Clocks tick locally; the server is asked on resume and then on a slow cadence, faster while a
-    // workout is live so sets logged or exercises changed on the phone reach the wrist.
+    // Clocks tick on their own, so a slow answer from the server never freezes a countdown.
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var nextRefreshAt = 0L
             while (true) {
-                val now = System.currentTimeMillis()
-                nowEpochMs = now
+                nowEpochMs = System.currentTimeMillis()
+                delay(1_000)
+            }
+        }
+    }
+
+    // The server is asked on resume and then every couple of seconds while a workout is live, so a set,
+    // rest or pause on the phone shows on the wrist almost at once. An unchanged workout answers empty.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
                 paired = repository.isPaired()
-                if (paired && now >= nextRefreshAt && !busy) {
+                var failed = false
+                if (paired && !busy) {
                     try {
-                        val refreshed = repository.refresh()
-                        error = null
-                        if (refreshed?.session?.active == true) message = null
+                        repository.refresh()
+                        refreshError = null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
-                        error = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
+                        failed = true
+                        refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
                             offline = "Offline. Showing saved data.")
                     }
                     paired = repository.isPaired()
-                    val live = repository.cached()?.session?.active == true
-                    nextRefreshAt = System.currentTimeMillis() + if (live) ACTIVE_REFRESH_INTERVAL_MS else IDLE_REFRESH_INTERVAL_MS
                 }
-                delay(1_000)
+                delay(when {
+                    failed -> FAILED_REFRESH_INTERVAL_MS
+                    repository.state.value.snapshot?.session?.active == true -> ACTIVE_REFRESH_INTERVAL_MS
+                    else -> IDLE_REFRESH_INTERVAL_MS
+                })
             }
         }
     }
@@ -152,11 +165,18 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
         }
     }
 
-    // Confirmations such as "Set saved on this watch." acknowledge an action; failures stay until the next one.
+    // Confirmations such as "Set logged." acknowledge an action; a failed one stays up a little longer.
     LaunchedEffect(message) {
         if (message != null) {
             delay(MESSAGE_VISIBLE_MS)
             message = null
+        }
+    }
+
+    LaunchedEffect(error) {
+        if (error != null) {
+            delay(NOTICE_VISIBLE_MS)
+            error = null
         }
     }
 
@@ -172,6 +192,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
     val current = storeState.snapshot
     val queuedCount = storeState.pending.size
     val shownMessage = notice ?: message
+    val shownError = error ?: refreshError
     val route = when {
         (current?.session?.active != true && current?.pendingFinish != true) && (!paired || pairingCode != null) -> Route.Pairing
         current?.conflictOperationId != null -> Route.Conflict(current)
@@ -195,7 +216,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         nowEpochMs = nowEpochMs,
                         busy = busy || pairingChecking,
                         message = shownMessage,
-                        error = error,
+                        error = shownError,
                         onStartPairing = { startPairing("Waiting for approval.") }
                     )
                     is Route.Conflict -> ConflictReview(
@@ -206,7 +227,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         pairingCode = pairingCode,
                         pairingChecking = pairingChecking,
                         busy = busy,
-                        error = error,
+                        error = shownError,
                         onResolve = { keepWatch -> runAction { repository.resolveConflict(keepWatch) } },
                         onStartPairing = { startPairing(null) }
                     )
@@ -217,7 +238,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         pairingChecking = pairingChecking,
                         busy = busy,
                         message = shownMessage,
-                        error = error,
+                        error = shownError,
                         onSync = { runAction { repository.syncPending() } },
                         onStartPairing = { startPairing(null) },
                         onDisconnect = { runAction { repository.disconnect(); message = "Watch disconnected." } }
@@ -225,7 +246,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                     Route.NoWorkout -> NoWorkoutScreen(
                         busy = busy,
                         message = shownMessage,
-                        error = error,
+                        error = shownError,
                         onJoin = {
                             runAction {
                                 val joined = repository.refresh()
@@ -245,7 +266,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                         busy = busy,
                         notificationsAllowed = notificationsAllowed,
                         message = shownMessage,
-                        error = error,
+                        error = shownError,
                         runAction = ::runAction,
                         setMessage = { message = it },
                         setError = { error = it },
@@ -300,7 +321,7 @@ private fun ActiveRoute(
         onCompleteSet = { reps, load, rir, durationSeconds ->
             val model = activeSetModel(active)
             model.set?.let { set ->
-                runAction { repository.logSet(model.exercise.id, set.id, reps, load, rir, durationSeconds); setMessage("Set saved on this watch.") }
+                runAction { repository.logSet(model.exercise.id, set.id, reps, load, rir, durationSeconds); setMessage("Set logged.") }
             }
         },
         onSetTimerChanged = repository::saveSetTimer,
@@ -314,7 +335,7 @@ private fun ActiveRoute(
             val pausing = active.session.pausedAt == null
             runAction {
                 if (pausing) repository.pause() else repository.resume()
-                setMessage(if (pausing) "Workout paused on this watch." else "Workout resumed on this watch.")
+                setMessage(if (pausing) "Workout paused." else "Workout resumed.")
             }
         },
         onFinish = { runAction { repository.finish(); setMessage("Workout finished on the watch; waiting for WorkoutApp to confirm.") } },
@@ -347,8 +368,9 @@ internal fun syncResultMessage(outcome: SyncOutcome): String = when {
 
 /** Each rest tap moves the countdown by this much, matching the phone and Android notification. */
 private const val REST_ADJUST_SECONDS = 30
-private const val ACTIVE_REFRESH_INTERVAL_MS = 15_000L
-private const val IDLE_REFRESH_INTERVAL_MS = 30_000L
+private const val ACTIVE_REFRESH_INTERVAL_MS = 2_000L
+private const val IDLE_REFRESH_INTERVAL_MS = 5_000L
+private const val FAILED_REFRESH_INTERVAL_MS = 10_000L
 private const val PAIRING_POLL_MS = 4_000L
 private const val MESSAGE_VISIBLE_MS = 5_000L
 private const val NOTICE_VISIBLE_MS = 8_000L

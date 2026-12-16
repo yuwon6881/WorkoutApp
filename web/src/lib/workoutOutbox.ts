@@ -4,6 +4,7 @@ import {
   setConflict, withRecoveryLock
 } from './workoutRecovery';
 import { canRebaseSetPatch, canRebaseRestOperation, findSetInSession } from './workoutRecoveryComparison';
+import { adoptRemoteChanges, followRemote } from './workoutLiveMerge';
 import { validateSessionDraft } from './validation';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
 import type { Session } from '../types';
@@ -13,7 +14,12 @@ export type RecoveryDrainHandlers = {
   onFinished: (session: Session) => void | Promise<void>;
   onConflict: (recovery: WorkoutRecoveryRecord, remote: Session) => void;
   onFinishReview?: (session: Session, recovery: WorkoutRecoveryRecord | null) => void;
+  /// Another device changed the workout and the queued edits were moved onto its copy.
+  onFollowed?: (session: Session, recovery: WorkoutRecoveryRecord) => void;
 };
+
+/// Two devices logging at once settle in one or two passes; more than this is a loop.
+const MAX_FOLLOWS = 5;
 
 /// Last-resort path for an online workout when local IndexedDB is unavailable. These requests
 /// remain idempotent within the open page, but cannot recover after the page itself is lost.
@@ -61,6 +67,7 @@ export async function drainWorkoutOutbox(
   handlers: RecoveryDrainHandlers
 ): Promise<void> {
   await withRecoveryLock(accountId, sessionId, async () => {
+    let follows = 0;
     while (true) {
       let recovery = await getRecovery(accountId);
       if (!recovery || recovery.sessionId !== sessionId) return;
@@ -73,7 +80,9 @@ export async function drainWorkoutOutbox(
       }
       if (recovery.operations.length === 0) return;
       let operation = recovery.operations[0];
-      const currentServer = getServerSession();
+      // The stored copy can be ahead of the caller's when another device's change was just taken in.
+      const heldServer = getServerSession();
+      const currentServer = recovery.serverSession.revision > heldServer.revision ? recovery.serverSession : heldServer;
 
       if (operation.revision === null) {
         let rebasable = false;
@@ -86,6 +95,11 @@ export async function drainWorkoutOutbox(
         }
 
         if (!rebasable) {
+          const followed = follows++ < MAX_FOLLOWS ? await followRemote(accountId, recovery, currentServer) : null;
+          if (followed) {
+            handlers.onFollowed?.(currentServer, followed);
+            continue;
+          }
           recovery = await setConflict(accountId, true, currentServer) ?? recovery;
           handlers.onConflict(recovery, currentServer);
           throw new ApiError('This workout changed on another device. Your local changes are safe; review both versions.', 409);
@@ -156,6 +170,13 @@ export async function drainWorkoutOutbox(
               handlers.onFinishReview?.(remote, next);
               return;
             }
+            // A newer revision means another device got there first, not that the edits clash.
+            const followed = remote.revision !== operation.revision && follows++ < MAX_FOLLOWS
+              ? await followRemote(accountId, recovery, remote) : null;
+            if (followed) {
+              handlers.onFollowed?.(remote, followed);
+              continue;
+            }
             recovery = await setConflict(accountId, true, remote) ?? recovery;
             handlers.onConflict(recovery, remote);
           }
@@ -194,6 +215,11 @@ export async function drainWorkoutOutbox(
       }
 
       recovery = await acknowledgeOperation(accountId, operation.id, saved) ?? recovery;
+      // The answer can also carry what another device changed meanwhile, such as a set the watch
+      // logged while this rest change was on its way.
+      if ((operation.type === 'rest' || operation.type === 'setPatch') && saved.revision > expectedRevision)
+        recovery = await adoptRemoteChanges(accountId, currentServer, saved,
+          operation.type === 'setPatch' ? operation.setId : undefined) ?? recovery;
       if (operation.type === 'finish') {
         await clearRecovery(accountId, saved.id);
         await handlers.onFinished(saved);

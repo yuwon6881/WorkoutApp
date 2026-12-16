@@ -5,9 +5,10 @@ The standalone Wear OS companion (`wear/`) provides on-wrist logging and rest ti
 ## Core capabilities
 
 - **Active workout pairing & discovery**: Discovers the active workout started on phone or web via a short 5-minute approval code.
-- **Manual strength logging**: Interactive entry and crown-adjusted editing of reps, load (kg/lb, total or per-side, weighted/assisted/bodyweight, warm-ups, empty-load carry-forward), RIR (respecting the account RIR toggle), and timed holds (countdown or count-up) with undo of the last logged set.
+- **Manual strength logging**: Interactive entry and crown-adjusted editing of reps, load (typed on a keypad or stepped; kg/lb, total or per-side, weighted/assisted/bodyweight, warm-ups, empty-load carry-forward), RIR (respecting the account RIR toggle), and timed holds (countdown or count-up) with undo of the last logged set.
 - **Rest timer & ongoing activity**: Tracks prescribed rest intervals (−30/+30 s and skip, synced two-way with the phone), presents an active ongoing activity chip on the watch face, and buzzes with a single vibration when rest completes.
-- **Offline queue & conflict safeguards**: Queues watch edits in local SQLite for ordered replay. Revision-only server bumps rebase cleanly; concurrent edits to the same set or external edits during session finish are held for user review.
+- **Offline queue & conflict safeguards**: Queues watch edits in local SQLite for ordered replay. Revision-only server bumps rebase cleanly; edits that were already made on the phone, or that only clash with a suggested load, settle on their own. Only the same set logged with different values, or external edits during session finish, are held for user review.
+- **Live sync**: See [Live sync with the phone](#live-sync-with-the-phone).
 
 ## Installing on a Wear OS watch (APK sideloading, no Play Store)
 
@@ -81,17 +82,22 @@ The manifest currently declares `specialUse` with the subtype `Active strength w
 
 For that review, demonstrate the manual workflow: start or discover an active workout, log a set, show the watch-face ongoing activity, and receive a rest-completion alert. The service does not stream sensor data; the watch's workout snapshot and queued edits remain local-first and sync through the existing account-scoped API outbox.
 
+## Live sync with the phone
+
+The watch and the phone each talk to the API, so neither needs the other nearby. Both must be online.
+
+- An edit on the watch is sent at once by `SyncDispatcher`; WorkManager sends it later if the app closed or the connection dropped.
+- With the screen on, the watch asks for changes every 2 s during a workout (5 s without one, 10 s after a failure). An unchanged workout answers `304`.
+- With the screen off, `WorkoutOngoingService` asks every 10 s (30 s while paused), and once more 2 s before a rest ends.
+- The phone asks `GET /api/workouts/active/version` every 2 s while the workout is open on screen, and about every 10 s behind the lock screen in the Android app, as far as Android lets the page run. It reads the workout only when the revision moved (`web/src/lib/liveWorkoutSync.ts`).
+
 ## Rest wake lock lifecycle
 
 Wear OS suspends the CPU when the screen dims or turns off. To ensure the end-of-rest vibration fires promptly:
-- `WorkoutOngoingService` holds a bounded `PARTIAL_WAKE_LOCK` (`deadline - now + 10s grace`, capped at 15 minutes).
-- The wake lock is strictly bounded to the active rest interval.
-- It is immediately released when:
-  - Rest expires and the completion vibration is triggered.
-  - A rest timer is replaced or adjusted.
-  - The rest timer is cancelled or cleared.
-  - The workout session is paused or finished.
-  - The service is destroyed.
+- `WorkoutOngoingService` holds a bounded `PARTIAL_WAKE_LOCK` through the last pending alert (`deadline - now + 10s grace`).
+- It also holds it for 5 minutes after the workout last changed, so a set logged or a rest started on the phone reaches a watch whose screen is off. After 5 quiet minutes the watch sleeps and catches up when it next wakes.
+- It is released when the workout is paused or finished, or the service is destroyed, and replaced whenever a rest changes.
+- This uses more battery than holding it for rests alone. How much has not been measured.
 - Alert claims are guarded by generation IDs (`store.claimRestAlert(generation)`), ensuring exactly-once vibration per rest period.
 
 ## Physical-watch power and timing check

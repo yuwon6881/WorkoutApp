@@ -29,6 +29,12 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
         setRecovery(record);
         if (!record?.operations.some(operation => operation.type === 'finish')) setActiveWorkout(saved);
       },
+      onFollowed: (remote, record) => {
+        if (!isAccountCurrent(recovery.accountId)) return;
+        baseline = remote;
+        setRecovery(record);
+        setActiveWorkout(remote);
+      },
       onFinished: async saved => {
         if (!isAccountCurrent(recovery.accountId)) return;
         setRecovery(null);

@@ -1,10 +1,13 @@
 package com.workoutapp.wear.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Typography
@@ -38,6 +41,8 @@ object Palette {
     val AmberContainer = Color(0xFF261D0B)
     val Red = Color(0xFFFF6B6B)
     val RedContainer = Color(0xFF261012)
+    /** A destructive button's fill: [RedContainer] is too close to the black canvas to read as a button. */
+    val RedButton = Color(0xFF3B191C)
     val Blue = Color(0xFF62A9FF)
     val BlueContainer = Color(0xFF0F1B2B)
 
@@ -106,9 +111,37 @@ private val WorkoutTypography = Typography().let { base ->
     )
 }
 
+/**
+ * Text sized to the face, so a small watch shows the same proportions as a large one instead of the
+ * same letters crowded into less room. It never drops below a legible size, and the system font
+ * size still applies on top.
+ */
+private fun Typography.scaledTo(scale: Float): Typography {
+    fun TextStyle.scaled(): TextStyle {
+        val size = fontSize.value
+        val fitted = (size * scale).coerceAtLeast(minOf(size, MIN_TEXT_SP))
+        return copy(fontSize = fitted.sp, lineHeight = (lineHeight.value * fitted / size).sp)
+    }
+    return copy(
+        displayLarge = displayLarge.scaled(), displayMedium = displayMedium.scaled(), displaySmall = displaySmall.scaled(),
+        titleLarge = titleLarge.scaled(), titleMedium = titleMedium.scaled(), titleSmall = titleSmall.scaled(),
+        labelLarge = labelLarge.scaled(), labelMedium = labelMedium.scaled(), labelSmall = labelSmall.scaled(),
+        bodyLarge = bodyLarge.scaled(), bodyMedium = bodyMedium.scaled(), bodySmall = bodySmall.scaled(), bodyExtraSmall = bodyExtraSmall.scaled(),
+        numeralExtraLarge = numeralExtraLarge.scaled(), numeralLarge = numeralLarge.scaled(), numeralMedium = numeralMedium.scaled(),
+        numeralSmall = numeralSmall.scaled(), numeralExtraSmall = numeralExtraSmall.scaled()
+    )
+}
+
+/** The face the type scale is drawn for; smaller faces shrink from here and larger ones keep it. */
+private const val REFERENCE_FACE_DP = 225f
+private const val MIN_FACE_SCALE = 0.84f
+private const val MIN_TEXT_SP = 11f
+
 @Composable
 fun WearWorkoutTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = WorkoutColorScheme, typography = WorkoutTypography, content = content)
+    val face = LocalConfiguration.current.screenWidthDp
+    val typography = remember(face) { WorkoutTypography.scaledTo((face / REFERENCE_FACE_DP).coerceIn(MIN_FACE_SCALE, 1f)) }
+    MaterialTheme(colorScheme = WorkoutColorScheme, typography = typography, content = content)
 }
 
 /** Effort tiers shared with the web RIR selector: 0 max, 1 hard, 2 moderate, 3+ easy. */

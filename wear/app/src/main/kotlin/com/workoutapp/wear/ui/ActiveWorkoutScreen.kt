@@ -276,6 +276,7 @@ fun ActiveWorkoutScreen(
 
 @Composable
 private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetDraft, unit: String, onDone: () -> Unit) {
+    var typing by rememberSaveable { mutableStateOf(false) }
     when (field) {
         SetField.Reps -> ValueAdjuster(
             title = "Reps",
@@ -286,14 +287,21 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             onDone = onDone,
             canIncrease = draft.reps < MAX_REPS
         )
-        SetField.Load -> ValueAdjuster(
+        SetField.Load -> if (typing) LoadKeypad(
+            title = model.loadLabel,
+            load = draft.load,
+            unit = unit,
+            onDone = { draft.load = it; onDone() },
+            onBack = { typing = false }
+        ) else ValueAdjuster(
             title = model.loadLabel,
             value = draft.load?.let(::formatLoad) ?: "—",
             caption = loadCaption(model, draft.load, unit),
             canDecrease = draft.load != null && stepLoad(draft.load, model.loadStep, false, model.availableLoads) != draft.load,
             canIncrease = stepLoad(draft.load, model.loadStep, true, model.availableLoads) != draft.load,
             onStep = { up -> draft.load = stepLoad(draft.load, model.loadStep, up, model.availableLoads) },
-            onDone = onDone
+            onDone = onDone,
+            onType = { typing = true }
         )
         SetField.Rir -> ValueAdjuster(
             title = "RIR",

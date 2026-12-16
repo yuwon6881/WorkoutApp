@@ -83,9 +83,10 @@ fun WearIcon(@DrawableRes id: Int, contentDescription: String?, modifier: Modifi
 /** A decorative mark in a soft accent disc that names a screen's subject at a glance; screen readers skip it. */
 @Composable
 fun HeroIcon(@DrawableRes id: Int, modifier: Modifier = Modifier) {
+    val disc = (LocalConfiguration.current.screenWidthDp * 0.2f).dp
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(Palette.AccentContainer), contentAlignment = Alignment.Center) {
-            WearIcon(id, null, Modifier.size(24.dp), tint = Palette.Accent)
+        Box(Modifier.size(disc).clip(CircleShape).background(Palette.AccentContainer), contentAlignment = Alignment.Center) {
+            WearIcon(id, null, Modifier.size(disc * 0.55f), tint = Palette.Accent)
         }
     }
 }

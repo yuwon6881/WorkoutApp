@@ -3,6 +3,7 @@ import type { Session } from '../types';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { drainWorkoutOutbox } from '../lib/workoutOutbox';
 import { withServerFlags } from '../lib/workoutDraft';
+import { withAdoptedChanges } from '../lib/workoutLiveMerge';
 
 type Options = {
   accountId: string; sessionId: string; online: boolean; recoveryConflict: boolean;
@@ -30,7 +31,9 @@ export function useWorkoutDrain(options: Options) {
         revision.current = saved.revision;
         onSaved(saved);
         setDraft(current => ({
-          ...withServerFlags(current, saved),
+          ...withServerFlags(withAdoptedChanges(current), saved),
+          // Marks which server copy the draft has seen, so a later change elsewhere is merged once.
+          revision: saved.revision,
           templateId: saved.templateId,
           programId: saved.programId,
           ...(!nextRecovery?.operations.length ? {
@@ -42,6 +45,15 @@ export function useWorkoutDrain(options: Options) {
         onRecoveryChange(nextRecovery);
         if (savedSeparately) setError('The plan changed on another device. This workout will be saved separately.');
         setLocalStatus(nextRecovery?.operations.length ? 'Saving…' : 'Synced.');
+      },
+      onFollowed: (remote, nextRecovery) => {
+        serverSession.current = remote;
+        revision.current = remote.revision;
+        onSaved(remote);
+        const { startedAt, pausedAt, pausedSeconds } = nextRecovery.draft;
+        setDraft(current => ({ ...withAdoptedChanges(current), startedAt, pausedAt, pausedSeconds }));
+        onRecoveryChange(nextRecovery);
+        if (nextRecovery.operations.length === 0) setLocalStatus('Synced.');
       },
       onFinished: session => {
         onRecoveryChange(null);

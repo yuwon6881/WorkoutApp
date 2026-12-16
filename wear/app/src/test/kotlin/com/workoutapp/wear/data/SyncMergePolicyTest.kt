@@ -3,6 +3,8 @@ package com.workoutapp.wear.data
 import com.google.gson.GsonBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -41,14 +43,39 @@ class SyncMergePolicyTest {
     }
 
     @Test
-    fun `any concurrent change to the same set is held for review`() {
+    fun `logging a set outranks a suggestion the phone re-aimed, but not a set the phone logged`() {
         val baseline = session()
         val changedSet = baseline.exercises.single().sets[0].copy(reps = 11)
         val remote = baseline.copy(revision = 5, exercises = listOf(
             baseline.exercises.single().copy(sets = listOf(changedSet, baseline.exercises.single().sets[1]))
         ))
 
-        assertNull(SyncMergePolicy.rebaseSet(setOperation(baseline), remote))
+        assertNotNull(SyncMergePolicy.rebaseSet(setOperation(baseline), remote))
+
+        val loggedOnPhone = baseline.copy(revision = 5, exercises = listOf(
+            baseline.exercises.single().copy(sets = listOf(changedSet.copy(done = true), baseline.exercises.single().sets[1]))
+        ))
+        assertNull(SyncMergePolicy.rebaseSet(setOperation(baseline), loggedOnPhone))
+        assertFalse(SyncMergePolicy.alreadySettled(setOperation(baseline), loggedOnPhone))
+    }
+
+    @Test
+    fun `an edit the phone already made, or whose rest is gone, has nothing left to send`() {
+        val baseline = session()
+        val sameSet = baseline.exercises.single().sets[0].copy(weightKg = 65.0, reps = 9, rpe = 8.0, rir = "2", done = true)
+        val sameLog = baseline.copy(revision = 5, exercises = listOf(
+            baseline.exercises.single().copy(sets = listOf(sameSet, baseline.exercises.single().sets[1]))
+        ))
+        assertTrue(SyncMergePolicy.alreadySettled(setOperation(baseline), sameLog))
+
+        val pause = setOperation(baseline).copy(type = "pause", setId = null)
+        assertTrue(SyncMergePolicy.alreadySettled(pause, baseline.copy(revision = 5, pausedAt = "2026-09-25T10:00:00Z")))
+        assertFalse(SyncMergePolicy.alreadySettled(pause, baseline.copy(revision = 5)))
+
+        val rest = pause.copy(type = "rest")
+        val phoneRest = SessionRest(generation = "gen-phone", status = "running", deadlineUtc = "2026-09-25T10:02:00Z")
+        assertTrue(SyncMergePolicy.alreadySettled(rest, baseline.copy(revision = 5, rest = phoneRest)))
+        assertFalse(SyncMergePolicy.alreadySettled(rest, baseline.copy(revision = 5)))
     }
 
     @Test

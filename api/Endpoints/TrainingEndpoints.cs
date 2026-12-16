@@ -135,6 +135,8 @@ public static class TrainingEndpoints
     public static void MapWorkouts(this WebApplication app)
     {
         app.MapGet("/api/workouts/active", async (WorkoutService workouts, CancellationToken ct) => await workouts.Active(ct));
+        // Polled every few seconds by an open workout, so it reads one row and never the session.
+        app.MapGet("/api/workouts/active/version", async (WorkoutService workouts, CancellationToken ct) => await workouts.ActiveVersion(ct));
         app.MapPost("/api/workouts/prepare/{templateId:guid}", async (Guid templateId, WorkoutService workouts, CancellationToken ct)
             => await workouts.PrepareWorkout(templateId, ct));
         app.MapPost("/api/workouts/prepared/{id:guid}/start", async (Guid id, PreparedWorkoutStartInput input, WorkoutService workouts, CancellationToken ct)

@@ -3,7 +3,6 @@ package com.workoutapp.wear.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,15 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.TransformationSpec
-import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
-
-// These screens also carry "Disconnect watch" below the fold. An edge button only appears once a list is
-// scrolled to its end, so the primary action is an in-list button that is visible on the first screen.
 
 @Composable
 fun NoWorkoutScreen(
@@ -33,19 +24,19 @@ fun NoWorkoutScreen(
     onDisconnect: () -> Unit
 ) {
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
-    // The watch finds a workout on its own; the edge action asks now, and disconnecting is a quiet
-    // text action rather than a second full-width button competing with it.
+    val feedback = error?.takeIf { it.isNotBlank() } ?: message?.takeIf { it.isNotBlank() }
+    // The watch finds a workout on its own; the edge action asks now.
     CenteredStatus(
         title = "No workout",
         // On a short face at large text the hint would push Disconnect off the first screen; feedback still shows.
-        body = error?.takeIf { it.isNotBlank() } ?: message?.takeIf { it.isNotBlank() }
-            ?: "Start one in WorkoutApp.".takeUnless { largeText() && LocalConfiguration.current.screenHeightDp < SHORT_STATUS_FACE_DP },
+        body = feedback ?: "Start one in WorkoutApp.".takeUnless { largeText() && LocalConfiguration.current.screenHeightDp < SHORT_STATUS_FACE_DP },
+        shortBody = "Start on your phone.".takeIf { feedback == null },
         bodyColor = if (!error.isNullOrBlank()) Palette.Red else Palette.Muted,
         action = when { busy -> "Checking…"; largeText() -> "Check"; else -> "Check now" },
         actionEnabled = !busy,
         actionDescription = if (busy) "Checking…" else "Check for an active workout",
         onAction = onJoin,
-        footer = { QuietAction("Disconnect", Palette.Red, enabled = !busy, onClick = { confirmDisconnect = true }) }
+        footer = { DisconnectButton(enabled = !busy, onClick = { confirmDisconnect = true }) }
     )
     DisconnectDialog(confirmDisconnect, onDismiss = { confirmDisconnect = false }) {
         confirmDisconnect = false
@@ -68,20 +59,29 @@ fun FinishPendingScreen(
 ) {
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     val status = syncStatus(queuedCount, pairingRequired, busy)
-    WearListScreen { spec ->
-        item { ScreenTitle("Workout finished", Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance())) }
-        item {
-            Box(Modifier.listRow(this, spec).padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
-                SyncStatusLine(status)
+    val showCode = pairingCode != null
+    CenteredScreen(
+        // While a code waits for approval there is nothing to press here; the phone has the next step.
+        edgeAction = if (showCode) null else {
+            {
+                if (pairingRequired) PrimaryEdgeButton(
+                    when { busy -> "Wait…"; largeText() -> "Pair"; else -> "Pair again" },
+                    onStartPairing, enabled = !busy, description = "Pair this watch again"
+                )
+                else PrimaryEdgeButton(
+                    when { busy -> if (largeText()) "Wait…" else "Syncing…"; largeText() -> "Sync"; else -> "Sync now" },
+                    onSync, enabled = !busy, description = if (busy) "Syncing" else "Sync now"
+                )
             }
         }
-        if (pairingPromptVisible(pairingRequired, pairingCode)) {
-            item { PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, Modifier.listRow(this, spec)) }
-        } else {
-            primaryItem(spec, if (busy) "Syncing…" else "Sync now", R.drawable.ic_sync, enabled = !busy, onClick = onSync)
-        }
-        if (hasFeedback(message, error)) item { Feedback(message, error, Modifier.listRow(this, spec)) }
-        disconnectItem(spec, enabled = !busy && queuedCount == 0, blockedBySync = queuedCount > 0) { confirmDisconnect = true }
+    ) {
+        // The code and its path need the room on a short face at large text.
+        if (!(showCode && largeText())) ScreenTitle("Workout finished")
+        SyncStatusLine(status)
+        if (showCode) PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing)
+        if (hasFeedback(message, error)) Feedback(message, error)
+        // Nothing can be disconnected until the finish is saved, so the button waits for that.
+        if (queuedCount == 0) DisconnectButton(enabled = !busy, onClick = { confirmDisconnect = true })
     }
     DisconnectDialog(confirmDisconnect, onDismiss = { confirmDisconnect = false }) {
         confirmDisconnect = false
@@ -101,39 +101,16 @@ fun DisconnectDialog(visible: Boolean, onDismiss: () -> Unit, onConfirm: () -> U
     )
 }
 
-/** The screen's one primary action, sized to its label and centred rather than a full-width row. */
-private fun TransformingLazyColumnScope.primaryItem(
-    spec: TransformationSpec,
-    label: String,
-    icon: Int,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    item {
-        Box(Modifier.listRow(this, spec).padding(top = 4.dp), contentAlignment = Alignment.Center) {
-            Button(
-                onClick = onClick,
-                enabled = enabled,
-                icon = { WearIcon(icon, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text(label, maxLines = 1) }
-            )
-        }
-    }
-}
-
-/**
- * Disconnecting drops the device session, so it is refused while saved changes still need to sync. It is
- * a quiet text action, centred, so it never competes with the screen's primary button.
- */
+/** Disconnecting drops the device session, so it is refused while saved changes still need to sync. */
 fun TransformingLazyColumnScope.disconnectItem(
-    spec: TransformationSpec,
     enabled: Boolean,
     blockedBySync: Boolean,
     onClick: () -> Unit
 ) {
     item {
-        Box(Modifier.listRow(this, spec).padding(top = 4.dp), contentAlignment = Alignment.Center) {
-            QuietAction(if (blockedBySync) "Sync to disconnect" else "Disconnect", Palette.Red, enabled = enabled, onClick = onClick)
+        // Left out of the list's edge morphing, which would shrink it as it scrolls.
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+            DisconnectButton(enabled, onClick, blockedBySync = blockedBySync)
         }
     }
 }

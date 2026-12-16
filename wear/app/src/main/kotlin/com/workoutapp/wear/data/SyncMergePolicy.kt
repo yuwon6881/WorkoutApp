@@ -13,13 +13,38 @@ object SyncMergePolicy {
         val baselineSession = runCatching { gson.fromJson(operation.baselineJson, WorkoutSession::class.java) }.getOrNull() ?: return null
         val baselineSet = findSet(baselineSession, operation.setId) ?: return null
         val remoteSet = findSet(remote, operation.setId) ?: return null
-        val fields = listOf("weightKg", "reps", "durationSeconds", "rpe", "rir", "done", "warmup", "resistanceMode")
+        // Until a set is logged its values are only a suggestion, which the phone re-aims after every
+        // set; logging it here settles them.
+        val logsOpenSet = !baselineSet.done && !remoteSet.done && request.get("done")?.asBoolean == true
+        val fields = if (logsOpenSet) listOf("warmup", "resistanceMode")
+            else listOf("weightKg", "reps", "durationSeconds", "rpe", "rir", "done", "warmup", "resistanceMode")
         for (field in fields) {
             val baseValue = gson.toJsonTree(readField(baselineSet, field)) ?: JsonNull.INSTANCE
             val remoteValue = gson.toJsonTree(readField(remoteSet, field)) ?: JsonNull.INSTANCE
             if (remoteValue != baseValue) return null
         }
         return request
+    }
+
+    /**
+     * True when a refused edit has nothing left to say: the same set was logged with the same values,
+     * the workout is already paused or running, or the rest it adjusted was replaced by a newer one.
+     */
+    fun alreadySettled(operation: PendingOperation, remote: WorkoutSession): Boolean = when (operation.type) {
+        "set" -> sameLoggedValues(readRequest(operation), findSet(remote, operation.setId))
+        "pause" -> remote.pausedAt != null
+        "resume" -> remote.pausedAt == null
+        "rest" -> readBaseline(operation)?.let { it.rest?.generation != remote.rest?.generation } ?: false
+        else -> false
+    }
+
+    private fun sameLoggedValues(request: JsonObject?, set: WorkoutSet?): Boolean {
+        if (request == null || set == null) return false
+        fun number(field: String): Double? = request.get(field)?.takeUnless { it.isJsonNull }?.asDouble
+        fun same(left: Double?, right: Double?) = if (left == null || right == null) left == right else kotlin.math.abs(left - right) < 1e-6
+        return request.get("done")?.asBoolean == set.done &&
+            same(number("weightKg"), set.weightKg) && same(number("reps"), set.reps?.toDouble()) &&
+            same(number("durationSeconds"), set.durationSeconds?.toDouble()) && same(number("rpe"), set.rpe?.toDouble())
     }
 
     fun rebaseTiming(operation: PendingOperation, remote: WorkoutSession): JsonObject? {

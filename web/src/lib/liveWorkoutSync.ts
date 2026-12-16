@@ -1,0 +1,45 @@
+import type { Session } from '../types';
+import { api } from './api';
+import { takeRemoteChanges } from './workoutLiveMerge';
+import { clearRecovery, getRecovery, type WorkoutRecoveryRecord } from './workoutRecovery';
+
+/// The open workout as this device last had it from the server.
+export type LiveWorkout = { accountId: string; sessionId: string; revision: number };
+
+export type LiveWorkoutChange =
+  /// Nothing new, or this device is about to send an edit that will bring the change back itself.
+  | { kind: 'none' }
+  | { kind: 'changed'; session: Session; recovery: WorkoutRecoveryRecord }
+  | { kind: 'finished'; session: Session }
+  /// Discarded, replaced, or changed in a way only a full read can settle.
+  | { kind: 'reload' };
+
+/// Asks the server whether another device (usually the watch) moved the open workout on, and reads
+/// the workout only when it did. Failures throw, so the caller can wait before asking again.
+export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal): Promise<LiveWorkoutChange> {
+  const version = await api.activeWorkoutVersion(signal);
+  const sameWorkout = version.id === live.sessionId;
+  if (sameWorkout && (version.revision ?? 0) <= live.revision) return { kind: 'none' };
+
+  const held = await getRecovery(live.accountId);
+  if (held?.sessionId === live.sessionId && (held.operations.length > 0 || held.conflict)) return { kind: 'none' };
+
+  const session = await api.getWorkout(live.sessionId, signal).catch(failure => {
+    if (failure?.status === 404) return null;
+    throw failure;
+  });
+  if (!session) return { kind: 'reload' };
+  if (!session.active) {
+    // The other device finished it. What was typed here and never logged ends with the workout.
+    const latest = await getRecovery(live.accountId);
+    if (latest && latest.sessionId === live.sessionId) {
+      if (latest.operations.length > 0) return { kind: 'none' };
+      await clearRecovery(live.accountId, live.sessionId);
+    }
+    return { kind: 'finished', session };
+  }
+  const recovery = await takeRemoteChanges(live.accountId, session);
+  if (recovery) return { kind: 'changed', session: recovery.serverSession, recovery };
+  const latest = await getRecovery(live.accountId);
+  return latest && latest.operations.length > 0 ? { kind: 'none' } : { kind: 'reload' };
+}

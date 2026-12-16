@@ -1,12 +1,7 @@
 package com.workoutapp.wear.data
 
 import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
+import android.os.SystemClock
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
@@ -15,10 +10,8 @@ import com.workoutapp.wear.ui.carriedLoadKg
 import com.workoutapp.wear.ui.liveAim
 import com.workoutapp.wear.ui.resolveLoadEntry
 import com.workoutapp.wear.ui.startingLoadKg
-import com.workoutapp.wear.worker.WorkoutSyncWorker
 import java.time.Instant
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,7 +28,9 @@ class WorkoutRepository private constructor(context: Context) {
     val secureStore = SecureTokenStore(application)
     private val api = WorkoutApi(com.workoutapp.wear.BuildConfig.API_BASE_URL, secureStore)
     private val sync = WorkoutSyncCoordinator(application, store, api)
+    private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = GsonBuilder().serializeNulls().create()
+    @Volatile private var readAtMs = 0L
 
     // Replay, refresh and conflict resolution read the queue head, wait on the network and write
     // back; one gate for the process stops the activity and the sync worker interleaving them.
@@ -64,6 +59,9 @@ class WorkoutRepository private constructor(context: Context) {
 
     fun isPaired(): Boolean = secureStore.isDevicePaired() && secureStore.pendingPairing() == null
 
+    /** True when WorkoutApp answered within the last [ms], so a second reader can skip its turn. */
+    fun readWithin(ms: Long): Boolean = readAtMs > 0L && SystemClock.elapsedRealtime() - readAtMs < ms
+
     suspend fun refresh(): WorkoutSnapshot? = gate.withLock {
         if (!isPaired()) return@withLock store.readSnapshot()
         if (store.pendingOperations().isNotEmpty()) {
@@ -83,12 +81,14 @@ class WorkoutRepository private constructor(context: Context) {
             if (failure.statusCode == 401) secureStore.clearDeviceSession()
             throw failure
         }
+        readAtMs = SystemClock.elapsedRealtime()
         adopt(active)
     }
 
     /** Takes the server's live workout while keeping queued edits and watch-only state (rest, current exercise). */
     private fun adopt(active: ActiveWorkoutResponse): WorkoutSnapshot? {
         val remote = active.session
+        val before = store.readSnapshot()
         val next = store.update { local, pending ->
             val ownEdits = local != null && (pending.any { it.sessionId == local.session.id } || local.conflictOperationId != null)
             when {
@@ -138,6 +138,8 @@ class WorkoutRepository private constructor(context: Context) {
             }
         }
         if (next == null) WorkoutOngoingService.stop(application)
+        // Read every couple of seconds: an answer that changes nothing leaves the notification and alerts alone.
+        else if (next == before && WorkoutOngoingService.isRunning) return next
         else if (next.session.active || next.pendingFinish) {
             if (next.restEndsAtEpochMs != null) WorkoutOngoingService.startRest(application, next.session.name)
             else WorkoutOngoingService.start(application, next.session.name)
@@ -171,7 +173,7 @@ class WorkoutRepository private constructor(context: Context) {
         if (status.status == "approved") {
             secureStore.markPaired()
             secureStore.clearPendingPairing()
-            scheduleSync()
+            dispatcher.sendNow()
         }
         if (status.status == "expired") {
             secureStore.clearDeviceSession()
@@ -266,7 +268,7 @@ class WorkoutRepository private constructor(context: Context) {
             attempted = false
         ))
         WorkoutOngoingService.update(application, snapshot.session.name)
-        scheduleSync()
+        dispatcher.sendNow()
     }
 
     /** The server's rest as the watch holds it; an ended or idle rest leaves nothing to count. */
@@ -319,7 +321,7 @@ class WorkoutRepository private constructor(context: Context) {
         store.enqueueIfCurrent(snapshot, next, PendingOperation(0, mutationId, "rest", snapshot.session.id, null, snapshot.session.revision,
             request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
         WorkoutOngoingService.startRest(application, next.session.name)
-        scheduleSync()
+        dispatcher.sendNow()
         return next
     }
 
@@ -371,7 +373,7 @@ class WorkoutRepository private constructor(context: Context) {
             request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
         if (shortened != null) WorkoutOngoingService.startRest(application, next.session.name)
         else WorkoutOngoingService.update(application, next.session.name)
-        scheduleSync()
+        dispatcher.sendNow()
         return next
     }
 
@@ -406,7 +408,7 @@ class WorkoutRepository private constructor(context: Context) {
         store.enqueueIfCurrent(snapshot, next, PendingOperation(0, mutationId, "rest", snapshot.session.id, null, snapshot.session.revision,
             request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
         WorkoutOngoingService.update(application, next.session.name)
-        scheduleSync()
+        dispatcher.sendNow()
         return next
     }
 
@@ -418,7 +420,7 @@ class WorkoutRepository private constructor(context: Context) {
 
     suspend fun syncPending(): SyncOutcome = gate.withLock {
         syncLocked().also { outcome ->
-            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) scheduleSync()
+            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) dispatcher.schedule()
         }
     }
 
@@ -435,7 +437,7 @@ class WorkoutRepository private constructor(context: Context) {
         gate.withLock {
             sync.resolveConflict(keepWatchValue)
             val outcome = syncLocked()
-            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) scheduleSync()
+            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) dispatcher.schedule()
         }
     }
 
@@ -493,7 +495,7 @@ class WorkoutRepository private constructor(context: Context) {
         if (pause) WorkoutOngoingService.update(application, snapshot.session.name)
         else if (resumedDeadline != null) WorkoutOngoingService.startRest(application, snapshot.session.name)
         else WorkoutOngoingService.start(application, snapshot.session.name)
-        scheduleSync()
+        dispatcher.sendNow()
     }
 
     private fun queueSetPatch(snapshot: WorkoutSnapshot, exercise: WorkoutExercise, set: WorkoutSet, patch: SetPatch) {
@@ -567,7 +569,7 @@ class WorkoutRepository private constructor(context: Context) {
             request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
         if (restDeadline != null) WorkoutOngoingService.startRest(application, snapshot.session.name)
         else WorkoutOngoingService.update(application, snapshot.session.name)
-        scheduleSync()
+        dispatcher.sendNow()
     }
 
     /**
@@ -584,26 +586,11 @@ class WorkoutRepository private constructor(context: Context) {
 
     private fun requireSnapshot(): WorkoutSnapshot = store.readSnapshot() ?: error("Open an active WorkoutApp session on your watch first.")
 
-    /**
-     * Each edit replaces any waiting sync, so a retry sitting in exponential backoff after a long
-     * offline stretch does not hold a fresh edit back; mutation ids make an interrupted send safe.
-     */
-    private fun scheduleSync() {
-        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-        val request = OneTimeWorkRequestBuilder<WorkoutSyncWorker>()
-            .setConstraints(constraints)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, SYNC_BACKOFF_SECONDS, TimeUnit.SECONDS)
-            .build()
-        WorkManager.getInstance(application).enqueueUniqueWork(SYNC_WORK, ExistingWorkPolicy.REPLACE, request)
-    }
-
     companion object {
-        const val SYNC_WORK = "workout-wear-sync"
         const val LB_PER_KG = 2.20462262185
         /** Mirrors the API: one timed set lasts at most two hours. */
         const val MAX_SET_SECONDS = 7_200
         private val EDITABLE_LOAD_MODES = setOf("external", "added", "assistance")
-        private const val SYNC_BACKOFF_SECONDS = 15L
         private const val MAX_RACE_RETRIES = 5
 
         @Volatile private var shared: WorkoutRepository? = null

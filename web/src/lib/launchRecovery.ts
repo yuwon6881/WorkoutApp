@@ -1,6 +1,7 @@
 import type { Preferences, Session } from '../types';
 import { refreshRecovery, sameWorkoutEdits, setConflict } from './workoutRecovery';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
+import { followRemote, takeRemoteChanges } from './workoutLiveMerge';
 
 /// The app reopened on the workout this device already holds: decide whether its copy, the
 /// server's, or a review of both is what the lifter sees.
@@ -13,10 +14,11 @@ export async function reconcileReopenedWorkout(
   const hasPending = local.operations.length > 0;
   const operationWasSent = local.operations[0]?.revision !== null && local.operations[0] !== undefined;
   if (hasPending && !operationWasSent && local.serverSession.revision !== server.revision && !sameWorkoutEdits(local.serverSession, server)) {
-    return await setConflict(account.id, true, server) ?? local;
+    // Different sets logged on two devices belong together; only a real clash needs a review.
+    return await followRemote(account.id, local, server) ?? await setConflict(account.id, true, server) ?? local;
   }
   if (!hasPending && !sameWorkoutEdits(local.draft, server) && local.serverSession.revision !== server.revision) {
-    if (!sameWorkoutEdits(local.draft, local.serverSession)) return await setConflict(account.id, true, server) ?? local;
+    if (!sameWorkoutEdits(local.draft, local.serverSession)) return await takeRemoteChanges(account.id, server) ?? await setConflict(account.id, true, server) ?? local;
     return await refreshRecovery(account.id, account.displayName, server, preferences) ?? local;
   }
   if (sameWorkoutEdits(local.draft, server)) {

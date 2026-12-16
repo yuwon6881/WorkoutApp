@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ fun OverviewPage(
                 // Shown only when the whole name fits on one line; the clock is what this page is for.
                 FittedText(
                     listOf(session.name),
+                    modifier = Modifier.widthIn(max = underClockMaxWidth()),
                     style = MaterialTheme.typography.labelMedium,
                     color = Palette.Muted,
                     textAlign = TextAlign.Center
@@ -203,7 +205,6 @@ fun OverviewPage(
             )
         }
         disconnectItem(
-            spec,
             enabled = !busy && queuedCount == 0 && !pendingFinish,
             blockedBySync = queuedCount > 0 || pendingFinish,
             onClick = onDisconnectRequest

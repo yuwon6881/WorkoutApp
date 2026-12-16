@@ -5,12 +5,14 @@ import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
 import { storedProvenance, type FillProvenance, type StoredFillProvenance } from './fillProvenance';
 import { withCarriedLoadGrids } from './exerciseLoadGrid';
+import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
 import { hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
 
 export { createRecoveryMutationSerializer, hasPendingTimingOperations, isStorageFailure, writeRecoveryMutation, type RecoveryLockManager } from './workoutRecoveryLock';
 
 export { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits };
 export { getRecovery, getLastRecovery, getLastAccountId, setLastAccount } from './workoutRecoveryReads';
+export { adoptServerSession } from './workoutLiveMerge';
 export { defaultDevicePreferences, loadDevicePreferences, saveDevicePreferences } from './workoutDevicePreferences';
 export type { DevicePreferences } from './workoutDevicePreferences';
 
@@ -62,6 +64,7 @@ export async function startRecovery(record: Omit<WorkoutRecoveryRecord, 'schemaV
       rest: record.rest ?? null
     };
     await putRecord(fullRecord);
+    forgetAdoptions(record.sessionId);
     await setLastAccount(record.accountId);
     // Durable storage is advisory and the browser may take its time to answer; the record is
     // already written, so starting a workout does not wait for it.
@@ -87,6 +90,7 @@ export async function refreshRecovery(accountId: string, displayName: string, se
     const record = await getRecovery(accountId);
     if (!record || record.sessionId !== serverSession.id) return null;
     record.displayName = displayName;
+    if (record.operations.length === 0) noteAdoption(record.serverSession, serverSession);
     record.serverSession = serverSession;
     record.preferences = preferences;
     if (serverSession.rest !== undefined && !record.operations.some(operation =>
@@ -135,6 +139,7 @@ export async function enqueueSave(accountId: string, draft: Session, navigation:
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
     if (record.conflict) throw new Error('This workout changed on the server. Review both versions before saving.');
+    draft = withAdoptedChanges(draft);
     record.draft = draft;
     record.activeIndex = navigation.activeIndex;
     record.updatedAt = new Date().toISOString();
@@ -162,6 +167,7 @@ export async function enqueueSetEdits(
     if (expectedDraft && (!sameWorkoutEdits(record.draft, expectedDraft) || record.operations.some(operation => operation.type === 'finish'))) {
       throw new Error('The workout changed before the notification could log the set. Check the set in the app.');
     }
+    draft = withAdoptedChanges(draft);
     record.draft = draft;
     record.activeIndex = navigation.activeIndex;
     record.updatedAt = new Date().toISOString();
@@ -238,7 +244,7 @@ export async function enqueueRest(
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, sessionId);
     if (record.conflict) throw new Error('This workout changed on the server. Review both versions before saving.');
-    if (draft) record.draft = draft;
+    if (draft) record.draft = withAdoptedChanges(draft);
     if (restState !== undefined) record.rest = restState;
     record.updatedAt = new Date().toISOString();
     record.conflict = false;
@@ -257,6 +263,7 @@ export async function enqueueRest(
 export async function persistDraftOnly(accountId: string, draft: Session, navigation: { activeIndex: number }): Promise<WorkoutRecoveryRecord> {
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
+    draft = withAdoptedChanges(draft);
     record.draft = draft;
     record.activeIndex = navigation.activeIndex;
     record.updatedAt = new Date().toISOString();
@@ -278,7 +285,7 @@ export async function enqueueTiming(accountId: string, type: 'pause' | 'resume',
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
     if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
-    record.draft = draft;
+    record.draft = withAdoptedChanges(draft);
     const now = Date.parse(occurredAt);
     record.stopwatches = Object.fromEntries(Object.entries(record.stopwatches ?? {}).map(([id, timer]) => {
       if (type === 'pause' && timer.pausedAtMs === undefined) return [id, { ...timer, pausedAtMs: now }];
@@ -300,7 +307,7 @@ export async function enqueueDuration(accountId: string, durationSeconds: number
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
     if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
-    record.draft = draft;
+    record.draft = withAdoptedChanges(draft);
     record.updatedAt = new Date().toISOString();
     record.operations.push({ id: crypto.randomUUID(), type: 'duration', durationSeconds, occurredAt, revision: null, createdAt: record.updatedAt });
     await putRecord(record);
@@ -312,7 +319,7 @@ export async function enqueueFinish(accountId: string, finishedAt: string, draft
   return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, draft.id);
     if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
-    record.draft = draft;
+    record.draft = withAdoptedChanges(draft);
     record.stopwatches = {};
     record.updatedAt = new Date().toISOString();
     record.operations.push({ id: crypto.randomUUID(), type: 'finish', finishedAt, ...(planUpdate ? { planUpdate } : {}), revision: null, createdAt: record.updatedAt });
@@ -469,21 +476,6 @@ export async function saveFillProvenance(accountId: string, sessionId: string, l
 }
 
 const emptyStored = { filled: {}, copied: {}, manual: {} };
-
-/// Adopts a session the server just returned for a direct change (a swap or a restore). Those run
-/// only after this device's queued edits were sent, so the server's copy is the whole workout; the
-/// recovery copy takes it too, or a crash before the next edit would reopen the old exercise list.
-export async function adoptServerSession(accountId: string, saved: Session): Promise<WorkoutRecoveryRecord | null> {
-  return serializeWrite(accountId, async () => {
-    const record = await getRecovery(accountId);
-    if (!record || record.sessionId !== saved.id) return null;
-    record.serverSession = saved;
-    if (record.operations.length === 0) record.draft = saved;
-    if (saved.rest !== undefined) record.rest = saved.rest;
-    record.updatedAt = new Date().toISOString();
-    await putRecord(record); return record;
-  });
-}
 
 export async function collapseRejectedSetPatch(accountId: string, sessionId: string, operationId: string): Promise<WorkoutRecoveryRecord | null> {
   return serializeWrite(accountId, async () => {

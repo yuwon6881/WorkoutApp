@@ -80,12 +80,24 @@ describe('reopening the workout this device holds', () => {
     expect(reopened.operations.length).toBeGreaterThan(0);
   });
 
-  it('asks for a review when both this device and the server changed the workout', async () => {
+  it('keeps both sets when this device and another each logged a different one', async () => {
     await enqueueSetEdits(account.id, session(2, [false, true]), { activeIndex: 0 });
 
     const reopened = await reopen(session(3, [true, false]));
 
-    expect(doneSets(reopened)).toEqual([false, true]);
+    expect(doneSets(reopened)).toEqual([true, true]);
+    expect(reopened.conflict).toBe(false);
+    expect(reopened.operations.length).toBeGreaterThan(0);
+  });
+
+  it('asks for a review when both devices logged the same set differently', async () => {
+    await enqueueSetEdits(account.id, session(2, [false, true]), { activeIndex: 0 });
+    const other = session(3, [false, true]);
+    other.exercises[0].sets[1].reps = 5;
+
+    const reopened = await reopen(other);
+
+    expect(reopened.draft.exercises[0].sets[1].reps).toBe(8);
     expect(reopened.conflict).toBe(true);
   });
 });

@@ -43,8 +43,10 @@ class WearScreenshotTest {
         "07-active-set-unknown-load-pending" to { Active(snapshot(activeExerciseId = "lateral"), queued = 3) },
         "08-active-set-bodyweight" to { Active(snapshot(activeExerciseId = "dips"), unit = "lb") },
         "09-adjust-load" to {
-            ValueAdjuster("Load", "82.5", "kg · suggested", canDecrease = true, onStep = {}, onDone = {})
+            ValueAdjuster("Load", "82.5", "kg · suggested", canDecrease = true, onStep = {}, onDone = {}, onType = {})
         },
+        "09c-type-load" to { LoadKeypad("Load", 82.5, "kg", {}, {}) },
+        "09d-type-load-unknown" to { LoadKeypad("Load", null, "lb", {}, {}) },
         "09b-adjust-rir" to {
             ValueAdjuster("RIR", "1", "Target RIR 1", canDecrease = true, onStep = {}, onDone = {}, valueColor = com.workoutapp.wear.ui.theme.rirColor("1"))
         },

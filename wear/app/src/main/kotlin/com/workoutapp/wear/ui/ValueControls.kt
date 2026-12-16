@@ -2,6 +2,7 @@ package com.workoutapp.wear.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,14 +10,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -25,6 +29,7 @@ import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +60,24 @@ private fun StepButton(increase: Boolean, name: String, enabled: Boolean, onClic
     }
 }
 
+/** The value as a button: the keypad mark says it can be typed as well as stepped. */
+@Composable
+private fun TypeableValue(name: String, onType: () -> Unit, number: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Palette.SurfaceRaised)
+            .clickable(role = Role.Button, onClickLabel = "Type ${name.lowercase()}", onClick = onType)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        number()
+        WearIcon(R.drawable.ic_keypad, null, Modifier.padding(top = 2.dp).size(12.dp), tint = Palette.Accent)
+    }
+}
+
 /**
  * Full-screen editor for bigger changes: the crown steps the value one increment per detent-sized
  * turn, the flanking buttons do the same by touch, and Done or back returns to the set.
@@ -68,7 +91,8 @@ fun ValueAdjuster(
     onStep: (increase: Boolean) -> Unit,
     onDone: () -> Unit,
     valueColor: Color = Palette.Text,
-    canIncrease: Boolean = true
+    canIncrease: Boolean = true,
+    onType: (() -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -133,7 +157,7 @@ fun ValueAdjuster(
                         value.length > 2 -> 26.sp
                         else -> 30.sp
                     }
-                    Text(
+                    val number: @Composable () -> Unit = { Text(
                         value,
                         modifier = Modifier.widthIn(min = 48.dp),
                         style = MaterialTheme.typography.numeralMedium.copy(
@@ -142,7 +166,8 @@ fun ValueAdjuster(
                         color = valueColor,
                         textAlign = TextAlign.Center,
                         maxLines = 1
-                    )
+                    ) }
+                    if (onType == null) number() else TypeableValue(title, onType, number)
                     StepButton(increase = true, name = title, enabled = canIncrease) {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onStep(true)

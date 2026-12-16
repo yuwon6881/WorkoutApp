@@ -4,14 +4,12 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -36,7 +34,7 @@ fun PairingScreen(
     if (code == null) {
         PairingStart(busy, message, error, onStartPairing)
     } else {
-        PairingCode(code, pairingSecondsLeft(expiresAt, nowEpochMs), busy, message, error)
+        PairingCode(code, pairingSecondsLeft(expiresAt, nowEpochMs), error)
     }
 }
 
@@ -57,7 +55,7 @@ private fun PairingStart(busy: Boolean, message: String?, error: String?, onStar
 }
 
 @Composable
-private fun PairingCode(code: String, secondsLeft: Long?, checking: Boolean, message: String?, error: String?) {
+private fun PairingCode(code: String, secondsLeft: Long?, error: String?) {
     // The API only sends an expiry, so the first reading for this code is the ring's full length.
     val baseline = remember(code) { secondsLeft?.coerceAtLeast(1) }
     val target = if (secondsLeft != null && baseline != null) secondsLeft.toFloat() / baseline else 1f
@@ -65,7 +63,7 @@ private fun PairingCode(code: String, secondsLeft: Long?, checking: Boolean, mes
     // The expiry ring follows a round bezel; a square face would cut its text across the inscribed
     // circle, so it shows the same countdown as a bar under the expiry line instead.
     val round = LocalConfiguration.current.isScreenRound
-    val ringInset = if (round) RING_CLEARANCE else 0.dp
+    val ringGap = if (round && !largeText()) 5.dp else 0.dp
     Box(Modifier.fillMaxSize()) {
         if (round) {
             CircularProgressIndicator(
@@ -75,36 +73,25 @@ private fun PairingCode(code: String, secondsLeft: Long?, checking: Boolean, mes
                 colors = ProgressIndicatorDefaults.colors(indicatorColor = Palette.Accent, trackColor = Palette.SurfaceRaised)
             )
         }
-        WearListScreen { spec ->
-            item {
-                Column(
-                    Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance()),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Pairing code", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
-                    PairingCodeText(code, Modifier.padding(top = 2.dp))
-                    Text(
-                        secondsLeft?.let { "Expires in ${formatClock(it)}" } ?: "Waiting for approval",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (secondsLeft != null && secondsLeft < 60) Palette.Amber else Palette.Muted
-                    )
-                    if (!round) {
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                            colors = ProgressIndicatorDefaults.colors(indicatorColor = Palette.Accent, trackColor = Palette.SurfaceRaised)
-                        )
-                    }
-                }
+        CenteredScreen {
+            // At large text the path to approval needs this line; the code speaks for itself.
+            if (!largeText()) Text("Pairing code", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            PairingCodeText(code)
+            Text(
+                secondsLeft?.let { "Expires in ${formatClock(it)}" } ?: "Waiting for approval",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (secondsLeft != null && secondsLeft < 60) Palette.Amber else Palette.Muted
+            )
+            if (!round) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    colors = ProgressIndicatorDefaults.colors(indicatorColor = Palette.Accent, trackColor = Palette.SurfaceRaised)
+                )
             }
-            item {
-                BodyText(PAIRING_INSTRUCTION, Modifier.listRow(this, spec).padding(start = ringInset, end = ringInset, top = 4.dp), color = Palette.Text)
-            }
-            if (checking) item { BodyText("Checking…", Modifier.listRow(this, spec).padding(horizontal = ringInset)) }
-            if (hasFeedback(message, error)) item { Feedback(message, error, Modifier.listRow(this, spec).padding(horizontal = ringInset)) }
+            // Only a failure adds a line: the routine checks every few seconds would shift the code.
+            BodyText(PAIRING_INSTRUCTION, Modifier.padding(start = ringGap, end = ringGap, top = 4.dp), color = Palette.Text)
+            if (!error.isNullOrBlank()) Feedback(null, error)
         }
     }
 }
-
-// Keeps list text inside the expiry ring (2 dp margin plus its 4 dp stroke) with a little air.
-private val RING_CLEARANCE = 8.dp

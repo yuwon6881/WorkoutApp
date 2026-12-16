@@ -66,18 +66,36 @@ class WorkoutOngoingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = this
         scheduleAlerts(snapshot)
         startPhoneChangePolling()
         return START_STICKY
     }
 
     /**
-     * A rest the phone skipped or changed only reaches the watch through the API, and the screen's
-     * own refresh stops once the app is backgrounded. While a rest is running this asks the API on a
-     * timer; an adopted change re-arms the alerts through `startRest`/`start`, so a buzz for a rest
-     * the phone already skipped is dropped. It does nothing outside a running rest, to spare battery
-     * and requests (a rest started on the phone while the watch idles is seen when the screen opens).
-     * The loop is driven by the clock, never by an alert callback, so it cannot feed back into itself.
+     * Takes in a changed snapshot without another foreground start, which Android 12+ refuses while the
+     * app is off screen: that is exactly when a rest started or skipped on the phone must reach the buzz.
+     */
+    private fun onSnapshotChanged(name: String) {
+        val snapshot = store.readSnapshot()
+        if (snapshot == null || (!snapshot.session.active && !snapshot.pendingFinish)) {
+            running = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        sessionName = name
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(snapshot)) }
+        scheduleAlerts(snapshot)
+        startPhoneChangePolling()
+    }
+
+    /**
+     * The phone's changes only reach the watch through the API, and the screen's own refresh stops once
+     * the app is off screen. While a workout is open this asks on a timer, so a rest started on the
+     * phone buzzes here and one it skipped does not; an adopted change re-arms the alerts through
+     * `startRest`/`start`. The loop is driven by the clock, never by an alert callback, so it cannot
+     * feed back into itself.
      */
     private fun startPhoneChangePolling() {
         if (pollJob?.isActive == true) return
@@ -85,12 +103,13 @@ class WorkoutOngoingService : Service() {
             while (isActive) {
                 val snapshot = store.readSnapshot()
                 if (snapshot == null || (!snapshot.session.active && !snapshot.pendingFinish)) return@launch
-                // No running rest means no buzz that stale phone data could get wrong, so stop asking
-                // the network; the next rest start restarts this loop through onStartCommand.
+                // A finish waiting to sync is background work's job; nothing on the phone can change it.
                 val wait = refreshDelayMs(snapshot, System.currentTimeMillis()) ?: return@launch
                 delay(wait)
                 try {
-                    WorkoutRepository.get(applicationContext).refresh()
+                    val repository = WorkoutRepository.get(applicationContext)
+                    // The screen asks more often than this while it is on.
+                    if (!repository.readWithin(SCREEN_READ_MS)) repository.refresh()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -102,6 +121,7 @@ class WorkoutOngoingService : Service() {
     }
 
     override fun onDestroy() {
+        if (running === this) running = null
         pollJob?.cancel()
         restAlert?.let(handler::removeCallbacks)
         timerAlert?.let(handler::removeCallbacks)
@@ -210,11 +230,21 @@ class WorkoutOngoingService : Service() {
         timerAlert = null
         val restDeadline = scheduleRestAlert(snapshot)
         val timerDeadline = scheduleTimerAlert(snapshot)
-        val latest = listOfNotNull(restDeadline, timerDeadline).maxOrNull()
         // With the screen off the CPU sleeps and a posted callback would stall until the next wake,
         // so a partial wake lock bounded to the last pending alert keeps each buzz on time.
-        if (latest == null) releaseRestWakeLock()
-        else holdRestWakeLock(latest - System.currentTimeMillis() + WAKE_LOCK_GRACE_MS)
+        stayAwake(snapshot, listOfNotNull(restDeadline, timerDeadline).maxOrNull())
+    }
+
+    /**
+     * Holds the CPU through the last pending alert, and for a few minutes after the workout last
+     * changed, so a set logged on the phone between rests still reaches a watch whose screen is off.
+     * A workout left open and untouched lets the watch sleep.
+     */
+    private fun stayAwake(snapshot: WorkoutSnapshot?, lastAlertAt: Long?) {
+        val following = snapshot != null && snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish
+        val alertMs = lastAlertAt?.let { it - System.currentTimeMillis() + WAKE_LOCK_GRACE_MS } ?: 0L
+        val awakeMs = maxOf(alertMs, if (following) FOLLOW_PHONE_MS else 0L)
+        if (awakeMs <= 0L) releaseRestWakeLock() else holdRestWakeLock(awakeMs)
     }
 
     /**
@@ -272,7 +302,7 @@ class WorkoutOngoingService : Service() {
                 val manager = getSystemService(NotificationManager::class.java)
                 runCatching { manager.notify(NOTIFICATION_ID, buildNotification(store.readSnapshot(), "Rest complete • Tap to return")) }
                 restAlert = null
-                if (timerAlert == null) releaseRestWakeLock()
+                if (timerAlert == null) stayAwake(store.readSnapshot(), null)
             }
         }
         restAlert = alert
@@ -305,24 +335,32 @@ class WorkoutOngoingService : Service() {
         private const val ACTION_REST = "com.workoutapp.wear.REST"
         private const val ACTION_UPDATE = "com.workoutapp.wear.UPDATE"
         private const val WAKE_LOCK_GRACE_MS = 10_000L
-        private const val REST_POLL_MS = 15_000L
+        private const val POLL_MS = 10_000L
+        private const val PAUSED_POLL_MS = 30_000L
+        private const val SCREEN_READ_MS = 3_000L
+        private const val FOLLOW_PHONE_MS = 5 * 60_000L
         private const val PRE_ALERT_CHECK_MS = 2_000L
         private const val MIN_POLL_MS = 1_000L
 
         /**
-         * How long to wait before the next background refresh while a rest runs, with one last check
-         * just before it ends so a skip made on the phone in that window is seen before the watch
-         * buzzes. Null when no rest is running (or it is paused or expired): nothing to watch.
+         * How long to wait before the next background refresh, with one last check just before a rest
+         * ends so a skip made on the phone in that window is seen before the watch buzzes. Null once
+         * the workout is over: nothing to watch.
          */
         internal fun refreshDelayMs(snapshot: WorkoutSnapshot, nowEpochMs: Long): Long? {
-            val restEndsAt = snapshot.restEndsAtEpochMs?.takeIf { snapshot.session.pausedAt == null && it > nowEpochMs }
-                ?: return null
-            val untilCheck = restEndsAt - PRE_ALERT_CHECK_MS - nowEpochMs
-            return if (untilCheck in MIN_POLL_MS until REST_POLL_MS) untilCheck else REST_POLL_MS
+            if (!snapshot.session.active || snapshot.pendingFinish) return null
+            if (snapshot.session.pausedAt != null) return PAUSED_POLL_MS
+            val untilCheck = (snapshot.restEndsAtEpochMs ?: return POLL_MS) - PRE_ALERT_CHECK_MS - nowEpochMs
+            return if (untilCheck in MIN_POLL_MS until POLL_MS) untilCheck else POLL_MS
         }
         // A timed set lasts up to two hours (WorkoutRepository.MAX_SET_SECONDS); a lock capped below
         // that lets the CPU sleep through the end of a long countdown with the screen off.
         private const val MAX_REST_WAKE_LOCK_MS = WorkoutRepository.MAX_SET_SECONDS * 1_000L + 5 * 60_000L
+
+        /** The one live instance, set once it is in the foreground. */
+        @Volatile private var running: WorkoutOngoingService? = null
+
+        internal val isRunning: Boolean get() = running != null
 
         fun start(context: Context, sessionName: String) = send(context, ACTION_START, sessionName)
 
@@ -338,6 +376,15 @@ class WorkoutOngoingService : Service() {
         }
 
         private fun send(context: Context, action: String, sessionName: String) {
+            val live = running
+            if (live == null) startForeground(context, action, sessionName)
+            else live.handler.post {
+                if (running === live) live.onSnapshotChanged(sessionName)
+                else startForeground(context, action, sessionName)
+            }
+        }
+
+        private fun startForeground(context: Context, action: String, sessionName: String) {
             val intent = Intent(context, WorkoutOngoingService::class.java).apply {
                 this.action = action
                 putExtra(EXTRA_SESSION_NAME, sessionName)

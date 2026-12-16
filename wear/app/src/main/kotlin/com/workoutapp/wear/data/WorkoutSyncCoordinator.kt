@@ -205,6 +205,11 @@ class WorkoutSyncCoordinator(
             store.setConflict(operation.id, remote)
             return Step.Stop(SyncOutcome(conflict = true, pending = true, message = failure.message))
         }
+        if (SyncMergePolicy.alreadySettled(operation, remote)) {
+            store.removeOperation(operation.sequence)
+            adoptAfterRemoval(operation, remote)
+            return Step.Next
+        }
         val rebased = when (operation.type) {
             "set" -> SyncMergePolicy.rebaseSet(operation, remote)
             "pause", "resume" -> SyncMergePolicy.rebaseTiming(operation, remote)
@@ -261,6 +266,11 @@ class WorkoutSyncCoordinator(
             }
             return
         }
+        adoptAfterRemoval(operation, remote, forgetLoggedSet = true)
+    }
+
+    /** Shows WorkoutApp's copy once an edit has left the queue without being sent. */
+    private fun adoptAfterRemoval(operation: PendingOperation, remote: WorkoutSession, forgetLoggedSet: Boolean = false) {
         var adoptedRest: RestSyncState? = null
         val updated = store.update { current, remaining ->
             if (current?.session?.id != remote.id) current
@@ -270,7 +280,7 @@ class WorkoutSyncCoordinator(
                 current.copy(
                     session = SessionProjection.project(remote, remaining),
                     pendingFinish = remaining.any { it.type == "finish" },
-                    lastLoggedSetId = current.lastLoggedSetId?.takeUnless { it == operation.setId },
+                    lastLoggedSetId = current.lastLoggedSetId?.takeUnless { forgetLoggedSet && it == operation.setId },
                     restEndsAtEpochMs = rest.deadlineMs,
                     restGeneration = rest.generation,
                     pausedRestRemainingMs = rest.pausedRemainingMs,

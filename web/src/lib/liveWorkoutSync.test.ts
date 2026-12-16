@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Session } from '../types';
+import type { WorkoutRecoveryRecord } from './workoutRecovery';
+
+const stored = new Map<string, WorkoutRecoveryRecord>();
+vi.mock('./recoveryStorage', () => ({
+  getRecoveryStorage: () => ({
+    get: async (accountId: string) => structuredClone(stored.get(accountId) ?? null),
+    put: async (record: WorkoutRecoveryRecord) => { stored.set(record.accountId, structuredClone(record)); },
+    delete: async (accountId: string) => { stored.delete(accountId); },
+    getLastAccountId: async () => null,
+    setLastAccountId: async () => undefined
+  })
+}));
+const server = vi.hoisted(() => ({ activeWorkoutVersion: vi.fn(), getWorkout: vi.fn() }));
+vi.mock('./api', () => ({ api: server, ApiError: class ApiError extends Error {} }));
+
+const { enqueueSetEdits, getRecovery, persistDraftOnly, startRecovery } = await import('./workoutRecovery');
+const { checkLiveWorkout } = await import('./liveWorkoutSync');
+const { withAdoptedChanges } = await import('./workoutLiveMerge');
+
+const preferences = { unit: 'kg' as const, theme: 'dark' as const, restAlerts: false };
+const session = (revision: number, done: [boolean, boolean]): Session => ({
+  id: 'workout-1', templateId: 'day-1', programId: null, name: 'Push', note: '', active: true,
+  startedAt: '2026-12-04T08:00:00.000Z', finishedAt: null, pausedAt: null, pausedSeconds: 0, revision,
+  exercises: [{
+    id: 'bench', exerciseId: 'bench-id', name: 'Bench Press', position: 0, note: '', prescription: [], sequenceGroup: '',
+    substitutions: [], progression: null,
+    sets: [
+      { id: 'set-1', position: 0, weightKg: 60, reps: 8, rpe: null, done: done[0], warmup: false },
+      { id: 'set-2', position: 1, weightKg: 60, reps: 8, rpe: null, done: done[1], warmup: false }
+    ]
+  }],
+  volumeKg: null, completedSets: 0, warmupSets: 0
+});
+const live = { accountId: 'account', sessionId: 'workout-1', revision: 2 };
+const sets = (value: Session) => value.exercises[0].sets;
+
+function serverHolds(value: Session) {
+  server.activeWorkoutVersion.mockResolvedValue(value.active ? { id: value.id, revision: value.revision } : { id: null, revision: null });
+  server.getWorkout.mockResolvedValue(value);
+}
+
+beforeEach(async () => {
+  stored.clear();
+  vi.resetAllMocks();
+  await startRecovery({
+    accountId: 'account', displayName: 'Lifter', sessionId: 'workout-1',
+    draft: session(2, [false, false]), serverSession: session(2, [false, false]), preferences, activeIndex: 0
+  });
+});
+
+describe('following an open workout on another device', () => {
+  it('reads only the version while nothing changed', async () => {
+    serverHolds(session(2, [false, false]));
+
+    expect(await checkLiveWorkout(live)).toEqual({ kind: 'none' });
+    expect(server.getWorkout).not.toHaveBeenCalled();
+  });
+
+  it('shows a set and rest the watch logged', async () => {
+    const rest = { status: 'running', generation: 'watch-1' } as unknown as Session['rest'];
+    serverHolds({ ...session(3, [true, false]), rest });
+
+    const change = await checkLiveWorkout(live);
+
+    expect(change.kind).toBe('changed');
+    const held = (await getRecovery('account'))!;
+    expect(sets(held.draft).map(set => set.done)).toEqual([true, false]);
+    expect(held.rest).toEqual(rest);
+    expect(held.serverSession.revision).toBe(3);
+  });
+
+  it('keeps the next set\'s half-typed entry while taking in the watch\'s set', async () => {
+    const typing = session(2, [false, false]);
+    typing.exercises[0].sets[1].reps = 5;
+    await persistDraftOnly('account', typing, { activeIndex: 0 });
+    serverHolds(session(3, [true, false]));
+
+    const change = await checkLiveWorkout(live);
+
+    expect(change.kind).toBe('changed');
+    const held = (await getRecovery('account'))!;
+    expect(sets(held.draft)[0].done).toBe(true);
+    expect(sets(held.draft)[1].reps).toBe(5);
+    expect(held.conflict).toBe(false);
+  });
+
+  it('never un-logs the watch\'s set with an edit built before it was shown', async () => {
+    serverHolds(session(3, [true, false]));
+    await checkLiveWorkout(live);
+
+    const stale = session(2, [false, true]);
+    const record = await enqueueSetEdits('account', stale, { activeIndex: 0 });
+
+    expect(sets(withAdoptedChanges(stale)).map(set => set.done)).toEqual([true, true]);
+    const patched = record!.operations.flatMap(operation => operation.type === 'setPatch' ? [operation.setId] : []);
+    expect(patched).toEqual(['set-2']);
+  });
+
+  it('leaves an edit waiting here to be sent first', async () => {
+    await enqueueSetEdits('account', session(2, [false, true]), { activeIndex: 0 });
+    serverHolds(session(3, [true, false]));
+
+    expect(await checkLiveWorkout(live)).toEqual({ kind: 'none' });
+  });
+
+  it('reports a workout finished on the watch and lets go of the device copy', async () => {
+    serverHolds({ ...session(4, [true, true]), active: false, finishedAt: '2026-12-04T09:00:00.000Z' });
+
+    expect((await checkLiveWorkout(live)).kind).toBe('finished');
+    expect(await getRecovery('account')).toBeNull();
+  });
+
+  it('asks for a full read when the exercise list changed or the workout is gone', async () => {
+    const swapped = session(3, [false, false]);
+    swapped.exercises[0].name = 'Incline Press';
+    serverHolds(swapped);
+    expect(await checkLiveWorkout(live)).toEqual({ kind: 'reload' });
+
+    server.activeWorkoutVersion.mockResolvedValue({ id: null, revision: null });
+    server.getWorkout.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
+    expect(await checkLiveWorkout(live)).toEqual({ kind: 'reload' });
+  });
+});

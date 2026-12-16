@@ -39,6 +39,7 @@ import { Auth, BackgroundWorkoutSync, Dashboard, ExerciseDetailModal, ExerciseLi
 import { AppContexts } from './app/AppContexts';
 import { useAppTheme } from './app/useAppTheme';
 import { useWorkoutCompletion } from './app/useWorkoutCompletion';
+import { useLiveWorkoutSync } from './app/useLiveWorkoutSync';
 const AiAssistantPanel = lazy(() => import('./components/AiAssistantPanel').then(module => ({ default: module.AiAssistantPanel })));
 const InstallAppCard = lazy(() => import('./components/InstallAppCard').then(module => ({ default: module.InstallAppCard })));
 const ConnectionRecovery = lazy(() => import('./components/ui/ConnectionRecovery').then(module => ({ default: module.ConnectionRecovery })));
@@ -87,6 +88,7 @@ export default function App() {
   const markOpenedRecovery = useCallback((id: string) => { openedRecovery.current = id; }, []);
   const completion = useWorkoutCompletion({ app, training, setTraining, setReviewRecovery, setToast, markOpenedRecovery });
   const { detail, setDetail, finishedId } = completion;
+  useLiveWorkoutSync(app, completion.onWorkoutFinish);
   const handleFinishReview = useCallback((saved: Session) => completion.onFinishInterrupted(saved.id, 'The program changed before finishing. Open the workout to review.'), [completion.onFinishInterrupted]);
   const handleFinishConflict = useCallback((record: { sessionId: string }) => completion.onFinishInterrupted(record.sessionId, 'This workout changed on another device. Review both versions before saving.', { reviewRecovery: true }), [completion.onFinishInterrupted]);
   const [starting, setStarting] = useState(false);
