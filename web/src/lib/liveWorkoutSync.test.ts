@@ -17,7 +17,7 @@ vi.mock('./api', () => ({ api: server, ApiError: class ApiError extends Error {}
 
 const { enqueueSetEdits, getRecovery, persistDraftOnly, startRecovery } = await import('./workoutRecovery');
 const { checkLiveWorkout } = await import('./liveWorkoutSync');
-const { withAdoptedChanges } = await import('./workoutLiveMerge');
+const { draftWithStoredChanges, withAdoptedChanges } = await import('./workoutLiveMerge');
 
 const preferences = { unit: 'kg' as const, theme: 'dark' as const, restAlerts: false };
 const session = (revision: number, done: [boolean, boolean]): Session => ({
@@ -84,6 +84,36 @@ describe('following an open workout on another device', () => {
     expect(sets(held.draft)[0].done).toBe(true);
     expect(sets(held.draft)[1].reps).toBe(5);
     expect(held.conflict).toBe(false);
+  });
+
+  it('keeps a logged set half corrected here while the watch logs another', async () => {
+    serverHolds(session(3, [true, false]));
+    await checkLiveWorkout(live);
+    const correcting = session(3, [true, false]);
+    correcting.exercises[0].sets[0].reps = null;
+    await persistDraftOnly('account', correcting, { activeIndex: 0 });
+    serverHolds(session(4, [true, true]));
+
+    const change = await checkLiveWorkout({ ...live, revision: 3 });
+
+    expect(change.kind).toBe('changed');
+    const held = (await getRecovery('account'))!;
+    expect(sets(held.draft)[0].reps).toBeNull();
+    expect(sets(held.draft)[1].done).toBe(true);
+  });
+
+  it('keeps a set just added on the page, which the stored copy has not seen, when the watch logs another', async () => {
+    const page = session(2, [false, false]);
+    page.exercises[0].sets.push({ id: 'added', position: 2, weightKg: 60, reps: 8, rpe: null, done: false, warmup: false });
+    serverHolds(session(3, [true, false]));
+    const change = await checkLiveWorkout(live);
+    if (change.kind !== 'changed') throw new Error(change.kind);
+
+    const shown = draftWithStoredChanges(page, session(2, [false, false]), change.recovery);
+
+    expect(sets(shown).map(set => [set.id, set.done])).toEqual([['set-1', true], ['set-2', false], ['added', false]]);
+    // With nothing new from another device (a review just settled), the stored copy is the answer.
+    expect(draftWithStoredChanges(shown, change.session, change.recovery)).toBe(change.recovery.draft);
   });
 
   it('never un-logs the watch\'s set with an edit built before it was shown', async () => {

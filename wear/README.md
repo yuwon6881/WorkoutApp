@@ -88,8 +88,9 @@ The watch and the phone each talk to the API, so neither needs the other nearby.
 
 - An edit on the watch is sent at once by `SyncDispatcher`; WorkManager sends it later if the app closed or the connection dropped.
 - With the screen on, the watch asks for changes every 2 s during a workout (5 s without one, 10 s after a failure). An unchanged workout answers `304`.
-- With the screen off, `WorkoutOngoingService` asks every 10 s (30 s while paused), and once more 2 s before a rest ends.
-- The phone asks `GET /api/workouts/active/version` every 2 s while the workout is open on screen, and about every 10 s behind the lock screen in the Android app, as far as Android lets the page run. It reads the workout only when the revision moved (`web/src/lib/liveWorkoutSync.ts`).
+- With the screen off, `WorkoutOngoingService` asks every 10 s (30 s while paused), and once more 2 s before a rest ends. After two failures in a row it asks every 30 s, and after 10 minutes with no change every 60 s; the next change brings the 10 s pace back.
+- The phone asks `GET /api/workouts/active/version` every 2 s while the workout is open on screen, and about every 10 s behind the lock screen in the Android app, as far as Android lets the page run. It reads the workout only when the revision moved (`web/src/lib/liveWorkoutSync.ts`). After 10 minutes with no touch, edit or change it asks every 15 s on screen and every 60 s behind the lock screen; after an hour every 60 s on screen and not at all behind the lock screen. A touch, an edit or reopening the app asks at once.
+- Edits made on both at once are merged. The lifter is asked only when the same set was logged with different values, the exercise list changed on one side while the other had edits waiting, or the workout was finished over a change made elsewhere. A set logged on the watch for an exercise the phone has since swapped is not saved; a notice gives its values.
 
 ## Rest wake lock lifecycle
 

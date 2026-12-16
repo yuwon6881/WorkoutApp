@@ -21,9 +21,9 @@ test('an open workout shows sets, rests and the finish of another device without
   const templateId = (await template.json()).id as string;
   let sessionId: string | undefined;
   const current = async () => (await page.request.get(`/api/workouts/${sessionId}`)).json();
-  const logElsewhere = async (exercise: number, reps: number, rest?: object) => {
+  const logElsewhere = async (exercise: number, reps: number, rest?: object, set = 0) => {
     const before = await current();
-    const response = await page.request.patch(`/api/workouts/${sessionId}/sets/${before.exercises[exercise].sets[0].id}`, { headers, data: {
+    const response = await page.request.patch(`/api/workouts/${sessionId}/sets/${before.exercises[exercise].sets[set].id}`, { headers, data: {
       revision: before.revision, mutationId: crypto.randomUUID(), weightKg: 60, reps, done: true, ...(rest ? { rest } : {})
     } });
     expect(response.ok(), await response.text()).toBeTruthy();
@@ -54,6 +54,24 @@ test('an open workout shows sets, rests and the finish of another device without
     await expect(sheet.locator(`[aria-label^="${other.name}, 1 of 2 sets completed"]`)).toBeVisible({ timeout: 10000 });
     await expect.poll(async () => (await current()).exercises.map((exercise: { sets: { done: boolean }[] }) => exercise.sets.filter(row => row.done).length), { timeout: 10000 })
       .toEqual([2, 1]);
+    await expect(page.getByText(/changed on another device/i)).toHaveCount(0);
+
+    // Adding a set saves the whole workout. Held back until the other device has logged, that save is
+    // refused as out of date and has to carry the other set along rather than ask.
+    let release = () => {};
+    const otherLogged = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/workouts/${sessionId}`, async route => {
+      if (route.request().method() === 'PUT') await otherLogged;
+      await route.continue();
+    });
+    const save = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith(`/api/workouts/${sessionId}`));
+    await sheet.getByRole('button', { name: 'Add set', exact: true }).click();
+    await save;
+    await logElsewhere(1, 6, undefined, 1);
+    release();
+    await expect.poll(async () => (await current()).exercises.map((exercise: { sets: { done: boolean }[] }) =>
+      [exercise.sets.filter(row => row.done).length, exercise.sets.length]), { timeout: 15000 }).toEqual([[2, 4], [2, 2]]);
+    await expect(sheet.locator(`[aria-label^="${other.name}, 2 of 2 sets completed"]`)).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/changed on another device/i)).toHaveCount(0);
 
     const last = await current();

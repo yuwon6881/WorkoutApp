@@ -31,6 +31,18 @@ export function withAdoptedChanges(draft: Session): Session {
   return unseen.reduce((current, item) => mergeRemoteChanges(current, item.base, item.remote, item.ownSetId), draft);
 }
 
+/// What an open page shows once the device's copy of the workout changed under it. `shownServer` is
+/// the server copy the page was built on.
+export function draftWithStoredChanges(current: Session, shownServer: Session, record: WorkoutRecoveryRecord): Session {
+  const merged = withAdoptedChanges(current);
+  if (record.operations.length > 0) return merged;
+  if (merged === current) return record.draft;
+  // A set or note added here a moment ago is not in the stored copy yet. When the other device left
+  // the exercise list alone, that difference is this page's own and must survive the merge.
+  return sameWorkoutNonSetEdits(shownServer, record.serverSession) || sameWorkoutNonSetEdits(merged, record.draft)
+    ? merged : record.draft;
+}
+
 /// A set logged elsewhere outranks inputs still waiting here: they were only ever a suggestion or
 /// an unfinished entry for a set that is now done.
 function loggedElsewhere(local: LoggedSet, base: LoggedSet, remote: LoggedSet): boolean {
@@ -69,6 +81,10 @@ function sameTiming(left: Session, right: Session): boolean {
 /// A queued edit that another device has made pointless: unfinished inputs for a set it logged, a
 /// pause or resume it already made, or a change to a rest it has since replaced.
 function superseded(operation: WorkoutOperation, record: WorkoutRecoveryRecord, remote: Session): boolean {
+  // A rest changed right after logging a set belongs to the rest that set starts, which the server
+  // has not seen yet; the one it holds says nothing about it.
+  if (operation.type === 'rest' && record.operations.slice(0, record.operations.findIndex(item => item.id === operation.id))
+    .some(earlier => earlier.type === 'setPatch' && earlier.rest)) return false;
   const wasPaused = Boolean(record.serverSession.pausedAt);
   if (operation.type === 'pause') return !wasPaused && Boolean(remote.pausedAt);
   if (operation.type === 'resume') return wasPaused && !remote.pausedAt;
@@ -80,16 +96,32 @@ function superseded(operation: WorkoutOperation, record: WorkoutRecoveryRecord, 
   return Boolean(local && base && other && loggedElsewhere(local, base, other));
 }
 
+/// True when a full save (an added set, a note, a new set type) and the sets the other device
+/// changed fit together: no set was changed on both sides to different values, none the other device
+/// changed was removed here, and no logged set ends up behind an open one, which the server refuses.
+function saveCombines(ours: Session, base: Session, remote: Session): boolean {
+  const compatible = base.exercises.every(exercise => exercise.sets.every(before => {
+    const other = findSetInSession(remote, before.id);
+    if (sameSetContent(other, before)) return true;
+    const mine = findSetInSession(ours, before.id);
+    if (!mine || !other) return false;
+    return sameSetContent(mine, other) || sameSetContent(mine, before) || (!before.done && !(mine.done && other.done));
+  }));
+  return compatible && mergeRemoteChanges(ours, base, remote).exercises.every(exercise =>
+    exercise.sets.every((set, index) => !set.done || index === 0 || exercise.sets[index - 1].done));
+}
+
 /// True when everything waiting here can follow the other device's change without either losing
-/// work. The same set logged with different values, a changed exercise list, a full save and a
-/// finish still go to the lifter for review.
+/// work. The same set logged with different values, a changed exercise list and a finish still go to
+/// the lifter for review.
 export function canFollowRemote(record: WorkoutRecoveryRecord, remote: Session): boolean {
   const base = record.serverSession;
   if (!remote.active || !sameWorkoutNonSetEdits(base, remote)) return false;
   return record.operations.every(operation => {
     if (superseded(operation, record, remote)) return true;
     switch (operation.type) {
-      case 'save': case 'finish': return false;
+      case 'finish': return false;
+      case 'save': return saveCombines(operation.draft, base, remote);
       case 'rest': return true;
       case 'setPatch': {
         const other = findSetInSession(remote, operation.setId);
@@ -112,7 +144,12 @@ export async function followRemote(accountId: string, held: WorkoutRecoveryRecor
     const record = await getRecoveryStorage().get(accountId);
     if (!record || record.sessionId !== remote.id || !canFollowRemote(record, remote)) return null;
     record.operations = record.operations.filter(operation => !superseded(operation, record, remote))
-      .map(operation => ({ ...operation, revision: null }) as WorkoutOperation);
+      .map(operation => ({
+        ...operation,
+        revision: null,
+        // A full save carries the whole workout, so it has to carry the other device's sets too.
+        ...(operation.type === 'save' ? { draft: mergeRemoteChanges(operation.draft, record.serverSession, remote) } : {})
+      }) as WorkoutOperation);
     await adoptInto(record, record.serverSession, remote);
     return record;
   });
@@ -126,7 +163,9 @@ function canTakeRemote(record: WorkoutRecoveryRecord, remote: Session): boolean 
     || !sameWorkoutNonSetEdits(base, record.draft)) return false;
   return record.draft.exercises.every(exercise => exercise.sets.every(set => {
     const before = findSetInSession(base, set.id);
-    return before !== null && (sameSetContent(set, before) || (!set.done && !before.done));
+    // A logged set being corrected keeps its half-typed values as long as the other device left it alone.
+    return before !== null && (sameSetContent(set, before) || (!set.done && !before.done)
+      || (set.done && before.done && sameSetContent(before, findSetInSession(remote, set.id))));
   }));
 }
 

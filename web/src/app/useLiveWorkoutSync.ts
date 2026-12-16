@@ -7,13 +7,26 @@ const VISIBLE_MS = 2_000;
 /// The Android app keeps running behind the lock screen during a workout; a browser tab does not.
 const HIDDEN_MS = 10_000;
 const RETRY_MS = 10_000;
+/// A workout nobody has touched on any device is asked about less often, to spare the battery.
+const QUIET_AFTER_MS = 10 * 60_000;
+const QUIET_VISIBLE_MS = 15_000;
+const QUIET_HIDDEN_MS = 60_000;
+const ABANDONED_AFTER_MS = 60 * 60_000;
 
 type LiveApp = Pick<AppState, 'data' | 'recovery' | 'queue' | 'online' | 'unconfirmed' | 'signedOut' | 'loading'
   | 'reload' | 'setRecovery' | 'setActiveWorkout' | 'isAccountCurrent'>;
 
 /// How long until the next look at the server, or null when nobody could see the answer.
-export function liveSyncDelay(visible: boolean, native: boolean, failed: boolean): number | null {
-  if (!visible) return native ? HIDDEN_MS : null;
+export function liveSyncDelay(visible: boolean, native: boolean, failed: boolean, quietMs = 0): number | null {
+  const quiet = quietMs >= QUIET_AFTER_MS;
+  const abandoned = quietMs >= ABANDONED_AFTER_MS;
+  if (!visible) {
+    // Opening the app again asks at once, so a forgotten workout need not keep the phone awake.
+    if (!native || abandoned) return null;
+    return quiet ? QUIET_HIDDEN_MS : HIDDEN_MS;
+  }
+  if (abandoned) return QUIET_HIDDEN_MS;
+  if (quiet) return QUIET_VISIBLE_MS;
   return failed ? RETRY_MS : VISIBLE_MS;
 }
 
@@ -22,6 +35,7 @@ export function liveSyncDelay(visible: boolean, native: boolean, failed: boolean
 export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) => void | Promise<void>) {
   const latest = useRef({ app, onFinished });
   latest.current = { app, onFinished };
+  const onEdit = useRef<(() => void) | null>(null);
   const { data, recovery, online, unconfirmed, signedOut } = app;
   const accountId = data?.account.id;
   const sessionId = data?.activeWorkout?.active ? data.activeWorkout.id : undefined;
@@ -34,11 +48,12 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let checking = false;
     let failed = false;
+    let touchedAt = Date.now();
 
     const schedule = () => {
       clearTimeout(timer);
       if (abort.signal.aborted) return;
-      const delay = liveSyncDelay(document.visibilityState === 'visible', isNative(), failed);
+      const delay = liveSyncDelay(document.visibilityState === 'visible', isNative(), failed, Date.now() - touchedAt);
       if (delay !== null) timer = setTimeout(() => void check(), delay);
     };
     const check = async () => {
@@ -54,6 +69,7 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
         const { app: current, onFinished: finish } = latest.current;
         if (abort.signal.aborted || !current.isAccountCurrent(accountId)) return;
         failed = false;
+        if (change.kind !== 'none') touchedAt = Date.now();
         if (change.kind === 'changed') {
           current.setRecovery(change.recovery);
           current.setActiveWorkout(change.session);
@@ -71,18 +87,34 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       }
     };
     const wake = () => {
+      touchedAt = Date.now();
       if (document.visibilityState === 'visible') void check();
       else schedule();
     };
+    // Using the page, or an edit made here without touching it (the lock-screen Log set), ends a quiet spell.
+    const touched = () => {
+      const wasQuiet = Date.now() - touchedAt >= QUIET_AFTER_MS;
+      touchedAt = Date.now();
+      if (wasQuiet) void check();
+    };
+    onEdit.current = touched;
 
     schedule();
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('workout:resume', wake);
+    window.addEventListener('pointerdown', touched, { passive: true });
+    window.addEventListener('keydown', touched);
     return () => {
       abort.abort();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('workout:resume', wake);
+      window.removeEventListener('pointerdown', touched);
+      window.removeEventListener('keydown', touched);
+      onEdit.current = null;
     };
   }, [enabled, accountId, sessionId]);
+
+  const editedAt = recovery?.updatedAt;
+  useEffect(() => { onEdit.current?.(); }, [editedAt]);
 }

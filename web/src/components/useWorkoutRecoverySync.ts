@@ -1,7 +1,6 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Preferences, Session } from '../types';
-import { withAdoptedChanges } from '../lib/workoutLiveMerge';
-import { sameWorkoutNonSetEdits } from '../lib/workoutRecoveryComparison';
+import { draftWithStoredChanges, withAdoptedChanges } from '../lib/workoutLiveMerge';
 import { getRecovery, startRecovery, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
 export function useWorkoutRecoverySync(args: {
@@ -60,17 +59,14 @@ export function useWorkoutRecoverySync(args: {
   useEffect(() => {
     if (!recovery || recovery.sessionId !== session.id || recovery === lastAppliedRecovery.current) return;
     lastAppliedRecovery.current = recovery;
+    const shownServer = serverSession.current;
     serverSession.current = recovery.serverSession;
     revision.current = recovery.serverSession.revision;
     setRecoveryConflict(recovery.conflict);
     const pendingFinish = recovery.operations.find(operation => operation.type === 'finish');
     setFinishIntentAt(pendingFinish?.type === 'finish' ? pendingFinish.finishedAt : null);
     // A set logged on another device joins the page around an entry still being typed here.
-    setDraft(current => {
-      const merged = withAdoptedChanges(current);
-      if (recovery.operations.length > 0) return merged;
-      return merged !== current && sameWorkoutNonSetEdits(merged, recovery.draft) ? merged : recovery.draft;
-    });
+    setDraft(current => draftWithStoredChanges(current, shownServer, recovery));
   }, [recovery, session.id]);
 
   return reportRecovery;
