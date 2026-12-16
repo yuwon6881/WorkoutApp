@@ -95,13 +95,44 @@ class SyncMergePolicyTest {
 
         assertNotNull(SyncMergePolicy.rebaseFinish(operation, baseline.copy(revision = 5)))
         assertNull(SyncMergePolicy.rebaseFinish(operation, baseline.copy(revision = 5, pausedAt = "2026-09-25T10:01:00Z")))
-        val externalChange = baseline.copy(
+        fun firstSet(change: (WorkoutSet) -> WorkoutSet) = baseline.copy(
             revision = 5,
             exercises = listOf(baseline.exercises.single().copy(
-                sets = listOf(baseline.exercises.single().sets[0].copy(reps = 7), baseline.exercises.single().sets[1])
+                sets = listOf(change(baseline.exercises.single().sets[0]), baseline.exercises.single().sets[1])
             ))
         )
-        assertNull(SyncMergePolicy.rebaseFinish(operation, externalChange))
+        // A set logged on the phone belongs in the finished workout, so the lifter decides.
+        assertNull(SyncMergePolicy.rebaseFinish(operation, firstSet { it.copy(reps = 7, done = true) }))
+        // A suggestion the phone re-aimed on a set nobody logged is left out of history either way.
+        assertNotNull(SyncMergePolicy.rebaseFinish(operation, firstSet { it.copy(reps = 7, weightKg = 62.5) }))
+    }
+
+    @Test
+    fun `a set whose exercise was swapped is recognised, while a moved exercise is not`() {
+        val baseline = session()
+        val bench = baseline.exercises.single()
+        val swapped = baseline.copy(revision = 5, exercises = listOf(bench.copy(name = "Machine chest press")))
+        assertTrue(SyncMergePolicy.exerciseSwapped(setOperation(baseline), swapped))
+        assertFalse(SyncMergePolicy.exerciseSwapped(setOperation(baseline), baseline.copy(revision = 5, exercises = listOf(bench.copy(position = 3)))))
+    }
+
+    @Test
+    fun `a rest change is judged against the rest it names, not an older baseline copy`() {
+        // Adopting the server's workout behind a queued set left the baseline holding the previous rest.
+        val previous = SessionRest(generation = "gen-previous", status = "running", deadlineUtc = "2026-09-25T10:02:00Z")
+        val baseline = session().copy(rest = previous)
+        val rest = setOperation(baseline).copy(
+            type = "rest",
+            setId = null,
+            requestJson = """{"revision":4,"mutationId":"rest-id","action":"extend","seconds":30,"generation":"gen-ext","expectedGeneration":"gen-set"}"""
+        )
+        val startedBySet = baseline.copy(revision = 5, rest = previous.copy(generation = "gen-set"))
+        assertFalse(SyncMergePolicy.alreadySettled(rest, startedBySet))
+        assertNotNull(SyncMergePolicy.rebaseRest(rest, startedBySet))
+
+        val replacedOnPhone = baseline.copy(revision = 6, rest = previous.copy(generation = "gen-phone"))
+        assertTrue(SyncMergePolicy.alreadySettled(rest, replacedOnPhone))
+        assertNull(SyncMergePolicy.rebaseRest(rest, replacedOnPhone))
     }
 
     @Test

@@ -198,6 +198,23 @@ class WorkoutOngoingServiceTest {
     }
 
     @Test
+    fun `an untouched workout or an unreachable server is asked less often, but never late for a rest`() {
+        val at = 1_000_000L
+        val open = snapshot(null, null)
+        val tenMinutes = 10 * 60_000L
+        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes - 1))
+        assertEquals(60_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes))
+        // One dropped request is nothing; a run of them slows the polling down.
+        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(open, at, failures = 1))
+        assertEquals(30_000L, WorkoutOngoingService.refreshDelayMs(open, at, failures = 2))
+        val paused = open.copy(session = open.session.copy(pausedAt = "2026-01-01T00:00:00Z"))
+        assertEquals(60_000L, WorkoutOngoingService.refreshDelayMs(paused, at, quietMs = tenMinutes))
+        // The check just before a rest ends holds at every pace.
+        assertEquals(38_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 40_000, "g"), at, quietMs = tenMinutes))
+        assertEquals(18_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 20_000, "g"), at, failures = 5))
+    }
+
+    @Test
     fun `a rest adopted from the phone is armed by the running service without another foreground start`() {
         store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
         val controller = newService()

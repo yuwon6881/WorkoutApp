@@ -181,7 +181,7 @@ fun SetPage(
         item {
             Column(
                 // Not height-morphed: this row sits in the top transition area, where morphing clipped its edges.
-                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance() + 2.dp),
+                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 SetBadgeRow(
@@ -193,7 +193,8 @@ fun SetPage(
                 // the Log action stays on the first screen.
                 FittedText(
                     listOf(model.exercise.name),
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    // A square face gives this gap to the clock above, so the tiles stay clear of the Log action.
+                    modifier = Modifier.fillMaxWidth().padding(top = if (LocalConfiguration.current.isScreenRound) 2.dp else 0.dp),
                     style = MaterialTheme.typography.titleSmall.let { it.copy(lineHeight = it.fontSize * 1.2f) },
                     textAlign = TextAlign.Center,
                     maxLines = if (largeText()) 1 else 2,

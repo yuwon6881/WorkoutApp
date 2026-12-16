@@ -34,8 +34,19 @@ object SyncMergePolicy {
         "set" -> sameLoggedValues(readRequest(operation), findSet(remote, operation.setId))
         "pause" -> remote.pausedAt != null
         "resume" -> remote.pausedAt == null
-        "rest" -> readBaseline(operation)?.let { it.rest?.generation != remote.rest?.generation } ?: false
+        "rest" -> readBaseline(operation)?.let { replacedGeneration(operation, it) != remote.rest?.generation } ?: false
         else -> false
+    }
+
+    /**
+     * True when WorkoutApp has since swapped the exercise this set belongs to. A swap keeps the set's
+     * identity, so without this check a bench press would be saved as a set of whatever replaced it.
+     */
+    fun exerciseSwapped(operation: PendingOperation, remote: WorkoutSession): Boolean {
+        if (operation.type != "set") return false
+        val logged = readBaseline(operation)?.let { findExercise(it, operation.setId) } ?: return false
+        val current = findExercise(remote, operation.setId) ?: return false
+        return logged.name != current.name
     }
 
     private fun sameLoggedValues(request: JsonObject?, set: WorkoutSet?): Boolean {
@@ -57,19 +68,29 @@ object SyncMergePolicy {
     /**
      * A finish rebases only over a workout whose saved content is what the watch finished. The rest
      * is left out: a set queued before the finish starts one on the server, and finishing ends it.
+     * So are the values of sets neither side logged: the phone re-aims them after every set, and
+     * finishing leaves them out.
      */
     fun rebaseFinish(operation: PendingOperation, remote: WorkoutSession): JsonObject? {
         if (!remote.active) return null
         val baseline = readBaseline(operation) ?: return null
-        if (remote.copy(revision = baseline.revision, rest = baseline.rest) != baseline) return null
+        if (withoutOpenValues(remote, baseline).copy(revision = baseline.revision, rest = baseline.rest) != baseline) return null
         return readRequest(operation)
+    }
+
+    /** [remote] with every set that is open on both sides read as [baseline] has it. */
+    private fun withoutOpenValues(remote: WorkoutSession, baseline: WorkoutSession): WorkoutSession {
+        val open = baseline.exercises.flatMap { it.sets }.filter { !it.done }.associateBy { it.id }
+        return remote.copy(exercises = remote.exercises.map { exercise ->
+            exercise.copy(sets = exercise.sets.map { set -> if (set.done) set else open[set.id] ?: set })
+        })
     }
 
     /** A rest change rebases over unrelated edits, never over a rest that changed meanwhile. */
     fun rebaseRest(operation: PendingOperation, remote: WorkoutSession): JsonObject? {
         if (!remote.active) return null
         val baseline = readBaseline(operation) ?: return null
-        if (baseline.rest?.generation != remote.rest?.generation) return null
+        if (replacedGeneration(operation, baseline) != remote.rest?.generation) return null
         return readRequest(operation)?.apply { addExpectedGeneration(this, remote.rest?.generation) }
     }
 
@@ -77,6 +98,15 @@ object SyncMergePolicy {
     fun addExpectedGeneration(request: JsonObject, generation: String?) {
         if (generation == null) request.add("expectedGeneration", JsonNull.INSTANCE)
         else request.addProperty("expectedGeneration", generation)
+    }
+
+    /**
+     * The rest this change was made on. The request names it; the baseline's copy can be older, because
+     * a refresh behind a queued set takes the server's workout while the watch keeps its own rest.
+     */
+    private fun replacedGeneration(operation: PendingOperation, baseline: WorkoutSession): String? {
+        val expected = readRequest(operation)?.get("expectedGeneration") ?: return baseline.rest?.generation
+        return if (expected.isJsonNull) null else expected.asString
     }
 
     private fun readBaseline(operation: PendingOperation): WorkoutSession? =
@@ -92,6 +122,9 @@ object SyncMergePolicy {
 
     private fun findSet(session: WorkoutSession, setId: String?): WorkoutSet?
         = session.exercises.asSequence().flatMap { it.sets.asSequence() }.firstOrNull { it.id == setId }
+
+    private fun findExercise(session: WorkoutSession, setId: String?): WorkoutExercise? =
+        session.exercises.firstOrNull { exercise -> exercise.sets.any { it.id == setId } }
 
     private fun readField(set: WorkoutSet, field: String): Any? = when (field) {
         "weightKg" -> set.weightKg

@@ -333,6 +333,155 @@ class WorkoutSyncRecoveryTest {
         assertEquals(40_000L, afterResume["s2"]?.startedAt)
     }
 
+    @Test
+    fun `a set the phone already logged with the same values settles and the edits behind it sync`() = runBlocking {
+        val server = session(revision = 4)
+        store.enqueue(snapshot(server), setOperation("same", server, "s1"))
+        store.enqueue(snapshot(server), setOperation("next", server, "s2"))
+        val remote = server.withSet("s1") { it.copy(weightKg = 60.0, reps = 8, rpe = 8.0, rir = "2", done = true) }.copy(revision = 5)
+        val gateway = RevisionGateway(remote)
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.conflict)
+        assertFalse(outcome.pending)
+        assertTrue(store.pendingOperations().isEmpty())
+        // Settled silently: sent once, refused as stale, and never sent again.
+        assertEquals(1, gateway.sentIds.count { it == "same" })
+        assertNull(store.notice.value)
+        val sets = store.readSnapshot()!!.session.exercises.single().sets
+        assertTrue(sets.all { it.done })
+        assertEquals(6, store.readSnapshot()!!.session.revision)
+    }
+
+    @Test
+    fun `a set logged with different values on the phone still goes to review`() = runBlocking {
+        val server = session(revision = 4)
+        store.enqueue(snapshot(server), setOperation("mine", server, "s1"))
+        val remote = server.withSet("s1") { it.copy(weightKg = 60.0, reps = 6, rpe = 8.0, rir = "2", done = true) }.copy(revision = 5)
+
+        val outcome = WorkoutSyncCoordinator(context, store, RevisionGateway(remote)).syncPending()
+
+        assertTrue(outcome.conflict)
+        assertEquals("mine", store.readSnapshot()?.conflictOperationId)
+        assertEquals(1, store.pendingOperations().size)
+    }
+
+    @Test
+    fun `logging a set the phone only re-aimed sends the watch values without a review`() = runBlocking {
+        val server = session(revision = 4)
+        store.enqueue(snapshot(server), setOperation("logged", server, "s1"))
+        val gateway = RevisionGateway(server.withSet("s1") { it.copy(weightKg = 62.5, reps = 7) }.copy(revision = 5))
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.conflict)
+        assertTrue(store.pendingOperations().isEmpty())
+        val saved = gateway.remote.exercises.single().sets.first()
+        assertTrue(saved.done)
+        assertEquals(60.0, saved.weightKg!!, 0.001)
+        assertEquals(8, saved.reps)
+    }
+
+    @Test
+    fun `a set is never saved against the exercise that replaced its own`() = runBlocking {
+        val server = session(revision = 4)
+        store.enqueue(snapshot(server), setOperation("bench", server, "s1"))
+        // A swap keeps the exercise and set ids, so only the name says the movement is another one.
+        val swapped = server.copy(revision = 5, exercises = server.exercises.map { it.copy(name = "Cable fly") })
+        val gateway = RevisionGateway(swapped)
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.conflict)
+        assertTrue(store.pendingOperations().isEmpty())
+        assertFalse(gateway.remote.exercises.single().sets.first().done)
+        val shown = store.readSnapshot()!!.session.exercises.single()
+        assertEquals("Cable fly", shown.name)
+        assertFalse(shown.sets.first().done)
+        assertTrue(store.notice.value!!.contains("Not saved: Bench press 60 kg × 8"))
+    }
+
+    @Test
+    fun `a pause the phone already made settles and shows the phone's pause`() = runBlocking {
+        val server = session(revision = 4)
+        store.enqueue(snapshot(server).copy(session = server.copy(pausedAt = "2026-09-25T10:00:00Z")), pause("pause-1", server))
+        val gateway = RevisionGateway(server.copy(revision = 5, pausedAt = "2026-09-25T09:59:58Z"))
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.conflict)
+        assertTrue(store.pendingOperations().isEmpty())
+        assertEquals("2026-09-25T09:59:58Z", store.readSnapshot()?.session?.pausedAt)
+    }
+
+    @Test
+    fun `a resume the phone already made settles and takes the rest the phone is running`() = runBlocking {
+        val paused = session(revision = 4).copy(pausedAt = "2026-09-25T10:00:00Z")
+        val deadline = System.currentTimeMillis() + 60_000
+        store.enqueue(
+            snapshot(paused.copy(pausedAt = null)).copy(restEndsAtEpochMs = deadline - 5_000, restGeneration = "watch-guess"),
+            pause("resume-1", paused).copy(type = "resume")
+        )
+        val phoneRest = SessionRest(generation = "phone-rest", status = "running", deadlineUtc = java.time.Instant.ofEpochMilli(deadline).toString())
+        val gateway = RevisionGateway(paused.copy(revision = 5, pausedAt = null, pausedSeconds = 12, rest = phoneRest))
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertFalse(outcome.conflict)
+        assertTrue(store.pendingOperations().isEmpty())
+        val shown = store.readSnapshot()!!
+        assertNull(shown.session.pausedAt)
+        assertEquals(12L, shown.session.pausedSeconds)
+        assertEquals("phone-rest", shown.restGeneration)
+        assertEquals(deadline, shown.restEndsAtEpochMs)
+    }
+
+    @Test
+    fun `changing a rest the phone has replaced settles onto the phone's rest`() = runBlocking {
+        val server = session(revision = 4).copy(rest = SessionRest(generation = "old", status = "running", deadlineUtc = "2026-09-25T10:02:00Z"))
+        val deadline = System.currentTimeMillis() + 90_000
+        store.enqueue(
+            snapshot(server).copy(restEndsAtEpochMs = System.currentTimeMillis() + 5_000, restGeneration = "watch-extended"),
+            pause("extend", server).copy(
+                type = "rest",
+                requestJson = """{"revision":4,"mutationId":"extend","action":"extend","seconds":30,"generation":"watch-extended","expectedGeneration":"old"}"""
+            )
+        )
+        val phoneRest = SessionRest(generation = "phone-rest", status = "running", deadlineUtc = java.time.Instant.ofEpochMilli(deadline).toString())
+
+        val outcome = WorkoutSyncCoordinator(context, store, RevisionGateway(server.copy(revision = 6, rest = phoneRest))).syncPending()
+
+        assertFalse(outcome.conflict)
+        assertTrue(store.pendingOperations().isEmpty())
+        assertEquals("phone-rest", store.readSnapshot()?.restGeneration)
+        assertEquals(deadline, store.readSnapshot()?.restEndsAtEpochMs)
+    }
+
+    private fun WorkoutSession.withSet(id: String, change: (WorkoutSet) -> WorkoutSet) = copy(
+        exercises = exercises.map { row -> row.copy(sets = row.sets.map { if (it.id == id) change(it) else it }) }
+    )
+
+    /** Refuses a stale revision and applies a logged set, as the API does. */
+    private class RevisionGateway(start: WorkoutSession) : WorkoutGateway {
+        var remote = start
+            private set
+        val sentIds = mutableListOf<String>()
+
+        override suspend fun startPairing(): PairingStart = error("Unused in this test")
+        override suspend fun pairingStatus(pairingId: String): PairingStatus = error("Unused in this test")
+        override suspend fun active(): ActiveWorkoutResponse = ActiveWorkoutResponse(session = remote)
+        override suspend fun workout(sessionId: String): WorkoutSession = remote
+        override suspend fun revoke() = Unit
+        override suspend fun send(operation: PendingOperation): WorkoutSession {
+            sentIds.add(operation.id)
+            if (operation.revision != remote.revision) throw ApiFailure(409, "This workout changed. Reload it.")
+            check(operation.type == "set") { "Only sets are applied here" }
+            remote = SessionProjection.project(remote, listOf(operation)).copy(revision = remote.revision + 1)
+            return remote
+        }
+    }
+
     private fun session(revision: Int) = WorkoutSession(
         id = "workout-1",
         revision = revision,

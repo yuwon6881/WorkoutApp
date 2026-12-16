@@ -210,6 +210,10 @@ class WorkoutSyncCoordinator(
             adoptAfterRemoval(operation, remote)
             return Step.Next
         }
+        if (SyncMergePolicy.exerciseSwapped(operation, remote)) {
+            reject(operation, "WorkoutApp swapped this exercise, so the set from the watch was not saved.", remote)
+            return Step.Next
+        }
         val rebased = when (operation.type) {
             "set" -> SyncMergePolicy.rebaseSet(operation, remote)
             "pause", "resume" -> SyncMergePolicy.rebaseTiming(operation, remote)
@@ -330,4 +334,7 @@ data class SyncOutcome(
     val message: String? = null,
     val sessionExpired: Boolean = false,
     val needsPairing: Boolean = false
-)
+) {
+    /** Conflicts and lapsed pairing wait for the lifter; retrying them in the background cannot help. */
+    val retryable: Boolean get() = pending && !conflict && !sessionExpired && !needsPairing
+}

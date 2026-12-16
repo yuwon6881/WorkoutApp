@@ -24,7 +24,9 @@ internal class SyncDispatcher(private val context: Context, private val send: su
 
     /** Call after every local edit. */
     fun sendNow() {
-        schedule()
+        // Replacing any waiting sync means a retry sitting in a long backoff after an offline stretch
+        // does not hold a fresh edit back; mutation ids make an interrupted send safe.
+        schedule(ExistingWorkPolicy.REPLACE)
         scope.launch {
             try {
                 send()
@@ -37,20 +39,23 @@ internal class SyncDispatcher(private val context: Context, private val send: su
     }
 
     /**
-     * Each edit replaces any waiting sync, so a retry sitting in exponential backoff after a long
-     * offline stretch does not hold a fresh edit back; mutation ids make an interrupted send safe.
+     * Call after a sync that could not finish. Work already waiting is kept along with its backoff:
+     * replacing it here would restart it at once, and from inside the worker it would cancel that worker
+     * and start another, so a server answering with errors was asked again without a pause.
      */
-    fun schedule() {
+    fun ensureRetry() = schedule(ExistingWorkPolicy.KEEP)
+
+    private fun schedule(policy: ExistingWorkPolicy) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = OneTimeWorkRequestBuilder<WorkoutSyncWorker>()
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, SYNC_BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(SYNC_WORK, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(SYNC_WORK, policy, request)
     }
 
-    private companion object {
+    internal companion object {
         const val SYNC_WORK = "workout-wear-sync"
-        const val SYNC_BACKOFF_SECONDS = 15L
+        private const val SYNC_BACKOFF_SECONDS = 15L
     }
 }

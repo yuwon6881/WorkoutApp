@@ -68,7 +68,7 @@ fun OverviewPage(
         }
     ) { spec ->
         item {
-            Column(Modifier.fillMaxWidth().padding(start = topRowInset() + 4.dp, end = topRowInset() + 4.dp, top = timeTextAllowance()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(start = topRowInset() + 4.dp, end = topRowInset() + 4.dp, top = underClockGap()), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Shown only when the whole name fits on one line; the clock is what this page is for.
                 FittedText(
                     listOf(session.name),
@@ -79,7 +79,8 @@ fun OverviewPage(
                 )
                 Text(
                     elapsedWorkoutSeconds(session, nowEpochMs)?.let(::formatClock) ?: "—",
-                    style = MaterialTheme.typography.numeralMedium,
+                    // A step below the rest countdown: here the time is context, not what the lifter is waiting on.
+                    style = MaterialTheme.typography.numeralSmall,
                     color = if (paused) Palette.Amber else Palette.Text
                 )
                 Text(
@@ -139,7 +140,8 @@ fun OverviewPage(
                 transformation = SurfaceTransformation(spec),
                 colors = secondaryButtonColors(),
                 icon = { WearIcon(if (paused) R.drawable.ic_play else R.drawable.ic_pause, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text(if (paused) "Resume workout" else "Pause workout") }
+                // One line at any text size: a second one ran under the page dots.
+                label = { FittedText(if (paused) listOf("Resume workout", "Resume") else listOf("Pause workout", "Pause")) }
             )
         }
         item {

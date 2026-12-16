@@ -31,9 +31,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Keeps the live workout one tap away from the watch face and buzzes when rest ends. It exists only
@@ -48,6 +49,10 @@ class WorkoutOngoingService : Service() {
     private var timerAlert: Runnable? = null
     private var restWakeLock: PowerManager.WakeLock? = null
     private var sessionName = "Workout"
+    /** When this service last took in a changed workout, on the clock that keeps running through sleep. */
+    @Volatile private var changedAtMs = 0L
+    /** Ends a long wait between polls as soon as the workout changes, so a new rest gets its last check. */
+    private val changed = Channel<Unit>(Channel.CONFLATED)
 
     override fun onCreate() {
         super.onCreate()
@@ -67,6 +72,7 @@ class WorkoutOngoingService : Service() {
             return START_NOT_STICKY
         }
         running = this
+        markChanged()
         scheduleAlerts(snapshot)
         startPhoneChangePolling()
         return START_STICKY
@@ -85,9 +91,15 @@ class WorkoutOngoingService : Service() {
             return
         }
         sessionName = name
+        markChanged()
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(snapshot)) }
         scheduleAlerts(snapshot)
         startPhoneChangePolling()
+    }
+
+    private fun markChanged() {
+        changedAtMs = SystemClock.elapsedRealtime()
+        changed.trySend(Unit)
     }
 
     /**
@@ -100,19 +112,25 @@ class WorkoutOngoingService : Service() {
     private fun startPhoneChangePolling() {
         if (pollJob?.isActive == true) return
         pollJob = pollScope.launch {
+            var failures = 0
             while (isActive) {
                 val snapshot = store.readSnapshot()
                 if (snapshot == null || (!snapshot.session.active && !snapshot.pendingFinish)) return@launch
                 // A finish waiting to sync is background work's job; nothing on the phone can change it.
-                val wait = refreshDelayMs(snapshot, System.currentTimeMillis()) ?: return@launch
-                delay(wait)
+                val wait = refreshDelayMs(
+                    snapshot, System.currentTimeMillis(), SystemClock.elapsedRealtime() - changedAtMs, failures
+                ) ?: return@launch
+                // A change only re-times the next poll; it never causes one.
+                if (withTimeoutOrNull(wait) { changed.receive() } != null) continue
                 try {
                     val repository = WorkoutRepository.get(applicationContext)
                     // The screen asks more often than this while it is on.
                     if (!repository.readWithin(SCREEN_READ_MS)) repository.refresh()
+                    failures = 0
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
+                    failures++
                     // Offline or signed out: the stored snapshot stays authoritative until the next pass.
                     Log.d(TAG, "Background refresh skipped: ${failure.message}")
                 }
@@ -337,6 +355,11 @@ class WorkoutOngoingService : Service() {
         private const val WAKE_LOCK_GRACE_MS = 10_000L
         private const val POLL_MS = 10_000L
         private const val PAUSED_POLL_MS = 30_000L
+        private const val QUIET_POLL_MS = 60_000L
+        private const val QUIET_AFTER_MS = 10 * 60_000L
+        private const val FAILED_POLL_MS = 30_000L
+        /** One dropped request is normal on a watch; only a run of them means there is no connection. */
+        private const val FAILURES_BEFORE_SLOWING = 2
         private const val SCREEN_READ_MS = 3_000L
         private const val FOLLOW_PHONE_MS = 5 * 60_000L
         private const val PRE_ALERT_CHECK_MS = 2_000L
@@ -344,14 +367,21 @@ class WorkoutOngoingService : Service() {
 
         /**
          * How long to wait before the next background refresh, with one last check just before a rest
-         * ends so a skip made on the phone in that window is seen before the watch buzzes. Null once
-         * the workout is over: nothing to watch.
+         * ends so a skip made on the phone in that window is seen before the watch buzzes. A workout nobody has
+         * touched for [quietMs], or an API that keeps failing, is asked less often to spare the battery.
+         * Null once the workout is over: nothing to watch.
          */
-        internal fun refreshDelayMs(snapshot: WorkoutSnapshot, nowEpochMs: Long): Long? {
+        internal fun refreshDelayMs(snapshot: WorkoutSnapshot, nowEpochMs: Long, quietMs: Long = 0L, failures: Int = 0): Long? {
             if (!snapshot.session.active || snapshot.pendingFinish) return null
-            if (snapshot.session.pausedAt != null) return PAUSED_POLL_MS
-            val untilCheck = (snapshot.restEndsAtEpochMs ?: return POLL_MS) - PRE_ALERT_CHECK_MS - nowEpochMs
-            return if (untilCheck in MIN_POLL_MS until POLL_MS) untilCheck else POLL_MS
+            val paused = snapshot.session.pausedAt != null
+            val steady = maxOf(
+                if (paused) PAUSED_POLL_MS else POLL_MS,
+                if (quietMs >= QUIET_AFTER_MS) QUIET_POLL_MS else 0L,
+                if (failures >= FAILURES_BEFORE_SLOWING) FAILED_POLL_MS else 0L
+            )
+            if (paused) return steady
+            val untilCheck = (snapshot.restEndsAtEpochMs ?: return steady) - PRE_ALERT_CHECK_MS - nowEpochMs
+            return if (untilCheck in MIN_POLL_MS until steady) untilCheck else steady
         }
         // A timed set lasts up to two hours (WorkoutRepository.MAX_SET_SECONDS); a lock capped below
         // that lets the CPU sleep through the end of a long countdown with the screen off.

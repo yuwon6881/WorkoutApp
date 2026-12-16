@@ -15,8 +15,6 @@ class WorkoutSyncWorker(context: Context, parameters: WorkerParameters) : Corout
         } catch (failure: Exception) {
             return Result.retry()
         }
-        // Conflicts and lapsed pairing wait for the lifter; retrying them in the background cannot help.
-        return if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) Result.retry()
-        else Result.success()
+        return if (outcome.retryable) Result.retry() else Result.success()
     }
 }

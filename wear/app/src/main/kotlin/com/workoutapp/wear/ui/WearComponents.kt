@@ -189,6 +189,17 @@ fun underClockMaxWidth(): Dp {
 @Composable
 fun timeTextAllowance(): Dp = ((LocalDensity.current.fontScale - 1f).coerceAtLeast(0f) * 14f).dp
 
+/**
+ * Space above a list's first row. The clock's scrim is curved, so on a square face, and at large text on
+ * any face, it reaches lower than the scaffold allows for and would cut into a badge or a title.
+ */
+@Composable
+fun underClockGap(): Dp = timeTextAllowance() + when {
+    !LocalConfiguration.current.isScreenRound -> 4.dp
+    largeText() -> 3.dp
+    else -> 2.dp
+}
+
 /** Large system text on a watch: layouts drop secondary lines so the values and the action still fit. */
 @Composable
 fun largeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT_SCALE

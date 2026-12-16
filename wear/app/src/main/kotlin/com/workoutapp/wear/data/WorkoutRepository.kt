@@ -419,9 +419,7 @@ class WorkoutRepository private constructor(context: Context) {
     fun clearNotice() = store.clearNotice()
 
     suspend fun syncPending(): SyncOutcome = gate.withLock {
-        syncLocked().also { outcome ->
-            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) dispatcher.schedule()
-        }
+        syncLocked().also { outcome -> if (outcome.retryable) dispatcher.ensureRetry() }
     }
 
     private suspend fun syncLocked(): SyncOutcome {
@@ -437,11 +435,12 @@ class WorkoutRepository private constructor(context: Context) {
         gate.withLock {
             sync.resolveConflict(keepWatchValue)
             val outcome = syncLocked()
-            if (outcome.pending && !outcome.conflict && !outcome.sessionExpired && !outcome.needsPairing) dispatcher.schedule()
+            if (outcome.retryable) dispatcher.ensureRetry()
         }
     }
 
-    suspend fun disconnect() {
+    /** Behind the gate, so a refresh already on the wire cannot bring the workout back after it is cleared. */
+    suspend fun disconnect() = gate.withLock {
         check(store.pendingOperations().isEmpty()) { "Sync or review pending workout changes before disconnecting this watch." }
         // The watch stays paired until WorkoutApp has revoked its session, so a lost or offline watch
         // never leaves a live session behind; offline, the lifter is told why rather than shown a socket error.

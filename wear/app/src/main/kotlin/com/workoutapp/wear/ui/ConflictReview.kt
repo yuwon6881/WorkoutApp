@@ -50,7 +50,7 @@ fun ConflictReview(
     val subtitle = if (finishAlreadyDone) "Finished in WorkoutApp" else exerciseName
     WearListScreen { spec ->
         // The title asks the one question and the cards answer it; the exercise is named once, above them.
-        item { ScreenTitle(if (finishAlreadyDone) "Already finished" else "Which to keep?", Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = timeTextAllowance())) }
+        item { ScreenTitle(if (finishAlreadyDone) "Already finished" else "Which to keep?", Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap())) }
         if (subtitle != null) item {
             // Kept outside height-morphing, like the title above it, so it never clips into the first card.
             // Named only when the whole name fits; a clipped name would not tell the sets apart anyway.
