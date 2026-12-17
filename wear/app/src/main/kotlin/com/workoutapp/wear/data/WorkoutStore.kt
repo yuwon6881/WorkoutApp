@@ -210,8 +210,14 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         }
     }
 
+    /**
+     * The next edit to send, marked as sent in the same step: a draft typed in between would otherwise be
+     * written over this one and then dropped when the older values are confirmed.
+     */
     @Synchronized
-    fun markAttempted(sequence: Long) {
+    fun takeNextOperation(): PendingOperation? = pendingOperations().firstOrNull()?.also { markAttempted(it.sequence) }
+
+    private fun markAttempted(sequence: Long) {
         writableDatabase.update("workout_operations", ContentValues().apply { put("attempted", 1) }, "sequence = ?", arrayOf(sequence.toString()))
     }
 

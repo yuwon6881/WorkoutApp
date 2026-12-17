@@ -29,6 +29,7 @@ internal class SyncDispatcher(private val context: Context, private val send: su
         // so the fresh edit is not held behind the old backoff; otherwise try sending directly first
         // and only schedule WorkManager if the immediate send fails, avoiding JobScheduler/DB churn.
         if (retryScheduled) {
+            retryScheduled = false
             schedule(ExistingWorkPolicy.REPLACE)
         }
         scope.launch {

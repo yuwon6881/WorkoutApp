@@ -29,13 +29,12 @@ class WorkoutSyncCoordinator(
         var head: Long? = null
         while (true) {
             val snapshot = store.readSnapshot()
-            val operation = store.pendingOperations().firstOrNull() ?: return SyncOutcome()
-            if (snapshot?.conflictOperationId != null) return SyncOutcome(conflict = true, pending = true)
+            if (snapshot?.conflictOperationId != null && store.pendingOperations().isNotEmpty()) return SyncOutcome(conflict = true, pending = true)
+            val operation = store.takeNextOperation() ?: return SyncOutcome()
             if (operation.sequence != head) {
                 head = operation.sequence
                 rebases = 0
             }
-            store.markAttempted(operation.sequence)
             val server = try {
                 api.send(operation)
             } catch (cancelled: CancellationException) {
@@ -194,13 +193,22 @@ class WorkoutSyncCoordinator(
             closeSession(operation.sessionId)
             return Step.Next
         }
+        // Values typed for a set nobody logged are worth sending, never a review or a warning.
+        fun dropDraft(): Step {
+            store.removeOperation(operation.sequence)
+            adoptAfterRemoval(operation, remote)
+            return Step.Next
+        }
+        val draft = SyncMergePolicy.isDraft(operation)
         if (operation.type == "set" && remote.exercises.none { exercise -> exercise.sets.any { it.id == operation.setId } }) {
+            if (draft) return dropDraft()
             reject(operation, "A set logged on the watch was removed in WorkoutApp, so it was not saved.", remote)
             return Step.Next
         }
         // The same revision means the refusal was not a race another device won; resending the same
         // request would be refused again, so the lifter decides instead of the loop.
         if (remote.revision == operation.revision || rebases >= MAX_REBASES_PER_SYNC) {
+            if (draft) return dropDraft()
             store.setConflict(operation.id, remote)
             return Step.Stop(SyncOutcome(conflict = true, pending = true, message = failure.message))
         }
@@ -210,6 +218,7 @@ class WorkoutSyncCoordinator(
             return Step.Next
         }
         if (SyncMergePolicy.exerciseSwapped(operation, remote)) {
+            if (draft) return dropDraft()
             reject(operation, "WorkoutApp swapped this exercise, so the set from the watch was not saved.", remote)
             return Step.Next
         }
@@ -221,6 +230,7 @@ class WorkoutSyncCoordinator(
             else -> null
         }
         if (rebased == null) {
+            if (draft) return dropDraft()
             store.setConflict(operation.id, remote)
             val message = when (operation.type) {
                 "set" -> "WorkoutApp changed this same set. Review both values before syncing."
@@ -243,7 +253,7 @@ class WorkoutSyncCoordinator(
         // The explanation is written first: a crash between the two leaves a notice and a retry that is
         // refused again, never a silently dropped edit. It names the values so they can be re-entered.
         val values = LostEditSummary.describe(operation, store.readSnapshot()?.unit ?: "kg")
-        store.postNotice(if (values == null) reason else "$reason Not saved: $values.")
+        if (!SyncMergePolicy.isDraft(operation)) store.postNotice(if (values == null) reason else "$reason Not saved: $values.")
         store.removeOperation(operation.sequence)
         // Clear pendingFinish immediately so a failed follow-up GET never strands FinishPendingScreen.
         val afterRemove = store.update { current, remaining ->
@@ -303,8 +313,9 @@ class WorkoutSyncCoordinator(
      */
     private fun closeSession(sessionId: String) {
         val released = store.pendingOperations().filter { it.sessionId == sessionId }
-        val lostEdits = released.count { it.type != "finish" }
-        val values = LostEditSummary.list(released, store.readSnapshot()?.unit ?: "kg")
+        val logged = released.filterNot(SyncMergePolicy::isDraft)
+        val lostEdits = logged.count { it.type != "finish" }
+        val values = LostEditSummary.list(logged, store.readSnapshot()?.unit ?: "kg")
         // Posted before anything is removed, so the values are readable even if the process dies mid-way.
         store.postNotice(when {
             lostEdits > 0 -> "This workout was closed in WorkoutApp, so ${countLabel(lostEdits, "change")} from the watch could not be added." +

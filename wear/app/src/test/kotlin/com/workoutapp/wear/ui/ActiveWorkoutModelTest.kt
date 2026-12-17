@@ -357,6 +357,18 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
+    fun lookingAtASuggestionWithoutChangingItIsNotATypedValue() {
+        val model = activeSetModel(snapshot())
+        val draft = SetDraft(model.startingReps, model.startingLoad, model.startingRir, model.startingSeconds)
+        assertEquals(false, draft.differsFrom(model))
+        draft.reps += 1
+        assertEquals(true, draft.differsFrom(model))
+        draft.reps -= 1
+        draft.load = (draft.load ?: 0.0) + 2.5
+        assertEquals(true, draft.differsFrom(model))
+    }
+
+    @Test
     fun warmupShowsUpcomingWorkingLoadAndRestPreviewIncludesNextWeight() {
         val warmupExercise = WorkoutExercise(
             id = "bench",

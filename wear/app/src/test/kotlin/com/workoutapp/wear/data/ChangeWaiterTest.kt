@@ -48,7 +48,11 @@ class ChangeWaiterTest {
         override suspend fun workout(sessionId: String): WorkoutSession = error("Unused")
         override suspend fun send(operation: PendingOperation): WorkoutSession = error("Unused")
         override suspend fun revoke() = Unit
-        fun waiter() = ChangeWaiter(store, this) { now }
+        val shown = mutableListOf<Int>()
+        fun waiter() = ChangeWaiter(store, this, { now }) { changed ->
+            shown += changed.revision
+            store.update { current, _ -> current!!.copy(session = changed) }
+        }
     }
 
     @Test
@@ -58,10 +62,30 @@ class ChangeWaiterTest {
     }
 
     @Test
+    fun `the changed workout is shown from the same answer without another read, a finished one needs it`() = runBlocking {
+        val moved = session.copy(revision = session.revision + 1)
+        val server = Server(15_000) { ActiveVersion(moved.id, moved.revision, moved) }
+        assertFalse(server.waiter().await(30_000))
+        assertEquals(listOf(moved.revision), server.shown)
+        assertEquals(listOf(session.revision, moved.revision), server.asked.map { it.first })
+
+        val finished = Server(3_000) { ActiveVersion(session = moved.copy(active = false)) }
+        assertTrue(finished.waiter().await(30_000))
+        assertTrue(finished.shown.isEmpty())
+    }
+
+    @Test
     fun `a quiet workout is asked about only as often as the server lets go`() = runBlocking {
         val server = Server(15_000) { ActiveVersion(session.id, session.revision) }
         assertFalse(server.waiter().await(30_000))
         assertEquals(listOf(session.revision to 15, session.revision to 15), server.asked)
+    }
+
+    @Test
+    fun `the odd part of a second left over is not asked for`() = runBlocking {
+        val server = Server(14_000) { ActiveVersion(session.id, session.revision) }
+        assertFalse(server.waiter().await(14_400))
+        assertEquals(1, server.asked.size)
     }
 
     @Test

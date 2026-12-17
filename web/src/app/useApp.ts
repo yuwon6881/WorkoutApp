@@ -444,6 +444,8 @@ export function useApp(): AppState {
   const setActiveWorkout = useCallback((session: Session | null) => {
     workoutVersion.current++;
     if (session?.active) clearLaunchSnapshot();
+    // A finished workout is the newest "last time" of everything in it.
+    else clearRecentExerciseSetsCache();
     patch(current => ({ ...current, activeWorkout: session?.active ? session : null }));
   }, [patch]);
 

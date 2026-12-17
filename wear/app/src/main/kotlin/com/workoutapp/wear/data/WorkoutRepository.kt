@@ -30,7 +30,7 @@ class WorkoutRepository private constructor(context: Context) {
     private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = WearGson
     @Volatile private var readAtMs = 0L
-    private val changes = ChangeWaiter(store, api)
+    private val changes = ChangeWaiter(store, api) { session -> showChanged(session) }
 
     // Replay, refresh and conflict resolution read the queue head, wait on the network and write
     // back; one gate for the process stops the activity and the sync worker interleaving them.
@@ -81,17 +81,23 @@ class WorkoutRepository private constructor(context: Context) {
                 throw java.io.IOException("offline")
             }
         }
-        val poll = try {
-            api.activeIfModified()
+        val active = try {
+            api.active()
         } catch (failure: ApiFailure) {
             if (failure.statusCode == 401) secureStore.clearDeviceSession()
             throw failure
         }
         readAtMs = SystemClock.elapsedRealtime()
-        when (poll) {
-            ActivePollResult.NotModified -> store.readSnapshot()
-            is ActivePollResult.Updated -> adopt(poll.response)
-        }
+        // An unchanged answer is taken in too: the screen may have lost the workout since (a disconnect, then
+        // pairing again), and a rest is placed on this watch's clock afresh as its measurement improves.
+        adopt(active)
+    }
+
+    /** Shows a workout another device just changed. The account's own settings are read by the next [refresh]. */
+    private suspend fun showChanged(session: WorkoutSession) = gate.withLock {
+        val local = store.readSnapshot() ?: return@withLock
+        if (local.session.id != session.id || session.revision <= local.session.revision || local.conflictOperationId != null) return@withLock
+        adopt(ActiveWorkoutResponse(unit = local.unit, restSeconds = local.defaultRestSeconds, trackRir = local.trackRir, session = session))
     }
 
     /** Takes the server's live workout while keeping queued edits and watch-only state (rest, current exercise). */
@@ -118,7 +124,8 @@ class WorkoutRepository private constructor(context: Context) {
                         unit = active.unit,
                         defaultRestSeconds = active.restSeconds,
                         trackRir = active.trackRir != false,
-                        activeExerciseId = local.activeExerciseId?.takeIf { id -> remote.exercises.any { it.id == id } }
+                        activeExerciseId = RestPolicy.followedExerciseId(local.session, projected)
+                            ?: local.activeExerciseId?.takeIf { id -> remote.exercises.any { it.id == id } }
                             ?: firstIncomplete(remote),
                         pendingFinish = pending.any { it.sessionId == remote.id && it.type == "finish" },
                         restEndsAtEpochMs = rest.deadlineMs,

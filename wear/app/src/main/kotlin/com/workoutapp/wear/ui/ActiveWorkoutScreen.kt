@@ -128,13 +128,14 @@ fun ActiveWorkoutScreen(
         (pagerState.currentPage == 0 && (restEndsAt != null || (model.timed && draft.timing))) ||
         pagerState.currentPage == 1
     )
-    var tickedNowMs by remember(liveClock) { mutableLongStateOf(if (liveClock) System.currentTimeMillis() else nowEpochMs) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val tickAnchorMs = when {
         restEndsAt != null -> restEndsAt
         model.timed && draft.timerStartedAt != null -> draft.timerStartedAt ?: 0L
         else -> ServerClock.watchMs(session.startedAt) ?: 0L
     }
+    // Read afresh whenever it starts, so a new rest never first shows the time of the clock's last run.
+    var tickedNowMs by remember(needsSecondTick, tickAnchorMs) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(needsSecondTick, lifecycleOwner, tickAnchorMs) {
         if (!needsSecondTick) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -210,7 +211,7 @@ fun ActiveWorkoutScreen(
     }
 
     val persistDraft: () -> Unit = {
-        if (model.set != null && !paused && !busy) {
+        if (model.set != null && !paused && !busy && draft.differsFrom(model)) {
             onSaveSetDraft(
                 if (model.timed) null else draft.reps,
                 draft.loadForSubmission(model, unit),

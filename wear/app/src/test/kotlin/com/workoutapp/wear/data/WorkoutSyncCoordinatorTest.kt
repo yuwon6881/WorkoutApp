@@ -10,6 +10,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -368,6 +369,41 @@ class WorkoutSyncCoordinatorTest {
 
         assertTrue(store.pendingOperations().isEmpty())
         assertFalse(store.readSnapshot()!!.pendingFinish)
+        store.close()
+    }
+
+    private fun draftOperation(id: String, setId: String, baseline: WorkoutSession, weightKg: Double) =
+        setOperation(id, setId, baseline, weightKg, 8, sequence = 0).let { it.copy(requestJson = it.requestJson.replace("\"done\":true", "\"done\":false")) }
+
+    @Test
+    fun `a typed value is dropped quietly when the phone has closed the workout or removed the set`() = runBlocking {
+        val server = session()
+        listOf(
+            server.copy(active = false, revision = 5),
+            server.copy(revision = 5, exercises = server.exercises.map { it.copy(sets = it.sets.drop(1)) })
+        ).forEach { remote ->
+            context.deleteDatabase("workout-wear.db")
+            val store = WorkoutStore(context)
+            store.enqueue(server.toSnapshot(), draftOperation("draft", "set-1", server, 62.5))
+            WorkoutSyncCoordinator(context, store, FakeWorkoutGateway(remote)).syncPending()
+            assertTrue(store.pendingOperations().isEmpty())
+            assertNull(store.readSnapshot()?.conflictOperationId)
+            assertFalse(store.notice.value.orEmpty().contains("not", ignoreCase = true))
+            store.close()
+        }
+    }
+
+    @Test
+    fun `a value typed while an earlier one is being sent waits its own turn`() {
+        val server = session()
+        val store = WorkoutStore(context)
+        store.enqueueOrReplaceDraftIfCurrent(server.toSnapshot().also(store::saveSnapshot), server.toSnapshot(), draftOperation("first", "set-1", server, 62.5))
+        store.enqueueOrReplaceDraftIfCurrent(server.toSnapshot(), server.toSnapshot(), draftOperation("second", "set-1", server, 65.0))
+        assertEquals(listOf("second"), store.pendingOperations().map { it.id })
+
+        assertEquals("second", store.takeNextOperation()?.id)
+        store.enqueueOrReplaceDraftIfCurrent(server.toSnapshot(), server.toSnapshot(), draftOperation("third", "set-1", server, 67.5))
+        assertEquals(listOf("second", "third"), store.pendingOperations().map { it.id })
         store.close()
     }
 

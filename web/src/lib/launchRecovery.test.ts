@@ -60,6 +60,24 @@ describe('reopening the workout this device holds', () => {
     expect(doneSets(await getRecovery(account.id))).toEqual([true, false]);
   });
 
+  it('takes the loads of a gym changed elsewhere though the workout itself did not move', async () => {
+    const server = session(2, [false, false]);
+    server.exercises[0] = { ...server.exercises[0], availableLoadsKg: [20, 30] };
+
+    await reopen(server);
+
+    expect((await getRecovery(account.id))?.serverSession.exercises[0].availableLoadsKg).toEqual([20, 30]);
+  });
+
+  it('writes nothing when the server has exactly what this device holds', async () => {
+    const before = (await getRecovery(account.id))!.updatedAt;
+    await new Promise(resolve => setTimeout(resolve, 5));
+
+    await reopen(session(2, [false, false]));
+
+    expect((await getRecovery(account.id))?.updatedAt).toBe(before);
+  });
+
   it('repairs a device copy an earlier reopen left behind the server', async () => {
     const stale = (await getRecovery(account.id))!;
     stored.set(account.id, { ...stale, serverSession: session(3, [true, false]) });

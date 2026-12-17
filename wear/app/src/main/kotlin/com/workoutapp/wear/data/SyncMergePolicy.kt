@@ -26,6 +26,11 @@ object SyncMergePolicy {
         return request
     }
 
+    /** True for values typed into a set that was not logged; taking a logged set back is not one. */
+    fun isDraft(operation: PendingOperation): Boolean = operation.type == "set" &&
+        readRequest(operation)?.get("done")?.asBoolean == false &&
+        readBaseline(operation)?.let { findSet(it, operation.setId)?.done == false } == true
+
     /**
      * True when a refused edit has nothing left to say: the same set was logged with the same values,
      * an unlogged draft edit targets a set the phone already logged, the workout is already paused or
@@ -33,11 +38,8 @@ object SyncMergePolicy {
      */
     fun alreadySettled(operation: PendingOperation, remote: WorkoutSession): Boolean = when (operation.type) {
         "set" -> {
-            val request = readRequest(operation)
             val remoteSet = findSet(remote, operation.setId)
-            val supersededDraft = request?.get("done")?.asBoolean == false && remoteSet?.done == true &&
-                readBaseline(operation)?.let { findSet(it, operation.setId)?.done == false } == true
-            supersededDraft || sameLoggedValues(request, remoteSet)
+            (remoteSet?.done == true && isDraft(operation)) || sameLoggedValues(readRequest(operation), remoteSet)
         }
         "pause" -> remote.pausedAt != null
         "resume" -> remote.pausedAt == null

@@ -136,7 +136,7 @@ class WorkoutOngoingService : Service() {
                     val repository = WorkoutRepository.get(applicationContext)
                     // The screen does its own waiting while it is on, and a steady poll is all a quiet,
                     // paused or unreachable workout needs.
-                    val held = wait <= POLL_MS && failures == 0 && !repository.isAwaitingChange && repository.isPaired()
+                    val held = wait <= HELD_POLL_MS && failures == 0 && !repository.isAwaitingChange && repository.isPaired()
                     val moved = if (held) changeElsewhere(repository, wait)
                         // A change only re-times the next poll; it never causes one.
                         else if (withTimeoutOrNull(wait) { changed.receive() } != null) null else true
@@ -382,6 +382,8 @@ class WorkoutOngoingService : Service() {
         private const val ACTION_UPDATE = "com.workoutapp.wear.UPDATE"
         private const val WAKE_LOCK_GRACE_MS = 10_000L
         private const val POLL_MS = 10_000L
+        /** As long as WorkoutApp holds a question; it answers a change at once, so asking sooner only costs battery. */
+        private const val HELD_POLL_MS = 15_000L
         private const val PAUSED_POLL_MS = 30_000L
         private const val QUIET_POLL_MS = 60_000L
         private const val QUIET_AFTER_MS = 10 * 60_000L
@@ -403,7 +405,7 @@ class WorkoutOngoingService : Service() {
             if (!snapshot.session.active || snapshot.pendingFinish) return null
             val paused = snapshot.session.pausedAt != null
             val steady = maxOf(
-                if (paused) PAUSED_POLL_MS else POLL_MS,
+                if (paused) PAUSED_POLL_MS else if (failures == 0) HELD_POLL_MS else POLL_MS,
                 if (quietMs >= QUIET_AFTER_MS) QUIET_POLL_MS else 0L,
                 if (failures >= FAILURES_BEFORE_SLOWING) FAILED_POLL_MS else 0L
             )

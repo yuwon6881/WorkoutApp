@@ -182,16 +182,16 @@ class WorkoutOngoingServiceTest {
     fun `background refresh follows an open workout and checks just before a rest ends`() {
         val at = 1_000_000L
         // Between sets the phone can still log a set or start a rest.
-        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(null, null), at))
-        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 120_000, "g"), at))
+        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(null, null), at))
+        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 120_000, "g"), at))
         // Within one interval of the end, the next check lands two seconds before the deadline.
         assertEquals(6_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 8_000, "g"), at))
         // Too close to check ahead of the buzz: fall back to the steady interval, never a busy loop.
-        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 1_500, "g"), at))
+        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 1_500, "g"), at))
         // A paused workout only waits to be resumed.
         val paused = snapshot(at + 10_000, "g").let { it.copy(session = it.session.copy(pausedAt = "2026-01-01T00:00:00Z")) }
         assertEquals(30_000L, WorkoutOngoingService.refreshDelayMs(paused, at))
-        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at - 5_000, "g"), at))
+        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at - 5_000, "g"), at))
         // A finished workout has nothing left to follow.
         val over = snapshot(null, null).let { it.copy(session = it.session.copy(active = false), pendingFinish = true) }
         assertNull(WorkoutOngoingService.refreshDelayMs(over, at))
@@ -202,7 +202,7 @@ class WorkoutOngoingServiceTest {
         val at = 1_000_000L
         val open = snapshot(null, null)
         val tenMinutes = 10 * 60_000L
-        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes - 1))
+        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes - 1))
         assertEquals(60_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes))
         // One dropped request is nothing; a run of them slows the polling down.
         assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(open, at, failures = 1))

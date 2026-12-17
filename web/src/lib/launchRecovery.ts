@@ -22,15 +22,17 @@ export async function reconcileReopenedWorkout(
     return await refreshRecovery(account.id, account.displayName, server, preferences) ?? local;
   }
   if (sameWorkoutEdits(local.draft, server)) {
+    // The whole workout is compared, not only its revision: the active gym's loads come with every read
+    // and change without moving it.
     const sameMeta = !local.conflict
-      && local.serverSession.revision === server.revision
       && local.displayName === account.displayName
       && local.preferences.unit === preferences.unit
       && local.preferences.theme === preferences.theme
       && local.preferences.restSeconds === preferences.restSeconds
       && local.preferences.restAlerts === preferences.restAlerts
       && local.preferences.trackRir === preferences.trackRir
-      && JSON.stringify(local.rest ?? null) === JSON.stringify(server.rest ?? null);
+      && JSON.stringify(local.rest ?? null) === JSON.stringify(server.rest ?? null)
+      && JSON.stringify(local.serverSession) === JSON.stringify(server);
     if (sameMeta) return local;
     return await refreshRecovery(account.id, account.displayName, server, preferences) ?? local;
   }

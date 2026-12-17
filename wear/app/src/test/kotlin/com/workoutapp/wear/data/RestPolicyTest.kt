@@ -13,6 +13,18 @@ class RestPolicyTest {
     }
 
     @Test
+    fun `the watch moves on with a set logged on the phone and stays put otherwise`() {
+        val bench = exercise("bench", "", listOf(set("b1", 0, done = true), set("b2", 1, done = false)))
+        val curl = exercise("curl", "", listOf(set("c1", 0, done = false)))
+        val before = session(bench, curl)
+        val benchDone = bench.copy(sets = bench.sets.map { it.copy(done = true) })
+
+        assertEquals("curl", RestPolicy.followedExerciseId(before, session(benchDone, curl)))
+        assertEquals("bench", RestPolicy.followedExerciseId(before, session(bench, curl.copy(sets = curl.sets.map { it.copy(done = true) }))))
+        assertEquals(null, RestPolicy.followedExerciseId(before, before))
+    }
+
+    @Test
     fun `rest starts after the last exercise when an earlier exercise still has open sets`() {
         val earlier = exercise("bench", "", listOf(set("b1", 0, done = false)))
         val last = exercise("curl", "", listOf(set("c1", 0, done = true)))

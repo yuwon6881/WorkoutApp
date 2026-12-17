@@ -83,6 +83,13 @@ class SetDraft(reps: Int, load: Double?, rir: String?, seconds: Int? = null) {
         return model.startingLoad
     }
 
+    /**
+     * True when a value here is not the one the set already shows. Looking at a suggestion and closing it
+     * again must not save it as typed, which would stop it following the sets logged after it.
+     */
+    fun differsFrom(model: ActiveSetModel): Boolean = if (model.timed) seconds != model.startingSeconds || load != model.startingLoad
+        else reps != model.startingReps || load != model.startingLoad || (!model.warmup && rir != model.startingRir)
+
     fun secondsAt(nowEpochMs: Long): Int? = timerStartedAt?.let { stopwatchSeconds(timerBase, it, timerPausedAt ?: nowEpochMs, timerTarget) } ?: seconds
 
     fun restoreTimer(timer: com.workoutapp.wear.data.SetTimerSnapshot?) {
@@ -231,6 +238,19 @@ fun SetPage(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // The phone's column order: load, reps (or time), then RIR where the account tracks it.
+                        if (model.loadEditable && loadValue != null) {
+                            MetricTile(
+                                "load",
+                                TileWidth.Wide,
+                                loadValue,
+                                loadTileCaption(model, unit),
+                                editable,
+                                baseFontSp = loadBaseSp
+                            ) { onAdjust(SetField.Load) }
+                        } else if (model.resistanceMode == "bodyweight" && !hideBodyweightTile) {
+                            MetricTile("load", TileWidth.Passive, "Body", "weight", enabled = true, valueColor = Palette.Muted, onClick = null)
+                        }
                         if (model.timed) {
                             val remaining = draft.remainingAt(nowEpochMs)
                             val shown = remaining ?: draft.secondsAt(nowEpochMs)
@@ -255,18 +275,6 @@ fun SetPage(
                             MetricTile("reps", TileWidth.Standard, draft.reps.toString(), "reps", editable, baseFontSp = repsSp) {
                                 onAdjust(SetField.Reps)
                             }
-                        }
-                        if (model.loadEditable && loadValue != null) {
-                            MetricTile(
-                                "load",
-                                TileWidth.Wide,
-                                loadValue,
-                                loadTileCaption(model, unit),
-                                editable,
-                                baseFontSp = loadBaseSp
-                            ) { onAdjust(SetField.Load) }
-                        } else if (model.resistanceMode == "bodyweight" && !hideBodyweightTile) {
-                            MetricTile("load", TileWidth.Passive, "Body", "weight", enabled = true, valueColor = Palette.Muted, onClick = null)
                         }
                         if (!model.warmup && !model.timed && model.trackRir) {
                             MetricTile("RIR", TileWidth.Narrow, draft.rir ?: "—", "RIR", editable, valueColor = rirColor(draft.rir), baseFontSp = rirSp) {

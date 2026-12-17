@@ -35,6 +35,16 @@ object RestPolicy {
     }
 
     /**
+     * Where the lifter is after another device logged a set: the exercise that set leads to, as if it had
+     * been logged here. Null when nothing was logged elsewhere, so an exercise picked on the watch stays.
+     */
+    fun followedExerciseId(before: WorkoutSession, after: WorkoutSession): String? {
+        val open = before.exercises.flatMap { it.sets }.filter { !it.done }.map { it.id }.toSet()
+        val exercise = after.exercises.lastOrNull { row -> row.sets.any { it.done && it.id in open } } ?: return null
+        return nextExerciseId(after, exercise.id, exercise.sets.last { it.done && it.id in open }.id)
+    }
+
+    /**
      * The set a lifter moves to after this one, in session order: the next superset partner first,
      * then the rest of this exercise, then later exercises (wrapping to any earlier skipped ones).
      * Null after the session's final remaining set.
