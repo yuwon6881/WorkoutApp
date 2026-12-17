@@ -35,6 +35,7 @@ import androidx.wear.compose.material3.PagerScaffoldDefaults
 import com.workoutapp.wear.data.ServerClock
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSnapshot
+import com.workoutapp.wear.service.alertStillMatters
 import com.workoutapp.wear.service.vibrateAlert
 import com.workoutapp.wear.ui.theme.rirColor
 import kotlinx.coroutines.launch
@@ -165,7 +166,7 @@ fun ActiveWorkoutScreen(
         val generation = snapshot.restGeneration ?: return@LaunchedEffect
         val wait = restEndsAt - System.currentTimeMillis()
         if (wait > 0) delay(wait)
-        if (onRestExpired(generation)) vibrateAlert(context)
+        if (onRestExpired(generation) && alertStillMatters(restEndsAt)) vibrateAlert(context)
     }
     // A countdown finishes itself at its target with the rest-end pulse; the draft keeps the time.
     // The ongoing service watches the same deadline with the screen off; whichever claims it pulses.
@@ -178,7 +179,7 @@ fun ActiveWorkoutScreen(
         if (draft.timing && draft.timerTarget == target) {
             draft.finishCountdown()
             val setId = model.set?.id ?: return@LaunchedEffect
-            if (onCountdownFinished(setId, startedAt)) vibrateAlert(context)
+            if (onCountdownFinished(setId, startedAt) && alertStillMatters(endsAt)) vibrateAlert(context)
         }
     }
 
@@ -335,13 +336,16 @@ fun ActiveWorkoutScreen(
 @Composable
 private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetDraft, unit: String, onDone: () -> Unit) {
     var typing by rememberSaveable { mutableStateOf(false) }
+    /** The load one step on; the same load again at either end, the API's heaviest included. */
+    fun steppedLoad(up: Boolean): Double? = stepLoad(draft.load, model.loadStep, up, model.availableLoads)
+        .let { next -> if (up && next != null && next > LoadEntry.maxLoad(unit)) draft.load else next }
     when (field) {
         SetField.Reps -> ValueAdjuster(
             title = "Reps",
             value = draft.reps.toString(),
             caption = model.targetReps?.let { "Target $it" } ?: "reps",
             canDecrease = draft.reps > MIN_REPS,
-            onStep = { up -> draft.reps = stepReps(draft.reps, up) },
+            onStep = { up -> draft.reps.let { before -> draft.reps = stepReps(before, up); draft.reps != before } },
             onDone = onDone,
             canIncrease = draft.reps < MAX_REPS
         )
@@ -355,9 +359,9 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             title = model.loadLabel,
             value = draft.load?.let(::formatLoad) ?: "—",
             caption = loadCaption(model, draft.load, unit),
-            canDecrease = draft.load != null && stepLoad(draft.load, model.loadStep, false, model.availableLoads) != draft.load,
-            canIncrease = stepLoad(draft.load, model.loadStep, true, model.availableLoads) != draft.load,
-            onStep = { up -> draft.load = stepLoad(draft.load, model.loadStep, up, model.availableLoads) },
+            canDecrease = draft.load != null && steppedLoad(false) != draft.load,
+            canIncrease = steppedLoad(true) != draft.load,
+            onStep = { up -> steppedLoad(up).let { next -> (next != draft.load).also { draft.load = next } } },
             onDone = onDone,
             onType = { typing = true }
         )
@@ -366,7 +370,7 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             value = draft.rir ?: "—",
             caption = model.targetRir?.let { "Target RIR $it" } ?: "0 = no reps left",
             canDecrease = draft.rir != "0",
-            onStep = { up -> draft.rir = stepRir(draft.rir, up, model.targetRir) },
+            onStep = { up -> draft.rir.let { before -> draft.rir = stepRir(before, up, model.targetRir); draft.rir != before } },
             onDone = onDone,
             valueColor = rirColor(draft.rir),
             canIncrease = draft.rir != "5+"
@@ -376,7 +380,7 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             value = formatSetSeconds(draft.seconds),
             caption = model.targetReps?.let { "Target $it" } ?: "min:sec",
             canDecrease = draft.seconds != null,
-            onStep = { up -> draft.seconds = stepSeconds(draft.seconds, up) },
+            onStep = { up -> draft.seconds.let { before -> draft.seconds = stepSeconds(before, up); draft.seconds != before } },
             onDone = onDone,
             canIncrease = (draft.seconds ?: 0) < WorkoutRepository.MAX_SET_SECONDS
         )

@@ -1,7 +1,11 @@
 package com.workoutapp.wear.data
 
 import com.workoutapp.wear.ui.FakeWorkouts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +53,7 @@ class ChangeWaiterTest {
         override suspend fun send(operation: PendingOperation): WorkoutSession = error("Unused")
         override suspend fun revoke() = Unit
         val shown = mutableListOf<Int>()
-        fun waiter() = ChangeWaiter(store, this, { now }) { changed ->
+        fun waiter(settings: String? = null, nextSendAtMs: Long = 0L) = ChangeWaiter(store, this, { now }, { settings }, { nextSendAtMs }) { changed ->
             shown += changed.revision
             store.update { current, _ -> current!!.copy(session = changed) }
         }
@@ -79,6 +83,40 @@ class ChangeWaiterTest {
         val server = Server(15_000) { ActiveVersion(session.id, session.revision) }
         assertFalse(server.waiter().await(30_000))
         assertEquals(listOf(session.revision to 15, session.revision to 15), server.asked)
+    }
+
+    @Test
+    fun `settings changed elsewhere end the wait, settings that stand need no read of their own`() = runBlocking {
+        val server = Server(15_000) { ActiveVersion(session.id, session.revision, settings = "b") }
+        val stale = server.waiter(settings = "a")
+        assertTrue(stale.await(30_000))
+        assertFalse(stale.settingsStand)
+        val current = server.waiter(settings = "b")
+        assertFalse(current.await(30_000))
+        assertTrue(current.settingsStand)
+        // A server that does not say leaves it to the next full read.
+        val silent = Server(15_000) { ActiveVersion(session.id, session.revision) }.waiter(settings = "b")
+        assertFalse(silent.await(30_000))
+        assertFalse(silent.settingsStand)
+    }
+
+    @Test
+    fun `a refused edit is not sent again before its time, and one that gets through starts the wait again`() = runBlocking {
+        val edit = FakeWorkouts.operation("set", FakeWorkouts.bench.sets[1].id)
+        store.enqueueIfCurrent(store.readSnapshot()!!, store.readSnapshot()!!, edit)
+        val server = Server(15_000) { ActiveVersion(session.id, session.revision) }
+        val began = System.nanoTime()
+        assertTrue(server.waiter(nextSendAtMs = 2_600).await(30_000))
+        assertTrue("Came back after ${(System.nanoTime() - began) / 1_000_000} ms", System.nanoTime() - began >= 2_500_000_000)
+        assertTrue("Nothing is asked around a queued edit", server.asked.isEmpty())
+
+        val waiting = async(Dispatchers.Default) { server.waiter(nextSendAtMs = Long.MAX_VALUE).await(30_000) }
+        delay(200)
+        assertTrue(waiting.isActive)
+        store.clearAll()
+        store.saveSnapshot(FakeWorkouts.snapshot())
+        assertFalse(withTimeout(10_000) { waiting.await() })
+        assertEquals(2, server.asked.size)
     }
 
     @Test

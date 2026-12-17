@@ -34,6 +34,11 @@ object RestPolicy {
         return exercise.restSeconds ?: exercise.prescription.getOrNull(setIndex)?.restSeconds ?: accountDefault
     }
 
+    /** The shortest rest a set still to be logged can start, or null when none can. */
+    fun shortestRestSeconds(session: WorkoutSession, accountDefault: Int): Int? = session.exercises
+        .flatMap { exercise -> exercise.sets.filter { !it.done }.map { restSecondsAfter(exercise, it, accountDefault) } }
+        .filter { it > 0 }.minOrNull()
+
     /**
      * The length the countdown bar is drawn against after adding time: the most the rest has had left, in whole
      * seconds, as the server and the phone count it. Adding up every +30 would leave the bar short after a −30.

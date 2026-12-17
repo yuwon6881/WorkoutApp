@@ -9,11 +9,14 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.workoutapp.wear.worker.WorkoutSyncWorker
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Gets queued edits to WorkoutApp. The app sends at once, so the phone shows a set within a second or
@@ -23,20 +26,29 @@ internal class SyncDispatcher(private val context: Context, private val send: su
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** Set once the queue was sent: work still waiting belongs to an outage that is over, and so does its backoff. */
     @Volatile private var settled = false
+    private val turn = Mutex()
+    /** A send that has not started yet takes every edit queued before it does, so one waiting is enough. */
+    private val waiting = AtomicBoolean()
 
     /**
      * Call after every local edit. It is sent directly once, so it never waits behind an old backoff, and
      * background work is left alone: restarting it for each edit had a busy server asked again without a pause.
+     * Edits made while another is being sent share the next send, so a few quick taps on a lost connection
+     * cost one more attempt and not a timeout each.
      */
     fun sendNow() {
+        if (!waiting.compareAndSet(false, true)) return
         scope.launch {
-            try {
-                send()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The edit stays queued; ensure background work retries when connectivity returns.
-                ensureRetry()
+            turn.withLock {
+                waiting.set(false)
+                try {
+                    send()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The edit stays queued; ensure background work retries when connectivity returns.
+                    ensureRetry()
+                }
             }
         }
     }

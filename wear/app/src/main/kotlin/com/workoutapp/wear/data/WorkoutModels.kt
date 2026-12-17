@@ -5,7 +5,9 @@ data class ActiveWorkoutResponse(
     val restSeconds: Int = 90,
     /** Null from a server that predates the setting, which means RIR is tracked. */
     val trackRir: Boolean? = null,
-    val session: WorkoutSession? = null
+    val session: WorkoutSession? = null,
+    /** Moves when anything outside the workout that the watch shows does; null from a server without it. */
+    val settings: String? = null
 )
 
 data class WorkoutSession(
@@ -151,9 +153,14 @@ data class PairingStart(
 
 /**
  * The open workout's identity and revision in WorkoutApp; both null when none is open. [session] is the
- * workout the watch asked about, sent along once it has moved on.
+ * workout the watch asked about, sent along once it has moved on. [settings] as in [ActiveWorkoutResponse].
  */
-data class ActiveVersion(val id: String? = null, val revision: Int? = null, val session: WorkoutSession? = null)
+data class ActiveVersion(
+    val id: String? = null,
+    val revision: Int? = null,
+    val session: WorkoutSession? = null,
+    val settings: String? = null
+)
 
 data class PairingStatus(val status: String, val expiresAt: String)
 

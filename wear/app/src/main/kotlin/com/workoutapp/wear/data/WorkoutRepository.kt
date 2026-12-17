@@ -5,15 +5,9 @@ import android.os.SystemClock
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.workoutapp.wear.service.WorkoutOngoingService
-import com.workoutapp.wear.ui.carriedLoadKg
-import com.workoutapp.wear.ui.liveAim
-import com.workoutapp.wear.ui.resolveLoadEntry
-import com.workoutapp.wear.ui.startingLoadKg
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * The watch's single entry point to the live workout. Logging is local-first: every edit is written
@@ -30,11 +24,12 @@ class WorkoutRepository private constructor(context: Context) {
     private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = WearGson
     @Volatile private var readAtMs = 0L
-    private val changes = ChangeWaiter(store, api) { session -> showChanged(session) }
+    private val pace = SendPace()
+    /** The settings tag of the last full read; see [ActiveWorkoutResponse.settings]. */
+    @Volatile private var readSettings: String? = null
+    private val changes = ChangeWaiter(store, api, knownSettings = { readSettings }, nextSendAtMs = ::nextSendAtMs) { showChanged(it) }
 
-    // Replay, refresh and conflict resolution read the queue head, wait on the network and write
-    // back; one gate for the process stops the activity and the sync worker interleaving them.
-    private val gate = Mutex()
+    private val gate = SyncGate()
 
     val state: StateFlow<StoreState> get() = store.state
     val notice: StateFlow<String?> get() = store.notice
@@ -63,45 +58,75 @@ class WorkoutRepository private constructor(context: Context) {
     fun readWithin(ms: Long): Boolean = readAtMs > 0L && SystemClock.elapsedRealtime() - readAtMs < ms
 
     /** See [ChangeWaiter.await]. Outside the gate on purpose: a set logged meanwhile must not queue behind the wait. */
-    suspend fun awaitChange(maxMs: Long): Boolean = changes.await(maxMs).also { readAtMs = SystemClock.elapsedRealtime() }
+    suspend fun awaitChange(maxMs: Long): Boolean {
+        val changed = changes.await(maxMs)
+        readAtMs = SystemClock.elapsedRealtime()
+        if (!changed) realignRest()
+        return changed
+    }
+
+    /** True when the last wait also confirmed the settings, so a quiet workout needs no separate read. */
+    val settingsStand: Boolean get() = changes.settingsStand
+
+    /** A refused queue waits out its pace; one held for review or for pairing waits for the lifter. */
+    private fun nextSendAtMs(): Long =
+        if (store.readSnapshot()?.conflictOperationId != null || !isPaired()) Long.MAX_VALUE else pace.nextAtMs
+
+    /** Places a counting rest on this watch's clock afresh, as its measurement against the server's improves. */
+    private fun realignRest() {
+        var moved = false
+        val next = store.update { local, pending ->
+            moved = false
+            if (local?.restEndsAtEpochMs == null || local.session.rest?.generation != local.restGeneration) return@update local
+            val deadline = RestSync.forAdoption(local, local.session, pending, System.currentTimeMillis()).deadlineMs
+            moved = deadline != null && deadline != local.restEndsAtEpochMs
+            if (moved) local.copy(restEndsAtEpochMs = deadline) else local
+        }
+        if (moved && next != null) WorkoutOngoingService.startRest(application, next.session.name)
+    }
 
     /** True while the screen is already waiting on WorkoutApp, so the background service need not. */
     val isAwaitingChange: Boolean get() = changes.isWaiting
 
-    suspend fun refresh(): WorkoutSnapshot? = gate.withLock {
-        if (!isPaired()) return@withLock store.readSnapshot()
-        if (store.pendingOperations().isNotEmpty()) {
-            val outcome = syncLocked()
-            val local = store.readSnapshot()
-            if (outcome.sessionExpired || !isPaired() || local?.conflictOperationId != null ||
-                (local?.pendingFinish == true && store.pendingOperations().isNotEmpty())) {
-                return@withLock local
-            }
-            if (outcome.pending && outcome.message == WorkoutSyncCoordinator.OFFLINE_MESSAGE) {
-                throw java.io.IOException("offline")
-            }
-        }
-        val active = try {
-            api.active()
-        } catch (failure: ApiFailure) {
-            if (failure.statusCode == 401) secureStore.clearDeviceSession()
-            throw failure
-        }
-        readAtMs = SystemClock.elapsedRealtime()
-        // An unchanged answer is taken in too: the screen may have lost the workout since (a disconnect, then
-        // pairing again), and a rest is placed on this watch's clock afresh as its measurement improves.
-        adopt(active)
+    /** Sends what is queued, then reads the live workout. */
+    suspend fun refresh(): WorkoutSnapshot? =
+        gate.readAround(prepare = ::sendBeforeRead, read = ::readActive, otherwise = store::readSnapshot, take = ::adopt)
+
+    /** False when the watch's own copy is what to show: not paired, held for review, or finished here. */
+    private suspend fun sendBeforeRead(): Boolean {
+        if (!isPaired()) return false
+        if (store.pendingOperations().isEmpty()) return true
+        val outcome = if (pace.isDue) syncLocked() else null
+        val local = store.readSnapshot()
+        if (!isPaired() || local?.conflictOperationId != null ||
+            (local?.pendingFinish == true && store.pendingOperations().isNotEmpty())) return false
+        if (outcome?.pending == true && outcome.message == WorkoutSyncCoordinator.OFFLINE_MESSAGE) throw java.io.IOException("offline")
+        return true
+    }
+
+    private suspend fun readActive(current: () -> Boolean): ActiveWorkoutResponse = try {
+        api.active().also { readAtMs = SystemClock.elapsedRealtime() }
+    } catch (failure: ApiFailure) {
+        // A refusal of a session that was disconnected meanwhile says nothing about the one that replaced it.
+        if (failure.statusCode == 401 && current()) secureStore.clearDeviceSession()
+        throw failure
     }
 
     /** Shows a workout another device just changed. The account's own settings are read by the next [refresh]. */
-    private suspend fun showChanged(session: WorkoutSession) = gate.withLock {
-        val local = store.readSnapshot() ?: return@withLock
-        if (local.session.id != session.id || session.revision <= local.session.revision || local.conflictOperationId != null) return@withLock
-        adopt(ActiveWorkoutResponse(unit = local.unit, restSeconds = local.defaultRestSeconds, trackRir = local.trackRir, session = session))
+    private suspend fun showChanged(session: WorkoutSession) = gate.withLock change@{
+        val local = store.readSnapshot() ?: return@change
+        if (local.session.id != session.id || session.revision <= local.session.revision || local.conflictOperationId != null) return@change
+        adopt(ActiveWorkoutResponse(local.unit, local.defaultRestSeconds, local.trackRir, session, readSettings))
     }
 
-    /** Takes the server's live workout while keeping queued edits and watch-only state (rest, current exercise). */
+    /**
+     * Takes the server's live workout while keeping queued edits and watch-only state (rest, current exercise).
+     * An unchanged answer is taken in too: the screen may have lost the workout since (a disconnect, then
+     * pairing again), and a rest is placed on this watch's clock afresh as its measurement improves.
+     */
     private fun adopt(active: ActiveWorkoutResponse): WorkoutSnapshot? {
+        gate.moved()
+        readSettings = active.settings
         val remote = active.session
         val before = store.readSnapshot()
         val next = store.update { local, pending ->
@@ -162,6 +187,9 @@ class WorkoutRepository private constructor(context: Context) {
         }
         return next
     }
+
+    /** The screen is on: a workout left alone for so long that it was no longer asked about is followed again. */
+    fun screenSeen() = WorkoutOngoingService.screenSeen()
 
     fun resumeBackgroundTracking() {
         val snapshot = store.readSnapshot() ?: return
@@ -244,27 +272,6 @@ class WorkoutRepository private constructor(context: Context) {
         val timed = durationSeconds != null
         val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true)
         queueSetPatch(snapshot, exercise, set, patch)
-    }
-
-    /** Preserves canonical kg when the UI submits an untouched or gym-listed display load. */
-    private fun resolveCanonicalWeightKg(
-        snapshot: WorkoutSnapshot,
-        exercise: WorkoutExercise,
-        set: WorkoutSet,
-        setIndex: Int,
-        isWarmup: Boolean,
-        displayWeight: Double?
-    ): Double? {
-        val loadEditable = resolveLoadEntry(exercise, set, isWarmup) in EDITABLE_LOAD_MODES
-        val carriedKg = if (setIndex >= 0 && !isWarmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
-        val aim = if (setIndex >= 0 && !isWarmup) liveAim(snapshot, exercise)[setIndex] else null
-        val baselineKg = startingLoadKg(set, aim, carriedKg)
-        val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * LB_PER_KG else it }
-        val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->
-            kotlin.math.abs((if (snapshot.unit == "lb") load * LB_PER_KG else load) - entered) < 0.005
-        } }
-        return if (displayWeight != null && baselineDisplay != null && kotlin.math.abs(displayWeight - baselineDisplay) < 1e-9)
-            baselineKg else listedKg ?: displayWeight?.let { if (snapshot.unit == "lb") it / LB_PER_KG else it }
     }
 
     /** Takes back the last set logged on this watch: it returns to the set page with its values kept. */
@@ -481,7 +488,9 @@ class WorkoutRepository private constructor(context: Context) {
         if (store.pendingOperations().isNotEmpty() && !isPaired()) {
             return SyncOutcome(pending = true, needsPairing = true, message = "Pair this watch again to sync saved changes.")
         }
+        if (store.pendingOperations().isNotEmpty()) gate.moved()
         val outcome = sync.syncPending()
+        pace.record(outcome)
         if (outcome.sessionExpired) secureStore.clearDeviceSession()
         if (!outcome.pending) dispatcher.markSettled()
         return outcome
@@ -489,6 +498,7 @@ class WorkoutRepository private constructor(context: Context) {
 
     suspend fun resolveConflict(keepWatchValue: Boolean) {
         gate.withLock {
+            gate.moved()
             sync.resolveConflict(keepWatchValue)
             val outcome = syncLocked()
             if (outcome.retryable) dispatcher.ensureRetry()
@@ -498,6 +508,7 @@ class WorkoutRepository private constructor(context: Context) {
     /** Behind the gate, so a refresh already on the wire cannot bring the workout back after it is cleared. */
     suspend fun disconnect() = gate.withLock {
         check(store.pendingOperations().isEmpty()) { "Sync or review pending workout changes before disconnecting this watch." }
+        gate.moved()
         // The watch stays paired until WorkoutApp has revoked its session, so a lost or offline watch
         // never leaves a live session behind; offline, the lifter is told why rather than shown a socket error.
         try {
@@ -670,7 +681,6 @@ class WorkoutRepository private constructor(context: Context) {
         const val LB_PER_KG = 2.2046226218
         /** Mirrors the API: one timed set lasts at most two hours. */
         const val MAX_SET_SECONDS = 7_200
-        private val EDITABLE_LOAD_MODES = setOf("external", "added", "assistance")
         private const val MAX_RACE_RETRIES = 5
 
         @Volatile private var shared: WorkoutRepository? = null
@@ -681,37 +691,6 @@ class WorkoutRepository private constructor(context: Context) {
 
         fun hasLoggedWorkingSet(session: WorkoutSession): Boolean =
             session.exercises.any { exercise -> exercise.sets.any { it.done && !it.warmup } }
-
-        /**
-         * Keeps watch-local timed-set stopwatches aligned with phone changes: drops timers for sets
-         * already logged or removed on the phone, and freezes/resumes running timers when the phone
-         * pauses or resumes the workout.
-         */
-        internal fun reconcileAdoptedTimers(
-            local: WorkoutSnapshot,
-            projected: WorkoutSession,
-            nowMs: Long
-        ): Map<String, SetTimerSnapshot> {
-            val timers = local.setTimers.orEmpty()
-            if (timers.isEmpty()) return emptyMap()
-            val openSetIds = projected.exercises.asSequence()
-                .flatMap { it.sets.asSequence() }
-                .filter { !it.done }
-                .map { it.id }
-                .toSet()
-            val becamePaused = local.session.pausedAt == null && projected.pausedAt != null
-            val becameResumed = local.session.pausedAt != null && projected.pausedAt == null
-            val pauseAtMs = if (becamePaused) {
-                ServerClock.watchMs(projected.pausedAt) ?: nowMs
-            } else nowMs
-            return timers.filterKeys { it in openSetIds }.mapValues { (_, timer) ->
-                when {
-                    becamePaused -> timer.pause(pauseAtMs)
-                    becameResumed -> timer.resume(nowMs)
-                    else -> timer
-                }
-            }
-        }
 
         private fun firstIncomplete(session: WorkoutSession): String? =
             session.exercises.firstOrNull { exercise -> exercise.sets.any { !it.done } }?.id

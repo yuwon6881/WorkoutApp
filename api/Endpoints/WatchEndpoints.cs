@@ -48,9 +48,11 @@ public static class WatchEndpoints
                 return Results.StatusCode(StatusCodes.Status304NotModified);
             }
             http.Response.Headers.ETag = tag;
+            // Read before the workout: a setting changed in between then shows as a newer tag and is read again.
+            var settings = await WatchActiveTag.Settings(db, ct);
             // workouts.Active already attaches the active gym's resolved load rules via WithLoadGrids.
             var session = await workouts.Active(ct);
-            return Results.Ok(new { unit = user.Unit, restSeconds = user.RestSeconds, trackRir = user.TrackRir, session });
+            return Results.Ok(new { unit = user.Unit, restSeconds = user.RestSeconds, trackRir = user.TrackRir, settings, session });
         });
         app.MapGet("/api/watch/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct)
             => Results.Ok(await WatchWorkoutAccess.ActiveSession(workouts, id, ct)));

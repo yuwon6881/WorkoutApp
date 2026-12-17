@@ -248,6 +248,61 @@ public sealed class WatchActiveConditionalTests : IAsyncDisposable
         Assert.True(body.RootElement.GetProperty("revision").GetInt32() > revision);
     }
 
+    [Fact]
+    public async Task A_watch_hears_that_its_workout_closed_without_reading_it()
+    {
+        var (user, token) = await CreateUserAndPairedDeviceToken("user_watch_closed");
+        using var clientForUser = CreateWatchClient(token);
+        var (workoutId, setId, revision) = await StartWorkoutWithSet(user.Id);
+        using var log = JsonDocument.Parse($$"""{"revision":{{revision}},"mutationId":"{{Guid.NewGuid()}}","weightKg":60,"reps":8,"done":true}""");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<AppDb>().CurrentUser = user.Id;
+            var workouts = scope.ServiceProvider.GetRequiredService<WorkoutService>();
+            var logged = await workouts.PatchSet(workoutId, setId, log.RootElement.Clone(), default);
+            await workouts.Finish(workoutId, logged.Revision, default);
+            // The phone's own route still hands over the finished workout.
+            Assert.NotNull((await workouts.ActiveVersion(default, workoutId, revision)).Session);
+        }
+
+        foreach (var wait in new[] { 0, 15 })
+        {
+            using var body = JsonDocument.Parse(await clientForUser.GetStringAsync(
+                $"/api/watch/active/version?sessionId={workoutId}&sinceRevision={revision}&wait={wait}"));
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("id").ValueKind);
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("session").ValueKind);
+        }
+    }
+
+    [Fact]
+    public async Task The_settings_tag_moves_with_a_setting_and_not_with_a_set()
+    {
+        var (user, token) = await CreateUserAndPairedDeviceToken("user_watch_settings");
+        using var clientForUser = CreateWatchClient(token);
+        var (workoutId, setId, revision) = await StartWorkoutWithSet(user.Id);
+
+        async Task<string> Read(string path)
+        {
+            using var body = JsonDocument.Parse(await clientForUser.GetStringAsync(path));
+            return body.RootElement.GetProperty("settings").GetString()!;
+        }
+        var first = await Read("/api/watch/active");
+        using var patch = new StringContent(
+            $$"""{"revision":{{revision}},"mutationId":"{{Guid.NewGuid()}}","weightKg":65,"reps":8,"done":true}""", Encoding.UTF8, "application/json");
+        (await clientForUser.PatchAsync($"/api/watch/workouts/{workoutId}/sets/{setId}", patch)).EnsureSuccessStatusCode();
+        Assert.Equal(first, await Read("/api/watch/active/version"));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            db.CurrentUser = user.Id;
+            (await db.Users.SingleAsync(u => u.Id == user.Id)).TrackRir = false;
+            await db.SaveChangesAsync();
+        }
+        Assert.NotEqual(first, await Read("/api/watch/active/version"));
+        Assert.Equal(await Read("/api/watch/active"), await Read("/api/watch/active/version"));
+    }
+
     private HttpClient CreateWatchClient(string token)
     {
         var watchClient = factory.CreateClient();

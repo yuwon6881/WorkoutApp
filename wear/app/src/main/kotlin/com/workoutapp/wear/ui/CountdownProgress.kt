@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.workoutapp.wear.ui.theme.Palette
-import kotlin.math.abs
 
 /*
  * Countdown ring and bar. Drawn here because the library's indicators animate every change themselves
@@ -34,9 +33,10 @@ fun CountdownRing(
     modifier: Modifier = Modifier,
     color: Color = Palette.Accent,
     startAngle: Float = 270f,
-    endAngle: Float = startAngle
+    endAngle: Float = startAngle,
+    endsAtEpochMs: Long? = null
 ) {
-    val shown by countdownProgress(progress)
+    val shown by countdownProgress(progress, endsAtEpochMs)
     Canvas(modifier) {
         val sweep = ((endAngle - startAngle + 360f) % 360f).let { if (it == 0f) 360f else it }
         val width = COUNTDOWN_STROKE.toPx()
@@ -50,8 +50,8 @@ fun CountdownRing(
 
 /** The same countdown as a line, for square faces. */
 @Composable
-fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = Palette.Accent) {
-    val shown by countdownProgress(progress)
+fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = Palette.Accent, endsAtEpochMs: Long? = null) {
+    val shown by countdownProgress(progress, endsAtEpochMs)
     Canvas(modifier.height(COUNTDOWN_STROKE)) {
         val inset = size.height / 2
         val length = size.width - size.height
@@ -62,17 +62,16 @@ fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = 
 
 /**
  * [target] as drawn: a −30 or +30 glides there, an ordinary second is drawn once. A glide for every second
- * looks much the same and has the watch draw some fifteen frames in place of one, all rest long.
+ * looks much the same and has the watch draw some fifteen frames in place of one, all rest long. What tells
+ * them apart is the deadline moving, not the size of the step: one second of a short rest is a large one.
  */
 @Composable
-private fun countdownProgress(target: Float): State<Float> {
-    val last = remember { floatArrayOf(target) }
-    val spec: AnimationSpec<Float> = if (abs(target - last[0]) > TICK_SHARE) tween(STEP_MS) else snap()
-    SideEffect { last[0] = target }
+private fun countdownProgress(target: Float, endsAtEpochMs: Long?): State<Float> {
+    val last = remember { arrayOf(endsAtEpochMs) }
+    val spec: AnimationSpec<Float> = if (endsAtEpochMs != last[0]) tween(STEP_MS) else snap()
+    SideEffect { last[0] = endsAtEpochMs }
     return animateFloatAsState(target, spec, label = "countdown")
 }
 
 private val COUNTDOWN_STROKE = 4.dp
 private const val STEP_MS = 250
-/** More of the track than one second of any usual rest covers, and less than thirty seconds does. */
-private const val TICK_SHARE = 0.04f

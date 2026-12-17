@@ -16,12 +16,14 @@ class ApiFailure(val statusCode: Int, message: String) : Exception(message)
 class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTokenStore) : WorkoutGateway {
     @Volatile private var integrationPending = false
     private val gson: Gson = WearGson
-    @Volatile private var lastActiveEtag: String? = null
-    @Volatile private var lastActiveResponse: ActiveWorkoutResponse? = null
+    /** The last full read and its tag, kept as one so two reads at once never pair a tag with the other's workout. */
+    @Volatile private var lastRead: TaggedRead? = null
+
+    private class TaggedRead(val etag: String, val response: ActiveWorkoutResponse)
+    private class Answer(val status: Int, val text: String, val etag: String?)
 
     override suspend fun startPairing(): PairingStart {
-        lastActiveEtag = null
-        lastActiveResponse = null
+        lastRead = null
         val deviceToken = secureStore.deviceToken()
         val body = JsonObject().apply {
             addProperty("deviceId", secureStore.deviceId())
@@ -40,13 +42,12 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
     }
 
     override suspend fun active(): ActiveWorkoutResponse {
-        val rememberedTag = lastActiveEtag
-        if (rememberedTag != null) {
-            val response = requestActive(rememberedTag)
-            if (response != null) return response
-            // A 304 arrived but nothing was remembered; retry once without the header.
-        }
-        return requestActive(null) ?: throw ApiFailure(500, "WorkoutApp could not complete that request.")
+        val remembered = lastRead
+        val answer = exchange("/watch/active", "GET", ifNoneMatch = remembered?.etag)
+        if (remembered != null && answer.status == HttpURLConnection.HTTP_NOT_MODIFIED) return remembered.response
+        val response = parse<ActiveWorkoutResponse>(answer)
+        lastRead = answer.etag?.let { TaggedRead(it, response) }
+        return response
     }
 
     override suspend fun activeVersion(sessionId: String?, revision: Int?, waitSeconds: Int): ActiveVersion {
@@ -69,8 +70,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
     }
 
     override suspend fun revoke() {
-        lastActiveEtag = null
-        lastActiveResponse = null
+        lastRead = null
         request<Unit>("/watch/session/revoke", "POST", JsonObject())
     }
 
@@ -86,7 +86,23 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         body: Any? = null,
         pairingBootstrap: Boolean = false,
         readTimeoutMs: Int = READ_TIMEOUT_MS
-    ): T = withContext(Dispatchers.IO) {
+    ): T {
+        val answer = exchange(path, method, body, pairingBootstrap, readTimeoutMs)
+        return if (T::class.java == Unit::class.java) Unit as T else parse(answer)
+    }
+
+    private inline fun <reified T> parse(answer: Answer): T =
+        gson.fromJson(answer.text, T::class.java) ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
+
+    /** One request and its whole answer; anything but success, or nothing new since [ifNoneMatch], throws. */
+    private suspend fun exchange(
+        path: String,
+        method: String,
+        body: Any? = null,
+        pairingBootstrap: Boolean = false,
+        readTimeoutMs: Int = READ_TIMEOUT_MS,
+        ifNoneMatch: String? = null
+    ): Answer = withContext(Dispatchers.IO) {
         val connection = (URL("${baseUrl.trimEnd('/')}/api$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 8_000
@@ -97,6 +113,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             if (pairingBootstrap) setRequestProperty("X-Workout-Wear-Client", "1")
             else secureStore.deviceToken().takeIf { secureStore.pendingPairing() == null || !path.endsWith("/status") }
                 ?.let { setRequestProperty(DEVICE_TOKEN_HEADER, it) }
+            if (ifNoneMatch != null) setRequestProperty("If-None-Match", ifNoneMatch)
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
@@ -115,21 +132,19 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
                 output.write(serialized.toByteArray(Charsets.UTF_8))
             }
             val status = connection.timedResponse()
+            if (status == HttpURLConnection.HTTP_NOT_MODIFIED && ifNoneMatch != null) {
+                runCatching { connection.inputStream?.close() }
+                return@withContext Answer(status, "", ifNoneMatch)
+            }
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
-                if (status == 401) {
-                    lastActiveEtag = null
-                    lastActiveResponse = null
-                }
+                if (status == 401) lastRead = null
                 val error = runCatching { gson.fromJson(responseText, ApiErrorBody::class.java)?.message }.getOrNull()
                 throw ApiFailure(status, error ?: "WorkoutApp could not complete that request.")
             }
             if (connection.getHeaderField("X-Fitness-Integration-Pending") == "1") integrationPending = true
-            if (T::class.java == Unit::class.java) Unit as T
-            else if (responseText.isBlank()) throw ApiFailure(502, "WorkoutApp returned an empty response.")
-            else gson.fromJson(responseText, T::class.java)
-                ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
+            Answer(status, responseText, connection.getHeaderField("ETag"))
         } catch (failure: java.io.IOException) {
             // Answered connections are kept for the next request: a live workout asks every couple of
             // seconds, and a new secure connection each time costs the watch more than the answer.
@@ -139,48 +154,6 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         } finally {
             answered.set(true)
             cutOff.cancel()
-        }
-    }
-
-    private suspend fun requestActive(ifNoneMatch: String?): ActiveWorkoutResponse? = withContext(Dispatchers.IO) {
-        val connection = (URL("${baseUrl.trimEnd('/')}/api/watch/active").openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 8_000
-            readTimeout = READ_TIMEOUT_MS
-            useCaches = false
-            setRequestProperty("Accept", "application/json")
-            secureStore.deviceToken().takeIf { secureStore.pendingPairing() == null }
-                ?.let { setRequestProperty(DEVICE_TOKEN_HEADER, it) }
-            if (ifNoneMatch != null) setRequestProperty("If-None-Match", ifNoneMatch)
-        }
-
-        try {
-            val status = connection.timedResponse()
-            if (status == 304) {
-                runCatching { connection.inputStream?.close() }
-                return@withContext lastActiveResponse
-            }
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                if (status == 401) {
-                    lastActiveEtag = null
-                    lastActiveResponse = null
-                }
-                val error = runCatching { gson.fromJson(responseText, ApiErrorBody::class.java)?.message }.getOrNull()
-                throw ApiFailure(status, error ?: "WorkoutApp could not complete that request.")
-            }
-            if (connection.getHeaderField("X-Fitness-Integration-Pending") == "1") integrationPending = true
-            val parsed = gson.fromJson(responseText, ActiveWorkoutResponse::class.java)
-                ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
-            lastActiveEtag = connection.getHeaderField("ETag")
-            lastActiveResponse = parsed
-            parsed
-        } catch (failure: java.io.IOException) {
-            // Answered connections are kept for the next request: a live workout asks every couple of
-            // seconds, and a new secure connection each time costs the watch more than the answer.
-            connection.disconnect()
-            throw failure
         }
     }
 
