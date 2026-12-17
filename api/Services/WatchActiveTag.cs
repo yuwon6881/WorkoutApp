@@ -19,6 +19,17 @@ public static class WatchActiveTag
 {
     private static readonly Guid CatalogVersion = typeof(WatchActiveTag).Assembly.ManifestModule.ModuleVersionId;
 
+    /// The inputs a watch shows that no workout revision covers: units, rest length, RIR tracking, the gym and its
+    /// load rules, and custom exercise names. Every one of them is also part of the full tag, so an unchanged full
+    /// tag means unchanged settings.
+    public static async Task<string> Settings(AppDb db, CancellationToken ct = default)
+    {
+        var user = await db.Users.AsNoTracking().SingleAsync(item => item.Id == db.CurrentUser, ct);
+        var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();
+        var gymId = user.ActiveGymProfileId?.ToString("N") ?? "none";
+        return $"{user.Unit}:{user.RestSeconds}:{user.TrackRir}:{gymId}:{generation.CustomExercises}:{generation.ExerciseLoads}:{generation.Preferences}:{CatalogVersion:N}";
+    }
+
     public static async Task<string> Compute(AppDb db, AppUser user, CancellationToken ct = default)
     {
         var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();

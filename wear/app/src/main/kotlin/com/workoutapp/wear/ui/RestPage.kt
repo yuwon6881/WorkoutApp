@@ -118,7 +118,8 @@ fun RestPage(
                     modifier = Modifier.fillMaxSize().padding(2.dp),
                     color = progressColor,
                     startAngle = 135f,
-                    endAngle = 45f
+                    endAngle = 45f,
+                    endsAtEpochMs = restEndsAtEpochMs
                 )
             }
             Column(
@@ -134,7 +135,7 @@ fun RestPage(
                     color = if (finished) Palette.Teal else Palette.Text
                 )
                 if (!round) {
-                    CountdownBar(progress, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp), progressColor)
+                    CountdownBar(progress, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp), progressColor, restEndsAtEpochMs)
                 }
                 if (nextUp != null && showNextUp) {
                     val forms = nextUp.detailForms(compact)

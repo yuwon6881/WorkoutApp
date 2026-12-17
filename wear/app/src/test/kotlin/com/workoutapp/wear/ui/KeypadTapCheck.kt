@@ -90,7 +90,7 @@ private fun points(cell: Rect, inset: Float) = cell.deflate(inset).let { listOf(
 
 private fun SemanticsNode.description(): String? = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
 
-private fun settle(ms: Long = 1_000) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+internal fun settle(ms: Long = 1_000) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
-private fun findCompose(view: View): RootForTest? = view as? RootForTest
+internal fun findCompose(view: View): RootForTest? = view as? RootForTest
     ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { findCompose(group.getChildAt(it)) } }

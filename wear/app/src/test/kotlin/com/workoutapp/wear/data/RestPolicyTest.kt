@@ -84,6 +84,18 @@ class RestPolicyTest {
     }
 
     @Test
+    fun `the shortest rest still to come reads open sets only and leaves out sets without one`() {
+        val quick = exercise("quick", "", listOf(set("q1", 0, done = true))).copy(restSeconds = 20)
+        val none = exercise("none", "", listOf(set("n1", 0))).copy(restSeconds = 0)
+        val long = exercise("long", "", listOf(set("l1", 0))).copy(restSeconds = 180)
+        fun shortest(vararg exercises: WorkoutExercise) =
+            RestPolicy.shortestRestSeconds(WorkoutSession(id = "s", name = "s", exercises = exercises.toList()), 90)
+        assertEquals(180, shortest(quick, none, long))
+        assertEquals(90, shortest(quick, long, exercise("default", "", listOf(set("d1", 0)))))
+        assertEquals(null, shortest(quick, none))
+    }
+
+    @Test
     fun `the last partner hands back to the first partner's open set before leaving the superset`() {
         val first = exercise("row", "A1", listOf(set("row-1", 0, true), set("row-2", 1, true), set("row-3", 2), set("row-4", 3)))
         val second = exercise("press", "A2", listOf(set("press-1", 0, true), set("press-2", 1, true), set("press-3", 2, true)))

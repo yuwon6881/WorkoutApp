@@ -103,6 +103,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     LaunchedEffect(lifecycleOwner, ambient) {
         if (ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            repository.screenSeen()
             while (true) {
                 paired = repository.isPaired()
                 if (paired && !busy) {
@@ -129,8 +130,9 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                     continue
                 }
                 try {
-                    // Read again even when nothing moved, for what the version does not cover (units, rest length).
-                    repository.awaitChange(CHANGE_WAIT_MS)
+                    // Nothing moved and the settings stand: keep waiting. A server that does not vouch for the
+                    // settings is read in full now and then, for what it leaves out (units, rest length).
+                    do { val changed = repository.awaitChange(CHANGE_WAIT_MS) } while (!changed && repository.settingsStand)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

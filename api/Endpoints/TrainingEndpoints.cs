@@ -136,15 +136,29 @@ public static class TrainingEndpoints
 
     /// With `wait` (seconds) the answer is held until the workout differs from the `sessionId` and
     /// `sinceRevision` the device has, so a set logged on one device is on the other at once. Without it, answers straight away.
-    private static async Task<IResult> ActiveVersion(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
+    private static Task<IResult> ActiveVersion(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
         IHostApplicationLifetime lifetime, CancellationToken ct)
-    {
-        try
+        => AnswerVersion(() => Version(sessionId, sinceRevision, wait, workouts, lifetime, false, ct), ct);
+
+    /// A device token reads the open workout only, so a finished or discarded one is reported as gone. The settings
+    /// the watch shows come along as a tag, so it reads everything again only when one of them changed.
+    private static Task<IResult> WatchActiveVersion(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
+        AppDb db, IHostApplicationLifetime lifetime, CancellationToken ct)
+        => AnswerVersion(async () =>
         {
-            return Results.Ok(wait is not > 0 ? await workouts.ActiveVersion(ct, sessionId, sinceRevision)
-                : await workouts.ActiveVersionAfter(sessionId, sinceRevision,
-                    TimeSpan.FromSeconds(Math.Min(wait.Value, WorkoutService.MaxVersionWaitSeconds)), lifetime.ApplicationStopping, ct));
-        }
+            var version = await Version(sessionId, sinceRevision, wait, workouts, lifetime, true, ct);
+            return version with { Settings = await WatchActiveTag.Settings(db, ct) };
+        }, ct);
+
+    private static Task<ActiveWorkoutVersion> Version(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
+        IHostApplicationLifetime lifetime, bool openOnly, CancellationToken ct)
+        => wait is not > 0 ? workouts.ActiveVersion(ct, sessionId, sinceRevision, openOnly)
+            : workouts.ActiveVersionAfter(sessionId, sinceRevision,
+                TimeSpan.FromSeconds(Math.Min(wait.Value, WorkoutService.MaxVersionWaitSeconds)), lifetime.ApplicationStopping, ct, openOnly);
+
+    private static async Task<IResult> AnswerVersion(Func<Task<ActiveWorkoutVersion>> version, CancellationToken ct)
+    {
+        try { return Results.Ok(await version()); }
         // The screen went off or the app closed mid-wait; nobody is left to answer.
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return Results.StatusCode(StatusCodes.Status499ClientClosedRequest); }
     }
@@ -154,7 +168,7 @@ public static class TrainingEndpoints
         app.MapGet("/api/workouts/active", async (WorkoutService workouts, CancellationToken ct) => await workouts.Active(ct));
         // Asked all through an open workout, so it reads one row until the revision moves. The second route is the watch's.
         app.MapGet(ActiveVersionPath, ActiveVersion);
-        app.MapGet(WatchAuthentication.ActiveVersionPath, ActiveVersion);
+        app.MapGet(WatchAuthentication.ActiveVersionPath, WatchActiveVersion);
         app.MapPost("/api/workouts/prepare/{templateId:guid}", async (Guid templateId, WorkoutService workouts, CancellationToken ct)
             => await workouts.PrepareWorkout(templateId, ct));
         app.MapPost("/api/workouts/prepared/{id:guid}/start", async (Guid id, PreparedWorkoutStartInput input, WorkoutService workouts, CancellationToken ct)

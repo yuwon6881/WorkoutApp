@@ -322,13 +322,13 @@ class WorkoutSyncRecoveryTest {
                 sets = listOf(WorkoutSet(id = "s1", position = 0, done = true), WorkoutSet(id = "s2", position = 1, done = false))
             ))
         )
-        val afterPause = WorkoutRepository.reconcileAdoptedTimers(local, phonePaused, nowMs = 30_000L)
+        val afterPause = reconcileAdoptedTimers(local, phonePaused, nowMs = 30_000L)
         assertFalse("s1" in afterPause)
         assertEquals(25_000L, afterPause["s2"]?.pausedAt)
 
         val localPaused = local.copy(session = phonePaused, setTimers = afterPause)
         val phoneResumed = phonePaused.copy(revision = 6, pausedAt = null)
-        val afterResume = WorkoutRepository.reconcileAdoptedTimers(localPaused, phoneResumed, nowMs = 55_000L)
+        val afterResume = reconcileAdoptedTimers(localPaused, phoneResumed, nowMs = 55_000L)
         assertNull(afterResume["s2"]?.pausedAt)
         assertEquals(40_000L, afterResume["s2"]?.startedAt)
     }

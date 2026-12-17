@@ -11,7 +11,9 @@ import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibratorManager
 import com.workoutapp.wear.data.SetTimerSnapshot
+import com.workoutapp.wear.data.WorkoutExercise
 import com.workoutapp.wear.data.WorkoutSession
+import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.data.WorkoutSnapshot
 import com.workoutapp.wear.data.WorkoutStore
 import java.time.Duration
@@ -191,19 +193,19 @@ class WorkoutOngoingServiceTest {
     fun `background refresh follows an open workout and checks just before a rest ends`() {
         val at = 1_000_000L
         // Between sets the phone can still log a set or start a rest.
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(null, null), at))
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 120_000, "g"), at))
+        assertEquals(15_000L, PhoneCheckTiming.refreshDelayMs(snapshot(null, null), at))
+        assertEquals(15_000L, PhoneCheckTiming.refreshDelayMs(snapshot(at + 120_000, "g"), at))
         // Within one interval of the end, the next check lands two seconds before the deadline.
-        assertEquals(6_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 8_000, "g"), at))
+        assertEquals(6_000L, PhoneCheckTiming.refreshDelayMs(snapshot(at + 8_000, "g"), at))
         // Too close to check ahead of the buzz: fall back to the steady interval, never a busy loop.
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 1_500, "g"), at))
+        assertEquals(15_000L, PhoneCheckTiming.refreshDelayMs(snapshot(at + 1_500, "g"), at))
         // A paused workout only waits to be resumed.
         val paused = snapshot(at + 10_000, "g").let { it.copy(session = it.session.copy(pausedAt = "2026-01-01T00:00:00Z")) }
-        assertEquals(30_000L, WorkoutOngoingService.refreshDelayMs(paused, at))
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at - 5_000, "g"), at))
+        assertEquals(30_000L, PhoneCheckTiming.refreshDelayMs(paused, at))
+        assertEquals(15_000L, PhoneCheckTiming.refreshDelayMs(snapshot(at - 5_000, "g"), at))
         // A finished workout has nothing left to follow.
         val over = snapshot(null, null).let { it.copy(session = it.session.copy(active = false), pendingFinish = true) }
-        assertNull(WorkoutOngoingService.refreshDelayMs(over, at))
+        assertNull(PhoneCheckTiming.refreshDelayMs(over, at))
     }
 
     @Test
@@ -211,16 +213,16 @@ class WorkoutOngoingServiceTest {
         val at = 1_000_000L
         val open = snapshot(null, null)
         val tenMinutes = 10 * 60_000L
-        assertEquals(15_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes - 1))
-        assertEquals(60_000L, WorkoutOngoingService.refreshDelayMs(open, at, quietMs = tenMinutes))
+        assertEquals(15_000L, PhoneCheckTiming.refreshDelayMs(open, at, quietMs = tenMinutes - 1))
+        assertEquals(60_000L, PhoneCheckTiming.refreshDelayMs(open, at, quietMs = tenMinutes))
         // One dropped request is nothing; a run of them slows the polling down.
-        assertEquals(10_000L, WorkoutOngoingService.refreshDelayMs(open, at, failures = 1))
-        assertEquals(30_000L, WorkoutOngoingService.refreshDelayMs(open, at, failures = 2))
+        assertEquals(10_000L, PhoneCheckTiming.refreshDelayMs(open, at, failures = 1))
+        assertEquals(30_000L, PhoneCheckTiming.refreshDelayMs(open, at, failures = 2))
         val paused = open.copy(session = open.session.copy(pausedAt = "2026-01-01T00:00:00Z"))
-        assertEquals(60_000L, WorkoutOngoingService.refreshDelayMs(paused, at, quietMs = tenMinutes))
+        assertEquals(60_000L, PhoneCheckTiming.refreshDelayMs(paused, at, quietMs = tenMinutes))
         // The check just before a rest ends holds at every pace.
-        assertEquals(38_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 40_000, "g"), at, quietMs = tenMinutes))
-        assertEquals(18_000L, WorkoutOngoingService.refreshDelayMs(snapshot(at + 20_000, "g"), at, failures = 5))
+        assertEquals(38_000L, PhoneCheckTiming.refreshDelayMs(snapshot(at + 40_000, "g"), at, quietMs = tenMinutes))
+        assertEquals(18_000L, PhoneCheckTiming.refreshDelayMs(snapshot(at + 20_000, "g"), at, failures = 5))
     }
 
     @Test
@@ -344,6 +346,61 @@ class WorkoutOngoingServiceTest {
         assertEquals(2, asked)
         assertTrue(alarms.scheduledAlarms.isEmpty())
         check.stop()
+    }
+
+    @Test
+    fun `a sleeping watch looks in often enough to find the shortest rest the workout can start`() {
+        fun resting(seconds: Int, paused: String? = null) = snapshot(null, null).let {
+            it.copy(session = it.session.copy(pausedAt = paused, exercises = listOf(
+                WorkoutExercise(id = "e", name = "Row", restSeconds = seconds, sets = listOf(WorkoutSet(id = "s"))))))
+        }
+        assertEquals(60_000L, QuietWorkoutCheck.intervalFor(resting(180)))
+        assertEquals(50_000L, QuietWorkoutCheck.intervalFor(resting(60)))
+        assertEquals(35_000L, QuietWorkoutCheck.intervalFor(resting(45)))
+        assertEquals("Never a busy loop", 20_000L, QuietWorkoutCheck.intervalFor(resting(10)))
+        assertEquals("No rest can start while paused", 60_000L, QuietWorkoutCheck.intervalFor(resting(45, "2026-01-01T00:00:00Z")))
+        assertEquals(60_000L, QuietWorkoutCheck.intervalFor(null))
+
+        store.saveSnapshot(resting(45))
+        dispatch(newService(), 1)
+        val alarm = Shadows.shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
+        assertEquals(155_000.0, (alarm.triggerAtMs - SystemClock.elapsedRealtime()).toDouble(), 2_000.0)
+    }
+
+    @Test
+    fun `opening the app takes a forgotten workout up again and leaves a followed one its own time`() {
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
+        val controller = newService()
+        dispatch(controller, 1)
+        val alarms = Shadows.shadowOf(context.getSystemService(AlarmManager::class.java))
+        val planned = alarms.scheduledAlarms.single().triggerAtMs
+        WorkoutOngoingService.screenSeen()
+        idle()
+        assertEquals(planned, alarms.scheduledAlarms.single().triggerAtMs)
+
+        (privateField(controller, "quietCheck") as QuietWorkoutCheck).cancel()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        WorkoutOngoingService.screenSeen()
+        idle()
+        assertEquals(1, alarms.scheduledAlarms.size)
+    }
+
+    @Test
+    fun `alerts long past their moment are settled without a buzz`() {
+        val vibrator = Shadows.shadowOf(context.getSystemService(VibratorManager::class.java).defaultVibrator)
+        vibrator.setHasVibrator(true)
+        val hourAgo = now() - 3_600_000
+        store.saveSnapshot(snapshot(restEndsAt = hourAgo, generation = "old").copy(
+            setTimers = mapOf("plank" to SetTimerSnapshot(startedAt = hourAgo, targetSeconds = 30))))
+        dispatch(newService(), 1)
+        idle()
+        assertFalse(vibrator.isVibrating)
+        assertEquals("old", store.readSnapshot()?.alertedRestGeneration)
+        assertEquals(30, store.readSnapshot()?.setTimers?.get("plank")?.stoppedSeconds)
+        assertEquals("Workout active • Tap to return", chipText())
+
+        assertTrue(alertStillMatters(now() - 5_000))
+        assertFalse(alertStillMatters(now() - 60_000))
     }
 
     private fun fireAlarm(alarms: ShadowAlarmManager) {

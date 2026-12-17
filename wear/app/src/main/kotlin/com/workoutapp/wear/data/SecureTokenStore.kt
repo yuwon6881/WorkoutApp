@@ -76,7 +76,9 @@ class SecureTokenStore(context: Context) {
         return synchronized(this) {
             if (!cachedTokenLoaded) {
                 cachedDeviceToken = readSecret(DEVICE_TOKEN_KEY)
-                cachedTokenLoaded = true
+                // The keystore can fail for a moment, such as right after a restart. Remembering that as "no
+                // token" showed a paired watch as unpaired until the app was restarted.
+                cachedTokenLoaded = cachedDeviceToken != null || !securePreferences.contains(DEVICE_TOKEN_KEY)
             }
             cachedDeviceToken
         }

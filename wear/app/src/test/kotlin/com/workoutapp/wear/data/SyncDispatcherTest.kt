@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
@@ -34,19 +35,30 @@ class SyncDispatcherTest {
     }
 
     @Test
-    fun `edits made while the server is refusing are each tried once and leave the backoff running`() {
+    fun `edits made while one is being sent share the next send and leave the backoff running`() {
         val sends = AtomicInteger()
-        val refused = SyncDispatcher(context) { sends.incrementAndGet(); error("429") }
+        val answer = CompletableDeferred<Unit>()
+        val refused = SyncDispatcher(context) { if (sends.incrementAndGet() == 1) answer.await(); error("429") }
         refused.ensureRetry()
         val waiting = queued()
 
+        refused.sendNow()
+        await { sends.get() == 1 }
+        assertEquals("An edit is sent at once", 1, sends.get())
         repeat(5) { refused.sendNow() }
-        val until = System.currentTimeMillis() + 5_000
-        while (sends.get() < 5 && System.currentTimeMillis() < until) Thread.sleep(10)
+        answer.complete(Unit)
+        await { sends.get() == 2 }
         Thread.sleep(100)
-
-        assertEquals("Every edit is still sent at once", 5, sends.get())
+        assertEquals("One more send carries all five", 2, sends.get())
+        refused.sendNow()
+        await { sends.get() == 3 }
+        assertEquals("A later edit is sent again", 3, sends.get())
         assertEquals("Work restarted by an edit skips its backoff", waiting, queued())
+    }
+
+    private fun await(done: () -> Boolean) {
+        val until = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < until) Thread.sleep(10)
     }
 
     @Test

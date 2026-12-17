@@ -84,7 +84,8 @@ private fun TypeableValue(name: String, onType: () -> Unit, number: @Composable 
 
 /**
  * Full-screen editor for bigger changes: the crown steps the value one increment per detent-sized
- * turn, the flanking buttons do the same by touch, and Done or back returns to the set.
+ * turn, the flanking buttons do the same by touch, and Done or back returns to the set. [onStep] says
+ * whether the value moved, so the watch never ticks for a turn past either end of the range.
  */
 @Composable
 fun ValueAdjuster(
@@ -92,7 +93,7 @@ fun ValueAdjuster(
     value: String,
     caption: String,
     canDecrease: Boolean,
-    onStep: (increase: Boolean) -> Unit,
+    onStep: (increase: Boolean) -> Boolean,
     onDone: () -> Unit,
     valueColor: Color = Palette.Text,
     canIncrease: Boolean = true,
@@ -101,8 +102,6 @@ fun ValueAdjuster(
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     val stepPx = with(LocalDensity.current) { ROTARY_STEP.toPx() }
-    val latestCanIncrease by rememberUpdatedState(canIncrease)
-    val latestCanDecrease by rememberUpdatedState(canDecrease)
     val latestOnStep by rememberUpdatedState(onStep)
     // Rotating bezels (Galaxy Watch) report one large event per click; stepping once per event keeps
     // one click equal to one increment instead of skipping values.
@@ -116,6 +115,9 @@ fun ValueAdjuster(
         lastHapticAtMs[0] = now
         haptics.performHapticFeedback(type)
     }
+    fun press(increase: Boolean) {
+        if (onStep(increase)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    }
     BackHandler(onBack = onDone)
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     ScreenScaffold {
@@ -126,25 +128,19 @@ fun ValueAdjuster(
                 .onRotaryScrollEvent { event ->
                     val pixels = event.verticalScrollPixels
                     if (lowResolutionInput) {
-                        val increase = pixels > 0
-                        val allowed = if (increase) latestCanIncrease else latestCanDecrease
-                        if (pixels != 0f && allowed) {
-                            latestOnStep(increase)
-                            pulseRotary(HapticFeedbackType.SegmentTick)
-                        }
+                        if (pixels != 0f && latestOnStep(pixels > 0)) pulseRotary(HapticFeedbackType.SegmentTick)
                         return@onRotaryScrollEvent true
                     }
                     accumulated[0] += pixels
                     var stepped = false
                     while (accumulated[0] >= stepPx || accumulated[0] <= -stepPx) {
                         val increase = accumulated[0] > 0
-                        val allowed = if (increase) latestCanIncrease else latestCanDecrease
-                        if (!allowed) {
+                        // At either end the rest of the turn is dropped, so turning back answers at once.
+                        if (!latestOnStep(increase)) {
                             accumulated[0] = 0f
                             break
                         }
                         accumulated[0] += if (increase) -stepPx else stepPx
-                        latestOnStep(increase)
                         stepped = true
                     }
                     if (stepped) pulseRotary(HapticFeedbackType.SegmentFrequentTick)
@@ -164,10 +160,7 @@ fun ValueAdjuster(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(STEP_GAP_DP.dp)
                 ) {
-                    StepButton(increase = false, name = title, enabled = canDecrease) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onStep(false)
-                    }
+                    StepButton(increase = false, name = title, enabled = canDecrease) { press(false) }
                     val tunedFontSize = editorNumeralSp(value, typeable = onType != null).sp
                     val number: @Composable () -> Unit = { Text(
                         value,
@@ -180,10 +173,7 @@ fun ValueAdjuster(
                         maxLines = 1
                     ) }
                     if (onType == null) number() else TypeableValue(title, onType, number)
-                    StepButton(increase = true, name = title, enabled = canIncrease) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onStep(true)
-                    }
+                    StepButton(increase = true, name = title, enabled = canIncrease) { press(true) }
                 }
                 // "kg · suggested · last 80 kg × 8" steps down gracefully where the whole caption does not fit.
                 val captionParts = caption.split(" · ")

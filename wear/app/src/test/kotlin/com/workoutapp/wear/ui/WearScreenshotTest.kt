@@ -27,6 +27,7 @@ class WearScreenshotTest {
     @Test
     fun rendersEveryScreenStateOnEveryWatch() {
         assertCountdownMoves()
+        assertCrownTicksOncePerChange { Active(snapshot()) }
         WATCH_DEVICES.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
         WATCH_DEVICES.forEach { device ->
             screens().forEach { (name, content) ->
@@ -49,12 +50,12 @@ class WearScreenshotTest {
         "07-active-set-unknown-load-pending" to { Active(snapshot(activeExerciseId = "lateral"), queued = 3) },
         "08-active-set-bodyweight" to { Active(snapshot(activeExerciseId = "dips"), unit = "lb") },
         "09-adjust-load" to {
-            ValueAdjuster("Load", "82.5", "kg · suggested", canDecrease = true, onStep = {}, onDone = {}, onType = {})
+            ValueAdjuster("Load", "82.5", "kg · suggested", canDecrease = true, onStep = { true }, onDone = {}, onType = {})
         },
         "09c-type-load" to { LoadKeypad("Load", 82.5, "kg", {}, {}) },
         "09d-type-load-unknown" to { LoadKeypad("Load", null, "lb", {}, {}) },
         "09b-adjust-rir" to {
-            ValueAdjuster("RIR", "1", "Target RIR 1", canDecrease = true, onStep = {}, onDone = {}, valueColor = com.workoutapp.wear.ui.theme.rirColor("1"))
+            ValueAdjuster("RIR", "1", "Target RIR 1", canDecrease = true, onStep = { true }, onDone = {}, valueColor = com.workoutapp.wear.ui.theme.rirColor("1"))
         },
         "10-rest-countdown" to { Active(snapshot(restEndsAtEpochMs = now + 88_000)) },
         "10b-ambient-rest" to { AmbientScreen(snapshot(restEndsAtEpochMs = now + 88_000), now) },
@@ -107,10 +108,10 @@ class WearScreenshotTest {
         "28-active-set-weighted" to { Active(snapshot(activeExerciseId = "pullups")) },
         "29-active-set-assisted" to { Active(snapshot(activeExerciseId = "assisted-dips")) },
         "30-adjust-reps" to {
-            ValueAdjuster("Reps", "8", "Target 6–8", canDecrease = true, onStep = {}, onDone = {})
+            ValueAdjuster("Reps", "8", "Target 6–8", canDecrease = true, onStep = { true }, onDone = {})
         },
         "31-adjust-seconds" to {
-            ValueAdjuster("Time", "0:45", "Target 45 sec", canDecrease = true, onStep = {}, onDone = {})
+            ValueAdjuster("Time", "0:45", "Target 45 sec", canDecrease = true, onStep = { true }, onDone = {})
         },
         "32-active-set-dropset" to { Active(snapshot(activeExerciseId = "dropset")) },
         "33-active-set-superset" to {
@@ -129,7 +130,7 @@ class WearScreenshotTest {
         "34d-active-set-assisted-quarter-load" to { Active(snapshot(activeExerciseId = "assisted-quarter")) },
         "34e-active-set-pounds-four-figures" to { Active(snapshot(activeExerciseId = "heavy-quarter").let { s -> s.copy(session = s.session.copy(exercises = s.session.exercises.map { e -> if (e.id == "heavy-quarter") e.copy(sets = e.sets.map { it.copy(weightKg = 465.0) }) else e })) }, unit = "lb") },
         "35-adjust-quarter-load" to {
-            ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = {}, onDone = {}, onType = {})
+            ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = { true }, onDone = {}, onType = {})
         },
         "35b-type-quarter-load" to { LoadKeypad("Load", 102.25, "kg", {}, {}) },
         "36-overview-midway" to { Active(MIDWAY, page = 1) }
