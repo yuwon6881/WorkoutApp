@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Session } from '../types';
+import { checkLiveWorkout } from '../lib/liveWorkoutSync';
 import { isNative } from '../lib/platform';
 import type { AppState } from './useApp';
 
@@ -46,9 +47,11 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     if (!enabled || !accountId || !sessionId) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let checking = false;
+    let inFlight: { controller: AbortController; visible: boolean } | null = null;
+    let recheckOnDone = false;
     let failed = false;
     let touchedAt = Date.now();
+    let lastWakeAt = 0;
 
     const schedule = () => {
       clearTimeout(timer);
@@ -57,17 +60,18 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       if (delay !== null) timer = setTimeout(() => void check(), delay);
     };
     const check = async () => {
-      if (checking || abort.signal.aborted) return;
+      if (inFlight || abort.signal.aborted) return;
       const { app: before } = latest.current;
       const held = before.recovery?.sessionId === sessionId ? before.recovery : null;
       if (before.loading || before.queue.unsaved || held?.operations.length) { schedule(); return; }
-      checking = true;
+      const request = { controller: new AbortController(), visible: document.visibilityState === 'visible' };
+      inFlight = request;
       try {
-        const { checkLiveWorkout } = await import('../lib/liveWorkoutSync');
         const revision = held?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
-        const change = await checkLiveWorkout({ accountId, sessionId, revision }, abort.signal);
+        const change = await checkLiveWorkout({ accountId, sessionId, revision }, request.controller.signal);
+        if (request.controller.signal.aborted || abort.signal.aborted) return;
         const { app: current, onFinished: finish } = latest.current;
-        if (abort.signal.aborted || !current.isAccountCurrent(accountId)) return;
+        if (!current.isAccountCurrent(accountId)) return;
         failed = false;
         if (change.kind !== 'none') touchedAt = Date.now();
         if (change.kind === 'changed') {
@@ -80,16 +84,37 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
           await current.reload();
         }
       } catch {
-        failed = true;
+        if (!request.controller.signal.aborted) failed = true;
       } finally {
-        checking = false;
-        schedule();
+        if (inFlight === request) inFlight = null;
+        if (recheckOnDone && !abort.signal.aborted) {
+          recheckOnDone = false;
+          void check();
+        } else {
+          schedule();
+        }
       }
     };
     const wake = () => {
-      touchedAt = Date.now();
-      if (document.visibilityState === 'visible') void check();
-      else schedule();
+      const now = Date.now();
+      touchedAt = now;
+      if (document.visibilityState !== 'visible') { schedule(); return; }
+      if (now - lastWakeAt < 120) return;
+      lastWakeAt = now;
+      failed = false;
+      clearTimeout(timer);
+      if (inFlight) {
+        // A background poll may have stalled across sleep; replace it with a fresh foreground check.
+        if (!inFlight.visible) {
+          inFlight.controller.abort();
+          inFlight = null;
+          void check();
+        } else {
+          recheckOnDone = true;
+        }
+        return;
+      }
+      void check();
     };
     // Using the page, or an edit made here without touching it (the lock-screen Log set), ends a quiet spell.
     const touched = () => {
@@ -106,6 +131,7 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     window.addEventListener('keydown', touched);
     return () => {
       abort.abort();
+      inFlight?.controller.abort();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('workout:resume', wake);

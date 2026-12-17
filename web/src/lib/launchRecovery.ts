@@ -22,6 +22,16 @@ export async function reconcileReopenedWorkout(
     return await refreshRecovery(account.id, account.displayName, server, preferences) ?? local;
   }
   if (sameWorkoutEdits(local.draft, server)) {
+    const sameMeta = !local.conflict
+      && local.serverSession.revision === server.revision
+      && local.displayName === account.displayName
+      && local.preferences.unit === preferences.unit
+      && local.preferences.theme === preferences.theme
+      && local.preferences.restSeconds === preferences.restSeconds
+      && local.preferences.restAlerts === preferences.restAlerts
+      && local.preferences.trackRir === preferences.trackRir
+      && JSON.stringify(local.rest ?? null) === JSON.stringify(server.rest ?? null);
+    if (sameMeta) return local;
     return await refreshRecovery(account.id, account.displayName, server, preferences) ?? local;
   }
   if (!operationWasSent && sameWorkoutEdits(local.serverSession, server)) {

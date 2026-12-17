@@ -76,7 +76,7 @@ function safeParse(text: string, status: number): { message?: string } & Record<
 }
 
 /// The open workout's identity and revision, or nulls when none is open.
-export type ActiveWorkoutVersion = { id: string | null; revision: number | null };
+export type ActiveWorkoutVersion = { id: string | null; revision: number | null; session?: Session | null };
 
 export const api = {
   lastPerformed: (signal?: AbortSignal): Promise<import('./lastPerformed').ExerciseLastPerformed[]> =>
@@ -160,7 +160,12 @@ export const api = {
   resetProgramWeek: (id: string, input: ProgramWeekResetInput) => call<Program>(`/api/programs/${id}/week/reset`, 'POST', input),
   deleteProgram: (id: string) => call<void>(`/api/programs/${id}`, 'DELETE'),
 
-  activeWorkoutVersion: (signal?: AbortSignal) => call<ActiveWorkoutVersion>('/api/workouts/active/version', 'GET', undefined, signal),
+  activeWorkoutVersion: (signal?: AbortSignal, params?: { sessionId: string; sinceRevision: number }) => {
+    const query = params
+      ? `?sessionId=${encodeURIComponent(params.sessionId)}&sinceRevision=${encodeURIComponent(String(params.sinceRevision))}`
+      : '';
+    return call<ActiveWorkoutVersion>(`/api/workouts/active/version${query}`, 'GET', undefined, signal);
+  },
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
   startWorkout: (templateId: string | null, name?: string) =>
     call<Session>('/api/workouts', 'POST', { templateId, name, mutationId: crypto.randomUUID() }),

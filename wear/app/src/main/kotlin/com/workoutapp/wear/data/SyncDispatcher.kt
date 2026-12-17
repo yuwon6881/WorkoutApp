@@ -21,19 +21,24 @@ import kotlinx.coroutines.launch
  */
 internal class SyncDispatcher(private val context: Context, private val send: suspend () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var retryScheduled = false
 
     /** Call after every local edit. */
     fun sendNow() {
-        // Replacing any waiting sync means a retry sitting in a long backoff after an offline stretch
-        // does not hold a fresh edit back; mutation ids make an interrupted send safe.
-        schedule(ExistingWorkPolicy.REPLACE)
+        // When a previous sync is sitting in a WorkManager backoff after an offline stretch, replace it
+        // so the fresh edit is not held behind the old backoff; otherwise try sending directly first
+        // and only schedule WorkManager if the immediate send fails, avoiding JobScheduler/DB churn.
+        if (retryScheduled) {
+            schedule(ExistingWorkPolicy.REPLACE)
+        }
         scope.launch {
             try {
                 send()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // The edit stays queued and the scheduled work sends it.
+                // The edit stays queued; ensure background work retries when connectivity returns.
+                ensureRetry()
             }
         }
     }
@@ -43,7 +48,10 @@ internal class SyncDispatcher(private val context: Context, private val send: su
      * replacing it here would restart it at once, and from inside the worker it would cancel that worker
      * and start another, so a server answering with errors was asked again without a pause.
      */
-    fun ensureRetry() = schedule(ExistingWorkPolicy.KEEP)
+    fun ensureRetry() {
+        retryScheduled = true
+        schedule(ExistingWorkPolicy.KEEP)
+    }
 
     private fun schedule(policy: ExistingWorkPolicy) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

@@ -81,38 +81,43 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         if (training && !notificationsAllowed && repository.claimNotificationPrompt()) onAskNotifications()
     }
 
-    // Clocks tick on their own, so a slow answer from the server never freezes a countdown. They tick
-    // as the rest (or the workout's own clock) changes second, so the watch and the phone change together.
-    val tickAnchorMs = storeState.snapshot?.let { it.restEndsAtEpochMs ?: ServerClock.watchMs(it.session.startedAt) } ?: 0L
-    LaunchedEffect(lifecycleOwner, ambient, tickAnchorMs) {
-        if (ambient) return@LaunchedEffect
+    // Root clock ticks at 1 Hz only while a pairing code countdown is on screen; ActiveWorkoutScreen
+    // runs its own scoped clock only when a rest countdown, timed hold, or elapsed clock is visible.
+    LaunchedEffect(lifecycleOwner, ambient, pairingCode) {
+        if (ambient || pairingCode == null) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 nowEpochMs = System.currentTimeMillis()
-                delay(nextTickDelay(nowEpochMs, tickAnchorMs))
+                delay(nextTickDelay(nowEpochMs, 0L))
             }
         }
     }
 
     LaunchedEffect(ambientTick) { if (ambient) nowEpochMs = System.currentTimeMillis() }
 
-    // The server is asked on resume and then every couple of seconds while a workout is live, so a set,
-    // rest or pause on the phone shows on the wrist almost at once. An unchanged workout answers empty.
+    // The server is asked on resume and then adaptively while a workout is live (snappy right after
+    // activity, gently easing to 4s during unchanged stretches so the watch radio can drop to low power).
     // While the screen is dimmed only the workout service asks, less often.
     LaunchedEffect(lifecycleOwner, ambient) {
         if (ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var unchangedPolls = 0
             while (true) {
                 paired = repository.isPaired()
                 var failed = false
                 if (paired && !busy) {
+                    val beforeRevision = repository.state.value.snapshot?.session?.revision
+                    val beforeRest = repository.state.value.snapshot?.restGeneration
                     try {
-                        repository.refresh()
+                        val after = repository.refresh()
                         refreshError = null
+                        val changed = after?.session?.revision != beforeRevision || after?.restGeneration != beforeRest
+                        unchangedPolls = if (changed) 0 else (unchangedPolls + 1).coerceAtMost(UNCHANGED_POLLS_BEFORE_EASE)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
                         failed = true
+                        unchangedPolls = 0
                         refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
                             offline = "Offline. Showing saved data.")
                     }
@@ -120,7 +125,9 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                 }
                 delay(when {
                     failed -> FAILED_REFRESH_INTERVAL_MS
-                    repository.state.value.snapshot?.session?.active == true -> ACTIVE_REFRESH_INTERVAL_MS
+                    repository.state.value.snapshot?.session?.active == true ->
+                        if (unchangedPolls >= UNCHANGED_POLLS_BEFORE_EASE) ACTIVE_STEADY_REFRESH_INTERVAL_MS
+                        else ACTIVE_REFRESH_INTERVAL_MS
                     else -> IDLE_REFRESH_INTERVAL_MS
                 })
             }
@@ -274,6 +281,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         active = screen.snapshot,
                         repository = repository,
                         nowEpochMs = nowEpochMs,
+                        liveClock = !ambient,
                         queuedCount = queuedCount,
                         isPaired = paired,
                         pairingCode = pairingCode,
@@ -301,6 +309,7 @@ private fun ActiveRoute(
     active: WorkoutSnapshot,
     repository: WorkoutRepository,
     nowEpochMs: Long,
+    liveClock: Boolean,
     queuedCount: Int,
     isPaired: Boolean,
     pairingCode: String?,
@@ -327,6 +336,7 @@ private fun ActiveRoute(
     ActiveWorkoutScreen(
         snapshot = active,
         nowEpochMs = nowEpochMs,
+        liveClock = liveClock,
         queuedCount = queuedCount,
         pairingRequired = !isPaired,
         pairingCode = pairingCode,
@@ -339,6 +349,12 @@ private fun ActiveRoute(
             val model = activeSetModel(active)
             model.set?.let { set ->
                 runAction { repository.logSet(model.exercise.id, set.id, reps, load, rir, durationSeconds); setMessage("Set logged.") }
+            }
+        },
+        onSaveSetDraft = { reps, load, rir, durationSeconds ->
+            val model = activeSetModel(active)
+            model.set?.let { set ->
+                runCatching { repository.saveSetDraft(model.exercise.id, set.id, reps, load, rir, durationSeconds) }
             }
         },
         onSetTimerChanged = repository::saveSetTimer,
@@ -385,8 +401,10 @@ internal fun syncResultMessage(outcome: SyncOutcome): String = when {
 
 /** Each rest tap moves the countdown by this much, matching the phone and Android notification. */
 private const val REST_ADJUST_SECONDS = 30
-private const val ACTIVE_REFRESH_INTERVAL_MS = 2_000L
-private const val IDLE_REFRESH_INTERVAL_MS = 5_000L
+private const val ACTIVE_REFRESH_INTERVAL_MS = 2_500L
+private const val ACTIVE_STEADY_REFRESH_INTERVAL_MS = 4_000L
+private const val UNCHANGED_POLLS_BEFORE_EASE = 12
+private const val IDLE_REFRESH_INTERVAL_MS = 15_000L
 private const val FAILED_REFRESH_INTERVAL_MS = 10_000L
 private const val PAIRING_POLL_MS = 4_000L
 private const val MESSAGE_VISIBLE_MS = 5_000L

@@ -1,12 +1,11 @@
 package com.workoutapp.wear.data
 
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import java.time.Instant
 
 object SyncMergePolicy {
-    private val gson = GsonBuilder().serializeNulls().create()
+    private val gson = WearGson
 
     fun rebaseSet(operation: PendingOperation, remote: WorkoutSession): JsonObject? {
         val request = runCatching { gson.fromJson(operation.requestJson, JsonObject::class.java) }.getOrNull() ?: return null
@@ -14,9 +13,10 @@ object SyncMergePolicy {
         val baselineSet = findSet(baselineSession, operation.setId) ?: return null
         val remoteSet = findSet(remote, operation.setId) ?: return null
         // Until a set is logged its values are only a suggestion, which the phone re-aims after every
-        // set; logging it here settles them.
-        val logsOpenSet = !baselineSet.done && !remoteSet.done && request.get("done")?.asBoolean == true
-        val fields = if (logsOpenSet) listOf("warmup", "resistanceMode")
+        // set; logging or editing an open set here settles them as long as the set stays open and its
+        // warm-up / resistance shape is unchanged.
+        val openSetEdit = !baselineSet.done && !remoteSet.done && request.has("done")
+        val fields = if (openSetEdit) listOf("warmup", "resistanceMode")
             else listOf("weightKg", "reps", "durationSeconds", "rpe", "rir", "done", "warmup", "resistanceMode")
         for (field in fields) {
             val baseValue = gson.toJsonTree(readField(baselineSet, field)) ?: JsonNull.INSTANCE
@@ -28,10 +28,17 @@ object SyncMergePolicy {
 
     /**
      * True when a refused edit has nothing left to say: the same set was logged with the same values,
-     * the workout is already paused or running, or the rest it adjusted was replaced by a newer one.
+     * an unlogged draft edit targets a set the phone already logged, the workout is already paused or
+     * running, or the rest it adjusted was replaced by a newer one.
      */
     fun alreadySettled(operation: PendingOperation, remote: WorkoutSession): Boolean = when (operation.type) {
-        "set" -> sameLoggedValues(readRequest(operation), findSet(remote, operation.setId))
+        "set" -> {
+            val request = readRequest(operation)
+            val remoteSet = findSet(remote, operation.setId)
+            val supersededDraft = request?.get("done")?.asBoolean == false && remoteSet?.done == true &&
+                readBaseline(operation)?.let { findSet(it, operation.setId)?.done == false } == true
+            supersededDraft || sameLoggedValues(request, remoteSet)
+        }
         "pause" -> remote.pausedAt != null
         "resume" -> remote.pausedAt == null
         "rest" -> readBaseline(operation)?.let { replacedGeneration(operation, it) != remote.rest?.generation } ?: false

@@ -75,7 +75,14 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
     return restTimer.subscribe(setRestState);
   }, []);
   useEffect(() => {
-    const retry = () => setPushWakeVersion(version => version + 1);
+    let lastWakeAt = 0;
+    const retry = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastWakeAt < 250) return;
+      lastWakeAt = now;
+      setPushWakeVersion(version => version + 1);
+    };
     window.addEventListener('online', retry);
     window.addEventListener('focus', retry);
     document.addEventListener('visibilitychange', retry);

@@ -52,14 +52,18 @@ fun AmbientScreen(snapshot: WorkoutSnapshot?, nowEpochMs: Long) {
     }
 }
 
-/** The exercise, then where the lifter is: resting until a time, paused, or on a set. */
+/** The exercise, then where the lifter is: resting until a time, holding until a time, paused, or on a set. */
 internal fun ambientLines(snapshot: WorkoutSnapshot?, nowEpochMs: Long, time: (Long) -> String): List<String> {
     if (snapshot == null || !snapshot.session.active) return listOf("WorkoutApp")
     val model = activeSetModel(snapshot)
     val restEndsAt = snapshot.restEndsAtEpochMs?.takeIf { it > nowEpochMs }
+    val activeTimer = model.set?.id?.let { snapshot.setTimers?.get(it) }
+    val holdEndsAt = activeTimer?.countdownEndsAt()?.takeIf { it > nowEpochMs }
     val state = when {
         snapshot.session.pausedAt != null -> "Paused"
         restEndsAt != null -> "Rest until ${time(restEndsAt)}"
+        holdEndsAt != null -> "Hold until ${time(holdEndsAt)}"
+        activeTimer?.startedAt != null -> "Timing set ${model.setNumber} of ${model.setCount}"
         model.set == null || allSetsLogged(snapshot.session) -> "All sets logged"
         model.warmup -> "Warm-up ${model.setNumber} of ${model.setCount}"
         else -> "Set ${model.setNumber} of ${model.setCount}"

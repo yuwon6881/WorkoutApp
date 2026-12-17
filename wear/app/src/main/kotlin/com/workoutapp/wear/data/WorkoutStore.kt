@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import com.google.gson.GsonBuilder
+import com.google.gson.JsonObject
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,11 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 class SnapshotChangedException : IllegalStateException("The workout changed while saving; trying again.")
 
 class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
-    private val gson = GsonBuilder().serializeNulls().create()
+    private val gson = WearGson
     private val notices = context.applicationContext.getSharedPreferences(NOTICE_PREFERENCES, Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(StoreState())
     private val mutableNotice = MutableStateFlow<String?>(null)
     private var loaded = false
+    private var snapshotCached = false
+    private var cachedSnapshot: WorkoutSnapshot? = null
 
     /** The current snapshot and queue; collected by screens and the ongoing-activity service. */
     val state: StateFlow<StoreState>
@@ -71,34 +73,42 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     @Synchronized
-    fun readSnapshot(): WorkoutSnapshot? = readableDatabase.query(
-        "workout_state", null, "id = 1", null, null, null, null
-    ).use { cursor ->
-        if (!cursor.moveToFirst()) return null
-        WorkoutSnapshot(
-            session = gson.fromJson(cursor.getString(cursor.getColumnIndexOrThrow("session_json")), WorkoutSession::class.java),
-            unit = cursor.getString(cursor.getColumnIndexOrThrow("unit")),
-            defaultRestSeconds = cursor.getInt(cursor.getColumnIndexOrThrow("default_rest_seconds")),
-            activeExerciseId = cursor.stringOrNull("active_exercise_id"),
-            restEndsAtEpochMs = cursor.longOrNull("rest_ends_at"),
-            pausedRestRemainingMs = cursor.longOrNull("paused_rest_remaining_ms"),
-            restDurationMs = cursor.longOrNull("rest_duration_ms"),
-            restGeneration = cursor.stringOrNull("rest_generation"),
-            alertedRestGeneration = cursor.stringOrNull("alerted_rest_generation"),
-            conflictOperationId = cursor.stringOrNull("conflict_operation_id"),
-            conflictSession = cursor.stringOrNull("conflict_session_json")?.let { gson.fromJson(it, WorkoutSession::class.java) },
-            pendingFinish = cursor.getInt(cursor.getColumnIndexOrThrow("pending_finish")) != 0,
-            lastLoggedSetId = cursor.stringOrNull("last_logged_set_id"),
-            trackRir = cursor.getInt(cursor.getColumnIndexOrThrow("track_rir")) != 0,
-            setTimers = cursor.stringOrNull("set_timers_json")
-                ?.let { runCatching { gson.fromJson<Map<String, SetTimerSnapshot>>(it, SET_TIMERS_TYPE) }.getOrNull() }
-                .orEmpty()
-        )
+    fun readSnapshot(): WorkoutSnapshot? {
+        if (snapshotCached) return cachedSnapshot
+        val loadedSnapshot = readableDatabase.query(
+            "workout_state", null, "id = 1", null, null, null, null
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else WorkoutSnapshot(
+                session = gson.fromJson(cursor.getString(cursor.getColumnIndexOrThrow("session_json")), WorkoutSession::class.java),
+                unit = cursor.getString(cursor.getColumnIndexOrThrow("unit")),
+                defaultRestSeconds = cursor.getInt(cursor.getColumnIndexOrThrow("default_rest_seconds")),
+                activeExerciseId = cursor.stringOrNull("active_exercise_id"),
+                restEndsAtEpochMs = cursor.longOrNull("rest_ends_at"),
+                pausedRestRemainingMs = cursor.longOrNull("paused_rest_remaining_ms"),
+                restDurationMs = cursor.longOrNull("rest_duration_ms"),
+                restGeneration = cursor.stringOrNull("rest_generation"),
+                alertedRestGeneration = cursor.stringOrNull("alerted_rest_generation"),
+                conflictOperationId = cursor.stringOrNull("conflict_operation_id"),
+                conflictSession = cursor.stringOrNull("conflict_session_json")?.let { gson.fromJson(it, WorkoutSession::class.java) },
+                pendingFinish = cursor.getInt(cursor.getColumnIndexOrThrow("pending_finish")) != 0,
+                lastLoggedSetId = cursor.stringOrNull("last_logged_set_id"),
+                trackRir = cursor.getInt(cursor.getColumnIndexOrThrow("track_rir")) != 0,
+                setTimers = cursor.stringOrNull("set_timers_json")
+                    ?.let { runCatching { gson.fromJson<Map<String, SetTimerSnapshot>>(it, SET_TIMERS_TYPE) }.getOrNull() }
+                    .orEmpty()
+            )
+        }
+        cachedSnapshot = loadedSnapshot
+        snapshotCached = true
+        return loadedSnapshot
     }
 
     @Synchronized
     fun saveSnapshot(snapshot: WorkoutSnapshot) {
         writableDatabase.insertWithOnConflict("workout_state", null, snapshotValues(snapshot), SQLiteDatabase.CONFLICT_REPLACE)
+        cachedSnapshot = snapshot
+        snapshotCached = true
         publish()
     }
 
@@ -106,13 +116,17 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     @Synchronized
     fun update(transform: (WorkoutSnapshot?, List<PendingOperation>) -> WorkoutSnapshot?): WorkoutSnapshot? {
         val current = readSnapshot()
-        val next = transform(current, pendingOperations())
+        val pending = pendingOperations()
+        val next = transform(current, pending)
+        val changed = next != current
         if (next == null) {
             if (current != null) writableDatabase.delete("workout_state", null, null)
-        } else if (next != current) {
+        } else if (changed) {
             writableDatabase.insertWithOnConflict("workout_state", null, snapshotValues(next), SQLiteDatabase.CONFLICT_REPLACE)
         }
-        publish()
+        cachedSnapshot = next
+        snapshotCached = true
+        if (changed || !loaded) publish(next, pending)
         return next
     }
 
@@ -128,6 +142,36 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         enqueue(snapshot, operation)
     }
 
+    /**
+     * Enqueues a draft (unlogged) set edit, replacing any still-unattempted draft edit for the same
+     * set so rapid crown/keypad adjustments send one clean PATCH instead of piling up duplicates.
+     */
+    @Synchronized
+    fun enqueueOrReplaceDraftIfCurrent(expected: WorkoutSnapshot, snapshot: WorkoutSnapshot, operation: PendingOperation) {
+        if (readSnapshot() != expected) throw SnapshotChangedException()
+        val pending = pendingOperations()
+        val existingDraft = pending.lastOrNull { op ->
+            !op.attempted && op.type == "set" && op.sessionId == operation.sessionId && op.setId == operation.setId &&
+                runCatching { gson.fromJson(op.requestJson, JsonObject::class.java)?.get("done")?.asBoolean == false }.getOrDefault(false)
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertWithOnConflict("workout_state", null, snapshotValues(snapshot), SQLiteDatabase.CONFLICT_REPLACE)
+            if (existingDraft != null) {
+                db.update("workout_operations", operationValues(operation), "sequence = ?", arrayOf(existingDraft.sequence.toString()))
+            } else {
+                db.insertOrThrow("workout_operations", null, operationValues(operation))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        cachedSnapshot = snapshot
+        snapshotCached = true
+        publish()
+    }
+
     @Synchronized
     fun enqueue(snapshot: WorkoutSnapshot, operation: PendingOperation) {
         val db = writableDatabase
@@ -139,6 +183,8 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         } finally {
             db.endTransaction()
         }
+        cachedSnapshot = snapshot
+        snapshotCached = true
         publish()
     }
 
@@ -185,19 +231,29 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     /** Drops a confirmed operation and adopts the server's copy, keeping every watch-only field current. */
     @Synchronized
     fun acknowledge(sequence: Long, transform: (WorkoutSnapshot, List<PendingOperation>) -> WorkoutSnapshot) {
+        var updated: WorkoutSnapshot? = null
+        var remaining: List<PendingOperation>? = null
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("workout_operations", "sequence = ?", arrayOf(sequence.toString()))
+            val nextPending = pendingOperations()
+            remaining = nextPending
             readSnapshot()?.let { current ->
-                db.insertWithOnConflict("workout_state", null, snapshotValues(transform(current, pendingOperations())),
+                val nextSnapshot = transform(current, nextPending)
+                updated = nextSnapshot
+                db.insertWithOnConflict("workout_state", null, snapshotValues(nextSnapshot),
                     SQLiteDatabase.CONFLICT_REPLACE)
             }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
-        publish()
+        if (updated != null) {
+            cachedSnapshot = updated
+            snapshotCached = true
+        }
+        publish(cachedSnapshot, remaining ?: pendingOperations())
     }
 
     @Synchronized
@@ -225,7 +281,15 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
             "id = 1 AND rest_generation = ? AND (alerted_rest_generation IS NULL OR alerted_rest_generation <> ?)",
             arrayOf(generation, generation)
         ) == 1
-        if (claimed) publish()
+        if (claimed) {
+            cachedSnapshot = cachedSnapshot?.copy(
+                restEndsAtEpochMs = null,
+                restDurationMs = null,
+                restGeneration = null,
+                alertedRestGeneration = generation
+            )
+            publish()
+        }
         return claimed
     }
 
@@ -251,7 +315,9 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     fun clearAll() {
         writableDatabase.delete("workout_operations", null, null)
         writableDatabase.delete("workout_state", null, null)
-        publish()
+        cachedSnapshot = null
+        snapshotCached = true
+        publish(null, emptyList())
     }
 
     /**
@@ -289,9 +355,9 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         publish()
     }
 
-    private fun publish() {
+    private fun publish(snapshot: WorkoutSnapshot? = readSnapshot(), pending: List<PendingOperation> = pendingOperations()) {
         loaded = true
-        mutableState.value = StoreState(readSnapshot(), pendingOperations())
+        mutableState.value = StoreState(snapshot, pending)
     }
 
     private fun snapshotValues(snapshot: WorkoutSnapshot) = ContentValues().apply {

@@ -65,8 +65,9 @@ fun stepReps(current: Int, increase: Boolean): Int = (current + if (increase) 1 
 fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<Double> = emptyList()): Double? {
     if (available.isNotEmpty()) {
         if (current == null) return if (increase) available.first() else null
-        return if (increase) available.firstOrNull { it > current + 1e-9 } ?: current
-        else available.lastOrNull { it < current - 1e-9 } ?: current
+        // Display-unit tolerance (0.005) prevents kg↔lb rounding drift from repeating the same visible load.
+        return if (increase) available.firstOrNull { it > current + AVAILABLE_STEP_TOLERANCE } ?: current
+        else available.lastOrNull { it < current - AVAILABLE_STEP_TOLERANCE } ?: current
     }
     return when {
         current == null -> if (increase) 0.0 else null
@@ -75,6 +76,8 @@ fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<
         else -> (current - step).coerceAtLeast(0.0)
     }
 }
+
+private const val AVAILABLE_STEP_TOLERANCE = 0.005
 
 /** The first press on an unrated set accepts the prescribed RIR so a target can be confirmed in one tap. */
 fun stepRir(current: String?, increase: Boolean, target: String?): String {

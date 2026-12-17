@@ -1,5 +1,8 @@
 package com.workoutapp.wear.ui
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +56,7 @@ fun ActiveWorkoutScreen(
     message: String?,
     error: String?,
     onCompleteSet: (reps: Int?, load: Double?, rir: String?, durationSeconds: Int?) -> Unit,
+    onSaveSetDraft: (reps: Int?, load: Double?, rir: String?, durationSeconds: Int?) -> Unit = { _, _, _, _ -> },
     onSetTimerChanged: (String, com.workoutapp.wear.data.SetTimerSnapshot) -> Unit,
     /** Records a countdown that reached its target; true when this caller should give the pulse. */
     onCountdownFinished: (setId: String, startedAt: Long) -> Boolean,
@@ -68,10 +73,11 @@ fun ActiveWorkoutScreen(
     onStartPairing: () -> Unit,
     onDisconnect: () -> Unit,
     onEnableNotifications: () -> Unit,
-    initialPage: Int = 0
+    initialPage: Int = 0,
+    liveClock: Boolean = false
 ) {
     val session = snapshot.session
-    val model = activeSetModel(snapshot)
+    val model = remember(snapshot) { activeSetModel(snapshot) }
     val unit = snapshot.unit
     val paused = session.pausedAt != null
     // One draft per set for the session, so crown edits not yet logged survive a look at another exercise.
@@ -84,10 +90,14 @@ fun ActiveWorkoutScreen(
     LaunchedEffect(model.set, model.startingLoad, model.startingReps, model.startingRir, model.startingSeconds) {
         draft.reconcile(model)
     }
-    // A running timer freezes with the workout and picks up where it stopped; a stopped one is
-    // already in the draft, where a crown edit made after stopping must survive a pause.
+    // A running timer freezes with the workout and picks up where it stopped; a countdown finished
+    // while the screen was off also adopts its final stopped target so the tile never stays stuck running.
     LaunchedEffect(snapshot.setTimers?.get(model.set?.id), session.pausedAt) {
-        val timer = snapshot.setTimers?.get(model.set?.id)?.takeIf { it.startedAt != null } ?: return@LaunchedEffect
+        val timer = snapshot.setTimers?.get(model.set?.id) ?: return@LaunchedEffect
+        if (timer.startedAt == null) {
+            if (draft.timing && timer.stoppedSeconds != null) draft.restoreTimer(timer)
+            return@LaunchedEffect
+        }
         val pauseMs = ServerClock.watchMs(session.pausedAt)
             ?: System.currentTimeMillis()
         val current = if (paused) timer.pause(pauseMs) else timer.resume(System.currentTimeMillis())
@@ -102,11 +112,38 @@ fun ActiveWorkoutScreen(
     val haptics = LocalHapticFeedback.current
     val sync = syncStatus(queuedCount, pairingRequired, busy && queuedCount > 0)
     val restEndsAt = snapshot.restEndsAtEpochMs
-    val undoableSet = if (paused) null else undoableSet(snapshot)
-    val canFinish = WorkoutRepository.hasLoggedWorkingSet(session)
+    val undoableSet = remember(snapshot, paused) { if (paused) null else undoableSet(snapshot) }
+    val canFinish = remember(session) { WorkoutRepository.hasLoggedWorkingSet(session) }
+    val progress = remember(session) { workoutProgress(session) }
+    val nextUpPreview = remember(snapshot, model) { nextUp(snapshot, model) }
     var showRestDoneBadge by remember(snapshot.alertedRestGeneration) {
         mutableStateOf(snapshot.alertedRestGeneration != null && restEndsAt == null)
     }
+
+    // Run a 1 Hz clock only while a live second is actually visible (rest countdown, running hold timer,
+    // or overview elapsed clock). Rep-based sets sit completely idle between touches to spare battery.
+    val needsSecondTick = liveClock && !paused && (
+        (pagerState.currentPage == 0 && (restEndsAt != null || (model.timed && draft.timing))) ||
+        pagerState.currentPage == 1
+    )
+    var tickedNowMs by remember(liveClock) { mutableLongStateOf(if (liveClock) System.currentTimeMillis() else nowEpochMs) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val tickAnchorMs = when {
+        restEndsAt != null -> restEndsAt
+        model.timed && draft.timerStartedAt != null -> draft.timerStartedAt ?: 0L
+        else -> ServerClock.watchMs(session.startedAt) ?: 0L
+    }
+    LaunchedEffect(needsSecondTick, lifecycleOwner, tickAnchorMs) {
+        if (!needsSecondTick) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                tickedNowMs = now
+                delay(nextTickDelay(now, tickAnchorMs))
+            }
+        }
+    }
+    val effectiveNowMs = if (needsSecondTick) tickedNowMs else nowEpochMs
 
     val context = LocalContext.current
     // Keep "Rest done" brief so the next set's rep and RIR target always returns to view.
@@ -170,6 +207,17 @@ fun ActiveWorkoutScreen(
         }
     }
 
+    val persistDraft: () -> Unit = {
+        if (model.set != null && !paused && !busy) {
+            onSaveSetDraft(
+                if (model.timed) null else draft.reps,
+                draft.loadForSubmission(model, unit),
+                if (model.warmup || model.timed) null else draft.rir,
+                if (model.timed) draft.seconds else null
+            )
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         // The indicator fades when idle so it never sits over the edge button a lifter is about to press.
         HorizontalPagerScaffold(pagerState = pagerState, pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec) {
@@ -186,8 +234,8 @@ fun ActiveWorkoutScreen(
                                     restEndsAtEpochMs = restEndsAt,
                                     restDurationMs = snapshot.restDurationMs,
                                     restGeneration = snapshot.restGeneration,
-                                    nowEpochMs = nowEpochMs,
-                                    nextUp = nextUp(snapshot),
+                                    nowEpochMs = effectiveNowMs,
+                                    nextUp = nextUpPreview,
                                     busy = busy,
                                     onExtend = onExtendRest,
                                     onShorten = onShortenRest,
@@ -206,13 +254,15 @@ fun ActiveWorkoutScreen(
                                     busy = busy,
                                     message = message,
                                     error = error,
-                                    nowEpochMs = nowEpochMs,
+                                    nowEpochMs = effectiveNowMs,
                                     onAdjust = { showRestDoneBadge = false; adjusting = it },
                                     onToggleTimer = {
                                         val now = System.currentTimeMillis()
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        if (draft.timing) draft.stopTimer(now) else draft.startTimer(now, model.targetSeconds)
+                                        val wasRunning = draft.timing
+                                        if (wasRunning) draft.stopTimer(now) else draft.startTimer(now, model.targetSeconds)
                                         model.set?.id?.let { onSetTimerChanged(it, draft.snapshotTimer()) }
+                                        if (wasRunning) persistDraft()
                                     },
                                     onAction = onSetAction
                                 )
@@ -222,7 +272,7 @@ fun ActiveWorkoutScreen(
                         OverviewPage(
                             session = session,
                             activeExerciseId = model.exercise.id,
-                            nowEpochMs = nowEpochMs,
+                            nowEpochMs = effectiveNowMs,
                             sync = sync,
                             queuedCount = queuedCount,
                             pendingFinish = snapshot.pendingFinish,
@@ -256,11 +306,15 @@ fun ActiveWorkoutScreen(
             enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.94f),
             exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.96f)
         ) {
-            adjusting?.let { field -> SetFieldAdjuster(field, model, draft, unit) { adjusting = null } }
+            adjusting?.let { field ->
+                SetFieldAdjuster(field, model, draft, unit) {
+                    adjusting = null
+                    persistDraft()
+                }
+            }
         }
     }
 
-    val progress = workoutProgress(session)
     ConfirmDialog(
         visible = confirmFinish,
         title = "Finish workout?",

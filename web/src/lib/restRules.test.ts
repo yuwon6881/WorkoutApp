@@ -57,16 +57,16 @@ describe('restAppliesAfter', () => {
     )).toBe(true);
   });
 
-  it('rests after myo-reps even when they finish the exercise', () => {
+  it('does not rest after myo-reps when they are the final remaining set of the workout', () => {
     const ex = makeExercise('ex1', 'Curl', '', 2, { myorepsLast: true });
-    expect(restAppliesAfter({ exercise: ex, setIndex: 1, set: ex.sets[1], prescription: ex.prescription[1] }, null)).toBe(true);
+    expect(restAppliesAfter({ exercise: ex, setIndex: 1, set: ex.sets[1], prescription: ex.prescription[1] }, null)).toBe(false);
   });
 
-  it('rests after the final working set too', () => {
+  it('does not rest after the final remaining set of the workout', () => {
     const ex = makeExercise('ex1', 'Bench Press');
     const current: WorkoutStep = { exercise: ex, setIndex: 2, set: ex.sets[2], prescription: ex.prescription[2] };
-    expect(restAppliesAfter(current, null)).toBe(true);
-    expect(restAppliesAfter(current, undefined)).toBe(true);
+    expect(restAppliesAfter(current, null)).toBe(false);
+    expect(restAppliesAfter(current, undefined)).toBe(false);
   });
 
   it('returns true between normal working sets of the same exercise', () => {

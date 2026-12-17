@@ -30,6 +30,9 @@ public sealed class ActiveWorkoutVersionTests
 
         Assert.Equal(new ActiveWorkoutVersion(session.Id, session.Revision), await h.Workouts.ActiveVersion(default));
 
+        var unchanged = await h.Workouts.ActiveVersion(default, session.Id, session.Revision);
+        Assert.Null(unchanged.Session);
+
         using var patch = JsonDocument.Parse($$"""
             {"revision":{{session.Revision}},"mutationId":"{{Guid.NewGuid()}}","weightKg":60,"reps":8,"done":true}
             """);
@@ -39,5 +42,10 @@ public sealed class ActiveWorkoutVersionTests
         var afterSet = await h.Workouts.ActiveVersion(default);
         Assert.True(afterSet.Revision > session.Revision);
         Assert.Equal(logged.Revision, afterSet.Revision);
+
+        var inline = await h.Workouts.ActiveVersion(default, session.Id, session.Revision);
+        Assert.NotNull(inline.Session);
+        Assert.Equal(logged.Revision, inline.Session!.Revision);
+        Assert.True(inline.Session.Exercises.Single().Sets.Single().Done);
     }
 }

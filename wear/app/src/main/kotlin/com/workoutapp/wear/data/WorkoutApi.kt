@@ -1,7 +1,6 @@
 package com.workoutapp.wear.data
 
 import com.google.gson.Gson
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -12,7 +11,7 @@ class ApiFailure(val statusCode: Int, message: String) : Exception(message)
 
 class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTokenStore) : WorkoutGateway {
     @Volatile private var integrationPending = false
-    private val gson: Gson = GsonBuilder().serializeNulls().create()
+    private val gson: Gson = WearGson
     @Volatile private var lastActiveEtag: String? = null
     @Volatile private var lastActiveResponse: ActiveWorkoutResponse? = null
 
@@ -36,11 +35,18 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         return request("/watch/pairing/status", "POST", body, pairingBootstrap = true)
     }
 
-    override suspend fun active(): ActiveWorkoutResponse {
+    override suspend fun active(): ActiveWorkoutResponse = when (val result = activeIfModified()) {
+        is ActivePollResult.Updated -> result.response
+        ActivePollResult.NotModified -> lastActiveResponse ?: requestActive(null).let {
+            (it as? ActivePollResult.Updated)?.response ?: throw ApiFailure(500, "WorkoutApp could not complete that request.")
+        }
+    }
+
+    override suspend fun activeIfModified(): ActivePollResult {
         val rememberedTag = lastActiveEtag
         if (rememberedTag != null) {
-            val response = requestActive(rememberedTag)
-            if (response != null) return response
+            val result = requestActive(rememberedTag)
+            if (result != null) return result
             // A 304 arrived but nothing was remembered; retry once without the header.
         }
         return requestActive(null) ?: throw ApiFailure(500, "WorkoutApp could not complete that request.")
@@ -126,7 +132,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         }
     }
 
-    private suspend fun requestActive(ifNoneMatch: String?): ActiveWorkoutResponse? = withContext(Dispatchers.IO) {
+    private suspend fun requestActive(ifNoneMatch: String?): ActivePollResult? = withContext(Dispatchers.IO) {
         val connection = (URL("${baseUrl.trimEnd('/')}/api/watch/active").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
@@ -141,7 +147,8 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         try {
             val status = connection.timedResponse()
             if (status == 304) {
-                return@withContext lastActiveResponse
+                runCatching { connection.inputStream?.close() }
+                return@withContext if (lastActiveResponse != null) ActivePollResult.NotModified else null
             }
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -158,7 +165,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
                 ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
             lastActiveEtag = connection.getHeaderField("ETag")
             lastActiveResponse = parsed
-            parsed
+            ActivePollResult.Updated(parsed)
         } catch (failure: java.io.IOException) {
             // Answered connections are kept for the next request: a live workout asks every couple of
             // seconds, and a new secure connection each time costs the watch more than the answer.

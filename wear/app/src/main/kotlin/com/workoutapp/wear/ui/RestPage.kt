@@ -1,8 +1,5 @@
 package com.workoutapp.wear.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,11 +58,8 @@ fun RestPage(
     val remainingMs = (restEndsAtEpochMs - nowEpochMs).coerceAtLeast(0)
     val rememberedBaseline = remember(restGeneration, restEndsAtEpochMs) { remainingMs.coerceAtLeast(1) }
     val baselineMs = restDurationMs?.takeIf { it > 0 }?.coerceAtLeast(remainingMs) ?: rememberedBaseline
-    val progress by animateFloatAsState(
-        restProgress(remainingMs, baselineMs),
-        tween(durationMillis = 1_000, easing = LinearEasing),
-        label = "rest-ring"
-    )
+    // Direct 1 Hz progress lets the watch GPU sleep between second ticks instead of spinning at 60 fps.
+    val progress = restProgress(remainingMs, baselineMs)
     val seconds = remainingSeconds(restEndsAtEpochMs, nowEpochMs)
     val finished = seconds == 0L
     val config = LocalConfiguration.current
@@ -163,12 +157,15 @@ fun RestPage(
                     }
                 }
                 if (nextUp != null && showNextUp) {
+                    val forms = nextUp.detailForms(compact)
+                    val spokenLoad = nextUp.loadDetail ?: nextUp.workingLoadDetail?.let { "working $it" }
+                    val spoken = listOfNotNull("Next up: ${nextUp.exerciseName}", nextUp.detail, spokenLoad).joinToString(", ")
                     if (compact) {
                         FittedText(
-                            listOf(nextUp.detail, nextUp.shortDetail).distinct(),
+                            forms,
                             modifier = Modifier
-                                .widthIn(max = 148.dp)
-                                .semantics { contentDescription = "Next up: ${nextUp.exerciseName}, ${nextUp.detail}" },
+                                .widthIn(max = 154.dp)
+                                .semantics { contentDescription = spoken },
                             style = contextStyle,
                             color = Palette.Muted,
                             textAlign = TextAlign.Center
@@ -178,12 +175,20 @@ fun RestPage(
                             // The next exercise is named only when it fits whole; the set line below still shows.
                             FittedText(
                                 listOf(nextUp.exerciseName),
-                                modifier = Modifier.widthIn(max = 160.dp),
+                                modifier = Modifier.widthIn(max = 164.dp),
                                 style = contextStyle,
                                 color = Palette.Text,
                                 textAlign = TextAlign.Center
                             )
-                            Text(nextUp.detail, style = contextStyle, color = Palette.Muted, maxLines = 1)
+                            FittedText(
+                                forms,
+                                modifier = Modifier
+                                    .widthIn(max = 172.dp)
+                                    .semantics { contentDescription = spoken },
+                                style = contextStyle,
+                                color = Palette.Muted,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }

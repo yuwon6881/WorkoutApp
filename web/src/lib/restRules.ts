@@ -59,10 +59,11 @@ export function restAppliesAfter(
 ): boolean {
   const currentWarmup = isWarmupStep(currentStep);
   const nextWarmup = isWarmupStep(nextStep);
-  // Only the final warm-up before working sets needs recovery. Working sets, including
-  // myo-reps and the final set, always rest except for the immediate superset handoff.
-  if (currentWarmup) return Boolean(nextStep) && !nextWarmup;
-  if (!nextStep) return true;
+  // No rest timer after the final remaining set of the workout.
+  if (!nextStep) return false;
+  // Only the final warm-up before working sets needs recovery. Working sets (including myo-reps
+  // and drop sets) rest before the next set, except for the immediate superset handoff.
+  if (currentWarmup) return !nextWarmup;
 
   // Superset transition check:
   // If both exercises share a non-empty superset group and are different exercises:
@@ -122,8 +123,9 @@ export function findNextStep(exercises: SessionExercise[], currentEi: number, cu
     }
   }
 
-  // Next exercises with uncompleted sets
-  for (let ei = currentEi + 1; ei < exercises.length; ei++) {
+  // Next exercises with uncompleted sets (wrapping to earlier exercises skipped out of order)
+  for (let offset = 1; offset < exercises.length; offset++) {
+    const ei = (currentEi + offset) % exercises.length;
     const nextEx = exercises[ei];
     const firstUncompleted = nextEx.sets.findIndex(s => !s.done);
     if (firstUncompleted >= 0) {

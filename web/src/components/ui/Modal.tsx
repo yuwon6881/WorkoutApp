@@ -126,7 +126,7 @@ export function Modal({ title, children, onClose, wide = false, headless = false
   // for taller content, but never shrinks under the user. The floor is capped by the stylesheet.
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined' || el.classList.contains('workout-sheet')) return;
     let tallest = 0;
     const observer = new ResizeObserver(([entry]) => {
       const height = entry?.borderBoxSize?.[0]?.blockSize ?? el.offsetHeight;

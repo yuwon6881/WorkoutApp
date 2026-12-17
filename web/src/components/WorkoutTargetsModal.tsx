@@ -33,9 +33,11 @@ export function WorkoutTargetsModal(props: TargetsProps) {
 function LastTimeRow({ value, status, date }: { value: string | null | undefined; status: RecentSetsStatus; date?: string | null }) {
   return (
     <div className="plan-prev-row">
-      <History size={13} aria-hidden="true" />
-      <span className="plan-prev-label">Last time</span>
-      {date && <span className="plan-date-chip">{date}</span>}
+      <div className="plan-prev-head">
+        <History size={13} aria-hidden="true" />
+        <span className="plan-prev-label">Last time</span>
+        {date && <span className="plan-date-chip">{date}</span>}
+      </div>
       {status === 'loading'
         ? <Skeleton className="plan-prev-skeleton" aria-hidden="true" />
         : value
@@ -88,7 +90,12 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
             }, exercise, unit, trackRir) : null;
             const previousValue = previousSets[setIndex];
             const basisMatchesLast = Boolean(basisResult && previousStatus === 'ready' && previousValue === basisResult);
-            const showBasisRow = Boolean((basisResult || shortDate) && !basisMatchesLast);
+            // Wait until last time arrives before mounting a separate Target basis row; in the common
+            // case where they match, speculatively mounting and removing it causes every card to jump.
+            const showBasisRow = Boolean(!previousLoading && (basisResult || shortDate) && !basisMatchesLast);
+            const lastTimeDate = previousLoading
+              ? (basisResult ? shortDate : null)
+              : (basisMatchesLast ? shortDate : null);
             const cue = !(compactBodyweightNote && suggestion?.isBodyweightAdjustment)
               ? shortTargetReason(suggestion?.reason)
               : null;
@@ -136,13 +143,15 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
                 <div className="plan-meta-rows">
                   {showBasisRow && (
                     <div className="plan-basis-row">
-                      <Target size={13} aria-hidden="true" />
-                      <span className="plan-prev-label">Target basis</span>
-                      {shortDate && <span className="plan-date-chip">{shortDate}</span>}
+                      <div className="plan-prev-head">
+                        <Target size={13} aria-hidden="true" />
+                        <span className="plan-prev-label">Target basis</span>
+                        {shortDate && <span className="plan-date-chip">{shortDate}</span>}
+                      </div>
                       {basisResult && <span className="plan-prev-value">{basisResult}</span>}
                     </div>
                   )}
-                  <LastTimeRow value={previousValue} status={previousStatus} date={basisMatchesLast ? shortDate : null} />
+                  <LastTimeRow value={previousValue} status={previousStatus} date={lastTimeDate} />
                 </div>
                 {p.notes && <p className="plan-set-note">{p.notes}</p>}
               </li>
