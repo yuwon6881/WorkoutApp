@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
@@ -54,9 +55,10 @@ fun WearListScreen(
     edgeButtonSpacing: Dp = ScreenScaffoldDefaults.EdgeButtonSpacing,
     /** A row that has just appeared and must be read, such as a pairing code; the list scrolls to it. */
     revealItem: Int? = null,
+    /** Kept by the caller where the list must hold its place while it is off screen. */
+    state: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
     content: TransformingLazyColumnScope.(TransformationSpec) -> Unit
 ) {
-    val state = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     LaunchedEffect(revealItem) { if (revealItem != null) state.animateScrollToItem(revealItem) }
     if (edgeButton != null) {

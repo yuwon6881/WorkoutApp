@@ -386,7 +386,7 @@ class ActiveWorkoutModelTest {
         val warmupModel = activeSetModel(warmupSnap)
         assertTrue(warmupModel.warmup)
         assertEquals(82.5, warmupModel.upcomingWorkingLoad!!, 0.0)
-        assertEquals(listOf("Working · 82.5 kg", "Work · 82.5 kg"), setContextForms(warmupModel, "kg"))
+        assertEquals(SetContext("Working", listOf("82.5 kg")), setContext(warmupModel, "kg"))
         assertTrue(loadCaption(warmupModel, 40.0, "kg").contains("working 82.5 kg"))
 
         val warmupNext = nextUp(warmupSnap)!!
@@ -400,7 +400,7 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
-    fun workingSetSurfacesPastWeightAndDecimalWeightKeepsFullTileScale() {
+    fun workingSetSurfacesPastWeight() {
         val row = WorkoutExercise(
             id = "row",
             name = "Cable Row",
@@ -416,12 +416,7 @@ class ActiveWorkoutModelTest {
         val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(row)), activeExerciseId = "row"))
         assertEquals("27.5 kg × 10 · 2 RIR", model.previousSummary)
         assertEquals("27.5 kg × 10", model.previousCompact)
-        assertEquals(listOf("Last · 27.5 kg × 10 · 2 RIR", "Last · 27.5 kg × 10"), setContextForms(model, "kg"))
+        assertEquals(SetContext("Last", listOf("27.5 kg × 10 · 2 RIR", "27.5 kg × 10")), setContext(model, "kg"))
         assertTrue(loadCaption(model, 28.5, "kg").contains("last 27.5 kg × 10"))
-
-        // Decimal load 28.5 stays at the same 20sp base size as Reps and RIR in the widened Load slot.
-        assertEquals(20f, tileNumeralSp("28.5", TileWidth.Wide), 0.01f)
-        assertEquals(20f, tileNumeralSp("12", TileWidth.Standard), 0.01f)
-        assertEquals(20f, tileNumeralSp("2", TileWidth.Narrow), 0.01f)
     }
 }

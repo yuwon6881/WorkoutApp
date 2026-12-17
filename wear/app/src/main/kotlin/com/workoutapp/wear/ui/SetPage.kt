@@ -5,6 +5,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -222,76 +223,75 @@ fun SetPage(
                 val config = LocalConfiguration.current
                 val roomy = config.screenHeightDp >= ROOMY_FACE_DP && !largeText()
                 val compactTimed = model.timed && model.loadEditable && config.screenWidthDp < SHORT_FACE_DP
-                // Harmonize row numerals: give Load a wider slot and cap sibling Reps/RIR so a decimal
-                // weight like 28.5 stays at least as prominent as Reps and RIR.
-                val loadBaseSp = loadValue?.let { tileNumeralSp(it, TileWidth.Wide) }
-                val repsSp = minOf(tileNumeralSp(draft.reps.toString(), TileWidth.Standard), loadBaseSp ?: 20f)
-                val rirSp = minOf(tileNumeralSp(draft.rir ?: "—", TileWidth.Narrow), loadBaseSp ?: 20f)
-                val contextForms = setContextForms(model, unit)
-                Column(
-                    modifier = Modifier.listRow(this, spec),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (roomy) 4.dp else 2.dp)
-                ) {
-                    Row(
+                val remaining = if (model.timed) draft.remainingAt(nowEpochMs) else null
+                val shownSeconds = if (model.timed) remaining ?: draft.secondsAt(nowEpochMs) else null
+                val timeText = if (model.timed) formatSetSeconds(shownSeconds ?: model.targetSeconds) else null
+                val showBodyweight = !model.loadEditable && model.resistanceMode == "bodyweight" && !hideBodyweightTile
+                val showRir = !model.warmup && !model.timed && model.trackRir
+                val tiles = listOfNotNull(
+                    loadValue?.let { it to TileWidth.Wide },
+                    (PASSIVE_VALUE to TileWidth.Passive).takeIf { showBodyweight },
+                    timeText?.let { it to TileWidth.Lead },
+                    (draft.reps.toString() to TileWidth.Standard).takeIf { !model.timed },
+                    ((draft.rir ?: "—") to TileWidth.Narrow).takeIf { showRir }
+                )
+                val context = setContext(model, unit)
+                BoxWithConstraints(Modifier.listRow(this, spec)) {
+                    val timerWidth = if (!model.timed) 0f else (if (compactTimed) COMPACT_TIMER_DP else TIMER_DP)
+                    val numeralSp = tileRowNumeralSp(tiles, maxWidth.value - timerWidth - (if (model.timed) TILE_GAP_DP else 0f), if (roomy) ROOMY_SCALE else 1f)
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(if (roomy) 4.dp else 2.dp)
                     ) {
-                        // The phone's column order: load, reps (or time), then RIR where the account tracks it.
-                        if (model.loadEditable && loadValue != null) {
-                            MetricTile(
-                                "load",
-                                TileWidth.Wide,
-                                loadValue,
-                                loadTileCaption(model, unit),
-                                editable,
-                                baseFontSp = loadBaseSp
-                            ) { onAdjust(SetField.Load) }
-                        } else if (model.resistanceMode == "bodyweight" && !hideBodyweightTile) {
-                            MetricTile("load", TileWidth.Passive, "Body", "weight", enabled = true, valueColor = Palette.Muted, onClick = null)
-                        }
-                        if (model.timed) {
-                            val remaining = draft.remainingAt(nowEpochMs)
-                            val shown = remaining ?: draft.secondsAt(nowEpochMs)
-                            val timeText = formatSetSeconds(shown ?: model.targetSeconds)
-                            val timeSp = minOf(tileNumeralSp(timeText, TileWidth.Lead), loadBaseSp ?: 20f)
-                            MetricTile(
-                                "time",
-                                TileWidth.Lead,
-                                timeText,
-                                when {
-                                    remaining != null -> "left"
-                                    draft.timing -> "timing"
-                                    shown == null && model.targetSeconds != null -> "target"
-                                    else -> "time"
-                                },
-                                editable && !draft.timing,
-                                valueColor = if (draft.timing) Palette.Accent else if (shown == null) Palette.Muted else Palette.Text,
-                                highlighted = draft.timing,
-                                baseFontSp = timeSp
-                            ) { onAdjust(SetField.Time) }
-                        } else {
-                            MetricTile("reps", TileWidth.Standard, draft.reps.toString(), "reps", editable, baseFontSp = repsSp) {
-                                onAdjust(SetField.Reps)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(TILE_GAP_DP.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // The phone's column order: load, reps (or time), then RIR where the account tracks it.
+                            if (model.loadEditable && loadValue != null) {
+                                MetricTile(
+                                    "load",
+                                    TileWidth.Wide,
+                                    loadValue,
+                                    loadTileCaption(model, unit),
+                                    editable,
+                                    numeralSp
+                                ) { onAdjust(SetField.Load) }
+                            } else if (showBodyweight) {
+                                MetricTile("load", TileWidth.Passive, PASSIVE_VALUE, "weight", enabled = true, numeralSp, valueColor = Palette.Muted, onClick = null)
                             }
-                        }
-                        if (!model.warmup && !model.timed && model.trackRir) {
-                            MetricTile("RIR", TileWidth.Narrow, draft.rir ?: "—", "RIR", editable, valueColor = rirColor(draft.rir), baseFontSp = rirSp) {
-                                onAdjust(SetField.Rir)
+                            if (timeText != null) {
+                                MetricTile(
+                                    "time",
+                                    TileWidth.Lead,
+                                    timeText,
+                                    when {
+                                        remaining != null -> "left"
+                                        draft.timing -> "timing"
+                                        shownSeconds == null && model.targetSeconds != null -> "target"
+                                        else -> "time"
+                                    },
+                                    editable && !draft.timing,
+                                    numeralSp,
+                                    valueColor = if (draft.timing) Palette.Accent else if (shownSeconds == null) Palette.Muted else Palette.Text,
+                                    highlighted = draft.timing
+                                ) { onAdjust(SetField.Time) }
+                            } else {
+                                MetricTile("reps", TileWidth.Standard, draft.reps.toString(), "reps", editable, numeralSp) {
+                                    onAdjust(SetField.Reps)
+                                }
                             }
+                            if (showRir) {
+                                MetricTile("RIR", TileWidth.Narrow, draft.rir ?: "—", "RIR", editable, numeralSp, valueColor = rirColor(draft.rir)) {
+                                    onAdjust(SetField.Rir)
+                                }
+                            }
+                            // A timed set has no RIR, so its free slot holds the start/stop control beside the time.
+                            if (model.timed) TimerToggle(draft.timing, enabled = editable, compact = compactTimed, onClick = onToggleTimer)
                         }
-                        // A timed set has no RIR, so its free slot holds the start/stop control beside the time.
-                        if (model.timed) TimerToggle(draft.timing, enabled = editable, compact = compactTimed, onClick = onToggleTimer)
-                    }
-                    if (contextForms.isNotEmpty() && !largeText()) {
-                        FittedText(
-                            contextForms,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                            color = if (model.warmup) Palette.Blue else Palette.Muted,
-                            textAlign = TextAlign.Center
-                        )
+                        if (context != null && !largeText()) SetContextLine(context, roomy, if (model.warmup) Palette.Blue else Palette.Muted)
                     }
                 }
             }
@@ -308,9 +308,9 @@ private fun RowScope.MetricTile(
     value: String,
     caption: String,
     enabled: Boolean,
+    numeralSp: Float,
     valueColor: Color = Palette.Text,
     highlighted: Boolean = false,
-    baseFontSp: Float? = null,
     onClick: (() -> Unit)?
 ) {
     val config = LocalConfiguration.current
@@ -345,8 +345,7 @@ private fun RowScope.MetricTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        val baseSp = baseFontSp ?: tileNumeralSp(value, width)
-        val tunedFontSize = baseSp.sp * (if (roomy) 1.2f else 1f) * (if (onClick == null) PASSIVE_VALUE_SCALE else 1f)
+        val tunedFontSize = numeralSp.sp * (if (onClick == null) PASSIVE_VALUE_SCALE else 1f)
         // Line heights hug the glyphs so the tile stays one touch target tall at large text sizes, and the
         // font's spare leading above the first line and below the last is trimmed so the value and its
         // caption sit on the tile's true vertical centre instead of riding high.
@@ -367,58 +366,51 @@ private fun RowScope.MetricTile(
     }
 }
 
-/** Visual width of a numeral string: decimal points and colons are narrow compared to tabular digits. */
-internal fun visualNumeralLength(value: String): Float = value.fold(0f) { acc, ch ->
-    acc + when (ch) {
-        '.', ':' -> 0.38f
-        '+', '-', '−' -> 0.65f
-        else -> 1f
+/** One numeral size for the whole row of tiles, measured against the slot each tile gets from [rowDp]. */
+@Composable
+private fun tileRowNumeralSp(tiles: List<Pair<String, TileWidth>>, rowDp: Float, scale: Float): Float {
+    val style = MaterialTheme.typography.numeralExtraSmall
+    val perWeight = (rowDp - TILE_GAP_DP * (tiles.size - 1)) / tiles.sumOf { it.second.weight.toDouble() }.toFloat()
+    val slots = tiles.map { (text, width) ->
+        NumeralSlot(text, perWeight * width.weight - TILE_INSET_DP, if (width == TileWidth.Passive) PASSIVE_VALUE_SCALE else 1f)
     }
+    return rememberSharedNumeralSp(slots, style, TILE_NUMERAL_SP * scale, MIN_TILE_NUMERAL_SP * scale)
 }
 
-/** Base numeral size (sp) for a metric tile, accounting for the tile's share of the row and narrow punctuation. */
-internal fun tileNumeralSp(value: String, width: TileWidth): Float {
-    val visual = visualNumeralLength(value)
-    return when (width) {
-        TileWidth.Wide -> when {
-            visual > 5.0f -> 14f
-            visual > 4.2f -> 17f
-            visual > 3.6f -> 19f
-            else -> 20f
-        }
-        TileWidth.Lead -> when {
-            visual > 4.6f -> 15f
-            visual > 3.6f -> 18f
-            else -> 20f
-        }
-        else -> when {
-            visual > 4.2f -> 14f
-            visual > 3.2f -> 16f
-            visual > 2.4f -> 18f
-            else -> 20f
-        }
-    }
+/** What the tiles are measured against: last time's result, or the working load a warm-up leads to. */
+data class SetContext(val label: String, val values: List<String>)
+
+internal fun setContext(model: ActiveSetModel, unit: String): SetContext? = when {
+    model.warmup && model.upcomingWorkingLoad != null ->
+        SetContext("Working", listOf("${loadTileValue(model, model.upcomingWorkingLoad)} ${loadTileCaption(model, unit)}"))
+    !model.warmup && model.previousSummary != null ->
+        SetContext("Last", listOfNotNull(model.previousSummary, model.previousCompact).distinct())
+    else -> null
 }
 
-/** Quiet context line below the metric tiles: working load while warming up, or last session's load/reps. */
-internal fun setContextForms(model: ActiveSetModel, unit: String): List<String> = when {
-    model.warmup && model.upcomingWorkingLoad != null -> {
-        val work = "${loadTileValue(model, model.upcomingWorkingLoad)} ${loadTileCaption(model, unit)}"
-        listOf("Working · $work", "Work · $work").distinct()
+/**
+ * The context under the tiles. Its figures are what the lifter compares the tiles with, so they read in the
+ * text colour at a size legible at arm's length; only the word naming them is quiet.
+ */
+@Composable
+private fun SetContextLine(context: SetContext, roomy: Boolean, labelColor: Color) {
+    val style = MaterialTheme.typography.labelSmall.copy(fontSize = if (roomy) 13.sp else 11.sp, lineHeight = if (roomy) 16.sp else 13.sp)
+    Row(
+        Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(context.label, style = style, color = labelColor, maxLines = 1)
+        FittedText(context.values, modifier = Modifier.weight(1f, fill = false), style = style, color = Palette.Text)
     }
-    !model.warmup && model.previousSummary != null -> listOfNotNull(
-        "Last · ${model.previousSummary}",
-        model.previousCompact?.let { "Last · $it" }
-    ).distinct()
-    else -> emptyList()
 }
 
 /**
  * Share of the row each tile takes, by how much the value matters and how long it runs: a hold's time
- * leads, a load (28.5, 102.5, +15) gets the widest share so decimals stay full-sized, reps take a
+ * leads, a load gets the widest share so even 102.25 stays full-sized on a small face, reps take a
  * standard slot, and RIR needs at most "5+". The passive bodyweight tile is context, not an input.
  */
-enum class TileWidth(val weight: Float) { Lead(1.5f), Wide(1.45f), Standard(1.0f), Passive(0.95f), Narrow(0.75f) }
+enum class TileWidth(val weight: Float) { Lead(1.5f), Wide(1.6f), Standard(0.95f), Passive(0.95f), Narrow(0.7f) }
 
 /** Where a timed set stands, so the one edge button can start the hold, then stop and log it. */
 data class TimerState(val running: Boolean, val hasTime: Boolean)
@@ -541,7 +533,7 @@ private fun TimerToggle(running: Boolean, enabled: Boolean, compact: Boolean = f
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(if (compact) 44.dp else 48.dp).semantics { contentDescription = label },
+        modifier = Modifier.size((if (compact) COMPACT_TIMER_DP else TIMER_DP).dp).semantics { contentDescription = label },
         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Palette.SurfaceRaised, contentColor = Palette.Text)
     ) {
         WearIcon(if (running) R.drawable.ic_pause else R.drawable.ic_play, null, Modifier.size(IconButtonDefaults.SmallIconSize))
@@ -621,6 +613,17 @@ private val TrimmedLines = LineHeightStyle(LineHeightStyle.Alignment.Center, Lin
 
 // A passive tile (the bodyweight reminder) is context, so its word sits a step below the editable numbers.
 private const val PASSIVE_VALUE_SCALE = 0.85f
+private const val PASSIVE_VALUE = "Body"
+
+// The tiles' numerals: full size, the least they may shrink to, and how much a roomy face enlarges both.
+private const val TILE_NUMERAL_SP = 20f
+private const val MIN_TILE_NUMERAL_SP = 13f
+private const val ROOMY_SCALE = 1.2f
+private const val TILE_GAP_DP = 4f
+/** Kept clear inside a tile, both sides together, so a number never touches its border. */
+private const val TILE_INSET_DP = 8f
+private const val TIMER_DP = 48f
+private const val COMPACT_TIMER_DP = 44f
 
 // Below this height (180 dp square and 192 dp small-round faces) a separate feedback row would push or squish the Log action.
 private const val SHORT_FACE_DP = 200

@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -52,7 +53,7 @@ private fun StepButton(increase: Boolean, name: String, enabled: Boolean, onClic
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(STEP_BUTTON_DP.dp),
         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Palette.SurfaceHover, contentColor = Palette.Text)
     ) {
         WearIcon(
@@ -161,20 +162,13 @@ fun ValueAdjuster(
                 Row(
                     modifier = Modifier.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(STEP_GAP_DP.dp)
                 ) {
                     StepButton(increase = false, name = title, enabled = canDecrease) {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onStep(false)
                     }
-                    val visual = visualNumeralLength(value)
-                    val tunedFontSize = when {
-                        visual > 5.0f -> 18.sp
-                        visual > 4.2f -> 22.sp
-                        visual > 3.5f -> 26.sp
-                        visual > 2.4f -> 28.sp
-                        else -> 30.sp
-                    }
+                    val tunedFontSize = editorNumeralSp(value, typeable = onType != null).sp
                     val number: @Composable () -> Unit = { Text(
                         value,
                         modifier = Modifier.widthIn(min = 48.dp),
@@ -221,6 +215,17 @@ fun ValueAdjuster(
     }
 }
 
+/** The largest numeral that leaves both step buttons whole on this face, in steps coarse enough not to flicker as it turns. */
+@Composable
+private fun editorNumeralSp(value: String, typeable: Boolean): Float {
+    val config = LocalConfiguration.current
+    val room = config.screenWidthDp - 2 * STEP_BUTTON_DP - 2 * STEP_GAP_DP - 2 * EDITOR_MARGIN_DP - if (typeable) 12f else 0f
+    return rememberSharedNumeralSp(listOf(NumeralSlot(value, room)), MaterialTheme.typography.numeralMedium, largest = 32f, smallest = 14f, step = 2f)
+}
+
+private const val STEP_BUTTON_DP = 48f
+private const val STEP_GAP_DP = 4f
+private const val EDITOR_MARGIN_DP = 5f
 private val ROTARY_STEP = 36.dp
 private const val ROTARY_HAPTIC_MIN_INTERVAL_MS = 55L
 private const val LOW_RES_ROTARY_FEATURE = "android.hardware.rotaryencoder.lowres"

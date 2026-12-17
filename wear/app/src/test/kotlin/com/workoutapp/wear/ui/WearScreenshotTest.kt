@@ -20,6 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class WearScreenshotTest {
+    private val MIDWAY = snapshot(session = FakeWorkouts.midway, activeExerciseId = "incline").copy(lastLoggedSetId = FakeWorkouts.midway.exercises[1].sets[0].id)
 
     // One test for every device: Compose binds its frame clock to the first test's Choreographer, so
     // later Robolectric tests in the same JVM would never run entrance animations to completion.
@@ -31,6 +32,9 @@ class WearScreenshotTest {
             screens().forEach { (name, content) ->
                 val file = renderScreen(device, name, content = content)
                 assertTrue("$name was not written for ${device.id}", file.length() > 0)
+            }
+            scrolledOverview.forEach { (name, drags) ->
+                renderScreen(device, name, interact = { root -> repeat(drags) { dragBy(root, dy = -0.45f) } }) { Active(MIDWAY, page = 1) }
             }
         }
     }
@@ -118,8 +122,21 @@ class WearScreenshotTest {
                 }
             })
             Active(snapshot(session = paired, activeExerciseId = "bench"))
-        }
+        },
+        "34-active-set-quarter-load" to { Active(snapshot(activeExerciseId = "quarter")) },
+        "34b-active-set-heavy-quarter-load" to { Active(snapshot(activeExerciseId = "heavy-quarter")) },
+        "34c-active-set-per-side-quarter-load" to { Active(snapshot(activeExerciseId = "per-side-quarter")) },
+        "34d-active-set-assisted-quarter-load" to { Active(snapshot(activeExerciseId = "assisted-quarter")) },
+        "34e-active-set-pounds-four-figures" to { Active(snapshot(activeExerciseId = "heavy-quarter").let { s -> s.copy(session = s.session.copy(exercises = s.session.exercises.map { e -> if (e.id == "heavy-quarter") e.copy(sets = e.sets.map { it.copy(weightKg = 465.0) }) else e })) }, unit = "lb") },
+        "35-adjust-quarter-load" to {
+            ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = {}, onDone = {}, onType = {})
+        },
+        "35b-type-quarter-load" to { LoadKeypad("Load", 102.25, "kg", {}, {}) },
+        "36-overview-midway" to { Active(MIDWAY, page = 1) }
     )
+
+    /** The overview further down, one drag at a time: what the first screen of a list never shows. */
+    private val scrolledOverview = (1..6).map { drags -> "36-overview-midway-scrolled-$drags" to drags }
 
     @Composable
     private fun Active(

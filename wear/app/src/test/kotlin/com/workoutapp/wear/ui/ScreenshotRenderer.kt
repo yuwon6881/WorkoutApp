@@ -5,6 +5,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -44,7 +47,7 @@ val WATCH_DEVICES = listOf(
  * and writes a PNG. Round screens are masked to the physical circle so anything drawn past the
  * bezel is visibly lost, exactly as it would be on the watch.
  */
-fun renderScreen(device: WatchDevice, name: String, settleMs: Long = 2_000, content: @Composable () -> Unit): File {
+fun renderScreen(device: WatchDevice, name: String, settleMs: Long = 2_000, interact: (View) -> Unit = {}, content: @Composable () -> Unit): File {
     RuntimeEnvironment.setQualifiers(device.qualifiers)
     RuntimeEnvironment.setFontScale(device.fontScale)
     val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -56,6 +59,7 @@ fun renderScreen(device: WatchDevice, name: String, settleMs: Long = 2_000, cont
     }
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(settleMs))
     val root = activity.window.decorView
+    interact(root)
     val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     root.draw(canvas)
@@ -70,6 +74,25 @@ fun renderScreen(device: WatchDevice, name: String, settleMs: Long = 2_000, cont
     controller.pause().stop().destroy()
     return file
 }
+
+/** Drags a finger across the face by a share of its size, slowly enough that the list stops where it is left. */
+fun dragBy(root: View, dx: Float = 0f, dy: Float = 0f) {
+    val down = SystemClock.uptimeMillis()
+    val startX = root.width * (0.5f - dx / 2)
+    val startY = root.height * (0.5f - dy / 2)
+    fun send(action: Int, share: Float) {
+        MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, startX + root.width * dx * share, startY + root.height * dy * share, 0)
+            .also(root::dispatchTouchEvent).recycle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(24))
+    }
+    send(MotionEvent.ACTION_DOWN, 0f)
+    repeat(DRAG_STEPS) { send(MotionEvent.ACTION_MOVE, (it + 1f) / DRAG_STEPS) }
+    repeat(3) { send(MotionEvent.ACTION_MOVE, 1f) }
+    send(MotionEvent.ACTION_UP, 1f)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_500))
+}
+
+private const val DRAG_STEPS = 12
 
 /** Share of pixels that differ from the screen background, so a screen that fails to draw is caught. */
 private fun drawnFraction(bitmap: Bitmap): Double {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.AnimatedPage
@@ -109,6 +111,8 @@ fun ActiveWorkoutScreen(
     var adjusting by rememberSaveable(model.set?.id) { mutableStateOf<SetField?>(null) }
     var confirmFinish by rememberSaveable(session.id) { mutableStateOf(false) }
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
+    // Held here, above the pages, because a page off screen is thrown away and its own list would restart.
+    val overviewList = key(session.id) { rememberTransformingLazyColumnState() }
     val pagerState = rememberPagerState(initialPage = initialPage) { PAGE_COUNT }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -117,6 +121,12 @@ fun ActiveWorkoutScreen(
     val undoableSet = remember(snapshot, paused) { if (paused) null else undoableSet(snapshot) }
     val canFinish = remember(session) { WorkoutRepository.hasLoggedWorkingSet(session) }
     val progress = remember(session) { workoutProgress(session) }
+    val plans = remember(snapshot, model.exercise.id) { exercisePlans(snapshot, model.exercise.id) }
+    // A row added above (an undo, a sync warning) leaves a list scrolled down where it was; one resting at the
+    // top stays at the top, so the new row is seen.
+    LaunchedEffect(undoableSet != null, sync.tone, paused) {
+        if (!overviewList.canScrollBackward && overviewList.anchorItemIndex > 0) overviewList.scrollToItem(0)
+    }
     val nextUpPreview = remember(snapshot, model) { nextUp(snapshot, model) }
     var showRestDoneBadge by remember(snapshot.alertedRestGeneration) {
         mutableStateOf(snapshot.alertedRestGeneration != null && restEndsAt == null)
@@ -274,7 +284,8 @@ fun ActiveWorkoutScreen(
                     } else {
                         OverviewPage(
                             session = session,
-                            activeExerciseId = model.exercise.id,
+                            list = overviewList,
+                            plans = plans,
                             nowEpochMs = effectiveNowMs,
                             sync = sync,
                             queuedCount = queuedCount,
@@ -339,7 +350,10 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
         SetField.Reps -> ValueAdjuster(
             title = "Reps",
             value = draft.reps.toString(),
-            caption = model.targetReps?.let { "Target $it" } ?: "reps",
+            caption = listOfNotNull(
+                model.set?.suggestion?.previousReps?.takeIf { it > 0 && !model.warmup }?.let { "Last $it" },
+                model.targetReps?.let { "Target $it" }
+            ).joinToString(" · ").ifEmpty { "reps" },
             canDecrease = draft.reps > MIN_REPS,
             onStep = { up -> draft.reps = stepReps(draft.reps, up) },
             onDone = onDone,
@@ -364,7 +378,10 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
         SetField.Rir -> ValueAdjuster(
             title = "RIR",
             value = draft.rir ?: "—",
-            caption = model.targetRir?.let { "Target RIR $it" } ?: "0 = no reps left",
+            caption = listOfNotNull(
+                model.set?.suggestion?.previousRir?.takeIf { it.isNotBlank() }?.let { "Last $it" },
+                model.targetRir?.let { "Target $it" }
+            ).joinToString(" · ").ifEmpty { "0 = no reps left" },
             canDecrease = draft.rir != "0",
             onStep = { up -> draft.rir = stepRir(draft.rir, up, model.targetRir) },
             onDone = onDone,

@@ -87,6 +87,22 @@ object FakeWorkouts {
         sets = listOf(WorkoutSet(id = "drop-0", position = 0, weightKg = 22.5, reps = 10, done = false))
     )
 
+    /** A working set with last session's result, at the quarter and three-figure loads that crowd a tile. */
+    private fun withLastTime(id: String, name: String, loadKg: Double, reps: Int, basis: String = "total", mode: String = "external", model: String = "external") = WorkoutExercise(
+        id = id, name = name, position = 10, weightBasis = basis, loadModel = model,
+        prescription = prescription(3, 10, 12, "2"),
+        sets = (0 until 3).map { index ->
+            WorkoutSet(
+                id = "$id-$index", position = index, weightKg = loadKg, reps = reps, rir = "2", resistanceMode = mode,
+                suggestion = SetSuggestion(suggestedLoadKg = loadKg, previousLoadKg = loadKg - 1.25, previousReps = reps - 1, previousRir = "2", sourceDate = "2026-09-18")
+            )
+        }
+    )
+    val quarterLoad = withLastTime("quarter", "Incline Dumbbell Press", 28.75, 12)
+    val heavyQuarterLoad = withLastTime("heavy-quarter", "Barbell Romanian Deadlift", 102.25, 12)
+    val perSideQuarterLoad = withLastTime("per-side-quarter", "Plate-Loaded Chest Press", 41.25, 10, basis = "per_side")
+    val assistedQuarterLoad = withLastTime("assisted-quarter", "Assisted Pull-Up", 22.75, 10, mode = "assistance", model = "full_bodyweight")
+
     val session = WorkoutSession(
         id = "session-1", name = "Push Day A — Strength", startedAt = STARTED, revision = 7,
         exercises = listOf(bench, incline, lateral, dips)
@@ -112,6 +128,10 @@ object FakeWorkouts {
             "pullups" -> weightedPullups
             "assisted-dips" -> assistedDips
             "dropset" -> dropSetCurl
+            "quarter" -> quarterLoad
+            "heavy-quarter" -> heavyQuarterLoad
+            "per-side-quarter" -> perSideQuarterLoad
+            "assisted-quarter" -> assistedQuarterLoad
             else -> null
         }
         val resolvedSession = if (extra != null && session.exercises.none { it.id == extra.id }) {
@@ -134,6 +154,14 @@ object FakeWorkouts {
     val warmupFirst = session.copy(exercises = listOf(bench.copy(sets = sets(5, 0, null, null, suggestion = 40.0, warmups = 1))) + session.exercises.drop(1))
 
     val allDone = session.copy(exercises = session.exercises.map { exercise -> exercise.copy(sets = exercise.sets.map { it.copy(done = true, reps = 10, weightKg = it.weightKg ?: 20.0) }) })
+
+    /** A full session part-way through: finished, paired, current and still-to-come exercises. */
+    val midway = session.copy(exercises = listOf(
+        bench.copy(sets = sets(5, 5, 80.0, 8, warmups = 1)),
+        incline.copy(sequenceGroup = "A1", sets = sets(3, 1, 28.75, 10)),
+        lateral.copy(sequenceGroup = "A2"),
+        dips, longNameExercise
+    ))
 
     val nothingLogged = session.copy(
         exercises = session.exercises.map { exercise -> exercise.copy(sets = exercise.sets.map { it.copy(done = false) }) })
