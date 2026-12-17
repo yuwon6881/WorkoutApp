@@ -28,12 +28,13 @@ data class SyncStatus(val tone: SyncTone, val label: String, val detail: String)
 fun syncStatus(queuedCount: Int, pairingRequired: Boolean, syncing: Boolean, offline: Boolean = false): SyncStatus = when {
     queuedCount > 0 && pairingRequired -> SyncStatus(
         SyncTone.Attention,
-        "Reconnect",
+        // A state, not a verb: beside "Pair again" a verb in colour read as a second button.
+        "Not paired",
         "${plural(queuedCount, "change")} saved on this watch"
     )
     queuedCount > 0 && syncing -> SyncStatus(SyncTone.Syncing, "Syncing…", "Sending ${plural(queuedCount, "change")}")
     queuedCount > 0 -> SyncStatus(SyncTone.Pending, "${queuedCount} to sync", "Saved on this watch")
-    pairingRequired -> SyncStatus(SyncTone.Attention, "Not connected", "Pair to sync with WorkoutApp")
+    pairingRequired -> SyncStatus(SyncTone.Attention, "Not paired", "Pair to sync with WorkoutApp")
     offline -> SyncStatus(SyncTone.Pending, "Offline", "Sets are saved on this watch until it reconnects")
     else -> SyncStatus(SyncTone.Synced, "Synced", "Up to date with WorkoutApp")
 }

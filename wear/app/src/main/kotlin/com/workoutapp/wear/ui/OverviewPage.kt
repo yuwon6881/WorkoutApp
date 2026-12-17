@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
@@ -25,8 +25,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.TransformationSpec
-import com.workoutapp.wear.R
 import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.ui.theme.Palette
 
@@ -65,10 +63,12 @@ fun OverviewPage(
     val canPause = !busy && session.active && !pendingFinish
     // Trouble is said at the top; "Synced" is only reassurance and waits at the foot.
     val syncTrouble = sync.tone != SyncTone.Synced || pendingFinish
+    // Without a device session a retry cannot succeed, so the pairing prompt replaces it.
+    val canRetrySync = syncTrouble && (queuedCount > 0 || pendingFinish) && !pairingRequired
     WearListScreen(
         state = list,
-        // Below the header, Resume or the undo row when there is one, and the sync line.
-        revealItem = if (pairingCode != null) 1 + listOf(paused, undoableSet != null, syncTrouble).count { it } else null,
+        // Below the header, and whichever of Resume, the undo row and the sync rows are there.
+        revealItem = if (pairingCode != null) 1 + listOf(paused, undoableSet != null, syncTrouble, canRetrySync).count { it } else null,
         edgeButton = {
             PrimaryEdgeButton(
                 if (pendingFinish) "Pending" else "Finish",
@@ -84,7 +84,8 @@ fun OverviewPage(
     ) { spec ->
         // Every row is keyed, so the list keeps its place by row when one appears or goes above it.
         item(key = "header") { OverviewHeader(session, paused, nowEpochMs) }
-        if (paused) pauseItem(true, canPause, onPauseResume, spec)
+        // Resume leads the page while paused, when it is the one thing to do; Pause waits below the exercises.
+        if (paused) pillItem("resume", listOf("Resume"), PillTone.Primary, canPause, description = "Resume workout", onClick = onPauseResume)
         // A mis-tap on Log is the commonest watch mistake, so taking it back comes straight under the clock.
         if (undoableSet != null) item(key = "undo") {
             FilledTonalButton(
@@ -93,7 +94,6 @@ fun OverviewPage(
                 modifier = Modifier.fillMaxWidth().listRow(this, spec),
                 transformation = SurfaceTransformation(spec),
                 colors = secondaryButtonColors(),
-                icon = { WearIcon(R.drawable.ic_undo, null, Modifier.size(ButtonDefaults.IconSize)) },
                 label = { FittedText(listOf("Undo last set", "Undo set", "Undo")) },
                 // The exercise and values, or the values alone, or nothing: never half a name.
                 secondaryLabel = {
@@ -101,22 +101,11 @@ fun OverviewPage(
                 }
             )
         }
-        if (syncTrouble) item(key = "sync") {
-            // Without a device session a retry cannot succeed, so the reconnect prompt replaces it.
-            if ((queuedCount > 0 || pendingFinish) && !pairingRequired) {
-                FilledTonalButton(
-                    onClick = onRetrySync,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().listRow(this, spec),
-                    transformation = SurfaceTransformation(spec),
-                    colors = secondaryButtonColors(),
-                    icon = { WearIcon(R.drawable.ic_sync, null, Modifier.size(ButtonDefaults.IconSize), tint = sync.tone.color()) },
-                    label = { Text("Sync now") },
-                    secondaryLabel = { FittedText(listOf(sync.detail), maxLines = 2) }
-                )
-            } else {
+        if (syncTrouble) {
+            item(key = "sync") {
                 Box(Modifier.listRow(this, spec), contentAlignment = Alignment.Center) { SyncStatusLine(sync) }
             }
+            if (canRetrySync) pillItem("sync-now", listOf("Sync now", "Sync"), PillTone.Neutral, enabled = !busy, onClick = onRetrySync)
         }
         if (pairingPromptVisible(pairingRequired, pairingCode)) item(key = "pair") {
             PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, Modifier.listRow(this, spec))
@@ -136,27 +125,23 @@ fun OverviewPage(
                         containerColor = if (current) Palette.AccentContainer else if (complete) Palette.Surface else Palette.SurfaceRaised,
                         // Finished work steps back so the eye lands on what is left.
                         contentColor = if (current) Palette.Accent else if (complete) Palette.Muted else Palette.Text,
-                        secondaryContentColor = Palette.Muted
+                        secondaryContentColor = if (complete) Palette.Teal else Palette.Muted
                     ),
-                    icon = if (complete) {
-                        { WearIcon(R.drawable.ic_check, null, Modifier.size(ButtonDefaults.SmallIconSize), tint = Palette.Teal) }
-                    } else null,
-                    // A list row can grow, so the whole name shows however long it is.
-                    label = { Text(exercise.name, maxLines = NAME_LINES) },
-                    secondaryLabel = plan?.let { { FittedText(it.lines, maxLines = 2) } }
+                    // One line each, so every row is the same size; the set page it opens shows the whole name.
+                    label = { Text(exercise.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = plan?.let { { FittedText(it.lines) } }
                 )
             }
         }
-        if (!paused) pauseItem(false, canPause, onPauseResume, spec)
+        if (!paused) pillItem("pause", listOf("Pause"), PillTone.Neutral, canPause, description = "Pause workout", onClick = onPauseResume)
         if (!notificationsAllowed) item(key = "notifications") {
             FilledTonalButton(
                 onClick = onEnableNotifications,
                 modifier = Modifier.fillMaxWidth().listRow(this, spec),
                 transformation = SurfaceTransformation(spec),
                 colors = secondaryButtonColors(),
-                icon = { WearIcon(R.drawable.ic_bell, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text("Allow notifications") },
-                secondaryLabel = { Text("Keeps the workout on screen") }
+                label = { FittedText(listOf("Allow notifications", "Notifications")) },
+                secondaryLabel = { FittedText(listOf("Keeps the workout on screen", "Keeps workout on screen", "Needed on screen")) }
             )
         }
         if (!syncTrouble) item(key = "synced") {
@@ -212,22 +197,4 @@ private fun OverviewHeader(session: WorkoutSession, paused: Boolean, nowEpochMs:
     }
 }
 
-/** Resume leads the page while paused, when it is the one thing to do; Pause waits below the exercises. */
-private fun TransformingLazyColumnScope.pauseItem(paused: Boolean, enabled: Boolean, onClick: () -> Unit, spec: TransformationSpec) {
-    item(key = if (paused) "resume" else "pause") {
-        FilledTonalButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().listRow(this, spec),
-            transformation = SurfaceTransformation(spec),
-            colors = secondaryButtonColors(),
-            icon = { WearIcon(if (paused) R.drawable.ic_play else R.drawable.ic_pause, null, Modifier.size(ButtonDefaults.IconSize)) },
-            // One line at any text size: a second one ran under the page dots.
-            label = { FittedText(if (paused) listOf("Resume workout", "Resume") else listOf("Pause workout", "Pause")) }
-        )
-    }
-}
-
 private const val PROGRESS_WIDTH = 0.5f
-// A button label stops at three lines unless told otherwise, which cut long names at large text.
-private const val NAME_LINES = 6

@@ -3,7 +3,6 @@ package com.workoutapp.wear.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,11 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import com.workoutapp.wear.R
 import com.workoutapp.wear.ui.theme.Palette
 
 // A path, not a sentence: the watch has room for where to go, and the phone says what to do there.
@@ -44,13 +40,7 @@ fun PairPrompt(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (pairingCode == null) {
-            Button(
-                onClick = onStartPairing,
-                enabled = !busy,
-                // Sized to its label and centred, like the other single actions in a list.
-                icon = { WearIcon(R.drawable.ic_watch, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text("Pair again") }
-            )
+            PillButton(listOf("Pair again", "Pair"), PillTone.Primary, enabled = !busy, onStartPairing)
         } else {
             Text("Pairing code", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             PairingCodeText(pairingCode)

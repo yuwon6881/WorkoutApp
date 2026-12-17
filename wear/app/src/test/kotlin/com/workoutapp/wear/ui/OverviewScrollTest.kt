@@ -9,7 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -98,14 +100,17 @@ class OverviewScrollTest {
     /** Down the list until the row is well clear of the bottom of the face. */
     private fun scrollTo(text: String) {
         repeat(12) {
-            val node = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+            val node = rule.onAllNodes(named(text), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
             if (node != null && node.positionInRoot.y < rule.onRoot().fetchSemanticsNode().size.height * 0.6f) return
             drag(dy = -0.3f)
         }
         error("$text never came into view")
     }
 
-    private fun rowTop(text: String): Float = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+    /** A pill says its name as a description, the other rows as text. */
+    private fun named(text: String) = hasText(text) or hasContentDescription(text)
+
+    private fun rowTop(text: String): Float = rule.onAllNodes(named(text), useUnmergedTree = true).onFirst().fetchSemanticsNode().positionInRoot.y
 
     /** Moves the finger by a share of the face, slowly enough that nothing is flung. */
     private fun drag(dx: Float = 0f, dy: Float = 0f) {

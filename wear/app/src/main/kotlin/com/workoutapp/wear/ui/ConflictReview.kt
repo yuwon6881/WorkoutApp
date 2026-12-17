@@ -3,24 +3,19 @@ package com.workoutapp.wear.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
-import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import com.google.gson.JsonParser
-import com.workoutapp.wear.R
 import com.workoutapp.wear.data.PendingOperation
 import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.data.WorkoutSet
@@ -73,27 +68,8 @@ fun ConflictReview(
         if (pairingPromptVisible(pairingRequired, pairingCode)) item {
             PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, Modifier.listRow(this, spec))
         }
-        item {
-            Button(
-                onClick = { onResolve(true) },
-                enabled = !busy && !finishAlreadyDone,
-                modifier = Modifier.fillMaxWidth().listRow(this, spec),
-                transformation = SurfaceTransformation(spec),
-                icon = { WearIcon(R.drawable.ic_watch, null, Modifier.size(ButtonDefaults.SmallIconSize)) },
-                label = { Text(if (busy) "Saving…" else "Keep watch") }
-            )
-        }
-        item {
-            FilledTonalButton(
-                onClick = { onResolve(false) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().listRow(this, spec),
-                transformation = SurfaceTransformation(spec),
-                colors = secondaryButtonColors(),
-                icon = { WearIcon(R.drawable.ic_sync, null, Modifier.size(ButtonDefaults.SmallIconSize)) },
-                label = { Text("Use WorkoutApp") }
-            )
-        }
+        pillItem("keep-watch", listOf(if (busy) "Saving…" else "Keep watch"), PillTone.Primary, enabled = !busy && !finishAlreadyDone) { onResolve(true) }
+        pillItem("keep-app", listOf("Keep app"), PillTone.Neutral, enabled = !busy, description = "Keep WorkoutApp's version") { onResolve(false) }
         if (!error.isNullOrBlank()) item { Feedback(null, error, Modifier.listRow(this, spec)) }
     }
 }

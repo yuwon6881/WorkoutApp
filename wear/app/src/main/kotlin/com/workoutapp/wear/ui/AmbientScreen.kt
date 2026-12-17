@@ -45,7 +45,7 @@ fun AmbientScreen(snapshot: WorkoutSnapshot?, nowEpochMs: Long) {
                 color = Palette.Muted, maxLines = 1)
             ambientLines(snapshot, nowEpochMs, time).forEachIndexed { index, line ->
                 Text(line, style = if (index == 0) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
-                    color = Palette.Faint, textAlign = TextAlign.Center, maxLines = if (index == 0) 3 else 1,
+                    color = Palette.Faint, textAlign = TextAlign.Center, maxLines = if (index == 0) 2 else 1,
                     overflow = TextOverflow.Ellipsis)
             }
         }

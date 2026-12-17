@@ -39,10 +39,15 @@ fun exercisePlans(snapshot: WorkoutSnapshot, currentId: String): Map<String, Exe
         // The exercise that is on has its reps and load on the set page, one swipe away.
         val (reps, load) = if (done || place == ExercisePlace.Now) null to null
             else workingTarget(snapshot.copy(activeExerciseId = exercise.id))
-        val standing = (lead + sets).joinToString(" · ")
-        // The target takes a line of its own, so it never breaks between a number and its unit.
-        val lines = listOf(listOf(reps, load), listOf(load), listOf(reps), emptyList())
-            .map { target -> listOf(standing, target.filterNotNull().joinToString(" · ")).filter(String::isNotEmpty).joinToString("\n") }
+        val untouched = progress.doneSets == 0
+        // "3 × 8–10" is the lifter's shorthand, and keeps a row to one line beside its load.
+        val work = when {
+            reps == null -> sets
+            untouched -> "${progress.plannedSets} × ${reps.removeSuffix(" reps")}"
+            else -> "$sets · $reps"
+        }
+        val lines = listOf(lead + listOfNotNull(work, load), lead + work, lead + sets, lead.takeLast(1) + sets, listOf(work), listOf(sets))
+            .map { it.joinToString(" · ") }
             .distinct()
         exercise.id to ExercisePlan(place, lines)
     }

@@ -11,11 +11,11 @@ class ExercisePlanTest {
     fun `rows say what is done, what is on, and what the next one needs`() {
         val plans = exercisePlans(snapshot(), "bench")
         assertEquals("Now · 1 of 4 sets", first(plans, "bench"))
-        assertEquals("Next · 3 sets\n8–10 reps · 30 kg", first(plans, "incline"))
+        assertEquals("Next · 3 × 8–10 · 30 kg", first(plans, "incline"))
         // No load is known for this one, and none is made up.
-        assertEquals("3 sets\n12–15 reps", first(plans, "lateral"))
-        assertEquals("3 sets\n10–12 reps", first(plans, "dips"))
-        assertEquals("Next · 3 sets", plans.getValue("incline").lines.last())
+        assertEquals("3 × 12–15", first(plans, "lateral"))
+        assertEquals("3 × 10–12", first(plans, "dips"))
+        assertEquals("3 sets", plans.getValue("incline").lines.last())
     }
 
     @Test
@@ -23,13 +23,13 @@ class ExercisePlanTest {
         val midway = snapshot(session = FakeWorkouts.midway, activeExerciseId = "incline")
         val fromFirst = exercisePlans(midway, "incline")
         assertEquals("Done · 4 sets", first(fromFirst, "bench"))
-        assertEquals("A2 · Next · 3 sets\n12–15 reps", first(fromFirst, "lateral"))
+        assertEquals("A2 · Next · 3 × 12–15", first(fromFirst, "lateral"))
         assertEquals(ExercisePlace.Next, exercisePlans(midway, "lateral").getValue("incline").place)
     }
 
     @Test
     fun `an exercise still warming up shows its working target`() {
         val plans = exercisePlans(snapshot(session = FakeWorkouts.warmupFirst), "incline")
-        assertEquals("4 sets\n6–8 reps · 40 kg", first(plans, "bench").removePrefix("Next · "))
+        assertEquals("4 × 6–8 · 40 kg", first(plans, "bench").removePrefix("Next · "))
     }
 }

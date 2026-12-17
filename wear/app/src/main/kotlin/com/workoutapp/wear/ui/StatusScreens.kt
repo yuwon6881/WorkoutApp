@@ -108,8 +108,7 @@ fun TransformingLazyColumnScope.disconnectItem(
     onClick: () -> Unit
 ) {
     item(key = "disconnect") {
-        // Left out of the list's edge morphing, which would shrink it as it scrolls.
-        Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             DisconnectButton(enabled, onClick, blockedBySync = blockedBySync)
         }
     }
