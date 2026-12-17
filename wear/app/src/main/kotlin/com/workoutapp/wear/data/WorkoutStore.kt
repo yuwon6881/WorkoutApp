@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import com.google.gson.JsonObject
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -143,17 +142,16 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     /**
-     * Enqueues a draft (unlogged) set edit, replacing any still-unattempted draft edit for the same
-     * set so rapid crown/keypad adjustments send one clean PATCH instead of piling up duplicates.
+     * Enqueues a draft (unlogged) set edit, replacing a still-unattempted draft waiting last in line for the
+     * same set so rapid crown/keypad adjustments send one clean PATCH instead of piling up duplicates. Taking
+     * a logged set back is not a draft: it stays queued ahead, to be sent or reviewed on its own.
      */
     @Synchronized
     fun enqueueOrReplaceDraftIfCurrent(expected: WorkoutSnapshot, snapshot: WorkoutSnapshot, operation: PendingOperation) {
         if (readSnapshot() != expected) throw SnapshotChangedException()
         val pending = pendingOperations()
-        val existingDraft = pending.lastOrNull { op ->
-            !op.attempted && op.type == "set" && op.sessionId == operation.sessionId && op.setId == operation.setId &&
-                runCatching { gson.fromJson(op.requestJson, JsonObject::class.java)?.get("done")?.asBoolean == false }.getOrDefault(false)
-        }
+        val existingDraft = pending.lastOrNull { it.type == "set" && it.sessionId == operation.sessionId && it.setId == operation.setId }
+            ?.takeIf { !it.attempted && SyncMergePolicy.isDraft(it) }
         val db = writableDatabase
         db.beginTransaction()
         try {

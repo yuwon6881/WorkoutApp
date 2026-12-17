@@ -6,6 +6,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
@@ -33,15 +34,32 @@ class SyncDispatcherTest {
     }
 
     @Test
-    fun `a failed sync keeps the waiting work and its backoff, while a new edit replaces it`() {
-        dispatcher.ensureRetry()
+    fun `edits made while the server is refusing are each tried once and leave the backoff running`() {
+        val sends = AtomicInteger()
+        val refused = SyncDispatcher(context) { sends.incrementAndGet(); error("429") }
+        refused.ensureRetry()
         val waiting = queued()
 
-        dispatcher.ensureRetry()
-        assertEquals("A retry that restarts the work skips its backoff", waiting, queued())
+        repeat(5) { refused.sendNow() }
+        val until = System.currentTimeMillis() + 5_000
+        while (sends.get() < 5 && System.currentTimeMillis() < until) Thread.sleep(10)
+        Thread.sleep(100)
 
-        dispatcher.sendNow()
-        assertNotEquals("A fresh edit must not sit behind an old backoff", waiting, queued())
+        assertEquals("Every edit is still sent at once", 5, sends.get())
+        assertEquals("Work restarted by an edit skips its backoff", waiting, queued())
+    }
+
+    @Test
+    fun `an outage after the queue was sent starts a backoff of its own`() {
+        dispatcher.ensureRetry()
+        val old = queued()
+        dispatcher.markSettled()
+
+        dispatcher.ensureRetry()
+        val fresh = queued()
+        assertNotEquals("A new failure must not sit behind an old backoff", old, fresh)
+        dispatcher.ensureRetry()
+        assertEquals(fresh, queued())
     }
 
     private fun queued() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(SyncDispatcher.SYNC_WORK).get()

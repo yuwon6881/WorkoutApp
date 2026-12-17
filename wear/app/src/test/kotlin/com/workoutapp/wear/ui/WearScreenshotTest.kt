@@ -26,6 +26,7 @@ class WearScreenshotTest {
     @Test
     fun rendersEveryScreenStateOnEveryWatch() {
         assertCountdownMoves()
+        WATCH_DEVICES.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
         WATCH_DEVICES.forEach { device ->
             screens().forEach { (name, content) ->
                 val file = renderScreen(device, name, content = content)

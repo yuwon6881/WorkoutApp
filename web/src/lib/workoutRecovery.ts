@@ -381,9 +381,19 @@ export async function setConflict(accountId: string, conflict: boolean, serverSe
 /// Removes the account's device copy. Given a session, it removes the copy only when it belongs to
 /// that workout, so ending a workout opened elsewhere never erases a log made on this device.
 export async function clearRecovery(accountId: string, sessionId?: string): Promise<boolean> {
+  return removeRecovery(accountId, record => !sessionId || record.sessionId === sessionId);
+}
+
+/// Lets go of a workout another device ended, unless something logged here is still waiting to be sent.
+/// The check shares the delete's turn in the write queue, so an edit made in between is never erased.
+export async function clearSettledRecovery(accountId: string, sessionId: string): Promise<boolean> {
+  return removeRecovery(accountId, record => record.sessionId === sessionId && record.operations.length === 0);
+}
+
+async function removeRecovery(accountId: string, removable: (record: WorkoutRecoveryRecord) => boolean): Promise<boolean> {
   return serializeWrite(accountId, async () => {
     const record = await getRecovery(accountId);
-    if (sessionId && record && record.sessionId !== sessionId) return false;
+    if (record && !removable(record)) return false;
     await getRecoveryStorage().delete(accountId);
     for (const exercise of record?.draft.exercises ?? [])
       for (const set of exercise.sets) discardStopwatch(set.id);

@@ -407,6 +407,54 @@ class WorkoutSyncCoordinatorTest {
         store.close()
     }
 
+    @Test
+    fun `an undo survives changing the reps after it, and syncs over an unrelated phone edit`() = runBlocking {
+        val (store, logged, undone) = undoThenChangeReps()
+        assertEquals(listOf("undo", "reps"), store.pendingOperations().map { it.id })
+
+        val gateway = FakeWorkoutGateway(patchSession(logged, "set-2", 42.5, 9).copy(revision = 5))
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertEquals(false, outcome.pending)
+        val set = gateway.remote.exercises.single().sets.first { it.id == "set-1" }
+        assertEquals(false, set.done)
+        assertEquals(6, set.reps)
+        assertEquals(false, store.readSnapshot()!!.session.exercises.single().sets.first { it.id == "set-1" }.done)
+        assertEquals(undone.id, gateway.remote.id)
+        store.close()
+    }
+
+    @Test
+    fun `an undo the phone's edit collides with goes to review instead of vanishing`() = runBlocking {
+        val (store, logged, _) = undoThenChangeReps()
+        // The phone corrected the same logged set meanwhile.
+        val gateway = FakeWorkoutGateway(patchSession(logged, "set-1", 70.0, 8).copy(revision = 5))
+
+        val outcome = WorkoutSyncCoordinator(context, store, gateway).syncPending()
+
+        assertTrue(outcome.conflict)
+        assertEquals("undo", store.pendingOperations().first().id)
+        assertEquals("undo", store.readSnapshot()!!.conflictOperationId)
+        store.close()
+    }
+
+    /** Set 1 is logged in WorkoutApp; offline, the watch takes it back and then turns the crown on its reps. */
+    private fun undoThenChangeReps(): Triple<WorkoutStore, WorkoutSession, WorkoutSession> {
+        val logged = patchSession(session(), "set-1", 60.0, 8)
+        fun open(reps: Int) = logged.copy(exercises = logged.exercises.map { exercise ->
+            exercise.copy(sets = exercise.sets.map { if (it.id == "set-1") it.copy(done = false, reps = reps) else it })
+        })
+        val undone = open(8)
+        val store = WorkoutStore(context)
+        store.enqueue(undone.toSnapshot(), openOperation("undo", logged, 8))
+        store.enqueueOrReplaceDraftIfCurrent(undone.toSnapshot(), open(7).toSnapshot(), openOperation("first", undone, 7))
+        store.enqueueOrReplaceDraftIfCurrent(open(7).toSnapshot(), open(6).toSnapshot(), openOperation("reps", open(7), 6))
+        return Triple(store, logged, undone)
+    }
+
+    private fun openOperation(id: String, baseline: WorkoutSession, reps: Int) =
+        setOperation(id, "set-1", baseline, 60.0, reps, 0).let { it.copy(requestJson = it.requestJson.replace("\"done\":true", "\"done\":false")) }
+
     private fun setOperation(id: String, setId: String, baseline: WorkoutSession, weightKg: Double, reps: Int, sequence: Long) = PendingOperation(
         sequence = sequence,
         id = id,

@@ -51,6 +51,7 @@ class WorkoutOngoingService : Service() {
     private var restAlert: Runnable? = null
     private var timerAlert: Runnable? = null
     private var restWakeLock: PowerManager.WakeLock? = null
+    private lateinit var quietCheck: QuietWorkoutCheck
     private var sessionName = "Workout"
     private var lastNotificationKey: String? = null
     /** When this service last took in a changed workout, on the clock that keeps running through sleep. */
@@ -62,6 +63,11 @@ class WorkoutOngoingService : Service() {
         super.onCreate()
         store = WorkoutStore.get(applicationContext)
         createNotificationChannel()
+        quietCheck = QuietWorkoutCheck(this, handler, pollScope, { SystemClock.elapsedRealtime() - changedAtMs }) {
+            val repository = WorkoutRepository.get(applicationContext)
+            // Answered while the watch was up anyway, by the screen or by the polling here.
+            if (!repository.readWithin(HELD_POLL_MS + SCREEN_READ_MS)) repository.refresh()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -100,7 +106,7 @@ class WorkoutOngoingService : Service() {
         val key = notificationKey(snapshot)
         if (key != lastNotificationKey) {
             lastNotificationKey = key
-            runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(snapshot)) }
+            post(buildNotification(snapshot))
         }
         scheduleAlerts(snapshot)
         startPhoneChangePolling()
@@ -171,7 +177,9 @@ class WorkoutOngoingService : Service() {
         pollJob?.cancel()
         restAlert?.let(handler::removeCallbacks)
         timerAlert?.let(handler::removeCallbacks)
+        handler.removeCallbacks(endRestComplete)
         releaseRestWakeLock()
+        quietCheck.stop()
         pollScope.cancel()
         super.onDestroy()
     }
@@ -284,13 +292,14 @@ class WorkoutOngoingService : Service() {
     /**
      * Holds the CPU through the last pending alert, and for a few minutes after the workout last
      * changed, so a set logged on the phone between rests still reaches a watch whose screen is off.
-     * A workout left open and untouched lets the watch sleep.
+     * A workout left open and untouched lets the watch sleep; [QuietWorkoutCheck] then looks in briefly.
      */
     private fun stayAwake(snapshot: WorkoutSnapshot?, lastAlertAt: Long?) {
         val following = snapshot != null && snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish
         val alertMs = lastAlertAt?.let { it - System.currentTimeMillis() + WAKE_LOCK_GRACE_MS } ?: 0L
         val awakeMs = maxOf(alertMs, if (following) FOLLOW_PHONE_MS else 0L)
         if (awakeMs <= 0L) releaseRestWakeLock() else holdRestWakeLock(awakeMs)
+        if (snapshot != null && snapshot.session.active && !snapshot.pendingFinish) quietCheck.scheduleAfter(awakeMs) else quietCheck.cancel()
     }
 
     /**
@@ -345,15 +354,34 @@ class WorkoutOngoingService : Service() {
                 if (store.claimRestAlert(generation)) {
                     vibrateAlert(this@WorkoutOngoingService)
                 }
-                val manager = getSystemService(NotificationManager::class.java)
-                runCatching { manager.notify(NOTIFICATION_ID, buildNotification(store.readSnapshot(), "Rest complete • Tap to return")) }
                 restAlert = null
+                // A rest replaced meanwhile is not over; its own alert is armed by the change that replaced it.
+                if (store.readSnapshot()?.alertedRestGeneration == generation) showRestComplete()
                 if (timerAlert == null) stayAwake(store.readSnapshot(), null)
             }
         }
         restAlert = alert
         handler.postDelayed(alert, (deadline - System.currentTimeMillis()).coerceAtLeast(0L))
         return deadline
+    }
+
+    /** Says the rest is over for a moment, then the chip counts the workout again. Any change sooner does the same. */
+    private fun showRestComplete() {
+        lastNotificationKey = REST_COMPLETE
+        post(buildNotification(store.readSnapshot(), "Rest complete • Tap to return"))
+        handler.removeCallbacks(endRestComplete)
+        handler.postDelayed(endRestComplete, REST_COMPLETE_MS)
+    }
+
+    private val endRestComplete = Runnable {
+        val snapshot = store.readSnapshot()
+        if (lastNotificationKey != REST_COMPLETE || snapshot == null) return@Runnable
+        lastNotificationKey = notificationKey(snapshot)
+        post(buildNotification(snapshot))
+    }
+
+    private fun post(notification: Notification) {
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification) }
     }
 
     private fun holdRestWakeLock(timeoutMs: Long) {
@@ -380,6 +408,9 @@ class WorkoutOngoingService : Service() {
         private const val ACTION_START = "com.workoutapp.wear.START"
         private const val ACTION_REST = "com.workoutapp.wear.REST"
         private const val ACTION_UPDATE = "com.workoutapp.wear.UPDATE"
+        /** Stands in for the notification key while "Rest complete" shows, so the next change always redraws it. */
+        private const val REST_COMPLETE = "rest-complete"
+        private const val REST_COMPLETE_MS = 15_000L
         private const val WAKE_LOCK_GRACE_MS = 10_000L
         private const val POLL_MS = 10_000L
         /** As long as WorkoutApp holds a question; it answers a change at once, so asking sooner only costs battery. */

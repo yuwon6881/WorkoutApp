@@ -1,14 +1,22 @@
 package com.workoutapp.wear.service
 
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibratorManager
 import com.workoutapp.wear.data.SetTimerSnapshot
 import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.data.WorkoutSnapshot
 import com.workoutapp.wear.data.WorkoutStore
+import java.time.Duration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -25,6 +33,7 @@ import org.robolectric.Shadows
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.ShadowVibrator
 
@@ -263,6 +272,87 @@ class WorkoutOngoingServiceTest {
 
         assertNotNull(privateField(controller, "timerAlert"))
     }
+
+    @Test
+    fun `the chip says rest complete for a moment, then counts the workout again without another change`() {
+        val open = snapshot(restEndsAt = null, generation = null).let { it.copy(session = it.session.copy(startedAt = "2026-09-27T09:00:00Z")) }
+        store.saveSnapshot(open.copy(restEndsAtEpochMs = now() + 50, restGeneration = "rest"))
+        val controller = newService()
+        dispatch(controller, 1)
+        val alert = restAlert(controller)
+        Thread.sleep(80)
+        alert.run()
+        assertEquals("Rest complete • Tap to return", chipText())
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16))
+        assertEquals("Workout active • Tap to return", chipText())
+    }
+
+    @Test
+    fun `a set that starts no rest takes rest complete off the chip at once`() {
+        store.saveSnapshot(snapshot(restEndsAt = now() + 50, generation = "rest"))
+        val controller = newService()
+        dispatch(controller, 1)
+        val alert = restAlert(controller)
+        Thread.sleep(80)
+        alert.run()
+        assertEquals("Rest complete • Tap to return", chipText())
+        WorkoutOngoingService.update(context, "Test workout")
+        idle()
+        assertEquals("Workout active • Tap to return", chipText())
+    }
+
+    @Test
+    fun `a quiet workout is checked on by waking the watch, until it is paused away, finished or forgotten`() {
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
+        val controller = newService()
+        dispatch(controller, 1)
+        val alarms = Shadows.shadowOf(context.getSystemService(AlarmManager::class.java))
+        val first = alarms.scheduledAlarms.single()
+        assertEquals(AlarmManager.ELAPSED_REALTIME_WAKEUP, first.type)
+        // The wake lock covers two minutes after a change; the check follows a minute later.
+        assertEquals(180_000.0, (first.triggerAtMs - SystemClock.elapsedRealtime()).toDouble(), 2_000.0)
+
+        // A rest starting moves it behind the buzz, which the CPU is held for.
+        store.saveSnapshot(snapshot(restEndsAt = now() + 300_000, generation = "rest"))
+        WorkoutOngoingService.startRest(context, "Test workout")
+        idle()
+        assertEquals(370_000.0, (alarms.scheduledAlarms.single().triggerAtMs - SystemClock.elapsedRealtime()).toDouble(), 2_000.0)
+
+        controller.destroy()
+        controllers.remove(controller)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `each check asks once, lets the watch sleep again and plans the next, but not for a forgotten workout`() {
+        val alarms = Shadows.shadowOf(context.getSystemService(AlarmManager::class.java))
+        var asked = 0
+        var quiet = 5 * 60_000L
+        val check = QuietWorkoutCheck(context, Handler(Looper.getMainLooper()), CoroutineScope(Dispatchers.Unconfined), { quiet }) {
+            asked++
+            assertTrue("The CPU is held while asking", latestWakeLock().isHeld)
+            error("offline")
+        }
+        check.scheduleAfter(0L)
+        fireAlarm(alarms)
+        assertEquals(1, asked)
+        assertFalse(latestWakeLock().isHeld)
+        assertEquals("A failed check does not end the checks", 1, alarms.scheduledAlarms.size)
+
+        quiet = QuietWorkoutCheck.FORGOTTEN_AFTER_MS
+        fireAlarm(alarms)
+        assertEquals(2, asked)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        check.stop()
+    }
+
+    private fun fireAlarm(alarms: ShadowAlarmManager) {
+        alarms.fireAlarm(alarms.scheduledAlarms.single())
+        idle()
+    }
+
+    private fun chipText(): String? = Shadows.shadowOf(context.getSystemService(NotificationManager::class.java))
+        .allNotifications.single().extras.getString(Notification.EXTRA_TEXT)
 
     private fun privateField(controller: ServiceController<WorkoutOngoingService>, name: String): Any? {
         val field = WorkoutOngoingService::class.java.getDeclaredField(name)

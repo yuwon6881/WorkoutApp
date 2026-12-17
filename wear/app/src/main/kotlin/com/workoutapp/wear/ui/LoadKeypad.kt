@@ -130,11 +130,11 @@ private fun RowScope.Key(label: String?, description: String? = label, quiet: Bo
         Modifier
             .weight(1f)
             .fillMaxHeight()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (description != null) contentDescription = description }
             .padding(KEY_GAP / 2)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (quiet) Palette.SurfaceRaised else Palette.SurfaceHover)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (description != null) contentDescription = description },
+            .background(if (quiet) Palette.SurfaceRaised else Palette.SurfaceHover),
         contentAlignment = Alignment.Center
     ) {
         if (label == null) WearIcon(R.drawable.ic_backspace, null, Modifier.size(18.dp), tint = Palette.Text)

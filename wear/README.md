@@ -86,7 +86,7 @@ For that review, demonstrate the manual workflow: start or discover an active wo
 
 The watch and the phone each talk to the API, so neither needs the other nearby. Both must be online.
 
-- An edit on the watch is sent at once by `SyncDispatcher`; WorkManager sends it later if the app closed or the connection dropped.
+- An edit on the watch is sent at once by `SyncDispatcher`; WorkManager sends it later if the app closed or the connection dropped. While the server is refusing, each new edit is tried once and leaves that waiting work on its own backoff. Taking a logged set back is kept apart from later changes to its values, so it is always sent or reviewed.
 - With the screen on, the watch keeps one request waiting for the next change (see below) and reads everything again after 30 quiet seconds. An unchanged workout answers `304`. Failures are retried after 1, 4 and then every 10 s.
 - With the screen off, `WorkoutOngoingService` keeps the same request waiting, 15 s at a time, and times one to end 2 s before a rest does. It asks on a timer instead while the workout is paused (30 s), after two failures in a row (30 s) and after 10 minutes with no change (60 s); the next change brings the waiting back.
 - The phone keeps a request waiting at `GET /api/workouts/active/version` while the workout is in use on screen, and in the Android app behind the lock screen, as far as Android lets the page run. The changed workout comes with the answer (`web/src/lib/liveWorkoutSync.ts`). After 10 minutes with no touch, edit or change it asks every 15 s on screen and every 60 s behind the lock screen; after an hour every 60 s on screen and not at all behind the lock screen. A touch, an edit or reopening the app asks at once.
@@ -111,7 +111,7 @@ While a workout is open the app stays in front after the screen times out, so it
 
 Wear OS suspends the CPU when the screen dims or turns off. To ensure the end-of-rest vibration fires promptly:
 - `WorkoutOngoingService` holds a bounded `PARTIAL_WAKE_LOCK` through the last pending alert (`deadline - now + 10s grace`).
-- It also holds it for 2 minutes after the workout last changed, so a set logged or a rest started on the phone reaches a watch whose screen is off. After 2 quiet minutes the watch sleeps and catches up when it next wakes.
+- It also holds it for 2 minutes after the workout last changed, so a set logged or a rest started on the phone reaches a watch whose screen is off. After 2 quiet minutes the watch may sleep. It then wakes for a moment about once a minute to ask WorkoutApp what changed (`QuietWorkoutCheck`, an alarm rather than a longer lock), so a rest of a minute or more started on the phone still buzzes on time. A shorter one can end before the next look. After an hour without a change it stops asking until the screen next turns on.
 - It is released when the workout is paused or finished, or the service is destroyed, and replaced whenever a rest changes.
 - This uses more battery than holding it for rests alone. How much has not been measured.
 - Alert claims are guarded by generation IDs (`store.claimRestAlert(generation)`), ensuring exactly-once vibration per rest period.

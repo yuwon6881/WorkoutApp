@@ -483,6 +483,7 @@ class WorkoutRepository private constructor(context: Context) {
         }
         val outcome = sync.syncPending()
         if (outcome.sessionExpired) secureStore.clearDeviceSession()
+        if (!outcome.pending) dispatcher.markSettled()
         return outcome
     }
 

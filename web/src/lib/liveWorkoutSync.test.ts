@@ -15,7 +15,7 @@ vi.mock('./recoveryStorage', () => ({
 const server = vi.hoisted(() => ({ activeWorkoutVersion: vi.fn(), getWorkout: vi.fn() }));
 vi.mock('./api', () => ({ api: server, ApiError: class ApiError extends Error {} }));
 
-const { enqueueSetEdits, getRecovery, persistDraftOnly, startRecovery } = await import('./workoutRecovery');
+const { clearSettledRecovery, enqueueSetEdits, getRecovery, persistDraftOnly, startRecovery } = await import('./workoutRecovery');
 const { checkLiveWorkout } = await import('./liveWorkoutSync');
 const { draftWithStoredChanges, withAdoptedChanges } = await import('./workoutLiveMerge');
 
@@ -155,6 +155,26 @@ describe('following an open workout on another device', () => {
 
     expect((await checkLiveWorkout(live)).kind).toBe('finished');
     expect(await getRecovery('account')).toBeNull();
+  });
+
+  it('keeps a set logged here at the very moment the watch finishes', async () => {
+    serverHolds({ ...session(4, [true, false]), active: false, finishedAt: '2026-12-04T09:00:00.000Z' });
+    // Queued first, so it is written between the check's last read and its delete.
+    const checking = checkLiveWorkout(live);
+    const logging = enqueueSetEdits('account', session(2, [false, true]), { activeIndex: 0 });
+
+    expect((await checking).kind).toBe('none');
+    await logging;
+    expect((await getRecovery('account'))?.operations).toHaveLength(1);
+    expect(sets((await getRecovery('account'))!.draft)[1].done).toBe(true);
+  });
+
+  it('lets go of a settled copy only, checking in the same step as the delete', async () => {
+    const logging = enqueueSetEdits('account', session(2, [false, true]), { activeIndex: 0 });
+    const clearing = clearSettledRecovery('account', 'workout-1');
+    await logging;
+    expect(await clearing).toBe(false);
+    expect((await getRecovery('account'))?.operations).toHaveLength(1);
   });
 
   it('asks for a full read when the exercise list changed or the workout is gone', async () => {

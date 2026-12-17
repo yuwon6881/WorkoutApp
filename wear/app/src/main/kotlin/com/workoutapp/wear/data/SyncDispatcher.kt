@@ -21,17 +21,14 @@ import kotlinx.coroutines.launch
  */
 internal class SyncDispatcher(private val context: Context, private val send: suspend () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var retryScheduled = false
+    /** Set once the queue was sent: work still waiting belongs to an outage that is over, and so does its backoff. */
+    @Volatile private var settled = false
 
-    /** Call after every local edit. */
+    /**
+     * Call after every local edit. It is sent directly once, so it never waits behind an old backoff, and
+     * background work is left alone: restarting it for each edit had a busy server asked again without a pause.
+     */
     fun sendNow() {
-        // When a previous sync is sitting in a WorkManager backoff after an offline stretch, replace it
-        // so the fresh edit is not held behind the old backoff; otherwise try sending directly first
-        // and only schedule WorkManager if the immediate send fails, avoiding JobScheduler/DB churn.
-        if (retryScheduled) {
-            retryScheduled = false
-            schedule(ExistingWorkPolicy.REPLACE)
-        }
         scope.launch {
             try {
                 send()
@@ -47,12 +44,17 @@ internal class SyncDispatcher(private val context: Context, private val send: su
     /**
      * Call after a sync that could not finish. Work already waiting is kept along with its backoff:
      * replacing it here would restart it at once, and from inside the worker it would cancel that worker
-     * and start another, so a server answering with errors was asked again without a pause.
+     * and start another, so a server answering with errors was asked again without a pause. Only work left
+     * over from before the queue was last sent is replaced.
      */
     fun ensureRetry() {
-        retryScheduled = true
-        schedule(ExistingWorkPolicy.KEEP)
+        val leftover = settled
+        settled = false
+        schedule(if (leftover) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP)
     }
+
+    /** Call when nothing is left to send. */
+    fun markSettled() { settled = true }
 
     private fun schedule(policy: ExistingWorkPolicy) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

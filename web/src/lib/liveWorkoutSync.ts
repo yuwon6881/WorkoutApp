@@ -1,7 +1,7 @@
 import type { Session } from '../types';
 import { api } from './api';
 import { takeRemoteChanges } from './workoutLiveMerge';
-import { clearRecovery, getRecovery, type WorkoutRecoveryRecord } from './workoutRecovery';
+import { clearSettledRecovery, getRecovery, type WorkoutRecoveryRecord } from './workoutRecovery';
 
 /// The open workout as this device last had it from the server.
 export type LiveWorkout = { accountId: string; sessionId: string; revision: number };
@@ -37,10 +37,8 @@ export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal, 
   if (!session.active) {
     // The other device finished it. What was typed here and never logged ends with the workout.
     const latest = await getRecovery(live.accountId);
-    if (latest && latest.sessionId === live.sessionId) {
-      if (latest.operations.length > 0) return { kind: 'none' };
-      await clearRecovery(live.accountId, live.sessionId);
-    }
+    // An edit waiting to be sent keeps the copy; the server refuses it and the lifter reviews both.
+    if (latest?.sessionId === live.sessionId && !await clearSettledRecovery(live.accountId, live.sessionId)) return { kind: 'none' };
     return { kind: 'finished', session };
   }
   const recovery = await takeRemoteChanges(live.accountId, session);
