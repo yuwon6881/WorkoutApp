@@ -28,6 +28,7 @@ import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.PagerScaffoldDefaults
+import com.workoutapp.wear.data.ServerClock
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSnapshot
 import com.workoutapp.wear.service.vibrateAlert
@@ -87,7 +88,7 @@ fun ActiveWorkoutScreen(
     // already in the draft, where a crown edit made after stopping must survive a pause.
     LaunchedEffect(snapshot.setTimers?.get(model.set?.id), session.pausedAt) {
         val timer = snapshot.setTimers?.get(model.set?.id)?.takeIf { it.startedAt != null } ?: return@LaunchedEffect
-        val pauseMs = session.pausedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+        val pauseMs = ServerClock.watchMs(session.pausedAt)
             ?: System.currentTimeMillis()
         val current = if (paused) timer.pause(pauseMs) else timer.resume(System.currentTimeMillis())
         draft.restoreTimer(current)

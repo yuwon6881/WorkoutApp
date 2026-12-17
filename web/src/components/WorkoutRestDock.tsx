@@ -15,7 +15,7 @@ export function WorkoutRestDock({ rest, nextUp = null, disabled, onRestMutate }:
   disabled: boolean;
   onRestMutate?: (action: RestAction, seconds?: number) => void;
 }) {
-  const now = useVisibleClock(rest.endsAt > 0);
+  const now = useVisibleClock(rest.endsAt > 0, rest.endsAt);
   if (restPhase(rest, now) !== 'running') return null;
   return (
     <div className="workout-rest-dock" role="group" aria-label="Rest">

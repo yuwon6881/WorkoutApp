@@ -1,5 +1,6 @@
 import type { SessionRest } from '../types';
 import { commitNativeRestImport, readNativeRestActions, type NativeRestAction } from './platform';
+import { toServerTime } from './serverClock';
 import { getRecovery, writeRecoveryMutation, type WorkoutRecoveryRecord } from './workoutRecovery';
 export { recoveredRestState as committedRestState } from './recoveredRestState';
 
@@ -25,7 +26,8 @@ export function projectNativeRestActions(baseline: WorkoutRecoveryRecord, action
       supersededIds.push(action.id);
       continue;
     }
-    const occurredAt = new Date(action.atMs).toISOString();
+    // The notification stamps its taps on the device's clock; saved rests are in server time.
+    const occurredAt = new Date(toServerTime(action.atMs)).toISOString();
     record.operations.push({ id: action.id, type: 'rest', revision: null, createdAt: occurredAt,
       rest: { revision: record.serverSession.revision, action: action.kind, seconds: action.seconds,
         generation: action.resultingGeneration, occurredAt } });
@@ -49,8 +51,9 @@ function transitionRest(rest: SessionRest, action: NativeRestAction): SessionRes
   }
   const deadline = Date.parse(rest.deadlineUtc ?? '');
   if (!Number.isFinite(deadline)) throw new Error('The saved rest needs review. Notification changes remain on this device.');
-  const next = (delta > 0 ? Math.max(action.atMs, deadline) : deadline) + delta;
-  return next > action.atMs ? { ...rest, generation, durationMs, deadlineUtc: new Date(next).toISOString() } : idle;
+  const atMs = toServerTime(action.atMs);
+  const next = (delta > 0 ? Math.max(atMs, deadline) : deadline) + delta;
+  return next > atMs ? { ...rest, generation, durationMs, deadlineUtc: new Date(next).toISOString() } : idle;
 }
 
 export async function importNativeRestActions(accountId: string, sessionId: string): Promise<WorkoutRecoveryRecord | null> {

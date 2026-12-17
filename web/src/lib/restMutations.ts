@@ -1,7 +1,8 @@
 import type { RestMutationInput, SessionRest } from '../types';
+import { serverNow } from './serverClock';
 
 /// A rest a logged set starts, as the server mutation and the rest state saved with the set.
-export function startedRest(seconds: number, revision: number, now = Date.now()): { generation: string; mutation: RestMutationInput; state: SessionRest } {
+export function startedRest(seconds: number, revision: number, now = serverNow()): { generation: string; mutation: RestMutationInput; state: SessionRest } {
   const generation = crypto.randomUUID();
   return {
     generation,
@@ -18,6 +19,6 @@ export function startedRest(seconds: number, revision: number, now = Date.now())
 }
 
 /// Ends the running rest for every device; the saved rest state is then empty.
-export function skippedRest(revision: number, now = Date.now()): RestMutationInput {
+export function skippedRest(revision: number, now = serverNow()): RestMutationInput {
   return { revision, action: 'skip', generation: crypto.randomUUID(), occurredAt: new Date(now).toISOString() };
 }

@@ -8,6 +8,7 @@ import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import type { SaveQueue } from '../lib/queue';
 import { restTimer } from '../lib/restTimer';
 import { clearStopwatches, pauseStopwatches, resumeStopwatches } from '../lib/setStopwatch';
+import { toDeviceTime } from '../lib/serverClock';
 
 type TimingIntent = { sessionId: string; kind: 'pause' | 'resume'; occurredAt: string; mutationId: string };
 type DurationIntent = { sessionId: string; durationSeconds: number; occurredAt: string; mutationId: string };
@@ -52,7 +53,7 @@ export function useWorkoutOnlineFallback(args: {
       const saved = await applyOnlineTiming(args.sessionId, kind, args.revision.current, intent.mutationId, intent.occurredAt);
       args.serverSession.current = saved;
       args.revision.current = saved.revision;
-      if (kind === 'pause') pauseStopwatches(Date.parse(intent.occurredAt)); else resumeStopwatches(Date.parse(intent.occurredAt));
+      if (kind === 'pause') pauseStopwatches(toDeviceTime(Date.parse(intent.occurredAt))); else resumeStopwatches(toDeviceTime(Date.parse(intent.occurredAt)));
       args.setDraft(saved);
       args.onSaved(saved);
       args.onRecoveryChange(await reconcileDirectTiming(args.accountId, saved, args.preferences).catch(() => null));

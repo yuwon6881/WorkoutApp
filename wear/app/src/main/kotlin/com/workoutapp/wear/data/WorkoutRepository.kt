@@ -239,7 +239,7 @@ class WorkoutRepository private constructor(context: Context) {
         // WorkoutApp only saves a workout with at least one completed working set; queueing one
         // without would sit unsendable on the watch. Unlogged sets are simply left out.
         check(hasLoggedWorkingSet(snapshot.session)) { "Log at least one working set before finishing." }
-        val finishedAt = workoutEventInstant(Instant.now(), snapshot.session).toString()
+        val finishedAt = workoutEventInstant(ServerClock.now(), snapshot.session).toString()
         val mutationId = UUID.randomUUID().toString()
         val request = JsonObject().apply {
             addProperty("revision", snapshot.session.revision)
@@ -280,7 +280,7 @@ class WorkoutRepository private constructor(context: Context) {
         val snapshot = store.readSnapshot() ?: return null
         if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || seconds <= 0) return snapshot
         val now = System.currentTimeMillis()
-        val occurredAt = workoutEventInstant(Instant.ofEpochMilli(now), snapshot.session).toString()
+        val occurredAt = workoutEventInstant(Instant.ofEpochMilli(ServerClock.toServer(now)), snapshot.session).toString()
         val gen = UUID.randomUUID().toString()
         val mutationId = UUID.randomUUID().toString()
         val expectedGen = snapshot.restGeneration ?: snapshot.session.rest?.generation
@@ -304,7 +304,7 @@ class WorkoutRepository private constructor(context: Context) {
             rest = SessionRest(
                 generation = gen,
                 status = "running",
-                deadlineUtc = Instant.ofEpochMilli(nextDeadline).toString(),
+                deadlineUtc = Instant.ofEpochMilli(ServerClock.toServer(nextDeadline)).toString(),
                 pausedRemainingMs = 0,
                 durationMs = nextDuration,
                 originDeviceId = secureStore.deviceId()
@@ -333,7 +333,7 @@ class WorkoutRepository private constructor(context: Context) {
         val endsAt = snapshot.restEndsAtEpochMs
         if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || seconds <= 0 || endsAt == null) return snapshot
         val now = System.currentTimeMillis()
-        val occurredAt = workoutEventInstant(Instant.ofEpochMilli(now), snapshot.session).toString()
+        val occurredAt = workoutEventInstant(Instant.ofEpochMilli(ServerClock.toServer(now)), snapshot.session).toString()
         val shortened = RestPolicy.shortenedDeadline(endsAt, seconds, now)
         val gen = if (shortened == null) null else UUID.randomUUID().toString()
         val mutationId = UUID.randomUUID().toString()
@@ -355,7 +355,7 @@ class WorkoutRepository private constructor(context: Context) {
             else SessionRest(
                 generation = gen,
                 status = "running",
-                deadlineUtc = Instant.ofEpochMilli(shortened).toString(),
+                deadlineUtc = Instant.ofEpochMilli(ServerClock.toServer(shortened)).toString(),
                 pausedRemainingMs = 0,
                 durationMs = nextDuration,
                 originDeviceId = secureStore.deviceId()
@@ -386,7 +386,7 @@ class WorkoutRepository private constructor(context: Context) {
         if (snapshot.restEndsAtEpochMs == null && snapshot.pausedRestRemainingMs == null) return snapshot
         val gen = UUID.randomUUID().toString()
         val mutationId = UUID.randomUUID().toString()
-        val occurredAt = workoutEventInstant(Instant.now(), snapshot.session).toString()
+        val occurredAt = workoutEventInstant(ServerClock.now(), snapshot.session).toString()
         val expectedGen = snapshot.restGeneration ?: snapshot.session.rest?.generation
         val request = JsonObject().apply {
             addProperty("revision", snapshot.session.revision)
@@ -417,6 +417,9 @@ class WorkoutRepository private constructor(context: Context) {
     }
 
     fun clearNotice() = store.clearNotice()
+
+    /** True once per install, so opening a workout asks for notifications without nagging. */
+    fun claimNotificationPrompt(): Boolean = store.claimNotificationPrompt()
 
     suspend fun syncPending(): SyncOutcome = gate.withLock {
         syncLocked().also { outcome -> if (outcome.retryable) dispatcher.ensureRetry() }
@@ -465,7 +468,7 @@ class WorkoutRepository private constructor(context: Context) {
         check(if (pause) snapshot.session.pausedAt == null else snapshot.session.pausedAt != null) {
             if (pause) "This workout is already paused." else "Resume is only available while the workout is paused."
         }
-        val occurredAt = workoutEventInstant(Instant.now(), snapshot.session)
+        val occurredAt = workoutEventInstant(ServerClock.now(), snapshot.session)
         val id = UUID.randomUUID().toString()
         val request = JsonObject().apply {
             addProperty("revision", snapshot.session.revision)
@@ -521,7 +524,7 @@ class WorkoutRepository private constructor(context: Context) {
         val restGeneration = if (shouldRest && restSeconds > 0) UUID.randomUUID().toString() else null
         val restDeadline = if (restGeneration != null) System.currentTimeMillis() + restSeconds * 1_000L else null
         val restDurationMs = if (restGeneration != null) restSeconds * 1_000L else null
-        val restOccurredAt = workoutEventInstant(Instant.now(), snapshot.session).toString()
+        val restOccurredAt = workoutEventInstant(ServerClock.now(), snapshot.session).toString()
         val updatedSessionRest = when {
             shouldRest && restGeneration != null && restDeadline != null -> {
                 val restObj = JsonObject().apply {
@@ -535,7 +538,7 @@ class WorkoutRepository private constructor(context: Context) {
                 SessionRest(
                     generation = restGeneration,
                     status = "running",
-                    deadlineUtc = Instant.ofEpochMilli(restDeadline).toString(),
+                    deadlineUtc = Instant.ofEpochMilli(ServerClock.toServer(restDeadline)).toString(),
                     pausedRemainingMs = 0,
                     durationMs = restDurationMs,
                     originDeviceId = secureStore.deviceId()
@@ -621,7 +624,7 @@ class WorkoutRepository private constructor(context: Context) {
             val becamePaused = local.session.pausedAt == null && projected.pausedAt != null
             val becameResumed = local.session.pausedAt != null && projected.pausedAt == null
             val pauseAtMs = if (becamePaused) {
-                projected.pausedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: nowMs
+                ServerClock.watchMs(projected.pausedAt) ?: nowMs
             } else nowMs
             return timers.filterKeys { it in openSetIds }.mapValues { (_, timer) ->
                 when {

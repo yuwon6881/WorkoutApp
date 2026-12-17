@@ -6,7 +6,7 @@ The standalone Wear OS companion (`wear/`) provides on-wrist logging and rest ti
 
 - **Active workout pairing & discovery**: Discovers the active workout started on phone or web via a short 5-minute approval code.
 - **Manual strength logging**: Interactive entry and crown-adjusted editing of reps, load (typed on a keypad or stepped; kg/lb, total or per-side, weighted/assisted/bodyweight, warm-ups, empty-load carry-forward), RIR (respecting the account RIR toggle), and timed holds (countdown or count-up) with undo of the last logged set.
-- **Rest timer & ongoing activity**: Tracks prescribed rest intervals (−30/+30 s and skip, synced two-way with the phone), presents an active ongoing activity chip on the watch face, and buzzes with a single vibration when rest completes.
+- **Rest timer & ongoing activity**: Tracks prescribed rest intervals (−30/+30 s and skip, synced two-way with the phone), presents an active ongoing activity chip on the watch face, and buzzes once (two pulses, as an alarm, so silent mode and battery saver do not mute it) when rest completes.
 - **Offline queue & conflict safeguards**: Queues watch edits in local SQLite for ordered replay. Revision-only server bumps rebase cleanly; edits that were already made on the phone, or that only clash with a suggested load, settle on their own. Only the same set logged with different values, or external edits during session finish, are held for user review.
 - **Live sync**: See [Live sync with the phone](#live-sync-with-the-phone).
 
@@ -91,6 +91,17 @@ The watch and the phone each talk to the API, so neither needs the other nearby.
 - With the screen off, `WorkoutOngoingService` asks every 10 s (30 s while paused), and once more 2 s before a rest ends. After two failures in a row it asks every 30 s, and after 10 minutes with no change every 60 s; the next change brings the 10 s pace back.
 - The phone asks `GET /api/workouts/active/version` every 2 s while the workout is open on screen, and about every 10 s behind the lock screen in the Android app, as far as Android lets the page run. It reads the workout only when the revision moved (`web/src/lib/liveWorkoutSync.ts`). After 10 minutes with no touch, edit or change it asks every 15 s on screen and every 60 s behind the lock screen; after an hour every 60 s on screen and not at all behind the lock screen. A touch, an edit or reopening the app asks at once.
 - Edits made on both at once are merged. The lifter is asked only when the same set was logged with different values, the exercise list changed on one side while the other had edits waiting, or the workout was finished over a change made elsewhere. A set logged on the watch for an exercise the phone has since swapped is not saved; a notice gives its values.
+
+## One clock for the rest
+
+A rest is stored as a deadline in server time, while the watch and the phone each count on their own clock. Every API answer carries `X-Workout-Time` (when the request arrived and when its answer left, in milliseconds), and each device keeps its best measurement of how far its clock is off. Deadlines are converted when read and edits when sent, and both displays change on the deadline's own second. A server without the header leaves both devices on their own clocks.
+
+## Staying on screen
+
+While a workout is open the app stays in front after the screen times out, so it is there again on waking:
+- With always-on display on, `AmbientScreen` shows the time, the exercise and when the rest ends, redrawn about once a minute. The normal screen stays underneath, so a half-entered set is kept.
+- Wear OS moves an app without an ongoing activity behind the watch face about a minute after the screen dims. The ongoing activity is a notification, so it needs the notification permission: the watch asks once when a workout opens, and Overview keeps an **Allow notifications** button until it is granted.
+- Pressing the crown still leaves the app. The watch-face chip returns to it.
 
 ## Rest wake lock lifecycle
 

@@ -4,6 +4,7 @@ import { hasNativeWorkoutStore, isNative, nativeKeepAwake, notificationPermissio
 import { REST_ALERTS_CHANGED_EVENT } from './restAlertDelivery';
 import { recoveredRestState } from './recoveredRestState';
 import type { NativeSetCard } from './notificationSetLogging';
+import { toDeviceTime } from './serverClock';
 
 /// Rest uses a deadline so its display stays accurate when the browser suspends the page. The
 /// local record is scoped to the signed-in account and active workout; it is never an authority
@@ -22,6 +23,11 @@ export type RestTimerOptions = { notifications: boolean; sound: boolean; vibrati
 /// When the workout started and how long it has been paused, for the Android workout notification.
 export type WorkoutClock = { startedAtMs: number; pausedAtMs: number | null; pausedSeconds: number };
 type Announcement = 'ended' | 'missed';
+
+/// Below this, two readings of one deadline are the same rest; above it, the countdowns visibly differ.
+const REALIGN_MS = 150;
+/// A gap this large is not two clocks disagreeing, so this device's own rest stands.
+const REALIGN_LIMIT_MS = 20_000;
 
 const idle = (): RestState => ({ endsAt: 0, totalSeconds: 0, announced: true, generation: '', pausedRemainingMs: 0 });
 const defaults: RestTimerOptions = { notifications: false, sound: true, vibration: false, keepAwake: false };
@@ -90,9 +96,9 @@ export class RestTimer {
     if (!rest || !this.sessionId) return;
     const previous = this.serverGeneration;
     this.serverGeneration = rest.generation;
-    if (rest.generation && rest.generation === this.state.generation) return;
+    if (rest.generation && rest.generation === this.state.generation) { this.realign(rest); return; }
     if (rest.status === 'running' && rest.generation && rest.deadlineUtc) {
-      const endsAt = Date.parse(rest.deadlineUtc);
+      const endsAt = toDeviceTime(Date.parse(rest.deadlineUtc));
       if (!Number.isFinite(endsAt) || endsAt <= Date.now()) return;
       this.write({ endsAt, totalSeconds: Math.round((rest.durationMs ?? endsAt - Date.now()) / 1000), announced: false, generation: rest.generation, pausedRemainingMs: 0 });
       this.arm();
@@ -103,6 +109,18 @@ export class RestTimer {
       // The rest this device took from the server was skipped elsewhere.
       this.skip();
     }
+  }
+
+  /// The server's deadline is the one every device counts to. This device set its own the moment the
+  /// lifter tapped, so once the server has placed the same rest, small differences settle on that.
+  private realign(rest: SessionRest): void {
+    const endsAt = rest.status === 'running' ? toDeviceTime(Date.parse(rest.deadlineUtc ?? '')) : NaN;
+    const now = Date.now();
+    const gap = Math.abs(endsAt - this.state.endsAt);
+    if (!Number.isFinite(endsAt) || this.state.announced || this.state.endsAt <= now || endsAt <= now ||
+      gap < REALIGN_MS || gap > REALIGN_LIMIT_MS) return;
+    this.write({ ...this.state, endsAt });
+    this.arm();
   }
 
   setWorkoutClock(clock: WorkoutClock | null): void {

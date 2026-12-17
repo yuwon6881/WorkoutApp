@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Bootstrap, Session } from '../types';
 import { ApiError, api } from '../lib/api';
 import { restTimer } from '../lib/restTimer';
@@ -7,6 +7,7 @@ import { setHapticsEnabled } from '../lib/platform';
 import { useRestAlertDelivery } from './useRestAlertDelivery';
 import { restAlertCancelNeeded, restAlertPushKey, type RestAlertPushAttempt } from '../lib/restAlertDelivery';
 import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
+import { serverClockOffset, subscribeServerClock, toDeviceTime, toServerTime } from '../lib/serverClock';
 
 export function shellTimerSessionId(
   data: Bootstrap | null,
@@ -55,19 +56,20 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
   // The Android workout notification counts the workout's own elapsed time while training.
   const clockSession = recoverySession?.id === timerSessionId ? recoverySession
     : data?.activeWorkout?.id === timerSessionId ? data?.activeWorkout ?? null : null;
-  const startedAtMs = clockSession ? Date.parse(clockSession.startedAt) : NaN;
-  const pausedAtMs = clockSession?.pausedAt ? Date.parse(clockSession.pausedAt) : null;
+  const startedAtMs = clockSession ? toDeviceTime(Date.parse(clockSession.startedAt)) : NaN;
+  const pausedAtMs = clockSession?.pausedAt ? toDeviceTime(Date.parse(clockSession.pausedAt)) : null;
   const pausedSeconds = clockSession?.pausedSeconds ?? 0;
   useEffect(() => {
     restTimer.setWorkoutClock(Number.isFinite(startedAtMs) ? { startedAtMs, pausedAtMs, pausedSeconds } : null);
   }, [startedAtMs, pausedAtMs, pausedSeconds]);
+  const clockOffset = useSyncExternalStore(subscribeServerClock, serverClockOffset);
   // A rest the server holds from another device (the watch) is taken over whenever this device
   // reads the workout, unless this device still has its own rest change to send.
   const serverRest = recovery?.serverSession.id === timerSessionId ? recovery?.serverSession.rest
     : data?.activeWorkout?.id === timerSessionId ? data?.activeWorkout?.rest : undefined;
   useEffect(() => {
     if (!localRestPending) restTimer.adoptServerRest(serverRest);
-  }, [serverRest, localRestPending, timerSessionId]);
+  }, [serverRest, localRestPending, timerSessionId, clockOffset]);
   useEffect(() => {
     setRestState(restTimer.current);
     return restTimer.subscribe(setRestState);
@@ -164,7 +166,7 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
         }
         if (pushDesired.current?.generation !== next.generation) return;
         const result = await api.scheduleRestAlert(timerSessionId, {
-          deviceId, generation: restState.generation, deadline: new Date(restState.endsAt).toISOString(),
+          deviceId, generation: restState.generation, deadline: new Date(toServerTime(restState.endsAt)).toISOString(),
           expectedGeneration: status.currentGeneration
         });
         const stillCurrent = pushDesired.current?.accountId === next.accountId && pushDesired.current.sessionId === next.sessionId &&

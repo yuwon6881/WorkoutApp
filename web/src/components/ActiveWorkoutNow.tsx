@@ -16,7 +16,7 @@ export function ActiveWorkoutNow({ session }: { session: Session }) {
     setRest(restTimer.current);
     return restTimer.subscribe(setRest);
   }, []);
-  const now = useVisibleClock(rest.endsAt > Date.now());
+  const now = useVisibleClock(rest.endsAt > Date.now(), rest.endsAt);
   const standing = activeWorkoutStep(session);
   const exercise = standing ? session.exercises[standing.index] : undefined;
   if (!standing || !exercise) return null;

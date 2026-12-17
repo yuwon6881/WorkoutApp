@@ -124,9 +124,9 @@ class WorkoutOngoingServiceTest {
         currentAlert.run()
         idle()
         assertTrue(vibrator.isVibrating)
-        assertArrayEquals(longArrayOf(0, 180, 100, 180), vibrator.pattern)
-        // Unmarked vibrations from an app off screen are dropped, so the alert is a notification vibration.
-        assertEquals(VibrationAttributes.USAGE_NOTIFICATION, (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage)
+        assertArrayEquals(longArrayOf(0, 300, 150, 300), vibrator.pattern)
+        // Unmarked vibrations from an app off screen are dropped, and notification ones follow silent mode, so it is an alarm.
+        assertEquals(VibrationAttributes.USAGE_ALARM, (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage)
         assertEquals("current", store.readSnapshot()?.alertedRestGeneration)
         assertNull(store.readSnapshot()?.restGeneration)
 

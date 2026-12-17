@@ -275,6 +275,13 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     }
 
     @Synchronized
+    fun claimNotificationPrompt(): Boolean {
+        if (notices.getBoolean(PROMPTED_KEY, false)) return false
+        notices.edit().putBoolean(PROMPTED_KEY, true).apply()
+        return true
+    }
+
+    @Synchronized
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
@@ -340,6 +347,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         private const val DATABASE_VERSION = 7
         private const val NOTICE_PREFERENCES = "workout-wear-notices"
         private const val NOTICE_KEY = "sync-notice"
+        private const val PROMPTED_KEY = "notifications-asked"
         private const val NOTICE_SEPARATOR = "\n"
         private const val MAX_NOTICES = 3
         private val SET_TIMERS_TYPE = object : TypeToken<Map<String, SetTimerSnapshot>>() {}.type

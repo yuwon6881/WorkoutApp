@@ -123,6 +123,11 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.wear.compose:compose-material3:1.6.2")
+    implementation("androidx.wear:wear:1.4.0")
+    constraints {
+        // androidx.wear brings a Fragment too old for the permission prompt's result callback.
+        implementation("androidx.fragment:fragment:1.8.9")
+    }
     implementation("androidx.wear:wear-ongoing:1.1.0")
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")

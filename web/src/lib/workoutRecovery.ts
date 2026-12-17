@@ -7,6 +7,7 @@ import { storedProvenance, type FillProvenance, type StoredFillProvenance } from
 import { withCarriedLoadGrids } from './exerciseLoadGrid';
 import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
 import { hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
+import { toDeviceTime } from './serverClock';
 
 export { createRecoveryMutationSerializer, hasPendingTimingOperations, isStorageFailure, writeRecoveryMutation, type RecoveryLockManager } from './workoutRecoveryLock';
 
@@ -286,7 +287,7 @@ export async function enqueueTiming(accountId: string, type: 'pause' | 'resume',
     const record = await requireRecovery(accountId, draft.id);
     if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
     record.draft = withAdoptedChanges(draft);
-    const now = Date.parse(occurredAt);
+    const now = toDeviceTime(Date.parse(occurredAt));
     record.stopwatches = Object.fromEntries(Object.entries(record.stopwatches ?? {}).map(([id, timer]) => {
       if (type === 'pause' && timer.pausedAtMs === undefined) return [id, { ...timer, pausedAtMs: now }];
       if (type === 'resume' && timer.pausedAtMs !== undefined) {

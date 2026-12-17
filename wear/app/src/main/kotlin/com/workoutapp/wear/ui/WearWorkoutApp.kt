@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.material3.AppScaffold
 import com.workoutapp.wear.data.FailureText
+import com.workoutapp.wear.data.ServerClock
 import com.workoutapp.wear.data.SyncOutcome
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSnapshot
@@ -28,7 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> Unit) {
+fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifications: () -> Unit, onEnableNotifications: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val repository = remember(context) { WorkoutRepository.get(context) }
@@ -45,6 +46,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
     var refreshError by remember { mutableStateOf<String?>(null) }
     var nowEpochMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
+    val ambient = ambientTick != null
 
     // busy flips before the coroutine starts, so a second tap in the same frame is ignored rather
     // than logging the set twice.
@@ -71,21 +73,34 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
         if (waitingMessage != null) message = waitingMessage
     }
 
-    LaunchedEffect(Unit) { repository.resumeBackgroundTracking() }
+    // Again once notifications are allowed: the workout's notification was dropped until then, and it
+    // is what keeps the app in front, and one tap away, while the screen is off.
+    LaunchedEffect(notificationsAllowed) { repository.resumeBackgroundTracking() }
+    val training = storeState.snapshot?.session?.active == true
+    LaunchedEffect(training, notificationsAllowed) {
+        if (training && !notificationsAllowed && repository.claimNotificationPrompt()) onAskNotifications()
+    }
 
-    // Clocks tick on their own, so a slow answer from the server never freezes a countdown.
-    LaunchedEffect(lifecycleOwner) {
+    // Clocks tick on their own, so a slow answer from the server never freezes a countdown. They tick
+    // as the rest (or the workout's own clock) changes second, so the watch and the phone change together.
+    val tickAnchorMs = storeState.snapshot?.let { it.restEndsAtEpochMs ?: ServerClock.watchMs(it.session.startedAt) } ?: 0L
+    LaunchedEffect(lifecycleOwner, ambient, tickAnchorMs) {
+        if (ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 nowEpochMs = System.currentTimeMillis()
-                delay(1_000)
+                delay(nextTickDelay(nowEpochMs, tickAnchorMs))
             }
         }
     }
 
+    LaunchedEffect(ambientTick) { if (ambient) nowEpochMs = System.currentTimeMillis() }
+
     // The server is asked on resume and then every couple of seconds while a workout is live, so a set,
     // rest or pause on the phone shows on the wrist almost at once. An unchanged workout answers empty.
-    LaunchedEffect(lifecycleOwner) {
+    // While the screen is dimmed only the workout service asks, less often.
+    LaunchedEffect(lifecycleOwner, ambient) {
+        if (ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 paired = repository.isPaired()
@@ -276,6 +291,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, onEnableNotifications: () -> U
                 }
             }
         }
+        // Drawn over the screen rather than instead of it, so a half-entered set is still there on waking.
+        if (ambient) AmbientScreen(current, nowEpochMs)
     }
 }
 

@@ -203,7 +203,8 @@ fun OverviewPage(
                 transformation = SurfaceTransformation(spec),
                 colors = secondaryButtonColors(),
                 icon = { WearIcon(R.drawable.ic_bell, null, Modifier.size(ButtonDefaults.IconSize)) },
-                label = { Text("Allow notifications") }
+                label = { Text("Allow notifications") },
+                secondaryLabel = { Text("Keeps the workout on screen") }
             )
         }
         disconnectItem(

@@ -1,6 +1,7 @@
 package com.workoutapp.wear.ui
 
 import com.workoutapp.wear.data.RirPolicy
+import com.workoutapp.wear.data.ServerClock
 import com.workoutapp.wear.data.SetPrescription
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSession
@@ -27,13 +28,16 @@ fun formatClock(totalSeconds: Long): String {
 fun remainingSeconds(deadlineEpochMs: Long, nowEpochMs: Long): Long =
     ((deadlineEpochMs - nowEpochMs).coerceAtLeast(0) + 999) / 1_000
 
+/** Milliseconds until a count measured from (or down to) [anchorMs] next changes its second. */
+fun nextTickDelay(nowEpochMs: Long, anchorMs: Long): Long = 1_000 - Math.floorMod(nowEpochMs - anchorMs, 1_000L)
+
 fun restProgress(remainingMs: Long, baselineMs: Long): Float =
     if (baselineMs <= 0) 0f else (remainingMs.toFloat() / baselineMs).coerceIn(0f, 1f)
 
 /** Active training time: paused spans are excluded, and a paused clock stays frozen at the pause. */
 fun elapsedWorkoutSeconds(session: WorkoutSession, nowEpochMs: Long): Long? {
     val started = parseEpochMs(session.startedAt) ?: return null
-    val end = session.pausedAt?.let(::parseEpochMs) ?: session.finishedAt?.let(::parseEpochMs) ?: nowEpochMs
+    val end = session.pausedAt?.let(::parseEpochMs) ?: session.finishedAt?.let(::parseEpochMs) ?: ServerClock.toServer(nowEpochMs)
     return ((end - started) / 1_000 - session.pausedSeconds).coerceAtLeast(0)
 }
 

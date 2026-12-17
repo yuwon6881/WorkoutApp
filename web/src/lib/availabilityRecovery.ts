@@ -1,4 +1,5 @@
 import {coordinateLaunchRequest} from './launchRequests';
+import {noteServerTime} from './serverClock';
 /** Repeat safe reads and explicitly idempotent writes. */
 export async function fetchWithAvailabilityRecovery(url: string, options: RequestInit, safe: boolean | 'workout-start', timeoutMs?: number): Promise<Response> {
   const controller = new AbortController();
@@ -16,7 +17,9 @@ export async function fetchWithAvailabilityRecovery(url: string, options: Reques
         const startupBackoff = 2000 * 2 ** attempt;
         let response: Response;
         try {
+          const sentMs = Date.now();
           response = await fetch(url, {...options, signal: attemptSignal});
+          noteServerTime(response.headers.get('X-Workout-Time'), sentMs, Date.now());
           const temporary = response.status === 429 || startingWorkout && [500, 502, 503, 504].includes(response.status);
           if (!safe || !temporary || attempt >= maxRetries) return await completeResponse(response);
         } catch (error) {

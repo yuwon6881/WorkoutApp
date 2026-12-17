@@ -3,6 +3,7 @@ import { withAdjustedDuration, workoutEventIso } from '../lib/workoutDraft';
 import { enqueueDuration, enqueueTiming, isStorageFailure, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { pauseStopwatches, resumeStopwatches } from '../lib/setStopwatch';
 import { restTimer } from '../lib/restTimer';
+import { toDeviceTime } from '../lib/serverClock';
 
 export function useWorkoutTiming(args: {
   accountId: string;
@@ -42,7 +43,7 @@ export function useWorkoutTiming(args: {
         return;
       }
       const record = await enqueueTiming(accountId, kind, occurredAt, next);
-      if (kind === 'pause') pauseStopwatches(Date.parse(occurredAt)); else resumeStopwatches(Date.parse(occurredAt));
+      if (kind === 'pause') pauseStopwatches(toDeviceTime(Date.parse(occurredAt))); else resumeStopwatches(toDeviceTime(Date.parse(occurredAt)));
       setDraft(next);
       if (kind === 'pause') restTimer.pause(); else restTimer.resume();
       reportRecovery(record);

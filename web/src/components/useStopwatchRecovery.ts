@@ -3,6 +3,7 @@ import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { saveStopwatches } from '../lib/workoutRecovery';
 import { clearStopwatches, discardStopwatch, pauseStopwatches, resumeStopwatches, restoreStopwatches, runningStopwatches, subscribeStopwatches } from '../lib/setStopwatch';
 import type { Session } from '../types';
+import { toDeviceTime } from '../lib/serverClock';
 
 /// Timed sets count in memory so a hold keeps going across exercise pages. This keeps a copy with
 /// the workout's device recovery as each one starts or stops, and picks the copy back up when the
@@ -24,7 +25,7 @@ export function useStopwatchRecovery(accountId: string, sessionId: string, recov
     if (!draft.active) { clearStopwatches(); return; }
     const allowed = new Set(draft.exercises.flatMap(e => e.sets.filter(s => !s.done).map(s => s.id)));
     for (const id of Object.keys(runningStopwatches())) if (!allowed.has(id)) discardStopwatch(id);
-    if (draft.pausedAt) pauseStopwatches(Date.parse(draft.pausedAt)); else resumeStopwatches();
+    if (draft.pausedAt) pauseStopwatches(toDeviceTime(Date.parse(draft.pausedAt))); else resumeStopwatches();
     if (!storageReady) return;
     void saveStopwatches(accountId, sessionId, runningStopwatches())
       .catch(() => onPersistenceFailure('Set timer recovery could not be saved on this device. Keep the app open until the set is logged.'));

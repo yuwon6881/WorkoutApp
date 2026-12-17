@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { startRecovery } from '../lib/workoutRecoveryAccess';
 import { getRecovery } from '../lib/workoutRecoveryReads';
 import { hasUnresolvedRecovery } from '../lib/workoutRecoveryComparison';
+import { serverNow } from '../lib/serverClock';
 
 type StartResult = { existing: true; recovery: WorkoutRecoveryRecord }
   | { existing: false; session: Session; recovery: WorkoutRecoveryRecord | null };
@@ -18,7 +19,7 @@ export async function startWorkoutSession(
 
   const usePrepared = prepared?.templateId === templateId;
   if (!usePrepared && (!confirmed || !navigator.onLine)) throw new Error('Connect to load this workout before starting it.');
-  const session = usePrepared ? { ...prepared, startedAt: new Date().toISOString() } : await api.startWorkout(templateId);
+  const session = usePrepared ? { ...prepared, startedAt: new Date(serverNow()).toISOString() } : await api.startWorkout(templateId);
   if (!isAccountCurrent(account.id)) return null;
 
   let recovery: WorkoutRecoveryRecord | null = null;

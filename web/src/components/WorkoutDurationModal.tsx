@@ -6,12 +6,13 @@ import { Field } from './ui/Field';
 import { Button } from './ui/Button';
 import { InlineError } from './ui/InlineError';
 import './WorkoutDurationModal.css';
+import { serverNow } from '../lib/serverClock';
 
 const MIN_DURATION_SECONDS = 60;
 const MAX_DURATION_SECONDS = 24 * 60 * 60;
 
 function currentElapsedSeconds(session: Pick<Session, 'startedAt' | 'pausedAt' | 'pausedSeconds'>): number {
-  const at = session.pausedAt ? Date.parse(session.pausedAt) : Date.now();
+  const at = session.pausedAt ? Date.parse(session.pausedAt) : serverNow();
   return Math.max(0, Math.floor((at - Date.parse(session.startedAt)) / 1000) - (session.pausedSeconds ?? 0));
 }
 

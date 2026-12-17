@@ -10,7 +10,7 @@ import { WorkoutElapsed } from './WorkoutElapsed';
 /// the clock, logged sets and any rest in view, fills a line with the logged share, and reopens the
 /// workout sheet on a tap.
 export function ResumeWorkoutButton({ session, rest, onResume }: { session: Session; rest: RestState; onResume: () => void }) {
-  const now = useVisibleClock(rest.endsAt > Date.now());
+  const now = useVisibleClock(rest.endsAt > Date.now(), rest.endsAt);
   const running = rest.endsAt > now;
   const remaining = Math.max(0, Math.ceil((running ? rest.endsAt - now : rest.pausedRemainingMs) / 1000));
   const sets = session.exercises.flatMap(exercise => exercise.sets).filter(set => !set.warmup);

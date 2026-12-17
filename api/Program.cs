@@ -174,6 +174,7 @@ var requestCount=requestMeter.CreateCounter<long>("http.server.request.count");
 var requestDuration=requestMeter.CreateHistogram<double>("http.server.request.duration", "ms");
 var responseBytes=requestMeter.CreateHistogram<long>("http.server.response.bytes", "bytes");
 app.UseForwardedHeaders();
+app.UseServerTimeHeader();
 app.UseAuthentication();
 app.UseResponseCompression();
 app.Use(async(http,next)=>

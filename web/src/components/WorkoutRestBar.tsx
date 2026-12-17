@@ -16,7 +16,7 @@ export function WorkoutRestBar({ rest, disabled, nextUp, onRestMutate }: {
   nextUp: string | null;
   onRestMutate?: (action: RestAction, seconds?: number) => void;
 }) {
-  const now = useVisibleClock(rest.endsAt > 0 && Date.now() - rest.endsAt < REST_OVER_MS);
+  const now = useVisibleClock(rest.endsAt > 0 && Date.now() - rest.endsAt < REST_OVER_MS, rest.endsAt);
   const phase = restPhase(rest, now);
   if (phase === 'idle') return null;
   const remaining = remainingRestSeconds(rest, now);

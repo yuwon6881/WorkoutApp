@@ -51,6 +51,8 @@ class WearScreenshotTest {
             ValueAdjuster("RIR", "1", "Target RIR 1", canDecrease = true, onStep = {}, onDone = {}, valueColor = com.workoutapp.wear.ui.theme.rirColor("1"))
         },
         "10-rest-countdown" to { Active(snapshot(restEndsAtEpochMs = now + 88_000)) },
+        "10b-ambient-rest" to { AmbientScreen(snapshot(restEndsAtEpochMs = now + 88_000), now) },
+        "10c-ambient-set" to { AmbientScreen(snapshot(activeExerciseId = "long-name"), now) },
         "11-rest-done" to { Active(snapshot(restEndsAtEpochMs = now - 500)) },
         "12-overview" to { Active(snapshot(), page = 1) },
         "12b-overview-undo" to { Active(snapshot().copy(lastLoggedSetId = FakeWorkouts.bench.sets[1].id), page = 1) },

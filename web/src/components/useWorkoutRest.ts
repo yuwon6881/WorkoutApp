@@ -3,6 +3,7 @@ import type { RestAction, RestMutationInput, Session, SessionRest } from '../typ
 import { hasNativeWorkoutStore, onNativeRestAction } from '../lib/platform';
 import { restTimer, type RestState } from '../lib/restTimer';
 import { workoutEventIso } from '../lib/workoutDraft';
+import { toServerTime } from '../lib/serverClock';
 import { committedRestState, importNativeRestActions } from '../lib/nativeRestImport';
 import { enqueueRest, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
@@ -58,7 +59,7 @@ export function useWorkoutRest({
       const s = seconds ?? defaultRestSeconds;
       restTimer.primeSound();
       restTimer.start(s, gen);
-      const deadlineUtc = new Date(Date.now() + s * 1000).toISOString();
+      const deadlineUtc = new Date(toServerTime(restTimer.current.endsAt)).toISOString();
       mutation = { revision: revision.current, action: 'start', seconds: s, generation: gen, occurredAt };
       nextRestState = {
         generation: gen,
@@ -82,7 +83,7 @@ export function useWorkoutRest({
       nextRestState = isResting ? {
         generation: current.generation,
         status: current.endsAt === 0 ? 'paused' : 'running',
-        deadlineUtc: current.endsAt > 0 ? new Date(current.endsAt).toISOString() : null,
+        deadlineUtc: current.endsAt > 0 ? new Date(toServerTime(current.endsAt)).toISOString() : null,
         pausedRemainingMs: current.pausedRemainingMs > 0 ? current.pausedRemainingMs : null,
         durationMs: current.totalSeconds * 1000,
         originDeviceId: null

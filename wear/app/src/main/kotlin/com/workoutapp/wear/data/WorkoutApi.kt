@@ -102,7 +102,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
                 }
                 output.write(serialized.toByteArray(Charsets.UTF_8))
             }
-            val status = connection.responseCode
+            val status = connection.timedResponse()
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
@@ -139,7 +139,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         }
 
         try {
-            val status = connection.responseCode
+            val status = connection.timedResponse()
             if (status == 304) {
                 return@withContext lastActiveResponse
             }
@@ -165,6 +165,14 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             connection.disconnect()
             throw failure
         }
+    }
+
+    /** Sends the request and reads its status, measuring this watch's clock against the server's on the way. */
+    private fun HttpURLConnection.timedResponse(): Int {
+        val sentMs = System.currentTimeMillis()
+        val status = responseCode
+        ServerClock.note(getHeaderField(ServerClock.HEADER), sentMs, System.currentTimeMillis())
+        return status
     }
 
     companion object {

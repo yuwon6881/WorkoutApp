@@ -45,6 +45,28 @@ class RestSyncTest {
     }
 
     @Test
+    fun `a rest the server already calls over still buzzes here`() {
+        // The watch clock runs a moment behind: its last check before the alert hears the rest has ended.
+        val local = snapshot(revision = 5).copy(restEndsAtEpochMs = serverDeadline, restGeneration = "phone-rest", restDurationMs = 90_000L)
+        val kept = RestSyncState(serverDeadline, "phone-rest", null, 90_000L)
+        val elapsed = local.session.copy(rest = serverRest.copy(status = "elapsed"))
+
+        assertEquals(kept, RestSync.forAdoption(local, elapsed, emptyList(), serverDeadline - 800))
+        // The same when the answer lands just after the deadline but before the alert was claimed.
+        assertEquals(kept, RestSync.forAdoption(local, local.session.copy(rest = serverRest), emptyList(), serverDeadline + 5))
+    }
+
+    @Test
+    fun `a rest skipped or replaced on the phone stops the one here`() {
+        val local = snapshot(revision = 5).copy(restEndsAtEpochMs = serverDeadline, restGeneration = "phone-rest", restDurationMs = 90_000L)
+        val skipped = local.session.copy(revision = 6, rest = SessionRest(generation = null, status = "idle"))
+        val replaced = local.session.copy(revision = 6, rest = serverRest.copy(generation = "phone-rest-2"))
+
+        assertEquals(RestSyncState(), RestSync.forAdoption(local, skipped, emptyList(), serverDeadline - 800))
+        assertEquals("phone-rest-2", RestSync.forAdoption(local, replaced, emptyList(), serverDeadline - 800).generation)
+    }
+
+    @Test
     fun `a read older than the watch copy keeps the watch rest`() {
         val local = snapshot(revision = 6).copy(restEndsAtEpochMs = now + 60_000, restGeneration = "watch-rest", restDurationMs = 90_000L)
         val remote = local.session.copy(revision = 5, rest = null)

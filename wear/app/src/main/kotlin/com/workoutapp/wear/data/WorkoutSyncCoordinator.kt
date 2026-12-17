@@ -119,7 +119,7 @@ class WorkoutSyncCoordinator(
             val request = gson.fromJson(operation.requestJson, JsonObject::class.java)
             request.addProperty("revision", remote.revision)
             request.addProperty("mutationId", id)
-            val eventInstant = workoutEventInstant(Instant.now(), remote).toString()
+            val eventInstant = workoutEventInstant(ServerClock.now(), remote).toString()
             if (operation.type == "pause" || operation.type == "resume") request.addProperty("occurredAt", eventInstant)
             // Keep the watch's finish timestamp when it still follows remote timing; otherwise
             // advance it so keeping the watch's finish does not hit a second 409.

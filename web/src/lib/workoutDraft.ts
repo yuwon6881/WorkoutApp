@@ -1,6 +1,7 @@
 import type { Exercise, LoggedSet, Session, SessionExercise } from '../types';
 import { loadEntryFor, resistanceModeFor } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
+import { serverNow } from './serverClock';
 
 export type RemovedSet = {
   exerciseId: string;
@@ -204,9 +205,9 @@ export function withServerFlags(draft: Session, saved: Session): Session {
   return changed ? { ...draft, exercises } : draft;
 }
 
-/// Clamps client timing timestamps to at least the workout's start and active pause so small
+/// The moment an edit happened, in server time. Clamps client timing timestamps to at least the workout's start and active pause so small
 /// backward clock skew or NTP adjustments never trigger a 409 conflict loop.
-export function workoutEventIso(session: Pick<Session, 'startedAt' | 'pausedAt'>, nowMs = Date.now()): string {
+export function workoutEventIso(session: Pick<Session, 'startedAt' | 'pausedAt'>, nowMs = serverNow()): string {
   const startedMs = Date.parse(session.startedAt);
   const pausedMs = session.pausedAt ? Date.parse(session.pausedAt) : Number.NaN;
   const floorMs = Math.max(

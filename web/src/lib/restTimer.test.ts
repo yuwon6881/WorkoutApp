@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RestTimer, isRestAlertOwner, remainingRestSeconds, shortenedRest } from './restTimer';
+import { noteServerTime, resetServerClock } from './serverClock';
 
 const alert = { sessionId: 'session-a', generation: 'generation-a' };
 const owner = {
@@ -77,6 +78,29 @@ describe('taking over a rest from another device', () => {
     expect(rest.current.endsAt).toBe(endsAt);
     rest.adoptServerRest({ generation: 'watch-old', status: 'running', deadlineUtc: new Date(Date.now() - 1000).toISOString(), pausedRemainingMs: null, durationMs: 60_000, originDeviceId: 'watch' });
     expect(rest.current.generation).toBe('phone-1');
+    rest.skip();
+  });
+
+  it('settles its own rest on the deadline the server placed when they differ slightly', () => {
+    const rest = timer();
+    rest.start(90, 'phone-1');
+    const placed = rest.current.endsAt - 900;
+    const server = { generation: 'phone-1', status: 'running' as const, deadlineUtc: new Date(placed).toISOString(), pausedRemainingMs: null, durationMs: 90_000, originDeviceId: null };
+    rest.adoptServerRest(server);
+    expect(rest.current.endsAt).toBe(placed);
+    rest.adoptServerRest({ ...server, deadlineUtc: new Date(placed + 60).toISOString() });
+    expect(rest.current.endsAt).toBe(placed);
+    rest.skip();
+  });
+
+  it('counts a watch rest on this phone\'s clock when that clock is wrong', () => {
+    // The phone is 1,200 ms ahead of the server.
+    noteServerTime('8800 8800', 10_000, 10_000);
+    const rest = timer();
+    const deadline = inTwoMinutes();
+    rest.adoptServerRest({ generation: 'watch-1', status: 'running', deadlineUtc: deadline, pausedRemainingMs: null, durationMs: 120_000, originDeviceId: 'watch' });
+    expect(rest.current.endsAt).toBe(Date.parse(deadline) + 1_200);
+    resetServerClock();
     rest.skip();
   });
 
