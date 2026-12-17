@@ -522,7 +522,12 @@ async function clearActiveWorkout(page: Page) {
     await page.unroute(cleanupUrl);
   }
   // A reload keeps the current tab now that tabs have addresses, so cleanup returns to Overview.
-  await page.goto('/');
+  // Chrome now and then drops this load before sending it, while the service worker settles. The app is not
+  // running on the blank page, so asking again cannot hide a fault of its own.
+  await page.goto('/').catch(failure => {
+    if (!String(failure).includes('ERR_ABORTED')) throw failure;
+    return page.goto('/');
+  });
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button', { name: /^Resume / })).toBeHidden();
