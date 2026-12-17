@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.wear.compose.material3.AppScaffold
 import com.workoutapp.wear.ui.theme.Palette
@@ -45,12 +46,12 @@ private fun drainsAndAnswers(qualifiers: String, counts: (x: Int, y: Int, size: 
     activity.setContent {
         WearWorkoutTheme { AppScaffold { RestPage(endsAt, duration, "g", now, null, false, {}, {}, {}) } }
     }
-    fun drawn(): Int {
+    fun drawn(color: Color = Palette.Accent): Int {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(900))
         val root = activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bitmap))
-        val iris = Palette.Accent.toArgb()
+        val iris = color.toArgb()
         return (0 until bitmap.height).sumOf { y -> (0 until bitmap.width).count { x -> counts(x, y, bitmap.width) && bitmap.getPixel(x, y) == iris } }
     }
     val full = drawn()
@@ -61,9 +62,24 @@ private fun drainsAndAnswers(qualifiers: String, counts: (x: Int, y: Int, size: 
     endsAt -= 30_000
     val afterMinus = drawn()
     assertEquals("30 of 90 seconds left", 0.33, afterMinus.toDouble() / full, 0.08)
-    // As the repository does it: the time and the length both grow.
+    // As the repository does it: putting the time back brings the bar back with it.
     endsAt += 30_000
+    assertEquals("60 of 90 seconds left again", 0.67, drawn().toDouble() / full, 0.08)
+    endsAt += 60_000
     duration = 120_000
-    assertEquals("60 of 120 seconds left", 0.5, drawn().toDouble() / full, 0.08)
+    assertEquals("120 of 120 seconds left", 1.0, drawn().toDouble() / full, 0.08)
+    // The screen was off for a while: the bar is where the clock is on the first look, not where it was left.
+    controller.pause().stop()
+    now += 90_000
+    controller.start().resume()
+    assertEquals("30 of 120 seconds left after the screen was off", 0.25, drawn().toDouble() / full, 0.08)
+    now = endsAt - 1_000
+    assertTrue("one second left", drawn().toDouble() / full < 0.06)
+    now = endsAt
+    // The clock turns teal too, and on a square face it is in the area counted here.
+    val round = !qualifiers.contains("notround")
+    val left = drawn(Palette.Teal)
+    if (round) assertEquals("empty at zero", 0, left)
+    assertEquals("empty at zero", 0, drawn())
     controller.pause().stop().destroy()
 }

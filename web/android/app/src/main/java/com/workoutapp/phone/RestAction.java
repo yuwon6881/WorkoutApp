@@ -60,16 +60,23 @@ final class RestAction {
         if (snapshot.isPaused()) {
             long remaining = snapshot.pausedRemainingMs + (EXTEND.equals(kind) ? deltaMs : -deltaMs);
             if (remaining <= 0) return idle(snapshot);
-            long total = EXTEND.equals(kind) ? snapshot.totalMs + deltaMs : snapshot.totalMs;
+            long total = EXTEND.equals(kind) ? extendedLength(snapshot.totalMs, remaining) : snapshot.totalMs;
             return snapshot.withRest(RestSnapshot.PAUSED, 0, remaining, total);
         }
         if (EXTEND.equals(kind)) {
-            long total = snapshot.totalMs + deltaMs;
-            return snapshot.withRest(RestSnapshot.RUNNING, Math.max(atMs, snapshot.deadlineMs) + deltaMs, 0, total);
+            long extended = Math.max(atMs, snapshot.deadlineMs) + deltaMs;
+            long total = extendedLength(snapshot.deadlineMs > atMs ? snapshot.totalMs : 0, extended - atMs);
+            return snapshot.withRest(RestSnapshot.RUNNING, extended, 0, total);
         }
         // Cutting past the end finishes the rest quietly: the lifter chose to go early.
         long deadline = snapshot.deadlineMs - deltaMs;
         return deadline > atMs ? snapshot.withRest(RestSnapshot.RUNNING, deadline, 0, snapshot.totalMs) : idle(snapshot);
+    }
+
+    /// The length the progress bar is drawn against: the most the rest has had left, in whole seconds,
+    /// as the page, the watch and the server count it.
+    private static long extendedLength(long lengthMs, long leftMs) {
+        return Math.max(lengthMs, (leftMs + 999) / 1000 * 1000);
     }
 
     /// Lays every action for this rest over the snapshot, in the order they were made.

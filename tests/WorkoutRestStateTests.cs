@@ -105,6 +105,21 @@ public class WorkoutRestStateTests
     }
 
     [Fact]
+    public async Task Time_taken_off_and_put_back_leaves_the_bar_where_it_was()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, null, default);
+        foreach (var (action, seconds, length) in new[] { ("start", 90, 90_000L), ("shorten", 30, 90_000L), ("extend", 30, 90_000L),
+                     ("shorten", 30, 90_000L), ("extend", 30, 90_000L), ("extend", 30, 120_000L) })
+        {
+            session = await h.Workouts.MutateRest(session.Id, new WorkoutRestMutationInput(
+                Revision: session.Revision, MutationId: Guid.NewGuid(), Action: action, Seconds: seconds, Generation: Guid.NewGuid().ToString()), default);
+            Assert.Equal(length, session.Rest!.DurationMs);
+        }
+    }
+
+    [Fact]
     public async Task Set_patch_commits_set_and_rest_together_in_single_revision()
     {
         var (h, templateId, _) = await Ready();

@@ -32,6 +32,13 @@ describe('durable native rest import projection', () => {
     expect(again.record.rest).toEqual(next.record.rest);
   });
 
+  it('keeps the bar length through taking time off and putting it back', () => {
+    const at = { atMs: 10_000 };
+    const next = projectNativeRestActions(baseline(), [{ ...tap(), ...at, kind: 'shorten' }, { ...tap('two', 'g2', 'g3'), ...at }]);
+    expect(next.record.rest).toMatchObject({ deadlineUtc: new Date(100000).toISOString(), durationMs: 90000 });
+    expect(projectNativeRestActions(baseline(), [{ ...tap(), ...at }]).record.rest?.durationMs).toBe(120000);
+  });
+
   it('retains pending actions during conflict and missing recovery', () => {
     expect(() => projectNativeRestActions({ ...baseline(), conflict: true }, [tap()])).toThrow(/review/i);
   });

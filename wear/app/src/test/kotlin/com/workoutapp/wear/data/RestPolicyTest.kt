@@ -13,6 +13,14 @@ class RestPolicyTest {
     }
 
     @Test
+    fun `the bar length grows only past the longest the rest has been`() {
+        // 90 seconds, 10 gone, then -30 and +30: 80 left of the same 90.
+        assertEquals(90_000L, RestPolicy.extendedLength(90_000, 80_000))
+        assertEquals(110_000L, RestPolicy.extendedLength(90_000, 109_400))
+        assertEquals(30_000L, RestPolicy.extendedLength(null, 29_990))
+    }
+
+    @Test
     fun `the watch moves on with a set logged on the phone and stays put otherwise`() {
         val bench = exercise("bench", "", listOf(set("b1", 0, done = true), set("b2", 1, done = false)))
         val curl = exercise("curl", "", listOf(set("c1", 0, done = false)))

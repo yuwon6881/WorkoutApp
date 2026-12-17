@@ -37,6 +37,8 @@ export function useWorkoutRest({
   useEffect(() => {
     restTimer.setWorkoutVisible(true);
     const unsubscribe = restTimer.subscribe(setRest);
+    // A rest the watch started while this screen was still opening was set before anyone listened.
+    setRest(restTimer.current);
     return () => {
       unsubscribe();
       restTimer.setWorkoutVisible(false);

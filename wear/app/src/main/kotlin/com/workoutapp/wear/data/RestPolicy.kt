@@ -35,6 +35,12 @@ object RestPolicy {
     }
 
     /**
+     * The length the countdown bar is drawn against after adding time: the most the rest has had left, in whole
+     * seconds, as the server and the phone count it. Adding up every +30 would leave the bar short after a −30.
+     */
+    fun extendedLength(lengthMs: Long?, leftMs: Long): Long = maxOf(lengthMs ?: 0L, (leftMs + 999) / 1_000 * 1_000)
+
+    /**
      * Where the lifter is after another device logged a set: the exercise that set leads to, as if it had
      * been logged here. Null when nothing was logged elsewhere, so an exercise picked on the watch stays.
      */

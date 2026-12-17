@@ -22,10 +22,11 @@ public class RestActionTest {
     }
 
     @Test
-    public void adding_time_extends_the_deadline_and_the_length_like_the_page_does() {
+    public void adding_time_extends_the_deadline_and_the_length_only_past_the_longest_it_has_been() {
         RestSnapshot after = action(RestAction.EXTEND).applyTo(running(NOW + 40_000, 90_000));
         assertEquals(NOW + 70_000, after.deadlineMs);
-        assertEquals(120_000, after.totalMs);
+        assertEquals(90_000, after.totalMs);
+        assertEquals(120_000, action(RestAction.EXTEND).applyTo(running(NOW + 90_000, 90_000)).totalMs);
         assertEquals("gen-1", after.generation);
         assertEquals("page-a", after.epoch);
         assertEquals(4, after.sequence);

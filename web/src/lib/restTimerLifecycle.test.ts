@@ -98,4 +98,16 @@ describe('rest timer wake lock lifecycle', () => {
     expect(timer.current.totalSeconds).toBe(60);
     expect(localStorage.getItem('workout.rest.v2:account-a:session-1')).not.toBeNull();
   });
+
+  it('the bar returns to where it was when time taken off is put back', () => {
+    const timer = new RestTimer();
+    timer.setScope('account-a', 'session-1');
+    timer.start(90);
+    vi.advanceTimersByTime(10_000);
+    timer.shorten(30); timer.extend(30); timer.shorten(30); timer.extend(30);
+    expect(timer.remainingMs).toBe(80_000);
+    expect(timer.current.totalSeconds).toBe(90);
+    timer.extend(30);
+    expect(timer.current.totalSeconds).toBe(110);
+  });
 });

@@ -210,12 +210,14 @@ export class RestTimer {
     if (seconds <= 0) return;
     if (this.options.sound) primeAlarm();
     if (this.state.endsAt === 0 && this.state.pausedRemainingMs > 0) {
-      this.write({ ...this.state, totalSeconds: this.state.totalSeconds + seconds, pausedRemainingMs: this.state.pausedRemainingMs + seconds * 1000, generation, announced: false });
+      const pausedRemainingMs = this.state.pausedRemainingMs + seconds * 1000;
+      this.write({ ...this.state, totalSeconds: extendedRestLength(this.state.totalSeconds * 1000, pausedRemainingMs) / 1000, pausedRemainingMs, generation, announced: false });
       return;
     }
     const now = Date.now();
     const from = Math.max(now, this.state.endsAt);
-    const totalSeconds = this.state.endsAt <= now ? seconds : this.state.totalSeconds + seconds;
+    const totalSeconds = this.state.endsAt <= now ? seconds
+      : extendedRestLength(this.state.totalSeconds * 1000, from + seconds * 1000 - now) / 1000;
     this.write({ endsAt: from + seconds * 1000, totalSeconds, announced: false, generation, pausedRemainingMs: 0 });
     this.arm();
   }
@@ -386,6 +388,12 @@ async function notify(message: { lateSeconds: number; sessionId: string | null }
 
 function showLate(seconds: number): string {
   return seconds < 60 ? `${seconds} seconds` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/// The length a countdown bar is drawn against after adding time: the most the rest has had left, in whole
+/// seconds, as the server and the watch count it. Adding up every +30 would leave the bar short after a −30.
+export function extendedRestLength(lengthMs: number | null | undefined, leftMs: number): number {
+  return Math.max(lengthMs ?? 0, Math.ceil(leftMs / 1000) * 1000);
 }
 
 export function shortenedRest(state: RestState, seconds: number, now: number): RestState | null {

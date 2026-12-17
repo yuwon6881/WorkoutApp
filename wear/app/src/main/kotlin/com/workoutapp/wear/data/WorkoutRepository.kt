@@ -351,8 +351,7 @@ class WorkoutRepository private constructor(context: Context) {
         val extensionMs = seconds * 1_000L
         val nextDeadline = baseDeadline + extensionMs
         val priorDuration = snapshot.restDurationMs?.takeIf { snapshot.restEndsAtEpochMs != null && snapshot.restEndsAtEpochMs > now }
-            ?: (baseDeadline - now).coerceAtLeast(0L)
-        val nextDuration = priorDuration + extensionMs
+        val nextDuration = RestPolicy.extendedLength(priorDuration, nextDeadline - now)
         val nextSession = snapshot.session.copy(
             rest = SessionRest(
                 generation = gen,

@@ -96,17 +96,21 @@ public sealed partial class WorkoutService
 
             case "extend":
                 var extension = Math.Max(1, seconds ?? 30) * 1000L;
+                long left;
                 if (session.RestStatus == WorkoutRestStatus.Paused)
                 {
-                    session.RestPausedRemainingMs = (session.RestPausedRemainingMs ?? 0) + extension;
+                    left = (session.RestPausedRemainingMs ?? 0) + extension;
+                    session.RestPausedRemainingMs = left;
                 }
                 else if (session.RestStatus == WorkoutRestStatus.Running && session.RestDeadlineUtc is { } deadline)
                 {
                     if (deadline <= at) session.RestDurationMs = 0;
-                    session.RestDeadlineUtc = (deadline > at ? deadline : at).AddMilliseconds(extension);
+                    var extended = (deadline > at ? deadline : at).AddMilliseconds(extension);
+                    session.RestDeadlineUtc = extended;
+                    left = (long)(extended - at).TotalMilliseconds;
                 }
                 else return false;
-                session.RestDurationMs = (session.RestDurationMs ?? 0) + extension;
+                session.RestDurationMs = RestLength(session.RestDurationMs, left);
                 session.RestGeneration = NextGeneration();
                 return true;
 
@@ -156,6 +160,10 @@ public sealed partial class WorkoutService
                 return false;
         }
     }
+
+    /// The length a countdown bar is drawn against: the most the rest has had left, in whole seconds. Adding
+    /// to it on every extension would leave the bar short after time was taken off and put back.
+    private static long RestLength(long? length, long leftMs) => Math.Max(length ?? 0, (leftMs + 999) / 1000 * 1000);
 
     private static void ClearRest(WorkoutSession session)
     {
