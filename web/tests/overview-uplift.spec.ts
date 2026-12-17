@@ -61,6 +61,8 @@ test('navigation previews before Start and keeps starting through temporary serv
     expect(savedId).toBeTruthy();
     expect((await (await page.request.get('/api/bootstrap')).json()).activeWorkout.id).toBe(savedId);
   } finally {
+    // A delayed reply still running here would fail whichever test comes next.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     const current = await (await page.request.get('/api/bootstrap')).json();
     if (current.activeWorkout?.active) {
       const discarded = await page.request.post(`/api/workouts/${current.activeWorkout.id}/discard`, { headers });
@@ -127,6 +129,8 @@ test('a Start tapped on the remembered launch summary previews the next workout 
     await expect(page.getByRole('dialog', { name, exact: true }).locator('.workout-set-row')).toBeVisible();
     expect(starts).toBe(1);
   } finally {
+    // A delayed reply still running here would fail whichever test comes next.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     const current = await (await page.request.get('/api/bootstrap')).json();
     if (current.activeWorkout?.active) {
       const discarded = await page.request.post(`/api/workouts/${current.activeWorkout.id}/discard`, { headers });

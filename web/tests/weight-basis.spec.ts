@@ -98,6 +98,8 @@ test('weighted bodyweight live records use the edited load offline', async ({ pa
       await route.fulfill({ response, json });
     });
     await page.route('**/api/workouts/active', route => route.fulfill({ json: session }));
+    // The server has no such workout to follow, and a held check would keep the network from ever going idle.
+    await page.route('**/api/workouts/active/version?*', route => route.fulfill({ status: 503 }));
     await page.route(`**/api/workouts/${session.id}`, route => route.fulfill({ json: session }));
     await page.goto('/');
     const workout = page.getByRole('dialog', { name: session.name, exact: true });
