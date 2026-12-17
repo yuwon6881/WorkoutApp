@@ -117,7 +117,7 @@ describe('WorkoutTargetsModal', () => {
     expect(markup).not.toMatch(/>40 kg</);
   });
 
-  it('keeps one Last time row per set whether loading, recorded, missing, or unavailable', () => {
+  it('keeps one Last time row per set whether loading, recorded, missing, or unavailable without basis-row flash', () => {
     const render = (previousStatus: 'loading' | 'ready' | 'failed', previousSets: Array<string | null>) =>
       renderToStaticMarkup(createElement(WorkoutTargetsView, {
         exercise, unit: 'kg', trackRir: true, previousSets, previousStatus, onClose: () => undefined
@@ -125,6 +125,8 @@ describe('WorkoutTargetsModal', () => {
     const loading = render('loading', []);
     expect(loading.match(/plan-prev-row/g)).toHaveLength(2);
     expect(loading.match(/plan-prev-skeleton/g)).toHaveLength(2);
+    expect(loading).not.toContain('plan-basis-row');
+    expect(loading).toContain('plan-prev-head');
     expect(loading).toContain('Loading last time');
 
     const partial = render('ready', [null, '80 kg × 6', null]);

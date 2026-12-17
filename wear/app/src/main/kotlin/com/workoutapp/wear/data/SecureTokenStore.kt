@@ -17,19 +17,28 @@ class SecureTokenStore(context: Context) {
     private val preferences = context.getSharedPreferences("workout-wear-private", Context.MODE_PRIVATE)
     private val securePreferences = context.getSharedPreferences("workout-wear-secure", Context.MODE_PRIVATE)
 
+    @Volatile private var cachedTokenLoaded = false
+    @Volatile private var cachedDeviceToken: String? = null
+
     fun deviceId(): String = preferences.getString("device-id", null) ?: UUID.randomUUID().toString().also {
         preferences.edit().putString("device-id", it).apply()
     }
 
     fun deviceName(): String = (Build.MODEL ?: Build.PRODUCT ?: "Wear OS watch").take(120)
 
-    fun deviceToken(): String = readSecret("device-token") ?: ByteArray(32).let { bytes ->
-        SecureRandom().nextBytes(bytes)
-        android.util.Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-            .also { check(saveSecret("device-token", it)) { "Could not store the watch session securely." } }
+    fun deviceToken(): String = readDeviceToken() ?: synchronized(this) {
+        readDeviceToken() ?: ByteArray(32).let { bytes ->
+            SecureRandom().nextBytes(bytes)
+            android.util.Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+                .also {
+                    check(saveSecret(DEVICE_TOKEN_KEY, it)) { "Could not store the watch session securely." }
+                    cachedDeviceToken = it
+                    cachedTokenLoaded = true
+                }
+        }
     }
 
-    fun hasStoredDeviceToken(): Boolean = readSecret("device-token") != null
+    fun hasStoredDeviceToken(): Boolean = readDeviceToken() != null
 
     fun isDevicePaired(): Boolean = preferences.getBoolean("paired", false) && hasStoredDeviceToken()
 
@@ -54,8 +63,23 @@ class SecureTokenStore(context: Context) {
     }
 
     fun clearDeviceSession() {
-        securePreferences.edit().remove("device-token").remove("device-token-iv").commit()
-        preferences.edit().putBoolean("paired", false).commit()
+        synchronized(this) {
+            cachedDeviceToken = null
+            cachedTokenLoaded = true
+            securePreferences.edit().remove(DEVICE_TOKEN_KEY).remove("$DEVICE_TOKEN_KEY-iv").commit()
+            preferences.edit().putBoolean("paired", false).commit()
+        }
+    }
+
+    private fun readDeviceToken(): String? {
+        if (cachedTokenLoaded) return cachedDeviceToken
+        return synchronized(this) {
+            if (!cachedTokenLoaded) {
+                cachedDeviceToken = readSecret(DEVICE_TOKEN_KEY)
+                cachedTokenLoaded = true
+            }
+            cachedDeviceToken
+        }
     }
 
     private fun saveSecret(name: String, value: String): Boolean {
@@ -93,5 +117,6 @@ class SecureTokenStore(context: Context) {
 
     companion object {
         private const val KEY_ALIAS = "workout-wear-session-v1"
+        private const val DEVICE_TOKEN_KEY = "device-token"
     }
 }

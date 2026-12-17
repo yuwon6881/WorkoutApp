@@ -51,8 +51,7 @@ private fun PairingStart(busy: Boolean, message: String?, error: String?, onStar
 private fun PairingCode(code: String, secondsLeft: Long?, error: String?) {
     // The API only sends an expiry, so the first reading for this code is the ring's full length.
     val baseline = remember(code) { secondsLeft?.coerceAtLeast(1) }
-    val target = if (secondsLeft != null && baseline != null) secondsLeft.toFloat() / baseline else 1f
-    val progress = target.coerceIn(0f, 1f)
+    val progress = (if (secondsLeft != null && baseline != null) secondsLeft.toFloat() / baseline else 1f).coerceIn(0f, 1f)
     // The expiry ring follows a round bezel; a square face would cut its text across the inscribed
     // circle, so it shows the same countdown as a bar under the expiry line instead.
     val round = LocalConfiguration.current.isScreenRound

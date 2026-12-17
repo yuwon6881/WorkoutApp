@@ -66,13 +66,19 @@ data class SetPrescription(
     val notes: String? = null
 )
 
-data class Progression(val stepKg: Double = 2.5)
+data class Progression(val stepKg: Double = 2.5, val suggestedKg: Double? = null)
 
 data class SetSuggestion(
     val suggestedLoadKg: Double? = null,
     val suggestedReps: Int? = null,
     val sourceSessionId: String? = null,
-    val sourceDate: String? = null
+    val sourceDate: String? = null,
+    val previousLoadKg: Double? = null,
+    val previousReps: Int? = null,
+    val previousSystemLoadKg: Double? = null,
+    val previousRir: String? = null,
+    val previousRpe: Double? = null,
+    val reason: String? = null
 )
 
 data class WorkoutSet(

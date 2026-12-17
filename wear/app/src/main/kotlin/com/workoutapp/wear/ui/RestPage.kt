@@ -52,6 +52,7 @@ fun RestPage(
     val remainingMs = (restEndsAtEpochMs - nowEpochMs).coerceAtLeast(0)
     val rememberedBaseline = remember(restGeneration, restEndsAtEpochMs) { remainingMs.coerceAtLeast(1) }
     val baselineMs = restDurationMs?.takeIf { it > 0 }?.coerceAtLeast(remainingMs) ?: rememberedBaseline
+    // Stepped once a second with the clock, so the watch can sleep between ticks.
     val progress = restProgress(remainingMs, baselineMs)
     val haptics = LocalHapticFeedback.current
     val adjust = { change: () -> Unit ->
@@ -136,12 +137,15 @@ fun RestPage(
                     CountdownBar(progress, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp), progressColor)
                 }
                 if (nextUp != null && showNextUp) {
+                    val forms = nextUp.detailForms(compact)
+                    val spokenLoad = nextUp.loadDetail ?: nextUp.workingLoadDetail?.let { "working $it" }
+                    val spoken = listOfNotNull("Next up: ${nextUp.exerciseName}", nextUp.detail, spokenLoad).joinToString(", ")
                     if (compact) {
                         FittedText(
-                            listOf(nextUp.detail, nextUp.shortDetail).distinct(),
+                            forms,
                             modifier = Modifier
-                                .widthIn(max = 148.dp)
-                                .semantics { contentDescription = "Next up: ${nextUp.exerciseName}, ${nextUp.detail}" },
+                                .widthIn(max = 154.dp)
+                                .semantics { contentDescription = spoken },
                             style = contextStyle,
                             color = Palette.Muted,
                             textAlign = TextAlign.Center
@@ -151,12 +155,20 @@ fun RestPage(
                             // The next exercise is named only when it fits whole; the set line below still shows.
                             FittedText(
                                 listOf(nextUp.exerciseName),
-                                modifier = Modifier.widthIn(max = 160.dp),
+                                modifier = Modifier.widthIn(max = 164.dp),
                                 style = contextStyle,
                                 color = Palette.Text,
                                 textAlign = TextAlign.Center
                             )
-                            Text(nextUp.detail, style = contextStyle, color = Palette.Muted, maxLines = 1)
+                            FittedText(
+                                forms,
+                                modifier = Modifier
+                                    .widthIn(max = 172.dp)
+                                    .semantics { contentDescription = spoken },
+                                style = contextStyle,
+                                color = Palette.Muted,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package com.workoutapp.wear.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,11 +100,21 @@ fun ValueAdjuster(
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     val stepPx = with(LocalDensity.current) { ROTARY_STEP.toPx() }
+    val latestCanIncrease by rememberUpdatedState(canIncrease)
+    val latestCanDecrease by rememberUpdatedState(canDecrease)
+    val latestOnStep by rememberUpdatedState(onStep)
     // Rotating bezels (Galaxy Watch) report one large event per click; stepping once per event keeps
     // one click equal to one increment instead of skipping values.
     val lowResolutionInput = remember(context) { context.packageManager.hasSystemFeature(LOW_RES_ROTARY_FEATURE) }
     val focusRequester = remember { FocusRequester() }
     val accumulated = remember { floatArrayOf(0f) }
+    val lastHapticAtMs = remember { longArrayOf(0L) }
+    fun pulseRotary(type: HapticFeedbackType) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastHapticAtMs[0] < ROTARY_HAPTIC_MIN_INTERVAL_MS) return
+        lastHapticAtMs[0] = now
+        haptics.performHapticFeedback(type)
+    }
     BackHandler(onBack = onDone)
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     ScreenScaffold {
@@ -113,23 +126,27 @@ fun ValueAdjuster(
                     val pixels = event.verticalScrollPixels
                     if (lowResolutionInput) {
                         val increase = pixels > 0
-                        val allowed = if (increase) canIncrease else canDecrease
+                        val allowed = if (increase) latestCanIncrease else latestCanDecrease
                         if (pixels != 0f && allowed) {
-                            onStep(increase)
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            latestOnStep(increase)
+                            pulseRotary(HapticFeedbackType.SegmentTick)
                         }
                         return@onRotaryScrollEvent true
                     }
                     accumulated[0] += pixels
+                    var stepped = false
                     while (accumulated[0] >= stepPx || accumulated[0] <= -stepPx) {
                         val increase = accumulated[0] > 0
-                        val allowed = if (increase) canIncrease else canDecrease
-                        accumulated[0] += if (increase) -stepPx else stepPx
-                        if (allowed) {
-                            onStep(increase)
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        val allowed = if (increase) latestCanIncrease else latestCanDecrease
+                        if (!allowed) {
+                            accumulated[0] = 0f
+                            break
                         }
+                        accumulated[0] += if (increase) -stepPx else stepPx
+                        latestOnStep(increase)
+                        stepped = true
                     }
+                    if (stepped) pulseRotary(HapticFeedbackType.SegmentFrequentTick)
                     true
                 }
                 .focusRequester(focusRequester)
@@ -150,11 +167,12 @@ fun ValueAdjuster(
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onStep(false)
                     }
+                    val visual = visualNumeralLength(value)
                     val tunedFontSize = when {
-                        value.length > 5 -> 16.sp
-                        value.length > 4 -> 20.sp
-                        value.length > 3 -> 24.sp
-                        value.length > 2 -> 26.sp
+                        visual > 5.0f -> 18.sp
+                        visual > 4.2f -> 22.sp
+                        visual > 3.5f -> 26.sp
+                        visual > 2.4f -> 28.sp
                         else -> 30.sp
                     }
                     val number: @Composable () -> Unit = { Text(
@@ -173,9 +191,19 @@ fun ValueAdjuster(
                         onStep(true)
                     }
                 }
-                // "kg · suggested · 75%" steps down to its first part ("kg") where the whole caption does not fit.
+                // "kg · suggested · last 80 kg × 8" steps down gracefully where the whole caption does not fit.
+                val captionParts = caption.split(" · ")
+                val captionForms = buildList {
+                    add(caption)
+                    if (captionParts.size > 2) {
+                        add("${captionParts.first()} · ${captionParts.last()}")
+                        add(captionParts.take(2).joinToString(" · "))
+                    }
+                    if (captionParts.size > 1) add(captionParts.last())
+                    add(captionParts.first())
+                }.distinct()
                 FittedText(
-                    listOf(caption, caption.substringBefore(" · ")).distinct(),
+                    captionForms,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 14.sp),
                     color = Palette.Muted,
@@ -193,5 +221,6 @@ fun ValueAdjuster(
     }
 }
 
-private val ROTARY_STEP = 18.dp
+private val ROTARY_STEP = 36.dp
+private const val ROTARY_HAPTIC_MIN_INTERVAL_MS = 55L
 private const val LOW_RES_ROTARY_FEATURE = "android.hardware.rotaryencoder.lowres"

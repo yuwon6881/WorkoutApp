@@ -3,7 +3,6 @@ package com.workoutapp.wear.data
 import android.content.Context
 import android.os.SystemClock
 import com.google.gson.Gson
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.workoutapp.wear.service.WorkoutOngoingService
 import com.workoutapp.wear.ui.carriedLoadKg
@@ -29,7 +28,7 @@ class WorkoutRepository private constructor(context: Context) {
     private val api = WorkoutApi(com.workoutapp.wear.BuildConfig.API_BASE_URL, secureStore)
     private val sync = WorkoutSyncCoordinator(application, store, api)
     private val dispatcher = SyncDispatcher(application) { syncPending() }
-    private val gson: Gson = GsonBuilder().serializeNulls().create()
+    private val gson: Gson = WearGson
     @Volatile private var readAtMs = 0L
     private val changes = ChangeWaiter(store, api)
 
@@ -82,14 +81,17 @@ class WorkoutRepository private constructor(context: Context) {
                 throw java.io.IOException("offline")
             }
         }
-        val active = try {
-            api.active()
+        val poll = try {
+            api.activeIfModified()
         } catch (failure: ApiFailure) {
             if (failure.statusCode == 401) secureStore.clearDeviceSession()
             throw failure
         }
         readAtMs = SystemClock.elapsedRealtime()
-        adopt(active)
+        when (poll) {
+            ActivePollResult.NotModified -> store.readSnapshot()
+            is ActivePollResult.Updated -> adopt(poll.response)
+        }
     }
 
     /** Takes the server's live workout while keeping queued edits and watch-only state (rest, current exercise). */
@@ -193,6 +195,33 @@ class WorkoutRepository private constructor(context: Context) {
     fun logSet(exerciseId: String, setId: String, reps: Int?, displayWeight: Double?, rir: String?, durationSeconds: Int? = null) =
         retryOnRace { logSetOnce(exerciseId, setId, reps, displayWeight, rir, durationSeconds) }
 
+    /**
+     * Syncs an unlogged draft edit (load, reps, RIR, or duration) for either a working set or a
+     * warm-up set back to WorkoutApp so typing or stepping on the watch mirrors onto the phone too.
+     */
+    fun saveSetDraft(exerciseId: String, setId: String, reps: Int?, displayWeight: Double?, rir: String?, durationSeconds: Int? = null) =
+        retryOnRace { saveSetDraftOnce(exerciseId, setId, reps, displayWeight, rir, durationSeconds) }
+
+    private fun saveSetDraftOnce(exerciseId: String, setId: String, reps: Int?, displayWeight: Double?, rir: String?, durationSeconds: Int?) {
+        val snapshot = store.readSnapshot() ?: return
+        if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || snapshot.conflictOperationId != null) return
+        val exercise = snapshot.session.exercises.firstOrNull { it.id == exerciseId } ?: return
+        val set = exercise.sets.firstOrNull { it.id == setId } ?: return
+        if (set.done) return
+        if (displayWeight != null && displayWeight < 0) return
+        val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
+        val isWarmup = set.warmup || (setIndex >= 0 && exercise.prescription.getOrNull(setIndex)?.warmup == true)
+        val timed = exercise.trackingMode == "duration"
+        val weightKg = resolveCanonicalWeightKg(snapshot, exercise, set, setIndex, isWarmup, displayWeight)
+        val nextReps = if (timed) null else reps?.takeIf { it in 1..1000 } ?: set.reps
+        val nextDuration = if (timed) durationSeconds?.takeIf { it in 1..MAX_SET_SECONDS } else null
+        val actualRir = if (timed) null else RirPolicy.normalize(rir, isWarmup)
+        val nextRpe = if (timed) null else RirPolicy.toRpe(actualRir)
+        val sameWeight = if (weightKg == null || set.weightKg == null) weightKg == set.weightKg else kotlin.math.abs(weightKg - set.weightKg) < 1e-6
+        if (sameWeight && nextReps == set.reps && nextDuration == set.durationSeconds && nextRpe == set.rpe && actualRir == set.rir) return
+        queueDraftSetPatch(snapshot, exercise, set, SetPatch(weightKg, nextReps, nextDuration, nextRpe, actualRir, false))
+    }
+
     private fun logSetOnce(exerciseId: String, setId: String, reps: Int?, displayWeight: Double?, rir: String?, durationSeconds: Int?) {
         if (durationSeconds == null) require(reps != null && reps in 1..1000) { "Enter between 1 and 1000 reps." }
         else require(durationSeconds in 1..MAX_SET_SECONDS) { "Enter a time between 1 second and 2 hours." }
@@ -201,24 +230,34 @@ class WorkoutRepository private constructor(context: Context) {
         check(snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish) { "Resume the workout before logging a set." }
         val exercise = snapshot.session.exercises.firstOrNull { it.id == exerciseId } ?: error("This exercise is no longer in the workout.")
         val set = exercise.sets.firstOrNull { it.id == setId } ?: error("This set is no longer in the workout.")
-        // Preserve canonical values when the UI submits an untouched load in display units,
-        // including loads carried forward from an earlier logged working set of the same kind.
         val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
         val isWarmup = set.warmup || (setIndex >= 0 && exercise.prescription.getOrNull(setIndex)?.warmup == true)
+        val weightKg = resolveCanonicalWeightKg(snapshot, exercise, set, setIndex, isWarmup, displayWeight)
+        val actualRir = RirPolicy.normalize(rir, isWarmup)
+        val timed = durationSeconds != null
+        val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true)
+        queueSetPatch(snapshot, exercise, set, patch)
+    }
+
+    /** Preserves canonical kg when the UI submits an untouched or gym-listed display load. */
+    private fun resolveCanonicalWeightKg(
+        snapshot: WorkoutSnapshot,
+        exercise: WorkoutExercise,
+        set: WorkoutSet,
+        setIndex: Int,
+        isWarmup: Boolean,
+        displayWeight: Double?
+    ): Double? {
         val loadEditable = resolveLoadEntry(exercise, set, isWarmup) in EDITABLE_LOAD_MODES
         val carriedKg = if (setIndex >= 0 && !isWarmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
         val aim = if (setIndex >= 0 && !isWarmup) liveAim(snapshot, exercise)[setIndex] else null
         val baselineKg = startingLoadKg(set, aim, carriedKg)
         val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * LB_PER_KG else it }
         val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->
-            kotlin.math.abs((if (snapshot.unit == "lb") load * LB_PER_KG else load) - entered) < 1e-9
+            kotlin.math.abs((if (snapshot.unit == "lb") load * LB_PER_KG else load) - entered) < 0.005
         } }
-        val weightKg = if (displayWeight != null && baselineDisplay != null && kotlin.math.abs(displayWeight - baselineDisplay) < 1e-9)
+        return if (displayWeight != null && baselineDisplay != null && kotlin.math.abs(displayWeight - baselineDisplay) < 1e-9)
             baselineKg else listedKg ?: displayWeight?.let { if (snapshot.unit == "lb") it / LB_PER_KG else it }
-        val actualRir = RirPolicy.normalize(rir, isWarmup)
-        val timed = durationSeconds != null
-        val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true)
-        queueSetPatch(snapshot, exercise, set, patch)
     }
 
     /** Takes back the last set logged on this watch: it returns to the set page with its values kept. */
@@ -581,6 +620,31 @@ class WorkoutRepository private constructor(context: Context) {
         dispatcher.sendNow()
     }
 
+    /** Queues an unlogged draft edit (done = false) without touching rest timers, active exercise, or undo history. */
+    private fun queueDraftSetPatch(snapshot: WorkoutSnapshot, exercise: WorkoutExercise, set: WorkoutSet, patch: SetPatch) {
+        val updated = snapshot.session.exercises.map { current ->
+            if (current.id != exercise.id) current else current.copy(sets = current.sets.map { if (it.id == set.id) it.copy(
+                weightKg = patch.weightKg, reps = patch.reps, durationSeconds = patch.durationSeconds, rpe = patch.rpe, rir = patch.rir, done = false
+            ) else it })
+        }
+        val nextSession = snapshot.session.copy(exercises = updated)
+        val id = UUID.randomUUID().toString()
+        val request = JsonObject().apply {
+            addProperty("revision", snapshot.session.revision)
+            addProperty("mutationId", id)
+            add("weightKg", gson.toJsonTree(patch.weightKg))
+            add("reps", gson.toJsonTree(patch.reps))
+            add("durationSeconds", gson.toJsonTree(patch.durationSeconds))
+            add("rpe", gson.toJsonTree(patch.rpe))
+            add("rir", gson.toJsonTree(patch.rir))
+            addProperty("done", false)
+        }
+        val nextSnapshot = snapshot.copy(session = nextSession)
+        store.enqueueOrReplaceDraftIfCurrent(snapshot, nextSnapshot, PendingOperation(0, id, "set", snapshot.session.id, set.id,
+            snapshot.session.revision, request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
+        dispatcher.sendNow()
+    }
+
     /**
      * A local action reads the snapshot, builds its replacement and writes it; a sync acknowledgement
      * on another thread can land in between. The store refuses that stale write and the action is
@@ -596,7 +660,7 @@ class WorkoutRepository private constructor(context: Context) {
     private fun requireSnapshot(): WorkoutSnapshot = store.readSnapshot() ?: error("Open an active WorkoutApp session on your watch first.")
 
     companion object {
-        const val LB_PER_KG = 2.20462262185
+        const val LB_PER_KG = 2.2046226218
         /** Mirrors the API: one timed set lasts at most two hours. */
         const val MAX_SET_SECONDS = 7_200
         private val EDITABLE_LOAD_MODES = setOf("external", "added", "assistance")

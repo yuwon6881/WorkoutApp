@@ -227,7 +227,7 @@ public sealed class WatchActiveConditionalTests : IAsyncDisposable
         using var clientForUser = CreateWatchClient(token);
         var (workoutId, _, revision) = await StartWorkoutWithSet(user.Id);
 
-        var waiting = clientForUser.GetAsync($"/api/watch/active/version?id={workoutId}&revision={revision}&wait=15");
+        var waiting = clientForUser.GetAsync($"/api/watch/active/version?sessionId={workoutId}&sinceRevision={revision}&wait=15");
         await Task.Delay(400);
         Assert.False(waiting.IsCompleted);
 

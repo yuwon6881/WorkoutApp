@@ -29,7 +29,10 @@ function SessionExerciseCard({ exercise, order, unit, trackRir, onOpen }: {
           <h4>{exercise.name}</h4>
           <span className="session-exercise-subtitle">{working} working {working === 1 ? 'set' : 'sets'}</span>
         </div>
-        {exercise.isPr && <span className="pill pill-accent pr-exercise-badge" title="Estimated 1-rep max personal record">
+        {exercise.isPr && <span className="pill pill-accent pr-exercise-badge"
+          title={exercise.prKind === 'reps' ? 'Same-load rep personal record'
+            : exercise.prKind === 'both' ? 'Estimated 1-rep max and rep personal record'
+              : 'Estimated 1-rep max personal record'}>
           <Trophy size={12} aria-hidden="true" />
           <span>{formatExercisePrBadge(exercise, unit)}</span>
         </span>}

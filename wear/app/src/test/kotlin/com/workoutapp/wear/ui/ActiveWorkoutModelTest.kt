@@ -355,4 +355,61 @@ class ActiveWorkoutModelTest {
         assertEquals(listOf(0.0, 10.0, 20.0), assistedModel.availableLoads)
         assertEquals(listOf(10.0, 12.5), externalModel.availableLoads)
     }
+
+    @Test
+    fun warmupShowsUpcomingWorkingLoadAndRestPreviewIncludesNextWeight() {
+        val warmupExercise = WorkoutExercise(
+            id = "bench",
+            name = "Barbell Bench Press",
+            prescription = listOf(
+                SetPrescription(repMin = 8, repMax = 8, warmup = true),
+                SetPrescription(repMin = 6, repMax = 8, rir = "2")
+            ),
+            sets = listOf(
+                WorkoutSet(id = "w1", position = 0, weightKg = 40.0, warmup = true, resistanceMode = "bodyweight"),
+                WorkoutSet(id = "s1", position = 1, suggestion = SetSuggestion(suggestedLoadKg = 82.5, suggestedReps = 8))
+            )
+        )
+        val warmupSnap = snapshot(session = WorkoutSession(exercises = listOf(warmupExercise)), activeExerciseId = "bench")
+        val warmupModel = activeSetModel(warmupSnap)
+        assertTrue(warmupModel.warmup)
+        assertEquals(82.5, warmupModel.upcomingWorkingLoad!!, 0.0)
+        assertEquals(listOf("Working · 82.5 kg", "Work · 82.5 kg"), setContextForms(warmupModel, "kg"))
+        assertTrue(loadCaption(warmupModel, 40.0, "kg").contains("working 82.5 kg"))
+
+        val warmupNext = nextUp(warmupSnap)!!
+        assertEquals("40 kg", warmupNext.loadDetail)
+        assertEquals("82.5 kg", warmupNext.workingLoadDetail)
+
+        val workingNext = nextUp(snapshot())!!
+        assertEquals("82.5 kg", workingNext.loadDetail)
+        assertTrue(workingNext.detailForms(compact = false).first().contains("82.5 kg"))
+        assertTrue(workingNext.detailForms(compact = true).first().contains("82.5 kg"))
+    }
+
+    @Test
+    fun workingSetSurfacesPastWeightAndDecimalWeightKeepsFullTileScale() {
+        val row = WorkoutExercise(
+            id = "row",
+            name = "Cable Row",
+            prescription = listOf(SetPrescription(repMin = 8, repMax = 10, rir = "2")),
+            sets = listOf(WorkoutSet(
+                id = "r1", position = 0, weightKg = 28.5, reps = 10,
+                suggestion = SetSuggestion(
+                    suggestedLoadKg = 28.5, suggestedReps = 10,
+                    previousLoadKg = 27.5, previousReps = 10, previousRir = "2"
+                )
+            ))
+        )
+        val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(row)), activeExerciseId = "row"))
+        assertEquals("27.5 kg × 10 · 2 RIR", model.previousSummary)
+        assertEquals("27.5 kg × 10", model.previousCompact)
+        assertEquals(listOf("Last · 27.5 kg × 10 · 2 RIR", "Last · 27.5 kg × 10"), setContextForms(model, "kg"))
+        assertTrue(loadCaption(model, 28.5, "kg").contains("last 27.5 kg × 10"))
+
+        // Decimal load 28.5 stays at the same 20sp base size as Reps and RIR in the widened Load slot.
+        assertEquals(20f, tileNumeralSp("28.5", TileWidth.Wide), 0.01f)
+        assertEquals(20f, tileNumeralSp("12", TileWidth.Standard), 0.01f)
+        assertEquals(20f, tileNumeralSp("2", TileWidth.Narrow), 0.01f)
+    }
 }

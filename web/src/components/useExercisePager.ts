@@ -63,15 +63,25 @@ export function useExercisePager({ index, pageKey, count, enabled, onSelect }: {
   // Coming back from the background is when the page most often turns out to be unreachable.
   useEffect(() => {
     let timer: number | undefined;
+    let raf: number | undefined;
     const check = () => {
+      if (document.visibilityState !== 'visible') return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => { if (document.visibilityState === 'visible') healPageReachability(page.current); }, 150);
+      if (raf !== undefined) window.cancelAnimationFrame(raf);
+      timer = window.setTimeout(() => {
+        if (document.visibilityState !== 'visible') return;
+        raf = window.requestAnimationFrame(() => {
+          raf = undefined;
+          healPageReachability(page.current);
+        });
+      }, 260);
     };
     document.addEventListener('visibilitychange', check);
     window.addEventListener('workout:resume', check);
     window.addEventListener('pageshow', check);
     return () => {
       window.clearTimeout(timer);
+      if (raf !== undefined) window.cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', check);
       window.removeEventListener('workout:resume', check);
       window.removeEventListener('pageshow', check);

@@ -83,15 +83,14 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         if (training && !notificationsAllowed && repository.claimNotificationPrompt()) onAskNotifications()
     }
 
-    // Clocks tick on their own, so a slow answer from the server never freezes a countdown. They tick
-    // as the rest (or the workout's own clock) changes second, so the watch and the phone change together.
-    val tickAnchorMs = storeState.snapshot?.let { it.restEndsAtEpochMs ?: ServerClock.watchMs(it.session.startedAt) } ?: 0L
-    LaunchedEffect(lifecycleOwner, ambient, tickAnchorMs) {
-        if (ambient) return@LaunchedEffect
+    // Root clock ticks at 1 Hz only while a pairing code countdown is on screen; ActiveWorkoutScreen
+    // runs its own scoped clock only when a rest countdown, timed hold, or elapsed clock is visible.
+    LaunchedEffect(lifecycleOwner, ambient, pairingCode) {
+        if (ambient || pairingCode == null) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 nowEpochMs = System.currentTimeMillis()
-                delay(nextTickDelay(nowEpochMs, tickAnchorMs))
+                delay(nextTickDelay(nowEpochMs, 0L))
             }
         }
     }
@@ -298,6 +297,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         active = screen.snapshot,
                         repository = repository,
                         nowEpochMs = nowEpochMs,
+                        liveClock = !ambient,
                         queuedCount = queuedCount,
                         isPaired = paired,
                         pairingCode = pairingCode,
@@ -326,6 +326,7 @@ private fun ActiveRoute(
     active: WorkoutSnapshot,
     repository: WorkoutRepository,
     nowEpochMs: Long,
+    liveClock: Boolean,
     queuedCount: Int,
     isPaired: Boolean,
     pairingCode: String?,
@@ -353,6 +354,7 @@ private fun ActiveRoute(
     ActiveWorkoutScreen(
         snapshot = active,
         nowEpochMs = nowEpochMs,
+        liveClock = liveClock,
         queuedCount = queuedCount,
         pairingRequired = !isPaired,
         pairingCode = pairingCode,
@@ -366,6 +368,12 @@ private fun ActiveRoute(
             val model = activeSetModel(active)
             model.set?.let { set ->
                 runAction { repository.logSet(model.exercise.id, set.id, reps, load, rir, durationSeconds); setMessage("Set logged.") }
+            }
+        },
+        onSaveSetDraft = { reps, load, rir, durationSeconds ->
+            val model = activeSetModel(active)
+            model.set?.let { set ->
+                runCatching { repository.saveSetDraft(model.exercise.id, set.id, reps, load, rir, durationSeconds) }
             }
         },
         onSetTimerChanged = repository::saveSetTimer,

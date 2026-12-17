@@ -7,9 +7,18 @@ import org.junit.Test
 
 class RestPolicyTest {
     @Test
-    fun `rest starts after the final working set, as on the phone`() {
+    fun `rest does not start after the final remaining working set, as on the phone`() {
         val session = session(exercise("bench", "", listOf(set("s1", 0, done = true))))
-        assertTrue(RestPolicy.shouldRestAfter(session, "bench", "s1"))
+        assertFalse(RestPolicy.shouldRestAfter(session, "bench", "s1"))
+    }
+
+    @Test
+    fun `rest starts after the last exercise when an earlier exercise still has open sets`() {
+        val earlier = exercise("bench", "", listOf(set("b1", 0, done = false)))
+        val last = exercise("curl", "", listOf(set("c1", 0, done = true)))
+        val session = session(earlier, last)
+        assertEquals("b1", RestPolicy.nextSet(session, "curl", "c1")?.set?.id)
+        assertTrue(RestPolicy.shouldRestAfter(session, "curl", "c1"))
     }
 
     @Test

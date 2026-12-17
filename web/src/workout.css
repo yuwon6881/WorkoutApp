@@ -174,14 +174,15 @@
 /* Last time and basis sit on fixed-minimum-height rows so loading, a result, and no record
    hold the same place and nothing jumps when the history read arrives. */
 .plan-prev-row,
-.plan-basis-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 36px; padding: 6px 11px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font-size: var(--font-secondary); }
+.plan-basis-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; min-height: 36px; padding: 6px 11px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font-size: var(--font-secondary); }
+.plan-prev-head { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .plan-prev-row svg,
 .plan-basis-row svg { flex-shrink: 0; }
 .plan-prev-label { flex-shrink: 0; font-weight: 550; }
 .plan-date-chip { flex-shrink: 0; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-raised); border: 1px solid var(--border); color: var(--muted); font-size: var(--font-secondary); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.plan-prev-value, .plan-prev-empty { margin-left: auto; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: right; }
+.plan-prev-value, .plan-prev-empty { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: right; }
 .plan-prev-value { color: var(--text); font-weight: 650; }
-.plan-prev-skeleton { margin-left: auto; width: 112px; height: 14px; border-radius: var(--radius-pill); }
+.plan-prev-skeleton { width: 112px; height: 14px; border-radius: var(--radius-pill); }
 .plan-set-note { margin: 0; font-size: var(--font-secondary); color: var(--muted); line-height: 1.45; padding-top: 6px; border-top: 1px dashed var(--border); }
 
 @media (max-width: 639px) {
@@ -191,8 +192,13 @@
   .plan-set-badge { padding: 2px 9px; }
   .plan-cue-tag { padding: 2px 8px; }
   .plan-pill { padding: 3px 9px; gap: 4px; }
+  /* Stack cleanly on compact screens: header (icon, label, right-aligned date) on line 1,
+     full-width left-aligned value or skeleton on line 2 so long weights never orphan to the right
+     and the row height never jumps when history arrives. */
   .plan-prev-row,
-  .plan-basis-row { row-gap: 4px; padding: 6px 10px; }
-  .plan-date-chip { padding: 1px 7px; }
-  .plan-prev-value, .plan-prev-empty { max-width: 100%; }
+  .plan-basis-row { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-height: 54px; padding: 8px 10px; }
+  .plan-prev-head { width: 100%; }
+  .plan-date-chip { margin-left: auto; padding: 1px 7px; }
+  .plan-prev-value, .plan-prev-empty { width: 100%; max-width: 100%; text-align: left; line-height: 1.35; }
+  .plan-prev-skeleton { width: 132px; height: 15px; margin: 2px 0; }
 }

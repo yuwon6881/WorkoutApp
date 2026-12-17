@@ -168,7 +168,14 @@ export class RestTimer {
   }
 
   attach(): () => void {
-    const wake = () => { void this.resumed(); };
+    let lastWakeAt = 0;
+    const wake = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastWakeAt < 150) return;
+      lastWakeAt = now;
+      void this.resumed();
+    };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('focus', wake);
     if (this.remainingMs > 0) this.arm();

@@ -6,7 +6,7 @@ import { sharedReads } from '../lib/readCoordinator';
 import { viewReadCache } from '../lib/viewReadCache';
 import { SaveQueue } from '../lib/queue';
 import type { QueueStatus } from '../lib/queue';
-import type { AppResource, Bootstrap, Preferences, Session, ShellBootstrap } from '../types';
+import type { AppResource, Bootstrap, Preferences, Session } from '../types';
 import { clearLaunchSnapshot, readLaunchSnapshot, saveLaunchSnapshot } from '../lib/launchSnapshot';
 import { clearPreparedWorkout } from '../lib/preparedWorkout';
 import { deviceWasSignedIn, forgetSignedInDevice, markSignedInDevice } from '../lib/signedInDevice';
@@ -19,6 +19,8 @@ import { forgetSessionDetail, setSessionDetailAccount } from '../lib/sessionDeta
 import { applyCachedResources, saveCachedResource } from '../lib/resourceReadCache';
 import { clearStartupReloadAttempt, reloadStartupOnce } from '../lib/startupRetry';
 import { StartupStorageTimeoutError, waitForStartupStorage } from '../lib/startupWait';
+import { clearRecentExerciseSetsCache } from '../components/useRecentExerciseSets';
+import { retireCurrentPushDevice, sameRecoveryState, shellBootstrap, signInFailed } from './appHelpers';
 
 // Running set stopwatches exist only once a workout has loaded their module, so clearing them
 // waits for it rather than putting the stopwatch store in the entry chunk.
@@ -109,7 +111,7 @@ export function useApp(): AppState {
       clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false);
       void retireCurrentPushDevice();
       void setLastAccount(null).catch(() => undefined);
-      clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice();
+      clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice(); clearRecentExerciseSetsCache();
       setRecovery(null);
       loadEpoch.current++; sharedReads.reset(); viewReadCache.reset(); resourcesInFlight.current.clear();
       setSignedOut(true);
@@ -117,12 +119,13 @@ export function useApp(): AppState {
     }
   }), [queue, confirmDevice]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     const epoch = ++loadEpoch.current;
+    const isSilent = silent && Boolean(currentData.current) && !fromDevice.current;
     const handleStartupTimeout = (message: string) => {
       if (epoch !== loadEpoch.current) return;
       loadEpoch.current++;
-      setLoading(false);
+      if (!isSilent) setLoading(false);
       setError(message);
       queue.set('failed', message);
       reloadStartupOnce();
@@ -133,7 +136,7 @@ export function useApp(): AppState {
     const preferenceSavingAtStart = queue.pending('preferences');
     const workoutAtStart = workoutVersion.current;
     resourcesInFlight.current.clear();
-    setLoading(true);
+    if (!isSilent) setLoading(true);
     // Only the device copy of the launch summary is on screen; the account is not confirmed yet.
     const awaitingServer = () => !currentData.current || fromDevice.current;
     if (awaitingServer() && !queue.unsaved) queue.set('connecting');
@@ -159,8 +162,9 @@ export function useApp(): AppState {
       setSessionDetailAccount(shell.account.id);
       const next = shellBootstrap(shell);
       const previous = currentData.current;
+      const sameAccount = previous?.account.id === next.account.id;
       if (previousAccountId && previousAccountId !== next.account.id) setRecovery(null);
-      if (previous?.account.id === next.account.id) {
+      if (sameAccount && previous) {
         if (previous.resourceVersions?.history && previous.resourceVersions.history === next.resourceVersions?.history) {
           next.history = previous.history;
           next.progress = previous.progress;
@@ -179,6 +183,7 @@ export function useApp(): AppState {
       }
       if (previousAccountId && previousAccountId !== next.account.id) {
         clearPreparedWorkout();
+        clearRecentExerciseSetsCache();
         sharedReads.reset();
         viewReadCache.reset();
         const [{ deleteWorkoutPushToken, getWorkoutPushDeviceId }, { retireWorkoutPushAfterAccountSwitch }] = await Promise.all([
@@ -243,8 +248,8 @@ export function useApp(): AppState {
       }
       const devicePreferences = await waitForStartupStorage(loadDevicePreferences(next.account.id));
       if (epoch !== loadEpoch.current) return;
-      if (workoutVersion.current === workoutAtStart) setRecovery(local);
-      setDevicePreferencesState(devicePreferences);
+      if (workoutVersion.current === workoutAtStart && !sameRecoveryState(local, recoveryStore.getSnapshot())) setRecovery(local);
+      setDevicePreferencesState(prev => JSON.stringify(prev) === JSON.stringify(devicePreferences) ? prev : devicePreferences);
       const current = currentData.current;
       if (current?.account.id === next.account.id) {
         if (preferenceVersion.current !== preferenceAtStart || preferenceSavingAtStart || pendingPreferences.current?.accountId === next.account.id) next.preferences = current.preferences;
@@ -258,9 +263,11 @@ export function useApp(): AppState {
       }
       confirmDevice();
       setData(applyCachedResources(next, true)); setResourceError(''); setError(''); setSignedOut(false);
-      void viewReadCache.hydrate(next.account.id).then(() => {
-        setData(current => current?.account.id === next.account.id ? applyCachedResources(current, !fromDevice.current) : current);
-      });
+      if (!sameAccount) {
+        void viewReadCache.hydrate(next.account.id).then(() => {
+          setData(current => current?.account.id === next.account.id ? applyCachedResources(current, !fromDevice.current) : current);
+        });
+      }
       if (workoutVersion.current === workoutAtStart && !local?.pendingStart) saveLaunchSnapshot(shell);
       markSignedInDevice();
       if (!queue.unsaved) queue.clear();
@@ -273,7 +280,7 @@ export function useApp(): AppState {
       }
       const problem = failure instanceof ApiError ? failure : new ApiError('Could not load your training.', -1);
       if (problem.signedOut) mutationAccount.current = null;
-      if (problem.signedOut) { setSessionDetailAccount(null); clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice(); viewReadCache.reset(); clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false); validatedAccountId = null; resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); setRecovery(null); setSignedOut(true); setData(null); setError(''); queue.clear(); queue.set('signed-out'); }
+      if (problem.signedOut) { setSessionDetailAccount(null); clearLaunchSnapshot(); clearPreparedWorkout(); clearRecentExerciseSetsCache(); forgetSignedInDevice(); confirmDevice(); viewReadCache.reset(); clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false); validatedAccountId = null; resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); setRecovery(null); setSignedOut(true); setData(null); setError(''); queue.clear(); queue.set('signed-out'); }
       else {
         setError(problem.message);
         if (problem.offline && deviceWasSignedIn()) {
@@ -294,12 +301,12 @@ export function useApp(): AppState {
         }
         queue.set(problem.offline ? 'offline' : 'failed', problem.message);
       }
-    } finally { if (epoch === loadEpoch.current) setLoading(false); }
-  }, [queue, confirmDevice]);
+    } finally { if (epoch === loadEpoch.current && !isSilent) setLoading(false); }
+  }, [queue, confirmDevice, recoveryStore]);
 
-  const reload = useCallback(() => {
+  const reload = useCallback((silent = false) => {
     if (reloadFlight.current) return reloadFlight.current;
-    const flight = load().finally(() => { if (reloadFlight.current === flight) reloadFlight.current = null; });
+    const flight = load(silent).finally(() => { if (reloadFlight.current === flight) reloadFlight.current = null; });
     reloadFlight.current = flight;
     return flight;
   }, [load]);
@@ -372,7 +379,7 @@ export function useApp(): AppState {
       clearTimeout(timer);
       timer = setTimeout(() => {
         if (document.visibilityState === 'visible' && navigator.onLine && currentData.current
-          && !queue.unsaved && Date.now() - lastRefreshAt.current >= 30_000) void reload();
+          && !queue.unsaved && Date.now() - lastRefreshAt.current >= 30_000) void reload(true);
       }, 250);
     };
     window.addEventListener('online', schedule);
@@ -468,28 +475,9 @@ export function useApp(): AppState {
     setSessionDetailAccount(null);
     clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false);
     resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); queue.clear();
-    clearLaunchSnapshot(); clearPreparedWorkout(); forgetSignedInDevice(); confirmDevice();
+    clearLaunchSnapshot(); clearPreparedWorkout(); clearRecentExerciseSetsCache(); forgetSignedInDevice(); confirmDevice();
     setData(null); setRecovery(null); setSignedOut(true);
   }, [queue, confirmDevice]);
 
   return { data, status, loading, error, unconfirmed, signedOut, online, recovery, recoveryStore, devicePreferences, reload, ensureResources, resourceError, queue, setData: patch, savePreferences, setActiveWorkout, setRecovery: updateRecovery, setDevicePreferences, signOut, preferencePending, retryPreferences, revertPreferences, isAccountCurrent };
-}
-
-function signInFailed(): boolean {
-  return window.location.pathname === '/' && Boolean(new URLSearchParams(window.location.search).get('central_error'));
-}
-
-/** The launch summary as app data; the rest of the account loads when a view asks for it. */
-function shellBootstrap(shell: ShellBootstrap): Bootstrap {
-  return { ...shell, exercises: [], templates: [], programs: [],
-    history: { total: 0, page: 0, size: 20, sessions: [] }, resources: {}, historyDeferred: true };
-}
-
-async function retireCurrentPushDevice(): Promise<void> {
-  const [{ deleteWorkoutPushToken, getWorkoutPushDeviceId }, { retireWorkoutPushDevice }] = await Promise.all([
-    import('../lib/push/firebaseMessaging'),
-    import('../lib/push/cleanup'),
-  ]);
-  const deviceId = getWorkoutPushDeviceId();
-  await retireWorkoutPushDevice(deviceId, deviceId ? () => api.unregisterRestAlertDevice(deviceId) : undefined, deleteWorkoutPushToken);
 }

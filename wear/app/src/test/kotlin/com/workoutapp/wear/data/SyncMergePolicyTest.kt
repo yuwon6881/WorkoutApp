@@ -57,6 +57,12 @@ class SyncMergePolicyTest {
         ))
         assertNull(SyncMergePolicy.rebaseSet(setOperation(baseline), loggedOnPhone))
         assertFalse(SyncMergePolicy.alreadySettled(setOperation(baseline), loggedOnPhone))
+
+        val draftOp = setOperation(baseline).copy(
+            requestJson = """{"revision":4,"mutationId":"draft-1","weightKg":70.0,"reps":8,"durationSeconds":null,"rpe":null,"rir":null,"done":false}"""
+        )
+        assertNotNull(SyncMergePolicy.rebaseSet(draftOp, remote))
+        assertTrue(SyncMergePolicy.alreadySettled(draftOp, loggedOnPhone))
     }
 
     @Test

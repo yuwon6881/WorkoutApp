@@ -34,6 +34,7 @@ public static class WatchActiveTag
             active.RestDeadlineUtc is { } deadline &&
             deadline <= DateTime.UtcNow ? 1 : 0;
 
-        return $"\"watch-active:{user.Id:N}:{user.Unit}:{user.RestSeconds}:{user.TrackRir}:{generation.Programs}:{generation.Templates}:{generation.Sessions}:{generation.Imports}:{generation.Progress}:{generation.CustomExercises}:{generation.ExerciseLoads}:{generation.Preferences}:{generation.History}:{activeId}:{activeRevision}:{restElapsed}:{CatalogVersion:N}\"";
+        var gymId = user.ActiveGymProfileId?.ToString("N") ?? "none";
+        return $"\"watch-active:{user.Id:N}:{user.Unit}:{user.RestSeconds}:{user.TrackRir}:{gymId}:{generation.Programs}:{generation.Templates}:{generation.Sessions}:{generation.Imports}:{generation.Progress}:{generation.CustomExercises}:{generation.ExerciseLoads}:{generation.Preferences}:{generation.History}:{activeId}:{activeRevision}:{restElapsed}:{CatalogVersion:N}\"";
     }
 }

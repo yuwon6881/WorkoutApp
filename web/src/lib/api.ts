@@ -76,7 +76,8 @@ function safeParse(text: string, status: number): { message?: string } & Record<
 }
 
 /// The open workout's identity and revision, or nulls when none is open.
-export type ActiveWorkoutVersion = { id: string | null; revision: number | null };
+/// `session` is there when the caller named what it has and that has moved on; null when it is gone.
+export type ActiveWorkoutVersion = { id: string | null; revision: number | null; session?: Session | null };
 const VERSION_PATH = '/api/workouts/active/version';
 /// Inside the request's own 20-second limit, with room for a slow connection.
 const VERSION_WAIT_SECONDS = 15;
@@ -163,11 +164,14 @@ export const api = {
   resetProgramWeek: (id: string, input: ProgramWeekResetInput) => call<Program>(`/api/programs/${id}/week/reset`, 'POST', input),
   deleteProgram: (id: string) => call<void>(`/api/programs/${id}`, 'DELETE'),
 
-  /// With `known`, the server holds its answer until the workout is no longer that one, or its wait is over.
+  /// With `hold`, the server keeps its answer until the workout is no longer the known one, or its wait is over.
   /// A held request stays out of the shared read queue, where it would keep a place from everything else.
-  activeWorkoutVersion: async (signal?: AbortSignal, known?: ActiveWorkoutVersion): Promise<ActiveWorkoutVersion> => known?.id
-    ? (await requestWithMeta<ActiveWorkoutVersion>(`${VERSION_PATH}?id=${known.id}&revision=${known.revision ?? 0}&wait=${VERSION_WAIT_SECONDS}`, 'GET', undefined, signal)).data!
-    : call<ActiveWorkoutVersion>(VERSION_PATH, 'GET', undefined, signal),
+  activeWorkoutVersion: async (signal?: AbortSignal, known?: { sessionId: string; sinceRevision: number; hold?: boolean }): Promise<ActiveWorkoutVersion> => {
+    if (!known) return call<ActiveWorkoutVersion>(VERSION_PATH, 'GET', undefined, signal);
+    const path = `${VERSION_PATH}?sessionId=${encodeURIComponent(known.sessionId)}&sinceRevision=${known.sinceRevision}`;
+    if (!known.hold) return call<ActiveWorkoutVersion>(path, 'GET', undefined, signal);
+    return (await requestWithMeta<ActiveWorkoutVersion>(`${path}&wait=${VERSION_WAIT_SECONDS}`, 'GET', undefined, signal)).data!;
+  },
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
   startWorkout: (templateId: string | null, name?: string) =>
     call<Session>('/api/workouts', 'POST', { templateId, name, mutationId: crypto.randomUUID() }),

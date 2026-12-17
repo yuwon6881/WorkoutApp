@@ -4,7 +4,9 @@ using Workout.Api.Data;
 namespace Workout.Api.Services;
 
 /// The open workout's identity and revision; both null when none is open.
-public sealed record ActiveWorkoutVersion(Guid? Id, int? Revision);
+/// When the caller names the session and revision it already holds, a changed or finished session is
+/// returned in the same round trip so resuming from a watch edit does not wait for a second request.
+public sealed record ActiveWorkoutVersion(Guid? Id, int? Revision, SessionView? Session = null);
 
 public sealed partial class WorkoutService
 {
@@ -15,31 +17,39 @@ public sealed partial class WorkoutService
 
     /// Every set, rest, timing and exercise change moves the revision, so a device showing the
     /// workout can ask this often and read the session only when another device changed it.
-    public async Task<ActiveWorkoutVersion> ActiveVersion(CancellationToken ct)
+    /// Given the session and revision the device has, a moved or finished session comes back with the answer.
+    public async Task<ActiveWorkoutVersion> ActiveVersion(CancellationToken ct, Guid? sessionId = null, int? sinceRevision = null)
     {
         // The route is left out of the request-wide read gate, which a held request would keep shut.
         await using var gate = await MutationLock.AcquireRead(db, ct);
-        return await db.Workouts.AsNoTracking()
+        var current = await db.Workouts.AsNoTracking()
             .Where(workout => workout.Active)
-            .Select(workout => new ActiveWorkoutVersion(workout.Id, workout.Revision))
+            .Select(workout => new ActiveWorkoutVersion(workout.Id, workout.Revision, null))
             .SingleOrDefaultAsync(ct) ?? new ActiveWorkoutVersion(null, null);
+        if (sessionId is not { } knownId || sinceRevision is null || SameWorkout(current, sessionId, sinceRevision)) return current;
+
+        var session = await db.Workouts.AsNoTracking().SingleOrDefaultAsync(workout => workout.Id == knownId, ct);
+        return session is null ? current : current with { Session = await View(session, ct) };
     }
 
     /// Answers as soon as the open workout is no longer the one the device already has, or with the
     /// same version once the wait is over. No connection or lock is held while waiting.
-    public async Task<ActiveWorkoutVersion> ActiveVersionAfter(ActiveWorkoutVersion known, TimeSpan wait, CancellationToken stopping, CancellationToken ct)
+    public async Task<ActiveWorkoutVersion> ActiveVersionAfter(Guid? sessionId, int? sinceRevision, TimeSpan wait, CancellationToken stopping, CancellationToken ct)
     {
         var until = DateTime.UtcNow + wait;
         while (true)
         {
             var changed = db.CurrentUser is { } user ? WorkoutChangeSignal.Next(user) : Task.CompletedTask;
-            var current = await ActiveVersion(ct);
+            var current = await ActiveVersion(ct, sessionId, sinceRevision);
             var left = until - DateTime.UtcNow;
-            if (current != known || left <= TimeSpan.Zero || stopping.IsCancellationRequested) return current;
+            if (!SameWorkout(current, sessionId, sinceRevision) || left <= TimeSpan.Zero || stopping.IsCancellationRequested) return current;
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct, stopping);
             await Task.WhenAny(changed, Task.Delay(left < VersionRecheck ? left : VersionRecheck, waiting.Token));
             await waiting.CancelAsync();
             ct.ThrowIfCancellationRequested();
         }
     }
+
+    private static bool SameWorkout(ActiveWorkoutVersion current, Guid? sessionId, int? sinceRevision)
+        => current.Id == sessionId && (current.Revision ?? 0) <= (sinceRevision ?? 0);
 }

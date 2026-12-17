@@ -1,7 +1,6 @@
 package com.workoutapp.wear.data
 
 import android.content.Context
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.workoutapp.wear.service.WorkoutOngoingService
 import java.time.Instant
@@ -21,7 +20,7 @@ class WorkoutSyncCoordinator(
     private val store: WorkoutStore,
     private val api: WorkoutGateway
 ) {
-    private val gson = GsonBuilder().serializeNulls().create()
+    private val gson = WearGson
 
     suspend fun syncPending(): SyncOutcome {
         // Counted per queue head: every queued edit carries the revision it was made on, so each one

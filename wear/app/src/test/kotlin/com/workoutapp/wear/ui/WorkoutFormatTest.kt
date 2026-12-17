@@ -1,6 +1,7 @@
 package com.workoutapp.wear.ui
 
 import com.workoutapp.wear.data.SetPrescription
+import com.workoutapp.wear.data.WorkoutRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -59,6 +60,10 @@ class WorkoutFormatTest {
         assertEquals(2.5, stepLoad(null, 0.0, increase = true, available = rack)!!, 0.0)
         assertEquals(6.0, stepLoad(2.5, 0.0, increase = true, available = rack)!!, 0.0)
         assertEquals(6.0, stepLoad(12.5, 0.0, increase = false, available = rack)!!, 0.0)
+        // Floating-point lb conversion drift must never repeat the same visible weight.
+        val lbRack = listOf(10.0, 15.0, 20.0).map { it / WorkoutRepository.LB_PER_KG * WorkoutRepository.LB_PER_KG }
+        assertEquals(15.0, stepLoad(10.0 - 0.001, 0.0, increase = true, available = lbRack)!!, 0.01)
+        assertEquals(15.0, stepLoad(20.0 + 0.001, 0.0, increase = false, available = lbRack)!!, 0.01)
     }
 
     @Test

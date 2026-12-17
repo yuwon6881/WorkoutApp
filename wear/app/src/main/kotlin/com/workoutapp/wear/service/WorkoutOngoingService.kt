@@ -52,6 +52,7 @@ class WorkoutOngoingService : Service() {
     private var timerAlert: Runnable? = null
     private var restWakeLock: PowerManager.WakeLock? = null
     private var sessionName = "Workout"
+    private var lastNotificationKey: String? = null
     /** When this service last took in a changed workout, on the clock that keeps running through sleep. */
     @Volatile private var changedAtMs = 0L
     /** Ends a long wait between polls as soon as the workout changes, so a new rest gets its last check. */
@@ -67,6 +68,7 @@ class WorkoutOngoingService : Service() {
         val snapshot = store.readSnapshot()
         sessionName = intent?.getStringExtra(EXTRA_SESSION_NAME) ?: snapshot?.session?.name ?: "Workout"
         // Foreground first: a start through startForegroundService must reach it even when it is about to stop.
+        lastNotificationKey = notificationKey(snapshot)
         startInForeground(buildNotification(snapshot))
         if (snapshot == null || (!snapshot.session.active && !snapshot.pendingFinish)) {
             // A sticky restart after the workout ended elsewhere; nothing is left to track.
@@ -95,10 +97,17 @@ class WorkoutOngoingService : Service() {
         }
         sessionName = name
         markChanged()
-        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(snapshot)) }
+        val key = notificationKey(snapshot)
+        if (key != lastNotificationKey) {
+            lastNotificationKey = key
+            runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(snapshot)) }
+        }
         scheduleAlerts(snapshot)
         startPhoneChangePolling()
     }
+
+    private fun notificationKey(snapshot: WorkoutSnapshot?): String =
+        "$sessionName|${snapshot?.session?.active}|${snapshot?.session?.pausedAt}|${snapshot?.session?.startedAt}|${snapshot?.session?.pausedSeconds}|${snapshot?.pendingFinish}|${snapshot?.restEndsAtEpochMs}"
 
     private fun markChanged() {
         changedAtMs = SystemClock.elapsedRealtime()
@@ -380,7 +389,7 @@ class WorkoutOngoingService : Service() {
         /** One dropped request is normal on a watch; only a run of them means there is no connection. */
         private const val FAILURES_BEFORE_SLOWING = 2
         private const val SCREEN_READ_MS = 3_000L
-        private const val FOLLOW_PHONE_MS = 5 * 60_000L
+        private const val FOLLOW_PHONE_MS = 2 * 60_000L
         private const val PRE_ALERT_CHECK_MS = 2_000L
         private const val MIN_POLL_MS = 1_000L
 

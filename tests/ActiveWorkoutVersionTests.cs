@@ -30,6 +30,9 @@ public sealed class ActiveWorkoutVersionTests
 
         Assert.Equal(new ActiveWorkoutVersion(session.Id, session.Revision), await h.Workouts.ActiveVersion(default));
 
+        var unchanged = await h.Workouts.ActiveVersion(default, session.Id, session.Revision);
+        Assert.Null(unchanged.Session);
+
         using var patch = JsonDocument.Parse($$"""
             {"revision":{{session.Revision}},"mutationId":"{{Guid.NewGuid()}}","weightKg":60,"reps":8,"done":true}
             """);
@@ -39,6 +42,11 @@ public sealed class ActiveWorkoutVersionTests
         var afterSet = await h.Workouts.ActiveVersion(default);
         Assert.True(afterSet.Revision > session.Revision);
         Assert.Equal(logged.Revision, afterSet.Revision);
+
+        var inline = await h.Workouts.ActiveVersion(default, session.Id, session.Revision);
+        Assert.NotNull(inline.Session);
+        Assert.Equal(logged.Revision, inline.Session!.Revision);
+        Assert.True(inline.Session.Exercises.Single().Sets.Single().Done);
     }
 
     [Fact]
@@ -49,11 +57,11 @@ public sealed class ActiveWorkoutVersionTests
         var session = await h.Workouts.Start(null, "Push", default);
         var current = new ActiveWorkoutVersion(session.Id, session.Revision);
 
-        var behind = h.Workouts.ActiveVersionAfter(new ActiveWorkoutVersion(null, null), TimeSpan.FromSeconds(15), default, default);
+        var behind = h.Workouts.ActiveVersionAfter(null, null, TimeSpan.FromSeconds(15), default, default);
         Assert.Equal(current, await behind.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal(current, await h.Workouts.ActiveVersionAfter(current, TimeSpan.FromMilliseconds(300), default, default));
+        Assert.Equal(current, await h.Workouts.ActiveVersionAfter(session.Id, session.Revision, TimeSpan.FromMilliseconds(300), default, default));
         // A server shutting down for a deploy lets go of the devices waiting on it.
         using var stopping = new CancellationTokenSource(200);
-        Assert.Equal(current, await h.Workouts.ActiveVersionAfter(current, TimeSpan.FromSeconds(15), stopping.Token, default).WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(current, await h.Workouts.ActiveVersionAfter(session.Id, session.Revision, TimeSpan.FromSeconds(15), stopping.Token, default).WaitAsync(TimeSpan.FromSeconds(2)));
     }
 }

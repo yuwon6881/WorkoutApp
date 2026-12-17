@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Session } from '../types';
+import { checkLiveWorkout } from '../lib/liveWorkoutSync';
 import { isNative } from '../lib/platform';
 import type { AppState } from './useApp';
 
@@ -65,11 +66,11 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     if (!enabled || !accountId || !sessionId) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let checking = false;
+    let inFlight: AbortController | null = null;
     let failed = false;
     let touchedAt = Date.now();
     let earlyAnswers = 0;
-    let held: AbortController | null = null;
+    let lastWakeAt = 0;
     const holds = () => liveSyncHolds(document.visibilityState === 'visible', isNative(), Date.now() - touchedAt);
 
     const schedule = () => {
@@ -80,7 +81,7 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       if (delay !== null) timer = setTimeout(() => void check(), delay);
     };
     const check = async () => {
-      if (checking || abort.signal.aborted) return;
+      if (inFlight || abort.signal.aborted) return;
       const { app: before } = latest.current;
       const record = before.recovery?.sessionId === sessionId ? before.recovery : null;
       if (before.loading || before.queue.unsaved || record?.operations.length) {
@@ -88,17 +89,15 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
         schedule();
         return;
       }
-      checking = true;
-      const asking = new AbortController();
-      held = asking;
+      const request = new AbortController();
+      inFlight = request;
       const startedAt = Date.now();
       try {
-        const { checkLiveWorkout } = await import('../lib/liveWorkoutSync');
         const revision = record?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
-        const change = await checkLiveWorkout({ accountId, sessionId, revision },
-          AbortSignal.any([abort.signal, asking.signal]), holds());
+        const change = await checkLiveWorkout({ accountId, sessionId, revision }, request.signal, holds());
+        if (request.signal.aborted) return;
         const { app: current, onFinished: finish } = latest.current;
-        if (abort.signal.aborted || !current.isAccountCurrent(accountId)) return;
+        if (!current.isAccountCurrent(accountId)) return;
         failed = false;
         if (change.kind !== 'none') touchedAt = Date.now();
         earlyAnswers = change.kind === 'none' && Date.now() - startedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
@@ -112,22 +111,30 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
           await current.reload();
         }
       } catch {
-        // Let go on purpose by `wake`, which asks again itself.
-        failed = !asking.signal.aborted;
+        if (!request.signal.aborted) failed = true;
       } finally {
-        checking = false;
-        held = null;
-        if (!asking.signal.aborted) schedule();
-        else if (document.visibilityState === 'visible') void check();
-        else schedule();
+        // One let go by `wake` or on leaving has already been replaced.
+        if (inFlight === request) {
+          inFlight = null;
+          schedule();
+        }
       }
     };
     const wake = () => {
-      touchedAt = Date.now();
+      const now = Date.now();
+      touchedAt = now;
+      // Coming back fires several events at once; leaving must not use up the next return's turn.
+      if (document.visibilityState === 'visible') {
+        if (now - lastWakeAt < 120) return;
+        lastWakeAt = now;
+      }
       earlyAnswers = 0;
+      failed = false;
       // A request held from before the screen went off may be waiting on a connection that is gone.
-      if (held) held.abort();
-      else if (document.visibilityState === 'visible') void check();
+      inFlight?.abort();
+      inFlight = null;
+      clearTimeout(timer);
+      if (document.visibilityState === 'visible') void check();
       else schedule();
     };
     // Using the page, or an edit made here without touching it (the lock-screen Log set), ends a quiet spell.
@@ -145,6 +152,8 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     window.addEventListener('keydown', touched);
     return () => {
       abort.abort();
+      inFlight?.abort();
+      inFlight = null;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('workout:resume', wake);

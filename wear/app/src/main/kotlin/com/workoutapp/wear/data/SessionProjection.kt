@@ -1,6 +1,5 @@
 package com.workoutapp.wear.data
 
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import java.time.Duration
 import java.time.Instant
@@ -12,7 +11,7 @@ import kotlin.math.roundToLong
  * would make a logged-but-unsynced set briefly read as not done.
  */
 object SessionProjection {
-    private val gson = GsonBuilder().serializeNulls().create()
+    private val gson = WearGson
 
     fun project(remote: WorkoutSession, operations: List<PendingOperation>): WorkoutSession {
         if (!remote.active) return remote

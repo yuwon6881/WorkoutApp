@@ -44,10 +44,40 @@ data class ActiveSetModel(
     val targetSeconds: Int? = null,
     /** False when the account hides reps in reserve: no RIR target or editor is shown. */
     val trackRir: Boolean = true,
-    val availableLoads: List<Double> = emptyList()
+    val availableLoads: List<Double> = emptyList(),
+    /** Display-unit load of the first upcoming working set while on a warm-up, so the lifter knows what they are ramping to. */
+    val upcomingWorkingLoad: Double? = null,
+    /** Last session's performed weight/reps/RIR for this set to justify the current load. */
+    val previousSummary: String? = null,
+    /** Shorter form of [previousSummary] (weight × reps) for compact screens and adjuster captions. */
+    val previousCompact: String? = null
 )
 
-data class NextUp(val exerciseName: String, val detail: String, val shortDetail: String = detail)
+data class NextUp(
+    val exerciseName: String,
+    val detail: String,
+    val shortDetail: String = detail,
+    val loadDetail: String? = null,
+    val workingLoadDetail: String? = null
+) {
+    /** Candidate lines for the rest screen, richest first, so FittedText picks the best fit without clipping. */
+    fun detailForms(compact: Boolean): List<String> = when {
+        compact -> listOfNotNull(
+            loadDetail?.let { "$shortDetail · $it" },
+            workingLoadDetail?.let { "$shortDetail · work $it" },
+            shortDetail,
+            detail
+        ).distinct()
+        else -> listOfNotNull(
+            loadDetail?.let { "$detail · $it" },
+            loadDetail?.let { "$shortDetail · $it" },
+            workingLoadDetail?.let { "$detail · work $it" },
+            workingLoadDetail?.let { "$shortDetail · work $it" },
+            detail,
+            shortDetail
+        ).distinct()
+    }
+}
 
 data class WorkoutProgress(val doneSets: Int, val plannedSets: Int) {
     val fraction: Float get() = if (plannedSets <= 0) 0f else (doneSets.toFloat() / plannedSets).coerceIn(0f, 1f)
@@ -90,6 +120,10 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val startingLoadKg = startingLoadKg(set, aim, carriedKg)
     val derivedRir = if (snapshot.trackRir && aim != null) rirFrom(aim.rir, aim.rpe)
         else rirFrom(set?.rir, set?.rpe)
+    val upcomingWorkingKg = if (warmup && loadEditable) upcomingWorkingLoadKg(exercise, snapshot) else null
+    val (prevSummary, prevCompact) = if (!warmup && !timed) {
+        previousSetSummary(set?.suggestion, mode, exercise.weightBasis, unit, snapshot.trackRir)
+    } else null to null
 
     return ActiveSetModel(
         exercise = exercise,
@@ -122,8 +156,57 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         startingSeconds = set?.durationSeconds,
         targetSeconds = if (timed) timedTargetSeconds(prescription) else null,
         trackRir = snapshot.trackRir,
-        availableLoads = availableLoadsFor(exercise, mode, unit)
+        availableLoads = availableLoadsFor(exercise, mode, unit),
+        upcomingWorkingLoad = upcomingWorkingKg?.let { kgToDisplay(it, unit) },
+        previousSummary = prevSummary,
+        previousCompact = prevCompact
     )
+}
+
+private fun upcomingWorkingLoadKg(exercise: WorkoutExercise, snapshot: WorkoutSnapshot): Double? {
+    val workingIndex = exercise.sets.indices.firstOrNull { !isWarmupSet(exercise, it) && !exercise.sets[it].done }
+        ?: exercise.sets.indices.firstOrNull { !isWarmupSet(exercise, it) }
+        ?: return exercise.progression?.suggestedKg
+    val workingSet = exercise.sets[workingIndex]
+    val aim = liveAim(snapshot, exercise)[workingIndex]
+    return aim?.weightKg ?: workingSet.weightKg ?: workingSet.suggestion?.suggestedLoadKg ?: exercise.progression?.suggestedKg
+}
+
+private fun formatSignedUnitLoad(loadDisplay: Double, mode: String, weightBasis: String, unit: String): String {
+    val number = formatLoad(loadDisplay)
+    val unitSuffix = if (weightBasis == "per_side" && mode == "external") "$unit/side" else unit
+    return when {
+        loadDisplay == 0.0 -> "0 $unitSuffix"
+        mode == "added" -> "+$number $unitSuffix"
+        mode == "assistance" -> "−$number $unitSuffix"
+        else -> "$number $unitSuffix"
+    }
+}
+
+private fun previousSetSummary(
+    suggestion: com.workoutapp.wear.data.SetSuggestion?,
+    mode: String,
+    weightBasis: String,
+    unit: String,
+    trackRir: Boolean
+): Pair<String?, String?> {
+    suggestion ?: return null to null
+    val reps = suggestion.previousReps?.takeIf { it > 0 }
+    val loadKg = suggestion.previousLoadKg
+    val loadPart = when {
+        loadKg != null && mode in EDITABLE_LOAD_MODES -> formatSignedUnitLoad(kgToDisplay(loadKg, unit), mode, weightBasis, unit)
+        mode == "bodyweight" -> "BW"
+        else -> null
+    }
+    val base = when {
+        loadPart != null && reps != null -> "$loadPart × $reps"
+        loadPart != null -> loadPart
+        reps != null -> plural(reps, "rep")
+        else -> return null to null
+    }
+    val rir = if (trackRir) rirFrom(suggestion.previousRir, suggestion.previousRpe) else null
+    val full = if (rir != null) "$base · $rir RIR" else base
+    return full to base
 }
 
 private fun availableLoadsFor(exercise: WorkoutExercise, mode: String, unit: String): List<Double> {
@@ -213,16 +296,21 @@ fun percentageLoadText(prescription: SetPrescription?): String? {
 /** Load to submit for a set whose load is not edited on the watch: the stored value, in display units. */
 fun passthroughLoad(set: WorkoutSet?, unit: String): Double? = set?.weightKg?.let { kgToDisplay(it, unit) }
 
-/** What the set page will show once rest ends, so the rest screen can preview it. */
-fun nextUp(snapshot: WorkoutSnapshot): NextUp? {
-    val model = activeSetModel(snapshot)
+/** What the set page will show once rest ends, so the rest screen can preview it including its working weight. */
+fun nextUp(snapshot: WorkoutSnapshot, model: ActiveSetModel = activeSetModel(snapshot)): NextUp? {
     if (model.set == null) return null
     val (detail, shortDetail) = when {
         model.warmup && model.setCount > 1 -> "Next · warm-up ${model.setNumber}" to "Warm-up ${model.setNumber}"
         model.warmup -> "Next · warm-up" to "Warm-up"
         else -> "Next · set ${model.setNumber} of ${model.setCount}" to "Set ${model.setNumber}/${model.setCount}"
     }
-    return NextUp(model.exercise.name, detail, shortDetail)
+    val loadDetail = if (model.loadEditable) {
+        model.startingLoad?.let { formatSignedUnitLoad(it, model.resistanceMode, model.exercise.weightBasis, snapshot.unit) }
+    } else null
+    val workingLoadDetail = if (model.warmup && model.loadEditable) {
+        model.upcomingWorkingLoad?.let { formatSignedUnitLoad(it, model.resistanceMode, model.exercise.weightBasis, snapshot.unit) }
+    } else null
+    return NextUp(model.exercise.name, detail, shortDetail, loadDetail = loadDetail, workingLoadDetail = workingLoadDetail)
 }
 
 fun workoutProgress(session: WorkoutSession): WorkoutProgress {

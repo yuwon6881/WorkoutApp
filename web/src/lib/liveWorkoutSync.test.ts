@@ -61,7 +61,7 @@ describe('following an open workout on another device', () => {
   it('tells the server what it has when it wants the answer held', async () => {
     serverHolds(session(2, [false, false]));
     await checkLiveWorkout(live, undefined, true);
-    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { id: 'workout-1', revision: 2 });
+    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { sessionId: 'workout-1', sinceRevision: 2, hold: true });
   });
 
   it('does not read back its own edit, saved while the answer was held', async () => {
@@ -166,5 +166,16 @@ describe('following an open workout on another device', () => {
     server.activeWorkoutVersion.mockResolvedValue({ id: null, revision: null });
     server.getWorkout.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
     expect(await checkLiveWorkout(live)).toEqual({ kind: 'reload' });
+  });
+
+  it('adopts a changed session returned inline by activeWorkoutVersion in one round trip', async () => {
+    const updated = session(3, [true, false]);
+    server.activeWorkoutVersion.mockResolvedValue({ id: updated.id, revision: updated.revision, session: updated });
+
+    const change = await checkLiveWorkout(live);
+
+    expect(change.kind).toBe('changed');
+    expect(server.getWorkout).not.toHaveBeenCalled();
+    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { sessionId: live.sessionId, sinceRevision: live.revision });
   });
 });

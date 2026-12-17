@@ -6,17 +6,16 @@ object RestPolicy {
     /**
      * Mirrors `restAppliesAfter` in the phone's `restRules.ts`, so one set logged on either device
      * starts the same shared rest: only the last warm-up before working sets rests among warm-ups;
-     * working sets (myo-reps, drop sets and the final set included) always rest, except for the
-     * immediate hand-off to the next superset partner.
+     * no rest starts after the final remaining set of the workout; working sets otherwise rest
+     * except for the immediate hand-off to the next superset partner.
      */
     fun shouldRestAfter(session: WorkoutSession, exerciseId: String, setId: String): Boolean {
         val currentExercise = session.exercises.firstOrNull { it.id == exerciseId } ?: return false
         val currentSetIndex = currentExercise.sets.indexOfFirst { it.id == setId }
         if (currentSetIndex < 0) return false
         val currentSet = currentExercise.sets[currentSetIndex]
-        val next = nextSet(session, exerciseId, setId)
-        if (isWarmup(currentExercise, currentSet, currentSetIndex)) return next != null && !isWarmup(next.exercise, next.set)
-        if (next == null) return true
+        val next = nextSet(session, exerciseId, setId) ?: return false
+        if (isWarmup(currentExercise, currentSet, currentSetIndex)) return !isWarmup(next.exercise, next.set)
         val currentGroup = supersetGroup(currentExercise.sequenceGroup)
         val nextGroup = supersetGroup(next.exercise.sequenceGroup)
         val nextSetIndex = next.exercise.sets.indexOfFirst { it.id == next.set.id }
@@ -37,7 +36,8 @@ object RestPolicy {
 
     /**
      * The set a lifter moves to after this one, in session order: the next superset partner first,
-     * then the rest of this exercise, then later exercises. Null after the session's final set.
+     * then the rest of this exercise, then later exercises (wrapping to any earlier skipped ones).
+     * Null after the session's final remaining set.
      */
     fun nextSet(session: WorkoutSession, exerciseId: String, setId: String): NextSet? {
         val currentExercise = session.exercises.firstOrNull { it.id == exerciseId } ?: return null
@@ -69,8 +69,9 @@ object RestPolicy {
             if (!candidate.done) return NextSet(currentExercise, candidate)
         }
         val exercisePosition = session.exercises.indexOfFirst { it.id == currentExercise.id }
-        for (index in exercisePosition + 1 until session.exercises.size) {
-            val exercise = session.exercises[index]
+        val total = session.exercises.size
+        for (offset in 1 until total) {
+            val exercise = session.exercises[(exercisePosition + offset) % total]
             val candidate = exercise.sets.firstOrNull { !it.done }
             if (candidate != null) return NextSet(exercise, candidate)
         }
