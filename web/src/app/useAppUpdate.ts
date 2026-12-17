@@ -23,12 +23,7 @@ export function useAppUpdate() {
   return { ready, apply: () => {
     void applyAppUpdate(
       () => navigator.serviceWorker.getRegistration(),
-      async () => {
-        // Workbox classifies updates installed by a sibling tab as external; those
-        // do not always trigger its automatic reload. A requested takeover must reload
-        // this tab regardless of which tab installed the worker.
-        navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
-      },
+      listener => navigator.serviceWorker.addEventListener('controllerchange', listener, { once: true }),
       () => window.location.reload()
     );
   } };
