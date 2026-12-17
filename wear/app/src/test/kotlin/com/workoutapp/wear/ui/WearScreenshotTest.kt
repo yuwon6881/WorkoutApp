@@ -25,6 +25,7 @@ class WearScreenshotTest {
     // later Robolectric tests in the same JVM would never run entrance animations to completion.
     @Test
     fun rendersEveryScreenStateOnEveryWatch() {
+        assertCountdownMoves()
         WATCH_DEVICES.forEach { device ->
             screens().forEach { (name, content) ->
                 val file = renderScreen(device, name, content = content)

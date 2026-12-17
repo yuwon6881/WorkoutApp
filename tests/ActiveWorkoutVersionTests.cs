@@ -40,4 +40,20 @@ public sealed class ActiveWorkoutVersionTests
         Assert.True(afterSet.Revision > session.Revision);
         Assert.Equal(logged.Revision, afterSet.Revision);
     }
+
+    [Fact]
+    public async Task A_wait_answers_at_once_when_the_device_is_behind_and_ends_unchanged_when_it_is_not()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var session = await h.Workouts.Start(null, "Push", default);
+        var current = new ActiveWorkoutVersion(session.Id, session.Revision);
+
+        var behind = h.Workouts.ActiveVersionAfter(new ActiveWorkoutVersion(null, null), TimeSpan.FromSeconds(15), default, default);
+        Assert.Equal(current, await behind.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(current, await h.Workouts.ActiveVersionAfter(current, TimeSpan.FromMilliseconds(300), default, default));
+        // A server shutting down for a deploy lets go of the devices waiting on it.
+        using var stopping = new CancellationTokenSource(200);
+        Assert.Equal(current, await h.Workouts.ActiveVersionAfter(current, TimeSpan.FromSeconds(15), stopping.Token, default).WaitAsync(TimeSpan.FromSeconds(2)));
+    }
 }

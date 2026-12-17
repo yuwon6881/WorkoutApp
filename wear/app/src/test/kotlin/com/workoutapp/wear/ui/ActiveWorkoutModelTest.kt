@@ -290,6 +290,9 @@ class ActiveWorkoutModelTest {
         assertEquals(SyncTone.Pending, syncStatus(2, pairingRequired = false, syncing = false).tone)
         assertEquals("2 to sync", syncStatus(2, pairingRequired = false, syncing = false).label)
         assertEquals(SyncTone.Syncing, syncStatus(2, pairingRequired = false, syncing = true).tone)
+        assertEquals("Offline", syncStatus(0, pairingRequired = false, syncing = false, offline = true).label)
+        // Unsent sets say more than the lost connection that holds them.
+        assertEquals("2 to sync", syncStatus(2, pairingRequired = false, syncing = false, offline = true).label)
         val reconnect = syncStatus(1, pairingRequired = true, syncing = true)
         assertEquals(SyncTone.Attention, reconnect.tone)
         assertEquals("1 change saved on this watch", reconnect.detail)

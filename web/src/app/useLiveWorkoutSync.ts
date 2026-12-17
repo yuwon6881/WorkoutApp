@@ -12,6 +12,13 @@ const QUIET_AFTER_MS = 10 * 60_000;
 const QUIET_VISIBLE_MS = 15_000;
 const QUIET_HIDDEN_MS = 60_000;
 const ABANDONED_AFTER_MS = 60 * 60_000;
+/// A held request that ends is followed by the next one at once.
+const NEXT_HOLD_MS = 50;
+/// An answer sooner than this was not held: an edit of this device's own is landing, or something
+/// between here and the server does not hold requests, which must not turn into asking without pause.
+const EARLY_ANSWER_MS = 1_000;
+const EARLY_RETRY_MS = 300;
+const EARLY_RETRIES = 5;
 
 type LiveApp = Pick<AppState, 'data' | 'recovery' | 'queue' | 'online' | 'unconfirmed' | 'signedOut' | 'loading'
   | 'reload' | 'setRecovery' | 'setActiveWorkout' | 'isAccountCurrent'>;
@@ -30,8 +37,20 @@ export function liveSyncDelay(visible: boolean, native: boolean, failed: boolean
   return failed ? RETRY_MS : VISIBLE_MS;
 }
 
+/// Whether the next look may be held by the server until something changes, rather than asked on a timer.
+/// Not for a quiet workout: a request that is always waiting keeps the server running.
+export function liveSyncHolds(visible: boolean, native: boolean, quietMs = 0): boolean {
+  return (visible || native) && quietMs < QUIET_AFTER_MS;
+}
+
+/// How long after an answer to ask again while holding; null leaves it to the timer.
+export function nextHoldDelay(failed: boolean, earlyAnswers: number): number | null {
+  if (failed || earlyAnswers > EARLY_RETRIES) return null;
+  return earlyAnswers > 0 ? EARLY_RETRY_MS : NEXT_HOLD_MS;
+}
+
 /// Keeps an open workout level with the other devices logging it: a set, rest or pause on the watch
-/// shows here within a couple of seconds, and finishing there opens the summary here.
+/// shows here as soon as the server has it, and finishing there opens the summary here.
 export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) => void | Promise<void>) {
   const latest = useRef({ app, onFinished });
   latest.current = { app, onFinished };
@@ -49,27 +68,40 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     let checking = false;
     let failed = false;
     let touchedAt = Date.now();
+    let earlyAnswers = 0;
+    let held: AbortController | null = null;
+    const holds = () => liveSyncHolds(document.visibilityState === 'visible', isNative(), Date.now() - touchedAt);
 
     const schedule = () => {
       clearTimeout(timer);
       if (abort.signal.aborted) return;
-      const delay = liveSyncDelay(document.visibilityState === 'visible', isNative(), failed, Date.now() - touchedAt);
+      const delay = (holds() ? nextHoldDelay(failed, earlyAnswers) : null)
+        ?? liveSyncDelay(document.visibilityState === 'visible', isNative(), failed, Date.now() - touchedAt);
       if (delay !== null) timer = setTimeout(() => void check(), delay);
     };
     const check = async () => {
       if (checking || abort.signal.aborted) return;
       const { app: before } = latest.current;
-      const held = before.recovery?.sessionId === sessionId ? before.recovery : null;
-      if (before.loading || before.queue.unsaved || held?.operations.length) { schedule(); return; }
+      const record = before.recovery?.sessionId === sessionId ? before.recovery : null;
+      if (before.loading || before.queue.unsaved || record?.operations.length) {
+        earlyAnswers++;
+        schedule();
+        return;
+      }
       checking = true;
+      const asking = new AbortController();
+      held = asking;
+      const startedAt = Date.now();
       try {
         const { checkLiveWorkout } = await import('../lib/liveWorkoutSync');
-        const revision = held?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
-        const change = await checkLiveWorkout({ accountId, sessionId, revision }, abort.signal);
+        const revision = record?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
+        const change = await checkLiveWorkout({ accountId, sessionId, revision },
+          AbortSignal.any([abort.signal, asking.signal]), holds());
         const { app: current, onFinished: finish } = latest.current;
         if (abort.signal.aborted || !current.isAccountCurrent(accountId)) return;
         failed = false;
         if (change.kind !== 'none') touchedAt = Date.now();
+        earlyAnswers = change.kind === 'none' && Date.now() - startedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
         if (change.kind === 'changed') {
           current.setRecovery(change.recovery);
           current.setActiveWorkout(change.session);
@@ -80,15 +112,22 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
           await current.reload();
         }
       } catch {
-        failed = true;
+        // Let go on purpose by `wake`, which asks again itself.
+        failed = !asking.signal.aborted;
       } finally {
         checking = false;
-        schedule();
+        held = null;
+        if (!asking.signal.aborted) schedule();
+        else if (document.visibilityState === 'visible') void check();
+        else schedule();
       }
     };
     const wake = () => {
       touchedAt = Date.now();
-      if (document.visibilityState === 'visible') void check();
+      earlyAnswers = 0;
+      // A request held from before the screen went off may be waiting on a connection that is gone.
+      if (held) held.abort();
+      else if (document.visibilityState === 'visible') void check();
       else schedule();
     };
     // Using the page, or an edit made here without touching it (the lock-screen Log set), ends a quiet spell.

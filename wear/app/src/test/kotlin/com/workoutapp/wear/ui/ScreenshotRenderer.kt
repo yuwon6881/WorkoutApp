@@ -29,6 +29,8 @@ data class WatchDevice(val id: String, val qualifiers: String, val fontScale: Fl
 val WATCH_DEVICES = listOf(
     WatchDevice("small-round", "w192dp-h192dp-round-watch-xhdpi"),
     WatchDevice("large-round", "w227dp-h227dp-round-watch-xhdpi"),
+    // 480 px faces such as the Xiaomi Watch 5.
+    WatchDevice("extra-large-round", "w240dp-h240dp-round-watch-xhdpi"),
     WatchDevice("square", "w180dp-h180dp-notround-watch-xhdpi"),
     // Accessibility text size on the smallest face: values and actions must stay legible and on screen.
     WatchDevice("small-round-large-text", "w192dp-h192dp-round-watch-xhdpi", fontScale = 1.3f),

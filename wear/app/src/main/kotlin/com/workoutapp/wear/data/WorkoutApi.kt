@@ -5,7 +5,11 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ApiFailure(val statusCode: Int, message: String) : Exception(message)
@@ -46,6 +50,11 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         return requestActive(null) ?: throw ApiFailure(500, "WorkoutApp could not complete that request.")
     }
 
+    override suspend fun activeVersion(sessionId: String?, revision: Int?, waitSeconds: Int): ActiveVersion {
+        val known = if (sessionId == null) "" else "&id=$sessionId&revision=${revision ?: 0}"
+        return request("/watch/active/version?wait=$waitSeconds$known", "GET", readTimeoutMs = waitSeconds * 1_000 + READ_TIMEOUT_MS)
+    }
+
     override suspend fun workout(sessionId: String): WorkoutSession = request("/watch/workouts/$sessionId", "GET")
 
     override suspend fun send(operation: PendingOperation): WorkoutSession {
@@ -76,12 +85,13 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         path: String,
         method: String,
         body: Any? = null,
-        pairingBootstrap: Boolean = false
+        pairingBootstrap: Boolean = false,
+        readTimeoutMs: Int = READ_TIMEOUT_MS
     ): T = withContext(Dispatchers.IO) {
         val connection = (URL("${baseUrl.trimEnd('/')}/api$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 8_000
-            readTimeout = 12_000
+            readTimeout = readTimeoutMs
             useCaches = false
             setRequestProperty("Accept", "application/json")
             if (path.endsWith("/finish")) setRequestProperty("X-Fitness-Integration-Dispatch", "deferred")
@@ -94,6 +104,9 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             }
         }
 
+        // A blocking read ignores cancellation, so a wait given up on (the screen went off) is cut from here.
+        val answered = AtomicBoolean()
+        val cutOff = launch { try { awaitCancellation() } finally { if (!answered.get()) connection.disconnect() } }
         try {
             if (body != null) connection.outputStream.use { output ->
                 val serialized = when (body) {
@@ -122,7 +135,11 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             // Answered connections are kept for the next request: a live workout asks every couple of
             // seconds, and a new secure connection each time costs the watch more than the answer.
             connection.disconnect()
+            coroutineContext.ensureActive()
             throw failure
+        } finally {
+            answered.set(true)
+            cutOff.cancel()
         }
     }
 
@@ -130,7 +147,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         val connection = (URL("${baseUrl.trimEnd('/')}/api/watch/active").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
-            readTimeout = 12_000
+            readTimeout = READ_TIMEOUT_MS
             useCaches = false
             setRequestProperty("Accept", "application/json")
             secureStore.deviceToken().takeIf { secureStore.pendingPairing() == null }
@@ -176,6 +193,7 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
     }
 
     companion object {
+        private const val READ_TIMEOUT_MS = 12_000
         const val DEVICE_TOKEN_HEADER = "X-Workout-Device-Token"
     }
 }

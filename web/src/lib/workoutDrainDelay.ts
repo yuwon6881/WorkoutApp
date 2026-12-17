@@ -2,7 +2,7 @@ import type { Session } from '../types';
 import type { WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery';
 import { findSetInSession } from './workoutRecoveryComparison';
 
-export const PROMPT_DRAIN_MS = 250;
+export const PROMPT_DRAIN_MS = 100;
 export const EDIT_DRAIN_MS = 1500;
 
 /// Logging a set, rest, timing and structure changes reach the server and the watch at once,

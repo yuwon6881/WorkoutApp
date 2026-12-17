@@ -25,7 +25,7 @@ data class SyncStatus(val tone: SyncTone, val label: String, val detail: String)
  * Edits are saved on the watch first and replayed in order; this names where they stand so the
  * lifter can tell "saved here, not yet in WorkoutApp" apart from "confirmed by WorkoutApp".
  */
-fun syncStatus(queuedCount: Int, pairingRequired: Boolean, syncing: Boolean): SyncStatus = when {
+fun syncStatus(queuedCount: Int, pairingRequired: Boolean, syncing: Boolean, offline: Boolean = false): SyncStatus = when {
     queuedCount > 0 && pairingRequired -> SyncStatus(
         SyncTone.Attention,
         "Reconnect",
@@ -34,6 +34,7 @@ fun syncStatus(queuedCount: Int, pairingRequired: Boolean, syncing: Boolean): Sy
     queuedCount > 0 && syncing -> SyncStatus(SyncTone.Syncing, "Syncing…", "Sending ${plural(queuedCount, "change")}")
     queuedCount > 0 -> SyncStatus(SyncTone.Pending, "${queuedCount} to sync", "Saved on this watch")
     pairingRequired -> SyncStatus(SyncTone.Attention, "Not connected", "Pair to sync with WorkoutApp")
+    offline -> SyncStatus(SyncTone.Pending, "Offline", "Sets are saved on this watch until it reconnects")
     else -> SyncStatus(SyncTone.Synced, "Synced", "Up to date with WorkoutApp")
 }
 

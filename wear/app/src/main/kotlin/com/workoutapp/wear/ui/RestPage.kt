@@ -1,41 +1,32 @@
 package com.workoutapp.wear.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.workoutapp.wear.ui.theme.Palette
@@ -61,11 +52,12 @@ fun RestPage(
     val remainingMs = (restEndsAtEpochMs - nowEpochMs).coerceAtLeast(0)
     val rememberedBaseline = remember(restGeneration, restEndsAtEpochMs) { remainingMs.coerceAtLeast(1) }
     val baselineMs = restDurationMs?.takeIf { it > 0 }?.coerceAtLeast(remainingMs) ?: rememberedBaseline
-    val progress by animateFloatAsState(
-        restProgress(remainingMs, baselineMs),
-        tween(durationMillis = 1_000, easing = LinearEasing),
-        label = "rest-ring"
-    )
+    val progress = restProgress(remainingMs, baselineMs)
+    val haptics = LocalHapticFeedback.current
+    val adjust = { change: () -> Unit ->
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        change()
+    }
     val seconds = remainingSeconds(restEndsAtEpochMs, nowEpochMs)
     val finished = seconds == 0L
     val config = LocalConfiguration.current
@@ -120,16 +112,12 @@ fun RestPage(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (round) {
                 // Open bottom arc leaves clear space for the Skip/Continue edge button so the ring never collides with it.
-                CircularProgressIndicator(
-                    progress = { progress },
+                CountdownRing(
+                    progress,
                     modifier = Modifier.fillMaxSize().padding(2.dp),
+                    color = progressColor,
                     startAngle = 135f,
-                    endAngle = 45f,
-                    strokeWidth = 4.dp,
-                    colors = ProgressIndicatorDefaults.colors(
-                        indicatorColor = progressColor,
-                        trackColor = Palette.SurfaceRaised
-                    )
+                    endAngle = 45f
                 )
             }
             Column(
@@ -145,22 +133,7 @@ fun RestPage(
                     color = if (finished) Palette.Teal else Palette.Text
                 )
                 if (!round) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 2.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Palette.SurfaceRaised)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                                .clip(RoundedCornerShape(50))
-                                .background(progressColor)
-                        )
-                    }
+                    CountdownBar(progress, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp), progressColor)
                 }
                 if (nextUp != null && showNextUp) {
                     if (compact) {
@@ -192,12 +165,12 @@ fun RestPage(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RestAdjustButton("−30", "Take 30 seconds off the rest", enabled = !busy && !finished, onClick = onShorten)
-                    RestAdjustButton("+30", "Add 30 seconds of rest", enabled = !busy, onClick = onExtend)
+                    RestAdjustButton("−30", "Take 30 seconds off the rest", enabled = !busy && !finished, onClick = { adjust(onShorten) })
+                    RestAdjustButton("+30", "Add 30 seconds of rest", enabled = !busy, onClick = { adjust(onExtend) })
                 }
             }
             EdgeButton(
-                onClick = onSkip,
+                onClick = { adjust(onSkip) },
                 enabled = !busy,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 buttonSize = if (shortScreen) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small

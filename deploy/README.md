@@ -32,8 +32,8 @@ gcloud secrets add-iam-policy-binding google-health-client-secret `
 ```
 
 The checked-in `cloudbuild.yaml` deploys 1 CPU, 2 GiB, a 3,600 second timeout, HTTP/1.1, concurrency
-4, revision minimum 0, and revision maximum 1. Read-only Cloud Run inspection on 2026-10-02 observed
-revision `workout-api-00121-rdf` with those settings, request-based CPU throttling enabled, 100% of
+10 (4 until December 2026; a workout now keeps one waiting version request per device), revision minimum 0, and revision maximum 1. Read-only Cloud Run inspection on 2026-10-02 observed
+revision `workout-api-00121-rdf` with those settings at concurrency 4, request-based CPU throttling enabled, 100% of
 traffic on the latest revision, a service-level maximum of 20, and no minimum-instance annotation.
 The revision cap of 1 is the effective cap for the active revision; the service cap is an upper bound
 across revisions and does not mean 20 instances are running. Preserve both caps and CPU throttling.

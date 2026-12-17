@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +45,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshError by remember { mutableStateOf<String?>(null) }
+    var refreshFailures by remember { mutableIntStateOf(0) }
     var nowEpochMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
     val ambient = ambientTick != null
@@ -96,33 +98,46 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
 
     LaunchedEffect(ambientTick) { if (ambient) nowEpochMs = System.currentTimeMillis() }
 
-    // The server is asked on resume and then every couple of seconds while a workout is live, so a set,
-    // rest or pause on the phone shows on the wrist almost at once. An unchanged workout answers empty.
-    // While the screen is dimmed only the workout service asks, less often.
+    // The server is asked on resume and then holds each next question until something changes, so a set,
+    // rest or pause on the phone shows on the wrist as soon as it is saved. While the screen is dimmed
+    // the workout service does the waiting.
     LaunchedEffect(lifecycleOwner, ambient) {
         if (ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 paired = repository.isPaired()
-                var failed = false
                 if (paired && !busy) {
                     try {
                         repository.refresh()
+                        refreshFailures = 0
                         refreshError = null
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
-                        failed = true
-                        refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
-                            offline = "Offline. Showing saved data.")
+                        refreshFailures++
+                        paired = repository.isPaired()
+                        // One lost request is everyday on a watch and is asked again at once. A real loss is
+                        // said once; after that the sync status carries it and the set's own line comes back.
+                        if (!paired || refreshFailures == FAILURES_BEFORE_SAYING) {
+                            refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
+                                offline = "Offline. Showing saved data.")
+                        }
                     }
-                    paired = repository.isPaired()
                 }
-                delay(when {
-                    failed -> FAILED_REFRESH_INTERVAL_MS
-                    repository.state.value.snapshot?.session?.active == true -> ACTIVE_REFRESH_INTERVAL_MS
-                    else -> IDLE_REFRESH_INTERVAL_MS
-                })
+                if (!paired) refreshFailures = 0
+                if (refreshFailures > 0 || !paired) {
+                    delay(if (paired) failedRefreshDelayMs(refreshFailures) else UNPAIRED_CHECK_INTERVAL_MS)
+                    continue
+                }
+                try {
+                    // Read again even when nothing moved, for what the version does not cover (units, rest length).
+                    repository.awaitChange(CHANGE_WAIT_MS)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The refresh that follows says whether WorkoutApp can be reached.
+                    delay(UNHELD_REFRESH_INTERVAL_MS)
+                }
             }
         }
     }
@@ -195,6 +210,13 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         }
     }
 
+    LaunchedEffect(refreshError) {
+        if (refreshError != null) {
+            delay(NOTICE_VISIBLE_MS)
+            refreshError = null
+        }
+    }
+
     // A sync notice explains something that happened out of sight, so it stays until it has been on screen.
     LaunchedEffect(notice, lifecycleOwner) {
         if (notice == null) return@LaunchedEffect
@@ -208,6 +230,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     val queuedCount = storeState.pending.size
     val shownMessage = notice ?: message
     val shownError = error ?: refreshError
+    val offline = refreshFailures >= FAILURES_BEFORE_SAYING
     val route = when {
         (current?.session?.active != true && current?.pendingFinish != true) && (!paired || pairingCode != null) -> Route.Pairing
         current?.conflictOperationId != null -> Route.Conflict(current)
@@ -252,7 +275,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         pairingCode = pairingCode,
                         pairingChecking = pairingChecking,
                         busy = busy,
-                        message = shownMessage,
+                        // Not saved yet: this screen says where the finish stands.
+                        message = shownMessage.takeUnless { it == FINISHED_MESSAGE },
                         error = shownError,
                         onSync = { runAction { repository.syncPending() } },
                         onStartPairing = { startPairing(null) },
@@ -261,7 +285,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                     Route.NoWorkout -> NoWorkoutScreen(
                         busy = busy,
                         message = shownMessage,
-                        error = shownError,
+                        error = shownError ?: "Offline.".takeIf { offline },
                         onJoin = {
                             runAction {
                                 val joined = repository.refresh()
@@ -280,6 +304,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         pairingChecking = pairingChecking,
                         busy = busy,
                         notificationsAllowed = notificationsAllowed,
+                        offline = offline,
                         message = shownMessage,
                         error = shownError,
                         runAction = ::runAction,
@@ -307,6 +332,7 @@ private fun ActiveRoute(
     pairingChecking: Boolean,
     busy: Boolean,
     notificationsAllowed: Boolean,
+    offline: Boolean,
     message: String?,
     error: String?,
     runAction: (suspend () -> Unit) -> Unit,
@@ -333,6 +359,7 @@ private fun ActiveRoute(
         pairingChecking = pairingChecking,
         busy = busy,
         notificationsAllowed = notificationsAllowed,
+        offline = offline,
         message = message,
         error = error,
         onCompleteSet = { reps, load, rir, durationSeconds ->
@@ -355,7 +382,7 @@ private fun ActiveRoute(
                 setMessage(if (pausing) "Workout paused." else "Workout resumed.")
             }
         },
-        onFinish = { runAction { repository.finish(); setMessage("Workout finished on the watch; waiting for WorkoutApp to confirm.") } },
+        onFinish = { runAction { repository.finish(); setMessage(FINISHED_MESSAGE) } },
         onSelectExercise = repository::selectExercise,
         onRetrySync = { runAction { setMessage(syncResultMessage(repository.syncPending())) } },
         onStartPairing = onStartPairing,
@@ -385,9 +412,18 @@ internal fun syncResultMessage(outcome: SyncOutcome): String = when {
 
 /** Each rest tap moves the countdown by this much, matching the phone and Android notification. */
 private const val REST_ADJUST_SECONDS = 30
-private const val ACTIVE_REFRESH_INTERVAL_MS = 2_000L
-private const val IDLE_REFRESH_INTERVAL_MS = 5_000L
-private const val FAILED_REFRESH_INTERVAL_MS = 10_000L
+private const val CHANGE_WAIT_MS = 30_000L
+private const val UNHELD_REFRESH_INTERVAL_MS = 2_000L
+private const val UNPAIRED_CHECK_INTERVAL_MS = 5_000L
+/** How long to leave a WorkoutApp that did not answer: briefly after one lost request, longer once it keeps failing. */
+internal fun failedRefreshDelayMs(failures: Int): Long = when {
+    failures <= 1 -> 1_000L
+    failures == 2 -> 4_000L
+    else -> 10_000L
+}
+
+private const val FINISHED_MESSAGE = "Workout saved."
+private const val FAILURES_BEFORE_SAYING = 2
 private const val PAIRING_POLL_MS = 4_000L
 private const val MESSAGE_VISIBLE_MS = 5_000L
 private const val NOTICE_VISIBLE_MS = 8_000L

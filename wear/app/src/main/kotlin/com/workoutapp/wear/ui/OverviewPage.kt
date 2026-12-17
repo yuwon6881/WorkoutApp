@@ -54,6 +54,8 @@ fun OverviewPage(
     val paused = session.pausedAt != null
     val progress = workoutProgress(session)
     WearListScreen(
+        // Below the clock, the undo row when there is one, progress, pause and sync.
+        revealItem = if (pairingCode != null) (if (undoableSet != null) 5 else 4) else null,
         edgeButton = {
             PrimaryEdgeButton(
                 if (pendingFinish) "Pending" else "Finish",

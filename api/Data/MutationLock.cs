@@ -11,9 +11,10 @@ public sealed class MutationLock : IAsyncDisposable
     private static readonly ConditionalWeakTable<AppDb, ReadLock> ReadOwners = new();
     private IDbContextTransaction? transaction;
     private bool local;
+    private Guid? account;
     public static async Task<MutationLock> Acquire(AppDb db, Guid? user, CancellationToken ct)
     {
-        var result = new MutationLock();
+        var result = new MutationLock { account = user ?? db.CurrentUser };
         // A GET can repair an active program under its existing SQLite read
         // gate. Reuse that ownership instead of waiting on the same semaphore.
         result.local = db.Database.IsSqlite() && !ReadOwners.TryGetValue(db, out _);
@@ -38,6 +39,7 @@ public sealed class MutationLock : IAsyncDisposable
         // Callers build their response after commit. That read may rebuild derived records;
         // it must not wait on a SQLite gate still owned by this completed transaction.
         if (local) { local = false; LocalGate.Release(); }
+        WorkoutChangeSignal.Notify(account);
     }
     public async ValueTask DisposeAsync()
     {

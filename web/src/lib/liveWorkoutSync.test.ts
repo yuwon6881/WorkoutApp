@@ -58,6 +58,21 @@ describe('following an open workout on another device', () => {
     expect(server.getWorkout).not.toHaveBeenCalled();
   });
 
+  it('tells the server what it has when it wants the answer held', async () => {
+    serverHolds(session(2, [false, false]));
+    await checkLiveWorkout(live, undefined, true);
+    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { id: 'workout-1', revision: 2 });
+  });
+
+  it('does not read back its own edit, saved while the answer was held', async () => {
+    serverHolds(session(3, [true, false]));
+    await checkLiveWorkout(live);
+    server.getWorkout.mockClear();
+
+    expect(await checkLiveWorkout(live, undefined, true)).toEqual({ kind: 'none' });
+    expect(server.getWorkout).not.toHaveBeenCalled();
+  });
+
   it('shows a set and rest the watch logged', async () => {
     const rest = { status: 'running', generation: 'watch-1' } as unknown as Session['rest'];
     serverHolds({ ...session(3, [true, false]), rest });

@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { liveSyncDelay } from './useLiveWorkoutSync';
+import { liveSyncDelay, liveSyncHolds, nextHoldDelay } from './useLiveWorkoutSync';
+
+describe('waiting on the server for another device', () => {
+  it('holds while somebody could see the change, and lets a quiet workout be asked on a timer', () => {
+    expect(liveSyncHolds(true, false)).toBe(true);
+    expect(liveSyncHolds(false, true)).toBe(true);
+    expect(liveSyncHolds(false, false)).toBe(false);
+    expect(liveSyncHolds(true, true, 10 * 60_000)).toBe(false);
+  });
+
+  it('asks again at once, but never without pause when answers come back unheld', () => {
+    expect(nextHoldDelay(false, 0)).toBeLessThanOrEqual(100);
+    expect(nextHoldDelay(false, 3)).toBe(300);
+    expect(nextHoldDelay(false, 6)).toBeNull();
+    expect(nextHoldDelay(true, 0)).toBeNull();
+  });
+});
 
 describe('how often an open workout looks for other devices', () => {
   it('asks every couple of seconds while on screen, and less often after a failure', () => {

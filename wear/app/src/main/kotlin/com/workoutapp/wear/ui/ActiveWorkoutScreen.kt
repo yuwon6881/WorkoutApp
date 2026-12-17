@@ -68,6 +68,8 @@ fun ActiveWorkoutScreen(
     onStartPairing: () -> Unit,
     onDisconnect: () -> Unit,
     onEnableNotifications: () -> Unit,
+    /** WorkoutApp has not answered for a while; edits are still saved here. */
+    offline: Boolean = false,
     initialPage: Int = 0
 ) {
     val session = snapshot.session
@@ -100,7 +102,7 @@ fun ActiveWorkoutScreen(
     val pagerState = rememberPagerState(initialPage = initialPage) { PAGE_COUNT }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val sync = syncStatus(queuedCount, pairingRequired, busy && queuedCount > 0)
+    val sync = syncStatus(queuedCount, pairingRequired, busy && queuedCount > 0, offline)
     val restEndsAt = snapshot.restEndsAtEpochMs
     val undoableSet = if (paused) null else undoableSet(snapshot)
     val canFinish = WorkoutRepository.hasLoggedWorkingSet(session)

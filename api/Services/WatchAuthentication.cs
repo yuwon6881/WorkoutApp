@@ -7,6 +7,7 @@ namespace Workout.Api.Services;
 public static class WatchAuthentication
 {
     public const string DeviceTokenHeader = "X-Workout-Device-Token";
+    public const string ActiveVersionPath = "/api/watch/active/version";
     public const string WearClientHeader = "X-Workout-Wear-Client";
     // Active watch links slide forward to a one-year idle deadline, with at most one database
     // update per day per device. A token that has already expired still requires fresh pairing.
@@ -19,7 +20,7 @@ public static class WatchAuthentication
     public static bool CanUseDeviceSession(HttpRequest request)
     {
         var path = request.Path.Value ?? "";
-        if (HttpMethods.IsGet(request.Method) && path is "/api/watch/active") return true;
+        if (HttpMethods.IsGet(request.Method) && path is "/api/watch/active" or ActiveVersionPath) return true;
         if (HttpMethods.IsPost(request.Method) && path is "/api/watch/session/revoke") return true;
         if (HttpMethods.IsPost(request.Method) && path is "/api/watch/integrations/google-health/sync-data") return true;
 

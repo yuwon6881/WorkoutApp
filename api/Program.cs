@@ -251,7 +251,9 @@ app.Use(async(http,next)=>
             }
         }
         // The tool run is a POST that only reads, so it takes the read gate: a tool never sees a half-applied mutation.
-        if((HttpMethods.IsGet(http.Request.Method)&&http.Request.Path.StartsWithSegments("/api"))||PersonalApiTokenEndpoints.IsToolRunRequest(http))
+        // The version check takes the gate itself around each read, because it may then wait for a change.
+        var waitsForChange=http.Request.Path.Value is TrainingEndpoints.ActiveVersionPath or WatchAuthentication.ActiveVersionPath;
+        if((HttpMethods.IsGet(http.Request.Method)&&http.Request.Path.StartsWithSegments("/api")&&!waitsForChange)||PersonalApiTokenEndpoints.IsToolRunRequest(http))
             readGate=await MutationLock.AcquireRead(http.RequestServices.GetRequiredService<AppDb>(),http.RequestAborted);
         await next();
     }

@@ -30,10 +30,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -104,7 +107,7 @@ class WorkoutOngoingService : Service() {
 
     /**
      * The phone's changes only reach the watch through the API, and the screen's own refresh stops once
-     * the app is off screen. While a workout is open this asks on a timer, so a rest started on the
+     * the app is off screen. While a workout is open this waits on WorkoutApp for each next change, so a rest started on the
      * phone buzzes here and one it skipped does not; an adopted change re-arms the alerts through
      * `startRest`/`start`. The loop is driven by the clock, never by an alert callback, so it cannot
      * feed back into itself.
@@ -120,12 +123,16 @@ class WorkoutOngoingService : Service() {
                 val wait = refreshDelayMs(
                     snapshot, System.currentTimeMillis(), SystemClock.elapsedRealtime() - changedAtMs, failures
                 ) ?: return@launch
-                // A change only re-times the next poll; it never causes one.
-                if (withTimeoutOrNull(wait) { changed.receive() } != null) continue
                 try {
                     val repository = WorkoutRepository.get(applicationContext)
-                    // The screen asks more often than this while it is on.
-                    if (!repository.readWithin(SCREEN_READ_MS)) repository.refresh()
+                    // The screen does its own waiting while it is on, and a steady poll is all a quiet,
+                    // paused or unreachable workout needs.
+                    val held = wait <= POLL_MS && failures == 0 && !repository.isAwaitingChange && repository.isPaired()
+                    val moved = if (held) changeElsewhere(repository, wait)
+                        // A change only re-times the next poll; it never causes one.
+                        else if (withTimeoutOrNull(wait) { changed.receive() } != null) null else true
+                    if (moved == null) continue
+                    if (moved && !repository.isAwaitingChange && (held || !repository.readWithin(SCREEN_READ_MS))) repository.refresh()
                     failures = 0
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -136,6 +143,18 @@ class WorkoutOngoingService : Service() {
                 }
             }
         }
+    }
+
+    /**
+     * Has WorkoutApp hold the question for [wait]: true as soon as another device changes the workout,
+     * false if none does, null when this watch changed it and the wait must be timed afresh.
+     */
+    private suspend fun changeElsewhere(repository: WorkoutRepository, wait: Long): Boolean? = coroutineScope {
+        val asking = async { repository.awaitChange(wait) }
+        select<Boolean?> {
+            changed.onReceive { null }
+            asking.onAwait { it }
+        }.also { asking.cancel() }
     }
 
     override fun onDestroy() {

@@ -94,6 +94,10 @@ The watch and the phone each talk to the API, so neither needs the other nearby.
 
 ## One clock for the rest
 
+While a workout is open the watch keeps one request waiting at `GET /api/watch/active/version`: the API answers the moment another device saves a change, or after 15 seconds, and the watch then reads the workout. The screen does the waiting while it is on and `WorkoutOngoingService` while it is off; a paused, quiet (10 minutes untouched) or unreachable workout is asked about on a timer instead. One lost request is retried after a second; from the second on the set page says "Offline" beside the set number, and sets are kept on the watch.
+
+The rest ring, the rest bar and the pairing countdown use `CountdownProgress.kt`, not the Material indicators: those restart their own animation on every new value and stood still when fed a moving count.
+
 A rest is stored as a deadline in server time, while the watch and the phone each count on their own clock. Every API answer carries `X-Workout-Time` (when the request arrived and when its answer left, in milliseconds), and each device keeps its best measurement of how far its clock is off. Deadlines are converted when read and edits when sent, and both displays change on the deadline's own second. A server without the header leaves both devices on their own clocks.
 
 ## Staying on screen

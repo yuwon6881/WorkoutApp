@@ -15,13 +15,16 @@ export type LiveWorkoutChange =
   | { kind: 'reload' };
 
 /// Asks the server whether another device (usually the watch) moved the open workout on, and reads
-/// the workout only when it did. Failures throw, so the caller can wait before asking again.
-export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal): Promise<LiveWorkoutChange> {
-  const version = await api.activeWorkoutVersion(signal);
+/// the workout only when it did. With `hold` the server answers the moment that happens instead of at
+/// once. Failures throw, so the caller can wait before asking again.
+export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal, hold = false): Promise<LiveWorkoutChange> {
+  const version = await api.activeWorkoutVersion(signal, hold ? { id: live.sessionId, revision: live.revision } : undefined);
   const sameWorkout = version.id === live.sessionId;
   if (sameWorkout && (version.revision ?? 0) <= live.revision) return { kind: 'none' };
 
   const held = await getRecovery(live.accountId);
+  // An edit made here during the wait also moves the workout on, and is already on this screen.
+  if (sameWorkout && held?.sessionId === live.sessionId && (version.revision ?? 0) <= held.serverSession.revision) return { kind: 'none' };
   if (held?.sessionId === live.sessionId && (held.operations.length > 0 || held.conflict)) return { kind: 'none' };
 
   const session = await api.getWorkout(live.sessionId, signal).catch(failure => {

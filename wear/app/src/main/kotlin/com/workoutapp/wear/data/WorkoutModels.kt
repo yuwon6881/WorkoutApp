@@ -143,6 +143,9 @@ data class PairingStart(
     val expiresAt: String
 )
 
+/** The open workout's identity and revision in WorkoutApp; both null when none is open. */
+data class ActiveVersion(val id: String? = null, val revision: Int? = null)
+
 data class PairingStatus(val status: String, val expiresAt: String)
 
 data class ApiErrorBody(val message: String? = null)

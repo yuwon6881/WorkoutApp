@@ -31,6 +31,7 @@ class WorkoutRepository private constructor(context: Context) {
     private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = GsonBuilder().serializeNulls().create()
     @Volatile private var readAtMs = 0L
+    private val changes = ChangeWaiter(store, api)
 
     // Replay, refresh and conflict resolution read the queue head, wait on the network and write
     // back; one gate for the process stops the activity and the sync worker interleaving them.
@@ -61,6 +62,12 @@ class WorkoutRepository private constructor(context: Context) {
 
     /** True when WorkoutApp answered within the last [ms], so a second reader can skip its turn. */
     fun readWithin(ms: Long): Boolean = readAtMs > 0L && SystemClock.elapsedRealtime() - readAtMs < ms
+
+    /** See [ChangeWaiter.await]. Outside the gate on purpose: a set logged meanwhile must not queue behind the wait. */
+    suspend fun awaitChange(maxMs: Long): Boolean = changes.await(maxMs).also { readAtMs = SystemClock.elapsedRealtime() }
+
+    /** True while the screen is already waiting on WorkoutApp, so the background service need not. */
+    val isAwaitingChange: Boolean get() = changes.isWaiting
 
     suspend fun refresh(): WorkoutSnapshot? = gate.withLock {
         if (!isPaired()) return@withLock store.readSnapshot()

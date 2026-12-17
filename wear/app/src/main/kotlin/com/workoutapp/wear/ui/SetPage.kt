@@ -173,6 +173,12 @@ fun SetPage(
     val compactFeedback = largeText() || LocalConfiguration.current.screenHeightDp < SHORT_FACE_DP
     // Beside a hold's time and its start button there is room for the passive bodyweight tile only on a
     // wide face at normal text; elsewhere it clipped to "Bod", and the time matters more than the reminder.
+    // A larger face has room to spare above the Log action; sharing it out keeps the page from crowding the
+    // clock. What is left still takes a second line of name.
+    val config = LocalConfiguration.current
+    val spare = if (config.isScreenRound && !largeText()) ((config.screenHeightDp - SPARE_FROM_DP) * 0.6f).coerceAtLeast(0f).dp else 0.dp
+    // With every set logged only a badge and the name are left, so they sit in the middle of the face.
+    val topGap = if (model.set == null && config.isScreenRound) (config.screenHeightDp * 0.14f).dp else spare * 0.45f
     val hideBodyweightTile = model.timed && (largeText() || LocalConfiguration.current.screenWidthDp < SHORT_FACE_DP)
     WearListScreen(
         edgeButton = { SetEdgeButton(action, busy, timerState) { onAction(action) } },
@@ -181,7 +187,7 @@ fun SetPage(
         item {
             Column(
                 // Not height-morphed: this row sits in the top transition area, where morphing clipped its edges.
-                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap()),
+                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap() + topGap, bottom = spare * 0.2f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 SetBadgeRow(
@@ -281,7 +287,7 @@ private fun RowScope.MetricTile(
     Column(
         modifier = Modifier
             .weight(width.weight)
-            .heightIn(min = if (roomy) 64.dp else 48.dp)
+            .heightIn(min = if (roomy) 72.dp else 48.dp)
             .clip(shape)
             .background(surface)
             .border(1.dp, borderColor, shape)
@@ -525,6 +531,9 @@ private const val PASSIVE_VALUE_SCALE = 0.85f
 
 // Below this height (180 dp square and 192 dp small-round faces) a separate feedback row would push or squish the Log action.
 private const val SHORT_FACE_DP = 200
+
+// Above this height a round face has more room than the page needs.
+private const val SPARE_FROM_DP = 200
 
 // From this height (a 227 dp large round face) the set tiles grow to use the space above the Log action.
 private const val ROOMY_FACE_DP = 210

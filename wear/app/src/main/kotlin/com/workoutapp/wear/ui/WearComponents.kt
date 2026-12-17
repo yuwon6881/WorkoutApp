@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +52,13 @@ fun WearListScreen(
     edgeButton: (@Composable BoxScope.() -> Unit)? = null,
     // A glance page that must keep its whole action on the first screen can close the gap above it.
     edgeButtonSpacing: Dp = ScreenScaffoldDefaults.EdgeButtonSpacing,
+    /** A row that has just appeared and must be read, such as a pairing code; the list scrolls to it. */
+    revealItem: Int? = null,
     content: TransformingLazyColumnScope.(TransformationSpec) -> Unit
 ) {
     val state = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
+    LaunchedEffect(revealItem) { if (revealItem != null) state.animateScrollToItem(revealItem) }
     if (edgeButton != null) {
         ScreenScaffold(scrollState = state, edgeButton = edgeButton, edgeButtonSpacing = edgeButtonSpacing) { padding ->
             TransformingLazyColumn(state = state, contentPadding = padding) { content(spec) }

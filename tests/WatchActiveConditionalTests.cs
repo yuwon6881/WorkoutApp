@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -217,6 +218,34 @@ public sealed class WatchActiveConditionalTests : IAsyncDisposable
         Assert.Equal("running", rest.GetProperty("status").GetString());
         Assert.Equal("watch-rest-1", rest.GetProperty("generation").GetString());
         Assert.Equal("watch", rest.GetProperty("originDeviceId").GetString());
+    }
+
+    [Fact]
+    public async Task A_waiting_watch_hears_a_rest_the_moment_it_is_saved()
+    {
+        var (user, token) = await CreateUserAndPairedDeviceToken("user_watch_wait");
+        using var clientForUser = CreateWatchClient(token);
+        var (workoutId, _, revision) = await StartWorkoutWithSet(user.Id);
+
+        var waiting = clientForUser.GetAsync($"/api/watch/active/version?id={workoutId}&revision={revision}&wait=15");
+        await Task.Delay(400);
+        Assert.False(waiting.IsCompleted);
+
+        // The wait must not hold up the change it is waiting for.
+        var sent = Stopwatch.GetTimestamp();
+        using var rest = new StringContent(
+            $$"""{"revision":{{revision}},"mutationId":"{{Guid.NewGuid()}}","action":"start","seconds":60,"generation":"rest-1","originDeviceId":"phone"}""",
+            Encoding.UTF8, "application/json");
+        var restRes = await clientForUser.PostAsync($"/api/watch/workouts/{workoutId}/rest", rest);
+        Assert.Equal(HttpStatusCode.OK, restRes.StatusCode);
+
+        using var answer = await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        // Told, rather than finding it on the three-second look of its own.
+        Assert.True(Stopwatch.GetElapsedTime(sent) < TimeSpan.FromSeconds(2));
+        using var body = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
+        Assert.Equal(workoutId, body.RootElement.GetProperty("id").GetGuid());
+        Assert.True(body.RootElement.GetProperty("revision").GetInt32() > revision);
     }
 
     private HttpClient CreateWatchClient(string token)

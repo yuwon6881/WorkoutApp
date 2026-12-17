@@ -132,11 +132,29 @@ public static class TrainingEndpoints
         { await programs.Delete(id, ct); return Results.NoContent(); });
     }
 
+    public const string ActiveVersionPath = "/api/workouts/active/version";
+
+    /// With `wait` (seconds) the answer is held until the workout differs from the `id` and `revision` the
+    /// device has, so a set logged on one device is on the other at once. Without it, answers straight away.
+    private static async Task<IResult> ActiveVersion(Guid? id, int? revision, int? wait, WorkoutService workouts,
+        IHostApplicationLifetime lifetime, CancellationToken ct)
+    {
+        try
+        {
+            return Results.Ok(wait is not > 0 ? await workouts.ActiveVersion(ct)
+                : await workouts.ActiveVersionAfter(new ActiveWorkoutVersion(id, revision),
+                    TimeSpan.FromSeconds(Math.Min(wait.Value, WorkoutService.MaxVersionWaitSeconds)), lifetime.ApplicationStopping, ct));
+        }
+        // The screen went off or the app closed mid-wait; nobody is left to answer.
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return Results.StatusCode(StatusCodes.Status499ClientClosedRequest); }
+    }
+
     public static void MapWorkouts(this WebApplication app)
     {
         app.MapGet("/api/workouts/active", async (WorkoutService workouts, CancellationToken ct) => await workouts.Active(ct));
-        // Polled every few seconds by an open workout, so it reads one row and never the session.
-        app.MapGet("/api/workouts/active/version", async (WorkoutService workouts, CancellationToken ct) => await workouts.ActiveVersion(ct));
+        // Asked all through an open workout, so it reads one row and never the session. The second route is the watch's.
+        app.MapGet(ActiveVersionPath, ActiveVersion);
+        app.MapGet(WatchAuthentication.ActiveVersionPath, ActiveVersion);
         app.MapPost("/api/workouts/prepare/{templateId:guid}", async (Guid templateId, WorkoutService workouts, CancellationToken ct)
             => await workouts.PrepareWorkout(templateId, ct));
         app.MapPost("/api/workouts/prepared/{id:guid}/start", async (Guid id, PreparedWorkoutStartInput input, WorkoutService workouts, CancellationToken ct)
