@@ -173,37 +173,48 @@
   transition: opacity var(--motion-panel) ease;
 }
 
-/* Keep equal tile widths, using a single wider column when two cannot fit full muscle labels. */
+/* Phones: one horizontally scrollable row so a long muscle list never pushes the exercises down.
+   Tiles keep a fixed width, the next one peeks in as the cue to swipe, and the figure is large. */
 @media (max-width: 639px) {
   .program-muscle-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
-    grid-auto-rows: 1fr;
+    display: flex;
+    flex-wrap: nowrap;
     gap: 8px;
-    padding: 0;
+    padding: 0 0 4px;
     margin: 0;
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .program-muscle-grid::-webkit-scrollbar {
+    display: none;
   }
 
   .program-muscle-grid > li,
   .program-muscle-item {
-    width: 100%;
-    min-width: 0;
-    height: 100%;
+    flex: 0 0 auto;
+    width: 212px;
+    min-width: 212px;
+    height: auto;
+    scroll-snap-align: start;
   }
 
   .program-muscle-tile {
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 8px;
-    min-height: 60px;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+    min-height: 84px;
     height: 100%;
-    padding: 6px 8px;
+    padding: 8px 10px;
     border-radius: 12px;
   }
 
   .program-muscle-figure {
-    width: 40px;
-    height: 34px;
+    width: 72px;
+    height: 62px;
   }
 
   .program-muscle-title-row > strong {
@@ -218,27 +229,20 @@
 
 /* Very narrow viewports (< 360px): tight padding and scaled thumb to prevent overflow */
 @media (max-width: 359px) {
-  .program-muscle-grid {
-    gap: 6px;
+  .program-muscle-grid > li,
+  .program-muscle-item {
+    width: 188px;
+    min-width: 188px;
   }
 
   .program-muscle-tile {
-    grid-template-columns: 34px minmax(0, 1fr);
-    gap: 6px;
-    padding: 6px 6px;
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 8px;
   }
 
   .program-muscle-figure {
-    width: 34px;
-    height: 29px;
-  }
-
-  .program-muscle-title-row > strong {
-    font-size: var(--font-secondary);
-  }
-
-  .program-muscle-set-text {
-    font-size: var(--font-secondary);
+    width: 60px;
+    height: 52px;
   }
 }
 
