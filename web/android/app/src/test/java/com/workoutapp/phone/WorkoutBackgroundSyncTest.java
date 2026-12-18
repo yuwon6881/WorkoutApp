@@ -142,4 +142,21 @@ public class WorkoutBackgroundSyncTest {
         assertNull(WorkoutBackgroundSync.serverOffsetMs(null, 1_000L, 1_300L));
         assertNull(WorkoutBackgroundSync.serverOffsetMs("not a time", 1_000L, 1_300L));
     }
+
+    @Test
+    public void theNextQuestionIsTimedFromTheAnswerNotFromBeforeIt() {
+        // A busy workout asks again at once, even when the request before it had failed.
+        assertEquals(WorkoutBackgroundSync.ACTIVE_NEXT_POLL_MS, WorkoutBackgroundSync.nextPollDelayMs(30_000L, 0));
+        assertEquals(WorkoutBackgroundSync.QUIET_POLL_MS,
+                WorkoutBackgroundSync.nextPollDelayMs(WorkoutBackgroundSync.QUIET_AFTER_MS, 0));
+    }
+
+    @Test
+    public void answersThatAreNeverHeldDoNotTurnIntoAskingFourTimesASecond() {
+        assertEquals(WorkoutBackgroundSync.EARLY_RETRY_MS, WorkoutBackgroundSync.nextPollDelayMs(0L, 1));
+        assertEquals(WorkoutBackgroundSync.EARLY_RETRY_MS,
+                WorkoutBackgroundSync.nextPollDelayMs(0L, WorkoutBackgroundSync.EARLY_RETRIES));
+        assertEquals(WorkoutBackgroundSync.QUIET_POLL_MS,
+                WorkoutBackgroundSync.nextPollDelayMs(0L, WorkoutBackgroundSync.EARLY_RETRIES + 1));
+    }
 }

@@ -104,6 +104,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         if (ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             repository.screenSeen()
+            var waitFailures = 0
             while (true) {
                 paired = repository.isPaired()
                 if (paired && !busy) {
@@ -133,11 +134,14 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                     // Nothing moved and the settings stand: keep waiting. A server that does not vouch for the
                     // settings is read in full now and then, for what it leaves out (units, rest length).
                     do { val changed = repository.awaitChange(CHANGE_WAIT_MS) } while (!changed && repository.settingsStand)
+                    waitFailures = 0
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    // The refresh that follows says whether WorkoutApp can be reached.
-                    delay(UNHELD_REFRESH_INTERVAL_MS)
+                    // The refresh that follows says whether WorkoutApp can be reached. A wait that keeps failing
+                    // while those reads succeed must not turn into asking about once a second.
+                    waitFailures++
+                    delay(unheldWaitDelayMs(waitFailures))
                 }
             }
         }
@@ -426,6 +430,13 @@ private const val CHANGE_WAIT_MS = 30_000L
 private const val UNHELD_REFRESH_INTERVAL_MS = 2_000L
 private const val UNPAIRED_CHECK_INTERVAL_MS = 5_000L
 /** How long to leave a WorkoutApp that did not answer: briefly after one lost request, longer once it keeps failing. */
+/** The pause after the held wait failed [failures] times in a row: short at first, then every 30 s. */
+internal fun unheldWaitDelayMs(failures: Int): Long = when {
+    failures <= 1 -> UNHELD_REFRESH_INTERVAL_MS
+    failures == 2 -> 10_000L
+    else -> 30_000L
+}
+
 internal fun failedRefreshDelayMs(failures: Int): Long = when {
     failures <= 1 -> 1_000L
     failures == 2 -> 4_000L

@@ -1,17 +1,14 @@
 import { useEffect, useRef } from 'react';
 import type { Session } from '../types';
 import { checkLiveWorkout } from '../lib/liveWorkoutSync';
-import { isNative } from '../lib/platform';
 import type { AppState } from './useApp';
 
 const VISIBLE_MS = 2_000;
-/// The Android app keeps running behind the lock screen during a workout; a browser tab does not.
-const HIDDEN_MS = 10_000;
 const RETRY_MS = 10_000;
 /// A workout nobody has touched on any device is asked about less often, to spare the battery.
 const QUIET_AFTER_MS = 10 * 60_000;
 const QUIET_VISIBLE_MS = 15_000;
-const QUIET_HIDDEN_MS = 60_000;
+const QUIET_SLOW_MS = 60_000;
 const ABANDONED_AFTER_MS = 60 * 60_000;
 /// A held request that ends is followed by the next one at once.
 const NEXT_HOLD_MS = 50;
@@ -24,24 +21,22 @@ const EARLY_RETRIES = 5;
 type LiveApp = Pick<AppState, 'data' | 'recovery' | 'queue' | 'online' | 'unconfirmed' | 'signedOut' | 'loading'
   | 'reload' | 'setRecovery' | 'setActiveWorkout' | 'isAccountCurrent'>;
 
-/// How long until the next look at the server, or null when nobody could see the answer.
-export function liveSyncDelay(visible: boolean, native: boolean, failed: boolean, quietMs = 0): number | null {
+/// How long until the next look at the server, or null when nobody could see the answer. A hidden page
+/// never asks: opening the app again asks at once, and behind the lock screen the Android app's own
+/// follow (`WorkoutBackgroundSync.java`) keeps the notification level, so the page asking too would
+/// only keep a second request open.
+export function liveSyncDelay(visible: boolean, failed: boolean, quietMs = 0): number | null {
+  if (!visible) return null;
   const quiet = quietMs >= QUIET_AFTER_MS;
-  const abandoned = quietMs >= ABANDONED_AFTER_MS;
-  if (!visible) {
-    // Opening the app again asks at once, so a forgotten workout need not keep the phone awake.
-    if (!native || abandoned) return null;
-    return quiet ? QUIET_HIDDEN_MS : HIDDEN_MS;
-  }
-  if (abandoned) return QUIET_HIDDEN_MS;
+  if (quietMs >= ABANDONED_AFTER_MS) return QUIET_SLOW_MS;
   if (quiet) return QUIET_VISIBLE_MS;
   return failed ? RETRY_MS : VISIBLE_MS;
 }
 
 /// Whether the next look may be held by the server until something changes, rather than asked on a timer.
 /// Not for a quiet workout: a request that is always waiting keeps the server running.
-export function liveSyncHolds(visible: boolean, native: boolean, quietMs = 0): boolean {
-  return (visible || native) && quietMs < QUIET_AFTER_MS;
+export function liveSyncHolds(visible: boolean, quietMs = 0): boolean {
+  return visible && quietMs < QUIET_AFTER_MS;
 }
 
 /// How long after an answer to ask again while holding; null leaves it to the timer.
@@ -71,13 +66,13 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     let touchedAt = Date.now();
     let earlyAnswers = 0;
     let lastWakeAt = 0;
-    const holds = () => liveSyncHolds(document.visibilityState === 'visible', isNative(), Date.now() - touchedAt);
+    const holds = () => liveSyncHolds(document.visibilityState === 'visible', Date.now() - touchedAt);
 
     const schedule = () => {
       clearTimeout(timer);
       if (abort.signal.aborted) return;
       const delay = (holds() ? nextHoldDelay(failed, earlyAnswers) : null)
-        ?? liveSyncDelay(document.visibilityState === 'visible', isNative(), failed, Date.now() - touchedAt);
+        ?? liveSyncDelay(document.visibilityState === 'visible', failed, Date.now() - touchedAt);
       if (delay !== null) timer = setTimeout(() => void check(), delay);
     };
     const check = async () => {

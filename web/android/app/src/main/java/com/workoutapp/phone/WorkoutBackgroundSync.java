@@ -27,6 +27,11 @@ final class WorkoutBackgroundSync {
     static final long ABANDONED_AFTER_MS = 60 * 60_000L;
     static final long QUIET_POLL_MS = 60_000L;
     static final long ACTIVE_NEXT_POLL_MS = 250L;
+    // As the page's live sync (`useLiveWorkoutSync.ts`): an answer sooner than this was not held.
+    static final long EARLY_ANSWER_MS = 1_000L;
+    static final long EARLY_RETRY_MS = 300L;
+    static final int EARLY_RETRIES = 5;
+    private static final long FINISH_RECHECK_MS = 2_000L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 25_000;
     private static final String SERVER_TIME_HEADER = "X-Workout-Time";
@@ -95,6 +100,7 @@ final class WorkoutBackgroundSync {
         // What this run has already read, so an answer the store could not take is not asked for again at once.
         String seenSession = null;
         int seenRevision = 0;
+        int earlyAnswers = 0;
         RemoteNextUp.Focus focus = RemoteNextUp.Focus.NONE;
         while (run.get() && !Thread.currentThread().isInterrupted()) {
             if (MainActivity.isResumed()) break;
@@ -115,6 +121,7 @@ final class WorkoutBackgroundSync {
 
             try {
                 int since = Math.max(snapshot.revision, seenRevision);
+                long askedAt = System.currentTimeMillis();
                 HttpResult response = fetchVersion(snapshot, since, cookie, hold);
                 if (!run.get() || MainActivity.isResumed()) break;
                 if (response.code == 401 || response.code == 403) break;
@@ -124,16 +131,23 @@ final class WorkoutBackgroundSync {
                     Result parsed = parseRemoteUpdate(snapshot.withRevision(since), response.body,
                             System.currentTimeMillis(), serverOffsetMs, focus);
                     if (parsed.kind == Result.Kind.FINISHED) {
+                        // The service clears the snapshot, which ends this loop at the next pass. If the page
+                        // wrote in the meantime the finish was declined, so look again rather than stop.
                         callback.onRemoteFinished(snapshot);
-                        break;
+                        sleepQuietly(FINISH_RECHECK_MS);
+                        continue;
                     }
+                    long answeredAt = System.currentTimeMillis();
                     if (parsed.kind == Result.Kind.UPDATED && parsed.updated != null) {
-                        lastChangeAt = System.currentTimeMillis();
+                        lastChangeAt = answeredAt;
                         seenRevision = parsed.updated.revision;
                         focus = parsed.focus;
+                        earlyAnswers = 0;
                         callback.onRemoteUpdated(snapshot, parsed.updated);
+                    } else if (hold) {
+                        earlyAnswers = answeredAt - askedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
                     }
-                    sleepQuietly(hold ? ACTIVE_NEXT_POLL_MS : QUIET_POLL_MS);
+                    sleepQuietly(nextPollDelayMs(answeredAt - lastChangeAt, earlyAnswers));
                 } else {
                     failures++;
                     sleepQuietly(backoffMs(failures));
@@ -144,6 +158,15 @@ final class WorkoutBackgroundSync {
                 sleepQuietly(backoffMs(failures));
             }
         }
+    }
+
+    /// The pause before the next question after an answer. Decided after it, not before, so a failure
+    /// earlier in the run does not leave a busy workout on the slow minute. An answer that came back at
+    /// once, again and again, was not held: something between here and the server does not hold, and
+    /// asking four times a second for it is not worth the battery.
+    static long nextPollDelayMs(long quietMs, int earlyAnswers) {
+        if (quietMs >= QUIET_AFTER_MS || earlyAnswers > EARLY_RETRIES) return QUIET_POLL_MS;
+        return earlyAnswers > 0 ? EARLY_RETRY_MS : ACTIVE_NEXT_POLL_MS;
     }
 
     private static long backoffMs(int failures) {

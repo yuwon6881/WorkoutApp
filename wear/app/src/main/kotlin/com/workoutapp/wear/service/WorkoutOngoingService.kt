@@ -50,7 +50,7 @@ class WorkoutOngoingService : Service() {
     private var pollJob: Job? = null
     private var restAlert: Runnable? = null
     private var timerAlert: Runnable? = null
-    private var restWakeLock: PowerManager.WakeLock? = null
+    @Volatile private var restWakeLock: PowerManager.WakeLock? = null
     private lateinit var quietCheck: QuietWorkoutCheck
     private var sessionName = "Workout"
     private var lastNotificationKey: String? = null
@@ -92,8 +92,8 @@ class WorkoutOngoingService : Service() {
             return START_NOT_STICKY
         }
         running = this
-        markChanged()
         scheduleAlerts(snapshot)
+        markChanged()
         startPhoneChangePolling()
         return START_STICKY
     }
@@ -111,13 +111,14 @@ class WorkoutOngoingService : Service() {
             return
         }
         sessionName = name
-        markChanged()
         val key = notificationKey(snapshot)
         if (key != lastNotificationKey) {
             lastNotificationKey = key
             post(buildNotification(snapshot))
         }
         scheduleAlerts(snapshot)
+        // Signalled after the alerts hold the CPU, so the poll loop wakes to a held wake lock.
+        markChanged()
         startPhoneChangePolling()
     }
 
@@ -147,6 +148,14 @@ class WorkoutOngoingService : Service() {
                 val wait = PhoneCheckTiming.refreshDelayMs(
                     snapshot, System.currentTimeMillis(), SystemClock.elapsedRealtime() - changedAtMs, failures
                 ) ?: return@launch
+                if (restWakeLock?.isHeld != true) {
+                    // Nothing holds the CPU (no alert ahead, nothing changed lately): a request sent now would
+                    // freeze as soon as the watch sleeps. The quiet check looks in on its own alarm; this waits
+                    // for the next change, which re-arms the wake lock.
+                    changed.receive()
+                    failures = 0
+                    continue
+                }
                 try {
                     val repository = WorkoutRepository.get(applicationContext)
                     // The screen does its own waiting while it is on, and a steady poll is all a quiet,
