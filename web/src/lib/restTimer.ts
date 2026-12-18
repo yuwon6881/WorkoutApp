@@ -47,6 +47,7 @@ export class RestTimer {
   // Keyed by workout: the workout screen can report it before the shell scopes the timer.
   private nextUp: { sessionId: string; text: string | null } | null = null;
   private setCard: { sessionId: string; card: NativeSetCard } | null = null;
+  private syncMeta: { sessionId: string; origin: string; revision: number; unit: string } | null = null;
   // The last rest the server confirmed, so a skip made on another device can end the same rest here.
   private serverGeneration: string | null = null;
 
@@ -140,6 +141,17 @@ export class RestTimer {
   setNotificationSetCard(sessionId: string, card: NativeSetCard | null): void {
     if (!card && this.setCard?.sessionId !== sessionId) return;
     this.setCard = card ? { sessionId, card } : null;
+    if (this.sessionId === sessionId) this.syncNative();
+  }
+
+  setSyncMeta(sessionId: string, meta: { origin: string; revision: number; unit: string } | null): void {
+    const next = meta ? { sessionId, ...meta } : null;
+    const same = next?.sessionId === this.syncMeta?.sessionId
+      && next?.origin === this.syncMeta?.origin
+      && next?.revision === this.syncMeta?.revision
+      && next?.unit === this.syncMeta?.unit;
+    if (same) return;
+    this.syncMeta = next;
     if (this.sessionId === sessionId) this.syncNative();
   }
 
@@ -332,7 +344,7 @@ export class RestTimer {
   /// deadline until it is skipped or replaced, so the service can still alert for it while the
   /// page is hidden; the service itself treats a long-past deadline as already finished.
   private syncNative(): void {
-    syncNativeWorkout({ sessionId: this.sessionId, rest: this.state, clock: this.clock, options: this.options, nextUp: this.nextUp, setCard: this.setCard });
+    syncNativeWorkout({ sessionId: this.sessionId, rest: this.state, clock: this.clock, options: this.options, nextUp: this.nextUp, setCard: this.setCard, syncMeta: this.syncMeta });
   }
 
   private write(state: RestState): void {

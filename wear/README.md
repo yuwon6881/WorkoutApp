@@ -119,7 +119,7 @@ Wear OS suspends the CPU when the screen dims or turns off. To ensure the end-of
 ## Vibration
 
 - The end of a rest and of a timed hold pulse twice as an alarm (`AlertVibration.kt`), once for each.
-- Touch button presses use the watch's own haptics. Rotary/crown scrolling in value editors (`ValueControls.kt`) and the weight keypad (`LoadKeypad.kt`) is silent (no software vibration on rotary events, checked in `CrownCheck.kt`).
+- Touch button presses use the watch's own haptics. Value editors (`ValueControls.kt`) use `ScrollFeedbackProviderCompat` (`onSnapToItem`/`onScrollLimit` on Wear OS 5+, matching scrolling lists, with `CLOCK_TICK` fallback on older watches), while the weight keypad (`LoadKeypad.kt`) consumes rotary events silently.
 - The notification never vibrates.
 
 ## Physical-watch power and timing check

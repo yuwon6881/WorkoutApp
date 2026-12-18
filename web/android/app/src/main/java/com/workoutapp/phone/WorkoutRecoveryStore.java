@@ -132,6 +132,21 @@ public class WorkoutRecoveryStore {
         return stored;
     }
 
+    /// Applies an update observed natively from the server while the WebView is in the background,
+    /// only if the page has not written a newer snapshot or queued an unimported notification rest action.
+    public synchronized RestSnapshot applyRemoteSnapshot(RestSnapshot expected, RestSnapshot updated) {
+        RestSnapshot current = getRestSnapshot();
+        if (current == null || expected == null || updated == null) return null;
+        if (!current.sessionId.equals(expected.sessionId)
+                || !current.epoch.equals(expected.epoch)
+                || current.sequence != expected.sequence
+                || current.revision > updated.revision) return null;
+        List<RestAction> pending = getRestActions();
+        if (!pending.isEmpty()) return null;
+        putRest(updated, pending);
+        return updated;
+    }
+
     /// Applies a notification action to the stored rest and keeps it for the page. Returns the new
     /// rest, or null when the action is for a rest that is no longer stored.
     public synchronized RestSnapshot applyRestAction(RestAction action) {

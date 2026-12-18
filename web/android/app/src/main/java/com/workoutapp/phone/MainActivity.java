@@ -15,6 +15,11 @@ import org.json.JSONObject;
 public class MainActivity extends BridgeActivity {
     static final String EXTRA_WORKOUT_ID = "workout_id";
     static final String EXTRA_RETRY = "retry_webview";
+    private static volatile boolean resumed;
+
+    static boolean isResumed() {
+        return resumed;
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -53,6 +58,20 @@ public class MainActivity extends BridgeActivity {
     /// a cold start the app already reopens the saved workout by itself. A running page opens it in
     /// place (app/useWorkoutLinkRequest.ts) so the tap never reloads the app mid-workout; only a
     /// page that does not take the request, such as an error page, is sent to the address.
+    @Override
+    public void onResume() {
+        super.onResume();
+        resumed = true;
+        WorkoutForegroundService.onActivityVisibilityChanged(this, true);
+    }
+
+    @Override
+    public void onPause() {
+        resumed = false;
+        WorkoutForegroundService.onActivityVisibilityChanged(this, false);
+        super.onPause();
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

@@ -8,6 +8,7 @@ import { useRestAlertDelivery } from './useRestAlertDelivery';
 import { restAlertCancelNeeded, restAlertPushKey, type RestAlertPushAttempt } from '../lib/restAlertDelivery';
 import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { serverClockOffset, subscribeServerClock, toDeviceTime, toServerTime } from '../lib/serverClock';
+import { firstOpenExercise, nextUpText } from '../lib/workoutLogging';
 
 export function shellTimerSessionId(
   data: Bootstrap | null,
@@ -62,6 +63,18 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
   useEffect(() => {
     restTimer.setWorkoutClock(Number.isFinite(startedAtMs) ? { startedAtMs, pausedAtMs, pausedSeconds } : null);
   }, [startedAtMs, pausedAtMs, pausedSeconds]);
+  // Keep the Android notification's next-set line and background sync metadata current even when
+  // the workout sheet is minimized or unmounted (e.g. when a set is logged from the watch).
+  const unit = data?.preferences.unit ?? recovery?.preferences.unit ?? 'kg';
+  const shellNextUp = clockSession
+    ? nextUpText(clockSession, recovery?.sessionId === clockSession.id ? recovery.activeIndex : firstOpenExercise(clockSession), unit)
+    : null;
+  useEffect(() => {
+    if (!clockSession) return;
+    restTimer.setNextUp(clockSession.id, shellNextUp);
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    if (origin) restTimer.setSyncMeta(clockSession.id, { origin, revision: clockSession.revision, unit });
+  }, [clockSession?.id, clockSession?.revision, shellNextUp, unit]);
   const clockOffset = useSyncExternalStore(subscribeServerClock, serverClockOffset);
   // A rest the server holds from another device (the watch) is taken over whenever this device
   // reads the workout, unless this device still has its own rest change to send.

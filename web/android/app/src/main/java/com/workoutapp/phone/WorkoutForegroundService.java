@@ -26,15 +26,23 @@ public class WorkoutForegroundService extends Service {
     private static final long WAKE_LOCK_GRACE_MS = 5000L;
 
     private static volatile boolean running;
+    private static volatile WorkoutForegroundService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable deadline = this::onDeadline;
     private final Runnable progress = this::onProgress;
     private PowerManager.WakeLock wakeLock;
+    private WorkoutBackgroundSync backgroundSync;
     private int activeNotificationId;
 
     static boolean isRunning() {
         return running;
+    }
+
+    static void onActivityVisibilityChanged(Context context, boolean visible) {
+        WorkoutForegroundService active = instance;
+        if (active == null) return;
+        active.handler.post(active::updateBackgroundSync);
     }
 
     /// Starts or refreshes the service. Android refuses a foreground start from the background;
@@ -56,7 +64,48 @@ public class WorkoutForegroundService extends Service {
     public void onCreate() {
         super.onCreate();
         running = true;
+        instance = this;
         RestAlerts.createChannels(this);
+        backgroundSync = new WorkoutBackgroundSync(new WorkoutBackgroundSync.Callback() {
+            @Override
+            public RestSnapshot currentSnapshot() {
+                return WorkoutRecoveryStore.get(WorkoutForegroundService.this).getRestSnapshot();
+            }
+
+            @Override
+            public void onRemoteUpdated(RestSnapshot expected, RestSnapshot updated) {
+                handler.post(() -> {
+                    if (!running) return;
+                    RestSnapshot accepted = WorkoutRecoveryStore.get(WorkoutForegroundService.this)
+                            .applyRemoteSnapshot(expected, updated);
+                    if (accepted == null) return;
+                    // Drop any stale "Log set" card from before the watch moved the workout on.
+                    NotificationSetLogging.publish(null, null);
+                    long now = System.currentTimeMillis();
+                    if (accepted.isRunning() && accepted.deadlineMs > now) RestAlerts.clearFinished(WorkoutForegroundService.this);
+                    promote(accepted, now);
+                    apply(accepted, now);
+                    updateBackgroundSync();
+                });
+            }
+
+            @Override
+            public void onRemoteFinished(RestSnapshot expected) {
+                handler.post(() -> {
+                    if (!running) return;
+                    WorkoutRecoveryStore store = WorkoutRecoveryStore.get(WorkoutForegroundService.this);
+                    RestSnapshot current = store.getRestSnapshot();
+                    if (current == null || !current.sessionId.equals(expected.sessionId)
+                            || !current.epoch.equals(expected.epoch) || current.sequence != expected.sequence) return;
+                    NotificationSetLogging.publish(null, null);
+                    store.clearRestSnapshot();
+                    RestSchedule.cancel(WorkoutForegroundService.this);
+                    RestAlerts.clearFinished(WorkoutForegroundService.this);
+                    dismissOngoing();
+                    stopSelf();
+                });
+            }
+        });
     }
 
     @Override
@@ -74,7 +123,19 @@ public class WorkoutForegroundService extends Service {
         long now = System.currentTimeMillis();
         promote(snapshot, now);
         apply(snapshot, now);
+        updateBackgroundSync();
         return snapshot.isWorkoutPaused() ? START_NOT_STICKY : START_STICKY;
+    }
+
+    private void updateBackgroundSync() {
+        if (backgroundSync == null) return;
+        if (!running || MainActivity.isResumed()) {
+            backgroundSync.stop();
+            return;
+        }
+        RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
+        if (snapshot != null && snapshot.origin != null && !snapshot.isWorkoutPaused()) backgroundSync.start();
+        else backgroundSync.stop();
     }
 
     @Override
@@ -223,6 +284,8 @@ public class WorkoutForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        if (backgroundSync != null) backgroundSync.stop();
+        if (instance == this) instance = null;
         handler.removeCallbacks(deadline);
         handler.removeCallbacks(progress);
         releaseWakeLock();

@@ -42,6 +42,11 @@ export type NativeWorkoutState = {
   /// The next set, shown only in the unlocked notification; never on the lock screen or in the status-bar island.
   nextUp: string | null;
   setCard?: NativeSetCard;
+  /// Origin, workout revision, and weight unit so the Android foreground service can refresh the
+  /// notification when the watch logs a set while the phone WebView is suspended in the background.
+  origin?: string;
+  revision?: number;
+  unit?: string;
 };
 
 /// A rest change made from the notification's buttons, waiting for the page to send it on.

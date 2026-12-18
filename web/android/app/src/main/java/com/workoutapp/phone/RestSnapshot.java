@@ -28,17 +28,29 @@ final class RestSnapshot {
     final long totalMs;
     // The next set to do, for the unlocked notification only; the lock screen never shows it.
     final String nextUp;
+    // Origin, server revision, and weight unit for native background sync while WebView is paused.
+    final String origin;
+    final int revision;
+    final String unit;
 
     RestSnapshot(String sessionId, String generation, String status, long deadlineMs, long pausedRemainingMs,
                  long startedAtMs, long pausedAtMs, long pausedSeconds, boolean alert, boolean sound,
                  boolean vibrate, String epoch, long sequence) {
         this(sessionId, generation, status, deadlineMs, pausedRemainingMs, startedAtMs, pausedAtMs, pausedSeconds,
-                alert, sound, vibrate, epoch, sequence, 0, null);
+                alert, sound, vibrate, epoch, sequence, 0, null, null, 0, "kg");
     }
 
     RestSnapshot(String sessionId, String generation, String status, long deadlineMs, long pausedRemainingMs,
                  long startedAtMs, long pausedAtMs, long pausedSeconds, boolean alert, boolean sound,
                  boolean vibrate, String epoch, long sequence, long totalMs, String nextUp) {
+        this(sessionId, generation, status, deadlineMs, pausedRemainingMs, startedAtMs, pausedAtMs, pausedSeconds,
+                alert, sound, vibrate, epoch, sequence, totalMs, nextUp, null, 0, "kg");
+    }
+
+    RestSnapshot(String sessionId, String generation, String status, long deadlineMs, long pausedRemainingMs,
+                 long startedAtMs, long pausedAtMs, long pausedSeconds, boolean alert, boolean sound,
+                 boolean vibrate, String epoch, long sequence, long totalMs, String nextUp,
+                 String origin, int revision, String unit) {
         this.sessionId = sessionId;
         this.generation = generation == null ? "" : generation;
         this.status = RUNNING.equals(status) || PAUSED.equals(status) ? status : IDLE;
@@ -54,13 +66,17 @@ final class RestSnapshot {
         this.sequence = sequence;
         this.totalMs = Math.max(0, totalMs);
         this.nextUp = nextUp == null || nextUp.isEmpty() ? null : nextUp;
+        this.origin = origin == null || origin.isEmpty() ? null : origin;
+        this.revision = Math.max(0, revision);
+        this.unit = "lb".equals(unit) ? "lb" : "kg";
     }
 
     /// The same workout with a different rest. Epoch and sequence are kept, so the page's next
     /// write still supersedes a change made here.
     RestSnapshot withRest(String restStatus, long restDeadlineMs, long restPausedRemainingMs, long restTotalMs) {
         return new RestSnapshot(sessionId, generation, restStatus, restDeadlineMs, restPausedRemainingMs, startedAtMs,
-                pausedAtMs, pausedSeconds, alert, sound, vibrate, epoch, sequence, restTotalMs, nextUp);
+                pausedAtMs, pausedSeconds, alert, sound, vibrate, epoch, sequence, restTotalMs, nextUp,
+                origin, revision, unit);
     }
 
     boolean isRunning() {
@@ -69,7 +85,18 @@ final class RestSnapshot {
 
     RestSnapshot withGeneration(String value) {
         return new RestSnapshot(sessionId, value, status, deadlineMs, pausedRemainingMs, startedAtMs,
-                pausedAtMs, pausedSeconds, alert, sound, vibrate, epoch, sequence, totalMs, nextUp);
+                pausedAtMs, pausedSeconds, alert, sound, vibrate, epoch, sequence, totalMs, nextUp,
+                origin, revision, unit);
+    }
+
+    /// Updates notification-visible state from a remote device (e.g. the watch) while keeping the
+    /// page's epoch/sequence so the next WebView write cleanly supersedes it.
+    RestSnapshot withRemoteState(String restGeneration, String restStatus, long restDeadlineMs,
+                                 long restPausedRemainingMs, long restTotalMs, long nextPausedAtMs,
+                                 long nextPausedSeconds, String updatedNextUp, int nextRevision) {
+        return new RestSnapshot(sessionId, restGeneration, restStatus, restDeadlineMs, restPausedRemainingMs,
+                startedAtMs, nextPausedAtMs, nextPausedSeconds, alert, sound, vibrate, epoch, sequence,
+                restTotalMs, updatedNextUp, origin, nextRevision, unit);
     }
 
     boolean isPaused() {
@@ -108,6 +135,9 @@ final class RestSnapshot {
                     .put("sequence", sequence)
                     .put("totalMs", totalMs)
                     .put("nextUp", nextUp == null ? JSONObject.NULL : nextUp)
+                    .put("origin", origin == null ? JSONObject.NULL : origin)
+                    .put("revision", revision)
+                    .put("unit", unit)
                     .toString();
         } catch (JSONException e) {
             return null;
@@ -125,7 +155,10 @@ final class RestSnapshot {
                     o.optLong("pausedAtMs", 0), o.optLong("pausedSeconds", 0), o.optBoolean("alert", false),
                     o.optBoolean("sound", true), o.optBoolean("vibrate", false), o.optString("epoch", ""),
                     o.optLong("sequence", 0), o.optLong("totalMs", 0),
-                    o.isNull("nextUp") ? null : o.optString("nextUp", null));
+                    o.isNull("nextUp") ? null : o.optString("nextUp", null),
+                    o.isNull("origin") ? null : o.optString("origin", null),
+                    o.optInt("revision", 0),
+                    o.optString("unit", "kg"));
         } catch (JSONException e) {
             return null;
         }

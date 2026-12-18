@@ -174,7 +174,10 @@ public class WorkoutPlugin extends Plugin {
                 call.getString("epoch", ""),
                 longOf(call, "sequence"),
                 longOf(call, "totalMs"),
-                call.getString("nextUp"));
+                call.getString("nextUp"),
+                call.getString("origin"),
+                (int) longOf(call, "revision"),
+                call.getString("unit", "kg"));
         RestSnapshot stored;
         try {
             stored = store().saveRestSnapshotIfNewer(snapshot);
