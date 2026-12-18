@@ -1,8 +1,10 @@
 package com.workoutapp.wear.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalConfiguration
@@ -38,12 +42,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -52,9 +54,11 @@ import com.workoutapp.wear.ui.theme.Palette
 import kotlin.math.sqrt
 
 /**
- * Types a weight outright, for changes too large to step. Three rows of four keep every key near a
- * fingertip wide on the smallest face; the clock gives up its place to the number being typed.
+ * Standard Wear OS 3-column × 4-row numeric keypad for typing a weight outright:
+ * `[value] [⌫]` at the top (long-press `⌫` to clear), `1 2 3` / `4 5 6` / `7 8 9` / `. 0 ✓` below.
+ * Keeping 3 columns gives wider tap targets on round faces and puts `0` at bottom-center.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> Unit, onBack: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(LoadEntry.of(load).text) }
@@ -70,8 +74,11 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
 
     val config = LocalConfiguration.current
     val face = config.screenHeightDp.dp
-    val valueHeight = face * VALUE_SHARE
-    val rowHeight = (face - VALUE_TOP - valueHeight - EDGE_HEIGHT) / ROWS
+    val width = config.screenWidthDp.dp
+    val round = config.isScreenRound
+    val headerHeight = HEADER_HEIGHT
+    val rowHeight = (face - HEADER_TOP - headerHeight - BOTTOM_MARGIN) / ROWS
+    val headerInset = rowInset(round, width, HEADER_TOP, headerHeight)
     val focusRequester = remember { FocusRequester() }
     BackHandler(onBack = onBack)
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -84,50 +91,81 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                 .focusRequester(focusRequester)
                 .focusable()
         ) {
-            Column(Modifier.fillMaxWidth().padding(top = VALUE_TOP), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(top = HEADER_TOP), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
-                    Modifier.height(valueHeight).semantics(mergeDescendants = true) {
-                        liveRegion = LiveRegionMode.Polite
-                        contentDescription = when {
-                            entry.text.isEmpty() -> "$title, not recorded"
-                            accepted -> "$title ${entry.text} $unit"
-                            else -> "$title ${entry.text} $unit, too heavy"
-                        }
-                    },
+                    Modifier
+                        .fillMaxWidth()
+                        .height(headerHeight)
+                        .padding(horizontal = headerInset),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        entry.text.ifEmpty { "—" },
-                        style = MaterialTheme.typography.numeralSmall.copy(fontSize = fixedSp(24f), lineHeight = fixedSp(26f)),
-                        // Until a key is pressed this is still the old weight, which the first digit replaces.
-                        color = when { !accepted -> Palette.Red; untouched -> Palette.Muted; else -> Palette.Text },
-                        maxLines = 1
-                    )
-                    Text(unit, style = MaterialTheme.typography.labelSmall.copy(fontSize = fixedSp(12f)), color = Palette.Muted, maxLines = 1)
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = when {
+                                    entry.text.isEmpty() -> "$title, not recorded"
+                                    accepted -> "$title ${entry.text} $unit"
+                                    else -> "$title ${entry.text} $unit, too heavy"
+                                }
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            entry.text.ifEmpty { "—" },
+                            style = MaterialTheme.typography.numeralSmall.copy(fontSize = fixedSp(20f), lineHeight = fixedSp(22f)),
+                            // Until a key is pressed this is still the old weight, which the first digit replaces.
+                            color = when { !accepted -> Palette.Red; untouched -> Palette.Muted; else -> Palette.Text },
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip
+                        )
+                        Text(unit, style = MaterialTheme.typography.labelSmall.copy(fontSize = fixedSp(11f)), color = Palette.Muted, maxLines = 1)
+                    }
+                    Box(
+                        Modifier
+                            .width(DELETE_KEY_WIDTH)
+                            .fillMaxHeight()
+                            .combinedClickable(
+                                role = Role.Button,
+                                onClick = { press(entry.backspace()) },
+                                onLongClick = { press(LoadEntry("", untouched = false)) }
+                            )
+                            .semantics { contentDescription = "Delete" }
+                            .padding(KEY_GAP / 2)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Palette.SurfaceRaised),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        WearIcon(R.drawable.ic_backspace, null, Modifier.size(16.dp), tint = Palette.Text)
+                    }
                 }
-                repeat(ROWS) { row ->
-                    val top = VALUE_TOP + valueHeight + rowHeight * row
-                    KeyRow(rowHeight, rowInset(config.isScreenRound, config.screenWidthDp.dp, top, rowHeight)) {
+                repeat(3) { row ->
+                    val top = HEADER_TOP + headerHeight + rowHeight * row
+                    KeyRow(rowHeight, rowInset(round, width, top, rowHeight)) {
                         repeat(3) { column ->
                             val digit = row * 3 + column + 1
                             Key("$digit") { press(entry.digit(digit)) }
                         }
-                        when (row) {
-                            0 -> Key(null, "Delete", quiet = true) { press(entry.backspace()) }
-                            1 -> Key(".", "Decimal point", quiet = true) { press(entry.point()) }
-                            else -> Key("0") { press(entry.digit(0)) }
-                        }
                     }
                 }
-            }
-            EdgeButton(
-                onClick = { onDone(if (untouched) load else entry.value) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enabled = accepted,
-                buttonSize = EdgeButtonSize.ExtraSmall
-            ) {
-                WearIcon(R.drawable.ic_check, "Use this weight", Modifier.size(ButtonDefaults.SmallIconSize))
+                val bottomTop = HEADER_TOP + headerHeight + rowHeight * 3
+                KeyRow(rowHeight, rowInset(round, width, bottomTop, rowHeight)) {
+                    Key(".", "Decimal point", background = Palette.SurfaceRaised) { press(entry.point()) }
+                    Key("0") { press(entry.digit(0)) }
+                    IconKey(
+                        icon = R.drawable.ic_check,
+                        description = "Use this weight",
+                        enabled = accepted,
+                        background = if (accepted) Palette.Accent else Palette.SurfaceRaised,
+                        tint = if (accepted) Palette.OnAccent else Palette.Muted
+                    ) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onDone(if (untouched) load else entry.value)
+                    }
+                }
             }
         }
     }
@@ -140,20 +178,55 @@ private fun KeyRow(height: Dp, inset: Dp, keys: @Composable RowScope.() -> Unit)
 
 /** The whole cell takes the tap; the visible key is inset so neighbours stay apart. */
 @Composable
-private fun RowScope.Key(label: String?, description: String? = label, quiet: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.Key(
+    label: String,
+    description: String = label,
+    background: Color = Palette.SurfaceHover,
+    onClick: () -> Unit
+) {
     Box(
         Modifier
             .weight(1f)
             .fillMaxHeight()
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (description != null) contentDescription = description }
+            .semantics { contentDescription = description }
             .padding(KEY_GAP / 2)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (quiet) Palette.SurfaceRaised else Palette.SurfaceHover),
+            .background(background),
         contentAlignment = Alignment.Center
     ) {
-        if (label == null) WearIcon(R.drawable.ic_backspace, null, Modifier.size(18.dp), tint = Palette.Text)
-        else Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = fixedSp(if (label == ".") 24f else 18f), lineHeight = fixedSp(20f)), color = Palette.Text)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = fixedSp(if (label == ".") 24f else 18f),
+                lineHeight = fixedSp(20f)
+            ),
+            color = Palette.Text
+        )
+    }
+}
+
+@Composable
+private fun RowScope.IconKey(
+    icon: Int,
+    description: String,
+    enabled: Boolean,
+    background: Color,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(KEY_GAP / 2)
+            .clip(RoundedCornerShape(10.dp))
+            .background(background),
+        contentAlignment = Alignment.Center
+    ) {
+        WearIcon(icon, null, Modifier.size(18.dp), tint = tint)
     }
 }
 
@@ -170,8 +243,9 @@ private fun rowInset(round: Boolean, width: Dp, top: Dp, height: Dp): Dp {
 @Composable
 private fun fixedSp(size: Float) = LocalDensity.current.fontScale.let { scale -> (size * scale.coerceAtMost(1.1f) / scale).sp }
 
-private const val ROWS = 3
-private const val VALUE_SHARE = 0.15f
-private val VALUE_TOP = 12.dp
-private val EDGE_HEIGHT = 50.dp
+private const val ROWS = 4
+private val HEADER_TOP = 12.dp
+private val HEADER_HEIGHT = 30.dp
+private val DELETE_KEY_WIDTH = 34.dp
+private val BOTTOM_MARGIN = 18.dp
 private val KEY_GAP = 3.dp

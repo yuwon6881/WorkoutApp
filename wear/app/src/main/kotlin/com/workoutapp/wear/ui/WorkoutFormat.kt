@@ -79,10 +79,16 @@ fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<
 
 private const val AVAILABLE_STEP_TOLERANCE = 0.005
 
-/** The first press on an unrated set accepts the prescribed RIR so a target can be confirmed in one tap. */
+/**
+ * Steps through [RirPolicy.choices]. On an unrated set with no exact prescribed choice, pressing +
+ * starts at "1" (so two taps land on "2") and pressing − starts at "0"; an exact prescribed target
+ * is still confirmed on the first press.
+ */
 fun stepRir(current: String?, increase: Boolean, target: String?): String {
     val choices = RirPolicy.choices
-    if (current == null || current !in choices) return target?.takeIf { it in choices } ?: DEFAULT_RIR
+    if (current == null || current !in choices) {
+        return target?.takeIf { it in choices } ?: if (increase) "1" else "0"
+    }
     val index = (choices.indexOf(current) + if (increase) 1 else -1).coerceIn(0, choices.lastIndex)
     return choices[index]
 }

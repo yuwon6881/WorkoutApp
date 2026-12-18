@@ -76,7 +76,9 @@ class WorkoutFormatTest {
     @Test
     fun firstRirPressAcceptsTheTargetThenStepsThroughChoices() {
         assertEquals("1", stepRir(null, increase = true, target = "1"))
-        assertEquals("2", stepRir(null, increase = false, target = "1-2"))
+        assertEquals("1", stepRir(null, increase = true, target = null))
+        assertEquals("2", stepRir("1", increase = true, target = null))
+        assertEquals("0", stepRir(null, increase = false, target = "1-2"))
         assertEquals("3", stepRir("2", increase = true, target = null))
         assertEquals("5+", stepRir("4", increase = true, target = null))
         assertEquals("5+", stepRir("5+", increase = true, target = null))
