@@ -1,15 +1,12 @@
 package com.workoutapp.wear.ui
 
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -36,7 +33,7 @@ fun CountdownRing(
     endAngle: Float = startAngle,
     endsAtEpochMs: Long? = null
 ) {
-    val shown by countdownProgress(progress, endsAtEpochMs)
+    val shown = countdownProgress(progress, endsAtEpochMs)
     Canvas(modifier) {
         val sweep = ((endAngle - startAngle + 360f) % 360f).let { if (it == 0f) 360f else it }
         val width = COUNTDOWN_STROKE.toPx()
@@ -51,7 +48,7 @@ fun CountdownRing(
 /** The same countdown as a line, for square faces. */
 @Composable
 fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = Palette.Accent, endsAtEpochMs: Long? = null) {
-    val shown by countdownProgress(progress, endsAtEpochMs)
+    val shown = countdownProgress(progress, endsAtEpochMs)
     Canvas(modifier.height(COUNTDOWN_STROKE)) {
         val inset = size.height / 2
         val length = size.width - size.height
@@ -61,16 +58,36 @@ fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = 
 }
 
 /**
- * [target] as drawn: a −30 or +30 glides there, an ordinary second is drawn once. A glide for every second
- * looks much the same and has the watch draw some fifteen frames in place of one, all rest long. What tells
- * them apart is the deadline moving, not the size of the step: one second of a short rest is a large one.
+ * [target] as drawn: a −30 or +30 glides there, while an ordinary second or screen wake draws [target]
+ * directly on the same frame with no coroutine hop or animation overhead. What tells them apart is the
+ * deadline moving, not the size of the step: one second of a short rest is a large one.
  */
 @Composable
-private fun countdownProgress(target: Float, endsAtEpochMs: Long?): State<Float> {
-    val last = remember { arrayOf(endsAtEpochMs) }
-    val spec: AnimationSpec<Float> = if (endsAtEpochMs != last[0]) tween(STEP_MS) else snap()
-    SideEffect { last[0] = endsAtEpochMs }
-    return animateFloatAsState(target, spec, label = "countdown")
+private fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
+    val animatable = remember { Animatable(target) }
+    val lastEndsAt = remember { arrayOf(endsAtEpochMs) }
+    val lastShown = remember { floatArrayOf(target) }
+    val deadlineChanged = endsAtEpochMs != lastEndsAt[0]
+    val startFrom = lastShown[0]
+    // Read both unconditionally so Compose subscribes to the glide even on the frame that starts it.
+    val animated = animatable.value
+    val running = animatable.isRunning
+    val shown = when {
+        deadlineChanged -> startFrom
+        running -> animated
+        else -> target
+    }
+    SideEffect {
+        lastEndsAt[0] = endsAtEpochMs
+        lastShown[0] = shown
+    }
+    LaunchedEffect(endsAtEpochMs) {
+        if (startFrom != target) {
+            animatable.snapTo(startFrom)
+            animatable.animateTo(target, tween(STEP_MS))
+        }
+    }
+    return shown
 }
 
 private val COUNTDOWN_STROKE = 4.dp

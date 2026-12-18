@@ -1,10 +1,12 @@
 package com.workoutapp.wear.ui
 
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -147,6 +149,18 @@ fun ActiveWorkoutScreen(
     }
     // Read afresh whenever it starts, so a new rest never first shows the time of the clock's last run.
     var tickedNowMs by remember(needsSecondTick, tickAnchorMs) { mutableLongStateOf(System.currentTimeMillis()) }
+    // Refresh synchronously on ON_START/ON_RESUME before the first waking frame is drawn; waiting
+    // for repeatOnLifecycle(RESUMED) leaves the pre-sleep second on screen until the coroutine runs.
+    DisposableEffect(needsSecondTick, lifecycleOwner) {
+        if (!needsSecondTick) return@DisposableEffect onDispose {}
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                tickedNowMs = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(needsSecondTick, lifecycleOwner, tickAnchorMs) {
         if (!needsSecondTick) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

@@ -95,7 +95,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         }
     }
 
-    LaunchedEffect(ambientTick) { if (ambient) nowEpochMs = System.currentTimeMillis() }
+    val effectiveRootNowMs = if (ambient) remember(ambientTick) { System.currentTimeMillis() } else nowEpochMs
 
     // The server is asked on resume and then holds each next question until something changes, so a set,
     // rest or pause on the phone shows on the wrist as soon as it is saved. While the screen is dimmed
@@ -319,7 +319,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
             }
         }
         // Drawn over the screen rather than instead of it, so a half-entered set is still there on waking.
-        if (ambient) AmbientScreen(current, nowEpochMs)
+        if (ambient) AmbientScreen(current, effectiveRootNowMs)
     }
 }
 
