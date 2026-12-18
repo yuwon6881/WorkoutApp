@@ -75,7 +75,7 @@ public class WorkoutForegroundService extends Service {
             @Override
             public void onRemoteUpdated(RestSnapshot expected, RestSnapshot updated) {
                 handler.post(() -> {
-                    if (!running) return;
+                    if (instance != WorkoutForegroundService.this || !running || MainActivity.isResumed()) return;
                     RestSnapshot accepted = WorkoutRecoveryStore.get(WorkoutForegroundService.this)
                             .applyRemoteSnapshot(expected, updated);
                     if (accepted == null) return;
@@ -92,7 +92,7 @@ public class WorkoutForegroundService extends Service {
             @Override
             public void onRemoteFinished(RestSnapshot expected) {
                 handler.post(() -> {
-                    if (!running) return;
+                    if (instance != WorkoutForegroundService.this || !running || MainActivity.isResumed()) return;
                     WorkoutRecoveryStore store = WorkoutRecoveryStore.get(WorkoutForegroundService.this);
                     RestSnapshot current = store.getRestSnapshot();
                     if (current == null || !current.sessionId.equals(expected.sessionId)

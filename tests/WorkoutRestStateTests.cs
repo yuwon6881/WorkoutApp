@@ -110,11 +110,13 @@ public class WorkoutRestStateTests
         var (h, templateId, _) = await Ready();
         await using var _h = h;
         var session = await h.Workouts.Start(templateId, null, default);
+        var occurredAt = DateTimeOffset.UtcNow;
         foreach (var (action, seconds, length) in new[] { ("start", 90, 90_000L), ("shorten", 30, 90_000L), ("extend", 30, 90_000L),
                      ("shorten", 30, 90_000L), ("extend", 30, 90_000L), ("extend", 30, 120_000L) })
         {
             session = await h.Workouts.MutateRest(session.Id, new WorkoutRestMutationInput(
-                Revision: session.Revision, MutationId: Guid.NewGuid(), Action: action, Seconds: seconds, Generation: Guid.NewGuid().ToString()), default);
+                Revision: session.Revision, MutationId: Guid.NewGuid(), Action: action, Seconds: seconds,
+                Generation: Guid.NewGuid().ToString(), OccurredAt: occurredAt), default);
             Assert.Equal(length, session.Rest!.DurationMs);
         }
     }

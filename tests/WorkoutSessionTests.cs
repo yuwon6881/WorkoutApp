@@ -108,6 +108,41 @@ public class WorkoutSessionTests
         Assert.Equal("Replacement", Assert.Single(swapped.Exercises).Name);
     }
 
+    [Fact] public async Task An_empty_workout_is_built_set_by_set_and_finishes_once_a_working_set_is_logged()
+    {
+        var (h, _, benchId) = await Ready();
+        await using var cleanup = h;
+        var session = await h.Workouts.Start(null, "Evening workout", default, Guid.NewGuid());
+        Assert.True(session.Active);
+        Assert.Null(session.TemplateId);
+        Assert.Null(session.ProgramId);
+        Assert.Equal("Evening workout", session.Name);
+        Assert.Empty(session.Exercises);
+        var refused = await Assert.ThrowsAsync<DomainException>(() => h.Workouts.Finish(session.Id, session.Revision, default));
+        Assert.Contains("working set", refused.Message);
+
+        // An added library exercise has no targets: one untargeted plan row per set, as the web's
+        // unplannedPrescription sends. The lifter adds sets and types each one.
+        var unplanned = new SetPrescription(null, null, null, 90, null, null, null);
+        var exerciseId = Guid.NewGuid();
+        var (first, second, third) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var built = await h.Workouts.Save(session.Id, new SessionInput(null, [new SessionExerciseInput(benchId, "Bench press", null, [unplanned, unplanned, unplanned],
+            [new SetInput(60, 8, null, false, Id: first), new SetInput(60, 8, null, false, Id: second), new SetInput(65, 6, null, false, Id: third)],
+            Id: exerciseId)], session.Revision, null), default);
+        Assert.Equal([60.0, 60.0, 65.0], Assert.Single(built.Exercises).Sets.Select(set => set.WeightKg!.Value));
+
+        // Removing a set and logging the others keeps the typed reps and weight per set.
+        var logged = await h.Workouts.Save(session.Id, new SessionInput(null, [new SessionExerciseInput(benchId, "Bench press", null, [unplanned, unplanned],
+            [new SetInput(60, 10, null, true, Id: first), new SetInput(65, 6, null, true, Id: third)], Id: exerciseId)], built.Revision, null), default);
+        var sets = Assert.Single(logged.Exercises).Sets;
+        Assert.Equal([first, third], sets.Select(set => set.Id));
+        Assert.Equal([10, 6], sets.Select(set => set.Reps!.Value));
+
+        var finished = await h.Workouts.Finish(session.Id, logged.Revision, default);
+        Assert.False(finished.Active);
+        Assert.Equal(2, Assert.Single(finished.Exercises).Sets.Count(set => set.Done));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

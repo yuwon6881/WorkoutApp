@@ -15,6 +15,7 @@ import { usePreparedWorkout } from './app/usePreparedWorkout';
 import { useStartupWait } from './app/useStartupWait';
 import { clearPreparedWorkout } from './lib/preparedWorkout';
 import { nextWorkout, planName } from './lib/nextWorkout';
+import { emptyWorkoutName } from './lib/emptyWorkoutName';
 import { acknowledgeTemplate } from './lib/templateAcknowledgement';
 import { useAppUpdate } from './app/useAppUpdate';
 import { usePullToRefresh } from './app/usePullToRefresh';
@@ -213,7 +214,7 @@ export default function App() {
 
   /// Starting a plan creates the session at once: its content is already on the card that offered
   /// it. Anything unresolved on this device still comes first.
-  async function start(templateId: string, useSavedPlan = false) {
+  async function start(templateId: string | null, useSavedPlan = false) {
     setActionError('');
     if (recovery && recovery.accountId === data!.account.id && hasUnresolvedRecovery(recovery)) {
       setActionError('Resolve the saved workout before starting another one. Its local changes are still available for review.');
@@ -252,16 +253,18 @@ export default function App() {
     else setTab('program');
   }
 
-  async function beginWorkout(templateId: string, useSavedPlan: boolean) {
+  /// A null template starts an empty workout, built in the sheet with Add an exercise.
+  async function beginWorkout(templateId: string | null, useSavedPlan: boolean) {
     if (starting || !data) return;
     setStarting(true); setActionError('');
     startCancelled.current = false;
-    setStartingName(planName(data, templateId));
+    const name = templateId === null ? emptyWorkoutName(new Date()) : planName(data, templateId);
+    setStartingName(name);
     prefetchView('workout');
     try {
       const saved = useSavedPlan || app.unconfirmed || !navigator.onLine ? prepared : null;
       const { startWorkoutSession } = await import('./app/startWorkoutSession');
-      const result = await startWorkoutSession(data, templateId, saved, !app.unconfirmed, app.isAccountCurrent);
+      const result = await startWorkoutSession(data, templateId, saved, !app.unconfirmed, app.isAccountCurrent, name);
       if (!result) { setStartingName(null); return; }
       app.setRecovery(result.recovery);
       if (result.existing) {
@@ -423,7 +426,7 @@ export default function App() {
             {tab === 'overview' && <Dashboard data={data} unconfirmed={app.unconfirmed} onProgram={() => setTab('program')}
                 onImport={openImport} onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
                 onExercise={id => { void openExercise(id); }} onStart={previewWorkout} />}
-            {tab === 'program' && <Programs data={data} exercises={data.exercises} onStart={start} onPreview={previewWorkout} onImport={openImport} onChanged={app.reload} onSession={setDetail}
+            {tab === 'program' && <Programs data={data} exercises={data.exercises} onStart={start} onStartEmpty={() => { void start(null); }} onPreview={previewWorkout} onImport={openImport} onChanged={app.reload} onSession={setDetail}
               ensureResources={app.ensureResources}
               onTemplateSaved={saved => { app.setData(current => acknowledgeTemplate(current, saved.id, saved)); setToast(`${saved.name} saved.`); }}
               onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}

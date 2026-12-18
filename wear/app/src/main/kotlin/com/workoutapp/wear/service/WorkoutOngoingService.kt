@@ -92,8 +92,7 @@ class WorkoutOngoingService : Service() {
             return START_NOT_STICKY
         }
         running = this
-        scheduleAlerts(snapshot)
-        markChanged()
+        rearmForChange(snapshot)
         startPhoneChangePolling()
         return START_STICKY
     }
@@ -116,17 +115,17 @@ class WorkoutOngoingService : Service() {
             lastNotificationKey = key
             post(buildNotification(snapshot))
         }
-        scheduleAlerts(snapshot)
-        // Signalled after the alerts hold the CPU, so the poll loop wakes to a held wake lock.
-        markChanged()
+        rearmForChange(snapshot)
         startPhoneChangePolling()
     }
 
     private fun notificationKey(snapshot: WorkoutSnapshot?): String =
         "$sessionName|${snapshot?.session?.active}|${snapshot?.session?.pausedAt}|${snapshot?.session?.startedAt}|${snapshot?.session?.pausedSeconds}|${snapshot?.pendingFinish}|${snapshot?.restEndsAtEpochMs}"
 
-    private fun markChanged() {
+    private fun rearmForChange(snapshot: WorkoutSnapshot) {
         changedAtMs = SystemClock.elapsedRealtime()
+        scheduleAlerts(snapshot)
+        // Signalled after the alerts hold the CPU, so the poll loop wakes to a held wake lock.
         changed.trySend(Unit)
     }
 
@@ -165,7 +164,10 @@ class WorkoutOngoingService : Service() {
                         // A change only re-times the next poll; it never causes one.
                         else if (withTimeoutOrNull(wait) { changed.receive() } != null) null else true
                     if (moved == null) continue
-                    if (moved && !repository.isAwaitingChange && (held || !repository.readWithin(SCREEN_READ_MS))) repository.refresh()
+                    if (moved && !repository.isAwaitingChange &&
+                        (held || (restWakeLock?.isHeld == true && !repository.readWithin(SCREEN_READ_MS)))) {
+                        repository.refresh()
+                    }
                     failures = 0
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -319,9 +321,11 @@ class WorkoutOngoingService : Service() {
      */
     private fun stayAwake(snapshot: WorkoutSnapshot?, lastAlertAt: Long?) {
         val following = snapshot != null && snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish
-        val alertMs = lastAlertAt?.let { it - System.currentTimeMillis() + WAKE_LOCK_GRACE_MS } ?: 0L
-        val awakeMs = maxOf(alertMs, if (following) FOLLOW_PHONE_MS else 0L)
-        if (awakeMs <= 0L) releaseRestWakeLock() else holdRestWakeLock(awakeMs)
+        val awakeMs = PhoneCheckTiming.wakeDurationMs(
+            sinceChangeMs = (SystemClock.elapsedRealtime() - changedAtMs).takeIf { following },
+            untilAlertMs = lastAlertAt?.let { it - System.currentTimeMillis() }
+        )
+        holdRestWakeLock(awakeMs)
         if (snapshot != null && snapshot.session.active && !snapshot.pendingFinish) quietCheck.scheduleAfter(awakeMs) else quietCheck.cancel()
     }
 
@@ -436,9 +440,7 @@ class WorkoutOngoingService : Service() {
         /** Stands in for the notification key while "Rest complete" shows, so the next change always redraws it. */
         private const val REST_COMPLETE = "rest-complete"
         private const val REST_COMPLETE_MS = 15_000L
-        private const val WAKE_LOCK_GRACE_MS = 10_000L
         private const val SCREEN_READ_MS = 3_000L
-        private const val FOLLOW_PHONE_MS = 2 * 60_000L
         // A timed set lasts up to two hours (WorkoutRepository.MAX_SET_SECONDS); a lock capped below
         // that lets the CPU sleep through the end of a long countdown with the screen off.
         private const val MAX_REST_WAKE_LOCK_MS = WorkoutRepository.MAX_SET_SECONDS * 1_000L + 5 * 60_000L

@@ -50,7 +50,9 @@ data class ActiveSetModel(
     /** Last session's performed weight/reps/RIR for this set to justify the current load. */
     val previousSummary: String? = null,
     /** Shorter form of [previousSummary] (weight × reps) for compact screens and adjuster captions. */
-    val previousCompact: String? = null
+    val previousCompact: String? = null,
+    /** An empty workout started on the phone has no set yet; exercises are added there, so the watch waits. */
+    val awaitingExercises: Boolean = false
 )
 
 data class NextUp(
@@ -88,8 +90,11 @@ fun activeExercise(snapshot: WorkoutSnapshot): WorkoutExercise {
     return exercises.firstOrNull { it.id == snapshot.activeExerciseId }
         ?: exercises.firstOrNull { row -> row.sets.any { !it.done } }
         ?: exercises.firstOrNull()
-        ?: WorkoutExercise(name = "No exercises")
+        ?: WorkoutExercise(name = "No exercises yet")
 }
+
+/** True until the phone adds a set: an empty workout, or exercises whose sets were all removed. */
+fun awaitingExercises(session: WorkoutSession): Boolean = session.exercises.none { it.sets.isNotEmpty() }
 
 fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val exercise = activeExercise(snapshot)
@@ -159,7 +164,8 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         availableLoads = availableLoadsFor(exercise, mode, unit),
         upcomingWorkingLoad = upcomingWorkingKg?.let { kgToDisplay(it, unit) },
         previousSummary = prevSummary,
-        previousCompact = prevCompact
+        previousCompact = prevCompact,
+        awaitingExercises = awaitingExercises(snapshot.session)
     )
 }
 

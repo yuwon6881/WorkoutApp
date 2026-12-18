@@ -1,4 +1,4 @@
-import type { LoggedSet, RestMutationInput, Session } from '../types';
+import type { LoggedSet, RestMutationInput, Session, SessionExercise } from '../types';
 import type { SetPatch, WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery';
 
 export function hasUnresolvedRecovery(record: WorkoutRecoveryRecord): boolean {
@@ -84,6 +84,16 @@ function normalizedTimestamp(value: string | null | undefined): number | string 
   return Number.isFinite(parsed) ? parsed : value;
 }
 
+function comparableExerciseSource(exercise: SessionExercise) {
+  return {
+    prescription: exercise.prescription.map(set => ({ ...set, sourcePage: set.sourcePage ?? null })),
+    sourceTemplateExerciseId: exercise.sourceTemplateExerciseId ?? null,
+    sourceSlotKey: exercise.sourceSlotKey ?? null,
+    sourcePhaseId: exercise.sourcePhaseId ?? null,
+    sourcePage: exercise.sourcePage ?? null
+  };
+}
+
 export function sameWorkoutEdits(left: Session, right: Session): boolean {
   const comparable = (session: Session) => ({
     id: session.id,
@@ -95,9 +105,8 @@ export function sameWorkoutEdits(left: Session, right: Session): boolean {
     note: session.note,
     exercises: session.exercises.map(exercise => ({
       id: exercise.id, exerciseId: exercise.exerciseId, name: exercise.name, note: exercise.note,
-      prescription: exercise.prescription, sequenceGroup: exercise.sequenceGroup, substitutions: exercise.substitutions,
-      loadModel: exercise.loadModel, sourceTemplateExerciseId: exercise.sourceTemplateExerciseId,
-      sourceSlotKey: exercise.sourceSlotKey, sourcePhaseId: exercise.sourcePhaseId, sourcePage: exercise.sourcePage,
+      ...comparableExerciseSource(exercise), sequenceGroup: exercise.sequenceGroup, substitutions: exercise.substitutions,
+      loadModel: exercise.loadModel,
       restSeconds: exercise.restSeconds ?? null,
       sets: exercise.sets.map(set => ({ id: set.id, weightKg: set.weightKg, reps: set.reps, durationSeconds: set.durationSeconds ?? null, rpe: set.rpe, rir: set.rir ?? null, done: set.done, warmup: set.warmup, resistanceMode: set.resistanceMode }))
     }))
@@ -110,10 +119,8 @@ export function sameWorkoutNonSetEdits(left: Session, right: Session): boolean {
     id: session.id, note: session.note,
     exercises: session.exercises.map(exercise => ({
       id: exercise.id, exerciseId: exercise.exerciseId, name: exercise.name, note: exercise.note,
-      position: exercise.position, prescription: exercise.prescription, sequenceGroup: exercise.sequenceGroup,
+      position: exercise.position, ...comparableExerciseSource(exercise), sequenceGroup: exercise.sequenceGroup,
       substitutions: exercise.substitutions, progression: exercise.progression, loadModel: exercise.loadModel,
-      sourceTemplateExerciseId: exercise.sourceTemplateExerciseId, sourceSlotKey: exercise.sourceSlotKey,
-      sourcePhaseId: exercise.sourcePhaseId, sourcePage: exercise.sourcePage,
       setIds: exercise.sets.map(set => set.id)
     }))
   });

@@ -85,11 +85,41 @@ public class WorkoutBackgroundSyncTest {
     }
 
     @Test
+    public void anIncompleteVersionReplyDoesNotFinishTheWorkout() {
+        RestSnapshot current = baseSnapshot(4);
+        assertEquals(WorkoutBackgroundSync.Result.Kind.UNCHANGED,
+                WorkoutBackgroundSync.parseRemoteUpdate(current, "{}", 1_700_000_000_000L, 0L).kind);
+    }
+
+    @Test
+    public void aDifferentOpenWorkoutClosesThisNotificationWithoutAdoptingItsState() {
+        RestSnapshot current = baseSnapshot(4);
+        String body = "{\"id\":\"sess-2\",\"revision\":5,\"session\":{"
+                + "\"id\":\"sess-2\",\"revision\":5,\"active\":true,\"exercises\":[]}}";
+        assertEquals(WorkoutBackgroundSync.Result.Kind.FINISHED,
+                WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L).kind);
+    }
+
+    @Test
     public void ignoresStaleOrUnchangedRevision() {
         RestSnapshot current = baseSnapshot(5);
         String body = "{\"id\":\"sess-1\",\"revision\":5}";
         WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L);
         assertEquals(WorkoutBackgroundSync.Result.Kind.UNCHANGED, result.kind);
+    }
+
+    @Test
+    public void anOpenWorkoutWithoutSetsClearsOnlyNextUp() {
+        RestSnapshot current = baseSnapshot(4);
+        String body = "{\"id\":\"sess-1\",\"revision\":5,\"session\":{"
+                + "\"id\":\"sess-1\",\"revision\":5,\"active\":true,\"exercises\":[{\"name\":\"Row\",\"sets\":[]}]}}";
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L);
+
+        assertEquals(WorkoutBackgroundSync.Result.Kind.UPDATED, result.kind);
+        assertEquals(current.sessionId, result.updated.sessionId);
+        assertEquals(current.startedAtMs, result.updated.startedAtMs);
+        assertEquals(5, result.updated.revision);
+        assertNull(result.updated.nextUp);
     }
 
     @Test
@@ -100,6 +130,7 @@ public class WorkoutBackgroundSyncTest {
         long now = WorkoutBackgroundSync.parseIsoUtcMs("2026-12-18T05:00:00Z");
         String body = "{\"id\":\"sess-1\",\"revision\":4,\"session\":{"
                 + "\"id\":\"sess-1\",\"revision\":4,\"active\":true,"
+                + "\"startedAt\":\"2026-12-18T04:15:00Z\","
                 + "\"pausedAt\":\"2026-12-18T05:00:30.1234567Z\",\"pausedSeconds\":12,"
                 + "\"rest\":{\"status\":\"running\",\"deadlineUtc\":\"2026-12-18T05:01:30Z\",\"durationMs\":90000,\"generation\":\"gen-2\"},"
                 + "\"exercises\":[]}}";
@@ -107,6 +138,7 @@ public class WorkoutBackgroundSyncTest {
         WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, now, offset);
 
         assertEquals(now + 90_000L - offset, result.updated.deadlineMs);
+        assertEquals(now - 45 * 60_000L - offset, result.updated.startedAtMs);
         assertEquals(now + 30_123L - offset, result.updated.pausedAtMs);
         assertEquals(12L, result.updated.pausedSeconds);
     }
@@ -146,17 +178,25 @@ public class WorkoutBackgroundSyncTest {
     @Test
     public void theNextQuestionIsTimedFromTheAnswerNotFromBeforeIt() {
         // A busy workout asks again at once, even when the request before it had failed.
-        assertEquals(WorkoutBackgroundSync.ACTIVE_NEXT_POLL_MS, WorkoutBackgroundSync.nextPollDelayMs(30_000L, 0));
+        assertEquals(WorkoutBackgroundSync.ACTIVE_NEXT_POLL_MS, WorkoutBackgroundSync.nextPollDelayMs(30_000L, 0, false));
         assertEquals(WorkoutBackgroundSync.QUIET_POLL_MS,
-                WorkoutBackgroundSync.nextPollDelayMs(WorkoutBackgroundSync.QUIET_AFTER_MS, 0));
+                WorkoutBackgroundSync.nextPollDelayMs(WorkoutBackgroundSync.QUIET_AFTER_MS, 0, false));
     }
 
     @Test
     public void answersThatAreNeverHeldDoNotTurnIntoAskingFourTimesASecond() {
-        assertEquals(WorkoutBackgroundSync.EARLY_RETRY_MS, WorkoutBackgroundSync.nextPollDelayMs(0L, 1));
+        assertEquals(WorkoutBackgroundSync.EARLY_RETRY_MS, WorkoutBackgroundSync.nextPollDelayMs(0L, 1, false));
         assertEquals(WorkoutBackgroundSync.EARLY_RETRY_MS,
-                WorkoutBackgroundSync.nextPollDelayMs(0L, WorkoutBackgroundSync.EARLY_RETRIES));
+                WorkoutBackgroundSync.nextPollDelayMs(0L, WorkoutBackgroundSync.EARLY_RETRIES, false));
         assertEquals(WorkoutBackgroundSync.QUIET_POLL_MS,
-                WorkoutBackgroundSync.nextPollDelayMs(0L, WorkoutBackgroundSync.EARLY_RETRIES + 1));
+                WorkoutBackgroundSync.nextPollDelayMs(0L, WorkoutBackgroundSync.EARLY_RETRIES + 1, false));
+    }
+
+    @Test
+    public void aRunningRestDoesNotWaitAMinuteToSeeAWatchSkip() {
+        assertEquals(WorkoutBackgroundSync.ACTIVE_NEXT_POLL_MS,
+                WorkoutBackgroundSync.nextPollDelayMs(WorkoutBackgroundSync.QUIET_AFTER_MS, 0, true));
+        assertEquals(WorkoutBackgroundSync.REST_FALLBACK_POLL_MS, WorkoutBackgroundSync.nextPollDelayMs(
+                WorkoutBackgroundSync.QUIET_AFTER_MS, WorkoutBackgroundSync.EARLY_RETRIES + 1, true));
     }
 }

@@ -25,11 +25,10 @@ type LiveApp = Pick<AppState, 'data' | 'recovery' | 'queue' | 'online' | 'unconf
 /// never asks: opening the app again asks at once, and behind the lock screen the Android app's own
 /// follow (`WorkoutBackgroundSync.java`) keeps the notification level, so the page asking too would
 /// only keep a second request open.
-export function liveSyncDelay(visible: boolean, failed: boolean, quietMs = 0): number | null {
+export function liveSyncDelay(visible: boolean, failed: boolean, quietMs = 0, earlyAnswers = 0): number | null {
   if (!visible) return null;
-  const quiet = quietMs >= QUIET_AFTER_MS;
   if (quietMs >= ABANDONED_AFTER_MS) return QUIET_SLOW_MS;
-  if (quiet) return QUIET_VISIBLE_MS;
+  if (quietMs >= QUIET_AFTER_MS || earlyAnswers > EARLY_RETRIES) return QUIET_VISIBLE_MS;
   return failed ? RETRY_MS : VISIBLE_MS;
 }
 
@@ -72,30 +71,30 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       clearTimeout(timer);
       if (abort.signal.aborted) return;
       const delay = (holds() ? nextHoldDelay(failed, earlyAnswers) : null)
-        ?? liveSyncDelay(document.visibilityState === 'visible', failed, Date.now() - touchedAt);
+        ?? liveSyncDelay(document.visibilityState === 'visible', failed, Date.now() - touchedAt, earlyAnswers);
       if (delay !== null) timer = setTimeout(() => void check(), delay);
     };
     const check = async () => {
-      if (inFlight || abort.signal.aborted) return;
+      if (inFlight || abort.signal.aborted || document.visibilityState !== 'visible') return;
       const { app: before } = latest.current;
       const record = before.recovery?.sessionId === sessionId ? before.recovery : null;
       if (before.loading || before.queue.unsaved || record?.operations.length) {
-        earlyAnswers++;
-        schedule();
+        timer = setTimeout(() => void check(), VISIBLE_MS);
         return;
       }
+      const hold = holds();
       const request = new AbortController();
       inFlight = request;
       const startedAt = Date.now();
       try {
         const revision = record?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
-        const change = await checkLiveWorkout({ accountId, sessionId, revision }, request.signal, holds());
+        const change = await checkLiveWorkout({ accountId, sessionId, revision }, request.signal, hold);
         if (request.signal.aborted) return;
         const { app: current, onFinished: finish } = latest.current;
         if (!current.isAccountCurrent(accountId)) return;
         failed = false;
         if (change.kind !== 'none') touchedAt = Date.now();
-        earlyAnswers = change.kind === 'none' && Date.now() - startedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
+        earlyAnswers = hold && change.kind === 'none' && Date.now() - startedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
         if (change.kind === 'changed') {
           current.setRecovery(change.recovery);
           current.setActiveWorkout(change.session);
@@ -122,7 +121,7 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       if (document.visibilityState === 'visible') {
         if (now - lastWakeAt < 120) return;
         lastWakeAt = now;
-      }
+      } else lastWakeAt = 0;
       earlyAnswers = 0;
       failed = false;
       // A request held from before the screen went off may be waiting on a connection that is gone.
@@ -136,7 +135,10 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     const touched = () => {
       const wasQuiet = Date.now() - touchedAt >= QUIET_AFTER_MS;
       touchedAt = Date.now();
-      if (wasQuiet) void check();
+      if (wasQuiet && document.visibilityState === 'visible') {
+        clearTimeout(timer);
+        void check();
+      }
     };
     onEdit.current = touched;
 

@@ -27,7 +27,12 @@ class WorkoutRepository private constructor(context: Context) {
     private val pace = SendPace()
     /** The settings tag of the last full read; see [ActiveWorkoutResponse.settings]. */
     @Volatile private var readSettings: String? = null
-    private val changes = ChangeWaiter(store, api, knownSettings = { readSettings }, nextSendAtMs = ::nextSendAtMs) { showChanged(it) }
+    private val changes = ChangeWaiter(
+        store, api,
+        knownSettings = { readSettings },
+        nextSendAtMs = ::nextSendAtMs,
+        onResponse = { readAtMs = SystemClock.elapsedRealtime() }
+    ) { showChanged(it) }
 
     private val gate = SyncGate()
 
@@ -60,7 +65,6 @@ class WorkoutRepository private constructor(context: Context) {
     /** See [ChangeWaiter.await]. Outside the gate on purpose: a set logged meanwhile must not queue behind the wait. */
     suspend fun awaitChange(maxMs: Long): Boolean {
         val changed = changes.await(maxMs)
-        readAtMs = SystemClock.elapsedRealtime()
         if (!changed) realignRest()
         return changed
     }

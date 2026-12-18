@@ -103,7 +103,8 @@ public class WorkoutRecoveryStoreTest {
         RestSnapshot seen = store.getRestSnapshot();
         // The watch edits a set while the server still holds the rest without the +30.
         RestSnapshot remote = page("gen-1", now + 40_000, "page-a", 1)
-                .withRemoteState("gen-1", RestSnapshot.RUNNING, now + 40_000, 0, 90_000, 0, 0, "Row · set 2", 7);
+                .withRemoteState("gen-1", RestSnapshot.RUNNING, now + 40_000, 0, 90_000, 0, 0,
+                        "Row · set 2", 7, seen.startedAtMs);
 
         RestSnapshot stored = store.applyRemoteSnapshot(seen, remote);
 

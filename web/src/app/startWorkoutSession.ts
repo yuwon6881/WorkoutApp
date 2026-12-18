@@ -9,17 +9,23 @@ import { serverNow } from '../lib/serverClock';
 type StartResult = { existing: true; recovery: WorkoutRecoveryRecord }
   | { existing: false; session: Session; recovery: WorkoutRecoveryRecord | null };
 
+/// A null template starts an empty workout under `emptyName`; its exercises are added in the sheet.
+/// Adding exercises needs a connection, so an empty start does too, and it never uses the prepared plan.
 export async function startWorkoutSession(
-  data: Bootstrap, templateId: string, prepared: Session | null, confirmed: boolean, isAccountCurrent: (id: string) => boolean
+  data: Bootstrap, templateId: string | null, prepared: Session | null, confirmed: boolean, isAccountCurrent: (id: string) => boolean,
+  emptyName?: string
 ): Promise<StartResult | null> {
   const { account, preferences } = data;
   const prior = await getRecovery(account.id).catch(() => null);
   if (!isAccountCurrent(account.id)) return null;
   if (prior && (prior.draft.active || hasUnresolvedRecovery(prior))) return { existing: true, recovery: prior };
 
-  const usePrepared = prepared?.templateId === templateId;
-  if (!usePrepared && (!confirmed || !navigator.onLine)) throw new Error('Connect to load this workout before starting it.');
-  const session = usePrepared ? { ...prepared, startedAt: new Date(serverNow()).toISOString() } : await api.startWorkout(templateId);
+  const usePrepared = templateId !== null && prepared?.templateId === templateId;
+  if (!usePrepared && (!confirmed || !navigator.onLine)) {
+    throw new Error(templateId === null ? 'Connect to start an empty workout.' : 'Connect to load this workout before starting it.');
+  }
+  const session = usePrepared ? { ...prepared, startedAt: new Date(serverNow()).toISOString() }
+    : templateId === null ? await api.startWorkout(null, emptyName ?? 'Workout') : await api.startWorkout(templateId);
   if (!isAccountCurrent(account.id)) return null;
 
   let recovery: WorkoutRecoveryRecord | null = null;

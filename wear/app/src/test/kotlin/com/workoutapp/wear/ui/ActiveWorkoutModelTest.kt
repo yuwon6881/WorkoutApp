@@ -262,6 +262,24 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
+    fun anEmptyWorkoutWaitsForThePhoneInsteadOfOfferingFinish() {
+        val empty = snapshot(session = WorkoutSession(exercises = emptyList()), activeExerciseId = null)
+        val model = activeSetModel(empty)
+        assertNull(model.set)
+        assertTrue(model.awaitingExercises)
+        assertEquals("No exercises yet", model.exercise.name)
+        assertEquals(SetAction.AwaitExercises, setAction(model, paused = false, allLogged = allSetsLogged(empty.session)))
+        assertEquals(SetAction.Resume, setAction(model, paused = true, allLogged = true))
+        assertFalse(WorkoutRepository.hasLoggedWorkingSet(empty.session))
+        assertEquals(listOf("No exercises yet", "Add exercises on your phone"), ambientLines(empty, 0L) { "" })
+
+        val added = WorkoutSession(exercises = listOf(WorkoutExercise(id = "row", name = "Row", sets = listOf(WorkoutSet(id = "row-1")))))
+        val withSet = activeSetModel(snapshot(session = added, activeExerciseId = "row"))
+        assertFalse(withSet.awaitingExercises)
+        assertEquals(SetAction.Log, setAction(withSet, paused = false, allLogged = false))
+    }
+
+    @Test
     fun finishNeedsALoggedWorkingSetButNotACompletedWorkout() {
         // Partly logged: the unfinished sets are left out, so finishing is allowed.
         assertTrue(WorkoutRepository.hasLoggedWorkingSet(FakeWorkouts.session))

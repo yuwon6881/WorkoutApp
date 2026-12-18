@@ -64,6 +64,7 @@ internal fun ambientLines(snapshot: WorkoutSnapshot?, nowEpochMs: Long, time: (L
         restEndsAt != null -> "Rest until ${time(restEndsAt)}"
         holdEndsAt != null -> "Hold until ${time(holdEndsAt)}"
         activeTimer?.startedAt != null -> "Timing set ${model.setNumber} of ${model.setCount}"
+        model.awaitingExercises -> "Add exercises on your phone"
         model.set == null || allSetsLogged(snapshot.session) -> "All sets logged"
         model.warmup -> "Warm-up ${model.setNumber} of ${model.setCount}"
         else -> "Set ${model.setNumber} of ${model.setCount}"

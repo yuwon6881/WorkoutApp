@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '../types';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
+import { unplannedPrescription } from './workoutDraft';
 
 const stored = new Map<string, WorkoutRecoveryRecord>();
 vi.mock('./recoveryStorage', () => ({
@@ -84,6 +85,22 @@ describe('following an open workout on another device', () => {
     expect(sets(held.draft).map(set => set.done)).toEqual([true, false]);
     expect(held.rest).toEqual(rest);
     expect(held.serverSession.revision).toBe(3);
+  });
+
+  it('adopts a remote set after a blank workout save normalizes missing source fields to null', async () => {
+    const draft = { ...session(2, [true, false]), templateId: null };
+    const exercise = draft.exercises[0];
+    exercise.prescription = exercise.sets.map(() => unplannedPrescription('external'));
+    const saved = structuredClone(draft);
+    Object.assign(saved.exercises[0], { sourceTemplateExerciseId: null, sourceSlotKey: null, sourcePhaseId: null, sourcePage: null });
+    saved.exercises[0].prescription.forEach(set => { set.sourcePage = null; });
+    await startRecovery({ accountId: 'account', displayName: 'Lifter', sessionId: draft.id, draft, serverSession: saved, preferences, activeIndex: 0 });
+    const remote = { ...structuredClone(saved), revision: 3 };
+    sets(remote)[1].done = true;
+    serverHolds(remote);
+
+    expect((await checkLiveWorkout(live)).kind).toBe('changed');
+    expect(sets((await getRecovery('account'))!.draft).map(set => set.done)).toEqual([true, true]);
   });
 
   it('keeps the next set\'s half-typed entry while taking in the watch\'s set', async () => {

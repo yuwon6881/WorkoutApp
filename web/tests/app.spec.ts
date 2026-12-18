@@ -968,6 +968,67 @@ test('importing is refused while a workout is in progress', async ({ page }) => 
   await clearActiveWorkout(page);
 });
 
+test('an empty workout is started without a plan and built as it goes', async ({ page }) => {
+  await signIn(page);
+  await clearActiveWorkout(page);
+  await openTab(page, 'Workouts');
+
+  await page.getByRole('button', { name: 'Empty workout', exact: true }).click();
+  const logger = page.getByRole('dialog', { name: /^(Morning|Afternoon|Evening|Night) workout$/ });
+  await expect(logger).toBeVisible();
+  await expect(logger.getByRole('heading', { name: 'No exercises in this workout', exact: true })).toBeVisible();
+  const opened = await (await page.request.get('/api/workouts/active')).json();
+  expect(opened.templateId).toBeNull();
+  expect(opened.exercises).toEqual([]);
+
+  await page.reload();
+  await expect(logger.getByRole('heading', { name: 'No exercises in this workout', exact: true })).toBeVisible();
+
+  await logger.locator('.workout-body').getByRole('button', { name: 'Add an exercise', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Add an exercise', exact: true });
+  await picker.getByRole('textbox', { name: 'Search exercises' }).fill('bench');
+  await picker.getByRole('button', { name: 'Add Barbell bench press', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(logger.getByRole('heading', { name: 'Barbell bench press', exact: true })).toBeVisible();
+
+  // A second set, then a load and reps typed into each one.
+  await logger.getByRole('button', { name: 'Add set', exact: true }).click();
+  await logger.getByRole('spinbutton', { name: 'Barbell bench press set 1 weight', exact: true }).fill('60');
+  await logger.getByRole('spinbutton', { name: 'Barbell bench press set 1 reps', exact: true }).fill('8');
+  await logger.getByRole('spinbutton', { name: 'Barbell bench press set 2 weight', exact: true }).fill('62.5');
+  await logger.getByRole('spinbutton', { name: 'Barbell bench press set 2 reps', exact: true }).fill('6');
+  await logger.getByRole('button', { name: 'Log Barbell bench press set 1', exact: true }).click();
+  await expect(logger.getByRole('button', { name: 'Unlog Barbell bench press set 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  const serverSets = async () => {
+    const active = await (await page.request.get('/api/workouts/active')).json();
+    return active?.exercises?.[0]?.sets?.map((set: { weightKg: number | null; reps: number | null; done: boolean }) => [set.weightKg, set.reps, set.done]);
+  };
+  await expect.poll(serverSets, { timeout: 20000 }).toEqual([[60, 8, true], [62.5, 6, false]]);
+
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const logRemotely = async () => {
+    const active = await (await page.request.get('/api/workouts/active')).json();
+    expect(active.id).toBe(opened.id);
+    return page.request.patch(`/api/workouts/${active.id}/sets/${active.exercises[0].sets[1].id}`, {
+      headers, data: { revision: active.revision, mutationId: crypto.randomUUID(), weightKg: 62.5, reps: 6, done: true }
+    });
+  };
+  let remote = await logRemotely();
+  // The phone may still save an automatic rest after the sets already match.
+  if (remote.status() === 409) remote = await logRemotely();
+  expect(remote.ok(), await remote.text()).toBeTruthy();
+  await expect(logger.getByRole('button', { name: 'Unlog Barbell bench press set 2', exact: true })).toBeVisible();
+
+  const logged = await remote.json();
+  const finished = await page.request.post(`/api/workouts/${opened.id}/finish`, {
+    headers, data: { revision: logged.revision, mutationId: crypto.randomUUID(), finishedAt: new Date().toISOString() }
+  });
+  expect(finished.ok(), await finished.text()).toBeTruthy();
+  await expect(page.getByText('Workout saved.')).toBeVisible();
+  expect((await page.request.delete(`/api/workouts/${opened.id}`, { headers })).ok()).toBeTruthy();
+});
+
 test('offline and server failures are reported instead of faked', async ({ page, context }) => {
   await signIn(page);
   expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);

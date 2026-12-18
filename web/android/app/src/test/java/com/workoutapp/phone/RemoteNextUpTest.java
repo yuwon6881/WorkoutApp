@@ -1,6 +1,7 @@
 package com.workoutapp.phone;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -23,6 +24,17 @@ public class RemoteNextUpTest {
 
     private static JSONArray workout(String... exercises) throws JSONException {
         return new JSONArray("[" + String.join(",", exercises) + "]");
+    }
+
+    @Test
+    public void anEmptyWorkoutNamesNothingUntilTheFirstExerciseArrives() throws JSONException {
+        RemoteNextUp.Choice empty = RemoteNextUp.choose(workout(), "kg", RemoteNextUp.Focus.NONE);
+        assertNull(empty.text);
+        assertEquals(-1, empty.focus.exercise);
+        assertNull(RemoteNextUp.choose(workout(exercise("Row", "")), "kg", empty.focus).text);
+
+        RemoteNextUp.Choice added = RemoteNextUp.choose(workout(exercise("Row", "", set("r1", false, 8))), "kg", empty.focus);
+        assertEquals("Row · set 1 · 60 kg × 8", added.text);
     }
 
     @Test

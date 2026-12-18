@@ -142,11 +142,15 @@ sealed interface SetAction {
     data object Resume : SetAction
     data object NextExercise : SetAction
     data object Finish : SetAction
+    /** Nothing to log or finish until the phone adds an exercise. */
+    data object AwaitExercises : SetAction
 }
 
 fun setAction(model: ActiveSetModel, paused: Boolean, allLogged: Boolean): SetAction = when {
     paused -> SetAction.Resume
     model.set != null -> SetAction.Log
+    // Finishing needs a logged working set, so an empty workout must not offer a Finish the server refuses.
+    model.awaitingExercises -> SetAction.AwaitExercises
     allLogged -> SetAction.Finish
     else -> SetAction.NextExercise
 }
@@ -425,14 +429,16 @@ private fun SetEdgeButton(action: SetAction, busy: Boolean, timer: TimerState?, 
         SetAction.Resume -> "Resume"
         SetAction.Finish -> "Finish"
         SetAction.NextExercise -> "Next"
+        SetAction.AwaitExercises -> "On phone"
     }
     val description = when {
         busy -> label
         action == SetAction.Log && timer?.running == true -> "Stop timer and log set"
         action == SetAction.Log && timer != null && !timer.hasTime -> "Start timer"
+        action == SetAction.AwaitExercises -> "Add an exercise on your phone"
         else -> label
     }
-    PrimaryEdgeButton(label, onClick, enabled = !busy, description = description)
+    PrimaryEdgeButton(label, onClick, enabled = !busy && action != SetAction.AwaitExercises, description = description)
 }
 
 /** Feedback squeezed into the badge row: its text, and whether it reports a failure. */
@@ -474,6 +480,7 @@ private fun SetBadgeRow(
                 // The frozen rest is trailing text so a narrow row shortens it rather than the state.
                 pausedRestSeconds?.let { BadgeRowText("Rest ${formatClock(it)}", Palette.Amber, small = true) }
             }
+            model.awaitingExercises -> Badge("Add on phone", Palette.Muted, Palette.SurfaceRaised)
             model.set == null -> Badge("All ${model.setCount} done", Palette.Teal, Palette.TealContainer)
             else -> {
                 val badgeText = when {

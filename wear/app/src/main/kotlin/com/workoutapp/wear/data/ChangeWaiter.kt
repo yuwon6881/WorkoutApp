@@ -18,6 +18,8 @@ internal class ChangeWaiter(
     private val knownSettings: () -> String? = { null },
     /** When a queue WorkoutApp refused is next worth sending, on [clock]; there is nothing to do for it before. */
     private val nextSendAtMs: () -> Long = { 0L },
+    private val pause: suspend (Long) -> Unit = { delay(it) },
+    private val onResponse: () -> Unit = {},
     /** Takes in the changed workout that came with the answer, so showing it needs no second request. */
     private val onChanged: suspend (WorkoutSession) -> Unit = {}
 ) {
@@ -38,6 +40,7 @@ internal class ChangeWaiter(
         val until = clock() + maxMs
         waiting.incrementAndGet()
         settingsStand = false
+        var earlyReplies = 0
         try {
             while (true) {
                 val left = until - clock()
@@ -50,22 +53,32 @@ internal class ChangeWaiter(
                     continue
                 }
                 val known = store.readSnapshot()?.session
+                val waitSeconds = (left / 1_000L).coerceIn(1L, MAX_WAIT_SECONDS).toInt()
                 val askedAt = clock()
-                val version = api.activeVersion(known?.id, known?.revision, (left / 1_000L).coerceIn(1L, MAX_WAIT_SECONDS).toInt())
+                val version = api.activeVersion(known?.id, known?.revision, waitSeconds)
+                val answeredAt = clock()
+                onResponse()
                 if (hasPending()) continue
                 val shown = store.readSnapshot()?.session
+                settingsStand = version.settings != null && version.settings == knownSettings()
+                val settingsChanged = version.settings != null && !settingsStand
                 if (version.id != shown?.id || (version.revision ?: 0) > (shown?.revision ?: 0)) {
                     version.session?.takeIf { it.active && it.id == shown?.id && it.id == version.id }?.let { onChanged(it) }
                     val now = store.readSnapshot()?.session
-                    if (version.id != null && now?.id == version.id && now.revision >= (version.revision ?: 0)) continue
-                    return true
+                    if (settingsChanged || version.id == null || now?.id != version.id || now.revision < (version.revision ?: 0)) return true
+                    earlyReplies = 0
+                    continue
                 }
-                if (version.settings != null) {
-                    settingsStand = version.settings == knownSettings()
-                    if (!settingsStand) return true
+                if (settingsChanged) return true
+                // One early answer can be our own edit. A run of them means holding is unavailable.
+                if (answeredAt - askedAt + EARLY_ANSWER_MARGIN_MS < waitSeconds * 1_000L) {
+                    earlyReplies++
+                    val retryMs = if (earlyReplies == 1) EARLY_PAUSE_MS else UNHELD_PAUSE_MS
+                    val remaining = until - clock()
+                    if (remaining >= MIN_ASK_MS) pause(retryMs.coerceAtMost(remaining))
+                } else {
+                    earlyReplies = 0
                 }
-                // Answered early with nothing new: the edit just sent from here, or a server that did not hold.
-                if (clock() - askedAt < EARLY_ANSWER_MS) delay(EARLY_PAUSE_MS)
             }
         } finally {
             waiting.decrementAndGet()
@@ -78,7 +91,8 @@ internal class ChangeWaiter(
         const val MAX_WAIT_SECONDS = 15L
         const val MIN_ASK_MS = 1_000L
         const val OWN_EDIT_MS = 2_000L
-        const val EARLY_ANSWER_MS = 500L
+        const val EARLY_ANSWER_MARGIN_MS = 500L
         const val EARLY_PAUSE_MS = 500L
+        const val UNHELD_PAUSE_MS = 10_000L
     }
 }

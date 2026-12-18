@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Dumbbell, FileText, FolderOpen, Plus, Trash2, Zap } from 'lucide-react';
+import { ArrowRight, Dumbbell, FileText, FolderOpen, Play, Plus, Trash2, Zap } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
 import { api } from '../lib/api';
 import { createEmptyProgramDraft } from '../lib/importDraftWeeks';
@@ -22,8 +22,10 @@ import './WorkoutSlot.css';
 import './Programs.css';
 import './ProgramsPolish.css';
 
-export function Programs({ data, exercises, onStart, onPreview, onImport, onChanged, onSession, ensureResources, onTemplateSaved, onTemplateDeleted }: {
-  data: Bootstrap; exercises: Exercise[]; onStart: (templateId: string) => void; onPreview: (templateId: string) => void; onImport: () => void; onChanged: () => Promise<void>;
+export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, onImport, onChanged, onSession, ensureResources, onTemplateSaved, onTemplateDeleted }: {
+  data: Bootstrap; exercises: Exercise[]; onStart: (templateId: string) => void;
+  /** Starts a workout with no plan; exercises are added in the workout sheet. */
+  onStartEmpty?: () => void; onPreview: (templateId: string) => void; onImport: () => void; onChanged: () => Promise<void>;
   /** Opens a finished workout's review, for program days already completed. */
   onSession?: (session: Session) => void;
   ensureResources?: (resources: AppResource[], throwOnError?: boolean, force?: boolean) => Promise<void>;
@@ -200,6 +202,7 @@ export function Programs({ data, exercises, onStart, onPreview, onImport, onChan
       <div className="page-heading">
         <h1 data-page-heading tabIndex={-1}>Workouts</h1>
         <div className="heading-actions">
+          {onStartEmpty && !hasActiveWorkout && <Button onClick={onStartEmpty}><Play size={16} />Empty workout</Button>}
           <MenuButton label="Add a workout or program" text="New" variant="primary" icon={<Plus size={17} />}>
             <MenuItem onClick={() => open()}><Dumbbell size={14} />New workout</MenuItem>
             <MenuItem onClick={() => setBuilding(true)}><Plus size={14} />New program</MenuItem>

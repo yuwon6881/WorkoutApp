@@ -1,5 +1,7 @@
 .view-skeleton-action { width: 148px; height: 40px; border-radius: var(--radius-control); }
 .view-skeleton-action.compact { width: 88px; }
+/* On phones a row of heading actions shares the width, as .heading-actions .button does in index.css. */
+@media (max-width: 639px) { .heading-actions > .view-skeleton-action { flex: 1 1 140px; width: auto; height: 44px; } }
 .view-skeleton-import-head { display: grid; gap: 10px; }
 .view-skeleton-back { width: 96px; height: 32px; border-radius: var(--radius-control); }
 .view-skeleton-section-title { width: 136px; height: 22px; }

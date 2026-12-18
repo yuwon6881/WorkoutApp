@@ -233,6 +233,7 @@ fun ActiveWorkoutScreen(
             SetAction.Resume -> onPauseResume()
             SetAction.Finish -> confirmFinish = true
             SetAction.NextExercise -> nextIncompleteExercise(session, model.exercise.id)?.let { onSelectExercise(it.id) }
+            SetAction.AwaitExercises -> Unit
         }
     }
 

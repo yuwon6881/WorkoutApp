@@ -93,9 +93,9 @@ final class RestSnapshot {
     /// page's epoch/sequence so the next WebView write cleanly supersedes it.
     RestSnapshot withRemoteState(String restGeneration, String restStatus, long restDeadlineMs,
                                  long restPausedRemainingMs, long restTotalMs, long nextPausedAtMs,
-                                 long nextPausedSeconds, String updatedNextUp, int nextRevision) {
+                                 long nextPausedSeconds, String updatedNextUp, int nextRevision, long nextStartedAtMs) {
         return new RestSnapshot(sessionId, restGeneration, restStatus, restDeadlineMs, restPausedRemainingMs,
-                startedAtMs, nextPausedAtMs, nextPausedSeconds, alert, sound, vibrate, epoch, sequence,
+                nextStartedAtMs, nextPausedAtMs, nextPausedSeconds, alert, sound, vibrate, epoch, sequence,
                 restTotalMs, updatedNextUp, origin, nextRevision, unit);
     }
 

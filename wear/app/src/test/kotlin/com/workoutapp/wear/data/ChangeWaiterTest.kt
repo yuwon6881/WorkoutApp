@@ -53,7 +53,16 @@ class ChangeWaiterTest {
         override suspend fun send(operation: PendingOperation): WorkoutSession = error("Unused")
         override suspend fun revoke() = Unit
         val shown = mutableListOf<Int>()
-        fun waiter(settings: String? = null, nextSendAtMs: Long = 0L) = ChangeWaiter(store, this, { now }, { settings }, { nextSendAtMs }) { changed ->
+        val pauses = mutableListOf<Long>()
+        var responses = 0
+        fun waiter(settings: String? = null, nextSendAtMs: Long = 0L) = ChangeWaiter(
+            store, this,
+            clock = { now },
+            knownSettings = { settings },
+            nextSendAtMs = { nextSendAtMs },
+            pause = { pauses += it; now += it },
+            onResponse = { responses++ }
+        ) { changed ->
             shown += changed.revision
             store.update { current, _ -> current!!.copy(session = changed) }
         }
@@ -83,6 +92,37 @@ class ChangeWaiterTest {
         val server = Server(15_000) { ActiveVersion(session.id, session.revision) }
         assertFalse(server.waiter().await(30_000))
         assertEquals(listOf(session.revision to 15, session.revision to 15), server.asked)
+        assertTrue(server.pauses.isEmpty())
+    }
+
+    @Test
+    fun `repeated successful replies that do not hold are paced within the wait budget`() = runBlocking {
+        val server = Server(0) { ActiveVersion(session.id, session.revision, settings = "a") }
+        val waiter = server.waiter(settings = "a")
+        assertFalse(waiter.await(30_000))
+        assertTrue(waiter.settingsStand)
+        assertEquals(listOf(500L, 10_000L, 10_000L, 9_500L), server.pauses)
+        assertEquals(4, server.asked.size)
+    }
+
+    @Test
+    fun `adopting a workout still reads settings if the version answer changed their tag`() = runBlocking {
+        val moved = session.copy(revision = session.revision + 1)
+        val server = Server(15_000) { ActiveVersion(moved.id, moved.revision, moved, settings = "b") }
+        val waiter = server.waiter(settings = "a")
+        assertTrue(waiter.await(15_000))
+        assertEquals(listOf(moved.revision), server.shown)
+        assertFalse(waiter.settingsStand)
+    }
+
+    @Test
+    fun `a missing settings tag cannot inherit confirmation from an earlier answer`() = runBlocking {
+        val server = Server(15_000) { call ->
+            ActiveVersion(session.id, session.revision, settings = "a".takeIf { call == 1 })
+        }
+        val waiter = server.waiter(settings = "a")
+        assertFalse(waiter.await(30_000))
+        assertFalse(waiter.settingsStand)
     }
 
     @Test
@@ -109,6 +149,7 @@ class ChangeWaiterTest {
         assertTrue(server.waiter(nextSendAtMs = 2_600).await(30_000))
         assertTrue("Came back after ${(System.nanoTime() - began) / 1_000_000} ms", System.nanoTime() - began >= 2_500_000_000)
         assertTrue("Nothing is asked around a queued edit", server.asked.isEmpty())
+        assertEquals("A local timeout does not count as a server response", 0, server.responses)
 
         val waiting = async(Dispatchers.Default) { server.waiter(nextSendAtMs = Long.MAX_VALUE).await(30_000) }
         delay(200)
@@ -117,6 +158,7 @@ class ChangeWaiterTest {
         store.saveSnapshot(FakeWorkouts.snapshot())
         assertFalse(withTimeout(10_000) { waiting.await() })
         assertEquals(2, server.asked.size)
+        assertEquals(2, server.responses)
     }
 
     @Test

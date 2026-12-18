@@ -1,6 +1,7 @@
 package com.workoutapp.phone;
 
 import android.net.Uri;
+import android.os.SystemClock;
 import android.webkit.CookieManager;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -31,6 +32,7 @@ final class WorkoutBackgroundSync {
     static final long EARLY_ANSWER_MS = 1_000L;
     static final long EARLY_RETRY_MS = 300L;
     static final int EARLY_RETRIES = 5;
+    static final long REST_FALLBACK_POLL_MS = 5_000L;
     private static final long FINISH_RECHECK_MS = 2_000L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 25_000;
@@ -61,7 +63,7 @@ final class WorkoutBackgroundSync {
     }
 
     private final Callback callback;
-    private volatile HttpURLConnection activeConnection;
+    private HttpURLConnection activeConnection;
     private Thread thread;
     // Each run has its own flag: a stopped run still blocked in a read must never see a later start as its own.
     private AtomicBoolean running;
@@ -85,6 +87,7 @@ final class WorkoutBackgroundSync {
         if (running != null) running.set(false);
         running = null;
         HttpURLConnection conn = activeConnection;
+        activeConnection = null;
         if (conn != null) {
             try { conn.disconnect(); } catch (RuntimeException ignored) { }
         }
@@ -95,10 +98,10 @@ final class WorkoutBackgroundSync {
     }
 
     private void loop(AtomicBoolean run) {
-        long lastChangeAt = System.currentTimeMillis();
+        long lastChangeAt = SystemClock.elapsedRealtime();
         int failures = 0;
         // What this run has already read, so an answer the store could not take is not asked for again at once.
-        String seenSession = null;
+        RestSnapshot previous = null;
         int seenRevision = 0;
         int earlyAnswers = 0;
         RemoteNextUp.Focus focus = RemoteNextUp.Focus.NONE;
@@ -107,22 +110,30 @@ final class WorkoutBackgroundSync {
             // A paused workout keeps listening: a resume on the watch must reach the notification too.
             RestSnapshot snapshot = callback.currentSnapshot();
             if (snapshot == null || snapshot.origin == null) break;
-            if (!snapshot.sessionId.equals(seenSession)) {
-                seenSession = snapshot.sessionId;
+            long now = SystemClock.elapsedRealtime();
+            if (previous == null || !snapshot.sessionId.equals(previous.sessionId)) {
+                failures = 0;
+                earlyAnswers = 0;
                 seenRevision = 0;
                 focus = RemoteNextUp.Focus.NONE;
+                lastChangeAt = now;
+            } else if (snapshot.supersedes(previous)) {
+                // A page write can reject an in-flight native update. Ask against the new baseline.
+                seenRevision = 0;
+                if (snapshot.revision > previous.revision) lastChangeAt = now;
             }
-            long now = System.currentTimeMillis();
-            long quietMs = Math.max(0L, now - lastChangeAt);
-            if (quietMs >= ABANDONED_AFTER_MS) break;
-            boolean hold = quietMs < QUIET_AFTER_MS && failures == 0;
+            previous = snapshot;
+            long quietMs = now - lastChangeAt;
+            boolean resting = LiveUpdateNotificationAdapter.isResting(snapshot, System.currentTimeMillis());
+            if (quietMs >= ABANDONED_AFTER_MS && !resting) break;
+            boolean hold = (quietMs < QUIET_AFTER_MS || resting) && failures == 0;
             String cookie = readCookie(snapshot.origin);
             if (cookie == null || cookie.isEmpty()) break;
 
             try {
                 int since = Math.max(snapshot.revision, seenRevision);
-                long askedAt = System.currentTimeMillis();
-                HttpResult response = fetchVersion(snapshot, since, cookie, hold);
+                long askedAt = SystemClock.elapsedRealtime();
+                HttpResult response = fetchVersion(run, snapshot, since, cookie, hold);
                 if (!run.get() || MainActivity.isResumed()) break;
                 if (response.code == 401 || response.code == 403) break;
                 if (response.code >= 200 && response.code < 300 && response.body != null) {
@@ -137,17 +148,19 @@ final class WorkoutBackgroundSync {
                         sleepQuietly(FINISH_RECHECK_MS);
                         continue;
                     }
-                    long answeredAt = System.currentTimeMillis();
+                    long answeredAt = SystemClock.elapsedRealtime();
                     if (parsed.kind == Result.Kind.UPDATED && parsed.updated != null) {
                         lastChangeAt = answeredAt;
                         seenRevision = parsed.updated.revision;
                         focus = parsed.focus;
                         earlyAnswers = 0;
                         callback.onRemoteUpdated(snapshot, parsed.updated);
+                        resting = LiveUpdateNotificationAdapter.isResting(parsed.updated, System.currentTimeMillis());
                     } else if (hold) {
-                        earlyAnswers = answeredAt - askedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
+                        earlyAnswers = answeredAt - askedAt < EARLY_ANSWER_MS
+                                ? Math.min(earlyAnswers + 1, EARLY_RETRIES + 1) : 0;
                     }
-                    sleepQuietly(nextPollDelayMs(answeredAt - lastChangeAt, earlyAnswers));
+                    sleepQuietly(nextPollDelayMs(answeredAt - lastChangeAt, earlyAnswers, resting));
                 } else {
                     failures++;
                     sleepQuietly(backoffMs(failures));
@@ -164,8 +177,9 @@ final class WorkoutBackgroundSync {
     /// earlier in the run does not leave a busy workout on the slow minute. An answer that came back at
     /// once, again and again, was not held: something between here and the server does not hold, and
     /// asking four times a second for it is not worth the battery.
-    static long nextPollDelayMs(long quietMs, int earlyAnswers) {
-        if (quietMs >= QUIET_AFTER_MS || earlyAnswers > EARLY_RETRIES) return QUIET_POLL_MS;
+    static long nextPollDelayMs(long quietMs, int earlyAnswers, boolean resting) {
+        if (earlyAnswers > EARLY_RETRIES) return resting ? REST_FALLBACK_POLL_MS : QUIET_POLL_MS;
+        if (!resting && quietMs >= QUIET_AFTER_MS) return QUIET_POLL_MS;
         return earlyAnswers > 0 ? EARLY_RETRY_MS : ACTIVE_NEXT_POLL_MS;
     }
 
@@ -218,15 +232,19 @@ final class WorkoutBackgroundSync {
         return Math.round(((arrived - sentMs) + (left - receivedMs)) / 2.0);
     }
 
-    private HttpResult fetchVersion(RestSnapshot snapshot, int sinceRevision, String cookie, boolean hold) throws IOException {
+    private HttpResult fetchVersion(AtomicBoolean run, RestSnapshot snapshot, int sinceRevision, String cookie,
+                                    boolean hold) throws IOException {
         Uri.Builder uri = Uri.parse(snapshot.origin).buildUpon()
                 .path("/api/workouts/active/version")
                 .appendQueryParameter("sessionId", snapshot.sessionId)
                 .appendQueryParameter("sinceRevision", String.valueOf(sinceRevision));
         if (hold) uri.appendQueryParameter("wait", String.valueOf(HOLD_WAIT_SECONDS));
         HttpURLConnection conn = (HttpURLConnection) new URL(uri.build().toString()).openConnection();
-        activeConnection = conn;
         try {
+            synchronized (this) {
+                if (running != run || !run.get()) throw new IOException("Background sync stopped");
+                activeConnection = conn;
+            }
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
@@ -246,7 +264,9 @@ final class WorkoutBackgroundSync {
                 return new HttpResult(code, sb.toString(), offset);
             }
         } finally {
-            if (activeConnection == conn) activeConnection = null;
+            synchronized (this) {
+                if (activeConnection == conn) activeConnection = null;
+            }
             conn.disconnect();
         }
     }
@@ -263,12 +283,11 @@ final class WorkoutBackgroundSync {
         if (current == null || body == null || body.isEmpty()) return Result.unchanged();
         try {
             JSONObject root = new JSONObject(body);
+            if (!root.has("id")) return Result.unchanged();
             String activeId = root.isNull("id") ? null : root.optString("id", null);
+            if (!current.sessionId.equals(activeId)) return Result.finished();
             JSONObject session = root.optJSONObject("session");
-            if (session == null) {
-                if (activeId == null || !activeId.equals(current.sessionId)) return Result.finished();
-                return Result.unchanged();
-            }
+            if (session == null || !current.sessionId.equals(session.optString("id", ""))) return Result.unchanged();
             if (!session.optBoolean("active", true)) return Result.finished();
             int nextRevision = session.optInt("revision", current.revision);
             if (nextRevision <= current.revision) return Result.unchanged();
@@ -276,6 +295,8 @@ final class WorkoutBackgroundSync {
             long pausedAtServerMs = parseIsoUtcMs(session.isNull("pausedAt") ? null : session.optString("pausedAt", null));
             long pausedAtMs = pausedAtServerMs > 0 ? pausedAtServerMs - serverOffsetMs : 0L;
             long pausedSeconds = session.optLong("pausedSeconds", current.pausedSeconds);
+            long startedAtServerMs = parseIsoUtcMs(session.optString("startedAt", null));
+            long startedAtMs = startedAtServerMs > 0 ? startedAtServerMs - serverOffsetMs : current.startedAtMs;
 
             String restStatus = RestSnapshot.IDLE;
             String restGeneration = "";
@@ -307,7 +328,7 @@ final class WorkoutBackgroundSync {
             RemoteNextUp.Choice next = RemoteNextUp.choose(session.optJSONArray("exercises"), current.unit, focus);
             RestSnapshot updated = current.withRemoteState(
                     restGeneration, restStatus, restDeadlineMs, restPausedRemainingMs, restTotalMs,
-                    pausedAtMs, pausedSeconds, next.text, nextRevision);
+                    pausedAtMs, pausedSeconds, next.text, nextRevision, startedAtMs);
             return Result.updated(updated, next.focus);
         } catch (JSONException e) {
             return Result.unchanged();

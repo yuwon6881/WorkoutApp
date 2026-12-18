@@ -26,8 +26,13 @@ export function ViewSkeleton({ label, view = 'overview' }: { label: string; view
       ) : (
         <div className="page-heading" aria-hidden="true">
           <Skeleton className="skeleton-title" />
-          {(view === 'exercises' || view === 'program') && (
-            <Skeleton className={`view-skeleton-action${view === 'program' ? ' compact' : ''}`} />
+          {view === 'exercises' && <Skeleton className="view-skeleton-action" />}
+          {/* Workouts: Empty workout, then New, as Programs.tsx draws them. */}
+          {view === 'program' && (
+            <div className="heading-actions">
+              <Skeleton className="view-skeleton-action" />
+              <Skeleton className="view-skeleton-action compact" />
+            </div>
           )}
         </div>
       )}

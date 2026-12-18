@@ -15,6 +15,13 @@ internal object PhoneCheckTiming {
     private const val FAILURES_BEFORE_SLOWING = 2
     private const val PRE_ALERT_CHECK_MS = 2_000L
     private const val MIN_POLL_MS = 1_000L
+    private const val FOLLOW_PHONE_MS = 2 * 60_000L
+    private const val WAKE_LOCK_GRACE_MS = 10_000L
+
+    fun wakeDurationMs(sinceChangeMs: Long?, untilAlertMs: Long?): Long = maxOf(
+        sinceChangeMs?.let { FOLLOW_PHONE_MS - it } ?: 0L,
+        untilAlertMs?.plus(WAKE_LOCK_GRACE_MS) ?: 0L
+    ).coerceAtLeast(0L)
 
     /**
      * How long to wait before the next background refresh, with one last check just before a rest

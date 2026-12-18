@@ -27,6 +27,13 @@ describe('how often an open workout looks for other devices', () => {
     expect(liveSyncDelay(false, true)).toBeNull();
   });
 
+  it('backs off after repeated unheld answers without slowing the first few replies', () => {
+    expect(liveSyncDelay(true, false, 0, 5)).toBe(2_000);
+    expect(liveSyncDelay(true, false, 0, 6)).toBe(15_000);
+    expect(liveSyncDelay(true, true, 0, 6)).toBe(15_000);
+    expect(liveSyncDelay(false, false, 0, 6)).toBeNull();
+  });
+
   it('eases off a workout nobody has touched', () => {
     const minutes = (value: number) => value * 60_000;
     expect(liveSyncDelay(true, false, minutes(9))).toBe(2_000);
