@@ -7,7 +7,7 @@ import { viewReadCache } from '../lib/viewReadCache';
 import { SaveQueue } from '../lib/queue';
 import type { QueueStatus } from '../lib/queue';
 import type { AppResource, Bootstrap, Preferences, Session } from '../types';
-import { clearLaunchSnapshot, readLaunchSnapshot, saveLaunchSnapshot } from '../lib/launchSnapshot';
+import { clearLaunchSnapshot, readLaunchSnapshot, saveLaunchSnapshot, saveLaunchSnapshotFromBootstrap } from '../lib/launchSnapshot';
 import { clearPreparedWorkout } from '../lib/preparedWorkout';
 import { deviceWasSignedIn, forgetSignedInDevice, markSignedInDevice } from '../lib/signedInDevice';
 import { defaultDevicePreferences, loadDevicePreferences, saveDevicePreferences as persistDevicePreferences } from '../lib/workoutDevicePreferences';
@@ -268,7 +268,7 @@ export function useApp(): AppState {
           setData(current => current?.account.id === next.account.id ? applyCachedResources(current, !fromDevice.current) : current);
         });
       }
-      if (workoutVersion.current === workoutAtStart && !local?.pendingStart) saveLaunchSnapshot(shell);
+      if (!local?.pendingStart && (workoutVersion.current === workoutAtStart || (!shell.activeWorkout && !currentData.current?.activeWorkout))) saveLaunchSnapshot(shell);
       markSignedInDevice();
       if (!queue.unsaved) queue.clear();
       clearStartupReloadAttempt();
@@ -444,8 +444,14 @@ export function useApp(): AppState {
   const setActiveWorkout = useCallback((session: Session | null) => {
     workoutVersion.current++;
     if (session?.active) clearLaunchSnapshot();
-    // A finished workout is the newest "last time" of everything in it.
-    else clearRecentExerciseSetsCache();
+    else {
+      // A finished workout is the newest "last time" of everything in it, and restoring the launch
+      // snapshot immediately prevents the next cold start from waiting on a skeleton if the app closes
+      // before the follow-up launch read completes.
+      clearRecentExerciseSetsCache();
+      const current = currentData.current;
+      if (current) saveLaunchSnapshotFromBootstrap({ ...current, activeWorkout: null });
+    }
     patch(current => ({ ...current, activeWorkout: session?.active ? session : null }));
   }, [patch]);
 

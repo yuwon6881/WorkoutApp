@@ -111,4 +111,28 @@ describe('useApp launch snapshot clearing on active workout', () => {
     app.setRecovery(record);
     expect(readLaunchSnapshot()).toBeNull();
   });
+
+  it('restores the launch snapshot immediately when an active workout ends', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); }
+    });
+
+    saveLaunchSnapshot(shell(), Date.now(), 'v');
+    const app = initAppWithSnapshot();
+    const session = {
+      id: 's-1', name: 'Push', revision: 1, active: true, startedAt: '2026-10-27T10:00:00Z',
+      finishedAt: null, pausedAt: null, pausedMilliseconds: 0, note: '', exercises: [],
+      rest: null, volumeKg: null, systemVolumeKg: null
+    } as unknown as Session;
+
+    app.setActiveWorkout(session);
+    expect(readLaunchSnapshot()).toBeNull();
+
+    app.setActiveWorkout(null);
+    const restored = readLaunchSnapshot();
+    expect(restored?.account.id).toBe('acc-1');
+    expect(restored?.activeWorkout).toBeNull();
+  });
 });

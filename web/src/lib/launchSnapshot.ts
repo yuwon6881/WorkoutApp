@@ -1,4 +1,4 @@
-import type { ShellBootstrap } from '../types';
+import type { Bootstrap, ShellBootstrap } from '../types';
 
 // The last launch summary the server sent, kept so a cold start (the first open of the day, after
 // Android has closed the app) shows the Overview at once instead of waiting for the API and its
@@ -68,4 +68,28 @@ export function clearLaunchSnapshot(): void {
   } catch {
     // Nothing could have been saved when storage is unavailable.
   }
+}
+
+/**
+ * Re-saves the launch summary from in-memory app data once an active workout ends so a cold start
+ * after closing the app right at finish does not fall back to the full-page skeleton.
+ */
+export function saveLaunchSnapshotFromBootstrap(
+  data: Bootstrap | null,
+  now = Date.now(),
+  appVersion = currentAppVersion()
+): void {
+  if (!data?.account?.id || !data.preferences || !data.navigationCounts || data.activeWorkout?.active) return;
+  saveLaunchSnapshot({
+    account: data.account,
+    preferences: data.preferences,
+    activeWorkout: null,
+    activeProgram: data.activeProgram,
+    imports: [],
+    resourceVersions: data.resourceVersions,
+    gym: data.gym,
+    workoutHero: data.workoutHero,
+    nextWorkout: data.nextWorkout ?? null,
+    navigationCounts: data.navigationCounts
+  }, now, appVersion);
 }
