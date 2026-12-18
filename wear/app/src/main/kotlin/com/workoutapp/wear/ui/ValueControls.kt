@@ -85,7 +85,7 @@ private fun TypeableValue(name: String, onType: () -> Unit, number: @Composable 
 /**
  * Full-screen editor for bigger changes: the crown steps the value one increment per detent-sized
  * turn, the flanking buttons do the same by touch, and Done or back returns to the set. [onStep] says
- * whether the value moved: a turn that moved it ticks once ([RotaryFeedback]), at most every 55 ms, and
+ * whether the value moved: a turn that moved it ticks once ([RotaryFeedback]), at most every 30 ms as the list throttles, and
  * a turn into either end bumps once, then stays quiet until the value moves again.
  */
 @Composable
@@ -239,5 +239,5 @@ private const val STEP_BUTTON_DP = 48f
 private const val STEP_GAP_DP = 4f
 private const val EDITOR_MARGIN_DP = 5f
 private val ROTARY_STEP = 36.dp
-private const val ROTARY_HAPTIC_MIN_INTERVAL_MS = 55L
+private const val ROTARY_HAPTIC_MIN_INTERVAL_MS = 30L
 private const val LOW_RES_ROTARY_FEATURE = "android.hardware.rotaryencoder.lowres"

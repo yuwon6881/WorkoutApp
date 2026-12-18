@@ -99,6 +99,14 @@ final class RestSnapshot {
                 restTotalMs, updatedNextUp, origin, nextRevision, unit);
     }
 
+    /// The same snapshot, taken as already holding [value]: what background sync last read.
+    RestSnapshot withRevision(int value) {
+        if (value == revision) return this;
+        return new RestSnapshot(sessionId, generation, status, deadlineMs, pausedRemainingMs, startedAtMs,
+                pausedAtMs, pausedSeconds, alert, sound, vibrate, epoch, sequence, totalMs, nextUp,
+                origin, value, unit);
+    }
+
     boolean isPaused() {
         return PAUSED.equals(status) && pausedRemainingMs > 0;
     }

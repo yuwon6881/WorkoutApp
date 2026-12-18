@@ -95,6 +95,25 @@ public class WorkoutRecoveryStoreTest {
         assertEquals(now + 70_000, store.saveRestSnapshotIfNewer(page("gen-2", now + 70_000, "page-b", 2)).deadlineMs);
     }
 
+    @Test public void aWatchUpdateStillLandsOverALockScreenTapThePageHasNotSent() {
+        store.saveRecovery("account", "session", "{}");
+        long now = System.currentTimeMillis();
+        store.saveRestSnapshotIfNewer(page("gen-1", now + 40_000, "page-a", 1));
+        store.applyRestAction(new RestAction("session", "gen-1", RestAction.EXTEND, 30, now));
+        RestSnapshot seen = store.getRestSnapshot();
+        // The watch edits a set while the server still holds the rest without the +30.
+        RestSnapshot remote = page("gen-1", now + 40_000, "page-a", 1)
+                .withRemoteState("gen-1", RestSnapshot.RUNNING, now + 40_000, 0, 90_000, 0, 0, "Row · set 2", 7);
+
+        RestSnapshot stored = store.applyRemoteSnapshot(seen, remote);
+
+        assertNotNull("A waiting tap no longer blocks what the watch did", stored);
+        assertEquals("Row · set 2", stored.nextUp);
+        assertEquals(7, stored.revision);
+        assertEquals("The tap stays on top until the page sends it", now + 70_000, stored.deadlineMs);
+        assertEquals(1, store.getRestActions().size());
+    }
+
     @Test public void aTapForAReplacedRestIsDropped() {
         store.saveRecovery("account", "session", "{}");
         long now = System.currentTimeMillis();

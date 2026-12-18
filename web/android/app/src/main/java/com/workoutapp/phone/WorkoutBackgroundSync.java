@@ -15,7 +15,6 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -30,7 +29,6 @@ final class WorkoutBackgroundSync {
     static final long ACTIVE_NEXT_POLL_MS = 250L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 25_000;
-    private static final double LB_PER_KG = 2.20462262185;
     private static final String SERVER_TIME_HEADER = "X-Workout-Time";
     private static final long MAX_ROUND_TRIP_MS = 2_000L;
 
@@ -44,21 +42,24 @@ final class WorkoutBackgroundSync {
         enum Kind { UNCHANGED, UPDATED, FINISHED }
         final Kind kind;
         final RestSnapshot updated;
+        final RemoteNextUp.Focus focus;
 
-        private Result(Kind kind, RestSnapshot updated) {
+        private Result(Kind kind, RestSnapshot updated, RemoteNextUp.Focus focus) {
             this.kind = kind;
             this.updated = updated;
+            this.focus = focus;
         }
 
-        static Result unchanged() { return new Result(Kind.UNCHANGED, null); }
-        static Result finished() { return new Result(Kind.FINISHED, null); }
-        static Result updated(RestSnapshot snapshot) { return new Result(Kind.UPDATED, snapshot); }
+        static Result unchanged() { return new Result(Kind.UNCHANGED, null, RemoteNextUp.Focus.NONE); }
+        static Result finished() { return new Result(Kind.FINISHED, null, RemoteNextUp.Focus.NONE); }
+        static Result updated(RestSnapshot snapshot, RemoteNextUp.Focus focus) { return new Result(Kind.UPDATED, snapshot, focus); }
     }
 
     private final Callback callback;
-    private final AtomicBoolean stopped = new AtomicBoolean(false);
     private volatile HttpURLConnection activeConnection;
     private Thread thread;
+    // Each run has its own flag: a stopped run still blocked in a read must never see a later start as its own.
+    private AtomicBoolean running;
     // The last good measurement survives a slow answer and a restart of the sync thread.
     private volatile long serverOffsetMs;
 
@@ -68,14 +69,16 @@ final class WorkoutBackgroundSync {
 
     synchronized void start() {
         if (thread != null && thread.isAlive()) return;
-        stopped.set(false);
-        thread = new Thread(this::loop, "WorkoutBgSync");
+        AtomicBoolean run = new AtomicBoolean(true);
+        running = run;
+        thread = new Thread(() -> loop(run), "WorkoutBgSync");
         thread.setDaemon(true);
         thread.start();
     }
 
     synchronized void stop() {
-        stopped.set(true);
+        if (running != null) running.set(false);
+        running = null;
         HttpURLConnection conn = activeConnection;
         if (conn != null) {
             try { conn.disconnect(); } catch (RuntimeException ignored) { }
@@ -86,14 +89,23 @@ final class WorkoutBackgroundSync {
         }
     }
 
-    private void loop() {
+    private void loop(AtomicBoolean run) {
         long lastChangeAt = System.currentTimeMillis();
         int failures = 0;
-        while (!stopped.get() && !Thread.currentThread().isInterrupted()) {
+        // What this run has already read, so an answer the store could not take is not asked for again at once.
+        String seenSession = null;
+        int seenRevision = 0;
+        RemoteNextUp.Focus focus = RemoteNextUp.Focus.NONE;
+        while (run.get() && !Thread.currentThread().isInterrupted()) {
             if (MainActivity.isResumed()) break;
             // A paused workout keeps listening: a resume on the watch must reach the notification too.
             RestSnapshot snapshot = callback.currentSnapshot();
             if (snapshot == null || snapshot.origin == null) break;
+            if (!snapshot.sessionId.equals(seenSession)) {
+                seenSession = snapshot.sessionId;
+                seenRevision = 0;
+                focus = RemoteNextUp.Focus.NONE;
+            }
             long now = System.currentTimeMillis();
             long quietMs = Math.max(0L, now - lastChangeAt);
             if (quietMs >= ABANDONED_AFTER_MS) break;
@@ -102,19 +114,23 @@ final class WorkoutBackgroundSync {
             if (cookie == null || cookie.isEmpty()) break;
 
             try {
-                HttpResult response = fetchVersion(snapshot, cookie, hold);
-                if (stopped.get() || MainActivity.isResumed()) break;
+                int since = Math.max(snapshot.revision, seenRevision);
+                HttpResult response = fetchVersion(snapshot, since, cookie, hold);
+                if (!run.get() || MainActivity.isResumed()) break;
                 if (response.code == 401 || response.code == 403) break;
                 if (response.code >= 200 && response.code < 300 && response.body != null) {
                     failures = 0;
                     if (response.serverOffsetMs != null) serverOffsetMs = response.serverOffsetMs;
-                    Result parsed = parseRemoteUpdate(snapshot, response.body, System.currentTimeMillis(), serverOffsetMs);
+                    Result parsed = parseRemoteUpdate(snapshot.withRevision(since), response.body,
+                            System.currentTimeMillis(), serverOffsetMs, focus);
                     if (parsed.kind == Result.Kind.FINISHED) {
                         callback.onRemoteFinished(snapshot);
                         break;
                     }
                     if (parsed.kind == Result.Kind.UPDATED && parsed.updated != null) {
                         lastChangeAt = System.currentTimeMillis();
+                        seenRevision = parsed.updated.revision;
+                        focus = parsed.focus;
                         callback.onRemoteUpdated(snapshot, parsed.updated);
                     }
                     sleepQuietly(hold ? ACTIVE_NEXT_POLL_MS : QUIET_POLL_MS);
@@ -123,7 +139,7 @@ final class WorkoutBackgroundSync {
                     sleepQuietly(backoffMs(failures));
                 }
             } catch (IOException | RuntimeException e) {
-                if (stopped.get() || Thread.currentThread().isInterrupted()) break;
+                if (!run.get() || Thread.currentThread().isInterrupted()) break;
                 failures++;
                 sleepQuietly(backoffMs(failures));
             }
@@ -179,11 +195,11 @@ final class WorkoutBackgroundSync {
         return Math.round(((arrived - sentMs) + (left - receivedMs)) / 2.0);
     }
 
-    private HttpResult fetchVersion(RestSnapshot snapshot, String cookie, boolean hold) throws IOException {
+    private HttpResult fetchVersion(RestSnapshot snapshot, int sinceRevision, String cookie, boolean hold) throws IOException {
         Uri.Builder uri = Uri.parse(snapshot.origin).buildUpon()
                 .path("/api/workouts/active/version")
                 .appendQueryParameter("sessionId", snapshot.sessionId)
-                .appendQueryParameter("sinceRevision", String.valueOf(snapshot.revision));
+                .appendQueryParameter("sinceRevision", String.valueOf(sinceRevision));
         if (hold) uri.appendQueryParameter("wait", String.valueOf(HOLD_WAIT_SECONDS));
         HttpURLConnection conn = (HttpURLConnection) new URL(uri.build().toString()).openConnection();
         activeConnection = conn;
@@ -216,6 +232,11 @@ final class WorkoutBackgroundSync {
     /// notification-ready RestSnapshot update. Stored workout times are server time; the snapshot runs
     /// on this device's clock, so they move by [serverOffsetMs] here, at that border, as the page does.
     static Result parseRemoteUpdate(RestSnapshot current, String body, long now, long serverOffsetMs) {
+        return parseRemoteUpdate(current, body, now, serverOffsetMs, RemoteNextUp.Focus.NONE);
+    }
+
+    static Result parseRemoteUpdate(RestSnapshot current, String body, long now, long serverOffsetMs,
+                                    RemoteNextUp.Focus focus) {
         if (current == null || body == null || body.isEmpty()) return Result.unchanged();
         try {
             JSONObject root = new JSONObject(body);
@@ -260,63 +281,14 @@ final class WorkoutBackgroundSync {
                 if (RestSnapshot.IDLE.equals(restStatus)) restTotalMs = 0L;
             }
 
-            String nextUp = computeNextUp(session.optJSONArray("exercises"), current.unit);
+            RemoteNextUp.Choice next = RemoteNextUp.choose(session.optJSONArray("exercises"), current.unit, focus);
             RestSnapshot updated = current.withRemoteState(
                     restGeneration, restStatus, restDeadlineMs, restPausedRemainingMs, restTotalMs,
-                    pausedAtMs, pausedSeconds, nextUp, nextRevision);
-            return Result.updated(updated);
+                    pausedAtMs, pausedSeconds, next.text, nextRevision);
+            return Result.updated(updated, next.focus);
         } catch (JSONException e) {
             return Result.unchanged();
         }
-    }
-
-    static String computeNextUp(JSONArray exercises, String unit) {
-        if (exercises == null) return null;
-        for (int i = 0; i < exercises.length(); i++) {
-            JSONObject ex = exercises.optJSONObject(i);
-            if (ex == null) continue;
-            JSONArray sets = ex.optJSONArray("sets");
-            if (sets == null) continue;
-            int working = 0;
-            int warmups = 0;
-            for (int j = 0; j < sets.length(); j++) {
-                JSONObject set = sets.optJSONObject(j);
-                if (set == null) continue;
-                boolean warmup = set.optBoolean("warmup", false);
-                if (warmup) warmups++; else working++;
-                if (!set.optBoolean("done", false)) {
-                    String name = ex.optString("name", "").trim();
-                    if (name.isEmpty()) return null;
-                    String setLabel = warmup ? ("warm-up " + warmups) : ("set " + working);
-                    String summary = formatSetSummary(set, unit);
-                    return summary == null
-                            ? name + " \u00b7 " + setLabel
-                            : name + " \u00b7 " + setLabel + " \u00b7 " + summary;
-                }
-            }
-        }
-        return null;
-    }
-
-    private static String formatSetSummary(JSONObject set, String unit) {
-        double loadKg = set.isNull("weightKg") ? Double.NaN : set.optDouble("weightKg", Double.NaN);
-        int reps = set.isNull("reps") ? -1 : set.optInt("reps", -1);
-        int durationSec = set.isNull("durationSeconds") ? -1 : set.optInt("durationSeconds", -1);
-        boolean hasLoad = !Double.isNaN(loadKg) && loadKg > 0;
-        String loadPart = null;
-        if (hasLoad) {
-            double value = "lb".equals(unit) ? Math.round(loadKg * LB_PER_KG * 2.0) / 2.0 : loadKg;
-            String formatted = value == Math.rint(value)
-                    ? String.valueOf((long) value)
-                    : String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
-            loadPart = formatted + " " + ("lb".equals(unit) ? "lb" : "kg");
-        }
-        if (loadPart != null && reps > 0) return loadPart + " \u00d7 " + reps;
-        if (loadPart != null && durationSec > 0) return loadPart + " \u00b7 " + durationSec + "s";
-        if (loadPart != null) return loadPart;
-        if (reps > 0) return reps + " reps";
-        if (durationSec > 0) return durationSec + "s";
-        return null;
     }
 
     static long parseIsoUtcMs(String iso) {

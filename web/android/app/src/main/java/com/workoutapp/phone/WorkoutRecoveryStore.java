@@ -133,7 +133,9 @@ public class WorkoutRecoveryStore {
     }
 
     /// Applies an update observed natively from the server while the WebView is in the background,
-    /// only if the page has not written a newer snapshot or queued an unimported notification rest action.
+    /// unless the page has written a newer snapshot since. Notification rest taps the page has not
+    /// sent yet stay on top, as they do over a page write, so a set logged on the watch still moves
+    /// the notification on while a lock-screen +30 waits for the page.
     public synchronized RestSnapshot applyRemoteSnapshot(RestSnapshot expected, RestSnapshot updated) {
         RestSnapshot current = getRestSnapshot();
         if (current == null || expected == null || updated == null) return null;
@@ -142,9 +144,9 @@ public class WorkoutRecoveryStore {
                 || current.sequence != expected.sequence
                 || current.revision > updated.revision) return null;
         List<RestAction> pending = getRestActions();
-        if (!pending.isEmpty()) return null;
-        putRest(updated, pending);
-        return updated;
+        RestSnapshot stored = RestAction.overlay(updated, pending);
+        putRest(stored, pending);
+        return stored;
     }
 
     /// Applies a notification action to the stored rest and keeps it for the page. Returns the new

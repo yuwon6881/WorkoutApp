@@ -1,0 +1,148 @@
+package com.workoutapp.phone;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/// The set the notification names next after another device (the watch) changed the workout while
+/// the page is asleep. The page names the next set of the exercise on screen; here that is the
+/// exercise where the newest set was logged, moving on as the page does (`web/src/lib/workoutLogging.ts`):
+/// to the superset partner after each superset set, else to the next exercise once this one is done.
+/// An earlier set left unlogged therefore no longer pulls the notification back to it.
+final class RemoteNextUp {
+    private static final double LB_PER_KG = 2.20462262185;
+
+    private RemoteNextUp() { }
+
+    /// Where the workout is, carried from one read to the next: the exercise in focus and the sets
+    /// already logged, so the next read can tell which set is new.
+    static final class Focus {
+        static final Focus NONE = new Focus(-1, Collections.emptySet());
+        final int exercise;
+        final Set<String> loggedSetIds;
+
+        Focus(int exercise, Set<String> loggedSetIds) {
+            this.exercise = exercise;
+            this.loggedSetIds = loggedSetIds;
+        }
+    }
+
+    static final class Choice {
+        final String text;
+        final Focus focus;
+
+        Choice(String text, Focus focus) {
+            this.text = text;
+            this.focus = focus;
+        }
+    }
+
+    static Choice choose(JSONArray exercises, String unit, Focus previous) {
+        if (exercises == null || exercises.length() == 0) return new Choice(null, Focus.NONE);
+        boolean firstRead = previous.loggedSetIds.isEmpty();
+        Set<String> logged = new HashSet<>();
+        int newest = -1;
+        int lastWithLogged = -1;
+        for (int i = 0; i < exercises.length(); i++) {
+            JSONArray sets = setsOf(exercises, i);
+            for (int j = 0; j < sets.length(); j++) {
+                JSONObject set = sets.optJSONObject(j);
+                if (set == null || !set.optBoolean("done", false)) continue;
+                lastWithLogged = i;
+                String id = set.optString("id", "");
+                if (id.isEmpty()) continue;
+                logged.add(id);
+                if (!firstRead && !previous.loggedSetIds.contains(id)) newest = i;
+            }
+        }
+        int current = newest >= 0 ? newest
+                : previous.exercise >= 0 && previous.exercise < exercises.length() ? previous.exercise
+                : lastWithLogged;
+        int next = nextExercise(exercises, current);
+        String text = next < 0 ? null : describe(exercises.optJSONObject(next), unit);
+        return new Choice(text, new Focus(current, logged));
+    }
+
+    private static int nextExercise(JSONArray exercises, int current) {
+        int count = exercises.length();
+        if (current < 0) return firstPending(exercises, 0, count);
+        String group = exercises.optJSONObject(current) == null ? "" : exercises.optJSONObject(current).optString("sequenceGroup", "");
+        if (!group.isEmpty()) {
+            // The partner after this one comes next, round the group, this one last.
+            for (int step = 1; step <= count; step++) {
+                int index = (current + step) % count;
+                JSONObject exercise = exercises.optJSONObject(index);
+                if (exercise != null && group.equals(exercise.optString("sequenceGroup", "")) && pendingSet(exercises, index) >= 0) {
+                    return index;
+                }
+            }
+        }
+        if (pendingSet(exercises, current) >= 0) return current;
+        int after = firstPending(exercises, current + 1, count);
+        return after >= 0 ? after : firstPending(exercises, 0, current);
+    }
+
+    private static int firstPending(JSONArray exercises, int from, int to) {
+        for (int index = from; index < to; index++) if (pendingSet(exercises, index) >= 0) return index;
+        return -1;
+    }
+
+    private static int pendingSet(JSONArray exercises, int index) {
+        JSONArray sets = setsOf(exercises, index);
+        for (int j = 0; j < sets.length(); j++) {
+            JSONObject set = sets.optJSONObject(j);
+            if (set != null && !set.optBoolean("done", false)) return j;
+        }
+        return -1;
+    }
+
+    private static JSONArray setsOf(JSONArray exercises, int index) {
+        JSONObject exercise = exercises.optJSONObject(index);
+        JSONArray sets = exercise == null ? null : exercise.optJSONArray("sets");
+        return sets == null ? new JSONArray() : sets;
+    }
+
+    /// "Barbell Row · set 2 · 80 kg × 8", as the page writes it.
+    private static String describe(JSONObject exercise, String unit) {
+        String name = exercise.optString("name", "").trim();
+        if (name.isEmpty()) return null;
+        JSONArray sets = exercise.optJSONArray("sets");
+        int working = 0;
+        int warmups = 0;
+        for (int j = 0; sets != null && j < sets.length(); j++) {
+            JSONObject set = sets.optJSONObject(j);
+            if (set == null) continue;
+            boolean warmup = set.optBoolean("warmup", false);
+            if (warmup) warmups++; else working++;
+            if (set.optBoolean("done", false)) continue;
+            String label = warmup ? "warm-up " + warmups : "set " + working;
+            String summary = summary(set, unit);
+            return summary == null ? name + " \u00b7 " + label : name + " \u00b7 " + label + " \u00b7 " + summary;
+        }
+        return null;
+    }
+
+    private static String summary(JSONObject set, String unit) {
+        double loadKg = set.isNull("weightKg") ? Double.NaN : set.optDouble("weightKg", Double.NaN);
+        int reps = set.isNull("reps") ? -1 : set.optInt("reps", -1);
+        int durationSec = set.isNull("durationSeconds") ? -1 : set.optInt("durationSeconds", -1);
+        String load = null;
+        if (!Double.isNaN(loadKg) && loadKg > 0) {
+            boolean pounds = "lb".equals(unit);
+            double value = pounds ? Math.round(loadKg * LB_PER_KG * 2.0) / 2.0 : loadKg;
+            String formatted = value == Math.rint(value)
+                    ? String.valueOf((long) value)
+                    : String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
+            load = formatted + (pounds ? " lb" : " kg");
+        }
+        if (load != null && reps > 0) return load + " \u00d7 " + reps;
+        if (load != null && durationSec > 0) return load + " \u00b7 " + durationSec + "s";
+        if (load != null) return load;
+        if (reps > 0) return reps + " reps";
+        if (durationSec > 0) return durationSec + "s";
+        return null;
+    }
+}

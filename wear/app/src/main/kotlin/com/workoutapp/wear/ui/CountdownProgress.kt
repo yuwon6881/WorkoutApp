@@ -67,7 +67,7 @@ private fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
     val animatable = remember { Animatable(target) }
     val lastEndsAt = remember { arrayOf(endsAtEpochMs) }
     val lastShown = remember { floatArrayOf(target) }
-    val deadlineChanged = endsAtEpochMs != lastEndsAt[0]
+    val deadlineChanged = glidesBetween(lastEndsAt[0], endsAtEpochMs)
     val startFrom = lastShown[0]
     // Read both unconditionally so Compose subscribes to the glide even on the frame that starts it.
     val animated = animatable.value
@@ -82,7 +82,7 @@ private fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
         lastShown[0] = shown
     }
     LaunchedEffect(endsAtEpochMs) {
-        if (startFrom != target) {
+        if (deadlineChanged && startFrom != target) {
             animatable.snapTo(startFrom)
             animatable.animateTo(target, tween(STEP_MS))
         }
@@ -90,5 +90,16 @@ private fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
     return shown
 }
 
+/**
+ * Whether a moved deadline is one the lifter made (−30, +30, a new rest), which glides. Waking the
+ * watch re-reads the rest and places the same deadline again on this watch's clock, a fraction of a
+ * second off; that is drawn in place, or the ring would sweep on every wake.
+ */
+internal fun glidesBetween(previousEndsAtMs: Long?, endsAtMs: Long?): Boolean =
+    previousEndsAtMs != endsAtMs && (previousEndsAtMs == null || endsAtMs == null ||
+        kotlin.math.abs(endsAtMs - previousEndsAtMs) >= REPLACED_DEADLINE_MS)
+
 private val COUNTDOWN_STROKE = 4.dp
+/** Under this, a moved deadline is the same rest placed again; the smallest change a lifter makes is 30 s. */
+private const val REPLACED_DEADLINE_MS = 5_000L
 private const val STEP_MS = 250
