@@ -1,7 +1,6 @@
 package com.workoutapp.wear.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -181,21 +180,18 @@ fun SetPage(
     val compactFeedback = largeText() || LocalConfiguration.current.screenHeightDp < SHORT_FACE_DP
     // Beside a hold's time and its start button there is room for the passive bodyweight tile only on a
     // wide face at normal text; elsewhere it clipped to "Bod", and the time matters more than the reminder.
-    // A larger face has room to spare above the Log action; sharing it out keeps the page from crowding the
-    // clock. What is left still takes a second line of name.
-    val config = LocalConfiguration.current
-    val spare = if (config.isScreenRound && !largeText()) ((config.screenHeightDp - SPARE_FROM_DP) * 0.6f).coerceAtLeast(0f).dp else 0.dp
-    // With every set logged only a badge and the name are left, so they sit in the middle of the face.
-    val topGap = if (model.set == null && config.isScreenRound) (config.screenHeightDp * 0.14f).dp else spare * 0.45f
     val hideBodyweightTile = model.timed && (largeText() || LocalConfiguration.current.screenWidthDp < SHORT_FACE_DP)
     WearListScreen(
         edgeButton = { SetEdgeButton(action, busy, timerState) { onAction(action) } },
-        edgeButtonSpacing = ScreenScaffoldDefaults.EdgeButtonMinSpacing
+        edgeButtonSpacing = ScreenScaffoldDefaults.EdgeButtonMinSpacing,
+        // A glance, not a list: what fits sits midway between the clock and the Log action, with the
+        // spare room shared above and below, and only a page too long for the face starts at the top.
+        verticalArrangement = Arrangement.spacedBy(SET_ROW_GAP, Alignment.CenterVertically)
     ) { spec ->
         item {
             Column(
                 // Not height-morphed: this row sits in the top transition area, where morphing clipped its edges.
-                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap() + topGap, bottom = spare * 0.2f),
+                Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 SetBadgeRow(
@@ -417,14 +413,13 @@ data class TimerState(val running: Boolean, val hasTime: Boolean)
 
 @Composable
 private fun SetEdgeButton(action: SetAction, busy: Boolean, timer: TimerState?, onClick: () -> Unit) {
-    // At large text the small edge button holds about eight characters, so the timed labels shorten;
-    // the button still announces the full action.
-    val short = largeText()
+    // One wording at every text size: the small edge button holds about eight characters at large text,
+    // and the button still announces the full action.
     val label = when (action) {
         SetAction.Log -> when {
             busy -> "Saving"
-            timer?.running == true -> if (short) "Log time" else "Stop & log"
-            timer != null && !timer.hasTime -> if (short) "Start" else "Start timer"
+            timer?.running == true -> "Log time"
+            timer != null && !timer.hasTime -> "Start"
             else -> "Log set"
         }
         SetAction.Resume -> "Resume"
@@ -465,7 +460,15 @@ private fun SetBadgeRow(
     ) {
         when {
             // Feedback is short-lived and takes the whole row so as much of it as possible shows.
-            feedback != null -> BadgeRowText(feedback.text, if (feedback.error) Palette.Red else Palette.Muted, scrolls = true)
+            // Its first sentence alone where the whole does not fit ("That didn't work."), so a still face
+            // never shows a word cut in half; only a first sentence that is itself too long scrolls.
+            feedback != null -> FittedText(
+                listOf(feedback.text, firstSentence(feedback.text)).distinct(),
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (feedback.error) Palette.Red else Palette.Muted,
+                scrollWhenTooLong = true
+            )
             paused -> {
                 Badge("Paused", Palette.Amber, Palette.AmberContainer)
                 // The frozen rest is trailing text so a narrow row shortens it rather than the state.
@@ -512,17 +515,20 @@ private fun SetBadgeRow(
 // "Small" matches the pills beside it, for a short value that must not be ellipsized away. Feedback
 // scrolls rather than ellipsizing: at large text sizes a cut-off error would say nothing useful.
 @Composable
-private fun RowScope.BadgeRowText(text: String, color: Color, small: Boolean = false, scrolls: Boolean = false) {
+internal fun firstSentence(text: String): String =
+    text.indexOf(". ").takeIf { it > 0 }?.let { text.substring(0, it + 1) } ?: text
+
+@Composable
+private fun RowScope.BadgeRowText(text: String, color: Color, small: Boolean = false) {
     Text(
         text,
         modifier = Modifier
             .weight(1f, fill = false)
-            .then(if (scrolls) Modifier.marqueeFade().basicMarquee(iterations = 3, initialDelayMillis = 2_200) else Modifier)
             .semantics { contentDescription = text },
         style = MaterialTheme.typography.labelSmall.let { if (small) it.copy(fontSize = 10.sp, lineHeight = 13.sp) else it },
         color = color,
         maxLines = 1,
-        overflow = if (scrolls) TextOverflow.Clip else TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis
     )
 }
 
@@ -628,8 +634,7 @@ private const val COMPACT_TIMER_DP = 44f
 // Below this height (180 dp square and 192 dp small-round faces) a separate feedback row would push or squish the Log action.
 private const val SHORT_FACE_DP = 200
 
-// Above this height a round face has more room than the page needs.
-private const val SPARE_FROM_DP = 200
+private val SET_ROW_GAP = 4.dp
 
 // From this height (a 227 dp large round face) the set tiles grow to use the space above the Log action.
 private const val ROOMY_FACE_DP = 210

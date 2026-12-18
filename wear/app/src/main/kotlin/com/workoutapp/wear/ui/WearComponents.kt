@@ -2,6 +2,7 @@ package com.workoutapp.wear.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -57,17 +58,19 @@ fun WearListScreen(
     revealItem: Int? = null,
     /** Kept by the caller where the list must hold its place while it is off screen. */
     state: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
+    /** Where rows sit when they do not fill the screen; lists start at the top. */
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp, Alignment.Top),
     content: TransformingLazyColumnScope.(TransformationSpec) -> Unit
 ) {
     val spec = rememberTransformationSpec()
     LaunchedEffect(revealItem) { if (revealItem != null) state.animateScrollToItem(revealItem) }
     if (edgeButton != null) {
         ScreenScaffold(scrollState = state, edgeButton = edgeButton, edgeButtonSpacing = edgeButtonSpacing) { padding ->
-            TransformingLazyColumn(state = state, contentPadding = padding) { content(spec) }
+            TransformingLazyColumn(state = state, contentPadding = padding, verticalArrangement = verticalArrangement) { content(spec) }
         }
     } else {
         ScreenScaffold(scrollState = state) { padding ->
-            TransformingLazyColumn(state = state, contentPadding = padding) { content(spec) }
+            TransformingLazyColumn(state = state, contentPadding = padding, verticalArrangement = verticalArrangement) { content(spec) }
         }
     }
 }

@@ -330,7 +330,7 @@ fun exerciseProgress(exercise: WorkoutExercise): WorkoutProgress {
 /** The count, plus the consequence only when there is one: unlogged sets are left out of the saved workout. */
 fun finishConfirmationMessage(doneSets: Int, plannedSets: Int): String =
     if (doneSets >= plannedSets) "All ${plural(plannedSets, "set")} logged."
-    else "$doneSets of ${plural(plannedSets, "set")} logged. The rest are skipped."
+    else "$doneSets of ${plural(plannedSets, "set")} logged.\nThe rest are skipped."
 
 fun finishConfirmationMessage(progress: WorkoutProgress): String =
     finishConfirmationMessage(progress.doneSets, progress.plannedSets)

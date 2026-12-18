@@ -309,7 +309,7 @@ class ActiveWorkoutModelTest {
     @Test
     fun finishConfirmationDisclosesLoggedSetsAndSync() {
         assertEquals(
-            "1 of 13 sets logged. The rest are skipped.",
+            "1 of 13 sets logged.\nThe rest are skipped.",
             finishConfirmationMessage(1, 13)
         )
         // Nothing is left out, so there is no consequence to state.
