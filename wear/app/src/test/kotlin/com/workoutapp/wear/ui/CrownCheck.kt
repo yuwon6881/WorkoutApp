@@ -48,21 +48,21 @@ private fun editorTicksOnlyForChanges() {
             onStep = { up -> value.let { before -> value = (before + if (up) 1 else -1).coerceIn(1, 10); value != before } })
     }.use { wrist ->
         wrist.turn(1f)
-        assertEquals(9 to 1, value to wrist.ticks)
+        assertEquals(9 to 0, value to wrist.ticks)
         wrist.turn(1f)
-        assertEquals(10 to 2, value to wrist.ticks)
+        assertEquals(10 to 0, value to wrist.ticks)
         repeat(5) { wrist.turn(1f) }
-        assertEquals("Turning past the end says nothing", 10 to 2, value to wrist.ticks)
+        assertEquals("Turning past the end clamps without vibrating", 10 to 0, value to wrist.ticks)
         wrist.turn(-1f)
-        assertEquals("Turning back answers at once", 9 to 3, value to wrist.ticks)
+        assertEquals("Turning back answers at once without vibrating", 9 to 0, value to wrist.ticks)
         wrist.turn(-4f)
-        assertEquals("One fast turn is one tick", 5 to 4, value to wrist.ticks)
+        assertEquals("One fast turn steps cleanly without vibrating", 5 to 0, value to wrist.ticks)
         repeat(4) { wrist.turn(-0.25f) }
-        assertEquals("A slow turn ticks when the value moves", 4 to 5, value to wrist.ticks)
+        assertEquals("A slow turn steps cleanly without vibrating", 4 to 0, value to wrist.ticks)
         // Both within one frame, before the screen has been drawn again at its new limit.
         wrist.turn(5f, settleMs = 0)
         wrist.turn(5f, settleMs = 60)
-        assertEquals(10 to 6, value to wrist.ticks)
+        assertEquals(10 to 0, value to wrist.ticks)
     }
 }
 
@@ -73,7 +73,7 @@ private fun editorKeepsCrownAndTaps(workout: @Composable () -> Unit) {
         assertTrue("The editor opened", wrist.described().any { it.second == "Increase Reps" })
         val before = wrist.ticks
         wrist.turn(1f)
-        assertEquals("The crown is the editor's alone", before + 1, wrist.ticks)
+        assertEquals("Crown turns stay silent inside the editor", before, wrist.ticks)
         // Everywhere but on the editor's own controls: the tiles and Log are still there underneath.
         wrist.redraw()
         val controls = wrist.described().filter { it.second in setOf("Increase Reps", "Decrease Reps", "Done") }.map { it.first.boundsInWindow.inflate(12f) }
@@ -82,10 +82,10 @@ private fun editorKeepsCrownAndTaps(workout: @Composable () -> Unit) {
             val at = Offset(wrist.width * column / 10f, wrist.width * row / 10f)
             if (controls.any { it.contains(at) }) continue
             wrist.tap(at)
-            assertTrue("A tap at $at reached the page behind", wrist.described().any { it.second == "Increase Reps" } && wrist.ticks == before + 1)
+            assertTrue("A tap at $at reached the page behind", wrist.described().any { it.second == "Increase Reps" } && wrist.ticks == before)
         }
         wrist.turn(1f)
-        assertEquals("It still has the crown", before + 2, wrist.ticks)
+        assertEquals("It still has the crown silently", before, wrist.ticks)
     }
 }
 

@@ -119,7 +119,7 @@ Wear OS suspends the CPU when the screen dims or turns off. To ensure the end-of
 ## Vibration
 
 - The end of a rest and of a timed hold pulse twice as an alarm (`AlertVibration.kt`), once for each.
-- Touch and crown ticks use the watch's own haptics. A value editor ticks only when the value really moved, once for each crown event and at most every 55 ms, so a turn past the end of the range is silent (`ValueControls.kt`, checked with real crown events in `CrownCheck.kt`).
+- Touch button presses use the watch's own haptics. Rotary/crown scrolling in value editors (`ValueControls.kt`) and the weight keypad (`LoadKeypad.kt`) is silent (no software vibration on rotary events, checked in `CrownCheck.kt`).
 - The notification never vibrates.
 
 ## Physical-watch power and timing check

@@ -1,6 +1,5 @@
 package com.workoutapp.wear.ui
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,8 +83,9 @@ private fun TypeableValue(name: String, onType: () -> Unit, number: @Composable 
 
 /**
  * Full-screen editor for bigger changes: the crown steps the value one increment per detent-sized
- * turn, the flanking buttons do the same by touch, and Done or back returns to the set. [onStep] says
- * whether the value moved, so the watch never ticks for a turn past either end of the range.
+ * turn without software vibration (avoiding buzzing/double-vibration on rotating wheels), the
+ * flanking buttons do the same by touch, and Done or back returns to the set. [onStep] says
+ * whether the value moved.
  */
 @Composable
 fun ValueAdjuster(
@@ -108,13 +108,6 @@ fun ValueAdjuster(
     val lowResolutionInput = remember(context) { context.packageManager.hasSystemFeature(LOW_RES_ROTARY_FEATURE) }
     val focusRequester = remember { FocusRequester() }
     val accumulated = remember { floatArrayOf(0f) }
-    val lastHapticAtMs = remember { longArrayOf(0L) }
-    fun pulseRotary(type: HapticFeedbackType) {
-        val now = SystemClock.uptimeMillis()
-        if (now - lastHapticAtMs[0] < ROTARY_HAPTIC_MIN_INTERVAL_MS) return
-        lastHapticAtMs[0] = now
-        haptics.performHapticFeedback(type)
-    }
     fun press(increase: Boolean) {
         if (onStep(increase)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
@@ -128,11 +121,10 @@ fun ValueAdjuster(
                 .onRotaryScrollEvent { event ->
                     val pixels = event.verticalScrollPixels
                     if (lowResolutionInput) {
-                        if (pixels != 0f && latestOnStep(pixels > 0)) pulseRotary(HapticFeedbackType.SegmentTick)
+                        if (pixels != 0f) latestOnStep(pixels > 0)
                         return@onRotaryScrollEvent true
                     }
                     accumulated[0] += pixels
-                    var stepped = false
                     while (accumulated[0] >= stepPx || accumulated[0] <= -stepPx) {
                         val increase = accumulated[0] > 0
                         // At either end the rest of the turn is dropped, so turning back answers at once.
@@ -141,9 +133,7 @@ fun ValueAdjuster(
                             break
                         }
                         accumulated[0] += if (increase) -stepPx else stepPx
-                        stepped = true
                     }
-                    if (stepped) pulseRotary(HapticFeedbackType.SegmentFrequentTick)
                     true
                 }
                 .focusRequester(focusRequester)
@@ -217,5 +207,4 @@ private const val STEP_BUTTON_DP = 48f
 private const val STEP_GAP_DP = 4f
 private const val EDITOR_MARGIN_DP = 5f
 private val ROTARY_STEP = 36.dp
-private const val ROTARY_HAPTIC_MIN_INTERVAL_MS = 55L
 private const val LOW_RES_ROTARY_FEATURE = "android.hardware.rotaryencoder.lowres"

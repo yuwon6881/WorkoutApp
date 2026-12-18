@@ -3,6 +3,7 @@ package com.workoutapp.wear.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +17,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -66,9 +72,18 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
     val face = config.screenHeightDp.dp
     val valueHeight = face * VALUE_SHARE
     val rowHeight = (face - VALUE_TOP - valueHeight - EDGE_HEIGHT) / ROWS
+    val focusRequester = remember { FocusRequester() }
     BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     ScreenScaffold(timeText = {}) {
-        Box(Modifier.fillMaxSize().background(Palette.Background)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Palette.Background)
+                .onRotaryScrollEvent { true }
+                .focusRequester(focusRequester)
+                .focusable()
+        ) {
             Column(Modifier.fillMaxWidth().padding(top = VALUE_TOP), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
                     Modifier.height(valueHeight).semantics(mergeDescendants = true) {
