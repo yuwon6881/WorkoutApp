@@ -22,8 +22,13 @@ data class WorkoutSession(
     val exercises: List<WorkoutExercise> = emptyList(),
     val rest: SessionRest? = null,
     /** The bodyweight frozen with the workout; weighted and assisted movements are aimed through it. */
-    val bodyWeight: BodyWeightReference? = null
-)
+    val bodyWeight: BodyWeightReference? = null,
+    val templateId: String? = null,
+    val programId: String? = null,
+    val prCount: Int = 0
+) {
+    val isAdHoc: Boolean get() = templateId == null && programId == null
+}
 
 data class BodyWeightReference(val referenceKg: Double? = null)
 

@@ -1,7 +1,7 @@
 import type { Exercise, LoggedSet, Session, SessionExercise, SetPrescription, Unit } from '../types';
 import { loadEntryFor, type LoadEntry } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
-import { effortPatch, effortValue, loadIsEditable } from './workoutDraft';
+import { effortPatch, effortValue, isUnplannedWorkout, loadIsEditable } from './workoutDraft';
 import { setKind, type SetKind } from './workoutSetTypes';
 import { isPercentLoad, isRelativePercentLoad } from './oneRepMax';
 import { hasOpenReps, hasStartingTarget } from './setTarget';
@@ -31,7 +31,7 @@ export function withLoggedSetEdit(draft: Session, ei: number, si: number, patch:
   markTyped(manual, exercise.sets[si].id, patch);
   const unlogged = patch.done === false && exercise.sets[si].done;
   const isResult = patch.done === true || unlogged || 'weightKg' in patch || 'reps' in patch || 'rpe' in patch || 'rir' in patch;
-  if (!isResult) return edited;
+  if (!isResult || isUnplannedWorkout(draft)) return edited;
   const adjusted = withLiveAdjustment(edited, ei, si, loadGrid ?? exerciseLoadGrid(exercise, catalog, unit), trackRir, filled, copied, unlogged, manual);
   return withEmptyLoadsFilled(adjusted, ei, si, copied, manual);
 }
@@ -177,7 +177,7 @@ export function withLiveAdjustment(
   copied: CopiedLoadsLog = new Map(), unlogged = false, manual: ManualFieldsLog = new Map()
 ): Session {
   const exercise = draft.exercises[exerciseIndex];
-  if (!exercise || isTimedExercise(exercise)) return draft;
+  if (!exercise || isUnplannedWorkout(draft) || isTimedExercise(exercise)) return draft;
   if (setIndex !== null && (!(exercise.sets[setIndex]?.done || unlogged) || !steerable(exercise, setIndex))) return draft;
   const entry = loadEntryFor(exercise);
   const reading: Reading = { entry, referenceKg: draft.bodyWeight?.referenceKg, trackRir };

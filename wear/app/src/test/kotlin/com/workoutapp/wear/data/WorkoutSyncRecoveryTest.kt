@@ -294,7 +294,9 @@ class WorkoutSyncRecoveryTest {
     fun `committed finish clears local work before provider dispatch and a dispatch failure cannot replay finish`() = runBlocking {
         val baseline = session(revision = 4)
         store.enqueue(snapshot(baseline).copy(pendingFinish = true), finishOperation(baseline))
-        val sender = ScriptedGateway(baseline) { baseline.copy(active = false, finishedAt = "2026-09-25T10:10:00Z") }
+        val sender = ScriptedGateway(baseline) {
+            baseline.copy(active = false, finishedAt = "2026-09-25T10:10:00Z", prCount = 1)
+        }
         var passes = 0
         val gateway = object : WorkoutGateway by sender {
             override suspend fun flushPendingIntegration() {
@@ -309,6 +311,7 @@ class WorkoutSyncRecoveryTest {
         assertFalse(coordinator.syncPending().pending)
         assertEquals(1, sender.sends)
         assertEquals(1, passes)
+        assertEquals("Workout saved. 1 personal best!", store.notice.value)
     }
 
     @Test

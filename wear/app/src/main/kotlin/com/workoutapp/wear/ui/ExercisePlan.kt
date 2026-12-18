@@ -70,7 +70,11 @@ private fun workingTarget(snapshot: WorkoutSnapshot): Pair<String?, String?> {
     val plan = model.exercise.sets.indices
         .firstOrNull { index -> !model.exercise.sets[index].done && !model.exercise.sets[index].warmup && model.exercise.prescription.getOrNull(index)?.warmup != true }
         ?.let { model.exercise.prescription.getOrNull(it) }
-    val reps = if (model.timed) model.targetReps else targetRepsText(plan)?.let { if (it.last().isDigit()) "$it reps" else it }
+    val reps = when {
+        model.timed -> model.targetReps
+        model.manualEntry -> null
+        else -> targetRepsText(plan)?.let { if (it.last().isDigit()) "$it reps" else it }
+    }
     val load = (if (model.warmup) model.upcomingWorkingLoad else model.startingLoad)
         ?.takeIf { model.loadEditable }
         ?.let { "${loadTileValue(model, it)} ${loadTileCaption(model, snapshot.unit)}" }

@@ -8,7 +8,7 @@ import { useFillProvenance } from './useFillProvenance';
 import { withLoadGrid } from '../lib/exerciseLoadGrid';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import { useTrackRir } from '../lib/trackRir';
-import { exerciseListChanged, indexAfterMove, indexAfterRemoval, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
+import { exerciseListChanged, indexAfterMove, indexAfterRemoval, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
 import { firstOpenExercise, nextUpText, type AdvanceOptions } from '../lib/workoutLogging';
 import { useAfterLog } from './useAfterLog';
 import { validateLoggedSet, validateLoggedWeight, validateSessionDraft } from '../lib/validation';
@@ -359,7 +359,7 @@ export function Workout({
 
   const currentExercise = draft.exercises[activeIndex] ?? draft.exercises[0];
   const planned = plannedSets(draft);
-  const canFinish = !paused && !finishIntentAt && !recoveryConflict && planned > 0 && done >= planned;
+  const canFinish = !paused && !finishIntentAt && !recoveryConflict && done > 0 && (isUnplannedWorkout(draft) || done >= planned);
   const defaultRestSeconds = currentExercise ? restMode.exerciseSeconds(currentExercise) : restMode.accountDefault;
 
   const { rest, handleRestMutate } = useWorkoutRest({
@@ -451,9 +451,11 @@ export function Workout({
           unlogged={plannedSets(draft) - done}
           busy={busy}
           planUpdate={planUpdate}
+          unplanned={isUnplannedWorkout(draft)}
           restoreIncludesRemovedExercises={draft.restoreIncludesRemovedExercises}
           onClose={() => setConfirm(null)}
           onFinish={() => void finish()}
+          onRequestDiscard={() => setConfirm('discard')}
           onDiscard={() => void discard()}
           onRestore={() => { setConfirm(null); void restoreWorkout(); }}
         />

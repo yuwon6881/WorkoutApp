@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionExercise, SetPrescription } from '../types';
-import { exerciseRestSeconds, findNextStep, isWarmupStep, restAppliesAfter, restSecondsAfter, type WorkoutStep } from './restRules';
+import { exerciseRestSeconds, findNextStep, isWarmupStep, restAppliesAfter, restSecondsAfter, withExerciseRestSeconds, type WorkoutStep } from './restRules';
 
 function makeExercise(id: string, name: string, sequenceGroup = '', setsCount = 3, options?: { warmupFirst?: boolean; dropsetLast?: boolean; myorepsLast?: boolean }): SessionExercise {
   const prescription: SetPrescription[] = Array.from({ length: setsCount }, (_, i) => {
@@ -47,6 +47,16 @@ function makeExercise(id: string, name: string, sequenceGroup = '', setsCount = 
     }))
   };
 }
+
+it('uses an explicit rest choice even when that choice is the midpoint of an imported range', () => {
+  const exercise = makeExercise('ex1', 'Bench Press');
+  exercise.prescription[0].restText = '60–120 sec';
+  expect(restSecondsAfter(exercise, 0, 60, 'maximal')).toBe(120);
+  const edited = withExerciseRestSeconds(exercise, 90);
+  expect(restSecondsAfter(edited, 0, 60, 'maximal')).toBe(90);
+  expect(restSecondsAfter(edited, 0, 60, 'minimal')).toBe(90);
+  expect(restSecondsAfter(withExerciseRestSeconds(edited, 0), 0, 60)).toBe(0);
+});
 
 describe('restAppliesAfter', () => {
   it('rests after the last warm-up before a working set', () => {

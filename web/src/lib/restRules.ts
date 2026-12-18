@@ -4,6 +4,14 @@ import { planRestRange, type RestMode } from './restRange';
 
 type RestPlan = Pick<SessionExercise, 'prescription' | 'restSeconds'>;
 
+export function withExerciseRestSeconds(exercise: SessionExercise, seconds: number): SessionExercise {
+  return {
+    ...exercise,
+    restSeconds: seconds,
+    prescription: exercise.prescription.map(set => ({ ...set, restSeconds: seconds, restText: null, restSource: 'userEdited' }))
+  };
+}
+
 export type WorkoutStep = {
   exercise: SessionExercise;
   setIndex: number;

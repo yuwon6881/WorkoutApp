@@ -25,7 +25,7 @@ data class ActiveSetModel(
     val percentLoad: String? = null,
     val targetReps: String?,
     val targetRir: String?,
-    val startingReps: Int,
+    val startingReps: Int?,
     /** Display-unit load the editor starts from; null means no load is known yet. */
     val startingLoad: Double?,
     val suggestedLoad: Double?,
@@ -52,7 +52,8 @@ data class ActiveSetModel(
     /** Shorter form of [previousSummary] (weight × reps) for compact screens and adjuster captions. */
     val previousCompact: String? = null,
     /** An empty workout started on the phone has no set yet; exercises are added there, so the watch waits. */
-    val awaitingExercises: Boolean = false
+    val awaitingExercises: Boolean = false,
+    val manualEntry: Boolean = false
 )
 
 data class NextUp(
@@ -101,6 +102,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val setIndex = exercise.sets.indexOfFirst { !it.done }
     val set = if (setIndex >= 0) exercise.sets[setIndex] else null
     val prescription = if (setIndex >= 0) exercise.prescription.getOrNull(setIndex) else null
+    val manual = snapshot.session.isAdHoc
     val unit = snapshot.unit
     val stepKg = resolvedLoadStepKg(exercise, unit)
     val warmup = set != null && isWarmupSet(exercise, setIndex)
@@ -108,7 +110,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val loadEditable = mode in EDITABLE_LOAD_MODES
     val timed = exercise.trackingMode == "duration"
     val technique = if (!warmup) setTechniqueLabel(prescription) else null
-    val percentLoad = if (!warmup) percentageLoadText(prescription) else null
+    val percentLoad = if (!manual && !warmup) percentageLoadText(prescription) else null
 
     val warmupCount = exercise.sets.indices.count { isWarmupSet(exercise, it) }
     val workingCount = exercise.sets.size - warmupCount
@@ -118,15 +120,15 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         else -> exercise.sets.indices.take(setIndex + 1).count { !isWarmupSet(exercise, it) } to workingCount
     }
 
-    val carriedKg = if (set != null && !warmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
+    val carriedKg = if (!manual && set != null && !warmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
     // Logged sets re-aim the later sets of their kind, as on the phone; the aim is only a starting value.
     val aim = if (set != null && !warmup) liveAim(snapshot, exercise)[setIndex] else null
 
-    val startingLoadKg = startingLoadKg(set, aim, carriedKg)
+    val startingLoadKg = if (manual) set?.weightKg else startingLoadKg(set, aim, carriedKg)
     val derivedRir = if (snapshot.trackRir && aim != null) rirFrom(aim.rir, aim.rpe)
         else rirFrom(set?.rir, set?.rpe)
-    val upcomingWorkingKg = if (warmup && loadEditable) upcomingWorkingLoadKg(exercise, snapshot) else null
-    val (prevSummary, prevCompact) = if (!warmup && !timed) {
+    val upcomingWorkingKg = if (!manual && warmup && loadEditable) upcomingWorkingLoadKg(exercise, snapshot) else null
+    val (prevSummary, prevCompact) = if (!manual && !warmup && !timed) {
         previousSetSummary(set?.suggestion, mode, exercise.weightBasis, unit, snapshot.trackRir)
     } else null to null
 
@@ -139,12 +141,13 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         technique = technique,
         superset = RestPolicy.supersetLabel(snapshot.session, exercise),
         percentLoad = percentLoad,
-        targetReps = if (timed) timedTargetText(prescription) else targetRepsText(prescription),
-        targetRir = if (snapshot.trackRir && !timed && !warmup) targetRirText(prescription) else null,
-        startingReps = (aim?.reps ?: set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 } ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS)
-            .coerceIn(MIN_REPS, MAX_REPS),
+        targetReps = if (timed) timedTargetText(prescription) else if (!manual) targetRepsText(prescription) else null,
+        targetRir = if (!manual && snapshot.trackRir && !timed && !warmup) targetRirText(prescription) else null,
+        startingReps = if (manual) set?.reps else
+            (aim?.reps ?: set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 }
+                ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS).coerceIn(MIN_REPS, MAX_REPS),
         startingLoad = startingLoadKg?.let { kgToDisplay(it, unit) },
-        suggestedLoad = set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { kgToDisplay(it, unit) },
+        suggestedLoad = if (!manual) set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { kgToDisplay(it, unit) } else null,
         carriedLoad = carriedKg?.let { kgToDisplay(it, unit) },
         loadStep = kgToDisplay(stepKg, unit),
         loadEditable = loadEditable,
@@ -165,7 +168,8 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         upcomingWorkingLoad = upcomingWorkingKg?.let { kgToDisplay(it, unit) },
         previousSummary = prevSummary,
         previousCompact = prevCompact,
-        awaitingExercises = awaitingExercises(snapshot.session)
+        awaitingExercises = awaitingExercises(snapshot.session),
+        manualEntry = manual
     )
 }
 
@@ -249,7 +253,8 @@ fun resolveLoadEntry(exercise: WorkoutExercise, set: WorkoutSet?, warmup: Boolea
 
 /** The live re-aim of an exercise's unlogged working sets, keyed by set index (see [LiveAim]). */
 fun liveAim(snapshot: WorkoutSnapshot, exercise: WorkoutExercise): Map<Int, AimedInputs> =
-    LiveAim.aimedSets(exercise, snapshot.trackRir, snapshot.session.bodyWeight?.referenceKg, snapshot.unit)
+    if (snapshot.session.isAdHoc) emptyMap()
+    else LiveAim.aimedSets(exercise, snapshot.trackRir, snapshot.session.bodyWeight?.referenceKg, snapshot.unit)
 
 /** The canonical load a set starts from: the live aim, else the stored or suggested load, else the carried one. */
 fun startingLoadKg(set: WorkoutSet?, aim: AimedInputs?, carriedKg: Double?): Double? =
@@ -340,6 +345,11 @@ fun finishConfirmationMessage(doneSets: Int, plannedSets: Int): String =
 
 fun finishConfirmationMessage(progress: WorkoutProgress): String =
     finishConfirmationMessage(progress.doneSets, progress.plannedSets)
+
+fun finishConfirmationMessage(session: WorkoutSession, progress: WorkoutProgress): String =
+    if (!session.isAdHoc) finishConfirmationMessage(progress)
+    else "Save ${plural(progress.doneSets, "working set")}." +
+        if (allSetsLogged(session)) "" else "\nUnlogged sets won’t be saved."
 
 fun allSetsLogged(session: WorkoutSession): Boolean = session.exercises.none { row -> row.sets.any { !it.done } }
 

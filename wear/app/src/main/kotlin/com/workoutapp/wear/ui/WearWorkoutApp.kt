@@ -396,7 +396,12 @@ private fun ActiveRoute(
                 setMessage(if (pausing) "Workout paused." else "Workout resumed.")
             }
         },
-        onFinish = { runAction { repository.finish(); setMessage(FINISHED_MESSAGE) } },
+        onFinish = {
+            runAction {
+                repository.finish()
+                setMessage(FINISHED_MESSAGE.takeUnless { active.session.isAdHoc })
+            }
+        },
         onSelectExercise = repository::selectExercise,
         onRetrySync = { runAction { setMessage(syncResultMessage(repository.syncPending())) } },
         onStartPairing = onStartPairing,

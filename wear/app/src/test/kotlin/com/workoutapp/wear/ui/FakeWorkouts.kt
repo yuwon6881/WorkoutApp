@@ -140,7 +140,7 @@ object FakeWorkouts {
             session
         }
         return WorkoutSnapshot(
-            session = resolvedSession, unit = unit, defaultRestSeconds = 90, activeExerciseId = activeExerciseId,
+            session = resolvedSession.copy(templateId = "template-1"), unit = unit, defaultRestSeconds = 90, activeExerciseId = activeExerciseId,
             restEndsAtEpochMs = restEndsAtEpochMs, restDurationMs = restEndsAtEpochMs?.let { 150_000L }, restGeneration = restEndsAtEpochMs?.let { "rest-1" },
             alertedRestGeneration = alertedRestGeneration, pausedRestRemainingMs = pausedRestRemainingMs,
             pendingFinish = pendingFinish, conflictOperationId = conflictOperationId, conflictSession = conflictSession,

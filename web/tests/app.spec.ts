@@ -968,6 +968,11 @@ test('importing is refused while a workout is in progress', async ({ page }) => 
   await clearActiveWorkout(page);
 });
 
+test.describe('empty workout lifecycle', () => {
+test.afterEach(async ({ page }) => {
+  await clearActiveWorkout(page);
+});
+
 test('an empty workout is started without a plan and built as it goes', async ({ page }) => {
   await signIn(page);
   await clearActiveWorkout(page);
@@ -990,15 +995,27 @@ test('an empty workout is started without a plan and built as it goes', async ({
   await picker.getByRole('button', { name: 'Add Barbell bench press', exact: true }).click();
   await expect(picker).toBeHidden();
   await expect(logger.getByRole('heading', { name: 'Barbell bench press', exact: true })).toBeVisible();
+  await logger.getByRole('button', { name: 'Edit rest timer for Barbell bench press' }).click();
+  const restDialog = page.getByRole('dialog', { name: 'Barbell bench press rest timer' });
+  await restDialog.getByRole('button', { name: 'Rest duration' }).click();
+  await page.getByRole('option', { name: '2m', exact: true }).click();
+  await restDialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // A second set, then a load and reps typed into each one.
   await logger.getByRole('button', { name: 'Add set', exact: true }).click();
   await logger.getByRole('spinbutton', { name: 'Barbell bench press set 1 weight', exact: true }).fill('60');
   await logger.getByRole('spinbutton', { name: 'Barbell bench press set 1 reps', exact: true }).fill('8');
+  await expect(logger.getByRole('spinbutton', { name: 'Barbell bench press set 2 weight', exact: true })).toHaveValue('');
+  await expect(logger.getByRole('spinbutton', { name: 'Barbell bench press set 2 reps', exact: true })).toHaveValue('');
   await logger.getByRole('spinbutton', { name: 'Barbell bench press set 2 weight', exact: true }).fill('62.5');
   await logger.getByRole('spinbutton', { name: 'Barbell bench press set 2 reps', exact: true }).fill('6');
   await logger.getByRole('button', { name: 'Log Barbell bench press set 1', exact: true }).click();
   await expect(logger.getByRole('button', { name: 'Unlog Barbell bench press set 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await logger.getByRole('button', { name: 'Finish workout', exact: true }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Save this workout?' });
+  await expect(confirmation.getByText('1 unlogged set will be left out.', { exact: false })).toBeVisible();
+  await expect(confirmation.getByText('Update future workouts?')).toHaveCount(0);
+  await confirmation.getByRole('button', { name: 'Keep training' }).click();
 
   const serverSets = async () => {
     const active = await (await page.request.get('/api/workouts/active')).json();
@@ -1010,6 +1027,7 @@ test('an empty workout is started without a plan and built as it goes', async ({
   const logRemotely = async () => {
     const active = await (await page.request.get('/api/workouts/active')).json();
     expect(active.id).toBe(opened.id);
+    expect(active.exercises[0].restSeconds).toBe(120);
     return page.request.patch(`/api/workouts/${active.id}/sets/${active.exercises[0].sets[1].id}`, {
       headers, data: { revision: active.revision, mutationId: crypto.randomUUID(), weightKg: 62.5, reps: 6, done: true }
     });
@@ -1020,13 +1038,19 @@ test('an empty workout is started without a plan and built as it goes', async ({
   expect(remote.ok(), await remote.text()).toBeTruthy();
   await expect(logger.getByRole('button', { name: 'Unlog Barbell bench press set 2', exact: true })).toBeVisible();
 
-  const logged = await remote.json();
-  const finished = await page.request.post(`/api/workouts/${opened.id}/finish`, {
-    headers, data: { revision: logged.revision, mutationId: crypto.randomUUID(), finishedAt: new Date().toISOString() }
-  });
-  expect(finished.ok(), await finished.text()).toBeTruthy();
+  await expect.poll(async () => {
+    const active = await (await page.request.get('/api/workouts/active')).json();
+    expect(active.id).toBe(opened.id);
+    const finished = await page.request.post(`/api/workouts/${opened.id}/finish`, {
+      headers, data: { revision: active.revision, mutationId: crypto.randomUUID(), finishedAt: new Date().toISOString() }
+    });
+    if (finished.status() === 409) return false;
+    expect(finished.ok(), await finished.text()).toBeTruthy();
+    return true;
+  }).toBe(true);
   await expect(page.getByText('Workout saved.')).toBeVisible();
   expect((await page.request.delete(`/api/workouts/${opened.id}`, { headers })).ok()).toBeTruthy();
+});
 });
 
 test('offline and server failures are reported instead of faked', async ({ page, context }) => {

@@ -26,6 +26,7 @@ public class WorkoutRestStateTests
         var session = await h.Workouts.Start(templateId, null, default);
         Assert.NotNull(session.Rest);
         Assert.Equal("idle", session.Rest.Status);
+        var occurredAt = DateTimeOffset.UtcNow;
 
         // Start
         var mutationId1 = Guid.NewGuid();
@@ -35,7 +36,7 @@ public class WorkoutRestStateTests
             Action: "start",
             Seconds: 90,
             Generation: "gen-1",
-            OriginDeviceId: "phone-1"
+            OriginDeviceId: "phone-1", OccurredAt: occurredAt
         ), default);
 
         Assert.Equal(session.Revision + 1, startResult.Revision);
@@ -54,7 +55,7 @@ public class WorkoutRestStateTests
             Action: "start",
             Seconds: 90,
             Generation: "gen-1",
-            OriginDeviceId: "phone-1"
+            OriginDeviceId: "phone-1", OccurredAt: occurredAt
         ), default);
         Assert.Equal(originalDeadline, replay.Rest!.DeadlineUtc);
 
@@ -65,7 +66,7 @@ public class WorkoutRestStateTests
             MutationId: mutationId2,
             Action: "extend",
             Seconds: 30,
-            Generation: "gen-2"
+            Generation: "gen-2", OccurredAt: occurredAt
         ), default);
         Assert.Equal("running", extendResult.Rest!.Status);
         Assert.Equal(120_000L, extendResult.Rest.DurationMs);

@@ -379,9 +379,9 @@ class ActiveWorkoutModelTest {
         val model = activeSetModel(snapshot())
         val draft = SetDraft(model.startingReps, model.startingLoad, model.startingRir, model.startingSeconds)
         assertEquals(false, draft.differsFrom(model))
-        draft.reps += 1
+        draft.reps = requireNotNull(draft.reps) + 1
         assertEquals(true, draft.differsFrom(model))
-        draft.reps -= 1
+        draft.reps = model.startingReps
         draft.load = (draft.load ?: 0.0) + 2.5
         assertEquals(true, draft.differsFrom(model))
     }

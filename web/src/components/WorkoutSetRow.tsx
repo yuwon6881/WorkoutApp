@@ -34,6 +34,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   waiting,
   removable,
   plan,
+  unplanned = false,
   current = false,
   unit,
   loadStepKg: resolvedStepKg,
@@ -54,6 +55,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   waiting: boolean;
   removable: boolean;
   plan: SetPrescription | undefined;
+  unplanned?: boolean;
   /** The first set still to log in this exercise, marked as the one the lifter is on. */
   current?: boolean;
   unit: Preferences['unit'];
@@ -92,7 +94,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const setName = `${exercise.name} set ${si + 1}`;
   const locked = paused && !set.done;
   // Sets are logged in order; the tick still answers a tap, with a nudge and a note naming the set to log first.
-  const target = setTarget(set, plan, exercise, unit, trackRir);
+  const target = setTarget(set, unplanned ? undefined : plan, exercise, unit, trackRir);
   const prescribedPercentage = percentagePrescription(plan?.loadText, plan?.notes);
   const targetDescription = `set-target-reason-${set.id}`;
   // The next load the exercise allows: its own weight list when it has one, else its increment.
@@ -176,7 +178,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
         />
       ) : (
         <RepsRirControl name={`reps-${exercise.id}-${si}`} label={`${exercise.name} set ${si + 1}`}
-          hint={target.reps && target.reps !== '—' ? target.reps : null} targetRir={trackRir && !warmup ? plannedRirChoices(plan) : []}
+          hint={target.reps && target.reps !== '—' ? target.reps : null} targetRir={trackRir && !warmup && !unplanned ? plannedRirChoices(plan) : []}
           reps={set.reps} rir={effortValue(set)} trackRir={trackRir}
           onChange={(reps, rir) => editSet(ei, si, { reps, ...(trackRir ? effortPatch(rir) : {}) })} />
       )}

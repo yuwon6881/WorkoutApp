@@ -463,8 +463,7 @@ for (const theme of ['dark', 'light']) {
     await expect(activeLogger.getByRole('heading', { name: 'Barbell bench press', exact: true })).toBeVisible();
     const restLabel = page.locator('.workout-exercise-rest');
     await expect(restLabel).toBeVisible();
-    await activeLogger.getByRole('button', { name: 'Actions for Barbell bench press', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Rest timer', exact: true }).click();
+    await activeLogger.getByRole('button', { name: 'Edit rest timer for Barbell bench press', exact: true }).click();
     const restDialog = page.getByRole('dialog', { name: 'Barbell bench press rest timer', exact: true });
     for (const option of ['30s', 'No rest', '4m']) {
       await restDialog.getByRole('button', { name: 'Rest duration' }).click();
@@ -494,12 +493,7 @@ for (const theme of ['dark', 'light']) {
     await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-workout-details.png`) });
     await page.keyboard.press('Escape');
     await expect(details).toBeHidden();
-    await logger.getByRole('button', { name: 'Targets', exact: true }).click();
-    const targets = page.getByRole('dialog', { name: 'Barbell bench press targets', exact: true });
-    await checkLayout(page, 'workout targets');
-    await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-targets.png`) });
-    await page.keyboard.press('Escape');
-    await expect(targets).toBeHidden();
+    await expect(logger.getByRole('button', { name: 'Targets', exact: true })).toHaveCount(0);
     await logger.getByRole('button', { name: 'Actions for Barbell bench press', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Swap exercise', exact: true }).click();
     const swap = page.getByRole('dialog', { name: 'Swap Barbell bench press', exact: true });
@@ -523,7 +517,7 @@ for (const theme of ['dark', 'light']) {
     await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-reps-rir-keypad.png`) });
     await entry.getByRole('button', { name: '8', exact: true }).click();
     // Choosing the effort saves the typed reps with it and closes the sheet.
-    await entry.getByRole('radio', { name: /^2 RIR, 2 reps in reserve(, target)?$/ }).click();
+    await entry.getByRole('radio', { name: '2 RIR, 2 reps in reserve', exact: true }).click();
     await expect(entry).toBeHidden();
     await expect(repsInput).not.toBeFocused();
     await expect(repsInput).toHaveValue('8');

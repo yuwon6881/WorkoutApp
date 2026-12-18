@@ -143,6 +143,58 @@ public class WorkoutSessionTests
         Assert.Equal(2, Assert.Single(finished.Exercises).Sets.Count(set => set.Done));
     }
 
+    [Fact] public async Task Adding_an_exercise_to_a_blank_workout_returns_pr_baselines_without_prefilling_sets()
+    {
+        var (h, _, benchId) = await Ready();
+        await using var cleanup = h;
+        var unplanned = new SetPrescription(null, null, null, 90, null, null, null);
+        SessionExerciseInput Bench(params SetInput[] sets) => new(benchId, "Bench press", null, [unplanned], [.. sets]);
+
+        var prior = await h.Workouts.Start(null, "First blank workout", default);
+        var logged = await h.Workouts.Save(prior.Id, new SessionInput(null, [Bench(new SetInput(60, 5, 8, true))], prior.Revision, null), default);
+        await h.Workouts.Finish(prior.Id, logged.Revision, default);
+
+        var current = await h.Workouts.Start(null, "Second blank workout", default);
+        var added = await h.Workouts.Save(current.Id, new SessionInput(null, [Bench()], current.Revision, null), default);
+        Assert.Empty(CheckBaseline(added).Sets);
+
+        var exercise = Bench(new SetInput(null, null, null, false)) with { Id = added.Exercises.Single().Id };
+        var draft = await h.Workouts.Save(current.Id, new SessionInput(null, [exercise], added.Revision, null), default);
+        foreach (var active in new[] { draft, (await h.Workouts.Active(default))! })
+        {
+            var set = Assert.Single(CheckBaseline(active).Sets);
+            Assert.False(set.Done);
+            Assert.Null(set.Suggestion);
+            Assert.Null(set.WeightKg);
+            Assert.Null(set.Reps);
+            Assert.Null(set.Rpe);
+            Assert.Null(set.Rir);
+        }
+
+        var row = draft.Exercises.Single();
+        var improved = exercise with { Sets = [new SetInput(60, 6, 8, true, Id: row.Sets.Single().Id)] };
+        var saved = await h.Workouts.Save(current.Id, new SessionInput(null, [improved], draft.Revision, null), default);
+        CheckBaseline(saved);
+        var finished = await h.Workouts.Finish(current.Id, saved.Revision, default);
+        var finishedRow = Assert.Single(finished.Exercises);
+        Assert.Null(finishedRow.PreviousBestE1rmKg);
+        Assert.Null(finishedRow.PreviousRepRecords);
+        Assert.Equal("both", Assert.Single(finishedRow.Sets).PrKind);
+
+        SessionExerciseView CheckBaseline(SessionView session)
+        {
+            Assert.True(session.Active);
+            Assert.Null(session.TemplateId);
+            Assert.Null(session.ProgramId);
+            var addedRow = Assert.Single(session.Exercises);
+            Assert.Null(addedRow.Progression);
+            Assert.Equal(74, addedRow.PreviousBestE1rmKg!.Value, 3);
+            Assert.Equal(new PreviousRepRecord(LoadModels.External, ResistanceModes.External, 60, 5),
+                Assert.Single(addedRow.PreviousRepRecords!));
+            return addedRow;
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SetPrescription } from '../types';
 import { withLiveAdjustment, withLoggedSetEdit, type CopiedLoadsLog, type FilledInputsLog, type LoadGrid } from './liveAdjustment';
+import { withSetAdded } from './workoutDraft';
 
 const grid: LoadGrid = { stepKg: 2.5, availableLoadsKg: null };
 
@@ -31,6 +32,17 @@ const logged = (draft: Session, index: number, patch: Partial<LoggedSet>): Sessi
 const fresh = () => draftWith([blank('a', 0), blank('b', 1), blank('c', 2)]);
 
 describe('withLiveAdjustment on a movement with no history', () => {
+  it('keeps every unplanned set blank until the lifter enters its own values', () => {
+    const unplanned = { ...fresh(), templateId: null, programId: null };
+    const edited = withLoggedSetEdit(unplanned, 0, 2, { weightKg: 65, reps: 7, rpe: 9, rir: '1' }, [], 'kg', true, new Map())!;
+    const logged = withLoggedSetEdit(edited, 0, 0, { done: true, weightKg: 60, reps: 10 }, [], 'kg', true, new Map())!;
+    const exercise = withSetAdded(logged, 0).exercises[0];
+
+    expect(exercise.sets[1]).toMatchObject({ weightKg: null, reps: null, rpe: null, rir: null });
+    expect(exercise.sets[2]).toMatchObject({ weightKg: 65, reps: 7, rpe: 9, rir: '1' });
+    expect(exercise.sets[3]).toMatchObject({ weightKg: null, reps: null, rpe: null });
+    expect(exercise.prescription[3]).toMatchObject({ repMin: null, repMax: null, targetRpe: null, rir: null });
+  });
   it('fills the later sets from the first logged set', () => {
     const sets = withLiveAdjustment(logged(fresh(), 0, { weightKg: 60, reps: 10, rpe: 8, rir: '2' }), 0, 0, grid, true, new Map()).exercises[0].sets;
     expect(sets[1]).toMatchObject({ weightKg: 60, reps: 10, rir: '2' });

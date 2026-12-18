@@ -14,7 +14,7 @@ function exercise(id: string, sets: LoggedSet[]): SessionExercise {
 }
 
 const session: Session = {
-  id: 'workout-1', templateId: null, programId: null, name: 'Workout', note: '', active: true,
+  id: 'workout-1', templateId: 'template-1', programId: null, name: 'Workout', note: '', active: true,
   startedAt: '2026-09-26T08:00:00.000Z', finishedAt: null, revision: 3, volumeKg: null, completedSets: 0, warmupSets: 0,
   exercises: [exercise('a', [loggedSet('a1', { done: true }), loggedSet('a2'), loggedSet('a3')]), exercise('b', [loggedSet('b1')])]
 };
@@ -68,7 +68,7 @@ describe('adding a set', () => {
 
   it('does not invent a target for an unplanned timed set', () => {
     const timed = { ...exercise('hold', []), trackingMode: 'duration' as const, prescription: [] };
-    const added = withSetAdded({ ...session, exercises: [timed] }, 0).exercises[0];
+    const added = withSetAdded({ ...session, templateId: null, exercises: [timed] }, 0).exercises[0];
     expect(added.prescription[0]).toMatchObject({ repMin: null, repMax: null, targetRpe: null, repsText: null });
   });
 
@@ -145,6 +145,18 @@ describe('withServerFlags', () => {
   it('returns the same draft when nothing changed', () => {
     const draft = session(false);
     expect(withServerFlags(draft, session(false))).toBe(draft);
+  });
+
+  it('picks up PR baselines from a save without replacing the lifter’s entries', () => {
+    const draft = session(false, 10);
+    const saved = session(false, 8);
+    const records = [{ loadModel: 'external', resistanceMode: 'external', loadKg: 60, reps: 8 }] as const;
+    saved.exercises[0].previousBestE1rmKg = 76;
+    saved.exercises[0].previousRepRecords = [...records];
+    const merged = withServerFlags(draft, saved).exercises[0];
+    expect(merged.previousBestE1rmKg).toBe(76);
+    expect(merged.previousRepRecords).toEqual(records);
+    expect(merged.sets[0].reps).toBe(10);
   });
 });
 

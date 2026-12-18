@@ -10,6 +10,10 @@ export type RemovedSet = {
   prescription: SessionExercise['prescription'][number] | undefined;
 };
 
+export function isUnplannedWorkout(session: Pick<Session, 'templateId' | 'programId'>): boolean {
+  return session.templateId === null && session.programId === null;
+}
+
 export function blankPrescription(
   restSeconds: number | null = 90,
   loadModel?: Exercise['loadModel'],
@@ -25,8 +29,8 @@ export function blankPrescription(
 
 /// An exercise added during a workout has no plan behind it, so its targets stay empty rather than
 /// an invented rep range and effort; the lifter's own entries are the only numbers it shows.
-export function unplannedPrescription(loadModel?: Exercise['loadModel'], name = ''): SessionExercise['prescription'][number] {
-  return { ...blankPrescription(90, loadModel, name), repMin: null, repMax: null, targetRpe: null };
+export function unplannedPrescription(loadModel?: Exercise['loadModel'], name = '', restSeconds: number | null = 90): SessionExercise['prescription'][number] {
+  return { ...blankPrescription(restSeconds, loadModel, name), repMin: null, repMax: null, targetRpe: null };
 }
 
 /// The session row for a library exercise added mid-workout: one empty set, in the catalog's own
@@ -57,9 +61,14 @@ export function exerciseListChanged(current: Session, next: Session): boolean {
   return JSON.stringify(shape(current)) !== JSON.stringify(shape(next));
 }
 
-// A new set repeats the previous set's load and reps so the common "one more set" is one tap.
+// In a planned workout, one more set can repeat the previous entry. In a blank workout every set is manual.
 export function withSetAdded(draft: Session, exerciseIndex: number): Session {
   return mapExercise(draft, exerciseIndex, item => {
+    if (isUnplannedWorkout(draft)) return {
+      ...item,
+      sets: [...item.sets, { ...blankLoggedSet(item.loadModel, item.name), position: item.sets.length }],
+      prescription: [...item.prescription, unplannedPrescription(item.loadModel, item.name, item.restSeconds ?? 90)]
+    };
     const prevSet = item.sets.at(-1);
     const prevPlan = item.prescription.at(-1);
     const timed = isTimedExercise(item);
@@ -190,17 +199,20 @@ export function loadIsEditable(exercise: Pick<SessionExercise, 'name' | 'loadMod
   return entry !== 'bodyweight' && entry !== 'none';
 }
 
-/// What the server works out about each exercise (whether Restore default would change anything)
-/// follows its answers, while every value the lifter edits stays as this screen holds it.
+/// Server-derived restore and record information follows its answers without overwriting local edits.
 export function withServerFlags(draft: Session, saved: Session): Session {
   if (draft.id !== saved.id) return draft;
-  const flags = new Map(saved.exercises.map(exercise => [exercise.id, Boolean(exercise.canRestore)]));
+  const rows = new Map(saved.exercises.map(exercise => [exercise.id, exercise]));
   let changed = false;
   const exercises = draft.exercises.map(exercise => {
-    const canRestore = flags.get(exercise.id);
-    if (canRestore === undefined || canRestore === Boolean(exercise.canRestore)) return exercise;
+    const row = rows.get(exercise.id);
+    if (!row || row.exerciseId !== exercise.exerciseId) return exercise;
+    const canRestore = Boolean(row.canRestore);
+    const { previousBestE1rmKg, previousRepRecords } = row;
+    if (canRestore === Boolean(exercise.canRestore) && previousBestE1rmKg === exercise.previousBestE1rmKg &&
+        JSON.stringify(previousRepRecords) === JSON.stringify(exercise.previousRepRecords)) return exercise;
     changed = true;
-    return { ...exercise, canRestore };
+    return { ...exercise, canRestore, previousBestE1rmKg, previousRepRecords };
   });
   return changed ? { ...draft, exercises } : draft;
 }

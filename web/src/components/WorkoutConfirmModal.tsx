@@ -9,9 +9,11 @@ export function WorkoutConfirmModal({
   unlogged,
   busy,
   planUpdate,
+  unplanned,
   restoreIncludesRemovedExercises,
   onClose,
   onFinish,
+  onRequestDiscard,
   onDiscard,
   onRestore
 }: {
@@ -22,9 +24,11 @@ export function WorkoutConfirmModal({
   busy: boolean;
   /** The offer to carry this workout's plan changes into its program, when finishing. */
   planUpdate: FinishPlanUpdate;
+  unplanned: boolean;
   restoreIncludesRemovedExercises?: boolean;
   onClose: () => void;
   onFinish: () => void;
+  onRequestDiscard: () => void;
   onDiscard: () => void;
   onRestore: () => void;
 }) {
@@ -42,7 +46,7 @@ export function WorkoutConfirmModal({
   );
   return (
     <Modal
-      title={confirm === 'finish' ? 'Finish your workout?' : 'Discard this workout?'}
+      title={confirm === 'finish' ? (unplanned ? 'Save this workout?' : 'Finish your workout?') : 'Discard this workout?'}
       onClose={onClose}
     >
       <div className="modal-body">
@@ -51,10 +55,13 @@ export function WorkoutConfirmModal({
             ? `${done} completed working ${done === 1 ? 'set' : 'sets'} will be saved.${unlogged > 0 ? ` ${unlogged} unlogged ${unlogged === 1 ? 'set' : 'sets'} will be left out.` : ''}`
             : 'This removes the session in progress. Your completed history stays as it is.'}
         </p>
-        {confirm === 'finish' && <FinishPlanChoice update={planUpdate} disabled={busy} />}
+        {confirm === 'finish' && (unplanned
+          ? <p>Logged sets go into your exercise history. Your programs stay unchanged.</p>
+          : <FinishPlanChoice update={planUpdate} disabled={busy} />)}
       </div>
       <div className="modal-actions">
         <Button onClick={onClose}>Keep training</Button>
+        {confirm === 'finish' && unplanned && <Button disabled={busy} onClick={onRequestDiscard}>Discard instead</Button>}
         <Button
           variant={confirm === 'finish' ? 'primary' : 'destructive'}
           disabled={busy || (confirm === 'finish' && planUpdate.status === 'loading')}

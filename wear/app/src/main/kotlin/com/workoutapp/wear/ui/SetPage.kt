@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,12 +45,12 @@ enum class SetField { Reps, Load, Rir, Time }
 
 /** The values being edited for the current set; they reset whenever the set or display unit changes. */
 @Stable
-class SetDraft(reps: Int, load: Double?, rir: String?, seconds: Int? = null) {
+class SetDraft(reps: Int?, load: Double?, rir: String?, seconds: Int? = null) {
     private var sourceReps = reps
     private var sourceLoad = load
     private var sourceRir = rir
     private var sourceSeconds = seconds
-    var reps by mutableIntStateOf(reps)
+    var reps by mutableStateOf(reps)
     var load by mutableStateOf(load)
     var rir by mutableStateOf(rir)
     var seconds by mutableStateOf(seconds)
@@ -139,6 +138,7 @@ class SetDraft(reps: Int, load: Double?, rir: String?, seconds: Int? = null) {
 
 sealed interface SetAction {
     data object Log : SetAction
+    data object EnterReps : SetAction
     data object Resume : SetAction
     data object NextExercise : SetAction
     data object Finish : SetAction
@@ -146,11 +146,18 @@ sealed interface SetAction {
     data object AwaitExercises : SetAction
 }
 
-fun setAction(model: ActiveSetModel, paused: Boolean, allLogged: Boolean): SetAction = when {
+fun setAction(
+    model: ActiveSetModel,
+    paused: Boolean,
+    allLogged: Boolean,
+    reps: Int? = model.startingReps,
+    canFinish: Boolean = true
+): SetAction = when {
     paused -> SetAction.Resume
+    model.set != null && !model.timed && reps == null -> SetAction.EnterReps
     model.set != null -> SetAction.Log
     // Finishing needs a logged working set, so an empty workout must not offer a Finish the server refuses.
-    model.awaitingExercises -> SetAction.AwaitExercises
+    model.awaitingExercises || (allLogged && !canFinish) -> SetAction.AwaitExercises
     allLogged -> SetAction.Finish
     else -> SetAction.NextExercise
 }
@@ -232,7 +239,7 @@ fun SetPage(
                     loadValue?.let { it to TileWidth.Wide },
                     (PASSIVE_VALUE to TileWidth.Passive).takeIf { showBodyweight },
                     timeText?.let { it to TileWidth.Lead },
-                    (draft.reps.toString() to TileWidth.Standard).takeIf { !model.timed },
+                    ((draft.reps?.toString() ?: "—") to TileWidth.Standard).takeIf { !model.timed },
                     ((draft.rir ?: "—") to TileWidth.Narrow).takeIf { showRir }
                 )
                 val context = setContext(model, unit)
@@ -279,7 +286,7 @@ fun SetPage(
                                     highlighted = draft.timing
                                 ) { onAdjust(SetField.Time) }
                             } else {
-                                MetricTile("reps", TileWidth.Standard, draft.reps.toString(), "reps", editable, numeralSp) {
+                                MetricTile("reps", TileWidth.Standard, draft.reps?.toString() ?: "—", "reps", editable, numeralSp) {
                                     onAdjust(SetField.Reps)
                                 }
                             }
@@ -426,6 +433,7 @@ private fun SetEdgeButton(action: SetAction, busy: Boolean, timer: TimerState?, 
             timer != null && !timer.hasTime -> "Start"
             else -> "Log set"
         }
+        SetAction.EnterReps -> "Set reps"
         SetAction.Resume -> "Resume"
         SetAction.Finish -> "Finish"
         SetAction.NextExercise -> "Next"
@@ -435,7 +443,7 @@ private fun SetEdgeButton(action: SetAction, busy: Boolean, timer: TimerState?, 
         busy -> label
         action == SetAction.Log && timer?.running == true -> "Stop timer and log set"
         action == SetAction.Log && timer != null && !timer.hasTime -> "Start timer"
-        action == SetAction.AwaitExercises -> "Add an exercise on your phone"
+        action == SetAction.AwaitExercises -> "Add a set on your phone"
         else -> label
     }
     PrimaryEdgeButton(label, onClick, enabled = !busy && action != SetAction.AwaitExercises, description = description)

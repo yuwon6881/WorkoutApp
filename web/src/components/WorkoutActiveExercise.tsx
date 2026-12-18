@@ -25,7 +25,7 @@ import { exerciseRestLabel } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
 import { WorkoutSupersetControl, WorkoutSupersetDialog } from './WorkoutSupersetDialog';
-import { earlierPendingSet,setNumberLabel, setOrderProblem, withSetAdded, withSetRemoved } from '../lib/workoutDraft';
+import { earlierPendingSet, isUnplannedWorkout, setNumberLabel, setOrderProblem, withSetAdded, withSetRemoved } from '../lib/workoutDraft';
 import { allowedSetTypes, withSetType } from '../lib/workoutSetTypes';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
@@ -50,7 +50,7 @@ import { WorkoutTargetsModal } from './WorkoutTargetsModal';
 import { canEnterPerSide } from '../lib/equipmentGroups';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { fixedLoadNote, loadColumnLabel, loadEntryFor } from '../lib/resistanceVariant';
-import { exerciseRestSeconds } from '../lib/restRules';
+import { exerciseRestSeconds, withExerciseRestSeconds } from '../lib/restRules';
 import type { RestMode } from '../lib/restRange';
 import { loadsPlates } from '../lib/plateMath';
 import './WorkoutLogger.css';
@@ -213,7 +213,8 @@ export function WorkoutActiveExercise({
       current.change(withSetType(current.draft, current.index, si, type));
     }
   }), []);
-  const warmups = warmupOffer(draft, index, exercises, unit);
+  const unplanned = isUnplannedWorkout(draft);
+  const warmups = unplanned ? null : warmupOffer(draft, index, exercises, unit);
   const restSeconds = exerciseRestSeconds(exercise, defaultRestSeconds, restMode);
   const nextUnloggedWorkingIndex = workingSets.findIndex(s => !s.done);
   // The row the lifter is on: the first set, warm-up or working, still to log.
@@ -232,9 +233,10 @@ export function WorkoutActiveExercise({
             {currentSetDisplay && <span className={`workout-set-progress ${nextUnloggedWorkingIndex < 0 ? 'complete' : ''}`.trim()}>
               {nextUnloggedWorkingIndex < 0 && <Check size={15} strokeWidth={3} aria-hidden="true" />}{currentSetDisplay}
             </span>}
-            <span className="workout-exercise-rest">
+            <Button variant="tertiary" className="workout-exercise-rest" aria-label={`Edit rest timer for ${exercise.name}`}
+              aria-haspopup="dialog" onClick={() => setRestTimerOpen(true)}>
               <Timer size={14} aria-hidden="true" />{exerciseRestLabel(restSeconds)}
-            </span>
+            </Button>
             {exercise.isReplacement && (
               <span className="tiny-label">Swapped · {exercise.originalName}</span>
             )}
@@ -257,7 +259,7 @@ export function WorkoutActiveExercise({
         onOpen={() => setSupersetOpen(true)} />}
 
       <div ref={actionToolbar} className="workout-action-pills" role="toolbar" aria-label="Exercise actions" data-swipe-ignore="">
-        <Button
+        {!unplanned && <Button
           variant="tertiary"
           className="action-pill"
           data-tone="blue"
@@ -266,7 +268,7 @@ export function WorkoutActiveExercise({
         >
           <ClipboardList size={15} />
           <span>Targets</span>
-        </Button>
+        </Button>}
 
         {/* Only a library exercise has progress to show; a name typed mid-workout has none yet. */}
         {exercise.exerciseId && onOpenExercise && (
@@ -307,9 +309,6 @@ export function WorkoutActiveExercise({
           {loadsPlates(libraryExercise?.equipment, exercise.name) && <MenuItem onClick={() => setPlatesOpen(true)}>
             <Disc3 size={15} /> Plate calculator
           </MenuItem>}
-          <MenuItem onClick={() => setRestTimerOpen(true)}>
-            <Timer size={15} /> Rest timer
-          </MenuItem>
           {exercise.exerciseId && loadAdjustable(exercise) && <MenuItem onClick={() => { setWeightsOpen(true); loadCatalog(); }}>
             <Weight size={15} /> Weight settings
           </MenuItem>}
@@ -364,6 +363,7 @@ export function WorkoutActiveExercise({
                 waiting={!set.done && earlierPendingSet(exercise, si) >= 0}
                 removable={exercise.sets.length > 1}
                 plan={plan}
+                unplanned={unplanned}
                 current={si === nextSetIndex}
                 unit={unit}
                 loadStepKg={resolvedLoads?.loadStepKg}
@@ -452,14 +452,11 @@ export function WorkoutActiveExercise({
       )}
 
       {restTimerOpen && (
-        <WorkoutExerciseRestDialog name={exercise.name} seconds={restSeconds} onClose={() => setRestTimerOpen(false)}
+        <WorkoutExerciseRestDialog name={exercise.name} seconds={restSeconds} canUpdateProgram={Boolean(draft.programId)}
+          onClose={() => setRestTimerOpen(false)}
           onChange={seconds => change({
             ...draft,
-            exercises: draft.exercises.map((item, i) => i === index ? {
-              ...item,
-              restSeconds: seconds,
-              prescription: item.prescription.map(p => ({ ...p, restSeconds: seconds }))
-            } : item)
+            exercises: draft.exercises.map((item, i) => i === index ? withExerciseRestSeconds(item, seconds) : item)
           })} />
       )}
 

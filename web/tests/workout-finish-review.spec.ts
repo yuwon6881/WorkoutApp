@@ -11,7 +11,8 @@ test('program finish waits for review even when the saved exercise has no restor
   }
   const catalog = await (await page.request.get('/api/exercises')).json();
   const bench = catalog.find((exercise: { name: string }) => exercise.name === 'Barbell bench press') ?? catalog[0];
-  const exercise = { exerciseId: bench.id, sourceName: bench.name, sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }] };
+  const exercise = { repeatRole: 'main', exerciseId: bench.id, sourceName: bench.name, restSeconds: 90,
+    sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }] };
   const created = await page.request.post('/api/programs', { headers, data: {
     name: `Finish review ${info.project.name} ${Date.now()}`,
     workouts: [{ week: 1, name: 'First', exercises: [exercise] }, { week: 2, name: 'Second', exercises: [exercise] }]
@@ -48,6 +49,11 @@ test('program finish waits for review even when the saved exercise has no restor
     await page.goto('/');
     const sheet = page.getByRole('dialog', { name: session.name, exact: true });
     await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: `Edit rest timer for ${bench.name}` }).click();
+    const rest = page.getByRole('dialog', { name: `${bench.name} rest timer` });
+    await rest.getByRole('button', { name: 'Rest duration' }).click();
+    await page.getByRole('option', { name: '2m', exact: true }).click();
+    await rest.getByRole('button', { name: 'Done', exact: true }).click();
     const options = page.getByRole('button', { name: 'Workout options', exact: true });
     await expect(options).toBeVisible();
     await options.click();
@@ -58,6 +64,9 @@ test('program finish waits for review even when the saved exercise has no restor
     await expect(save).toBeDisabled();
     release();
     await expect(save).toBeEnabled();
+    const scope = page.getByRole('group', { name: `${bench.name} · Rest 120 sec`, exact: true });
+    await expect(scope.getByRole('radio', { name: 'This workout only', exact: true })).toBeChecked();
+    await scope.getByRole('radio', { name: /Matching future workouts/ }).check();
     await save.click();
     await expect(page.getByText('Workout complete', { exact: true })).toBeVisible();
     await expect.poll(async () => {
@@ -65,6 +74,9 @@ test('program finish waits for review even when the saved exercise has no restor
       if (!saved.ok()) return null;
       return (await saved.json()).active;
     }, { timeout: 15000 }).toBe(false);
+    const updated = await (await page.request.get(`/api/programs/${program.id}`)).json();
+    expect(updated.workouts.find((day: { week: number }) => day.week === 1).exercises[0].restSeconds).toBe(90);
+    expect(updated.workouts.find((day: { week: number }) => day.week === 2).exercises[0].restSeconds).toBe(120);
   } finally {
     release?.();
     if (!page.isClosed()) {

@@ -88,13 +88,13 @@ fun ActiveWorkoutScreen(
     val unit = snapshot.unit
     val paused = session.pausedAt != null
     // One draft per set for the session, so crown edits not yet logged survive a look at another exercise.
-    val drafts = remember(session.id, unit) { mutableMapOf<String?, SetDraft>() }
+    val drafts = remember(session.id, unit, session.isAdHoc) { mutableMapOf<String?, SetDraft>() }
     val draft = drafts.getOrPut(model.set?.id) {
         SetDraft(model.startingReps, model.startingLoad, model.startingRir, model.startingSeconds).apply {
             restoreTimer(snapshot.setTimers?.get(model.set?.id))
         }
     }
-    LaunchedEffect(model.set, model.startingLoad, model.startingReps, model.startingRir, model.startingSeconds) {
+    LaunchedEffect(draft, model.set, model.startingLoad, model.startingReps, model.startingRir, model.startingSeconds) {
         draft.reconcile(model)
     }
     // A running timer freezes with the workout and picks up where it stopped; a countdown finished
@@ -214,8 +214,10 @@ fun ActiveWorkoutScreen(
                 val now = System.currentTimeMillis()
                 val load = draft.loadForSubmission(model, unit)
                 if (!model.timed) {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onCompleteSet(draft.reps, load, if (model.warmup) null else draft.rir, null)
+                    draft.reps?.let { reps ->
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onCompleteSet(reps, load, if (model.warmup) null else draft.rir, null)
+                    }
                 } else if (!draft.timing && draft.seconds == null) {
                     // A timed set with no time yet: the edge button starts the hold.
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -230,6 +232,7 @@ fun ActiveWorkoutScreen(
                     }
                 }
             }
+            SetAction.EnterReps -> { showRestDoneBadge = false; adjusting = SetField.Reps }
             SetAction.Resume -> onPauseResume()
             SetAction.Finish -> confirmFinish = true
             SetAction.NextExercise -> nextIncompleteExercise(session, model.exercise.id)?.let { onSelectExercise(it.id) }
@@ -276,7 +279,7 @@ fun ActiveWorkoutScreen(
                                     model = model,
                                     draft = draft,
                                     unit = unit,
-                                    action = setAction(model, paused, allSetsLogged(session)),
+                                    action = setAction(model, paused, allSetsLogged(session), draft.reps, canFinish),
                                     paused = paused,
                                     pausedRestSeconds = snapshot.pausedRestRemainingMs?.let { (it + 999) / 1_000 },
                                     restComplete = showRestDoneBadge && restEndsAt == null,
@@ -347,9 +350,9 @@ fun ActiveWorkoutScreen(
     }
 
     ConfirmDialog(
-        visible = confirmFinish,
+        visible = confirmFinish && canFinish,
         title = "Finish workout?",
-        text = finishConfirmationMessage(progress),
+        text = finishConfirmationMessage(session, progress),
         destructive = false,
         onConfirm = { confirmFinish = false; onFinish() },
         onDismiss = { confirmFinish = false }
@@ -369,15 +372,20 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
     when (field) {
         SetField.Reps -> ValueAdjuster(
             title = "Reps",
-            value = draft.reps.toString(),
+            value = draft.reps?.toString() ?: "—",
             caption = listOfNotNull(
-                model.set?.suggestion?.previousReps?.takeIf { it > 0 && !model.warmup }?.let { "Last $it" },
+                model.set?.suggestion?.previousReps?.takeIf { it > 0 && !model.warmup && !model.manualEntry }?.let { "Last $it" },
                 model.targetReps?.let { "Target $it" }
             ).joinToString(" · ").ifEmpty { "reps" },
-            canDecrease = draft.reps > MIN_REPS,
-            onStep = { up -> draft.reps.let { before -> draft.reps = stepReps(before, up); draft.reps != before } },
+            canDecrease = (draft.reps ?: MIN_REPS) > MIN_REPS,
+            onStep = { up ->
+                val before = draft.reps
+                val next = before?.let { stepReps(it, up) } ?: MIN_REPS.takeIf { up }
+                draft.reps = next
+                next != before
+            },
             onDone = onDone,
-            canIncrease = draft.reps < MAX_REPS
+            canIncrease = (draft.reps ?: 0) < MAX_REPS
         )
         SetField.Load -> if (typing) LoadKeypad(
             title = model.loadLabel,
@@ -399,7 +407,7 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             title = "RIR",
             value = draft.rir ?: "—",
             caption = listOfNotNull(
-                model.set?.suggestion?.previousRir?.takeIf { it.isNotBlank() }?.let { "Last $it" },
+                model.set?.suggestion?.previousRir?.takeIf { it.isNotBlank() && !model.manualEntry }?.let { "Last $it" },
                 model.targetRir?.let { "Target $it" }
             ).joinToString(" · ").ifEmpty { "0 = no reps left" },
             canDecrease = draft.rir != "0",
