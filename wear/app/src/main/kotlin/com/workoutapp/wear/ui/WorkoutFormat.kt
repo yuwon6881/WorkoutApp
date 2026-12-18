@@ -100,7 +100,6 @@ private fun parseEpochMs(value: String): Long? = runCatching { Instant.parse(val
 
 const val MIN_REPS = 1
 const val MAX_REPS = 1000
-private const val DEFAULT_RIR = "2"
 
 /**
  * A pairing code shown while the watch is offline has run out once its expiry has passed, with a

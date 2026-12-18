@@ -31,6 +31,8 @@ final class WorkoutBackgroundSync {
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 25_000;
     private static final double LB_PER_KG = 2.20462262185;
+    private static final String SERVER_TIME_HEADER = "X-Workout-Time";
+    private static final long MAX_ROUND_TRIP_MS = 2_000L;
 
     interface Callback {
         RestSnapshot currentSnapshot();
@@ -57,6 +59,8 @@ final class WorkoutBackgroundSync {
     private final AtomicBoolean stopped = new AtomicBoolean(false);
     private volatile HttpURLConnection activeConnection;
     private Thread thread;
+    // The last good measurement survives a slow answer and a restart of the sync thread.
+    private volatile long serverOffsetMs;
 
     WorkoutBackgroundSync(Callback callback) {
         this.callback = callback;
@@ -87,8 +91,9 @@ final class WorkoutBackgroundSync {
         int failures = 0;
         while (!stopped.get() && !Thread.currentThread().isInterrupted()) {
             if (MainActivity.isResumed()) break;
+            // A paused workout keeps listening: a resume on the watch must reach the notification too.
             RestSnapshot snapshot = callback.currentSnapshot();
-            if (snapshot == null || snapshot.origin == null || snapshot.isWorkoutPaused()) break;
+            if (snapshot == null || snapshot.origin == null) break;
             long now = System.currentTimeMillis();
             long quietMs = Math.max(0L, now - lastChangeAt);
             if (quietMs >= ABANDONED_AFTER_MS) break;
@@ -102,7 +107,8 @@ final class WorkoutBackgroundSync {
                 if (response.code == 401 || response.code == 403) break;
                 if (response.code >= 200 && response.code < 300 && response.body != null) {
                     failures = 0;
-                    Result parsed = parseRemoteUpdate(snapshot, response.body, System.currentTimeMillis());
+                    if (response.serverOffsetMs != null) serverOffsetMs = response.serverOffsetMs;
+                    Result parsed = parseRemoteUpdate(snapshot, response.body, System.currentTimeMillis(), serverOffsetMs);
                     if (parsed.kind == Result.Kind.FINISHED) {
                         callback.onRemoteFinished(snapshot);
                         break;
@@ -145,7 +151,32 @@ final class WorkoutBackgroundSync {
     private static final class HttpResult {
         final int code;
         final String body;
-        HttpResult(int code, String body) { this.code = code; this.body = body; }
+        final Long serverOffsetMs;
+        HttpResult(int code, String body, Long serverOffsetMs) {
+            this.code = code;
+            this.body = body;
+            this.serverOffsetMs = serverOffsetMs;
+        }
+    }
+
+    /// How far the server's clock is ahead of this device's, from one answer's `X-Workout-Time`
+    /// ("arrived left", server milliseconds), as `web/src/lib/serverClock.ts` measures it. Null when
+    /// the header is missing or the network part of the round trip was too slow to say much.
+    static Long serverOffsetMs(String header, long sentMs, long receivedMs) {
+        if (header == null) return null;
+        String[] parts = header.trim().split(" ");
+        if (parts.length != 2) return null;
+        long arrived;
+        long left;
+        try {
+            arrived = Long.parseLong(parts[0]);
+            left = Long.parseLong(parts[1]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        long roundTripMs = receivedMs - sentMs - (left - arrived);
+        if (roundTripMs < 0 || roundTripMs > MAX_ROUND_TRIP_MS) return null;
+        return Math.round(((arrived - sentMs) + (left - receivedMs)) / 2.0);
     }
 
     private HttpResult fetchVersion(RestSnapshot snapshot, String cookie, boolean hold) throws IOException {
@@ -164,14 +195,16 @@ final class WorkoutBackgroundSync {
             conn.setRequestProperty("Cookie", cookie);
             conn.setRequestProperty("X-Workout-Request", "1");
             conn.setRequestProperty("Accept", "application/json");
+            long sentMs = System.currentTimeMillis();
             int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) return new HttpResult(code, null);
+            Long offset = serverOffsetMs(conn.getHeaderField(SERVER_TIME_HEADER), sentMs, System.currentTimeMillis());
+            if (code < 200 || code >= 300) return new HttpResult(code, null, offset);
             try (InputStream in = conn.getInputStream();
                  BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 StringBuilder sb = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) sb.append(line);
-                return new HttpResult(code, sb.toString());
+                return new HttpResult(code, sb.toString(), offset);
             }
         } finally {
             if (activeConnection == conn) activeConnection = null;
@@ -179,8 +212,10 @@ final class WorkoutBackgroundSync {
         }
     }
 
-    /// Parses `/api/workouts/active/version` into a notification-ready RestSnapshot update.
-    static Result parseRemoteUpdate(RestSnapshot current, String body, long now) {
+    /// Parses `/api/workouts/active/version` (`ActiveWorkoutVersion` with its `SessionView`) into a
+    /// notification-ready RestSnapshot update. Stored workout times are server time; the snapshot runs
+    /// on this device's clock, so they move by [serverOffsetMs] here, at that border, as the page does.
+    static Result parseRemoteUpdate(RestSnapshot current, String body, long now, long serverOffsetMs) {
         if (current == null || body == null || body.isEmpty()) return Result.unchanged();
         try {
             JSONObject root = new JSONObject(body);
@@ -194,7 +229,8 @@ final class WorkoutBackgroundSync {
             int nextRevision = session.optInt("revision", current.revision);
             if (nextRevision <= current.revision) return Result.unchanged();
 
-            long pausedAtMs = parseIsoUtcMs(session.isNull("pausedAt") ? null : session.optString("pausedAt", null));
+            long pausedAtServerMs = parseIsoUtcMs(session.isNull("pausedAt") ? null : session.optString("pausedAt", null));
+            long pausedAtMs = pausedAtServerMs > 0 ? pausedAtServerMs - serverOffsetMs : 0L;
             long pausedSeconds = session.optLong("pausedSeconds", current.pausedSeconds);
 
             String restStatus = RestSnapshot.IDLE;
@@ -206,21 +242,22 @@ final class WorkoutBackgroundSync {
             if (rest != null) {
                 String rawStatus = rest.optString("status", RestSnapshot.IDLE);
                 restGeneration = rest.optString("generation", "");
-                long totalSec = rest.optLong("totalSeconds", 0);
-                restTotalMs = Math.max(0L, totalSec * 1000L);
+                restTotalMs = rest.isNull("durationMs") ? 0L : Math.max(0L, rest.optLong("durationMs", 0));
                 if (RestSnapshot.RUNNING.equals(rawStatus)) {
-                    long deadline = parseIsoUtcMs(rest.isNull("deadlineUtc") ? null : rest.optString("deadlineUtc", null));
+                    long deadlineServerMs = parseIsoUtcMs(rest.isNull("deadlineUtc") ? null : rest.optString("deadlineUtc", null));
+                    long deadline = deadlineServerMs > 0 ? deadlineServerMs - serverOffsetMs : 0L;
                     if (deadline > now) {
                         restStatus = RestSnapshot.RUNNING;
                         restDeadlineMs = deadline;
                     }
                 } else if (RestSnapshot.PAUSED.equals(rawStatus)) {
-                    long remSec = rest.optLong("remainingSeconds", 0);
-                    if (remSec > 0) {
+                    long remainingMs = rest.isNull("pausedRemainingMs") ? 0L : rest.optLong("pausedRemainingMs", 0);
+                    if (remainingMs > 0) {
                         restStatus = RestSnapshot.PAUSED;
-                        restPausedRemainingMs = remSec * 1000L;
+                        restPausedRemainingMs = remainingMs;
                     }
                 }
+                if (RestSnapshot.IDLE.equals(restStatus)) restTotalMs = 0L;
             }
 
             String nextUp = computeNextUp(session.optJSONArray("exercises"), current.unit);
@@ -262,7 +299,7 @@ final class WorkoutBackgroundSync {
     }
 
     private static String formatSetSummary(JSONObject set, String unit) {
-        double loadKg = set.isNull("loadKg") ? Double.NaN : set.optDouble("loadKg", Double.NaN);
+        double loadKg = set.isNull("weightKg") ? Double.NaN : set.optDouble("weightKg", Double.NaN);
         int reps = set.isNull("reps") ? -1 : set.optInt("reps", -1);
         int durationSec = set.isNull("durationSeconds") ? -1 : set.optInt("durationSeconds", -1);
         boolean hasLoad = !Double.isNaN(loadKg) && loadKg > 0;

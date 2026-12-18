@@ -28,14 +28,14 @@ public class WorkoutBackgroundSyncTest {
                 + "  \"active\":true,"
                 + "  \"pausedAt\":null,"
                 + "  \"pausedSeconds\":0,"
-                + "  \"rest\":{\"status\":\"running\",\"deadlineUtc\":\"2026-12-18T05:01:30Z\",\"totalSeconds\":90,\"generation\":\"gen-2\"},"
+                + "  \"rest\":{\"status\":\"running\",\"deadlineUtc\":\"2026-12-18T05:01:30Z\",\"durationMs\":90000,\"generation\":\"gen-2\"},"
                 + "  \"exercises\":["
-                + "    {\"name\":\"Paused Deadlift\",\"sets\":[{\"done\":true,\"loadKg\":120,\"reps\":5}]},"
-                + "    {\"name\":\"Barbell Row\",\"sets\":[{\"done\":false,\"loadKg\":80,\"reps\":8}]}"
+                + "    {\"name\":\"Paused Deadlift\",\"sets\":[{\"done\":true,\"weightKg\":120,\"reps\":5}]},"
+                + "    {\"name\":\"Barbell Row\",\"sets\":[{\"done\":false,\"weightKg\":80,\"reps\":8}]}"
                 + "  ]"
                 + "}}";
 
-        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, now);
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, now, 0L);
 
         assertEquals(WorkoutBackgroundSync.Result.Kind.UPDATED, result.kind);
         assertNotNull(result.updated);
@@ -64,11 +64,11 @@ public class WorkoutBackgroundSyncTest {
                 + "  \"pausedSeconds\":0,"
                 + "  \"rest\":{\"status\":\"idle\",\"generation\":\"\"},"
                 + "  \"exercises\":["
-                + "    {\"name\":\"Paused Deadlift\",\"sets\":[{\"done\":true,\"loadKg\":120,\"reps\":5}]}"
+                + "    {\"name\":\"Paused Deadlift\",\"sets\":[{\"done\":true,\"weightKg\":120,\"reps\":5}]}"
                 + "  ]"
                 + "}}";
 
-        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, now);
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, now, 0L);
 
         assertEquals(WorkoutBackgroundSync.Result.Kind.UPDATED, result.kind);
         assertNotNull(result.updated);
@@ -80,7 +80,7 @@ public class WorkoutBackgroundSyncTest {
     public void reportsFinishedWhenWatchEndsWorkout() {
         RestSnapshot current = baseSnapshot(4);
         String body = "{\"id\":null,\"revision\":null}";
-        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L);
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L);
         assertEquals(WorkoutBackgroundSync.Result.Kind.FINISHED, result.kind);
     }
 
@@ -88,7 +88,58 @@ public class WorkoutBackgroundSyncTest {
     public void ignoresStaleOrUnchangedRevision() {
         RestSnapshot current = baseSnapshot(5);
         String body = "{\"id\":\"sess-1\",\"revision\":5}";
-        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L);
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L);
         assertEquals(WorkoutBackgroundSync.Result.Kind.UNCHANGED, result.kind);
+    }
+
+    @Test
+    public void movesServerTimesOntoThisDevicesClock() {
+        RestSnapshot current = baseSnapshot(3);
+        // The server's clock runs 4 s ahead of this phone's.
+        long offset = 4_000L;
+        long now = WorkoutBackgroundSync.parseIsoUtcMs("2026-12-18T05:00:00Z");
+        String body = "{\"id\":\"sess-1\",\"revision\":4,\"session\":{"
+                + "\"id\":\"sess-1\",\"revision\":4,\"active\":true,"
+                + "\"pausedAt\":\"2026-12-18T05:00:30.1234567Z\",\"pausedSeconds\":12,"
+                + "\"rest\":{\"status\":\"running\",\"deadlineUtc\":\"2026-12-18T05:01:30Z\",\"durationMs\":90000,\"generation\":\"gen-2\"},"
+                + "\"exercises\":[]}}";
+
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, now, offset);
+
+        assertEquals(now + 90_000L - offset, result.updated.deadlineMs);
+        assertEquals(now + 30_123L - offset, result.updated.pausedAtMs);
+        assertEquals(12L, result.updated.pausedSeconds);
+    }
+
+    @Test
+    public void keepsAPausedRestsRemainingTime() {
+        RestSnapshot current = baseSnapshot(3);
+        String body = "{\"id\":\"sess-1\",\"revision\":4,\"session\":{"
+                + "\"id\":\"sess-1\",\"revision\":4,\"active\":true,\"pausedAt\":null,\"pausedSeconds\":0,"
+                + "\"rest\":{\"status\":\"paused\",\"deadlineUtc\":null,\"pausedRemainingMs\":42000,\"durationMs\":90000,\"generation\":\"gen-2\"},"
+                + "\"exercises\":[]}}";
+
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L);
+
+        assertEquals(RestSnapshot.PAUSED, result.updated.status);
+        assertEquals(42_000L, result.updated.pausedRemainingMs);
+        assertEquals(90_000L, result.updated.totalMs);
+    }
+
+    @Test
+    public void reportsFinishedWhenTheSessionComesBackClosed() {
+        RestSnapshot current = baseSnapshot(4);
+        String body = "{\"id\":null,\"revision\":null,\"session\":{\"id\":\"sess-1\",\"revision\":5,\"active\":false,\"exercises\":[]}}";
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(current, body, 1_700_000_000_000L, 0L);
+        assertEquals(WorkoutBackgroundSync.Result.Kind.FINISHED, result.kind);
+    }
+
+    @Test
+    public void measuresTheServerClockLikeThePage() {
+        // Sent at 1000, answered at 1300; the server held it 200 ms and its clock reads 5000 ms ahead.
+        assertEquals(Long.valueOf(5_000L), WorkoutBackgroundSync.serverOffsetMs("6050 6250", 1_000L, 1_300L));
+        assertNull("A slow answer says little", WorkoutBackgroundSync.serverOffsetMs("6050 6250", 1_000L, 4_300L));
+        assertNull(WorkoutBackgroundSync.serverOffsetMs(null, 1_000L, 1_300L));
+        assertNull(WorkoutBackgroundSync.serverOffsetMs("not a time", 1_000L, 1_300L));
     }
 }

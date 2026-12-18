@@ -131,6 +131,7 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                             .combinedClickable(
                                 role = Role.Button,
                                 onClick = { press(entry.backspace()) },
+                                onLongClickLabel = "Clear",
                                 onLongClick = { press(LoadEntry("", untouched = false)) }
                             )
                             .semantics { contentDescription = "Delete" }

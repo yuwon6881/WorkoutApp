@@ -134,7 +134,7 @@ public class WorkoutForegroundService extends Service {
             return;
         }
         RestSnapshot snapshot = WorkoutRecoveryStore.get(this).getRestSnapshot();
-        if (snapshot != null && snapshot.origin != null && !snapshot.isWorkoutPaused()) backgroundSync.start();
+        if (snapshot != null && snapshot.origin != null) backgroundSync.start();
         else backgroundSync.stop();
     }
 

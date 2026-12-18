@@ -48,21 +48,25 @@ private fun editorTicksOnlyForChanges() {
             onStep = { up -> value.let { before -> value = (before + if (up) 1 else -1).coerceIn(1, 10); value != before } })
     }.use { wrist ->
         wrist.turn(1f)
-        assertEquals(9 to 0, value to wrist.ticks)
+        assertEquals(9 to 1, value to wrist.crownTicks)
         wrist.turn(1f)
-        assertEquals(10 to 0, value to wrist.ticks)
+        assertEquals(10 to 2, value to wrist.crownTicks)
         repeat(5) { wrist.turn(1f) }
-        assertEquals("Turning past the end clamps without vibrating", 10 to 0, value to wrist.ticks)
+        assertEquals("Turning past the end ticks no more", 10 to 2, value to wrist.crownTicks)
+        assertEquals("It bumps the end once", 1, wrist.crownLimits)
         wrist.turn(-1f)
-        assertEquals("Turning back answers at once without vibrating", 9 to 0, value to wrist.ticks)
+        assertEquals("Turning back answers at once", 9 to 3, value to wrist.crownTicks)
         wrist.turn(-4f)
-        assertEquals("One fast turn steps cleanly without vibrating", 5 to 0, value to wrist.ticks)
+        assertEquals("One fast turn is one tick", 5 to 4, value to wrist.crownTicks)
         repeat(4) { wrist.turn(-0.25f) }
-        assertEquals("A slow turn steps cleanly without vibrating", 4 to 0, value to wrist.ticks)
+        assertEquals("A slow turn ticks when the value moves", 4 to 5, value to wrist.crownTicks)
         // Both within one frame, before the screen has been drawn again at its new limit.
         wrist.turn(5f, settleMs = 0)
         wrist.turn(5f, settleMs = 60)
-        assertEquals(10 to 0, value to wrist.ticks)
+        assertEquals(10 to 6, value to wrist.crownTicks)
+        repeat(3) { wrist.turn(1f) }
+        assertEquals("Meeting the end again after moving bumps again", 2, wrist.crownLimits)
+        assertEquals("The crown never also plays a touch tick", 0, wrist.ticks)
     }
 }
 
@@ -72,8 +76,9 @@ private fun editorKeepsCrownAndTaps(workout: @Composable () -> Unit) {
         wrist.tap(tile.first.boundsInWindow.center)
         assertTrue("The editor opened", wrist.described().any { it.second == "Increase Reps" })
         val before = wrist.ticks
+        val crownBefore = wrist.crownTicks
         wrist.turn(1f)
-        assertEquals("Crown turns stay silent inside the editor", before, wrist.ticks)
+        assertEquals("The crown is the editor's alone", crownBefore + 1, wrist.crownTicks)
         // Everywhere but on the editor's own controls: the tiles and Log are still there underneath.
         wrist.redraw()
         val controls = wrist.described().filter { it.second in setOf("Increase Reps", "Decrease Reps", "Done") }.map { it.first.boundsInWindow.inflate(12f) }
@@ -85,7 +90,8 @@ private fun editorKeepsCrownAndTaps(workout: @Composable () -> Unit) {
             assertTrue("A tap at $at reached the page behind", wrist.described().any { it.second == "Increase Reps" } && wrist.ticks == before)
         }
         wrist.turn(1f)
-        assertEquals("It still has the crown silently", before, wrist.ticks)
+        assertEquals("It still has the crown", crownBefore + 2, wrist.crownTicks)
+        assertEquals("Crown turns play no touch tick", before, wrist.ticks)
     }
 }
 
@@ -95,15 +101,23 @@ private class Wrist(content: @Composable () -> Unit) : AutoCloseable {
         private set
     private val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
     private val activity = controller.get()
+    var crownTicks = 0
+        private set
+    var crownLimits = 0
+        private set
     private val counter = object : HapticFeedback {
         override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { ticks++ }
+    }
+    private val crown = object : RotaryFeedback {
+        override fun step(inputDeviceId: Int) { crownTicks++ }
+        override fun limit(inputDeviceId: Int, isStart: Boolean) { crownLimits++ }
     }
     private val root: View get() = activity.window.decorView
     val width get() = root.width
 
     init {
         activity.setContent {
-            CompositionLocalProvider(LocalHapticFeedback provides counter) { WearWorkoutTheme { AppScaffold { content() } } }
+            CompositionLocalProvider(LocalHapticFeedback provides counter, LocalRotaryFeedback provides crown) { WearWorkoutTheme { AppScaffold { content() } } }
         }
         settle()
         root.requestFocus()

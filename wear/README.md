@@ -119,7 +119,7 @@ Wear OS suspends the CPU when the screen dims or turns off. To ensure the end-of
 ## Vibration
 
 - The end of a rest and of a timed hold pulse twice as an alarm (`AlertVibration.kt`), once for each.
-- Touch button presses use the watch's own haptics. Value editors (`ValueControls.kt`) use `ScrollFeedbackProviderCompat` (`onSnapToItem`/`onScrollLimit` on Wear OS 5+, matching scrolling lists, with `CLOCK_TICK` fallback on older watches), while the weight keypad (`LoadKeypad.kt`) consumes rotary events silently.
+- Touch button presses use the watch's own haptics. A value editor's crown ticks only when the value really moved, once for each crown event and at most every 55 ms, and bumps once when a turn meets either end (`ValueControls.kt`, `RotaryFeedback.kt`): through the platform's `ScrollFeedbackProviderCompat` (`onSnapToItem`/`onScrollLimit`) on Android 15 (Wear OS 5.1) and later, the system clock tick with no end bump on older watches. Crown feedback never also plays a touch tick, checked with real crown events in `CrownCheck.kt`. The weight keypad (`LoadKeypad.kt`) takes crown turns silently so the page behind it does not scroll.
 - The notification never vibrates.
 
 ## Physical-watch power and timing check

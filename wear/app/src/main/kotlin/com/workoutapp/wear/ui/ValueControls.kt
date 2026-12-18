@@ -1,9 +1,6 @@
 package com.workoutapp.wear.ui
 
-import android.os.Build
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,13 +33,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.InputDeviceCompat
-import androidx.core.view.ScrollFeedbackProviderCompat
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
@@ -90,9 +84,9 @@ private fun TypeableValue(name: String, onType: () -> Unit, number: @Composable 
 
 /**
  * Full-screen editor for bigger changes: the crown steps the value one increment per detent-sized
- * turn using the platform rotary scroll feedback API ([ScrollFeedbackProviderCompat] on Wear OS 5+,
- * the same mechanism Wear Compose scrolling lists use, and [HapticFeedbackConstants.CLOCK_TICK] on
- * older watches), the flanking buttons step by touch, and Done or back returns to the set.
+ * turn, the flanking buttons do the same by touch, and Done or back returns to the set. [onStep] says
+ * whether the value moved: a turn that moved it ticks once ([RotaryFeedback]), at most every 55 ms, and
+ * a turn into either end bumps once, then stays quiet until the value moves again.
  */
 @Composable
 fun ValueAdjuster(
@@ -108,8 +102,7 @@ fun ValueAdjuster(
 ) {
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
-    val view = LocalView.current
-    val scrollFeedback = remember(view) { ScrollFeedbackProviderCompat.createProvider(view) }
+    val rotary = rememberRotaryFeedback()
     val stepPx = with(LocalDensity.current) { ROTARY_STEP.toPx() }
     val latestOnStep by rememberUpdatedState(onStep)
     // Rotating bezels (Galaxy Watch) report one large event per click; stepping once per event keeps
@@ -118,6 +111,7 @@ fun ValueAdjuster(
     val focusRequester = remember { FocusRequester() }
     val accumulated = remember { floatArrayOf(0f) }
     val lastHapticAtMs = remember { longArrayOf(0L) }
+    // The end last bumped against, so pressing on past it stays quiet until the value moves again.
     val lastLimitDirection = remember { arrayOf<Boolean?>(null) }
 
     fun pulseRotaryStep(inputDeviceId: Int) {
@@ -125,23 +119,19 @@ fun ValueAdjuster(
         val now = SystemClock.uptimeMillis()
         if (now - lastHapticAtMs[0] < ROTARY_HAPTIC_MIN_INTERVAL_MS) return
         lastHapticAtMs[0] = now
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            scrollFeedback.onSnapToItem(inputDeviceId, InputDeviceCompat.SOURCE_ROTARY_ENCODER, MotionEvent.AXIS_SCROLL)
-        } else {
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        }
+        rotary.step(inputDeviceId)
     }
 
     fun pulseRotaryLimit(inputDeviceId: Int, isStart: Boolean) {
         if (lastLimitDirection[0] == isStart) return
         lastLimitDirection[0] = isStart
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            scrollFeedback.onScrollLimit(inputDeviceId, InputDeviceCompat.SOURCE_ROTARY_ENCODER, MotionEvent.AXIS_SCROLL, isStart)
-        }
+        rotary.limit(inputDeviceId, isStart)
     }
 
     fun press(increase: Boolean) {
-        if (onStep(increase)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        if (!onStep(increase)) return
+        lastLimitDirection[0] = null
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
     BackHandler(onBack = onDone)
     LaunchedEffect(Unit) { focusRequester.requestFocus() }

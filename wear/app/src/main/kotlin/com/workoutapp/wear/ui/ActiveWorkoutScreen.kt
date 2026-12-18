@@ -151,7 +151,8 @@ fun ActiveWorkoutScreen(
     var tickedNowMs by remember(needsSecondTick, tickAnchorMs) { mutableLongStateOf(System.currentTimeMillis()) }
     // Refresh synchronously on ON_START/ON_RESUME before the first waking frame is drawn; waiting
     // for repeatOnLifecycle(RESUMED) leaves the pre-sleep second on screen until the coroutine runs.
-    DisposableEffect(needsSecondTick, lifecycleOwner) {
+    // Keyed like tickedNowMs: a new anchor makes a new state, and the observer must write that one.
+    DisposableEffect(needsSecondTick, lifecycleOwner, tickAnchorMs) {
         if (!needsSecondTick) return@DisposableEffect onDispose {}
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
