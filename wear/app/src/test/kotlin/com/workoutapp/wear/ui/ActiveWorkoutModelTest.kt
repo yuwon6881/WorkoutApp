@@ -92,7 +92,7 @@ class ActiveWorkoutModelTest {
             id = "curl",
             name = "Dumbbell Curl",
             loadModel = "external",
-            loadStepKg = 0.0,
+            loadStepKg = null,
             prescription = listOf(
                 SetPrescription(repMin = 8, repMax = 12),
                 SetPrescription(repMin = 8, repMax = 12, notes = "Pause set", loadText = null)

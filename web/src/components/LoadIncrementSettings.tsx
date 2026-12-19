@@ -51,7 +51,9 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
   const [loadingGymId, setLoadingGymId] = useState<string | null>(null);
   const editingTrigger = useRef<HTMLButtonElement | null>(null);
   const error = failure?.gymId === gym.id ? failure.message : '';
-  const switching = Boolean(loaded && loaded.gymId !== gym.id && !error);
+  const switching = Boolean(loaded && (loaded.gymId !== gym.id || loaded.unit !== unit) && !error);
+
+  useEffect(() => { setEditing(null); }, [gym.id, unit]);
 
   useEffect(() => {
     if (editing || busy || !editingTrigger.current) return;
@@ -143,7 +145,7 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
           setEditing(null);
           setReload(value => value + 1);
         }}} />}
-        <LoadRuleEditor unit={shown} name={`equipment-${editing.group}`} busy={busy}
+        <LoadRuleEditor key={`${gym.id}-${shown}-${editing.group}-${editing.revision}`} unit={shown} name={`equipment-${editing.group}`} busy={busy}
           rule={{ loadStepKg: editing.ownStepKg, availableLoadsKg: editing.ownAvailableLoadsKg }}
           perSide={equipmentGroupInfo(editing.group).perSide} inheritedStepKg={editing.appDefaultStepKg}
           inheritText={`Uses the app default: ${describeLoad(editing.appDefaultStepKg, null, shown)}.`}

@@ -64,18 +64,21 @@ fun stepReps(current: Int, increase: Boolean): Int = (current + if (increase) 1 
  */
 fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<Double> = emptyList()): Double? {
     if (available.isNotEmpty()) {
-        if (current == null) return if (increase) available.first() else null
+        if (current == null) return if (increase) available.min() else null
         // Display-unit tolerance (0.005) prevents kg↔lb rounding drift from repeating the same visible load.
-        return if (increase) available.firstOrNull { it > current + AVAILABLE_STEP_TOLERANCE } ?: current
-        else available.lastOrNull { it < current - AVAILABLE_STEP_TOLERANCE } ?: current
+        return if (increase) available.filter { it > current + AVAILABLE_STEP_TOLERANCE }.minOrNull() ?: current
+        else available.filter { it < current - AVAILABLE_STEP_TOLERANCE }.maxOrNull() ?: current
     }
+    if (step <= 0.0) return current
     return when {
         current == null -> if (increase) 0.0 else null
-        increase -> current + step
+        increase -> roundLoadStep(current + step)
         current <= 0.0 -> null
-        else -> (current - step).coerceAtLeast(0.0)
+        else -> roundLoadStep((current - step).coerceAtLeast(0.0))
     }
 }
+
+private fun roundLoadStep(value: Double): Double = kotlin.math.round(value * 1_000_000.0) / 1_000_000.0
 
 private const val AVAILABLE_STEP_TOLERANCE = 0.005
 

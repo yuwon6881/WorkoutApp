@@ -64,10 +64,13 @@ class SetDraft(reps: Int?, load: Double?, rir: String?, seconds: Int? = null) {
     private var timerPausedAt by mutableStateOf<Long?>(null)
     val timing: Boolean get() = timerStartedAt != null
 
+    private fun sameDisplayLoad(left: Double?, right: Double?): Boolean =
+        if (left == null || right == null) left == right else kotlin.math.abs(left - right) < 1e-6
+
     /** Remote edits refresh untouched fields; locally adjusted values and running timers stay. */
     fun reconcile(model: ActiveSetModel) {
         if (reps == sourceReps) reps = model.startingReps
-        if (load == sourceLoad) load = model.startingLoad
+        if (sameDisplayLoad(load, sourceLoad)) load = model.startingLoad
         if (rir == sourceRir) rir = model.startingRir
         if (!timing && seconds == sourceSeconds) seconds = model.startingSeconds
         sourceReps = model.startingReps
@@ -605,7 +608,7 @@ fun loadTileValue(model: ActiveSetModel, load: Double?): String {
 }
 
 fun loadTileCaption(model: ActiveSetModel, unit: String): String =
-    if (model.exercise.weightBasis == "per_side") "$unit/side" else unit
+    if (model.resistanceMode == "external" && model.exercise.weightBasis == "per_side") "$unit/side" else unit
 
 fun loadUnitCaption(model: ActiveSetModel, unit: String): String = when (model.resistanceMode) {
     "added" -> "+$unit"
@@ -613,15 +616,22 @@ fun loadUnitCaption(model: ActiveSetModel, unit: String): String = when (model.r
     else -> if (model.exercise.weightBasis == "per_side") "$unit/side" else unit
 }
 
+private fun sameLoadValue(left: Double?, right: Double?): Boolean =
+    left != null && right != null && kotlin.math.abs(left - right) < 1e-6
+
 /** Longer caption for the full-screen editor, where there is room to say where the value came from. */
 fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String {
-    val base = when {
+    val label = when {
         load == null -> "${loadUnitCaption(model, unit)} · not recorded"
         model.resistanceMode == "added" -> "$unit added"
         model.resistanceMode == "assistance" -> "$unit assistance"
-        model.suggestedLoad != null && load == model.suggestedLoad -> "${loadUnitCaption(model, unit)} · suggested"
-        model.carriedLoad != null && load == model.carriedLoad -> "${loadUnitCaption(model, unit)} · last set"
         else -> loadUnitCaption(model, unit)
+    }
+    val base = when {
+        load == null -> label
+        sameLoadValue(load, model.suggestedLoad) -> "$label · suggested"
+        sameLoadValue(load, model.carriedLoad) -> "$label · last set"
+        else -> label
     }
     val withPercent = model.percentLoad?.let { "$base · $it" } ?: base
     val context = when {

@@ -434,7 +434,7 @@ export default function App() {
               onBack={() => setTab('program')} onChanged={app.reload} notify={setToast} />}
             {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
             {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} onOpen={setExerciseDetail} onChanged={app.reload} />}
-            {tab === 'settings' && <SettingsView account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); }}
+            {tab === 'settings' && <SettingsView account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}
               version={__APP_VERSION__}
               onDevicePreferences={app.setDevicePreferences} onPreferences={app.savePreferences} notify={setToast} onSignOut={async () => { await app.signOut(); }}
               preferencePending={app.preferencePending} onRetryPreferences={app.retryPreferences} onRevertPreferences={app.revertPreferences} />}
@@ -473,7 +473,7 @@ export default function App() {
       catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} sync={detailSync} onReviewSync={reviewFinishSync} onClose={completion.closeDetail}
       onExercise={id => { void openExercise(id); }}
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
-    {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} onChanged={async () => { await app.reload(); }} />}
+    {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} onChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }} />}
     {appUpdate.ready && !training && !workoutSession?.active && <div className="update-banner" role="status">
       <span className="update-banner-copy"><RefreshCw size={15} aria-hidden="true" />A new version of Workout is ready.</span>
       <Button variant="primary" onClick={appUpdate.apply}>Reload</Button>

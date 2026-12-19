@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Unit } from '../types';
 import { BAR_WEIGHTS, DEFAULT_PLATES, PLATE_SETS } from '../lib/plateMath';
 
@@ -32,6 +32,7 @@ function readSetup(unit: Unit): PlateSetup {
 
 export function usePlateSetup(unit: Unit) {
   const [setup, setSetup] = useState<PlateSetup>(() => readSetup(unit));
+  useEffect(() => { setSetup(readSetup(unit)); }, [unit]);
   const update = (next: PlateSetup) => {
     setSetup(next);
     try {

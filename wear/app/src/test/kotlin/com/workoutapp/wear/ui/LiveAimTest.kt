@@ -97,16 +97,25 @@ class LiveAimTest {
     }
 
     @Test
-    fun fallsBackToProgressionStepWhenLoadStepIsMissingOrZero() {
+    fun fallsBackToProgressionStepOnlyWhenLoadStepIsMissingAndHonorsExplicitZero() {
         val half = history.copy(suggestedLoadKg = 50.0)
         val sets = listOf(
             set(0, weightKg = 50.0, reps = 6, rpe = 9.0, rir = "1", done = true, suggestion = half),
             set(1, weightKg = 50.0, suggestion = half)
         )
-        val zeroStep = exercise(sets).copy(loadStepKg = 0.0, progression = Progression(stepKg = 1.25))
-        val aimed = aim(zeroStep)
-        // 46.25 kg is reachable only through progression.stepKg (1.25), not 2.5 or a disabled 0.0 step.
+        val missingStep = exercise(sets).copy(loadStepKg = null, progression = Progression(stepKg = 1.25))
+        val aimed = aim(missingStep)
+        // 46.25 kg is reachable only through progression.stepKg (1.25) when loadStepKg is null.
         assertEquals(46.25, aimed[1]!!.weightKg!!, 0.001)
+
+        // Explicit loadStepKg = 0.0 means fixed load (progress by reps), so live aiming must not change weight.
+        val zeroStep = exercise(sets).copy(loadStepKg = 0.0, progression = Progression(stepKg = 1.25))
+        val fixedAimed = aim(zeroStep)
+        assertEquals(50.0, fixedAimed[1]!!.weightKg!!, 0.001)
+
+        // List-backed rules emit loadStepKg = 0.0; nearbyLoads must keep stepKg = 0.0 (matching web reach).
+        val listed = exercise(sets).copy(loadStepKg = 0.0, availableLoadsKg = listOf(40.0, 45.0, 50.0, 55.0), progression = Progression(stepKg = 2.5))
+        assertEquals(0.0, resolvedLoadStepKg(listed, "kg"), 0.0)
     }
 
     @Test

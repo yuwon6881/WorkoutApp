@@ -276,7 +276,7 @@ class WorkoutRepository private constructor(context: Context) {
         val exercise = snapshot.session.exercises.firstOrNull { it.id == exerciseId } ?: return
         val set = exercise.sets.firstOrNull { it.id == setId } ?: return
         if (set.done) return
-        if (displayWeight != null && displayWeight < 0) return
+        if (displayWeight != null && (!displayWeight.isFinite() || displayWeight < 0 || displayWeight > com.workoutapp.wear.ui.LoadEntry.maxLoad(snapshot.unit) + 1e-9)) return
         val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
         val isWarmup = set.warmup || (setIndex >= 0 && exercise.prescription.getOrNull(setIndex)?.warmup == true)
         val timed = exercise.trackingMode == "duration"
@@ -293,8 +293,9 @@ class WorkoutRepository private constructor(context: Context) {
     private fun logSetOnce(exerciseId: String, setId: String, reps: Int?, displayWeight: Double?, rir: String?, durationSeconds: Int?) {
         if (durationSeconds == null) require(reps != null && reps in 1..1000) { "Enter between 1 and 1000 reps." }
         else require(durationSeconds in 1..MAX_SET_SECONDS) { "Enter a time between 1 second and 2 hours." }
-        require(displayWeight == null || displayWeight >= 0) { "Load cannot be negative." }
+        require(displayWeight == null || (displayWeight.isFinite() && displayWeight >= 0)) { "Load cannot be negative." }
         val snapshot = requireSnapshot()
+        require(displayWeight == null || displayWeight <= com.workoutapp.wear.ui.LoadEntry.maxLoad(snapshot.unit) + 1e-9) { "Load exceeds the maximum allowed weight." }
         check(snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish) { "Resume the workout before logging a set." }
         val exercise = snapshot.session.exercises.firstOrNull { it.id == exerciseId } ?: error("This exercise is no longer in the workout.")
         val set = exercise.sets.firstOrNull { it.id == setId } ?: error("This set is no longer in the workout.")

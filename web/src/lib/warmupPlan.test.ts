@@ -67,9 +67,10 @@ describe('warmupSteps', () => {
     expect(steps).toEqual([{ weightKg: 15, reps: 8 }, { weightKg: 22.5, reps: 4 }]);
   });
 
-  it('starts a weighted bodyweight movement from bodyweight alone', () => {
+  it('starts a multi-set weighted bodyweight movement from bodyweight alone, and scales a lone warm-up', () => {
     const steps = warmupSteps(context({ entry: 'added', equipment: 'Bodyweight', workingKg: 20 }), 2);
     expect(steps).toEqual([{ weightKg: 0, reps: 8 }]);
     expect(recommendedWarmupCount(context({ entry: 'added', workingKg: 20 }))).toBe(2);
+    expect(warmupSteps(context({ entry: 'added', equipment: 'Bodyweight', workingKg: 60, bodyweightKg: 80 }), 1)[0].weightKg).toBe(2.5);
   });
 });

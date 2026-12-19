@@ -23,6 +23,17 @@ describe('personal exercise weights', () => {
     expect(nextAvailableDisplayLoad(27.56, weights, -1, 'lb')).toBe(11.02);
     expect(availableLoadAtDisplay(27.56, weights, 'lb')).toBe(12.5);
   });
+  it('matches converted 3-decimal kg display values back to canonical pound list entries', () => {
+    const fiveLb = loadSettingToKg(5, 'lb');
+    const tenLb = loadSettingToKg(10, 'lb');
+    expect(availableLoadAtDisplay(2.268, [fiveLb, tenLb], 'kg')).toBe(fiveLb);
+  });
+  it('handles unsorted lists and keeps decrement from unknown as null', () => {
+    expect(nextAvailableLoad(null, [17.5, 5, 10], -1)).toBeNull();
+    expect(nextAvailableLoad(null, [17.5, 5, 10], 1)).toBe(5);
+    expect(nextAvailableLoad(11, [17.5, 5, 10], 1)).toBe(17.5);
+    expect(nextAvailableLoad(11, [17.5, 5, 10], -1)).toBe(10);
+  });
   it('rejects blank, non-finite, negative and oversized inputs', () => {
     expect(validateExerciseLoads('', [0], false)).toBeTruthy();
     expect(validateExerciseLoads('bad', [NaN], false)).toBeTruthy();

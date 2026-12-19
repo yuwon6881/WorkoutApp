@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, LoggedSet, Session, SessionExercise, SetPrescription } from '../types';
-import { exerciseLoadGrid, withCarriedLoadGrids, withLoadGrid } from './exerciseLoadGrid';
+import { exerciseLoadGrid, withCarriedLoadGrids, withLoadGrid, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { withLiveAdjustment, withLoggedSetEdit } from './liveAdjustment';
 
 const plan: SetPrescription = {
@@ -68,5 +68,13 @@ describe('a saved copy from a set patch', () => {
     expect(withCarriedLoadGrids(patched, before).exercises[0]).toMatchObject({ loadStepKg: 1, availableLoadsKg: [10, 12] });
     const fresh = session(curl({ loadStepKg: 2, availableLoadsKg: null }));
     expect(withCarriedLoadGrids(fresh, before)).toBe(fresh);
+  });
+
+  it('adopts refreshed server load grids onto a draft without altering reference when unchanged', () => {
+    const draft = session(curl({ loadStepKg: 2.5, availableLoadsKg: null }));
+    const same = session(curl({ loadStepKg: 2.5, availableLoadsKg: null }));
+    expect(withUpdatedLoadGrids(draft, same)).toBe(draft);
+    const updated = session(curl({ loadStepKg: 0, availableLoadsKg: [10, 15, 20] }));
+    expect(withUpdatedLoadGrids(draft, updated).exercises[0]).toMatchObject({ loadStepKg: 0, availableLoadsKg: [10, 15, 20] });
   });
 });

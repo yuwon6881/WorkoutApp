@@ -8,31 +8,39 @@ public sealed record LoadOptions(double StepKg, double OriginKg = 0, double Mini
 {
     public bool Adjustable => AvailableLoadsKg is { Count: > 1 } || double.IsFinite(StepKg) && StepKg > 0;
 
+    // Half a gram matches rounded kg representations of pound weights (e.g. 100 lb = 45.359 kg),
+    // capped below a quarter of very fine custom increments so Next/Previous never skip a step.
+    private double Tolerance => AvailableLoadsKg is { Count: > 0 } ? .00051
+        : Adjustable ? Math.Min(.00051, StepKg / 4) : 1e-9;
+
     public double AtMost(double value)
     {
         var bounded = Math.Clamp(value, MinimumKg, MaximumKg);
+        var tol = Tolerance;
         if (AvailableLoadsKg is { Count: > 0 } values)
-            return values.Where(x => x <= bounded + 1e-9).DefaultIfEmpty(values.Min()).Max();
+            return values.Where(x => x <= bounded + tol).DefaultIfEmpty(values.Min()).Max();
         if (!Adjustable) return bounded;
-        var result = OriginKg + Math.Floor((bounded - OriginKg + 1e-9) / StepKg) * StepKg;
+        var result = OriginKg + Math.Floor((bounded - OriginKg + tol) / StepKg) * StepKg;
         return Math.Clamp(result, MinimumKg, MaximumKg);
     }
 
     public double Next(double current)
     {
+        var tol = Tolerance;
         if (AvailableLoadsKg is { Count: > 0 } values)
-            return values.Where(x => x > current + .00051).DefaultIfEmpty(current).Min();
+            return values.Where(x => x > current + tol).DefaultIfEmpty(current).Min();
         if (!Adjustable) return current;
-        var result = OriginKg + (Math.Floor((current - OriginKg + .00051) / StepKg) + 1) * StepKg;
+        var result = OriginKg + (Math.Floor((current - OriginKg + tol) / StepKg) + 1) * StepKg;
         return result <= MaximumKg ? result : current;
     }
 
     public double Previous(double current)
     {
+        var tol = Tolerance;
         if (AvailableLoadsKg is { Count: > 0 } values)
-            return values.Where(x => x < current - .00051).DefaultIfEmpty(current).Max();
+            return values.Where(x => x < current - tol).DefaultIfEmpty(current).Max();
         if (!Adjustable) return current;
-        var result = OriginKg + (Math.Ceiling((current - OriginKg - .00051) / StepKg) - 1) * StepKg;
+        var result = OriginKg + (Math.Ceiling((current - OriginKg - tol) / StepKg) - 1) * StepKg;
         return result >= MinimumKg ? result : current;
     }
 }

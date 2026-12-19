@@ -106,25 +106,41 @@ public sealed partial class WorkoutService(
             .Where(s => exerciseIds.Contains(s.SessionExerciseId)).OrderBy(s => s.Position).ToListAsync(ct);
 
         var views = await WorkoutViewBuilder.BuildViews(db, sessions, exercises, sets, ct);
-        return loadGrids ? await WithLoadGrids(views, ct) : views;
+        if (!loadGrids) return views;
+        var gymBySession = sessions.ToDictionary(s => s.Id, s => s.GymProfileId);
+        return await WithLoadGrids(views, ct, gymBySession);
     }
 
-    /// An active workout carries the active gym's load grid for each exercise, read fresh on every
+    /// Attaches the session's own gym load grid to a single active view (e.g. after a hot-path watch patch).
+    public async Task<SessionView> WithSessionLoadGrids(SessionView view, CancellationToken ct)
+    {
+        if (!view.Active) return view;
+        var gymId = await db.Workouts.AsNoTracking().Where(w => w.Id == view.Id).Select(w => w.GymProfileId).SingleOrDefaultAsync(ct);
+        return (await WithLoadGrids(new Dictionary<Guid, SessionView> { [view.Id] = view }, ct,
+            new Dictionary<Guid, Guid?> { [view.Id] = gymId }))[view.Id];
+    }
+
+    /// An active workout carries its recorded gym's load grid for each exercise, read fresh on every
     /// view, so offline recovery and every logger control step and snap against the weights the
     /// server suggests from, and settings changed elsewhere reach an open workout on its next read.
     /// Finished history keeps none: its weights are what was lifted, not something to step.
-    private async Task<Dictionary<Guid, SessionView>> WithLoadGrids(Dictionary<Guid, SessionView> views, CancellationToken ct)
+    private async Task<Dictionary<Guid, SessionView>> WithLoadGrids(Dictionary<Guid, SessionView> views, CancellationToken ct,
+        IReadOnlyDictionary<Guid, Guid?>? gymBySession = null)
     {
         var active = views.Values.Where(view => view.Active).ToList();
         if (active.Count == 0) return views;
-        var rules = await progression.LoadInfo(active.SelectMany(view => view.Exercises).Select(e => e.ExerciseId), ct);
-        foreach (var view in active)
-            views[view.Id] = view with
-            {
-                Exercises = view.Exercises.Select(exercise => exercise.ExerciseId is { } id && rules.TryGetValue(id, out var rule)
-                    ? exercise with { LoadStepKg = rule.StepKg, AvailableLoadsKg = rule.AvailableLoadsKg }
-                    : exercise).ToList()
-            };
+        foreach (var group in active.GroupBy(view => gymBySession?.GetValueOrDefault(view.Id)))
+        {
+            var rules = await progression.LoadInfo(group.SelectMany(view => view.Exercises).Select(e => e.ExerciseId), ct,
+                gymProfileId: group.Key);
+            foreach (var view in group)
+                views[view.Id] = view with
+                {
+                    Exercises = view.Exercises.Select(exercise => exercise.ExerciseId is { } id && rules.TryGetValue(id, out var rule)
+                        ? exercise with { LoadStepKg = rule.StepKg, AvailableLoadsKg = rule.AvailableLoadsKg }
+                        : exercise).ToList()
+                };
+        }
         return views;
     }
 

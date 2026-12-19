@@ -366,10 +366,14 @@ fun ActiveWorkoutScreen(
 
 @Composable
 private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetDraft, unit: String, onDone: () -> Unit) {
-    var typing by rememberSaveable { mutableStateOf(false) }
-    /** The load one step on; the same load again at either end, the API's heaviest included. */
-    fun steppedLoad(up: Boolean): Double? = stepLoad(draft.load, model.loadStep, up, model.availableLoads)
-        .let { next -> if (up && next != null && next > LoadEntry.maxLoad(unit)) draft.load else next }
+    var typing by rememberSaveable(field) { mutableStateOf(false) }
+    /** The load one step on; clamps to the API's heaviest load in fixed-step mode. */
+    fun steppedLoad(up: Boolean): Double? {
+        val next = stepLoad(draft.load, model.loadStep, up, model.availableLoads)
+        val maxLoad = LoadEntry.maxLoad(unit)
+        if (!up || next == null || next <= maxLoad) return next
+        return if (model.availableLoads.isEmpty() && draft.load != null && draft.load!! < maxLoad) maxLoad else draft.load
+    }
     when (field) {
         SetField.Reps -> ValueAdjuster(
             title = "Reps",

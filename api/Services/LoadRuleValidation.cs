@@ -23,7 +23,10 @@ public static class LoadRuleValidation
     {
         Validation.Require(values.Count is >= 2 and <= 200, "Enter between 2 and 200 available weights.");
         foreach (var weight in values) Validation.Number(weight, 0, 1000, "Available weight (kg)");
-        var weights = values.Distinct().Order().ToList();
+        var ordered = values.Order().ToList();
+        var weights = new List<double>();
+        foreach (var weight in ordered)
+            if (weights.Count == 0 || weight - weights[^1] > 0.00051) weights.Add(weight);
         Validation.Require(weights.Count >= 2, "Enter at least two different available weights.");
         return weights;
     }

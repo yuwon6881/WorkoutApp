@@ -224,7 +224,7 @@ private fun availableLoadsFor(exercise: WorkoutExercise, mode: String, unit: Str
     if (listed.isEmpty()) return emptyList()
     // Bodyweight alone (+0 / no assistance) is always reachable on a load list, matching the server and LiveAim.
     val withZero = if ((mode == "added" || mode == "assistance") && listed.none { it == 0.0 }) listed + 0.0 else listed
-    return withZero.sorted().map { kgToDisplay(it, unit) }
+    return withZero.distinct().sorted().map { kgToDisplay(it, unit) }
 }
 
 /**
@@ -298,7 +298,7 @@ fun percentageLoadText(prescription: SetPrescription?): String? {
     if (RELATIVE_PERCENT_NOTE_REGEX.containsMatchIn(notes) && BARE_PERCENT_REGEX.matches(text)) {
         return "$text of top set"
     }
-    if (PERCENT_1RM_REGEX.matches(text) && !ONE_RM_REGEX.containsMatchIn(text)) {
+    if (PERCENT_1RM_REGEX.matches(text) && isPercentLoad(prescription) && !ONE_RM_REGEX.containsMatchIn(text)) {
         return "$text 1RM"
     }
     return text
@@ -374,11 +374,11 @@ fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int): Double? {
         ?.let { exercise.sets[it].weightKg }
 }
 
-/** Shared step resolution for the load editor and live re-aiming; falls back to progression and unit defaults. */
+/** Shared step resolution for the load editor and live re-aiming; preserves explicit 0 (fixed load / list-backed). */
 fun resolvedLoadStepKg(exercise: WorkoutExercise, unit: String): Double =
-    exercise.loadStepKg?.takeIf { it > 0 }
-        ?: exercise.progression?.stepKg?.takeIf { it > 0 }
-        ?: defaultStepKg(unit)
+    exercise.loadStepKg
+        ?: if (!exercise.availableLoadsKg.isNullOrEmpty()) 0.0
+        else exercise.progression?.stepKg?.takeIf { it > 0 } ?: defaultStepKg(unit)
 
 private fun rirFrom(rir: String?, rpe: Double?): String? =
     rir?.takeIf { it in RirPolicy.choices }
@@ -438,7 +438,15 @@ fun undoableSet(snapshot: WorkoutSnapshot): UndoableSet? {
     val exercise = snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == setId } } ?: return null
     val set = exercise.sets.first { it.id == setId }
     if (!set.done) return null
-    val load = set.weightKg?.let { "${formatLoad(kgToDisplay(it, snapshot.unit))} ${snapshot.unit}" }
+    val load = set.weightKg?.let { kg ->
+        val display = formatLoad(kgToDisplay(kg, snapshot.unit))
+        when {
+            set.resistanceMode == "added" && kg > 0.0 -> "+$display ${snapshot.unit}"
+            set.resistanceMode == "assistance" && kg > 0.0 -> "−$display ${snapshot.unit}"
+            set.resistanceMode == "external" && exercise.weightBasis == "per_side" -> "$display ${snapshot.unit}/side"
+            else -> "$display ${snapshot.unit}"
+        }
+    }
     val summary = listOfNotNull(set.reps?.let { plural(it, "rep") }, set.durationSeconds?.let(::formatSetSeconds), load).joinToString(" · ").ifEmpty { "Logged set" }
     return UndoableSet(exercise.name, summary)
 }

@@ -69,7 +69,7 @@ public sealed class PersonalApiToolGatewayTests
         using var app = await PersonalApiGatewayApp.Create(unit: "lb");
         using var response = await app.Run("get_workout_detail", body: $"{{\"workoutId\":\"{app.WorkoutId}\"}}");
         var set = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["data"]!["exercises"]![0]!["sets"]![0]!;
-        Assert.Equal(220.5, set["weight"]!.GetValue<double>());
+        Assert.Equal(220.46, set["weight"]!.GetValue<double>());
     }
 
     [Fact]

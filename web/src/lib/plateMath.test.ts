@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLATES, defaultBar, loadBar, loadsPlates, plateStep } from './plateMath';
+import { DEFAULT_PLATES, defaultBar, loadBar, loadsPlates, plateGridStep, plateStep } from './plateMath';
 
 describe('loadBar', () => {
   it('loads each side heaviest plate first', () => {
@@ -31,6 +31,10 @@ describe('loadBar', () => {
   it('loads the bar alone for a target at or under it', () => {
     expect(loadBar(15, 20, DEFAULT_PLATES.kg)).toMatchObject({ perSide: [], total: 20, difference: 5, nextUp: null });
   });
+
+  it('does not report tiny fractional misses as exact', () => {
+    expect(loadBar(100.004, 20, DEFAULT_PLATES.kg).difference).toBe(-0.004);
+  });
 });
 
 describe('bar and step defaults', () => {
@@ -40,10 +44,11 @@ describe('bar and step defaults', () => {
     expect(defaultBar('Trap bar', 'kg')).toBe(25);
   });
 
-  it('steps by a pair of the smallest plate', () => {
+  it('steps by a pair of the smallest plate and exposes the finest uneven grid step', () => {
     expect(plateStep(DEFAULT_PLATES.kg, 'kg')).toBe(2.5);
     expect(plateStep(DEFAULT_PLATES.lb, 'lb')).toBe(5);
     expect(plateStep([], 'kg')).toBe(2.5);
+    expect(plateGridStep([25, 10], 'kg')).toBe(10);
   });
 });
 

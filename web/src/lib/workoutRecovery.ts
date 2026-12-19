@@ -4,7 +4,7 @@ import { getRecovery, setLastAccount } from './workoutRecoveryReads';
 import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
 import { storedProvenance, type FillProvenance, type StoredFillProvenance } from './fillProvenance';
-import { withCarriedLoadGrids } from './exerciseLoadGrid';
+import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
 import { applyFocusToRecord } from './workoutFocus';
 import { hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
@@ -102,7 +102,7 @@ export async function refreshRecovery(accountId: string, displayName: string, se
     if (record.operations.length === 0 || sameWorkoutEdits(record.draft, serverSession)) {
       record.draft = serverSession;
       record.operations = record.operations.filter(operation => operation.type !== 'save');
-    }
+    } else record.draft = withUpdatedLoadGrids(record.draft, serverSession);
     applyFocusToRecord(record, serverSession.activeExerciseId, serverSession.activeExerciseUpdatedAt);
     record.conflict = false;
     record.updatedAt = new Date().toISOString();

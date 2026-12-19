@@ -1,8 +1,9 @@
 package com.workoutapp.wear.data
 
-import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.workoutapp.wear.ui.formatLoad
+import com.workoutapp.wear.ui.kgToDisplay
 
 /**
  * Words for queued edits the watch has to drop, so the lifter can re-enter what was logged: dropping
@@ -10,16 +11,20 @@ import com.google.gson.JsonParser
  */
 object LostEditSummary {
     private const val MAX_LISTED = 3
-    private val gson = Gson()
+    private val gson = WearGson
 
     /** "Bench press 60 kg × 8" for a logged set, or null for edits that carry no values worth keeping. */
     fun describe(operation: PendingOperation, unit: String): String? {
         if (operation.type != "set") return null
         val request = runCatching { JsonParser.parseString(operation.requestJson).asJsonObject }.getOrNull() ?: return null
         if (request.get("done")?.takeIf { !it.isJsonNull }?.asBoolean == false) return null
-        val name = exerciseName(operation) ?: "A set"
+        val exercise = exerciseFor(operation)
+        val name = exercise?.name?.takeIf { it.isNotBlank() } ?: "A set"
+        val set = exercise?.sets?.firstOrNull { it.id == operation.setId }
+        val mode = request.get("resistanceMode")?.takeIf { !it.isJsonNull }?.runCatching { asString }?.getOrNull()
+            ?: set?.resistanceMode ?: "external"
         val parts = listOfNotNull(
-            number(request, "weightKg")?.let { kg -> formatLoad(kg, unit) },
+            number(request, "weightKg")?.let { kg -> formatQualifiedLoad(kg, unit, mode, exercise?.weightBasis) },
             number(request, "reps")?.let { "× ${it.toInt()}" },
             number(request, "durationSeconds")?.let { "${it.toInt()} s" }
         )
@@ -35,19 +40,22 @@ object LostEditSummary {
         return if (more > 0) "$shown; +$more more" else shown
     }
 
-    private fun exerciseName(operation: PendingOperation): String? {
+    private fun exerciseFor(operation: PendingOperation): WorkoutExercise? {
         val setId = operation.setId ?: return null
         val baseline = runCatching { gson.fromJson(operation.baselineJson, WorkoutSession::class.java) }.getOrNull() ?: return null
-        return baseline.exercises.firstOrNull { exercise -> exercise.sets.any { it.id == setId } }?.name?.takeIf { it.isNotBlank() }
+        return baseline.exercises.firstOrNull { exercise -> exercise.sets.any { it.id == setId } }
     }
 
     private fun number(request: JsonObject, key: String): Double? =
         request.get(key)?.takeIf { !it.isJsonNull }?.runCatching { asDouble }?.getOrNull()
 
-    private fun formatLoad(kg: Double, unit: String): String {
-        val value = if (unit == "lb") kg * WorkoutRepository.LB_PER_KG else kg
-        val rounded = Math.round(value * 10) / 10.0
-        val text = if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
-        return "$text $unit"
+    private fun formatQualifiedLoad(kg: Double, unit: String, mode: String, weightBasis: String?): String {
+        val display = formatLoad(kgToDisplay(kg, unit))
+        return when {
+            mode == "added" && kg > 0.0 -> "+$display $unit"
+            mode == "assistance" && kg > 0.0 -> "−$display $unit"
+            mode == "external" && weightBasis == "per_side" -> "$display $unit/side"
+            else -> "$display $unit"
+        }
     }
 }

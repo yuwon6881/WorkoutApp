@@ -82,7 +82,7 @@ public sealed class GetWorkoutDetailTool : IAiTool
                     setNumber = s.Position + 1,
                     done = s.Done,
                     warmup = s.Warmup,
-                    weight = ConvertWeight(s.WeightKg, context.WeightUnit),
+                    weight = AiToolUnits.Weight(s.WeightKg, context.WeightUnit),
                     reps = s.Reps,
                     rir = context.TrackRir ? s.Rir : null,
                     rpe = context.TrackRir ? s.Rpe : null,
@@ -109,13 +109,5 @@ public sealed class GetWorkoutDetailTool : IAiTool
             weightUnit = context.WeightUnit,
             exercises = exercisesOutput
         });
-    }
-
-    private static double? ConvertWeight(double? weightKg, string unit)
-    {
-        if (!weightKg.HasValue) return null;
-        if (unit.Equals("lb", StringComparison.OrdinalIgnoreCase))
-            return Math.Round(weightKg.Value * 2.20462, 1);
-        return Math.Round(weightKg.Value, 1);
     }
 }

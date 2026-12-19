@@ -24,6 +24,22 @@ export function withLoadGrid(draft: Session, exerciseId: string, grid: LoadGrid)
   };
 }
 
+/** Adopts server-authoritative load grids onto a draft without touching sets or creating a copy when unchanged. */
+export function withUpdatedLoadGrids(draft: Session, server: Session): Session {
+  let changed = false;
+  const exercises = draft.exercises.map(exercise => {
+    const remote = server.exercises.find(item => item.id === exercise.id);
+    if (!remote || !hasGrid(remote)) return exercise;
+    const sameStep = exercise.loadStepKg === remote.loadStepKg;
+    const sameLoads = (exercise.availableLoadsKg?.length ?? 0) === (remote.availableLoadsKg?.length ?? 0)
+      && (exercise.availableLoadsKg ?? []).every((value, index) => value === remote.availableLoadsKg?.[index]);
+    if (sameStep && sameLoads) return exercise;
+    changed = true;
+    return { ...exercise, loadStepKg: remote.loadStepKg, availableLoadsKg: remote.availableLoadsKg };
+  });
+  return changed ? { ...draft, exercises } : draft;
+}
+
 const hasGrid = (exercise: SessionExercise) => exercise.loadStepKg != null || Boolean(exercise.availableLoadsKg?.length);
 
 /** A set patch answers without load grids (it is the logger's hot path), so a saved copy taken from

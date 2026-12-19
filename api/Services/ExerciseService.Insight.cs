@@ -49,8 +49,10 @@ public sealed partial class ExerciseService
         var clears = await db.ExerciseHistoryClears.AsNoTracking().Where(x => x.ExerciseId == id).OrderByDescending(x => x.ClearedAt)
             .Take(10).Select(x => new ExerciseHistoryClearView(x.ClearedAt, x.RemovedSets, x.AffectedWorkouts)).ToListAsync(ct);
         DateOnly? Day(ExerciseSessionSummary? row) => row is null ? null : LocalDay(row.FinishedAt, zone);
+        var rules = await LoadRuleReader.Read(db, [id], ct);
+        var resolvedLoad = rules.Resolve(id, meta.LoadStepKg, meta.Equipment, meta.LoadModel, meta.LoadStepUnit);
         var sessions = totals?.Sessions ?? 0;
-        return new ExerciseInsight(id, meta.Name, meta.Muscle, meta.Equipment, meta.LoadModel, meta.LoadStepKg,
+        return new ExerciseInsight(id, meta.Name, meta.Muscle, meta.Equipment, meta.LoadModel, resolvedLoad.StepKg,
             meta.IsCustom, meta.Archived, sessions, totals?.Sets ?? 0, totals?.AllSets ?? 0,
             bestE?.RecordEstimated1RmKg, Day(bestE), heaviest?.BestLoadKg, heaviest?.BestLoadReps, Day(heaviest),
             largestSet?.LargestSetVolumeKg, Day(largestSet), largestSession?.VolumeKg, Day(largestSession),

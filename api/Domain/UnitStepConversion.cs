@@ -9,7 +9,8 @@ public static class UnitStepConversion
 
     // Increments that exist on pound and kilogram equipment, smallest plates first.
     private static readonly double[] PoundSteps = [0.5, 1, 1.25, 2, 2.5, .. Enumerable.Range(1, 22).Select(i => i * 5.0)];
-    private static readonly double[] KilogramSteps = [0.25, 0.5, 1, 1.25, 2, 2.5, 4, .. Enumerable.Range(2, 19).Select(i => i * 2.5)];
+    // 4 kg is kept strictly for kettlebells in ConvertLbToKgStep so 7.5–9 lb never map to 4 kg on bars/machines.
+    private static readonly double[] KilogramSteps = [0.25, 0.5, 1, 1.25, 2, 2.5, .. Enumerable.Range(2, 19).Select(i => i * 2.5)];
 
     /// The step in the reading unit, in canonical kg. Unchanged when the units match.
     public static double InUnit(double stepKg, string storedUnit, string unit, string? equipment)

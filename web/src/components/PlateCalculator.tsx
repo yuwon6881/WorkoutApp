@@ -5,7 +5,7 @@ import { Modal, useModalDismiss } from './ui/Modal';
 import { Button } from './ui/Button';
 import { PlateBar, formatPlate as format, plateTone } from './PlateBar';
 import { usePlateSetup } from './usePlateSetup';
-import { BAR_WEIGHTS, PLATE_SETS, defaultBar, loadBar, plateStep } from '../lib/plateMath';
+import { BAR_WEIGHTS, PLATE_SETS, defaultBar, loadBar, plateGridStep } from '../lib/plateMath';
 import { toDisplay, toKg } from '../lib/training';
 import './PlateCalculator.css';
 
@@ -31,7 +31,7 @@ interface PlateCalculatorProps {
 export function PlateCalculator(props: PlateCalculatorProps) {
   return (
     <Modal title="Plate calculator" onClose={props.onClose} className="plate-calculator-sheet" animateExit>
-      <PlateCalculatorBody {...props} />
+      <PlateCalculatorBody key={props.unit} {...props} />
     </Modal>
   );
 }
@@ -46,16 +46,17 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
   const typed = Number(text.replace(',', '.'));
   const target = text.trim() !== '' && Number.isFinite(typed) && typed >= 0 ? typed : null;
   const load = loadBar(target ?? bar, bar, setup.plates);
-  const step = plateStep(setup.plates, unit);
+  const gridStep = plateGridStep(setup.plates, unit);
   const exact = target !== null && load.difference === 0;
   const underBar = target !== null && target < bar;
+  const overLimit = (toKg(load.total, unit) ?? 0) > 1000 + 1e-9;
   const perSideTotal = (load.total - bar) / 2;
 
   const nudge = (direction: 1 | -1) => {
     const base = target ?? bar;
-    // Steps land on the plate grid, so a typed odd weight moves to the next loadable one.
-    const snapped = direction > 0 ? Math.floor((base - bar) / step + 1e-9) * step + bar + step
-      : Math.ceil((base - bar) / step - 1e-9) * step + bar - step;
+    // Steps land on the finest plate-pair grid so uneven plate sets (e.g. 25 and 10) reach every loadable weight.
+    const snapped = direction > 0 ? Math.floor((base - bar) / gridStep + 1e-9) * gridStep + bar + gridStep
+      : Math.ceil((base - bar) / gridStep - 1e-9) * gridStep + bar - gridStep;
     setText(format(Math.max(bar, snapped)));
   };
   const togglePlate = (plate: number) => {
@@ -69,7 +70,7 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
     <>
       <div className="plate-calculator-body">
         <div className="plate-target" role="group" aria-label="Target weight">
-          <Button variant="secondary" className="plate-step" aria-label={`${format(step)} ${unit} lighter`}
+          <Button variant="secondary" className="plate-step" aria-label={`${format(gridStep)} ${unit} lighter`}
             disabled={(target ?? bar) <= bar} onClick={() => nudge(-1)}>
             <Minus size={22} aria-hidden="true" />
           </Button>
@@ -84,13 +85,17 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
                 // Sized to its digits, so the unit sits right after the number.
                 style={{ width: `${Math.max(2, text.length) * 0.62}em` }}
                 aria-invalid={target === null ? true : undefined}
-                onChange={event => setText(event.target.value.replace(/[^0-9.,]/g, ''))}
+                onChange={event => {
+                  const cleaned = event.target.value.replace(/[^0-9.,]/g, '');
+                  const parts = cleaned.split(/[.,]/);
+                  setText(parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : cleaned);
+                }}
                 onFocus={event => event.currentTarget.select()}
               />
               <span className="plate-target-unit" aria-hidden="true">{unit}</span>
             </span>
           </label>
-          <Button variant="secondary" className="plate-step" aria-label={`${format(step)} ${unit} heavier`} onClick={() => nudge(1)}>
+          <Button variant="secondary" className="plate-step" aria-label={`${format(gridStep)} ${unit} heavier`} onClick={() => nudge(1)}>
             <Plus size={22} aria-hidden="true" />
           </Button>
         </div>
@@ -125,6 +130,8 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
 
         {target === null ? (
           <p className="plate-status is-warning" role="status"><TriangleAlert size={15} aria-hidden="true" />Enter a weight to load.</p>
+        ) : overLimit ? (
+          <p className="plate-status is-warning" role="status"><TriangleAlert size={15} aria-hidden="true" />That exceeds the 1,000 kg (2,200 lb) log limit.</p>
         ) : underBar ? (
           <p className="plate-status is-warning" role="status"><TriangleAlert size={15} aria-hidden="true" />That is under the {format(bar)} {unit} bar.</p>
         ) : exact ? (
@@ -173,7 +180,7 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
       <div className="modal-actions">
         {onApply ? <>
           <Button variant="secondary" onClick={dismiss}>Close</Button>
-          <Button variant="primary" disabled={target === null || load.total <= 0}
+          <Button variant="primary" disabled={target === null || load.total <= 0 || overLimit}
             onClick={() => { onApply(toKg(load.total, unit)!); dismiss(); }}>
             Use {format(load.total)} {unit}
           </Button>

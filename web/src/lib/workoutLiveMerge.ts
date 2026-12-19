@@ -1,6 +1,6 @@
 import type { LoggedSet, Session } from '../types';
 import type { WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery';
-import { withCarriedLoadGrids } from './exerciseLoadGrid';
+import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { getRecoveryStorage } from './recoveryStorage';
 import { canRebaseRestOperation, findSetInSession, sameSetContent, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
 import { applyFocusToRecord } from './workoutFocus';
@@ -36,7 +36,7 @@ export function withAdoptedChanges(draft: Session): Session {
 /// the server copy the page was built on.
 export function draftWithStoredChanges(current: Session, shownServer: Session, record: WorkoutRecoveryRecord): Session {
   const merged = withAdoptedChanges(current);
-  if (record.operations.length > 0) return merged;
+  if (record.operations.length > 0) return withUpdatedLoadGrids(merged, record.serverSession);
   if (merged === current) return record.draft;
   // A set or note added here a moment ago is not in the stored copy yet. When the other device left
   // the exercise list alone, that difference is this page's own and must survive the merge.
@@ -63,7 +63,14 @@ export function mergeRemoteChanges(draft: Session, base: Session, remote: Sessio
       if (!baseSet || !remoteSet || set.id === ownSetId || sameSetContent(baseSet, remoteSet)) return set;
       return sameSetContent(set, baseSet) || loggedElsewhere(set, baseSet, remoteSet) ? remoteSet : set;
     });
-    return { ...exercise, sets, note: exercise.note === before.note ? after.note : exercise.note };
+    const remoteHasGrid = after.loadStepKg != null || Boolean(after.availableLoadsKg?.length);
+    const localHasGrid = exercise.loadStepKg != null || Boolean(exercise.availableLoadsKg?.length);
+    const gridChanged = after.loadStepKg !== before.loadStepKg ||
+      JSON.stringify(after.availableLoadsKg ?? null) !== JSON.stringify(before.availableLoadsKg ?? null);
+    const grid = remoteHasGrid && (gridChanged || !localHasGrid)
+      ? { loadStepKg: after.loadStepKg, availableLoadsKg: after.availableLoadsKg }
+      : {};
+    return { ...exercise, ...grid, sets, note: exercise.note === before.note ? after.note : exercise.note };
   });
   const timing = sameTiming(draft, base)
     ? { startedAt: remote.startedAt, pausedAt: remote.pausedAt, pausedSeconds: remote.pausedSeconds } : {};

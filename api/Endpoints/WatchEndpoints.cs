@@ -57,14 +57,14 @@ public static class WatchEndpoints
         app.MapGet("/api/watch/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct)
             => Results.Ok(await WatchWorkoutAccess.ActiveSession(workouts, id, ct)));
         app.MapPatch("/api/watch/workouts/{id:guid}/sets/{setId:guid}", async (Guid id, Guid setId, JsonElement payload,
-            WorkoutService workouts, ProgressionService progression, CancellationToken ct)
-            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.PatchSet(id, setId, WatchWorkoutAccess.SetPatch(payload), ct), progression, ct)));
-        app.MapPost("/api/watch/workouts/{id:guid}/pause", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
-            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.Pause(id, input, ct), progression, ct)));
-        app.MapPost("/api/watch/workouts/{id:guid}/resume", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
-            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.Resume(id, input, ct), progression, ct)));
-        app.MapPost("/api/watch/workouts/{id:guid}/rest", async (Guid id, WorkoutRestMutationInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
-            => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.MutateRest(id, input, ct), progression, ct)));
+            WorkoutService workouts, CancellationToken ct)
+            => Results.Ok(await workouts.WithSessionLoadGrids(await workouts.PatchSet(id, setId, WatchWorkoutAccess.SetPatch(payload), ct), ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/pause", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, CancellationToken ct)
+            => Results.Ok(await workouts.WithSessionLoadGrids(await workouts.Pause(id, input, ct), ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/resume", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, CancellationToken ct)
+            => Results.Ok(await workouts.WithSessionLoadGrids(await workouts.Resume(id, input, ct), ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/rest", async (Guid id, WorkoutRestMutationInput input, WorkoutService workouts, CancellationToken ct)
+            => Results.Ok(await workouts.WithSessionLoadGrids(await workouts.MutateRest(id, input, ct), ct)));
         app.MapPost("/api/watch/workouts/{id:guid}/focus", async (Guid id, WorkoutFocusInput input, WorkoutService workouts, CancellationToken ct)
             => Results.Ok(await workouts.SetActiveExercise(id, input, ct)));
         app.MapPost("/api/watch/workouts/{id:guid}/finish", async (Guid id, WatchFinishInput input,

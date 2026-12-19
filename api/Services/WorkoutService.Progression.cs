@@ -37,7 +37,7 @@ public sealed partial class WorkoutService
         {
             var timedAccount = await LoadRuleReader.ReadAccountContext(db, ct);
             var timedInfo = exercise.ExerciseId is { } timedLoadId
-                ? (await progression.LoadInfo([timedLoadId], ct, timedAccount.Unit, timedAccount)).GetValueOrDefault(timedLoadId) : null;
+                ? (await progression.LoadInfo([timedLoadId], ct, timedAccount.Unit, timedAccount, session.GymProfileId)).GetValueOrDefault(timedLoadId) : null;
             var timedLoads = TimedGrid(timedInfo);
             var timedHistory = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct);
             var timedLast = ProgressionLayoff.Newest(timedHistory.Values.SelectMany(exposures => exposures));
@@ -63,7 +63,7 @@ public sealed partial class WorkoutService
         var bodyWeight = ReadOptional<BodyWeightSnapshot>(session.BodyWeightSnapshotJson);
         var account = await LoadRuleReader.ReadAccountContext(db, ct);
         var userUnit = account.Unit;
-        var info = await progression.LoadInfo([exercise.ExerciseId], ct, userUnit, account);
+        var info = await progression.LoadInfo([exercise.ExerciseId], ct, userUnit, account, session.GymProfileId);
         var step = exercise.ExerciseId is { } id && info.TryGetValue(id, out var found) ? found.StepKg : Progression.DefaultStep(userUnit);
         var histories = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct);
         var lastTrained = ProgressionLayoff.Newest(histories.Values.SelectMany(exposures => exposures));
@@ -291,7 +291,8 @@ public sealed partial class WorkoutService
     {
         if (loads is null || !loads.Adjustable || kg <= 0) return kg;
         var below = loads.AtMost(kg);
-        if (resistanceMode != ResistanceModes.Assistance || Math.Abs(below - kg) < 1e-4) return below;
+        var tol = loads.AvailableLoadsKg is { Count: > 0 } ? .00051 : Math.Min(.00051, loads.StepKg / 4);
+        if (resistanceMode != ResistanceModes.Assistance || below >= kg - tol) return below;
         var above = loads.Next(below);
         return above > below ? above : below;
     }

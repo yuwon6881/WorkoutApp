@@ -104,5 +104,5 @@ public static class LoadRuleReader
 
     public static LoadRule Rule(double? stepKg, string? loadsJson, string unit = WeightUnits.Kg) => new(stepKg, Loads(loadsJson), unit);
 
-    public static List<double>? Loads(string? json) => json is null ? null : Json.Read<List<double>>(json);
+    public static List<double>? Loads(string? json) => string.IsNullOrWhiteSpace(json) ? null : Json.Read<List<double>>(json);
 }

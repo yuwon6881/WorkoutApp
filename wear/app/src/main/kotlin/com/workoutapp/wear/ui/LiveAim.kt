@@ -263,9 +263,14 @@ object LiveAim {
         val listed = grid.availableLoadsKg
         if (!listed.isNullOrEmpty()) {
             val usableListed = listed.filter(usable)
-            val nearest = usableListed.minByOrNull { abs(it - planned) }
+            val below = usableListed.filter { it <= planned + EPSILON }
+            val above = usableListed.filter { it >= planned - EPSILON }
+            val nearestBelow = below.maxOrNull()
+            val nearestAbove = above.minOrNull()
             val candidates = (usableListed + if (zeroAllowed) listOf(0.0) else emptyList()).distinct()
-            return candidates.filter { it == nearest || abs(it - planned) <= reach }
+            return candidates.filter {
+                (zeroAllowed && it == 0.0) || it == nearestBelow || it == nearestAbove || abs(it - planned) <= reach
+            }
         }
         val loads = (0..LOAD_REACH_STEPS * 2).map { i -> roundTo4(planned + (i - LOAD_REACH_STEPS) * grid.stepKg) }.filter(usable)
         return listOf(planned) + loads.filter { abs(it - planned) > EPSILON }

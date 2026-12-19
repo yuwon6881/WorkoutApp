@@ -61,8 +61,8 @@ import kotlin.math.sqrt
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> Unit, onBack: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(LoadEntry.of(load).text) }
-    var untouched by rememberSaveable { mutableStateOf(true) }
+    var text by rememberSaveable(load, unit) { mutableStateOf(LoadEntry.of(load).text) }
+    var untouched by rememberSaveable(load, unit) { mutableStateOf(true) }
     val entry = LoadEntry(text, untouched)
     val accepted = entry.accepted(unit)
     val haptics = LocalHapticFeedback.current

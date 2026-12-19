@@ -17,10 +17,9 @@ import type {
   LoggedSet,
   Preferences,
   Session,
-  SessionExercise,
-  Unit
+  SessionExercise
 } from '../types';
-import { api } from '../lib/api';
+import { useActiveExerciseLoads } from './useActiveExerciseLoads';
 import { exerciseRestLabel } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
@@ -40,7 +39,6 @@ import { WorkoutWarmupButton } from './WorkoutWarmupButton';
 import { WorkoutUpNext } from './WorkoutUpNext';
 import { WorkoutExerciseRestDialog } from './WorkoutExerciseRestDialog';
 import { warmupOffer, withWarmups } from '../lib/workoutWarmups';
-import { exerciseLoadGrid } from '../lib/exerciseLoadGrid';
 import { DemoLink } from './ui/DemoLink';
 import { isTimedExercise } from '../lib/setDuration';
 import { useTrackRir } from '../lib/trackRir';
@@ -101,7 +99,6 @@ export function WorkoutActiveExercise({
   const [restTimerOpen, setRestTimerOpen] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const [blockedSetId, setBlockedSetId] = useState<string | null>(null);
-  const [focusedLoads, setFocusedLoads] = useState<Pick<Exercise, 'loadStepKg' | 'availableLoadsKg'> | null>(null);
   // Set once a library read has answered, so an exercise the library no longer lists (an archived
   // custom one still in a saved plan) reads as missing rather than as still loading.
   const [catalogAnswered, setCatalogAnswered] = useState(false);
@@ -173,22 +170,7 @@ export function WorkoutActiveExercise({
   const workingSets = exercise.sets.filter(s => !s.warmup);
   const hasCompletedSets = exercise.sets.some(s => s.done);
   const libraryExercise = exercises.find(item => item.id === exercise.exerciseId);
-  // The gym grid the server resolved onto the workout, the same one live re-aiming uses.
-  const hasSessionGrid = exercise.loadStepKg != null || Boolean(exercise.availableLoadsKg?.length);
-  const sessionGrid = hasSessionGrid ? exerciseLoadGrid(exercise, exercises, unit) : null;
-  const sessionLoads = sessionGrid ? { loadStepKg: sessionGrid.stepKg, availableLoadsKg: sessionGrid.availableLoadsKg } : null;
-  useEffect(() => {
-    setFocusedLoads(null);
-    if (hasSessionGrid || libraryExercise || !exercise.exerciseId || !loadAdjustable(exercise)) return;
-    const controller = new AbortController();
-    void api.exerciseLoadSettings(exercise.exerciseId, unit, controller.signal).then(settings => {
-      if (!controller.signal.aborted) setFocusedLoads(settings);
-    }).catch(() => { /* Explicit load entry and durable offline logging remain available. */ });
-    return () => controller.abort();
-  }, [exercise.exerciseId, exercise.loadModel, libraryExercise, hasSessionGrid, unit]);
-  const [savedLoads, setSavedLoads] = useState<{ exerciseId: string; unit: Unit; settings: WeightSettings } | null>(null);
-  const resolvedLoads = savedLoads && savedLoads.exerciseId === exercise.exerciseId && savedLoads.unit === unit
-    ? savedLoads.settings : sessionLoads ?? libraryExercise ?? focusedLoads;
+  const { resolvedLoads, useSaved, rememberSavedLoads } = useActiveExerciseLoads(exercise, exercises, libraryExercise, unit);
   const rowExercise = useMemo(() => ({ id: exercise.id, name: exercise.name, loadModel: exercise.loadModel,
     trackingMode: exercise.trackingMode, weightBasis: exercise.weightBasis }),
   [exercise.id, exercise.name, exercise.loadModel, exercise.trackingMode, exercise.weightBasis]);
@@ -214,7 +196,11 @@ export function WorkoutActiveExercise({
     }
   }), []);
   const unplanned = isUnplannedWorkout(draft);
-  const warmups = unplanned ? null : warmupOffer(draft, index, exercises, unit);
+  const warmupDraft = useSaved && resolvedLoads
+    ? { ...draft, exercises: draft.exercises.map((item, i) => i === index
+      ? { ...item, loadStepKg: resolvedLoads.loadStepKg, availableLoadsKg: resolvedLoads.availableLoadsKg } : item) }
+    : draft;
+  const warmups = unplanned ? null : warmupOffer(warmupDraft, index, exercises, unit);
   const restSeconds = exerciseRestSeconds(exercise, defaultRestSeconds, restMode);
   const nextUnloggedWorkingIndex = workingSets.findIndex(s => !s.done);
   // The row the lifter is on: the first set, warm-up or working, still to log.
@@ -429,7 +415,7 @@ export function WorkoutActiveExercise({
           <div className="modal-body">
             {libraryExercise ? <ExerciseLoadSettings exerciseId={libraryExercise.id} exerciseName={exercise.name} unit={unit} editor
               perSide={canEnterPerSide(libraryExercise)} onClose={closeWeights} onChanged={settings => {
-                setSavedLoads({ exerciseId: libraryExercise.id, unit, settings });
+                rememberSavedLoads(libraryExercise.id, settings);
                 return onWeightSettingsSaved?.(libraryExercise.id, settings);
               }} /> : catalogError
               ? <CardFeedback message={catalogError} action={{ label: 'Retry', onClick: loadCatalog }} />

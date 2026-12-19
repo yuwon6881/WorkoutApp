@@ -24,7 +24,7 @@ public sealed class ProgressionService(AppDb db)
     /// The load rule each exercise is progressed with: its own setting, then the account's rule
     /// for its equipment, then the seed-owned or custom exercise default.
     public async Task<Dictionary<Guid, ExerciseLoadInfo>> LoadInfo(IEnumerable<Guid?> exerciseIds, CancellationToken ct,
-        string? unit = null, AccountLoadContext? account = null)
+        string? unit = null, AccountLoadContext? account = null, Guid? gymProfileId = null)
     {
         var ids = exerciseIds.Where(id => id != null).Select(id => id!.Value).Distinct().ToList();
         if (ids.Count == 0) return [];
@@ -45,7 +45,7 @@ public sealed class ProgressionService(AppDb db)
             foreach (var row in custom)
                 rows.Add((row.Id, row.LoadModel, row.LoadStepKg, row.LoadStepUnit, row.Equipment));
         }
-        var rules = await LoadRuleReader.Read(db, ids, ct, unit, account);
+        var rules = await LoadRuleReader.Read(db, ids, ct, unit, account, gymProfileId);
         var output = new Dictionary<Guid, ExerciseLoadInfo>();
         foreach (var row in rows)
         {

@@ -61,7 +61,8 @@ export function loadBar(target: number, bar: number, plates: readonly number[]):
   }
   const loadedSide = perSide.reduce((sum, item) => sum + item.count * units(item.plate), 0);
   const total = (units(bar) + 2 * loadedSide) / 100;
-  const difference = Math.round((total - target) * 100) / 100;
+  const rawDiff = total - target;
+  const difference = Math.abs(rawDiff) < 1e-9 ? 0 : Math.round(rawDiff * 1000) / 1000;
   const smallest = sorted.at(-1);
   const nextUp = difference < 0 && smallest !== undefined ? (units(total) + 2 * units(smallest)) / 100 : null;
   return { perSide, total, difference, nextUp };
@@ -71,6 +72,21 @@ export function loadBar(target: number, bar: number, plates: readonly number[]):
 export function plateStep(plates: readonly number[], unit: Unit): number {
   const smallest = Math.min(...plates.filter(plate => plate > 0));
   return Number.isFinite(smallest) ? smallest * 2 : unit === 'lb' ? 5 : 2.5;
+}
+
+function gcd(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) { [x, y] = [y, x % y]; }
+  return x;
+}
+
+/// The finest increment a pair of plates can form (smaller than `plateStep` when plates do not
+/// divide evenly, e.g. 25 and 10 -> 10 kg total instead of 20 kg).
+export function plateGridStep(plates: readonly number[], unit: Unit): number {
+  const sizes = plates.filter(plate => plate > 0).map(units);
+  if (!sizes.length) return plateStep(plates, unit);
+  return (sizes.reduce(gcd) * 2) / 100;
 }
 
 /// A plate's height on the drawn bar, relative to the heaviest plate a gym uses.

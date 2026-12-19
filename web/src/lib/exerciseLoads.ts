@@ -63,10 +63,13 @@ export function describeSource(source: LoadSource | undefined, group: string | n
 
 export function nextAvailableLoad(value: number | null, weights: readonly number[], direction: 1 | -1): number | null {
   if (!weights.length) return value;
-  if (value === null) return weights[0];
-  return direction === 1
-    ? weights.find(weight => weight > value + 0.00051) ?? value
-    : [...weights].reverse().find(weight => weight < value - 0.00051) ?? value;
+  if (value === null) return direction === 1 ? Math.min(...weights) : null;
+  if (direction === 1) {
+    const above = weights.filter(weight => weight > value + 0.00051);
+    return above.length ? Math.min(...above) : value;
+  }
+  const below = weights.filter(weight => weight < value - 0.00051);
+  return below.length ? Math.max(...below) : value;
 }
 
 /// Step between distinct display values so rounding a listed load cannot make the next press repeat it.
@@ -74,9 +77,21 @@ export function nextAvailableDisplayLoad(value: number | null, weights: readonly
   return nextAvailableLoad(value, weights.map(weight => toDisplay(weight, unit)!), direction);
 }
 
-/// Match a visible gym load back to its canonical value before saving.
+/// Match a visible gym load back to its canonical value before saving (tolerating 3-decimal kg or
+/// 2-decimal lb rounding of converted weights, matching Wear's CanonicalLoad).
 export function availableLoadAtDisplay(value: number | null, weights: readonly number[], unit: Unit): number | undefined {
-  return value === null ? undefined : weights.find(weight => toDisplay(weight, unit) === value);
+  if (value === null || !weights.length) return undefined;
+  let best: number | undefined;
+  let bestDiff = 0.005;
+  for (const weight of weights) {
+    const diff = Math.abs(toDisplay(weight, unit)! - value);
+    if (diff === 0) return weight;
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = weight;
+    }
+  }
+  return best;
 }
 
 /// Only an exercise that moves an external or added load has weights to configure.

@@ -68,7 +68,9 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
         Validation.Require(input.TrackingMode is null || TrackingModes.All.Contains(input.TrackingMode), "Choose reps or time.");
         LoadRuleValidation.ValidateStep(input.LoadStepKg);
         var unit = await LoadRuleReader.AccountUnit(db, ct);
-        var appStep = input.LoadModel == LoadModels.FullBodyweight ? Progression.DefaultStep(unit) : Progression.StepForEquipment(equipment, unit);
+        var appStep = input.LoadModel == LoadModels.FullBodyweight ? Progression.DefaultStep(unit)
+            : input.LoadModel is LoadModels.BodyweightContextOnly or LoadModels.RepsOnly ? 0
+            : Progression.StepForEquipment(equipment, unit);
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var normalized = CatalogService.Normalize(input.Name);
         var sharedNames = await db.Exercises.AsNoTracking().Where(x => x.Active).Select(x => x.Name).ToListAsync(ct);
@@ -88,8 +90,9 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
             SecondaryMusclesJson = Json.Write(CatalogService.NormalizeMuscles(muscle, secondaryMuscles))
         };
         db.CustomExercises.Add(row);
-        // A step typed for this exercise is its own rule, so an equipment default never overrides it.
-        if (input.LoadStepKg is { } own && Math.Abs(own - appStep) > 1e-9)
+        // A step typed for this exercise is its own rule, so an equipment default never overrides it
+        // even when the typed step happens to match the app default.
+        if (input.LoadStepKg is { } own)
             db.ExerciseLoadSettings.Add(new ExerciseLoadSetting
             {
                 UserId = row.UserId, GymProfileId = await GymProfiles.EnsureActive(db, ct), Id = row.Id, LoadStepKg = own,
@@ -207,16 +210,16 @@ public sealed partial class ExerciseService(AppDb db, IMemoryCache? cache = null
 
     // Weight basis, tracking mode and secondary muscles ride along so the details of an exercise
     // that has left the library (an archived custom one) still read its numbers the way it logged them.
-    private async Task<(string Name, string Muscle, string Equipment, string Category, string LoadModel, double LoadStepKg, bool IsCustom, bool Archived,
+    private async Task<(string Name, string Muscle, string Equipment, string Category, string LoadModel, double LoadStepKg, string LoadStepUnit, bool IsCustom, bool Archived,
         string WeightBasis, string TrackingMode, List<string> SecondaryMuscles)> Metadata(Guid id, CancellationToken ct)
     {
         var catalogRow = await db.Exercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (catalogRow != null)
-            return (catalogRow.Name, catalogRow.Muscle, catalogRow.Equipment, catalogRow.Category, catalogRow.LoadModel, catalogRow.LoadStepKg, false, !catalogRow.Active,
+            return (catalogRow.Name, catalogRow.Muscle, catalogRow.Equipment, catalogRow.Category, catalogRow.LoadModel, catalogRow.LoadStepKg, WeightUnits.Kg, false, !catalogRow.Active,
                 catalogRow.WeightBasis, TrackingModes.Normalize(catalogRow.TrackingMode), SecondaryMuscles(catalogRow.Muscle, catalogRow.SecondaryMusclesJson));
         var custom = await db.CustomExercises.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         Validation.Require(custom != null, "That exercise no longer exists.", 404);
-        return (custom!.Name, custom.Muscle, custom.Equipment, custom.Category, custom.LoadModel, custom.LoadStepKg, true, custom.Archived,
+        return (custom!.Name, custom.Muscle, custom.Equipment, custom.Category, custom.LoadModel, custom.LoadStepKg, custom.LoadStepUnit, true, custom.Archived,
             custom.WeightBasis, TrackingModes.Normalize(custom.TrackingMode), SecondaryMuscles(custom.Muscle, custom.SecondaryMusclesJson));
     }
 

@@ -99,9 +99,16 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const prescribedPercentage = percentagePrescription(targetPlan?.loadText, targetPlan?.notes);
   const targetDescription = `set-target-reason-${set.id}`;
   // The next load the exercise allows: its own weight list when it has one, else its increment.
-  const steppedLoadKg = (fromKg: number | null, direction: 1 | -1): number | null => availableLoadsKg?.length
-    ? nextAvailableLoad(fromKg, availableLoadsKg, direction)
-    : Math.max(0, (fromKg ?? 0) + direction * stepKg);
+  const hasList = Boolean(availableLoadsKg?.length);
+  const fixedLoad = !hasList && stepKg <= 0;
+  const roundLoad = (value: number) => Number(value.toFixed(6));
+  const steppedLoadKg = (fromKg: number | null, direction: 1 | -1): number | null => {
+    if (hasList) return nextAvailableLoad(fromKg, availableLoadsKg!, direction);
+    if (stepKg <= 0) return fromKg;
+    if (fromKg === null) return direction === 1 ? 0 : null;
+    if (direction === 1) return fromKg >= 1000 ? fromKg : Math.min(1000, roundLoad(fromKg + stepKg));
+    return fromKg <= 0 ? null : Math.max(0, roundLoad(fromKg - stepKg));
+  };
   const canonicalLoad = (value: number | null) => availableLoadAtDisplay(value, availableLoadsKg ?? [], unit) ?? toKg(value, unit);
   const remove = () => {
     discardStopwatch(set.id);
@@ -151,15 +158,17 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
           value={shown}
           validate={value => validateLoggedWeight(canonicalLoad(value))}
           onStep={(direction, typed) => {
+            if (fixedLoad) return;
             const next = steppedLoadKg(typed === undefined ? set.weightKg : canonicalLoad(typed), direction);
             if (!validateLoggedWeight(next)) editSet(ei, si, { weightKg: next });
           }}
           keypad={{
-            label: `${exercise.name} set ${si + 1}`,
+            label: `${exercise.name} set ${si + 1}${exercise.weightBasis === 'per_side' ? ' (per side)' : ''}`,
             unit,
-            stepLabel: availableLoadsKg?.length ? null : formatTypedNumber(toDisplay(stepKg, unit), 2),
-            stepFrom: (from, direction) => availableLoadsKg?.length
-              ? nextAvailableDisplayLoad(from, availableLoadsKg, direction, unit)
+            stepLabel: hasList || fixedLoad ? null : formatTypedNumber(toDisplay(stepKg, unit), 3),
+            stepDisabled: fixedLoad,
+            stepFrom: (from, direction) => hasList
+              ? nextAvailableDisplayLoad(from, availableLoadsKg!, direction, unit)
               : toDisplay(steppedLoadKg(toKg(from, unit), direction), unit)
           }}
           // Correcting a logged set keeps it logged; only the log button unlogs a set.

@@ -94,7 +94,8 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<Exercise>().HasIndex(x => x.Slug).IsUnique();
         m.Entity<Exercise>().Property(x => x.Slug).HasMaxLength(120);
         m.Entity<Exercise>().Property(x => x.Name).HasMaxLength(160);
-        m.Entity<Exercise>().Property(x => x.LoadStepKg).HasDefaultValue(2.5);
+        // Sentinel -1 lets explicit LoadStepKg = 0 persist instead of EF treating 0 as unset and using 2.5.
+        m.Entity<Exercise>().Property(x => x.LoadStepKg).HasDefaultValue(2.5).HasSentinel(-1);
         m.Entity<Exercise>().Property(x => x.LoadModel).HasDefaultValue("external");
         m.Entity<Exercise>().Property(x => x.WeightBasis).HasMaxLength(16).HasDefaultValue(WeightBases.Total);
         m.Entity<Exercise>().ToTable("Exercises", t =>
@@ -143,7 +144,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             t.HasCheckConstraint("CK_EquipmentLoadDefaults_LoadStepUnit", StepUnit());
         });
         m.Entity<CustomExercise>().Property(x => x.Name).HasMaxLength(160);
-        m.Entity<CustomExercise>().Property(x => x.LoadStepKg).HasDefaultValue(2.5);
+        m.Entity<CustomExercise>().Property(x => x.LoadStepKg).HasDefaultValue(2.5).HasSentinel(-1);
         m.Entity<CustomExercise>().Property(x => x.LoadStepUnit).HasDefaultValue(WeightUnits.Kg);
         m.Entity<ExerciseLoadSetting>().Property(x => x.LoadStepUnit).HasDefaultValue(WeightUnits.Kg);
         m.Entity<EquipmentLoadDefault>().Property(x => x.LoadStepUnit).HasDefaultValue(WeightUnits.Kg);

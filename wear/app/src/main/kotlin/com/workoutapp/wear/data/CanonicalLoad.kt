@@ -23,9 +23,11 @@ internal fun resolveCanonicalWeightKg(
         startingLoadKg(set, aim, carriedKg)
     }
     val baselineDisplay = baselineKg?.let { if (snapshot.unit == "lb") it * WorkoutRepository.LB_PER_KG else it }
-    val listedKg = displayWeight?.let { entered -> exercise.availableLoadsKg?.firstOrNull { load ->
-        kotlin.math.abs((if (snapshot.unit == "lb") load * WorkoutRepository.LB_PER_KG else load) - entered) < 0.005
-    } }
+    val listedKg = if (!loadEditable) null else displayWeight?.let { entered ->
+        exercise.availableLoadsKg?.map { load ->
+            load to kotlin.math.abs((if (snapshot.unit == "lb") load * WorkoutRepository.LB_PER_KG else load) - entered)
+        }?.filter { (_, diff) -> diff < 0.005 }?.minByOrNull { (_, diff) -> diff }?.first
+    }
     return if (displayWeight != null && baselineDisplay != null && kotlin.math.abs(displayWeight - baselineDisplay) < 1e-9)
         baselineKg else listedKg ?: displayWeight?.let { if (snapshot.unit == "lb") it / WorkoutRepository.LB_PER_KG else it }
 }

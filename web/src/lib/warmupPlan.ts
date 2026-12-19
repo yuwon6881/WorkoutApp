@@ -111,7 +111,7 @@ export function warmupSteps(context: WarmupContext, count: number): WarmupStep[]
     // A light first step of a longer barbell ramp is just the empty bar: a few kilos over it add
     // nothing. A lone warm-up does the priming alone, so it stays at its share of the working load.
     const opensWithBar = index === 0 && bar !== null && schedule.length > 1 && raw < bar * 2;
-    const target = opensWithBar ? bar : index === 0 && context.entry === 'added' ? 0 : raw;
+    const target = opensWithBar ? bar : index === 0 && schedule.length > 1 && context.entry === 'added' ? 0 : raw;
     // An unloaded bodyweight set uses none of the listed add-on weights.
     const load = context.entry === 'added' && target <= 0 ? 0
       : snapDown(Math.max(floor, target), context.grid, floor, bar ?? 0);

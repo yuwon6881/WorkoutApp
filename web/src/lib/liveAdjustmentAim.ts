@@ -63,10 +63,14 @@ function nearbyLoads(planned: number, grid: LoadGrid, zeroAllowed: boolean): num
   const reach = LOAD_REACH_STEPS * Math.max(grid.stepKg, Math.abs(planned) * 0.05, 0.5);
   if (grid.availableLoadsKg?.length) {
     const listed = grid.availableLoadsKg.filter(usable);
-    const nearest = listed.reduce<number | null>((best, load) =>
-      best === null || Math.abs(load - planned) < Math.abs(best - planned) ? load : best, null);
+    // Keep the closest listed weight on each side so wide or equidistant gaps can still move either way.
+    const below = listed.filter(load => load <= planned + EPSILON);
+    const above = listed.filter(load => load >= planned - EPSILON);
+    const nearestBelow = below.length ? Math.max(...below) : null;
+    const nearestAbove = above.length ? Math.min(...above) : null;
     const candidates = [...new Set([...listed, ...(zeroAllowed ? [0] : [])])];
-    return candidates.filter(load => load === nearest || Math.abs(load - planned) <= reach);
+    return candidates.filter(load =>
+      (zeroAllowed && load === 0) || load === nearestBelow || load === nearestAbove || Math.abs(load - planned) <= reach);
   }
   const loads = Array.from({ length: LOAD_REACH_STEPS * 2 + 1 }, (_, i) => Number((planned + (i - LOAD_REACH_STEPS) * grid.stepKg).toFixed(4)))
     .filter(usable);

@@ -13,6 +13,7 @@ export type LoadKeypadOptions = {
   label: string;
   unit: string;
   stepLabel: string | null;
+  stepDisabled?: boolean;
   /** The next allowed load from the one shown, in the display unit. */
   stepFrom: (from: number | null, direction: 1 | -1) => number | null;
 };
@@ -111,6 +112,7 @@ export function WorkoutLoadInput({
           unit={keypad.unit}
           value={value}
           stepLabel={keypad.stepLabel}
+          stepDisabled={keypad.stepDisabled}
           onStep={keypad.stepFrom}
           validate={validate}
           onSave={commit}

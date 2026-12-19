@@ -39,8 +39,10 @@ fun ConflictReview(
     val localSet = operation?.setId?.let { id -> snapshot.session.exercises.asSequence().flatMap { it.sets.asSequence() }.firstOrNull { it.id == id } }
     val remoteSet = operation?.setId?.let { id -> remote?.exercises?.asSequence()?.flatMap { it.sets.asSequence() }?.firstOrNull { it.id == id } }
     val finishAlreadyDone = operation?.type == "finish" && remote?.active == false
-    val exerciseName = operation?.setId?.let { id -> snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == id } }?.name }
-    val timed = operation?.setId?.let { id -> snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == id } }?.trackingMode == "duration" } == true
+    val exercise = operation?.setId?.let { id -> snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == id } } }
+    val exerciseName = exercise?.name
+    val timed = exercise?.trackingMode == "duration"
+    val weightBasis = exercise?.weightBasis
 
     val subtitle = if (finishAlreadyDone) "Finished in WorkoutApp" else exerciseName
     WearListScreen { spec ->
@@ -58,8 +60,8 @@ fun ConflictReview(
             )
         }
         if (localSet != null || remoteSet != null) {
-            item { ComparisonCard("WorkoutApp", conflictSetLines(remoteSet, unit, snapshot.trackRir, timed), highlighted = false, spec = spec, scope = this) }
-            item { ComparisonCard("This watch", conflictSetLines(localSet, unit, snapshot.trackRir, timed), highlighted = true, spec = spec, scope = this) }
+            item { ComparisonCard("WorkoutApp", conflictSetLines(remoteSet, unit, snapshot.trackRir, timed, weightBasis), highlighted = false, spec = spec, scope = this) }
+            item { ComparisonCard("This watch", conflictSetLines(localSet, unit, snapshot.trackRir, timed, weightBasis), highlighted = true, spec = spec, scope = this) }
         } else if (remote != null) {
             val (remoteLines, watchLines) = conflictSessionLines(snapshot, operation, remote)
             item { ComparisonCard("WorkoutApp", remoteLines, highlighted = false, spec = spec, scope = this) }
@@ -159,9 +161,17 @@ private fun watchRestActionLabel(operation: PendingOperation): String {
     }
 }
 
-internal fun conflictSetLines(set: WorkoutSet?, unit: String, trackRir: Boolean, timed: Boolean): ConflictLines {
+internal fun conflictSetLines(set: WorkoutSet?, unit: String, trackRir: Boolean, timed: Boolean, weightBasis: String? = null): ConflictLines {
     if (set == null) return ConflictLines(listOf("Set removed"))
-    val load = set.weightKg?.let { "${formatLoad(kgToDisplay(it, unit))}\u00A0$unit" }
+    val load = set.weightKg?.let { kg ->
+        val display = formatLoad(kgToDisplay(kg, unit))
+        when {
+            set.resistanceMode == "added" && kg > 0.0 -> "+$display\u00A0$unit"
+            set.resistanceMode == "assistance" && kg > 0.0 -> "−$display\u00A0$unit"
+            set.resistanceMode == "external" && weightBasis == "per_side" -> "$display\u00A0$unit/side"
+            else -> "$display\u00A0$unit"
+        }
+    }
     val isTimed = timed || set.durationSeconds != null
     val performed = if (isTimed) formatSetSeconds(set.durationSeconds) else set.reps?.let { "$it\u00A0reps" }
     // "9 × 77.5 kg" is the lifter's own shorthand for the same set when the spelled-out form does not fit.

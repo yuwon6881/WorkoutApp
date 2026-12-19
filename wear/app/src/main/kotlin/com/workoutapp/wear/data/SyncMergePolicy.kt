@@ -21,7 +21,13 @@ object SyncMergePolicy {
         for (field in fields) {
             val baseValue = gson.toJsonTree(readField(baselineSet, field)) ?: JsonNull.INSTANCE
             val remoteValue = gson.toJsonTree(readField(remoteSet, field)) ?: JsonNull.INSTANCE
-            if (remoteValue != baseValue) return null
+            if (field == "weightKg") {
+                val baseNum = baseValue.takeIf { it.isJsonPrimitive }?.asDouble
+                val remoteNum = remoteValue.takeIf { it.isJsonPrimitive }?.asDouble
+                val sameWeight = if (baseNum == null || remoteNum == null) baseNum == remoteNum
+                    else kotlin.math.abs(baseNum - remoteNum) < 1e-6
+                if (!sameWeight) return null
+            } else if (remoteValue != baseValue) return null
         }
         return request
     }
@@ -61,10 +67,13 @@ object SyncMergePolicy {
     private fun sameLoggedValues(request: JsonObject?, set: WorkoutSet?): Boolean {
         if (request == null || set == null) return false
         fun number(field: String): Double? = request.get(field)?.takeUnless { it.isJsonNull }?.asDouble
-        fun same(left: Double?, right: Double?) = if (left == null || right == null) left == right else kotlin.math.abs(left - right) < 1e-6
+        fun text(field: String): String? = request.get(field)?.takeUnless { it.isJsonNull }?.asString
+        fun same(left: Double?, right: Double?, tol: Double = 1e-6) =
+            if (left == null || right == null) left == right else kotlin.math.abs(left - right) < tol
         return request.get("done")?.asBoolean == set.done &&
-            same(number("weightKg"), set.weightKg) && same(number("reps"), set.reps?.toDouble()) &&
-            same(number("durationSeconds"), set.durationSeconds?.toDouble()) && same(number("rpe"), set.rpe?.toDouble())
+            same(number("weightKg"), set.weightKg, 0.005) && same(number("reps"), set.reps?.toDouble()) &&
+            same(number("durationSeconds"), set.durationSeconds?.toDouble()) && same(number("rpe"), set.rpe?.toDouble()) &&
+            text("rir") == set.rir
     }
 
     fun rebaseTiming(operation: PendingOperation, remote: WorkoutSession): JsonObject? {
@@ -83,16 +92,27 @@ object SyncMergePolicy {
     fun rebaseFinish(operation: PendingOperation, remote: WorkoutSession): JsonObject? {
         if (!remote.active) return null
         val baseline = readBaseline(operation) ?: return null
-        if (withoutOpenValues(remote, baseline).copy(revision = baseline.revision, rest = baseline.rest) != baseline) return null
+        if (normalizedForFinish(remote, baseline) != normalizedForFinish(baseline, baseline)) return null
         return readRequest(operation)
     }
 
-    /** [remote] with every set that is open on both sides read as [baseline] has it. */
-    private fun withoutOpenValues(remote: WorkoutSession, baseline: WorkoutSession): WorkoutSession {
+    /** Strips transient metadata (load grids, focus, rest, revision, bodyweight) and open-set guesses. */
+    private fun normalizedForFinish(session: WorkoutSession, baseline: WorkoutSession): WorkoutSession {
         val open = baseline.exercises.flatMap { it.sets }.filter { !it.done }.associateBy { it.id }
-        return remote.copy(exercises = remote.exercises.map { exercise ->
-            exercise.copy(sets = exercise.sets.map { set -> if (set.done) set else open[set.id] ?: set })
-        })
+        return session.copy(
+            revision = baseline.revision,
+            rest = baseline.rest,
+            bodyWeight = baseline.bodyWeight,
+            activeExerciseId = baseline.activeExerciseId,
+            activeExerciseUpdatedAt = baseline.activeExerciseUpdatedAt,
+            exercises = session.exercises.map { exercise ->
+                exercise.copy(
+                    loadStepKg = null,
+                    availableLoadsKg = null,
+                    sets = exercise.sets.map { set -> if (set.done) set else open[set.id] ?: set }
+                )
+            }
+        )
     }
 
     /** A rest change rebases over unrelated edits, never over a rest that changed meanwhile. */

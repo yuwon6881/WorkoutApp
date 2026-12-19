@@ -141,7 +141,7 @@ public sealed class GetWorkoutHistoryTool : IAiTool
                     completedSets = doneSets.Count,
                     topSet = topSet == null ? null : new
                     {
-                        weight = ConvertWeight(topSet.WeightKg, context.WeightUnit),
+                        weight = AiToolUnits.Weight(topSet.WeightKg, context.WeightUnit),
                         reps = topSet.Reps,
                         rir = context.TrackRir ? topSet.Rir : null,
                         rpe = context.TrackRir ? topSet.Rpe : null,
@@ -174,13 +174,5 @@ public sealed class GetWorkoutHistoryTool : IAiTool
             count = result.Count,
             workouts = result
         }, truncated: totalMatches > limit);
-    }
-
-    private static double? ConvertWeight(double? weightKg, string unit)
-    {
-        if (!weightKg.HasValue) return null;
-        if (unit.Equals("lb", StringComparison.OrdinalIgnoreCase))
-            return Math.Round(weightKg.Value * 2.20462, 1);
-        return Math.Round(weightKg.Value, 1);
     }
 }

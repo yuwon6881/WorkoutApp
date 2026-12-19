@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import type { Unit } from '../types';
 import { displayLoadSetting, loadSettingToKg, type LoadRule } from '../lib/exerciseLoads';
+import { parseTypedNumber } from '../lib/numberInput';
 import { validateExerciseLoads } from '../lib/validation';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -32,9 +33,10 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
   const [fieldError, setFieldError] = useState('');
   const stepField = useRef<HTMLInputElement>(null);
   const presets = unit === 'kg' ? [0.5, 1, 1.25, 2, 2.5, 5, 10, 20, 50] : [1, 2.5, 5, 10, 15, 20, 25, 50, 100, 110];
+  const parsedStep = parseTypedNumber(step, { decimals: 3 })?.value ?? null;
   function move(direction: 1 | -1) {
-    const current = Number(step);
-    const next = direction === 1 ? presets.find(value => value > current + 1e-8) : [...presets].reverse().find(value => value < current - 1e-8);
+    if (parsedStep === null || !Number.isFinite(parsedStep)) return;
+    const next = direction === 1 ? presets.find(value => value > parsedStep + 1e-8) : [...presets].reverse().find(value => value < parsedStep - 1e-8);
     if (next !== undefined) setStep(String(next));
     setFieldError('');
   }
@@ -43,15 +45,23 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
     setFieldError('');
   }
   function submit() {
+    // Saving an untouched fixed-step rule keeps its original unit on the server instead of overwriting it.
+    if (hasOwnRule && mode === 'increment' && rule.loadStepKg !== null && rule.loadStepKg > 0 &&
+      rule.availableLoadsKg === null && step === initialStep) {
+      onCancel();
+      return;
+    }
     const raw = mode === 'weights' ? weights.join(', ') : mode === 'reps' ? '0' : step;
-    const values = mode === 'weights' ? weights : [mode === 'reps' ? 0 : step === initialStep && effectiveStep != null ? effectiveStep : loadSettingToKg(Number(step), unit)];
+    const enteredStep = mode === 'increment' ? parsedStep : null;
+    const values = mode === 'weights' ? weights
+      : [mode === 'reps' ? 0 : step === initialStep && effectiveStep != null ? effectiveStep : loadSettingToKg(enteredStep ?? NaN, unit)];
     const invalid = mode === 'increment' && raw.trim() && values[0] === 0
       ? 'Enter an increment greater than zero, or choose Reps only.'
       : validateExerciseLoads(raw, values, mode === 'weights');
     if (invalid) { setFieldError(invalid); if (mode === 'increment') stepField.current?.focus(); return; }
     onSubmit(mode === 'weights' ? { loadStepKg: null, availableLoadsKg: values } : { loadStepKg: values[0], availableLoadsKg: null });
   }
-  const perSideText = perSide && Number(step) > 0 ? ` ${Number((Number(step) / 2).toFixed(3))}\u00a0${unit} per side.` : '';
+  const perSideText = perSide && parsedStep !== null && parsedStep > 0 ? ` ${Number((parsedStep / 2).toFixed(3))}\u00a0${unit} per side.` : '';
   return <form className="load-rule-editor" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
     {!hasOwnRule && inheritText && <p className="load-rule-source">{inheritText}</p>}
     <div className="load-rule-mode">
@@ -60,12 +70,12 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
     </div>
     {mode === 'increment' && <div className="load-rule-body">
       <div className="load-stepper">
-        <Button className="load-stepper-minus" aria-label="Decrease increment" disabled={busy || Number(step) <= presets[0]} onClick={() => move(-1)}>
+        <Button className="load-stepper-minus" aria-label="Decrease increment" disabled={busy || parsedStep === null || parsedStep <= presets[0]} onClick={() => move(-1)}>
           <Minus size={16} aria-hidden="true" />
         </Button>
-        <Field ref={stepField} className="load-stepper-field" name={`${name}-increment`} label={`Weight increase (${unit})`} type="number" min="0" step="any" inputMode="decimal"
+        <Field ref={stepField} className="load-stepper-field" name={`${name}-increment`} label={`Weight increase (${unit})`} type="text" inputMode="decimal"
           value={step} error={fieldError} disabled={busy} onChange={event => { setStep(event.target.value); setFieldError(''); }} />
-        <Button className="load-stepper-plus" aria-label="Increase increment" disabled={busy || Number(step) >= presets[presets.length - 1]} onClick={() => move(1)}>
+        <Button className="load-stepper-plus" aria-label="Increase increment" disabled={busy || parsedStep === null || parsedStep >= presets[presets.length - 1]} onClick={() => move(1)}>
           <Plus size={16} aria-hidden="true" />
         </Button>
         <p className="load-stepper-hint">Total weight added in one step.{perSideText}</p>
