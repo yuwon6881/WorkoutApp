@@ -7,7 +7,11 @@ import { showSetDuration } from './setDuration';
 import { loadEntryFor } from './resistanceVariant';
 
 // "60 kg × 8", "+10 kg × 6", "20 kg assist × 8", "BW × 12", or just the reps when the load is still unknown.
-export function setSummary(exercise: SessionExercise, set: LoggedSet, unit: Unit): string {
+export function setSummary(
+  exercise: Pick<SessionExercise, 'name' | 'loadModel' | 'weightBasis'>,
+  set: Pick<LoggedSet, 'weightKg' | 'reps' | 'durationSeconds'>,
+  unit: Unit
+): string {
   const entry = loadEntryFor(exercise);
   const weight = set.weightKg == null || entry === 'bodyweight' || entry === 'none'
     ? null : showExerciseWeight(set.weightKg, unit, exercise);

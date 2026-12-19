@@ -20,8 +20,8 @@ fun exercisePlans(snapshot: WorkoutSnapshot, currentId: String): Map<String, Exe
         val progress = exerciseProgress(exercise)
         val done = exercise.sets.isNotEmpty() && exercise.sets.all { it.done }
         val place = when {
-            exercise.id == currentId -> ExercisePlace.Now
             done -> ExercisePlace.Done
+            exercise.id == currentId -> ExercisePlace.Now
             exercise.id == nextId -> ExercisePlace.Next
             else -> ExercisePlace.Later
         }

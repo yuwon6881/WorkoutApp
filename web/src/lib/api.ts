@@ -6,7 +6,7 @@ import type { StartPreviewExercise } from './startPreviewLoads';
 import type { ExternalImportPrompt } from './externalImport';
 import { readFieldErrors, type ExternalImportFieldError } from './externalImportErrors';
 import type { Exercise, GymExerciseOverride, GymsView, HistorySummaryPage, ShellBootstrap, TrackingMode, Unit } from '../types';
-import type { CustomExerciseCreated, DraftWorkout, ExerciseClearPreview, ExerciseInsight, ImportDraft, ImportView, MuscleBalanceRange, MuscleBalanceView, Preferences, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
+import type { CustomExerciseCreated, DraftWorkout, ExerciseClearPreview, ExerciseHistoryPage, ExerciseInsight, ImportDraft, ImportView, MuscleBalanceRange, MuscleBalanceView, Preferences, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly retryAfterMs: number | null = null,
@@ -138,6 +138,10 @@ export const api = {
   exerciseInsight: (id: string, range = '3m', page = 0, size = 20, signal?: AbortSignal) => {
     const timeZone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
     return call<ExerciseInsight>(`/api/exercises/${id}/insight?range=${range}&page=${page}&size=${size}&timeZone=${timeZone}`, 'GET', undefined, signal);
+  },
+  exerciseHistory: (id: string, page = 0, size = 20, signal?: AbortSignal) => {
+    const timeZone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return call<ExerciseHistoryPage>(`/api/exercises/${id}/history?page=${page}&size=${size}&timeZone=${timeZone}`, 'GET', undefined, signal);
   },
   exerciseClearPreview: (id: string, signal?: AbortSignal) => call<ExerciseClearPreview>(`/api/exercises/${id}/clear-preview`, 'GET', undefined, signal),
   clearExerciseHistory: (id: string, { affectedWorkouts, affectedSets, historyRevision }: ExerciseClearPreview) =>

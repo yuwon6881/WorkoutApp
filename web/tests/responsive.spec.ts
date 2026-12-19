@@ -1024,14 +1024,13 @@ for (const theme of ['dark', 'light'] as const) {
     if ((page.viewportSize()?.width ?? 1024) < 640)
       expect(tableLayout!.scrollWidth, 'large values scroll inside the table instead of colliding').toBeGreaterThan(tableLayout!.clientWidth);
     await modal.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(modal.getByText(programName, { exact: true })).toBeVisible();
-    await modal.getByRole('button', { name: /Upper body training/ }).click();
+    await expect(modal.locator('.exercise-history-date').first()).toBeVisible();
     await expect(modal.getByText('20 kg × 10', { exact: true })).toBeVisible();
     await expect(modal.getByText('60 kg × 8', { exact: true })).toBeVisible();
     await expect(modal.getByText('60 kg × 7', { exact: true })).toBeVisible();
     await expect(modal.getByText('70 kg × 1', { exact: true })).toHaveCount(0);
     await expect(modal.getByRole('heading', { name: 'Progress', exact: true })).toHaveCount(0);
-    await checkLayout(page, 'expanded exercise history');
+    await checkLayout(page, 'exercise history');
     await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive',
       info.project.name + '-' + theme + '-exercise-history.png') });
     await modal.getByRole('button', { name: 'Clear history', exact: true }).click();

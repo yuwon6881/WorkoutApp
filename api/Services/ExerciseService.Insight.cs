@@ -114,14 +114,30 @@ public sealed partial class ExerciseService
         {
             Points = samplePoints ? ExerciseChartSampling.Sample(inRange, MaxPointsPerRange) : inRange,
             PointsTotal = inRange.Count,
-            History = await HistoryPage(logged, page, size, zone, ct),
+            History = await HistoryPage(logged, lifetime.Id, page, size, zone, includeSets: false, ct),
             Page = page, Size = size
         };
     }
 
-    /// Newest finished first, the chart's order reversed, paged in the database.
-    private async Task<List<ExerciseHistoryRow>> HistoryPage(IQueryable<ExerciseSessionSummary> logged, int page, int size,
-        TimeZoneInfo zone, CancellationToken ct)
+    /// One page of performed sets for the History tab, newest finished first, with each page's
+    /// completed sets loaded in a single batch without touching chart points or lifetime records.
+    public async Task<ExerciseHistoryPage> History(Guid id, int page, int size, CancellationToken ct, string? timeZone = null)
+    {
+        await Metadata(id, ct);
+        await ExerciseSummaryStore.Refresh(db, id, ct);
+        var safePage = Math.Max(0, page);
+        var safeSize = Math.Clamp(size, 1, 100);
+        var zone = ReaderZone(timeZone);
+        var logged = db.ExerciseSessionSummaries.AsNoTracking().Where(x => x.ExerciseId == id && x.WorkingSets > 0);
+        var total = await logged.CountAsync(ct);
+        var rows = await HistoryPage(logged, id, safePage, safeSize, zone, includeSets: true, ct);
+        return new ExerciseHistoryPage(rows, safePage, safeSize, total);
+    }
+
+    /// Newest finished first, the chart's order reversed, paged in the database. Steady-state
+    /// insight reads keep includeSets false so Progress never touches the Sets table.
+    private async Task<List<ExerciseHistoryRow>> HistoryPage(IQueryable<ExerciseSessionSummary> logged, Guid exerciseId, int page, int size,
+        TimeZoneInfo zone, bool includeSets, CancellationToken ct)
     {
         var rows = await logged.Join(db.Workouts.AsNoTracking(), s => s.SessionId, w => w.Id, (s, w) => new { s, w })
             .OrderByDescending(x => x.s.FinishedAt).ThenByDescending(x => x.s.SessionId)
@@ -133,9 +149,40 @@ public sealed partial class ExerciseService
             .Where(program => programIds.Contains(program.Id))
             .Select(program => new { program.Id, program.Name })
             .ToDictionaryAsync(program => program.Id, program => program.Name, ct);
+        Dictionary<Guid, List<ExerciseHistorySet>>? setsBySession = null;
+        if (includeSets)
+        {
+            var sessionIds = rows.Select(x => x.SessionId).Distinct().ToList();
+            setsBySession = sessionIds.Count == 0
+                ? new Dictionary<Guid, List<ExerciseHistorySet>>()
+                : (await db.SessionExercises.AsNoTracking()
+                    .Where(exercise => exercise.ExerciseId == exerciseId && sessionIds.Contains(exercise.SessionId))
+                    .Join(db.Sets.AsNoTracking().Where(set => set.Done),
+                        exercise => exercise.Id, set => set.SessionExerciseId,
+                        (exercise, set) => new
+                        {
+                            exercise.SessionId,
+                            ExercisePosition = exercise.Position,
+                            SetPosition = set.Position,
+                            set.Id,
+                            set.WeightKg,
+                            set.Reps,
+                            set.DurationSeconds,
+                            set.Rpe,
+                            set.Rir,
+                            set.Warmup,
+                            set.ResistanceMode
+                        })
+                    .OrderBy(x => x.ExercisePosition).ThenBy(x => x.SetPosition).ThenBy(x => x.Id)
+                    .ToListAsync(ct))
+                    .GroupBy(x => x.SessionId)
+                    .ToDictionary(g => g.Key, g => g.Select(x => new ExerciseHistorySet(
+                        x.Id, x.WeightKg, x.Reps, x.DurationSeconds, x.Rpe, x.Rir, x.Warmup, x.ResistanceMode)).ToList());
+        }
         return rows.Select(x => new ExerciseHistoryRow(x.SessionId, x.Name, LocalDay(x.FinishedAt, zone), x.WorkingSets, x.VolumeKg, x.Partial,
             x.FinishedAt, x.ProgramId is { } programId
                 ? programNames.GetValueOrDefault(programId, x.ProgramNameSnapshot ?? "Program unavailable")
-                : x.ProgramNameSnapshot)).ToList();
+                : x.ProgramNameSnapshot,
+            setsBySession is null ? null : setsBySession.GetValueOrDefault(x.SessionId, []))).ToList();
     }
 }

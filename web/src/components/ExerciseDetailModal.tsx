@@ -18,6 +18,7 @@ import { ExerciseLoadSettings } from './ExerciseLoadSettings';
 import { ExerciseProgressChart } from './ExerciseProgressChart';
 import { ExerciseProgressTable } from './ExerciseProgressTable';
 import { ExerciseRepMaxes } from './ExerciseRepMaxes';
+import { useExerciseHistory } from './useExerciseHistory';
 import { useExerciseInsight } from './useExerciseInsight';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
@@ -69,7 +70,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   onChanged?: () => Promise<void> | void;
 }) {
   const [detailTab, setDetailTab] = useState<DetailTab>('progress');
-  const { insight, range, setRange, error, setError, retry, rangeLoading, historyBusy, moreHistory, historyCleared } = useExerciseInsight(exercise.id, onChanged);
+  const { insight, range, setRange, error, setError, retry, rangeLoading, historyCleared } = useExerciseInsight(exercise.id, onChanged);
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const customDeletable = exercise.isCustom && !exercise.archived && !insight?.archived;
@@ -79,6 +80,12 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   const hasHistory = Boolean(insight && insight.totalHistoryRows > 0);
   const onProgress = detailTab === 'progress';
   const emptyHistory = insight && !hasHistory && !insight.historyClears?.length;
+  const history = useExerciseHistory(exercise.id, !onProgress && hasHistory);
+
+  async function onHistoryCleared() {
+    history.reset();
+    await historyCleared();
+  }
 
   async function deleteExercise() {
     setBusy(true);
@@ -130,16 +137,21 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
               <h3>History</h3>
               <span className="exercise-history-count">{insight.totalHistoryRows} {insight.totalHistoryRows === 1 ? 'workout' : 'workouts'}</span>
             </div>
-            <ExerciseHistory rows={insight.history} exerciseId={exercise.id} unit={unit} />
-            {insight.history.length < insight.totalHistoryRows && <Button variant="tertiary" className="full-width"
-              onClick={() => void moreHistory()} disabled={historyBusy || rangeLoading}>{historyBusy ? 'Loading…' : 'Load more history'}</Button>}
-            {!insight.history.length && !insight.historyClears?.length && <p className="muted">No workout history for this exercise yet.</p>}
+            {history.error ? <CardFeedback title="History unavailable" message={history.error}
+              action={{ label: 'Retry', onClick: () => void history.retry() }} />
+              : history.loading && !history.page ? <div className="skeleton exercise-history-loading" aria-label="Loading exercise history" />
+                : <>
+                  <ExerciseHistory rows={history.page?.rows ?? []}
+                    exercise={{ ...exercise, weightBasis: insight.weightBasis ?? exercise.weightBasis }} unit={unit} />
+                  {history.page && history.page.rows.length < history.page.totalRows && <Button variant="tertiary" className="full-width"
+                    onClick={() => void history.loadMore()} disabled={history.loadingMore}>{history.loadingMore ? 'Loading…' : 'Load more history'}</Button>}
+                </>}
           </>}
           {insight?.historyClears?.map(clear => <div className="exercise-history-cleared" role="status" key={clear.clearedAt}>
             Exercise history cleared on {dateLabel(clear.clearedAt)} · {showSetCount(clear.removedSets)} removed
           </div>)}
           {Boolean(insight?.clearableSetCount) && <ExerciseHistoryClearing exerciseId={exercise.id}
-            clearableSets={insight!.clearableSetCount} onCleared={historyCleared} />}
+            clearableSets={insight!.clearableSetCount} onCleared={onHistoryCleared} />}
         </div>
       </div>
       <div className={`modal-actions ${customDeletable ? '' : 'dismiss-only'}`.trim()}>

@@ -19,8 +19,14 @@ public record CustomExerciseView(Guid Id, string Name, string Muscle, string Equ
 public record ExerciseMetricPoint(DateOnly Date, Guid SessionId, string SessionName,
     double? Estimated1RmKg, double? LoadKg, double? VolumeKg, int? Reps, bool Partial, string? Rir = null);
 
+public record ExerciseHistorySet(Guid Id, double? WeightKg, int? Reps, int? DurationSeconds,
+    double? Rpe, string? Rir, bool Warmup, string ResistanceMode);
+
 public record ExerciseHistoryRow(Guid SessionId, string SessionName, DateOnly Date, int SetCount,
-    double? VolumeKg, bool Partial, DateTime? FinishedAt, string? ProgramName = null);
+    double? VolumeKg, bool Partial, DateTime? FinishedAt, string? ProgramName = null,
+    List<ExerciseHistorySet>? Sets = null);
+
+public record ExerciseHistoryPage(List<ExerciseHistoryRow> Rows, int Page, int Size, int TotalRows);
 
 public record ExerciseHistoryClearView(DateTime ClearedAt, int RemovedSets, int AffectedWorkouts);
 

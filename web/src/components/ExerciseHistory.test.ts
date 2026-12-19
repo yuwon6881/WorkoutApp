@@ -1,0 +1,79 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { ExerciseHistoryRow } from '../types';
+import { TrackRirContext } from '../lib/trackRir';
+import { ExerciseHistory, groupHistoryByDate } from './ExerciseHistory';
+
+const exercise = {
+  id: 'ex-bench',
+  name: 'Barbell Bench Press',
+  loadModel: 'external' as const,
+  weightBasis: 'total' as const
+};
+
+const sampleRows: ExerciseHistoryRow[] = [
+  {
+    sessionId: 's-2',
+    sessionName: 'Upper A',
+    programName: 'Hypertrophy Block',
+    date: '2026-12-18',
+    finishedAt: '2026-12-18T12:00:00Z',
+    setCount: 2,
+    volumeKg: 1000,
+    partial: false,
+    sets: [
+      { id: 'w1', weightKg: 20, reps: 10, durationSeconds: null, rpe: null, rir: null, warmup: true, resistanceMode: 'bodyweight' },
+      { id: 'set1', weightKg: 60, reps: 8, durationSeconds: null, rpe: 8, rir: '2', warmup: false, resistanceMode: 'external' },
+      { id: 'set2', weightKg: 60, reps: 7, durationSeconds: null, rpe: 9, rir: '1', warmup: false, resistanceMode: 'external' }
+    ]
+  },
+  {
+    sessionId: 's-1',
+    sessionName: 'Standalone Bench',
+    programName: null,
+    date: '2026-12-10',
+    finishedAt: '2026-12-10T12:00:00Z',
+    setCount: 1,
+    volumeKg: 460,
+    partial: false,
+    sets: [
+      { id: 'set3', weightKg: 57.5, reps: 8, durationSeconds: null, rpe: 8, rir: '2', warmup: false, resistanceMode: 'external' }
+    ]
+  }
+];
+
+describe('ExerciseHistory', () => {
+  it('groups rows performed on the same date together and skips empty rows', () => {
+    const sameDay: ExerciseHistoryRow[] = [
+      sampleRows[0],
+      { ...sampleRows[1], sessionId: 's-2b', date: '2026-12-18', finishedAt: '2026-12-18T18:00:00Z' },
+      { ...sampleRows[1], sessionId: 's-empty', date: '2026-12-01', sets: [] }
+    ];
+    const grouped = groupHistoryByDate(sameDay);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].sets).toHaveLength(4);
+  });
+
+  it('renders flat date-separated set lines without collapse buttons or workout descriptions', () => {
+    const html = renderToStaticMarkup(
+      createElement(TrackRirContext.Provider, { value: true },
+        createElement(ExerciseHistory, { rows: sampleRows, exercise, unit: 'kg' })
+      )
+    );
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('Upper A');
+    expect(html).not.toContain('Hypertrophy Block');
+    expect(html).not.toContain('Standalone workout');
+    expect(html).toContain('Dec 18, 2026');
+    expect(html).toContain('Dec 10, 2026');
+    expect(html).toContain('Warm-up 1');
+    expect(html).toContain('20 kg × 10');
+    expect(html).toContain('Set 1');
+    expect(html).toContain('60 kg × 8');
+    expect(html).toContain('Set 2');
+    expect(html).toContain('60 kg × 7');
+    expect(html).toContain('57.5 kg × 8');
+    expect(html).toContain('2 RIR');
+  });
+});

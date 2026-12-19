@@ -64,6 +64,7 @@ class WearScreenshotTest {
         "12-overview" to { Active(snapshot(), page = 1) },
         "12b-overview-undo" to { Active(snapshot().copy(lastLoggedSetId = FakeWorkouts.bench.sets[1].id), page = 1) },
         "12c-overview-nothing-logged" to { Active(snapshot(session = FakeWorkouts.nothingLogged), page = 1) },
+        "12d-overview-midway" to { Active(snapshot(session = FakeWorkouts.midway, activeExerciseId = "incline"), page = 1) },
         "13-overview-paused-pending" to { Active(snapshot(session = FakeWorkouts.paused), queued = 2, page = 1) },
         "14-overview-reconnect" to { Active(snapshot(), queued = 4, pairingRequired = true, page = 1, notifications = false) },
         "15-set-paused" to { Active(snapshot(session = FakeWorkouts.paused, pausedRestRemainingMs = 45_000)) },

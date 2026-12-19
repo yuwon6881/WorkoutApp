@@ -122,10 +122,18 @@ fun OverviewPage(
                     modifier = Modifier.fillMaxWidth().listRow(this, spec),
                     transformation = SurfaceTransformation(spec),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = if (current) Palette.AccentContainer else if (complete) Palette.Surface else Palette.SurfaceRaised,
-                        // Finished work steps back so the eye lands on what is left.
-                        contentColor = if (current) Palette.Accent else if (complete) Palette.Muted else Palette.Text,
-                        secondaryContentColor = if (complete) Palette.Teal else Palette.Muted
+                        containerColor = when {
+                            current -> Palette.AccentContainer
+                            complete -> Palette.TealContainer
+                            else -> Palette.SurfaceRaised
+                        },
+                        // Active work reads iris, finished work reads teal, and upcoming work stays neutral ink.
+                        contentColor = when {
+                            current -> Palette.Accent
+                            complete -> Palette.Teal
+                            else -> Palette.Text
+                        },
+                        secondaryContentColor = if (complete) Palette.Teal.copy(alpha = 0.8f) else Palette.Muted
                     ),
                     // One line each, so every row is the same size; the set page it opens shows the whole name.
                     label = { Text(exercise.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

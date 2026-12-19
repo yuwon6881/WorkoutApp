@@ -1,49 +1,69 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { ExerciseHistoryRow, Session, Unit } from '../types';
-import { ApiError } from '../lib/api';
-import { loadSessionDetail } from '../lib/sessionDetailLoad';
-import { showSetCount } from '../lib/training';
-import { Button } from './ui/Button';
-import { CardFeedback } from './ui/CardFeedback';
-import { SessionExerciseList } from './SessionExerciseList';
-import './SessionDetail.css';
+import { Clock3 } from 'lucide-react';
+import type { Exercise, ExerciseHistoryRow, ExerciseHistorySet, Unit } from '../types';
+import { showActualRir } from '../lib/training';
+import { useTrackRir } from '../lib/trackRir';
+import { setSummary } from '../lib/workoutLogging';
 
-function HistoryEntry({ row, exerciseId, unit }: { row: ExerciseHistoryRow; exerciseId: string; unit: Unit }) {
-  const [expanded, setExpanded] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  async function load() {
-    setLoading(true);
-    setError('');
-    try { setSession(await loadSessionDetail(row.sessionId)); }
-    catch (failure) { setError(failure instanceof ApiError ? failure.message : 'Could not load the performed sets.'); }
-    finally { setLoading(false); }
-  }
-  const date = new Date(row.finishedAt ?? `${row.date}T12:00:00`).toLocaleDateString('en', {
-    month: 'short', day: 'numeric', year: 'numeric'
+type HistoryDay = {
+  dateKey: string;
+  label: string;
+  sets: ExerciseHistorySet[];
+};
+
+function formatHistoryDate(row: ExerciseHistoryRow) {
+  return new Date(row.finishedAt ?? `${row.date}T12:00:00`).toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
   });
-  return <li className="exercise-history-entry">
-    <Button variant="tertiary" className="history-row" aria-expanded={expanded}
-      onClick={() => { setExpanded(!expanded); if (!expanded && !session && !loading) void load(); }}>
-      <span className="row-title"><strong>{row.sessionName}</strong>
-        <small className="exercise-history-program" title={row.programName ?? 'Standalone workout'}>{row.programName ?? 'Standalone workout'}</small>
-        <small>{date} · {showSetCount(row.setCount)}</small>
-      </span>
-      {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-    </Button>
-    {expanded && <div className="exercise-history-sets">
-      {error ? <CardFeedback title="Performed sets unavailable" message={error}
-        action={{ label: 'Retry', onClick: () => void load() }} />
-        : <SessionExerciseList exercises={session?.exercises.filter(exercise => exercise.exerciseId === exerciseId) ?? []}
-          unit={unit} loading={loading} heading="Performed sets" showCount={false} />}
-    </div>}
-  </li>;
 }
 
-export function ExerciseHistory({ rows, exerciseId, unit }: { rows: ExerciseHistoryRow[]; exerciseId: string; unit: Unit }) {
-  return <ul className="exercise-history-list">
-    {rows.map(row => <HistoryEntry key={row.sessionId} row={row} exerciseId={exerciseId} unit={unit} />)}
-  </ul>;
+/// Groups history sessions by performed date (newest first) so every set appears as one flat line
+/// directly under its date with no collapse/expand toggles or workout descriptions.
+export function groupHistoryByDate(rows: ExerciseHistoryRow[]): HistoryDay[] {
+  const days: HistoryDay[] = [];
+  for (const row of rows) {
+    const sets = row.sets ?? [];
+    if (!sets.length) continue;
+    const previous = days[days.length - 1];
+    if (previous && previous.dateKey === row.date) {
+      previous.sets = [...previous.sets, ...sets];
+    } else {
+      days.push({ dateKey: row.date, label: formatHistoryDate(row), sets: [...sets] });
+    }
+  }
+  return days;
+}
+
+export function ExerciseHistory({ rows, exercise, unit }: {
+  rows: ExerciseHistoryRow[];
+  exercise: Pick<Exercise, 'id' | 'name' | 'loadModel' | 'weightBasis'>;
+  unit: Unit;
+}) {
+  const trackRir = useTrackRir();
+  const days = groupHistoryByDate(rows);
+  return <div className="exercise-history-days">
+    {days.map(day => {
+      let workingNumber = 0;
+      let warmupNumber = 0;
+      return <section className="exercise-history-day" key={day.dateKey} aria-label={day.label}>
+        <h4 className="exercise-history-date">{day.label}</h4>
+        <ol className="exercise-history-set-list">
+          {day.sets.map(set => {
+            const label = set.warmup ? `Warm-up ${++warmupNumber}` : `Set ${++workingNumber}`;
+            const effort = showActualRir(set.rir, set.rpe);
+            const summary = setSummary(exercise, set, unit);
+            return <li key={set.id} className={`exercise-history-set${set.warmup ? ' is-warmup' : ''}`}>
+              <span className="exercise-history-set-label">{label}</span>
+              <span className="exercise-history-set-value">
+                {set.durationSeconds != null && <Clock3 size={13} aria-hidden="true" className="exercise-history-timer-icon" />}
+                <strong>{summary}</strong>
+              </span>
+              {trackRir && effort !== '—' && <span className="exercise-history-set-effort">{effort}</span>}
+            </li>;
+          })}
+        </ol>
+      </section>;
+    })}
+  </div>;
 }

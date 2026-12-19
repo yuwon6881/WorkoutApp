@@ -875,10 +875,7 @@ test('build a workout, log a set against the server, and see it in history', asy
     const exerciseDetail = page.getByRole('dialog', { name: 'Barbell bench press', exact: true });
     await expect(exerciseDetail.getByRole('group', { name: 'Exercise detail view' })).toBeVisible();
     await exerciseDetail.getByRole('button', { name: 'History', exact: true }).click();
-    const historyEntry = exerciseDetail.getByRole('button', { name: new RegExp(name) });
-    await expect(historyEntry).toContainText('Standalone workout');
-    await historyEntry.click();
-    await expect(exerciseDetail.getByRole('heading', { name: 'Performed sets', exact: true })).toBeVisible();
+    await expect(exerciseDetail.locator('.exercise-history-date').first()).toBeVisible();
     await expect(exerciseDetail.getByText('60 kg × 8', { exact: true })).toBeVisible();
     for (const theme of ['dark', 'light']) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);

@@ -32,4 +32,11 @@ class ExercisePlanTest {
         val plans = exercisePlans(snapshot(session = FakeWorkouts.warmupFirst), "incline")
         assertEquals("4 × 6–8 · 40 kg", first(plans, "bench").removePrefix("Next · "))
     }
+
+    @Test
+    fun `a completed exercise reads as done even while still selected`() {
+        val plans = exercisePlans(snapshot(session = FakeWorkouts.allDone, activeExerciseId = "bench"), "bench")
+        assertEquals(ExercisePlace.Done, plans.getValue("bench").place)
+        assertEquals("Done · 4 sets", first(plans, "bench"))
+    }
 }
