@@ -233,17 +233,26 @@ for (const theme of ['dark', 'light']) {
     await page.getByRole('button', { name: 'View Barbell bench press details' }).first().click();
     const detail = page.getByRole('dialog', { name: 'Barbell bench press', exact: true });
     await expect(detail.locator('.detail-record-grid .stat-card')).toHaveCount(7);
-    await expect(detail.getByRole('table', { name: 'Exercise progress table' })).toBeVisible();
+    // Per-session sets live in the History tab; Progress keeps the chart and records only.
+    await expect(detail.getByRole('table', { name: 'Exercise progress table' })).toHaveCount(0);
     await expect(detail).not.toContainText('External load PR');
     await expect(detail).toContainText('Volume is partial');
-    const fits = await detail.locator('.chart-table-row:not(.chart-table-head), .detail-record-grid .stat-card').evaluateAll(elements => elements.every(element => {
+    const fits = await detail.locator('.detail-record-grid .stat-card').evaluateAll(elements => elements.every(element => {
       const bounds = element.getBoundingClientRect();
       return [...element.querySelectorAll('span, strong, small')].every(child => {
         const box = child.getBoundingClientRect();
         return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
       });
     }));
-    expect(fits, 'history values and record text fit their containers').toBe(true);
+    expect(fits, 'record text fits its tile').toBe(true);
+    // Tiles side by side keep their values on one line across the row, whatever their labels do.
+    const valueTops = await detail.locator('.detail-record-grid .stat-card > strong')
+      .evaluateAll(values => values.map(value => Math.round(value.getBoundingClientRect().top)));
+    const cardTops = await detail.locator('.detail-record-grid .stat-card')
+      .evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().top)));
+    cardTops.forEach((top, index) => cardTops.forEach((other, peer) => {
+      if (peer > index && Math.abs(top - other) < 2) expect(Math.abs(valueTops[index] - valueTops[peer]), 'record values level across a row').toBeLessThan(2);
+    }));
     const chart = detail.getByRole('slider', { name: /Estimated 1RM progress/ });
     const previous = detail.getByRole('button', { name: 'Previous workout' });
     const next = detail.getByRole('button', { name: 'Next workout' });
@@ -256,11 +265,6 @@ for (const theme of ['dark', 'light']) {
       await expect(chart).toHaveAttribute('aria-valuetext', 'Oct 24, 2026: No 1RM estimate');
       expect((await chart.boundingBox())!.y).toBeCloseTo(plotY, 0);
       await next.click();
-      const tableRows = await detail.getByRole('table', { name: 'Exercise progress table' }).locator('.chart-table-row:not(.chart-table-head)')
-        .evaluateAll(elements => elements.map(row => [row.getBoundingClientRect().width, row.getBoundingClientRect().height]));
-      expect(tableRows.length).toBeGreaterThan(1);
-      expect(tableRows.every(([width, height]) => width === tableRows[0][0] && height === tableRows[0][1])).toBe(true);
-      expect(tableRows[0][1]).toBeLessThan(45);
       // The estimated rep maxes: one row for each of 1, 3, 5, 8 and 10 reps, all the same size.
       const repMaxRows = await detail.getByRole('region', { name: 'Estimated rep maxes' }).locator('.rep-max-entry')
         .evaluateAll(elements => elements.map(row => [row.getBoundingClientRect().width, row.getBoundingClientRect().height]));
@@ -290,8 +294,6 @@ for (const theme of ['dark', 'light']) {
     await expect(detail.locator('.exercise-chart-value strong')).toHaveText('120 kg');
     await expect(detail.getByText('Workout 2 of 2')).toBeVisible();
     await checkLayout(page, 'populated exercise progress');
-    await detail.getByRole('table', { name: 'Exercise progress table' }).scrollIntoViewIfNeeded();
-    await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-exercise-progress-table.png`) });
     await detail.locator('.detail-record-grid').scrollIntoViewIfNeeded();
     await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-exercise-progress-records.png`) });
     if (page.viewportSize()!.width < 640) {
@@ -1013,31 +1015,16 @@ for (const theme of ['dark', 'light'] as const) {
       path: join(screenshotsDirectory, 'responsive', info.project.name + '-' + theme + '-contributing-lifts.png') });
     await contributors.getByRole('button', { name: /Barbell bench press/ }).click();
     const modal = page.getByRole('dialog', { name: exercise.name, exact: true });
-    const tableWrap = modal.locator('.progress-table .chart-table-wrap');
-    await expect(tableWrap).toBeVisible();
-    const tableLayout = await tableWrap.evaluate(element => {
-      const header = Array.from(element.querySelectorAll('.chart-table-head [role="columnheader"]'));
-      const row = element.querySelector('.chart-table-row:not(.chart-table-head)');
-      if (!row) return null;
-      const values = Array.from(row.querySelectorAll('[role="cell"]'));
-      const aligned = header.length === values.length && header.every((cell, index) =>
-        Math.abs(cell.getBoundingClientRect().left - values[index].getBoundingClientRect().left) < 1.5);
-      const singleLine = values.every(cell => {
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        return range.getClientRects().length === 1;
-      });
-      return { aligned, singleLine, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth };
-    });
-    expect(tableLayout?.aligned, 'the session values stay under their headings').toBe(true);
-    expect(tableLayout?.singleLine, 'the numeric values stay on a single row').toBe(true);
-    if ((page.viewportSize()?.width ?? 1024) < 640)
-      expect(tableLayout!.scrollWidth, 'large values scroll inside the table instead of colliding').toBeGreaterThan(tableLayout!.clientWidth);
+    await expect(modal.locator('.detail-record-grid')).toBeVisible();
     await modal.getByRole('button', { name: 'History', exact: true }).click();
     await expect(modal.locator('.exercise-history-date').first()).toBeVisible();
     await expect(modal.getByText('20 kg × 10', { exact: true })).toBeVisible();
     await expect(modal.getByText('60 kg × 8', { exact: true })).toBeVisible();
     await expect(modal.getByText('60 kg × 7', { exact: true })).toBeVisible();
+    // Every warm-up and working-set row stays on one line.
+    const setRowHeights = await modal.locator('.exercise-history-set').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+    expect(setRowHeights.length).toBe(3);
+    expect(Math.max(...setRowHeights), 'history set rows stay one line').toBeLessThan(46);
     await expect(modal.getByText('70 kg × 1', { exact: true })).toHaveCount(0);
     await expect(modal.getByRole('heading', { name: 'Progress', exact: true })).toHaveCount(0);
     await checkLayout(page, 'exercise history');

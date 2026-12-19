@@ -16,7 +16,6 @@ import { ExerciseHistory } from './ExerciseHistory';
 import { ExerciseHistoryClearing } from './ExerciseHistoryClearing';
 import { ExerciseLoadSettings } from './ExerciseLoadSettings';
 import { ExerciseProgressChart } from './ExerciseProgressChart';
-import { ExerciseProgressTable } from './ExerciseProgressTable';
 import { ExerciseRepMaxes } from './ExerciseRepMaxes';
 import { useExerciseHistory } from './useExerciseHistory';
 import { useExerciseInsight } from './useExerciseInsight';
@@ -46,14 +45,6 @@ const rangeOptions = [
 function dateLabel(value: string | null | undefined) {
   if (!value) return '—';
   return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-/// Table rows drop the year for the current one, so a date stays short enough for a one-line row.
-function rowDateLabel(value: string | null | undefined) {
-  if (!value) return '—';
-  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
-  return date.toLocaleDateString('en', date.getFullYear() === new Date().getFullYear()
-    ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: '2-digit' });
 }
 
 function typeLabel(exercise: Exercise) {
@@ -224,8 +215,6 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
       onViewVolume={() => setSelectedMetric('volume')}
       format={value => formatMetricValue(value, metric, unit, basis)}
       points={chartPoints} />
-    {insight.points.length > 0 && <ExerciseProgressTable points={insight.points} totalSessions={insight.pointsTotal} formatDate={rowDateLabel}
-      formatEstimate={kg => showEstimate(kg, unit, basis)} formatLoad={load} formatVolume={volume} />}
     {insight.partialVolume && insight.points.some(point => point.volumeKg != null)
       && <p className="muted detail-note">* Volume is partial because one or more logged loads were unknown.</p>}
     <div className="detail-record-grid">
@@ -234,9 +223,9 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
         note={dateLabel(insight.estimated1RmDate)} />}
       {insight.heaviestKg != null && <Record label="Heaviest load" value={load(insight.heaviestKg)}
         note={`${insight.heaviestReps ? `${insight.heaviestReps} reps · ` : ''}${dateLabel(insight.heaviestDate)}`} />}
-      {insight.largestSetVolumeKg != null && <Record label="Largest set volume" value={volume(insight.largestSetVolumeKg)}
+      {insight.largestSetVolumeKg != null && <Record label="Set volume PR" value={volume(insight.largestSetVolumeKg)}
         note={dateLabel(insight.largestSetVolumeDate)} />}
-      {insight.largestSessionVolumeKg != null && <Record label="Largest session volume" value={volume(insight.largestSessionVolumeKg)}
+      {insight.largestSessionVolumeKg != null && <Record label="Session volume PR" value={volume(insight.largestSessionVolumeKg)}
         note={dateLabel(insight.largestSessionVolumeDate)} />}
       <Record label="Rep PR" value={insight.repPr ?? '—'} note={insight.repPr != null ? dateLabel(insight.repPrDate) : undefined} />
       <Record label="Sessions" value={insight.sessions > 0 ? insight.sessions : '—'} note={insight.sessions > 0 ? 'completed workouts' : undefined} />

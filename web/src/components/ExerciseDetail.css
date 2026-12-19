@@ -126,6 +126,8 @@
   }
 }
 .detail-record-grid .stat-card .stat-label {
+  /* A wrapped label sits on the value like a one-line one; the spare space goes above it. */
+  align-self: end;
   font-size: var(--font-secondary);
   font-weight: 620;
   letter-spacing: -0.005em;
@@ -162,34 +164,6 @@
   .detail-record-grid:has(> :first-child:nth-last-child(7)) > .stat-card:last-child {
     grid-column: 1 / -1;
   }
-  .exercise-detail-panel .chart-table {
-    grid-template-rows: auto;
-    grid-auto-rows: 1fr;
-    column-gap: 4px;
-  }
-  .chart-table .chart-table-row {
-    padding: 6px 0;
-    font-size: var(--font-secondary);
-    line-height: 1.25;
-  }
-  .chart-table .chart-table-head { padding-top: 0; }
-  .chart-table-row > span { min-width: 0; overflow-wrap: anywhere; }
-  .chart-table-row > span:not(:first-child) { text-align: right; }
-  .chart-table-row:not(.chart-table-head) > span:first-child { color: var(--muted); }
-}
-
-@media (max-width: 359px) {
-  .chart-table .chart-table-row {
-    padding: 4px 0;
-    line-height: 1.2;
-  }
-}
-
-.chart-table .chart-table-row {
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  column-gap: inherit;
-  align-items: center;
 }
 
 /* History tab: flat date-separated set rows, one line per set */
@@ -232,23 +206,6 @@
   overflow: hidden;
   min-width: 0;
 }
-/* Warm-ups fold into one quiet line above the working sets. */
-.exercise-history-warmups {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin: 0;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.45;
-}
-.exercise-history-warmup-values {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .exercise-history-set-list {
   list-style: none;
   margin: 0;
@@ -265,24 +222,17 @@
   line-height: 1.3;
   min-width: 0;
 }
-.exercise-history-set:last-child,
-.exercise-history-warmups:last-child {
+.exercise-history-set:last-child {
   border-bottom: 0;
-}
-.exercise-history-set-label {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-  flex-shrink: 0;
-  white-space: nowrap;
 }
 .exercise-history-set-number {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 26px;
+  /* Wide enough for W1, so warm-up and working figures start at the same edge. */
+  width: 34px;
   height: 26px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--surface-hover);
   color: var(--muted);
   font-size: var(--font-secondary);
@@ -303,6 +253,19 @@
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Warm-ups: shorter rows, a quiet W badge and a lighter figure, so the working sets lead. */
+.exercise-history-set.is-warmup {
+  min-height: 36px;
+  padding-block: 4px;
+}
+.exercise-history-set.is-warmup .exercise-history-set-number {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-hover);
+}
+.exercise-history-set.is-warmup .exercise-history-set-value strong {
+  font-weight: 500;
+  color: var(--muted);
 }
 .exercise-history-timer-icon {
   color: var(--muted);
@@ -419,80 +382,11 @@
   display: none;
 }
 /* The figures of the previous range stay readable while the chosen one is read. */
-.exercise-detail-panel[aria-busy="true"] .exercise-chart,
-.exercise-detail-panel[aria-busy="true"] .chart-table {
+.exercise-detail-panel[aria-busy="true"] .exercise-chart {
   opacity: 0.6;
 }
 /* Shaped like the heading row and chart that replace it, so the dialog does not jump when they arrive. */
 .exercise-detail-modal .detail-loading {
   height: 316px;
   border-radius: var(--radius);
-}
-
-/* Session history: a bordered card like the History tab's rows. The load is the figure the eye lands
-   on; the head row is small and quiet, and the last row drops its rule against the card edge. */
-.progress-table { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.progress-table .section-heading { margin: 0; }
-.progress-table .chart-table-wrap {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  width: 100%;
-}
-.progress-table .chart-table {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  min-width: 100%;
-  width: max-content;
-}
-.progress-table .chart-table .chart-table-row {
-  padding: 10px 14px;
-  line-height: 1.3;
-}
-.progress-table .chart-table .chart-table-row:not(.chart-table-head):last-child { border-bottom: 0; }
-.progress-table .chart-table .chart-table-head {
-  padding-top: 9px;
-  padding-bottom: 9px;
-  background: var(--surface);
-  color: var(--muted);
-}
-.progress-table .chart-table-row > span {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.progress-table .chart-table-row > span:first-child {
-  text-align: left;
-}
-.progress-table .chart-table-row > span:not(:first-child) {
-  text-align: right;
-}
-.progress-table .chart-table-row:not(.chart-table-head) > span:not(:first-child) { color: var(--muted); }
-.progress-table .chart-table-row:not(.chart-table-head) > .progress-cell-primary { color: var(--text); font-weight: 600; }
-.progress-table > .button { align-self: center; }
-.progress-table-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 2px;
-}
-.progress-table-page-info {
-  font-size: var(--font-secondary);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Narrow phones: the five figures need the card's width more than its side padding. */
-@media (max-width: 479px) {
-  .progress-table .chart-table .chart-table-row { padding-inline: 8px; }
-}
-
-/* The narrowest phones have no width to spare for a frame, so the table goes flat there. */
-@media (max-width: 359px) {
-  .progress-table .chart-table-wrap { border: 0; border-radius: 0; background: transparent; }
-  .progress-table .chart-table .chart-table-row { padding: 4px 0; line-height: 1.2; }
-  .progress-table .chart-table .chart-table-head { background: transparent; }
 }

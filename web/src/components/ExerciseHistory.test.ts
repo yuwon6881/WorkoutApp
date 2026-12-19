@@ -67,7 +67,7 @@ describe('ExerciseHistory', () => {
     expect(html).not.toContain('Standalone workout');
     expect(html).toContain('Dec 18, 2026');
     expect(html).toContain('Dec 10, 2026');
-    expect(html).toContain('>Warm-up<');
+    expect(html).toContain('Warm-up </span>W1');
     expect(html).toContain('20 kg × 10');
     expect(html).toContain('Set </span>1');
     expect(html).toContain('60 kg × 8');
@@ -80,7 +80,7 @@ describe('ExerciseHistory', () => {
 });
 
 describe('ExerciseHistory warm-ups', () => {
-  it('folds warm-ups into one line ahead of the working sets and leaves their effort out', () => {
+  it('lists warm-ups as their own W rows ahead of the working sets and leaves their effort out', () => {
     const row: ExerciseHistoryRow = {
       ...sampleRows[1],
       sets: [
@@ -94,11 +94,13 @@ describe('ExerciseHistory warm-ups', () => {
         createElement(ExerciseHistory, { rows: [row], exercise, unit: 'kg' })
       )
     );
-    expect(html).toContain('2 warm-ups');
-    expect(html).toContain('20 kg × 5 · 60 kg × 3');
+    expect(html).toContain('Warm-up </span>W1');
+    expect(html).toContain('Warm-up </span>W2');
+    expect(html).toContain('20 kg × 5');
+    expect(html).toContain('60 kg × 3');
     expect(html).not.toContain('1 RIR');
     expect(html).toContain('0 RIR');
     expect(html).toContain('1 set<');
-    expect(html.indexOf('2 warm-ups')).toBeLessThan(html.indexOf('77.5 kg × 2'));
+    expect(html.indexOf('60 kg × 3')).toBeLessThan(html.indexOf('77.5 kg × 2'));
   });
 });

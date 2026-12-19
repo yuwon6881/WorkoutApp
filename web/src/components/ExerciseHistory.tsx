@@ -44,8 +44,8 @@ export function ExerciseHistory({ rows, exercise, unit }: {
   const days = groupHistoryByDate(rows);
   return <div className="exercise-history-days">
     {days.map(day => {
-      // Warm-ups are kept (they feed warm-up ramps) but read as one quiet line, so the working
-      // sets that carry progression and records lead each day.
+      // Warm-ups are kept (they feed warm-up ramps) but read as quieter, shorter rows, so the
+      // working sets that carry progression and records stand out.
       const warmups = day.sets.filter(set => set.warmup);
       const working = day.sets.filter(set => !set.warmup);
       return <section className="exercise-history-day" key={day.dateKey} aria-label={day.label}>
@@ -56,13 +56,14 @@ export function ExerciseHistory({ rows, exercise, unit }: {
           </span>}
         </header>
         <div className="exercise-history-card">
-          {warmups.length > 0 && <p className="exercise-history-warmups">
-            <span className="exercise-history-set-label">{warmups.length === 1 ? 'Warm-up' : `${warmups.length} warm-ups`}</span>
-            <span className="exercise-history-warmup-values">
-              {warmups.map(set => setSummary(exercise, set, unit)).join(' · ')}
-            </span>
-          </p>}
-          {working.length > 0 && <ol className="exercise-history-set-list">
+          <ol className="exercise-history-set-list">
+            {warmups.map((set, index) => <li key={set.id} className="exercise-history-set is-warmup">
+              <span className="exercise-history-set-number"><span className="sr-only">Warm-up </span>W{index + 1}</span>
+              <span className="exercise-history-set-value">
+                {set.durationSeconds != null && <Clock3 size={13} aria-hidden="true" className="exercise-history-timer-icon" />}
+                <strong>{setSummary(exercise, set, unit)}</strong>
+              </span>
+            </li>)}
             {working.map((set, index) => {
               const effort = showActualRir(set.rir, set.rpe);
               return <li key={set.id} className="exercise-history-set">
@@ -74,7 +75,7 @@ export function ExerciseHistory({ rows, exercise, unit }: {
                 {trackRir && effort !== '—' && <span className="exercise-history-set-effort">{effort}</span>}
               </li>;
             })}
-          </ol>}
+          </ol>
         </div>
       </section>;
     })}
