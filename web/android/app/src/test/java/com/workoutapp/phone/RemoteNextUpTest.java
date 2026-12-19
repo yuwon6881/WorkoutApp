@@ -84,6 +84,23 @@ public class RemoteNextUpTest {
     }
 
     @Test
+    public void aSupersetLinkedInTheAppAlternatesByItsLetter() throws JSONException {
+        // The app labels linked partners A1, A2; the group is the letter, as on the web and the watch.
+        JSONArray start = workout(
+                exercise("Curl", "A1", set("c1", false, 10), set("c2", false, 10)),
+                exercise("Pushdown", " a2", set("p1", false, 12), set("p2", false, 12)),
+                exercise("Raise", "B1", set("r1", false, 15)));
+        RemoteNextUp.Choice none = RemoteNextUp.choose(start, "kg", RemoteNextUp.Focus.NONE);
+        assertEquals("Curl · set 1 · 60 kg × 10", none.text);
+
+        JSONArray curlLogged = workout(
+                exercise("Curl", "A1", set("c1", true, 10), set("c2", false, 10)),
+                exercise("Pushdown", " a2", set("p1", false, 12), set("p2", false, 12)),
+                exercise("Raise", "B1", set("r1", false, 15)));
+        assertEquals("Pushdown · set 1 · 60 kg × 12", RemoteNextUp.choose(curlLogged, "kg", none.focus).text);
+    }
+
+    @Test
     public void poundsAreShownInPounds() throws JSONException {
         JSONArray sets = workout(exercise("Bench", "", set("b1", false, 5)));
         assertEquals("Bench · set 1 · 132.5 lb × 5", RemoteNextUp.choose(sets, "lb", RemoteNextUp.Focus.NONE).text);

@@ -113,6 +113,19 @@ public sealed partial class WorkoutService
     private static bool BlankJsonText(System.Text.Json.Nodes.JsonNode? node)
         => node is null || (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text) && string.IsNullOrWhiteSpace(text));
 
+    // Editing the exercise's rest timer updates every set prescription to match, so a set's rest
+    // fields that only repeat that exercise-level rest are not a set change of their own.
+    private static bool EchoesExerciseRest(PlanEdit edit, System.Text.Json.Nodes.JsonObject fields)
+        => edit.Rest && edit.Exercise.RestSeconds is int exerciseRest &&
+            BlankJsonText(fields["restText"]) && fields["restSeconds"]?.GetValue<int?>() == exerciseRest;
+
+    private static readonly HashSet<string> RestFields = ["restSeconds", "restText"];
+
+    /// True when the sets changed in more than the rest the exercise-level rest edit already carries.
+    private static bool SetsChangedBeyondRest(PlanEdit edit)
+        => edit.Sets.Removed.Count > 0 || edit.Sets.Appended.Count > 0 || edit.Sets.Patches.Values.Any(patch =>
+            patch.Any(pair => !RestFields.Contains(pair.Key)) || !EchoesExerciseRest(edit, patch));
+
     private static string Planned(SetPrescription set)
     {
         var kind = PrescriptionDelta.Kind(set) switch { "warmup" => "warm-up", "working" => "working set", var other => other };
@@ -150,11 +163,7 @@ public sealed partial class WorkoutService
             {
                 var fields = new System.Text.Json.Nodes.JsonObject();
                 foreach (var pair in group) fields[pair.Key] = pair.Value?.DeepClone();
-                // Editing the exercise's rest timer updates every set prescription to match; skip
-                // per-set choices that only repeat that exercise-level rest change.
-                if (group.Key == "rest" && original.Rest && original.Exercise.RestSeconds is int exerciseRest &&
-                    BlankJsonText(fields["restText"]) && fields["restSeconds"]?.GetValue<int?>() == exerciseRest)
-                    continue;
+                if (group.Key == "rest" && EchoesExerciseRest(original, fields)) continue;
                 var values = string.Join("–", group.Where(p => p.Value != null).Select(p => p.Value!.ToString()).Distinct());
                 if (group.Key == "type") values = Planned(updated[index]).Split(',')[0];
                 if (group.Key == "rest" && fields["restSeconds"] != null) values = fields["restText"]?.ToString() ?? $"{fields["restSeconds"]} sec";

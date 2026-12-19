@@ -82,6 +82,8 @@ public sealed class RecurrenceFinishTests
         ], started.Revision, null), default);
 
         var preview = await h.Workouts.PreviewFinishPlan(saved.Id, default);
+        // The sets only carry the exercise's new rest, so the summary names the rest timer alone.
+        Assert.Equal(["rest timer"], preview.Changes);
         var option = Assert.Single(preview.Options!);
         Assert.EndsWith("/rest", option.Key);
         var target = Assert.Single(option.Targets);

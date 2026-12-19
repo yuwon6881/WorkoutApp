@@ -69,13 +69,13 @@ final class RemoteNextUp {
     private static int nextExercise(JSONArray exercises, int current) {
         int count = exercises.length();
         if (current < 0) return firstPending(exercises, 0, count);
-        String group = exercises.optJSONObject(current) == null ? "" : exercises.optJSONObject(current).optString("sequenceGroup", "");
+        String group = supersetGroup(exercises.optJSONObject(current));
         if (!group.isEmpty()) {
             // The partner after this one comes next, round the group, this one last.
             for (int step = 1; step <= count; step++) {
                 int index = (current + step) % count;
                 JSONObject exercise = exercises.optJSONObject(index);
-                if (exercise != null && group.equals(exercise.optString("sequenceGroup", "")) && pendingSet(exercises, index) >= 0) {
+                if (exercise != null && group.equals(supersetGroup(exercise)) && pendingSet(exercises, index) >= 0) {
                     return index;
                 }
             }
@@ -83,6 +83,16 @@ final class RemoteNextUp {
         if (pendingSet(exercises, current) >= 0) return current;
         int after = firstPending(exercises, current + 1, count);
         return after >= 0 ? after : firstPending(exercises, 0, current);
+    }
+
+    /// The superset a row belongs to is its leading letters (A1 and A2 are group A), as
+    /// `getSupersetGroup` in web/src/lib/supersets.ts and the watch's RestPolicy read it.
+    private static String supersetGroup(JSONObject exercise) {
+        if (exercise == null) return "";
+        String label = exercise.optString("sequenceGroup", "").trim();
+        int end = 0;
+        while (end < label.length() && Character.isLetter(label.charAt(end))) end++;
+        return label.substring(0, end).toUpperCase(java.util.Locale.ROOT);
     }
 
     private static int firstPending(JSONArray exercises, int from, int to) {
