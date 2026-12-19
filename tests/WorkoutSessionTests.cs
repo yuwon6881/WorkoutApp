@@ -195,6 +195,52 @@ public class WorkoutSessionTests
         }
     }
 
+    [Fact] public async Task Swapping_an_exercise_in_a_blank_workout_keeps_sets_manual_while_returning_pr_baselines()
+    {
+        var (h, _, benchId) = await Ready();
+        await using var cleanup = h;
+        await h.Seed(
+            new SeedExercise("row", "Barbell row", "Back", "Barbell", null),
+            new SeedExercise("carry", "Farmer carry", "Core", "Dumbbell", null, TrackingMode: TrackingModes.Duration));
+        var rowId = await h.ExerciseId("row");
+        var carryId = await h.ExerciseId("carry");
+        var unplanned = new SetPrescription(null, null, null, null, null, null, null);
+
+        var prior = await h.Workouts.Start(null, "Prior blank workout", default);
+        var priorSaved = await h.Workouts.Save(prior.Id, new SessionInput(null, [
+            new SessionExerciseInput(rowId, "Barbell row", null, [unplanned], [new SetInput(70, 8, 8, true)]),
+            new SessionExerciseInput(carryId, "Farmer carry", null, [unplanned], [new SetInput(24, null, null, true, DurationSeconds: 45)])
+        ], prior.Revision, null), default);
+        await h.Workouts.Finish(prior.Id, priorSaved.Revision, default);
+
+        var current = await h.Workouts.Start(null, "Manual blank workout", default);
+        var withBench = await h.Workouts.Save(current.Id, new SessionInput(null, [
+            new SessionExerciseInput(benchId, "Bench press", null, [unplanned], [new SetInput(null, null, null, false)])
+        ], current.Revision, null), default);
+        var slotId = Assert.Single(withBench.Exercises).Id;
+
+        var swappedRow = await h.Workouts.Swap(current.Id, new SessionSubstitutionInput(slotId, rowId, "Barbell row", withBench.Revision, Guid.NewGuid()), default);
+        var rowExercise = Assert.Single(swappedRow.Exercises);
+        Assert.Null(rowExercise.Progression);
+        Assert.NotNull(rowExercise.PreviousBestE1rmKg);
+        Assert.NotEmpty(rowExercise.PreviousRepRecords!);
+        var rowSet = Assert.Single(rowExercise.Sets);
+        Assert.Null(rowSet.Suggestion);
+        Assert.Null(rowSet.WeightKg);
+        Assert.Null(rowSet.Reps);
+        Assert.Null(rowSet.Rpe);
+        Assert.Null(rowSet.Rir);
+
+        var swappedTimed = await h.Workouts.Swap(current.Id, new SessionSubstitutionInput(slotId, carryId, "Farmer carry", swappedRow.Revision, Guid.NewGuid()), default);
+        var timedExercise = Assert.Single(swappedTimed.Exercises);
+        Assert.Null(timedExercise.Progression);
+        var timedSet = Assert.Single(timedExercise.Sets);
+        Assert.Null(timedSet.Suggestion);
+        Assert.Null(timedSet.WeightKg);
+        Assert.Null(timedSet.Reps);
+        Assert.Null(timedSet.DurationSeconds);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

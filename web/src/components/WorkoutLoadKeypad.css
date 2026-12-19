@@ -1,0 +1,12 @@
+/* The weight keypad (WorkoutLoadKeypad.tsx) shares the reps keypad's keys; the bottom row gains a
+   decimal point, and the exercise's weight steps sit either side of the readout. */
+.reps-entry-keypad.load-entry-keypad {
+  grid-template-areas:
+    "k1 k2 k3 del"
+    "k4 k5 k6 clear"
+    "k7 k8 k9 done"
+    "point zero zero done";
+}
+.reps-entry-keypad.load-entry-keypad .load-key-point { grid-area: point; }
+.load-entry-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; align-items: center; gap: 8px; }
+.load-entry-row .load-step-key.button { min-height: 52px; padding: 0 8px; gap: 2px; border-radius: var(--radius-control); font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -315,6 +315,26 @@ class WorkoutSyncRecoveryTest {
     }
 
     @Test
+    fun `committed finish posts saved and PR notice for planned workouts too`() = runBlocking {
+        val baseline = session(revision = 4).copy(templateId = "template-1")
+        store.enqueue(snapshot(baseline).copy(pendingFinish = true), finishOperation(baseline))
+        val gateway = ScriptedGateway(baseline) {
+            baseline.copy(active = false, finishedAt = "2026-09-25T10:10:00Z", prCount = 2)
+        }
+        assertTrue(WorkoutSyncCoordinator(context, store, gateway).syncPending().finished)
+        assertEquals("Workout saved. 2 personal bests!", store.notice.value)
+
+        store.clearNotice()
+        val noPr = session(revision = 5).copy(templateId = "template-1")
+        store.enqueue(snapshot(noPr).copy(pendingFinish = true), finishOperation(noPr))
+        val noPrGateway = ScriptedGateway(noPr) {
+            noPr.copy(active = false, finishedAt = "2026-09-25T10:20:00Z", prCount = 0)
+        }
+        assertTrue(WorkoutSyncCoordinator(context, store, noPrGateway).syncPending().finished)
+        assertEquals("Workout saved.", store.notice.value)
+    }
+
+    @Test
     fun `adopting phone changes pauses and resumes watch set timers and prunes logged sets`() {
         val running = SetTimerSnapshot(startedAt = 10_000L, targetSeconds = 60)
         val local = snapshot(session(revision = 4)).copy(setTimers = mapOf("s1" to running, "s2" to running))

@@ -123,6 +123,7 @@ fun ActiveWorkoutScreen(
     val restEndsAt = snapshot.restEndsAtEpochMs
     val undoableSet = remember(snapshot, paused) { if (paused) null else undoableSet(snapshot) }
     val canFinish = remember(session) { WorkoutRepository.hasLoggedWorkingSet(session) }
+    LaunchedEffect(canFinish) { if (!canFinish) confirmFinish = false }
     val progress = remember(session) { workoutProgress(session) }
     val plans = remember(snapshot, model.exercise.id) { exercisePlans(snapshot, model.exercise.id) }
     // A row added above (an undo, a sync warning) leaves a list scrolled down where it was; one resting at the

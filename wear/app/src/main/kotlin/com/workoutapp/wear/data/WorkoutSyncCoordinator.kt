@@ -49,10 +49,10 @@ class WorkoutSyncCoordinator(
                 return SyncOutcome(pending = true, message = OFFLINE_MESSAGE)
             }
             if (operation.type == "finish") {
-                if (server.isAdHoc && server.prCount > 0) {
+                if (server.prCount > 0) {
                     val records = if (server.prCount == 1) "personal best" else "personal bests"
                     store.postNotice("Workout saved. ${server.prCount} $records!")
-                } else if (server.isAdHoc) {
+                } else {
                     store.postNotice("Workout saved.")
                 }
                 store.clearAll()

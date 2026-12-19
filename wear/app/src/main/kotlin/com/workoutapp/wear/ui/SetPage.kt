@@ -488,7 +488,7 @@ private fun SetBadgeRow(
                 // The frozen rest is trailing text so a narrow row shortens it rather than the state.
                 pausedRestSeconds?.let { BadgeRowText("Rest ${formatClock(it)}", Palette.Amber, small = true) }
             }
-            model.awaitingExercises -> Badge("Add on phone", Palette.Muted, Palette.SurfaceRaised)
+            model.awaitingExercises || (model.set == null && model.setCount == 0) -> Badge("Add on phone", Palette.Muted, Palette.SurfaceRaised)
             model.set == null -> Badge("All ${model.setCount} done", Palette.Teal, Palette.TealContainer)
             else -> {
                 val badgeText = when {

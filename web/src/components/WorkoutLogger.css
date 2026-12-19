@@ -25,7 +25,19 @@
 .workout-active-exercise .workout-active-meta .tiny-label { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workout-set-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--font-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .workout-set-progress.complete { color: var(--accent); }
-.workout-exercise-rest { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.workout-active-exercise .workout-exercise-rest.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.workout-active-exercise .workout-exercise-rest.button:hover:not(:disabled) { color: var(--text); }
 .workout-last-time { margin: 6px 0 0; color: var(--muted); font-size: var(--font-secondary) !important; font-variant-numeric: tabular-nums; }
 .workout-load-hint { margin: 0 4px; color: var(--muted); font-size: var(--font-secondary) !important; }
 
@@ -120,6 +132,7 @@
   .workout-active-exercise .workout-action-pills { margin-inline: -12px; padding-inline: 12px; }
 }
 @media (max-width: 1023px) {
+  .workout-active-exercise .workout-exercise-rest.button { min-height: 44px; min-width: 44px; }
   .workout-action-pills .action-pill.button,
   .workout-action-pills .action-pill { min-height: 44px; }
   .workout-active-exercise .workout-action-pills .ui-menu-trigger { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
@@ -465,33 +478,3 @@
 @media (prefers-reduced-motion: reduce) {
   .workout-sheet:has(.workout-rest-bar.over) .workout-set-rows .workout-set-row.current { animation: none; }
 }
-
-/* What follows this exercise (WorkoutUpNext.tsx), quiet and passive at the end of the page. */
-.workout-up-next {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 18px 0 0;
-  padding: 14px 16px;
-  border: 1px dashed var(--border-hover);
-  border-radius: var(--radius-control);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-}
-.workout-up-next-label { flex: 0 0 auto; color: var(--faint); font-weight: 600; }
-.workout-up-next-name { overflow: hidden; min-width: 0; color: var(--text); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.workout-up-next-detail { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
-.workout-up-next svg { align-self: center; flex: 0 0 auto; margin-left: auto; color: var(--faint); }
-
-/* The weight keypad (WorkoutLoadKeypad.tsx) shares the reps keypad's keys; the bottom row gains a
-   decimal point, and the exercise's weight steps sit either side of the readout. */
-.reps-entry-keypad.load-entry-keypad {
-  grid-template-areas:
-    "k1 k2 k3 del"
-    "k4 k5 k6 clear"
-    "k7 k8 k9 done"
-    "point zero zero done";
-}
-.reps-entry-keypad.load-entry-keypad .load-key-point { grid-area: point; }
-.load-entry-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; align-items: center; gap: 8px; }
-.load-entry-row .load-step-key.button { min-height: 52px; padding: 0 8px; gap: 2px; border-radius: var(--radius-control); font-weight: 700; font-variant-numeric: tabular-nums; }

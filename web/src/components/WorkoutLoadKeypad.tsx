@@ -6,6 +6,7 @@ import { InlineError } from './ui/InlineError';
 import { haptic } from '../lib/platform';
 import { formatTypedNumber, parseTypedNumber } from '../lib/numberInput';
 import './ui/RepsRirControl.css';
+import './WorkoutLoadKeypad.css';
 
 const LOAD_DECIMALS = 3;
 

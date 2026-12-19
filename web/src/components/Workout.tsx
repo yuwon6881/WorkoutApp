@@ -450,6 +450,7 @@ export function Workout({
           done={done}
           unlogged={plannedSets(draft) - done}
           busy={busy}
+          discardDisabled={busy || !connected}
           planUpdate={planUpdate}
           unplanned={isUnplannedWorkout(draft)}
           restoreIncludesRemovedExercises={draft.restoreIncludesRemovedExercises}

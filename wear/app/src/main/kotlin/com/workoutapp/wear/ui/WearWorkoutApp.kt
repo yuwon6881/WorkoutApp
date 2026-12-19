@@ -280,8 +280,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         pairingCode = pairingCode,
                         pairingChecking = pairingChecking,
                         busy = busy,
-                        // Not saved yet: this screen says where the finish stands.
-                        message = shownMessage.takeUnless { it == FINISHED_MESSAGE },
+                        message = shownMessage,
                         error = shownError,
                         onSync = { runAction { repository.syncPending() } },
                         onStartPairing = { startPairing(null) },
@@ -396,12 +395,7 @@ private fun ActiveRoute(
                 setMessage(if (pausing) "Workout paused." else "Workout resumed.")
             }
         },
-        onFinish = {
-            runAction {
-                repository.finish()
-                setMessage(FINISHED_MESSAGE.takeUnless { active.session.isAdHoc })
-            }
-        },
+        onFinish = { runAction { repository.finish() } },
         onSelectExercise = repository::selectExercise,
         onRetrySync = { runAction { setMessage(syncResultMessage(repository.syncPending())) } },
         onStartPairing = onStartPairing,
@@ -448,7 +442,6 @@ internal fun failedRefreshDelayMs(failures: Int): Long = when {
     else -> 10_000L
 }
 
-private const val FINISHED_MESSAGE = "Workout saved."
 private const val FAILURES_BEFORE_SAYING = 2
 private const val PAIRING_POLL_MS = 4_000L
 private const val MESSAGE_VISIBLE_MS = 5_000L

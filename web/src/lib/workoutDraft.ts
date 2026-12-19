@@ -29,7 +29,7 @@ export function blankPrescription(
 
 /// An exercise added during a workout has no plan behind it, so its targets stay empty rather than
 /// an invented rep range and effort; the lifter's own entries are the only numbers it shows.
-export function unplannedPrescription(loadModel?: Exercise['loadModel'], name = '', restSeconds: number | null = 90): SessionExercise['prescription'][number] {
+export function unplannedPrescription(loadModel?: Exercise['loadModel'], name = '', restSeconds: number | null = null): SessionExercise['prescription'][number] {
   return { ...blankPrescription(restSeconds, loadModel, name), repMin: null, repMax: null, targetRpe: null };
 }
 
@@ -67,7 +67,7 @@ export function withSetAdded(draft: Session, exerciseIndex: number): Session {
     if (isUnplannedWorkout(draft)) return {
       ...item,
       sets: [...item.sets, { ...blankLoggedSet(item.loadModel, item.name), position: item.sets.length }],
-      prescription: [...item.prescription, unplannedPrescription(item.loadModel, item.name, item.restSeconds ?? 90)]
+      prescription: [...item.prescription, unplannedPrescription(item.loadModel, item.name, item.restSeconds ?? null)]
     };
     const prevSet = item.sets.at(-1);
     const prevPlan = item.prescription.at(-1);

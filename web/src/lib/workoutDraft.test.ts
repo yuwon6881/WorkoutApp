@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SessionExercise } from '../types';
-import { blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, withAdjustedDuration, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
+import { addedSessionExercise, blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, withAdjustedDuration, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
+import { exerciseRestSeconds, restSecondsAfter, withExerciseRestSeconds } from './restRules';
 
 function loggedSet(id: string, patch: Partial<LoggedSet> = {}): LoggedSet {
   return { id, position: 0, weightKg: 60, reps: 8, rpe: null, done: false, warmup: false, resistanceMode: 'external', ...patch };
@@ -69,7 +70,23 @@ describe('adding a set', () => {
   it('does not invent a target for an unplanned timed set', () => {
     const timed = { ...exercise('hold', []), trackingMode: 'duration' as const, prescription: [] };
     const added = withSetAdded({ ...session, templateId: null, exercises: [timed] }, 0).exercises[0];
-    expect(added.prescription[0]).toMatchObject({ repMin: null, repMax: null, targetRpe: null, repsText: null });
+    expect(added.prescription[0]).toMatchObject({ repMin: null, repMax: null, targetRpe: null, repsText: null, restSeconds: null });
+  });
+
+  it('inherits the account default rest in a blank workout until the exercise rest is explicitly changed', () => {
+    const chosen = { id: 'bench', slug: 'bench', name: 'Bench press', muscle: 'Chest', equipment: 'Barbell', aliases: [], loadStepKg: 2.5 };
+    const unplanned: Session = { ...session, templateId: null, programId: null, exercises: [addedSessionExercise(chosen, 0)] };
+    const secondSet = withSetAdded(unplanned, 0);
+    expect(exerciseRestSeconds(secondSet.exercises[0], 180)).toBe(180);
+    expect(restSecondsAfter(secondSet.exercises[0], 1, 180)).toBe(180);
+
+    const edited: Session = { ...secondSet, exercises: [withExerciseRestSeconds(secondSet.exercises[0], 120)] };
+    const thirdSet = withSetAdded(edited, 0);
+    expect(restSecondsAfter(thirdSet.exercises[0], 2, 180)).toBe(120);
+
+    const noRest: Session = { ...thirdSet, exercises: [withExerciseRestSeconds(thirdSet.exercises[0], 0)] };
+    const fourthSet = withSetAdded(noRest, 0);
+    expect(restSecondsAfter(fourthSet.exercises[0], 3, 180)).toBe(0);
   });
 
   it('keeps the program reserve target on the added set', () => {

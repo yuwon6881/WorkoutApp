@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import type { Session } from '../types';
+import './WorkoutUpNext.css';
 
 /// The exercise after this one, under the notes, so the end of a page says what comes next rather
 /// than ending in empty space. It is passive: the strip above and a sideways swipe turn the page.

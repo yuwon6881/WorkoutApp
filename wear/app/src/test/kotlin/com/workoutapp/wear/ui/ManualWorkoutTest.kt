@@ -1,6 +1,7 @@
 package com.workoutapp.wear.ui
 
 import com.workoutapp.wear.data.RestPolicy
+import com.workoutapp.wear.data.SetPrescription
 import com.workoutapp.wear.data.SetSuggestion
 import com.workoutapp.wear.data.WearGson
 import com.workoutapp.wear.data.WorkoutExercise
@@ -80,6 +81,23 @@ class ManualWorkoutTest {
         assertTrue(decode("null", "null").isAdHoc)
         assertTrue(!decode("\"template\"", "null").isAdHoc)
         assertTrue(!decode("null", "\"program\"").isAdHoc)
+    }
+
+    @Test
+    fun aManualTimedExerciseDoesNotInventATargetAndWarmupOnlyCannotFinish() {
+        val timed = WorkoutExercise(
+            id = "hold",
+            trackingMode = "duration",
+            prescription = listOf(SetPrescription(repMin = 45, repMax = 45, repsText = "45 sec")),
+            sets = listOf(WorkoutSet(id = "h1", position = 0))
+        )
+        val timedModel = activeSetModel(snapshot(timed))
+        assertNull(timedModel.targetReps)
+        assertNull(timedModel.targetSeconds)
+
+        val warmupDone = WorkoutExercise(id = "press", sets = listOf(logged.copy(warmup = true)))
+        val doneModel = activeSetModel(snapshot(warmupDone))
+        assertEquals(SetAction.AwaitExercises, setAction(doneModel, paused = false, allLogged = true, canFinish = false))
     }
 
     private fun snapshot(exercise: WorkoutExercise) = WorkoutSnapshot(

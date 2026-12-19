@@ -141,7 +141,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         technique = technique,
         superset = RestPolicy.supersetLabel(snapshot.session, exercise),
         percentLoad = percentLoad,
-        targetReps = if (timed) timedTargetText(prescription) else if (!manual) targetRepsText(prescription) else null,
+        targetReps = if (manual) null else if (timed) timedTargetText(prescription) else targetRepsText(prescription),
         targetRir = if (!manual && snapshot.trackRir && !timed && !warmup) targetRirText(prescription) else null,
         startingReps = if (manual) set?.reps else
             (aim?.reps ?: set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 }
@@ -162,7 +162,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         startingRir = derivedRir,
         timed = timed,
         startingSeconds = set?.durationSeconds,
-        targetSeconds = if (timed) timedTargetSeconds(prescription) else null,
+        targetSeconds = if (!manual && timed) timedTargetSeconds(prescription) else null,
         trackRir = snapshot.trackRir,
         availableLoads = availableLoadsFor(exercise, mode, unit),
         upcomingWorkingLoad = upcomingWorkingKg?.let { kgToDisplay(it, unit) },

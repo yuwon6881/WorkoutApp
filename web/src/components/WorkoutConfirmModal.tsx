@@ -8,6 +8,7 @@ export function WorkoutConfirmModal({
   done,
   unlogged,
   busy,
+  discardDisabled = false,
   planUpdate,
   unplanned,
   restoreIncludesRemovedExercises,
@@ -22,6 +23,7 @@ export function WorkoutConfirmModal({
   /** Working sets planned but not logged; they are left out of the saved workout. */
   unlogged: number;
   busy: boolean;
+  discardDisabled?: boolean;
   /** The offer to carry this workout's plan changes into its program, when finishing. */
   planUpdate: FinishPlanUpdate;
   unplanned: boolean;
@@ -61,10 +63,10 @@ export function WorkoutConfirmModal({
       </div>
       <div className="modal-actions">
         <Button onClick={onClose}>Keep training</Button>
-        {confirm === 'finish' && unplanned && <Button disabled={busy} onClick={onRequestDiscard}>Discard instead</Button>}
+        {confirm === 'finish' && unplanned && <Button disabled={busy || discardDisabled} onClick={onRequestDiscard}>Discard instead</Button>}
         <Button
           variant={confirm === 'finish' ? 'primary' : 'destructive'}
-          disabled={busy || (confirm === 'finish' && planUpdate.status === 'loading')}
+          disabled={busy || (confirm === 'finish' ? planUpdate.status === 'loading' : discardDisabled)}
           onClick={confirm === 'finish' ? onFinish : onDiscard}
         >
           {confirm === 'finish' ? 'Save workout' : 'Discard workout'}
