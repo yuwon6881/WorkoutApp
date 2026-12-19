@@ -106,8 +106,8 @@ export function GymProfileSettings({ unit, notify, onWeightsChanged }: {
     <article className="panel settings-card load-settings-group gym-settings" aria-labelledby="gym-settings-title">
       <h3 id="gym-settings-title">Your gyms</h3>
       <p className="muted">
-        Exercises that need missing equipment are flagged in programs, imports and workouts.
-        {hasActiveWorkout && ' Finish or discard your workout to switch gyms.'}
+        Flags unavailable exercises in plans and workouts.
+        {hasActiveWorkout && ' Finish your workout to switch gyms.'}
       </p>
       {view.profiles.map(profile => <SettingRow key={profile.id} descriptionId={`gym-${profile.id}-summary`} description={summary(profile)}
         label={<span className="gym-settings-name"><strong>{profile.name}</strong>{profile.active && <span className="tiny-label gym-active-label">In use</span>}</span>}>

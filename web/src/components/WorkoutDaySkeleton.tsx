@@ -23,8 +23,8 @@ export function WorkoutDaySkeleton({ label, summary = false }: {
         {Array.from({ length: 3 }, (_, index) => (
           <div key={index} className="workout-preview-tile">
             <Skeleton className="workout-preview-tile-icon" />
-            <span className="workout-day-skeleton-copy">
-              <Skeleton className="workout-day-skeleton-line" />
+            <span className="workout-day-skeleton-copy workout-day-skeleton-summary-copy">
+              <Skeleton className="workout-day-skeleton-line workout-day-skeleton-summary-value" />
               <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
             </span>
           </div>

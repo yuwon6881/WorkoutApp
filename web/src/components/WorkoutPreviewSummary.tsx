@@ -37,7 +37,7 @@ export function WorkoutPreviewSummary({ exercises, minutes, restRange, footer }:
     ? 'At the average of the printed rests; choose Minimal or Maximal in the workout menu'
     : 'At the planned rests';
   return <div className="workout-preview-summary" role="group" aria-label="Workout summary">
-    <SummaryTile icon={Timer} tone="amber" value={minutes === null ? '—' : `~${minutes}`} unit={minutes === null ? undefined : 'min'}
+    <SummaryTile icon={Timer} tone="amber" value={minutes === null ? '—' : String(minutes)} unit={minutes === null ? undefined : 'min'}
       label="Est. time" title={minutes === null ? undefined : restNote} />
     <SummaryTile icon={Dumbbell} tone="accent" value={String(exercises.length)}
       label={exercises.length === 1 ? 'Exercise' : 'Exercises'} />

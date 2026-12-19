@@ -15,7 +15,8 @@ function render(minutes: number | null, restRange = false, exercises = [exercise
 describe('WorkoutPreviewSummary', () => {
   it('shows time, exercises and working sets as tiles, leaving warm-ups out of the set count', () => {
     const html = render(55);
-    expect(html).toContain('~55<small> min</small>');
+    expect(html).toContain('55<small> min</small>');
+    expect(html).not.toContain('~55');
     expect(html).toContain('<strong>2</strong><span>Exercises</span>');
     expect(html).toContain('<strong>3</strong><span>Working sets</span>');
   });

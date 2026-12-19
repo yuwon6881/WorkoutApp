@@ -21,6 +21,23 @@
   min-width: 0;
 }
 
+.workout-day-skeleton-summary-copy {
+  flex: 1 1 auto;
+  width: 100%;
+  gap: 6px;
+}
+
+.workout-day-skeleton-summary-value {
+  height: 18px;
+  width: 44%;
+}
+
+@media (max-width: 639px) {
+  .workout-day-skeleton-summary-copy {
+    justify-items: center;
+  }
+}
+
 .workout-day-skeleton-line {
   height: 14px;
   width: 70%;

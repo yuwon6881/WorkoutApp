@@ -120,8 +120,12 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
       <>
         <SettingRow
           label={<strong>Rest notifications</strong>}
-          description="Alert when a rest ends, with the countdown on the lock screen."
+          description="Alert when rest ends."
           descriptionId="rest-alerts-description"
+          info={{
+            content: 'Shows the rest countdown on the lock screen and alerts when rest finishes.',
+            label: 'Rest notifications info'
+          }}
         >
           <Switch
             label="Rest notifications"
@@ -141,8 +145,12 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
         <SettingRow
           label={<strong>Log set from notification</strong>}
-          description="Show the next set on the workout notification so a tap logs it (also used by the rear display)."
+          description="Tap notification to log next set."
           descriptionId="notification-set-logging-description"
+          info={{
+            content: 'Shows the next set on the workout notification so a tap logs it. Also used by the rear display.',
+            label: 'Log set from notification info'
+          }}
         >
           <Switch
             label="Log set from notification"
@@ -185,7 +193,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
         <SettingRow
           label={<strong>Rest sound</strong>}
-          description="Two-note chime when rest ends."
+          description="Chime when rest ends."
           descriptionId="rest-sound-description"
         >
           <div className="setting-inline-controls">
@@ -212,7 +220,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
         <SettingRow
           label={<strong>Vibration</strong>}
-          description="Vibrate on rest end and logged sets."
+          description="On rest end and logged sets."
           descriptionId="rest-vibration-description"
         >
           <Switch
@@ -225,7 +233,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
         <SettingRow
           label={<strong>Keep screen awake during a workout</strong>}
-          description="Keep display on while training."
+          description="While training."
           descriptionId="rest-wake-description"
         >
           <Switch
@@ -243,7 +251,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
     <>
       <SettingRow
         label={<strong>Rest notifications</strong>}
-        description="Alert when a rest interval ends."
+        description="Alert when rest ends."
         descriptionId="rest-alerts-description"
       >
         <Switch
@@ -291,8 +299,12 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
       <SettingRow
         label={<strong>Rest sound</strong>}
-        description="Chime when rest ends while app is open."
+        description="Chime when rest ends."
         descriptionId="rest-sound-description"
+        info={{
+          content: 'Plays a two-note chime while the app is open.',
+          label: 'Rest sound info'
+        }}
       >
         <div className="setting-inline-controls">
           <Button
@@ -318,7 +330,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
       <SettingRow
         label={<strong>Vibration</strong>}
-        description="Vibrate on rest end and logged sets."
+        description="On rest end and logged sets."
         descriptionId="rest-vibration-description"
       >
         <Switch
@@ -331,7 +343,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
 
       <SettingRow
         label={<strong>Keep screen awake during a workout</strong>}
-        description="Keep display on while training."
+        description="While training."
         descriptionId="rest-wake-description"
       >
         <Switch

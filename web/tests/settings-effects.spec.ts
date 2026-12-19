@@ -85,7 +85,7 @@ test('Default rest saves the account rest that empty workouts start with', async
   try {
     await page.goto('/settings');
     const rest = page.locator('#settings-rest');
-    const picker = rest.getByRole('button', { name: 'Default rest' });
+    const picker = rest.getByRole('button', { name: 'Default rest', exact: true });
     await picker.scrollIntoViewIfNeeded();
     await expect(picker).toContainText(/min|sec/);
     await picker.click();

@@ -130,11 +130,15 @@ export function SettingsView(props: SettingsViewProps) {
             </SettingRow>
           </SettingsSection>
 
-          <SettingsSection {...training} title="Training" description="How workouts are tracked and move between exercises.">
+          <SettingsSection {...training} title="Training" description="Tracking and exercise flow.">
             <SettingRow
               label={<strong>Track reps in reserve (RIR)</strong>}
-              description="When off, RIR is hidden in programs, imports and workouts on every device. Existing targets are kept."
+              description="Hides RIR everywhere when off."
               descriptionId="track-rir-description"
+              info={{
+                content: 'When off, RIR is hidden in programs, imports, and workouts on every device. Existing targets and logged values are kept.',
+                label: 'Track reps in reserve info'
+              }}
             >
               <Switch
                 label="Track reps in reserve (RIR)"
@@ -146,11 +150,11 @@ export function SettingsView(props: SettingsViewProps) {
             <WorkoutFlowSettings devicePreferences={devicePreferences} onDevicePreferences={saveDevice} />
           </SettingsSection>
 
-          <SettingsSection {...gyms} layout="plain" title="Gyms" description="Manage equipment and weight increments for each place you train.">
+          <SettingsSection {...gyms} layout="plain" title="Gyms" description="Equipment and weight steps.">
             <GymProfileSettings unit={preferences.unit} notify={notify} onWeightsChanged={onCatalogChanged} />
           </SettingsSection>
 
-          <SettingsSection {...rest} title="Rest timer & alerts" description="Timer and notification preferences.">
+          <SettingsSection {...rest} title="Rest timer & alerts" description="Timer and alerts.">
             {/* A failed save shows the page's Settings not saved card, like the other account preferences. */}
             <DefaultRestSetting preferences={preferences} onPreferences={next => void save(next)} />
             <RestAlertSettings
@@ -163,11 +167,11 @@ export function SettingsView(props: SettingsViewProps) {
             />
           </SettingsSection>
 
-          <SettingsSection {...watch} title="Wear OS" description="Pair your watch companion.">
+          <SettingsSection {...watch} title="Wear OS" description="Watch companion.">
             <WatchPairingSettings accountId={account.id} notify={notify} />
           </SettingsSection>
 
-          <SettingsSection {...connections} layout="plain" title="Connected apps" description="Data sharing with connected apps.">
+          <SettingsSection {...connections} layout="plain" title="Connected apps" description="App integrations.">
             <GoogleHealthSettings />
             <PersonalApiTokens />
             <ConnectedApps />

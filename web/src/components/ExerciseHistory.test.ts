@@ -99,6 +99,7 @@ describe('ExerciseHistory warm-ups', () => {
     expect(html).toContain('20 kg × 5');
     expect(html).toContain('60 kg × 3');
     expect(html).not.toContain('1 RIR');
+    expect(html).toContain('rir-tier-0');
     expect(html).toContain('0 RIR');
     expect(html).toContain('1 set<');
     expect(html.indexOf('60 kg × 3')).toBeLessThan(html.indexOf('77.5 kg × 2'));

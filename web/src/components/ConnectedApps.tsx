@@ -98,7 +98,7 @@ export function ConnectedApps() {
         <span className="integration-logo" aria-hidden="true"><Salad size={20} /></span>
         <div className="integration-card-title">
           <h3 id="connected-apps-title">Nutrition</h3>
-          <span>Syncs goal and trend weight context.</span>
+          <span>Goal and weight context.</span>
         </div>
         <span className={`integration-status ${statusTone}`.trim()} aria-live="polite">
           <span className="status-dot" aria-hidden="true" />

@@ -30,8 +30,8 @@ export function LoadIncrementSettings({ profiles, activeId, onChanged, ...props 
 
   return <article className="panel settings-card load-settings-group" aria-labelledby="load-equipment-title">
     <h3 id="load-equipment-title">Equipment defaults</h3>
-    <p className="muted">{profiles.length === 1 && `Defaults for ${gym.name}. `}Set individual exercise weights from Exercises.</p>
-    {profiles.length > 1 && <SettingRow label={<strong>Gym</strong>} description="Choose which gym’s weight increments to edit.">
+    <p className="muted">{profiles.length === 1 ? `For ${gym.name}. ` : ''}Override per exercise in Exercises.</p>
+    {profiles.length > 1 && <SettingRow label={<strong>Gym</strong>} description="Gym to edit.">
       <Select ariaLabel="Gym for weight increments" value={gym.id}
         options={profiles.map(profile => ({ value: profile.id, label: profile.active ? `${profile.name} (in use)` : profile.name }))}
         onChange={setSelectedId} />

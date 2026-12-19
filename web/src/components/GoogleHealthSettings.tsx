@@ -142,7 +142,7 @@ export function GoogleHealthSettings() {
         <span className="integration-logo" aria-hidden="true"><Activity size={20} /></span>
         <div className="integration-card-title">
           <h3 id="google-health-title">Google Health</h3>
-          <span>Syncs completed workouts and volume.</span>
+          <span>Exports completed workouts.</span>
         </div>
         <span className={`integration-status ${statusTone}`.trim()} aria-live="polite">
           <span className="status-dot" aria-hidden="true" />
@@ -156,10 +156,10 @@ export function GoogleHealthSettings() {
         action={{label:loading?'Updating…':'Retry sync',onClick:()=>void refresh(true),disabled:loading}}/>}
       <div className="integration-description">
         {isConnected
-          ? `Connected${state.connectedAt ? ` since ${new Date(state.connectedAt).toLocaleDateString()}` : ''}. Saved workouts remain in Google Health.`
+          ? `Connected${state.connectedAt ? ` since ${new Date(state.connectedAt).toLocaleDateString()}` : ''}.`
           : isReconnectRequired
-            ? 'Authorization expired or permissions changed. Reconnect to resume sync.'
-            : syncError ? 'Connection status could not be checked. Retry to check your existing connection.' : 'Link your Google account to export completed workouts.'}
+            ? 'Authorization expired. Reconnect to resume sync.'
+            : syncError ? 'Status unavailable. Retry to check.' : 'Export completed workouts to Google Health.'}
       </div>
 
       {isConnected && (
@@ -168,7 +168,7 @@ export function GoogleHealthSettings() {
             label={<strong>Sync completed workouts</strong>}
             descriptionId="google-health-sync-description"
             description={<>
-              <span>Upload finished sessions and exercise notes.</span>
+              <span>Finished sessions and notes.</span>
               {sync.pendingCount > 0 && (
                 <span className="setting-status is-pending">
                   {sync.pendingCount} workout{sync.pendingCount === 1 ? '' : 's'} queued for upload

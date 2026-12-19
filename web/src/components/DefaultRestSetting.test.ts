@@ -15,6 +15,8 @@ describe('DefaultRestSetting', () => {
   it('shows the account default, 90 seconds when none is stored', () => {
     const html = renderToStaticMarkup(createElement(DefaultRestSetting, { preferences, onPreferences: () => undefined }));
     expect(html).toContain('Default rest');
+    expect(html).toContain('Fallback when no rest is set.');
+    expect(html).toContain('aria-label="Default rest info"');
     expect(html).toContain('1 min 30 sec');
   });
 

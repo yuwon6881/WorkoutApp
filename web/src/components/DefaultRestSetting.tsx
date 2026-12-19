@@ -24,8 +24,12 @@ export function DefaultRestSetting({ preferences, onPreferences }: {
   return (
     <SettingRow
       label={<strong>Default rest</strong>}
-      description="Used when the exercise and its plan set no rest, as in an empty workout. Program rests still apply."
+      description="Fallback when no rest is set."
       descriptionId="default-rest-description"
+      info={{
+        content: 'Used when the exercise and its plan set no rest, such as in an empty workout. Program rests still apply.',
+        label: 'Default rest info'
+      }}
     >
       <Select
         name="default-rest"

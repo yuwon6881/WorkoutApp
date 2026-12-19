@@ -34,7 +34,7 @@ export function PersonalApiTokens() {
         <span className="integration-logo" aria-hidden="true"><KeyRound size={20} /></span>
         <div className="integration-card-title">
           <h3 id="personal-api-tokens-title">Personal API tokens</h3>
-          <span>Let your own AI agent read your training history and progress. Tokens are read-only.</span>
+          <span>Read-only access for external AI tools.</span>
         </div>
       </header>
       {open ? <PersonalApiTokenManager /> : (

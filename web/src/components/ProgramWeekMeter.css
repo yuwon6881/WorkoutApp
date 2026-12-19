@@ -1,8 +1,20 @@
-/* Active program meter: the week, then a slim track filled by the days already passed. */
+/* Active program meter: week and day count share one row above a slim progress track. */
 .program-week-meter {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  max-width: 320px;
+  margin-top: 2px;
+}
+
+.program-week-meter-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
   min-width: 0;
 }
 
@@ -20,10 +32,18 @@
   font-weight: 650;
 }
 
+.program-week-meter-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .program-week-meter-track {
   position: relative;
-  flex: 0 1 96px;
-  min-width: 40px;
+  display: block;
+  width: 100%;
   height: 6px;
   overflow: hidden;
   border-radius: var(--radius-pill);
@@ -42,32 +62,4 @@
   .program-week-meter-fill {
     transition: none;
   }
-}
-
-/* The track and the count it measures stay together, and wrap under the week as a pair. */
-.program-week-meter {
-  flex-wrap: wrap;
-  row-gap: 4px;
-}
-
-.program-week-meter-days {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.program-week-meter-days .program-week-meter-track {
-  flex: 0 1 72px;
-  min-width: 36px;
-}
-
-.program-week-meter-count {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }

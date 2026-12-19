@@ -12,8 +12,12 @@ export function WorkoutFlowSettings({ devicePreferences, onDevicePreferences }: 
     <>
       <SettingRow
         label={<strong>Move to the next exercise automatically</strong>}
-        description="Advance after completing all sets on this device."
+        description="After finishing an exercise."
         descriptionId="auto-advance-description"
+        info={{
+          content: 'Applies on this device after completing all sets of an exercise.',
+          label: 'Auto-advance info'
+        }}
       >
         <Switch
           label="Move to the next exercise automatically"
@@ -25,8 +29,12 @@ export function WorkoutFlowSettings({ devicePreferences, onDevicePreferences }: 
 
       <SettingRow
         label={<strong>Jump to the superset partner</strong>}
-        description="After each superset set, go to the linked exercise on this device."
+        description="After each superset set."
         descriptionId="superset-advance-description"
+        info={{
+          content: 'Switches to the linked superset partner on this device after each logged set.',
+          label: 'Superset jump info'
+        }}
       >
         <Switch
           label="Jump to the superset partner"
