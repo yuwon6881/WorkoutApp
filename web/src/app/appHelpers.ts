@@ -20,6 +20,8 @@ export function sameRecoveryState(left: WorkoutRecoveryRecord | null, right: Wor
     && left.sessionId === right.sessionId
     && left.updatedAt === right.updatedAt
     && left.conflict === right.conflict
+    && left.activeIndex === right.activeIndex
+    && (left.activeExerciseUpdatedAt ?? null) === (right.activeExerciseUpdatedAt ?? null)
     && left.operations.length === right.operations.length
     && left.serverSession.revision === right.serverSession.revision);
 }

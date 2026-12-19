@@ -35,17 +35,19 @@ public static class WatchActiveTag
         var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();
         var active = await db.Workouts.AsNoTracking()
             .Where(w => w.Active)
-            .Select(w => new { w.Id, w.Revision, w.RestStatus, w.RestDeadlineUtc })
+            .Select(w => new { w.Id, w.Revision, w.RestStatus, w.RestDeadlineUtc, w.ActiveExerciseId, w.ActiveExerciseUpdatedAt })
             .SingleOrDefaultAsync(ct);
 
         var activeId = active is not null ? active.Id.ToString("N") : "none";
         var activeRevision = active?.Revision ?? 0;
+        var focusId = active?.ActiveExerciseId?.ToString("N") ?? "none";
+        var focusTicks = active?.ActiveExerciseUpdatedAt?.Ticks ?? 0;
         var restElapsed = active is not null &&
             active.RestStatus == WorkoutRestStatus.Running &&
             active.RestDeadlineUtc is { } deadline &&
             deadline <= DateTime.UtcNow ? 1 : 0;
 
         var gymId = user.ActiveGymProfileId?.ToString("N") ?? "none";
-        return $"\"watch-active:{user.Id:N}:{user.Unit}:{user.RestSeconds}:{user.TrackRir}:{gymId}:{generation.Programs}:{generation.Templates}:{generation.Sessions}:{generation.Imports}:{generation.Progress}:{generation.CustomExercises}:{generation.ExerciseLoads}:{generation.Preferences}:{generation.History}:{activeId}:{activeRevision}:{restElapsed}:{CatalogVersion:N}\"";
+        return $"\"watch-active:{user.Id:N}:{user.Unit}:{user.RestSeconds}:{user.TrackRir}:{gymId}:{generation.Programs}:{generation.Templates}:{generation.Sessions}:{generation.Imports}:{generation.Progress}:{generation.CustomExercises}:{generation.ExerciseLoads}:{generation.Preferences}:{generation.History}:{activeId}:{activeRevision}:{focusId}:{focusTicks}:{restElapsed}:{CatalogVersion:N}\"";
     }
 }

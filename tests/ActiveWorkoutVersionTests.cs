@@ -64,4 +64,59 @@ public sealed class ActiveWorkoutVersionTests
         using var stopping = new CancellationTokenSource(200);
         Assert.Equal(current, await h.Workouts.ActiveVersionAfter(session.Id, session.Revision, TimeSpan.FromSeconds(15), stopping.Token, default).WaitAsync(TimeSpan.FromSeconds(2)));
     }
+
+    [Fact]
+    public async Task Focus_uses_last_writer_wins_without_bumping_revision_and_wakes_waiters()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(
+            new SeedExercise("bench", "Bench press", "Chest", "Barbell", null),
+            new SeedExercise("row", "Barbell row", "Back", "Barbell", null));
+        var bench = await h.ExerciseId("bench");
+        var row = await h.ExerciseId("row");
+        var template = await h.Templates.Create(new TemplateInput("Upper", "Upper", null,
+            [
+                new TemplateExerciseInput(bench, "Bench press", null, [new SetPrescription(8, 10, 8, 90, null, null, null)]),
+                new TemplateExerciseInput(row, "Barbell row", null, [new SetPrescription(8, 10, 8, 90, null, null, null)])
+            ],
+            null, null), null, 1, 0, default);
+        var session = await h.Workouts.Start(template.Id, null, default);
+        var benchId = session.Exercises[0].Id;
+        var rowId = session.Exercises[1].Id;
+
+        var t1 = DateTimeOffset.UtcNow.AddSeconds(-10);
+        var t2 = DateTimeOffset.UtcNow.AddSeconds(-5);
+        var first = await h.Workouts.SetActiveExercise(session.Id, new WorkoutFocusInput(rowId, t2), default);
+        Assert.Equal(rowId, first.ActiveExerciseId);
+        Assert.NotNull(first.ActiveExerciseUpdatedAt);
+
+        // An older focus from another device (e.g. switched offline earlier) does not overwrite the newer one.
+        var stale = await h.Workouts.SetActiveExercise(session.Id, new WorkoutFocusInput(benchId, t1), default);
+        Assert.Equal(rowId, stale.ActiveExerciseId);
+        Assert.Equal(first.ActiveExerciseUpdatedAt, stale.ActiveExerciseUpdatedAt);
+
+        // Revision is untouched so pending set saves and finishes never conflict over tab switches.
+        var active = await h.Workouts.Active(default);
+        Assert.Equal(session.Revision, active!.Revision);
+        Assert.Equal(rowId, active.ActiveExerciseId);
+        Assert.Equal(first.ActiveExerciseUpdatedAt, active.ActiveExerciseUpdatedAt);
+
+        // A future client timestamp is clamped to server time so it cannot lock out subsequent switches.
+        var clamped = await h.Workouts.SetActiveExercise(session.Id, new WorkoutFocusInput(benchId, DateTimeOffset.UtcNow.AddHours(2)), default);
+        Assert.Equal(benchId, clamped.ActiveExerciseId);
+        Assert.True(clamped.ActiveExerciseUpdatedAt <= DateTime.UtcNow.AddSeconds(1));
+
+        // Held ActiveVersionAfter wakes immediately on a newer focus without loading the full session.
+        var waitTask = h.Workouts.ActiveVersionAfter(session.Id, session.Revision, TimeSpan.FromSeconds(15), default, default,
+            sinceFocusAt: clamped.ActiveExerciseUpdatedAt);
+        await Task.Delay(50);
+        var moved = await h.Workouts.SetActiveExercise(session.Id, new WorkoutFocusInput(rowId, null), default);
+        var woken = await waitTask.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(session.Id, woken.Id);
+        Assert.Equal(session.Revision, woken.Revision);
+        Assert.Null(woken.Session);
+        Assert.Equal(rowId, woken.ActiveExerciseId);
+        Assert.Equal(moved.ActiveExerciseUpdatedAt, woken.ActiveExerciseUpdatedAt);
+    }
 }

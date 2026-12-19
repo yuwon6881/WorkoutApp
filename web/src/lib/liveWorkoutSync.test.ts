@@ -13,12 +13,13 @@ vi.mock('./recoveryStorage', () => ({
     setLastAccountId: async () => undefined
   })
 }));
-const server = vi.hoisted(() => ({ activeWorkoutVersion: vi.fn(), getWorkout: vi.fn() }));
+const server = vi.hoisted(() => ({ activeWorkoutVersion: vi.fn(), getWorkout: vi.fn(), setWorkoutFocus: vi.fn() }));
 vi.mock('./api', () => ({ api: server, ApiError: class ApiError extends Error {} }));
 
-const { clearSettledRecovery, enqueueSetEdits, getRecovery, persistDraftOnly, startRecovery } = await import('./workoutRecovery');
+const { clearSettledRecovery, enqueueSetEdits, getRecovery, persistDraftOnly, saveNavigation, startRecovery } = await import('./workoutRecovery');
 const { checkLiveWorkout } = await import('./liveWorkoutSync');
 const { draftWithStoredChanges, withAdoptedChanges } = await import('./workoutLiveMerge');
+const { FOCUS_EPOCH } = await import('./workoutFocus');
 
 const preferences = { unit: 'kg' as const, theme: 'dark' as const, restAlerts: false };
 const session = (revision: number, done: [boolean, boolean]): Session => ({
@@ -34,6 +35,17 @@ const session = (revision: number, done: [boolean, boolean]): Session => ({
   }],
   volumeKg: null, completedSets: 0, warmupSets: 0
 });
+const twoExerciseSession = (revision: number, done: [boolean, boolean]): Session => ({
+  ...session(revision, done),
+  exercises: [
+    session(revision, done).exercises[0],
+    {
+      id: 'row', exerciseId: 'row-id', name: 'Barbell Row', position: 1, note: '', prescription: [], sequenceGroup: '',
+      substitutions: [], progression: null,
+      sets: [{ id: 'set-3', position: 0, weightKg: 50, reps: 10, rpe: null, done: false, warmup: false }]
+    }
+  ]
+});
 const live = { accountId: 'account', sessionId: 'workout-1', revision: 2 };
 const sets = (value: Session) => value.exercises[0].sets;
 
@@ -45,6 +57,7 @@ function serverHolds(value: Session) {
 beforeEach(async () => {
   stored.clear();
   vi.resetAllMocks();
+  server.setWorkoutFocus.mockResolvedValue({ activeExerciseId: null, activeExerciseUpdatedAt: null });
   await startRecovery({
     accountId: 'account', displayName: 'Lifter', sessionId: 'workout-1',
     draft: session(2, [false, false]), serverSession: session(2, [false, false]), preferences, activeIndex: 0
@@ -62,7 +75,7 @@ describe('following an open workout on another device', () => {
   it('tells the server what it has when it wants the answer held', async () => {
     serverHolds(session(2, [false, false]));
     await checkLiveWorkout(live, undefined, true);
-    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { sessionId: 'workout-1', sinceRevision: 2, hold: true });
+    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { sessionId: 'workout-1', sinceRevision: 2, sinceFocusAt: FOCUS_EPOCH, hold: true });
   });
 
   it('does not read back its own edit, saved while the answer was held', async () => {
@@ -226,6 +239,40 @@ describe('following an open workout on another device', () => {
 
     expect(change.kind).toBe('changed');
     expect(server.getWorkout).not.toHaveBeenCalled();
-    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { sessionId: live.sessionId, sinceRevision: live.revision });
+    expect(server.activeWorkoutVersion).toHaveBeenCalledWith(undefined, { sessionId: live.sessionId, sinceRevision: live.revision, sinceFocusAt: FOCUS_EPOCH });
+  });
+
+  it('adopts a newer watch focus without loading the full session', async () => {
+    const multi = twoExerciseSession(2, [false, false]);
+    await startRecovery({ accountId: 'account', displayName: 'Lifter', sessionId: multi.id, draft: multi, serverSession: multi, preferences, activeIndex: 0 });
+    server.activeWorkoutVersion.mockResolvedValue({
+      id: multi.id, revision: 2, activeExerciseId: 'row', activeExerciseUpdatedAt: '2026-12-04T08:05:00.000Z'
+    });
+
+    const change = await checkLiveWorkout(live);
+
+    expect(change.kind).toBe('changed');
+    if (change.kind !== 'changed') throw new Error(change.kind);
+    expect(change.focusOnly).toBe(true);
+    expect(change.recovery.activeIndex).toBe(1);
+    expect(change.recovery.activeExerciseUpdatedAt).toBe('2026-12-04T08:05:00.000Z');
+    expect(server.getWorkout).not.toHaveBeenCalled();
+  });
+
+  it('keeps a newer local focus made offline and pushes it back to the server on reconnect', async () => {
+    const multi = twoExerciseSession(2, [false, false]);
+    await startRecovery({ accountId: 'account', displayName: 'Lifter', sessionId: multi.id, draft: multi, serverSession: multi, preferences, activeIndex: 0 });
+    await saveNavigation('account', multi.id, { activeIndex: 1, activeExerciseUpdatedAt: '2026-12-04T08:06:00.000Z' });
+    server.activeWorkoutVersion.mockResolvedValue({
+      id: multi.id, revision: 2, activeExerciseId: 'bench', activeExerciseUpdatedAt: '2026-12-04T08:05:00.000Z'
+    });
+
+    const change = await checkLiveWorkout({ ...live, focusUpdatedAt: '2026-12-04T08:06:00.000Z' });
+
+    expect(change).toEqual({ kind: 'none' });
+    expect((await getRecovery('account'))?.activeIndex).toBe(1);
+    expect(server.setWorkoutFocus).toHaveBeenCalledWith('workout-1', {
+      exerciseId: 'row', occurredAt: '2026-12-04T08:06:00.000Z'
+    });
   });
 });

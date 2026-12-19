@@ -50,9 +50,26 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         return response
     }
 
-    override suspend fun activeVersion(sessionId: String?, revision: Int?, waitSeconds: Int): ActiveVersion {
-        val known = if (sessionId == null) "" else "&sessionId=$sessionId&sinceRevision=${revision ?: 0}"
+    override suspend fun activeVersion(sessionId: String?, revision: Int?, waitSeconds: Int): ActiveVersion =
+        activeVersion(sessionId, revision, waitSeconds, null)
+
+    override suspend fun activeVersion(sessionId: String?, revision: Int?, waitSeconds: Int, sinceFocusAt: String?): ActiveVersion {
+        val known = if (sessionId == null) "" else buildString {
+            append("&sessionId=").append(sessionId)
+            append("&sinceRevision=").append(revision ?: 0)
+            if (!sinceFocusAt.isNullOrBlank()) {
+                append("&sinceFocusAt=").append(java.net.URLEncoder.encode(sinceFocusAt, "UTF-8"))
+            }
+        }
         return request("/watch/active/version?wait=$waitSeconds$known", "GET", readTimeoutMs = waitSeconds * 1_000 + READ_TIMEOUT_MS)
+    }
+
+    override suspend fun setFocus(sessionId: String, exerciseId: String, occurredAt: String): WorkoutFocusResponse {
+        val body = JsonObject().apply {
+            addProperty("exerciseId", exerciseId)
+            addProperty("occurredAt", occurredAt)
+        }
+        return request("/watch/workouts/$sessionId/focus", "POST", body)
     }
 
     override suspend fun workout(sessionId: String): WorkoutSession = request("/watch/workouts/$sessionId", "GET")

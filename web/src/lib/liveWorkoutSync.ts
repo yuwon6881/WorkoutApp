@@ -1,15 +1,16 @@
 import type { Session } from '../types';
 import { api } from './api';
-import { takeRemoteChanges } from './workoutLiveMerge';
+import { FOCUS_EPOCH, isNewerFocus } from './workoutFocus';
+import { applyRemoteFocus, takeRemoteChanges } from './workoutLiveMerge';
 import { clearSettledRecovery, getRecovery, type WorkoutRecoveryRecord } from './workoutRecovery';
 
 /// The open workout as this device last had it from the server.
-export type LiveWorkout = { accountId: string; sessionId: string; revision: number };
+export type LiveWorkout = { accountId: string; sessionId: string; revision: number; focusUpdatedAt?: string | null };
 
 export type LiveWorkoutChange =
   /// Nothing new, or this device is about to send an edit that will bring the change back itself.
   | { kind: 'none' }
-  | { kind: 'changed'; session: Session; recovery: WorkoutRecoveryRecord }
+  | { kind: 'changed'; session: Session; recovery: WorkoutRecoveryRecord; focusOnly?: boolean }
   | { kind: 'finished'; session: Session }
   /// Discarded, replaced, or changed in a way only a full read can settle.
   | { kind: 'reload' };
@@ -18,14 +19,39 @@ export type LiveWorkoutChange =
 /// takes the workout that comes back when it did. With `hold` the server answers the moment that happens
 /// instead of at once. Failures throw, so the caller can wait before asking again.
 export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal, hold?: boolean): Promise<LiveWorkoutChange> {
-  const version = await api.activeWorkoutVersion(signal, { sessionId: live.sessionId, sinceRevision: live.revision, hold });
+  const sinceFocusAt = live.focusUpdatedAt ?? FOCUS_EPOCH;
+  const version = await api.activeWorkoutVersion(signal, {
+    sessionId: live.sessionId, sinceRevision: live.revision, sinceFocusAt, ...(hold !== undefined ? { hold } : {})
+  });
   const sameWorkout = version.id === live.sessionId;
-  if (sameWorkout && (version.revision ?? 0) <= live.revision) return { kind: 'none' };
-
   const held = await getRecovery(live.accountId);
+  const localRecord = held?.sessionId === live.sessionId ? held : null;
+  const localFocusAt = localRecord?.activeExerciseUpdatedAt ?? live.focusUpdatedAt ?? null;
+
+  if (sameWorkout && (version.revision ?? 0) <= live.revision) {
+    if (version.activeExerciseId && version.activeExerciseUpdatedAt && isNewerFocus(version.activeExerciseUpdatedAt, localFocusAt)) {
+      const updated = await applyRemoteFocus(live.accountId, live.sessionId, version.activeExerciseId, version.activeExerciseUpdatedAt);
+      if (updated) return { kind: 'changed', session: updated.serverSession, recovery: updated, focusOnly: true };
+    }
+    if (localRecord && !localRecord.conflict && isNewerFocus(localRecord.activeExerciseUpdatedAt, version.activeExerciseUpdatedAt)) {
+      const focused = localRecord.draft.exercises[localRecord.activeIndex];
+      if (focused && localRecord.activeExerciseUpdatedAt) {
+        void api.setWorkoutFocus(live.sessionId, { exerciseId: focused.id, occurredAt: localRecord.activeExerciseUpdatedAt })
+          .catch(() => undefined);
+      }
+    }
+    return { kind: 'none' };
+  }
+
   // An edit made here during the wait also moves the workout on, and is already on this screen.
-  if (sameWorkout && held?.sessionId === live.sessionId && (version.revision ?? 0) <= held.serverSession.revision) return { kind: 'none' };
-  if (held?.sessionId === live.sessionId && (held.operations.length > 0 || held.conflict)) return { kind: 'none' };
+  if (sameWorkout && localRecord && (version.revision ?? 0) <= localRecord.serverSession.revision) {
+    if (version.activeExerciseId && version.activeExerciseUpdatedAt && isNewerFocus(version.activeExerciseUpdatedAt, localFocusAt)) {
+      const updated = await applyRemoteFocus(live.accountId, live.sessionId, version.activeExerciseId, version.activeExerciseUpdatedAt);
+      if (updated) return { kind: 'changed', session: updated.serverSession, recovery: updated, focusOnly: true };
+    }
+    return { kind: 'none' };
+  }
+  if (localRecord && (localRecord.operations.length > 0 || localRecord.conflict)) return { kind: 'none' };
 
   const session = version.session !== undefined
     ? version.session

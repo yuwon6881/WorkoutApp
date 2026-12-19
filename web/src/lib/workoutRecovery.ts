@@ -6,11 +6,11 @@ import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
 import { storedProvenance, type FillProvenance, type StoredFillProvenance } from './fillProvenance';
 import { withCarriedLoadGrids } from './exerciseLoadGrid';
 import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
+import { applyFocusToRecord } from './workoutFocus';
 import { hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
 import { toDeviceTime } from './serverClock';
 
 export { createRecoveryMutationSerializer, hasPendingTimingOperations, isStorageFailure, writeRecoveryMutation, type RecoveryLockManager } from './workoutRecoveryLock';
-
 export { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits };
 export { getRecovery, getLastRecovery, getLastAccountId, setLastAccount } from './workoutRecoveryReads';
 export { adoptServerSession } from './workoutLiveMerge';
@@ -36,6 +36,7 @@ export type WorkoutRecoveryRecord = {
   serverSession: Session;
   preferences: Preferences;
   activeIndex: number;
+  activeExerciseUpdatedAt?: string | null;
   operations: WorkoutOperation[];
   conflict: boolean;
   /** The server has a prepared plan, but the device has not acknowledged session creation. */
@@ -96,12 +97,11 @@ export async function refreshRecovery(accountId: string, displayName: string, se
     record.preferences = preferences;
     if (serverSession.rest !== undefined && !record.operations.some(operation =>
       operation.type === 'rest' || (operation.type === 'setPatch' && operation.rest))) record.rest = serverSession.rest;
-    // With nothing queued, this device holds no edit the server lacks, so the server's copy is the
-    // workout, including sets another device logged since this one last synced.
     if (record.operations.length === 0 || sameWorkoutEdits(record.draft, serverSession)) {
       record.draft = serverSession;
       record.operations = record.operations.filter(operation => operation.type !== 'save');
     }
+    applyFocusToRecord(record, serverSession.activeExerciseId, serverSession.activeExerciseUpdatedAt);
     record.conflict = false;
     record.updatedAt = new Date().toISOString();
     await putRecord(record);
@@ -249,13 +249,7 @@ export async function enqueueRest(
     if (restState !== undefined) record.rest = restState;
     record.updatedAt = new Date().toISOString();
     record.conflict = false;
-    record.operations.push({
-      id: crypto.randomUUID(),
-      type: 'rest',
-      rest: restMutation,
-      revision: null,
-      createdAt: record.updatedAt
-    });
+    record.operations.push({ id: crypto.randomUUID(), type: 'rest', rest: restMutation, revision: null, createdAt: record.updatedAt });
     await putRecord(record);
     return record;
   });
@@ -273,12 +267,14 @@ export async function persistDraftOnly(accountId: string, draft: Session, naviga
   });
 }
 
-export async function saveNavigation(accountId: string, sessionId: string, navigation: { activeIndex: number }): Promise<void> {
-  await serializeWrite(accountId, async () => {
+export async function saveNavigation(accountId: string, sessionId: string, navigation: { activeIndex: number; activeExerciseUpdatedAt?: string | null }): Promise<WorkoutRecoveryRecord> {
+  return serializeWrite(accountId, async () => {
     const record = await requireRecovery(accountId, sessionId);
     record.activeIndex = navigation.activeIndex;
+    if (navigation.activeExerciseUpdatedAt !== undefined) record.activeExerciseUpdatedAt = navigation.activeExerciseUpdatedAt;
     record.updatedAt = new Date().toISOString();
     await putRecord(record);
+    return record;
   });
 }
 

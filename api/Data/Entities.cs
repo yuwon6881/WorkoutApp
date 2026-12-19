@@ -251,6 +251,9 @@ public sealed class WorkoutSession : OwnedRecord
     /// The gym the workout was done at, frozen at start. Machine and cable history is only
     /// compared within one gym. Null for a gym since deleted.
     public Guid? GymProfileId { get; set; }
+    /// The exercise row most recently focused on phone or watch, ordered by server-aligned timestamp.
+    public Guid? ActiveExerciseId { get; set; }
+    public DateTime? ActiveExerciseUpdatedAt { get; set; }
 }
 
 /// Names and prescriptions are snapshotted so a later catalog edit cannot rewrite history.

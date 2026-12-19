@@ -53,13 +53,16 @@
 .program-week-meter-days {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .program-week-meter-days .program-week-meter-track {
-  flex: 0 0 72px;
+  flex: 0 1 72px;
+  min-width: 36px;
 }
 
 .program-week-meter-count {

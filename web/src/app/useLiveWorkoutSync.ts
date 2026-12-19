@@ -18,7 +18,7 @@ const EARLY_ANSWER_MS = 1_000;
 const EARLY_RETRY_MS = 300;
 const EARLY_RETRIES = 5;
 
-type LiveApp = Pick<AppState, 'data' | 'recovery' | 'queue' | 'online' | 'unconfirmed' | 'signedOut' | 'loading'
+type LiveApp = Pick<AppState, 'data' | 'recovery' | 'recoveryStore' | 'queue' | 'online' | 'unconfirmed' | 'signedOut' | 'loading'
   | 'reload' | 'setRecovery' | 'setActiveWorkout' | 'isAccountCurrent'>;
 
 /// How long until the next look at the server, or null when nobody could see the answer. A hidden page
@@ -77,7 +77,8 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
     const check = async () => {
       if (inFlight || abort.signal.aborted || document.visibilityState !== 'visible') return;
       const { app: before } = latest.current;
-      const record = before.recovery?.sessionId === sessionId ? before.recovery : null;
+      const liveRecovery = before.recoveryStore.getSnapshot();
+      const record = liveRecovery?.sessionId === sessionId ? liveRecovery : null;
       if (before.loading || before.queue.unsaved || record?.operations.length) {
         timer = setTimeout(() => void check(), VISIBLE_MS);
         return;
@@ -88,7 +89,8 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       const startedAt = Date.now();
       try {
         const revision = record?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
-        const change = await checkLiveWorkout({ accountId, sessionId, revision }, request.signal, hold);
+        const focusUpdatedAt = record?.activeExerciseUpdatedAt ?? before.data?.activeWorkout?.activeExerciseUpdatedAt ?? null;
+        const change = await checkLiveWorkout({ accountId, sessionId, revision, focusUpdatedAt }, request.signal, hold);
         if (request.signal.aborted) return;
         const { app: current, onFinished: finish } = latest.current;
         if (!current.isAccountCurrent(accountId)) return;
@@ -97,7 +99,7 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
         earlyAnswers = hold && change.kind === 'none' && Date.now() - startedAt < EARLY_ANSWER_MS ? earlyAnswers + 1 : 0;
         if (change.kind === 'changed') {
           current.setRecovery(change.recovery);
-          current.setActiveWorkout(change.session);
+          if (!change.focusOnly) current.setActiveWorkout(change.session);
         } else if (change.kind === 'finished') await finish(change.session);
         else if (change.kind === 'reload') {
           // A full read that settles nothing must not repeat every two seconds.

@@ -77,7 +77,14 @@ function safeParse(text: string, status: number): { message?: string } & Record<
 
 /// The open workout's identity and revision, or nulls when none is open.
 /// `session` is there when the caller named what it has and that has moved on; null when it is gone.
-export type ActiveWorkoutVersion = { id: string | null; revision: number | null; session?: Session | null };
+export type ActiveWorkoutVersion = {
+  id: string | null;
+  revision: number | null;
+  session?: Session | null;
+  activeExerciseId?: string | null;
+  activeExerciseUpdatedAt?: string | null;
+};
+export type WorkoutFocusView = { activeExerciseId: string | null; activeExerciseUpdatedAt: string | null };
 const VERSION_PATH = '/api/workouts/active/version';
 /// Inside the request's own 20-second limit, with room for a slow connection.
 const VERSION_WAIT_SECONDS = 15;
@@ -170,12 +177,15 @@ export const api = {
 
   /// With `hold`, the server keeps its answer until the workout is no longer the known one, or its wait is over.
   /// A held request stays out of the shared read queue, where it would keep a place from everything else.
-  activeWorkoutVersion: async (signal?: AbortSignal, known?: { sessionId: string; sinceRevision: number; hold?: boolean }): Promise<ActiveWorkoutVersion> => {
+  activeWorkoutVersion: async (signal?: AbortSignal, known?: { sessionId: string; sinceRevision: number; sinceFocusAt?: string | null; hold?: boolean }): Promise<ActiveWorkoutVersion> => {
     if (!known) return call<ActiveWorkoutVersion>(VERSION_PATH, 'GET', undefined, signal);
-    const path = `${VERSION_PATH}?sessionId=${encodeURIComponent(known.sessionId)}&sinceRevision=${known.sinceRevision}`;
+    const focusParam = known.sinceFocusAt ? `&sinceFocusAt=${encodeURIComponent(known.sinceFocusAt)}` : '';
+    const path = `${VERSION_PATH}?sessionId=${encodeURIComponent(known.sessionId)}&sinceRevision=${known.sinceRevision}${focusParam}`;
     if (!known.hold) return call<ActiveWorkoutVersion>(path, 'GET', undefined, signal);
     return (await requestWithMeta<ActiveWorkoutVersion>(`${path}&wait=${VERSION_WAIT_SECONDS}`, 'GET', undefined, signal)).data!;
   },
+  setWorkoutFocus: (id: string, input: { exerciseId: string; occurredAt?: string | null }) =>
+    call<WorkoutFocusView>(`/api/workouts/${encodeURIComponent(id)}/focus`, 'POST', input),
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
   startWorkout: (templateId: string | null, name?: string) =>
     call<Session>('/api/workouts', 'POST', { templateId, name, mutationId: crypto.randomUUID() }),

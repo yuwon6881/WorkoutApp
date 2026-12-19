@@ -20,6 +20,10 @@ internal class ChangeWaiter(
     private val nextSendAtMs: () -> Long = { 0L },
     private val pause: suspend (Long) -> Unit = { delay(it) },
     private val onResponse: () -> Unit = {},
+    /** Applies a focus-only change from the phone without needing a full active workout read. */
+    private val onFocusChanged: suspend (sessionId: String, exerciseId: String, updatedAt: String) -> Unit = { _, _, _ -> },
+    /** Pushes a newer offline watch focus selection back to the server once connected. */
+    private val onLocalFocusAhead: suspend (sessionId: String, exerciseId: String, updatedAt: String) -> Unit = { _, _, _ -> },
     /** Takes in the changed workout that came with the answer, so showing it needs no second request. */
     private val onChanged: suspend (WorkoutSession) -> Unit = {}
 ) {
@@ -52,14 +56,17 @@ internal class ChangeWaiter(
                     withTimeoutOrNull(retryIn) { store.state.first { it.pending.isEmpty() } } ?: return true
                     continue
                 }
-                val known = store.readSnapshot()?.session
+                val knownSnapshot = store.readSnapshot()
+                val known = knownSnapshot?.session
+                val sinceFocusAt = knownSnapshot?.activeExerciseUpdatedAt ?: FocusPolicy.FOCUS_EPOCH
                 val waitSeconds = (left / 1_000L).coerceIn(1L, MAX_WAIT_SECONDS).toInt()
                 val askedAt = clock()
-                val version = api.activeVersion(known?.id, known?.revision, waitSeconds)
+                val version = api.activeVersion(known?.id, known?.revision, waitSeconds, sinceFocusAt)
                 val answeredAt = clock()
                 onResponse()
                 if (hasPending()) continue
-                val shown = store.readSnapshot()?.session
+                val shownSnapshot = store.readSnapshot()
+                val shown = shownSnapshot?.session
                 settingsStand = version.settings != null && version.settings == knownSettings()
                 val settingsChanged = version.settings != null && !settingsStand
                 if (version.id != shown?.id || (version.revision ?: 0) > (shown?.revision ?: 0)) {
@@ -68,6 +75,23 @@ internal class ChangeWaiter(
                     if (settingsChanged || version.id == null || now?.id != version.id || now.revision < (version.revision ?: 0)) return true
                     earlyReplies = 0
                     continue
+                }
+                if (version.id != null && version.id == shown?.id && shownSnapshot != null) {
+                    val remoteFocusId = version.activeExerciseId
+                    val remoteFocusAt = version.activeExerciseUpdatedAt
+                    if (remoteFocusId != null && remoteFocusAt != null &&
+                        FocusPolicy.isNewerFocus(remoteFocusAt, shownSnapshot.activeExerciseUpdatedAt)) {
+                        onFocusChanged(version.id, remoteFocusId, remoteFocusAt)
+                        if (settingsChanged) return true
+                        earlyReplies = 0
+                        continue
+                    }
+                    val localFocusId = shownSnapshot.activeExerciseId
+                    val localFocusAt = shownSnapshot.activeExerciseUpdatedAt
+                    if (localFocusId != null && localFocusAt != null &&
+                        FocusPolicy.isNewerFocus(localFocusAt, remoteFocusAt)) {
+                        runCatching { onLocalFocusAhead(version.id, localFocusId, localFocusAt) }
+                    }
                 }
                 if (settingsChanged) return true
                 // One early answer can be our own edit. A run of them means holding is unavailable.

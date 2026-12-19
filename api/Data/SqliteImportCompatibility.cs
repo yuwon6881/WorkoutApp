@@ -62,7 +62,9 @@ internal static class SqliteImportCompatibility
                 ("Templates", "RepeatGroup", "TEXT"),
                 ("TemplateExercises", "RepeatRole", "TEXT"),
                 ("Programs", "AllowUnspecifiedEffort", "INTEGER NOT NULL DEFAULT 0"),
-                ("ExerciseSessionSummaries", "RecordEstimated1RmKg", "REAL")
+                ("ExerciseSessionSummaries", "RecordEstimated1RmKg", "REAL"),
+                ("Workouts", "ActiveExerciseId", "TEXT"),
+                ("Workouts", "ActiveExerciseUpdatedAt", "TEXT")
             })
             {
                 async Task<bool> HasColumn()

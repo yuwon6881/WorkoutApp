@@ -118,10 +118,6 @@
   padding: 14px 16px;
 }
 
-.slot-library-list .panel.slot-card.expanded {
-  padding: 18px 20px;
-}
-
 .slot-card-header.is-clickable {
   cursor: pointer;
   margin: -18px -20px 0 -20px;
@@ -130,8 +126,10 @@
   transition: background-color var(--motion-control) var(--motion-ease);
 }
 
-.slot-card-header.is-clickable:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .slot-card-header.is-clickable:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .panel.slot-card.collapsed .slot-card-header.is-clickable,
@@ -149,8 +147,8 @@
 }
 
 .slot-library-list .panel.slot-card.expanded .slot-card-header.is-clickable {
-  margin: -18px -20px 0 -20px;
-  padding: 18px 20px 14px 20px;
+  margin: -14px -16px 0 -16px;
+  padding: 14px 16px 12px 16px;
   border-radius: var(--radius) var(--radius) 0 0;
 }
 
@@ -175,13 +173,13 @@
 .slot-card-header {
   display: flex;
   align-items: center;
-  gap: 14px 20px;
+  gap: 12px 14px;
   min-width: 0;
 }
 
 .active-slot-zone .slot-card-header,
 .panel.program-card .slot-card-header {
-  column-gap: 20px;
+  column-gap: 12px;
 }
 
 @media (min-width: 640px) {
@@ -207,14 +205,16 @@
 }
 
 .slot-card-title {
-  flex: 1;
+  flex: 1 1 0%;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
 .slot-card-title h3 {
   margin: 0;
+  min-width: 0;
   font-size: 16px;
   font-weight: 680;
   letter-spacing: -0.025em;
@@ -230,6 +230,7 @@
 
 .slot-card-meta {
   margin: 0;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
@@ -245,12 +246,18 @@
 
 .slot-card-toggle,
 .slot-card-menu-trigger {
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
+  padding: 0;
   border-radius: var(--radius-pill);
 }
 
-.slot-card-header .slot-card-toggle:hover { background: transparent; border-color: transparent; }
+.slot-card-header .button.tertiary.slot-card-toggle:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
 
 .slot-card-toggle svg {
   transition: transform var(--motion-control) var(--motion-ease);

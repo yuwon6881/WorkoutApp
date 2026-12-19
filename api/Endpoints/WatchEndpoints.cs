@@ -65,6 +65,8 @@ public static class WatchEndpoints
             => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.Resume(id, input, ct), progression, ct)));
         app.MapPost("/api/watch/workouts/{id:guid}/rest", async (Guid id, WorkoutRestMutationInput input, WorkoutService workouts, ProgressionService progression, CancellationToken ct)
             => Results.Ok(await WatchWorkoutAccess.WithLoadRules(await workouts.MutateRest(id, input, ct), progression, ct)));
+        app.MapPost("/api/watch/workouts/{id:guid}/focus", async (Guid id, WorkoutFocusInput input, WorkoutService workouts, CancellationToken ct)
+            => Results.Ok(await workouts.SetActiveExercise(id, input, ct)));
         app.MapPost("/api/watch/workouts/{id:guid}/finish", async (Guid id, WatchFinishInput input,
             WorkoutService workouts, AppDb db, IServiceScopeFactory scopes, ILogger<WorkoutService> logger, HttpContext http, CancellationToken ct) =>
         {

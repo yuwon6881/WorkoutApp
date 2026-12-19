@@ -88,3 +88,17 @@ describe('ActiveTemplateCard in-progress state', () => {
     expect(render('other')).not.toContain('In progress');
   });
 });
+
+describe('WorkoutSlot.css mobile header and expand stability', () => {
+  it('keeps library header padding stable across expand/collapse and prevents title overflow into controls', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const css = fs.readFileSync(path.resolve(__dirname, 'WorkoutSlot.css'), 'utf8');
+
+    expect(css).not.toMatch(/\.slot-library-list\s+\.panel\.slot-card\.expanded\s*\{/);
+    expect(css).toMatch(/\.slot-library-list\s+\.panel\.slot-card\.expanded\s+\.slot-card-header\.is-clickable\s*\{[^}]*margin:\s*-14px -16px 0 -16px;/);
+    expect(css).toMatch(/\.slot-card-title\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+    expect(css).toMatch(/\.slot-card-toggle,\s*\.slot-card-menu-trigger\s*\{[^}]*padding:\s*0;/);
+    expect(css).toMatch(/@media\s*\(hover:\s*hover\)\s*\{\s*\.slot-card-header\.is-clickable:hover/);
+  });
+});

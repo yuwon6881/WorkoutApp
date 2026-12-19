@@ -3,6 +3,7 @@ import type { WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery'
 import { withCarriedLoadGrids } from './exerciseLoadGrid';
 import { getRecoveryStorage } from './recoveryStorage';
 import { canRebaseRestOperation, findSetInSession, sameSetContent, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
+import { applyFocusToRecord } from './workoutFocus';
 import { writeRecoveryMutation } from './workoutRecoveryLock';
 
 /// A server copy that replaced `base` because another device (the watch) changed the workout.
@@ -200,8 +201,27 @@ async function adoptInto(record: WorkoutRecoveryRecord, base: Session, remote: S
   record.conflict = false;
   if (remote.rest !== undefined && !record.operations.some(operation =>
     operation.type === 'rest' || (operation.type === 'setPatch' && operation.rest))) record.rest = remote.rest;
+  applyFocusToRecord(record, remote.activeExerciseId, remote.activeExerciseUpdatedAt);
   record.updatedAt = new Date().toISOString();
   await getRecoveryStorage().put(record);
+}
+
+/// Adopts a focus-only selection from another device when its server timestamp is newer than this device's.
+export async function applyRemoteFocus(
+  accountId: string,
+  sessionId: string,
+  activeExerciseId: string,
+  activeExerciseUpdatedAt: string
+): Promise<WorkoutRecoveryRecord | null> {
+  return writeRecoveryMutation(accountId, async () => {
+    const record = await getRecoveryStorage().get(accountId);
+    if (!record || record.sessionId !== sessionId) return null;
+    if (!applyFocusToRecord(record, activeExerciseId, activeExerciseUpdatedAt)) return null;
+    record.serverSession = { ...record.serverSession, activeExerciseId, activeExerciseUpdatedAt };
+    record.updatedAt = new Date().toISOString();
+    await getRecoveryStorage().put(record);
+    return record;
+  });
 }
 
 /// Adopts a session the server just returned for a direct change (a swap or a restore). Those run
@@ -214,6 +234,7 @@ export async function adoptServerSession(accountId: string, saved: Session): Pro
     record.serverSession = saved;
     if (record.operations.length === 0) record.draft = saved;
     if (saved.rest !== undefined) record.rest = saved.rest;
+    applyFocusToRecord(record, saved.activeExerciseId, saved.activeExerciseUpdatedAt);
     record.updatedAt = new Date().toISOString();
     await getRecoveryStorage().put(record);
     return record;

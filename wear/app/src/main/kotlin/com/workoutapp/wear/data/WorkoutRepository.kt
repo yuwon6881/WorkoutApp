@@ -7,7 +7,12 @@ import com.google.gson.JsonObject
 import com.workoutapp.wear.service.WorkoutOngoingService
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /**
  * The watch's single entry point to the live workout. Logging is local-first: every edit is written
@@ -23,6 +28,8 @@ class WorkoutRepository private constructor(context: Context) {
     private val sync = WorkoutSyncCoordinator(application, store, api)
     private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = WearGson
+    private val focusScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var focusJob: Job? = null
     @Volatile private var readAtMs = 0L
     private val pace = SendPace()
     /** The settings tag of the last full read; see [ActiveWorkoutResponse.settings]. */
@@ -31,7 +38,17 @@ class WorkoutRepository private constructor(context: Context) {
         store, api,
         knownSettings = { readSettings },
         nextSendAtMs = ::nextSendAtMs,
-        onResponse = { readAtMs = SystemClock.elapsedRealtime() }
+        onResponse = { readAtMs = SystemClock.elapsedRealtime() },
+        onFocusChanged = { sessionId, exerciseId, updatedAt -> applyRemoteFocus(sessionId, exerciseId, updatedAt) },
+        onLocalFocusAhead = { sessionId, exerciseId, updatedAt ->
+            if (isPaired()) {
+                val response = api.setFocus(sessionId, exerciseId, updatedAt)
+                if (response.activeExerciseId != null && response.activeExerciseUpdatedAt != null &&
+                    FocusPolicy.isNewerFocus(response.activeExerciseUpdatedAt, updatedAt)) {
+                    applyRemoteFocus(sessionId, response.activeExerciseId, response.activeExerciseUpdatedAt)
+                }
+            }
+        }
     ) { showChanged(it) }
 
     private val gate = SyncGate()
@@ -133,7 +150,9 @@ class WorkoutRepository private constructor(context: Context) {
         readSettings = active.settings
         val remote = active.session
         val before = store.readSnapshot()
+        var pushOfflineFocus: Triple<String, String, String>? = null
         val next = store.update { local, pending ->
+            pushOfflineFocus = null
             val ownEdits = local != null && (pending.any { it.sessionId == local.session.id } || local.conflictOperationId != null)
             when {
                 // Edits that could not be sent stay visible until a later sync settles them.
@@ -147,15 +166,18 @@ class WorkoutRepository private constructor(context: Context) {
                     val lastLogged = local.lastLoggedSetId?.takeIf { id ->
                         projected.exercises.any { e -> e.sets.any { it.id == id && it.done } }
                     }
+                    val focus = FocusPolicy.resolveAdoptedFocus(local, projected, remote) { firstIncomplete(remote) }
+                    if (focus.pushLocalToServer && focus.exerciseId != null && focus.updatedAt != null) {
+                        pushOfflineFocus = Triple(remote.id, focus.exerciseId, focus.updatedAt)
+                    }
 
                     local.copy(
                         session = projected,
                         unit = active.unit,
                         defaultRestSeconds = active.restSeconds,
                         trackRir = active.trackRir != false,
-                        activeExerciseId = RestPolicy.followedExerciseId(local.session, projected)
-                            ?: local.activeExerciseId?.takeIf { id -> remote.exercises.any { it.id == id } }
-                            ?: firstIncomplete(remote),
+                        activeExerciseId = focus.exerciseId,
+                        activeExerciseUpdatedAt = focus.updatedAt,
                         pendingFinish = pending.any { it.sessionId == remote.id && it.type == "finish" },
                         restEndsAtEpochMs = rest.deadlineMs,
                         restGeneration = rest.generation,
@@ -167,19 +189,26 @@ class WorkoutRepository private constructor(context: Context) {
                 }
                 else -> {
                     val rest = remoteRestState(remote.rest)
+                    val remoteFocusId = remote.activeExerciseId?.takeIf { id -> remote.exercises.any { it.id == id } }
 
                     WorkoutSnapshot(
                         session = remote,
                         unit = active.unit,
                         defaultRestSeconds = active.restSeconds,
                         trackRir = active.trackRir != false,
-                        activeExerciseId = firstIncomplete(remote),
+                        activeExerciseId = remoteFocusId ?: firstIncomplete(remote),
+                        activeExerciseUpdatedAt = if (remoteFocusId != null) remote.activeExerciseUpdatedAt else null,
                         restEndsAtEpochMs = rest.deadlineMs,
                         restGeneration = rest.generation,
                         pausedRestRemainingMs = rest.pausedRemainingMs,
                         restDurationMs = rest.durationMs
                     )
                 }
+            }
+        }
+        pushOfflineFocus?.let { (sessionId, exerciseId, occurredAt) ->
+            if (next != null && next.session.active && !next.pendingFinish) {
+                pushFocusAsync(sessionId, exerciseId, occurredAt)
             }
         }
         if (next == null) WorkoutOngoingService.stop(application)
@@ -476,7 +505,41 @@ class WorkoutRepository private constructor(context: Context) {
     }
 
     fun selectExercise(exerciseId: String) {
-        store.update { snapshot, _ -> snapshot?.copy(activeExerciseId = exerciseId) }
+        var pushed: Triple<String, String, String>? = null
+        store.update { snapshot, _ ->
+            pushed = null
+            if (snapshot == null || !snapshot.session.active || snapshot.pendingFinish) return@update snapshot
+            if (snapshot.session.exercises.none { it.id == exerciseId }) return@update snapshot
+            val occurredAt = FocusPolicy.nowStamp()
+            pushed = Triple(snapshot.session.id, exerciseId, occurredAt)
+            snapshot.copy(activeExerciseId = exerciseId, activeExerciseUpdatedAt = occurredAt)
+        }
+        pushed?.let { (sessionId, id, at) -> pushFocusAsync(sessionId, id, at) }
+    }
+
+    private fun applyRemoteFocus(sessionId: String, exerciseId: String, updatedAt: String) {
+        store.update { local, _ ->
+            if (local == null || local.session.id != sessionId) return@update local
+            if (!FocusPolicy.isNewerFocus(updatedAt, local.activeExerciseUpdatedAt)) return@update local
+            if (local.session.exercises.none { it.id == exerciseId }) return@update local
+            local.copy(
+                activeExerciseId = exerciseId,
+                activeExerciseUpdatedAt = updatedAt,
+                session = local.session.copy(activeExerciseId = exerciseId, activeExerciseUpdatedAt = updatedAt)
+            )
+        }
+    }
+
+    private fun pushFocusAsync(sessionId: String, exerciseId: String, occurredAt: String) {
+        if (!isPaired()) return
+        focusJob?.cancel()
+        focusJob = focusScope.launch {
+            val response = runCatching { api.setFocus(sessionId, exerciseId, occurredAt) }.getOrNull() ?: return@launch
+            if (response.activeExerciseId != null && response.activeExerciseUpdatedAt != null &&
+                FocusPolicy.isNewerFocus(response.activeExerciseUpdatedAt, occurredAt)) {
+                applyRemoteFocus(sessionId, response.activeExerciseId, response.activeExerciseUpdatedAt)
+            }
+        }
     }
 
     fun clearNotice() = store.clearNotice()
@@ -624,9 +687,12 @@ class WorkoutRepository private constructor(context: Context) {
             }
             else -> nextSession.rest
         }
+        val nextActiveId = if (patch.done) RestPolicy.nextExerciseId(nextSession, exercise.id, set.id) else exercise.id
+        val focusAt = FocusPolicy.nowStamp()
         val nextSnapshot = snapshot.copy(
             session = nextSession.copy(rest = updatedSessionRest),
-            activeExerciseId = if (patch.done) RestPolicy.nextExerciseId(nextSession, exercise.id, set.id) else exercise.id,
+            activeExerciseId = nextActiveId,
+            activeExerciseUpdatedAt = focusAt,
             restEndsAtEpochMs = restDeadline,
             restDurationMs = restDurationMs,
             restGeneration = restGeneration,
@@ -640,6 +706,7 @@ class WorkoutRepository private constructor(context: Context) {
         if (restDeadline != null) WorkoutOngoingService.startRest(application, snapshot.session.name)
         else WorkoutOngoingService.update(application, snapshot.session.name)
         dispatcher.sendNow()
+        if (nextActiveId != null) pushFocusAsync(snapshot.session.id, nextActiveId, focusAt)
     }
 
     /** Queues an unlogged draft edit (done = false) without touching rest timers, active exercise, or undo history. */

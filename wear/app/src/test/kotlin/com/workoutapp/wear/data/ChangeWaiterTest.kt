@@ -178,4 +178,27 @@ class ChangeWaiterTest {
         assertFalse(server.waiter().await(30_000))
         assertEquals(listOf(session.revision, session.revision + 1), server.asked.map { it.first })
     }
+
+    @Test
+    fun `a focus change on the phone updates the watch without a full refresh`() = runBlocking {
+        val rowId = session.exercises[1].id
+        val focusAt = "2026-12-19T06:05:00.000Z"
+        val applied = mutableListOf<Pair<String, String>>()
+        val server = Server(15_000) {
+            ActiveVersion(session.id, session.revision, activeExerciseId = rowId, activeExerciseUpdatedAt = focusAt)
+        }
+        val waiter = ChangeWaiter(
+            store, server,
+            clock = { server.now },
+            pause = { server.pauses += it; server.now += it },
+            onFocusChanged = { _, exerciseId, updatedAt ->
+                applied += exerciseId to updatedAt
+                store.update { current, _ -> current!!.copy(activeExerciseId = exerciseId, activeExerciseUpdatedAt = updatedAt) }
+            }
+        )
+        assertFalse(waiter.await(30_000))
+        assertEquals(listOf(rowId to focusAt), applied)
+        assertEquals(rowId, store.readSnapshot()?.activeExerciseId)
+        assertEquals(focusAt, store.readSnapshot()?.activeExerciseUpdatedAt)
+    }
 }

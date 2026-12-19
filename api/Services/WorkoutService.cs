@@ -41,7 +41,7 @@ public record SessionView(Guid Id, Guid? TemplateId, Guid? ProgramId, string Nam
     List<SessionExerciseView> Exercises, double? VolumeKg, int CompletedSets, int WarmupSets = 0,
     BodyWeightSnapshot? BodyWeight = null, NutritionTrainingContext? NutritionContext = null,
     double? SystemVolumeKg = null, DateTime? PausedAt = null, long PausedSeconds = 0, int PrCount = 0, SessionRestView? Rest = null, bool RestoreIncludesRemovedExercises = false,
-    List<FinishPlanEditView>? ProgramUpdates = null);
+    List<FinishPlanEditView>? ProgramUpdates = null, Guid? ActiveExerciseId = null, DateTime? ActiveExerciseUpdatedAt = null);
 
 public sealed record WorkoutActivityItem(Guid Id, string Name, string Status, DateOnly Date,
     int? WorkingSets = null, int? TrainingMinutes = null);

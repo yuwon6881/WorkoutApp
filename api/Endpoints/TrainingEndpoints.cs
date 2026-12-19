@@ -136,27 +136,28 @@ public static class TrainingEndpoints
 
     public const string ActiveVersionPath = "/api/workouts/active/version";
 
-    /// With `wait` (seconds) the answer is held until the workout differs from the `sessionId` and
-    /// `sinceRevision` the device has, so a set logged on one device is on the other at once. Without it, answers straight away.
-    private static Task<IResult> ActiveVersion(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
+    /// With `wait` (seconds) the answer is held until the workout differs from the `sessionId`,
+    /// `sinceRevision`, or `sinceFocusAt` the device has, so a set or exercise switch on one device
+    /// reaches the other at once. Without it, answers straight away.
+    private static Task<IResult> ActiveVersion(Guid? sessionId, int? sinceRevision, DateTimeOffset? sinceFocusAt, int? wait, WorkoutService workouts,
         IHostApplicationLifetime lifetime, CancellationToken ct)
-        => AnswerVersion(() => Version(sessionId, sinceRevision, wait, workouts, lifetime, false, ct), ct);
+        => AnswerVersion(() => Version(sessionId, sinceRevision, sinceFocusAt, wait, workouts, lifetime, false, ct), ct);
 
     /// A device token reads the open workout only, so a finished or discarded one is reported as gone. The settings
     /// the watch shows come along as a tag, so it reads everything again only when one of them changed.
-    private static Task<IResult> WatchActiveVersion(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
+    private static Task<IResult> WatchActiveVersion(Guid? sessionId, int? sinceRevision, DateTimeOffset? sinceFocusAt, int? wait, WorkoutService workouts,
         AppDb db, IHostApplicationLifetime lifetime, CancellationToken ct)
         => AnswerVersion(async () =>
         {
-            var version = await Version(sessionId, sinceRevision, wait, workouts, lifetime, true, ct);
+            var version = await Version(sessionId, sinceRevision, sinceFocusAt, wait, workouts, lifetime, true, ct);
             return version with { Settings = await WatchActiveTag.Settings(db, ct) };
         }, ct);
 
-    private static Task<ActiveWorkoutVersion> Version(Guid? sessionId, int? sinceRevision, int? wait, WorkoutService workouts,
+    private static Task<ActiveWorkoutVersion> Version(Guid? sessionId, int? sinceRevision, DateTimeOffset? sinceFocusAt, int? wait, WorkoutService workouts,
         IHostApplicationLifetime lifetime, bool openOnly, CancellationToken ct)
-        => wait is not > 0 ? workouts.ActiveVersion(ct, sessionId, sinceRevision, openOnly)
+        => wait is not > 0 ? workouts.ActiveVersion(ct, sessionId, sinceRevision, openOnly, sinceFocusAt)
             : workouts.ActiveVersionAfter(sessionId, sinceRevision,
-                TimeSpan.FromSeconds(Math.Min(wait.Value, WorkoutService.MaxVersionWaitSeconds)), lifetime.ApplicationStopping, ct, openOnly);
+                TimeSpan.FromSeconds(Math.Min(wait.Value, WorkoutService.MaxVersionWaitSeconds)), lifetime.ApplicationStopping, ct, openOnly, sinceFocusAt);
 
     private static async Task<IResult> AnswerVersion(Func<Task<ActiveWorkoutVersion>> version, CancellationToken ct)
     {
@@ -193,6 +194,7 @@ public static class TrainingEndpoints
         app.MapPost("/api/workouts/{id:guid}/resume", async (Guid id, WorkoutTimingInput input, WorkoutService workouts, CancellationToken ct) => await workouts.Resume(id, input, ct));
         app.MapPost("/api/workouts/{id:guid}/duration", async (Guid id, WorkoutDurationInput input, WorkoutService workouts, CancellationToken ct) => await workouts.AdjustDuration(id, input, ct));
         app.MapPost("/api/workouts/{id:guid}/rest", async (Guid id, WorkoutRestMutationInput input, WorkoutService workouts, CancellationToken ct) => await workouts.MutateRest(id, input, ct));
+        app.MapPost("/api/workouts/{id:guid}/focus", async (Guid id, WorkoutFocusInput input, WorkoutService workouts, CancellationToken ct) => await workouts.SetActiveExercise(id, input, ct));
         app.MapPost("/api/workouts/{id:guid}/finish", async (Guid id, FinishInput input, WorkoutService workouts, AppDb db, IServiceScopeFactory scopes, ILogger<WorkoutService> logger, HttpContext http, CancellationToken ct) =>
         {
             var finished = await workouts.Finish(id, input.Revision, ct, input.RetainExerciseSwaps, input.MutationId, input.FinishedAt, input.PlanUpdate);

@@ -25,7 +25,9 @@ data class WorkoutSession(
     val bodyWeight: BodyWeightReference? = null,
     val templateId: String? = null,
     val programId: String? = null,
-    val prCount: Int = 0
+    val prCount: Int = 0,
+    val activeExerciseId: String? = null,
+    val activeExerciseUpdatedAt: String? = null
 ) {
     val isAdHoc: Boolean get() = templateId == null && programId == null
 }
@@ -107,6 +109,7 @@ data class WorkoutSnapshot(
     val unit: String,
     val defaultRestSeconds: Int,
     val activeExerciseId: String? = null,
+    val activeExerciseUpdatedAt: String? = null,
     val restEndsAtEpochMs: Long? = null,
     val pausedRestRemainingMs: Long? = null,
     val restDurationMs: Long? = null,
@@ -164,7 +167,14 @@ data class ActiveVersion(
     val id: String? = null,
     val revision: Int? = null,
     val session: WorkoutSession? = null,
-    val settings: String? = null
+    val settings: String? = null,
+    val activeExerciseId: String? = null,
+    val activeExerciseUpdatedAt: String? = null
+)
+
+data class WorkoutFocusResponse(
+    val activeExerciseId: String? = null,
+    val activeExerciseUpdatedAt: String? = null
 )
 
 data class PairingStatus(val status: String, val expiresAt: String)

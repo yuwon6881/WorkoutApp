@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Preferences, Session } from '../types';
+import { isNewerFocus, resolveSessionFocus } from '../lib/workoutFocus';
 import { draftWithStoredChanges, withAdoptedChanges } from '../lib/workoutLiveMerge';
 import { getRecovery, startRecovery, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
@@ -19,12 +20,15 @@ export function useWorkoutRecoverySync(args: {
   setLocalStatus: (status: string) => void;
 }) {
   const {
-    accountId, session, preferences, recovery, activeIndex, serverSession, revision,
+    accountId, session, preferences, recovery, serverSession, revision,
     onRecoveryChange, setRecoveryConflict, setFinishIntentAt, setDraft, setActiveIndex, setLocalStatus
   } = args;
   const lastAppliedRecovery = useRef<WorkoutRecoveryRecord | null>(recovery);
+  const lastFocusAt = useRef<string | null>(recovery?.activeExerciseUpdatedAt ?? session.activeExerciseUpdatedAt ?? null);
   const reportRecovery = (record: WorkoutRecoveryRecord | null) => {
     lastAppliedRecovery.current = record;
+    if (record?.activeExerciseUpdatedAt && isNewerFocus(record.activeExerciseUpdatedAt, lastFocusAt.current))
+      lastFocusAt.current = record.activeExerciseUpdatedAt;
     // Saving this page's edit may have taken in a set another device logged a moment before, which
     // the page had not shown yet.
     if (record && record.serverSession.revision > serverSession.current.revision) {
@@ -38,6 +42,7 @@ export function useWorkoutRecoverySync(args: {
   useEffect(() => {
     if (recovery) {
       lastAppliedRecovery.current = recovery;
+      lastFocusAt.current = recovery.activeExerciseUpdatedAt ?? recovery.serverSession.activeExerciseUpdatedAt ?? null;
       serverSession.current = recovery.serverSession;
       revision.current = recovery.serverSession.revision;
       setRecoveryConflict(recovery.conflict);
@@ -47,9 +52,11 @@ export function useWorkoutRecoverySync(args: {
       setActiveIndex(recovery.activeIndex);
       return;
     }
+    const focus = resolveSessionFocus(session);
+    lastFocusAt.current = focus.activeExerciseUpdatedAt;
     void startRecovery({
       accountId, displayName: '', sessionId: session.id, draft: session, serverSession: session,
-      preferences, activeIndex
+      preferences, ...focus
     }).then(async () => reportRecovery(await getRecovery(accountId)))
       .catch(() => setLocalStatus('This workout is not recoverable on this device.'));
   }, [accountId, session.id]);
@@ -67,6 +74,10 @@ export function useWorkoutRecoverySync(args: {
     setFinishIntentAt(pendingFinish?.type === 'finish' ? pendingFinish.finishedAt : null);
     // A set logged on another device joins the page around an entry still being typed here.
     setDraft(current => draftWithStoredChanges(current, shownServer, recovery));
+    if (isNewerFocus(recovery.activeExerciseUpdatedAt, lastFocusAt.current)) {
+      lastFocusAt.current = recovery.activeExerciseUpdatedAt ?? null;
+      setActiveIndex(recovery.activeIndex);
+    }
   }, [recovery, session.id]);
 
   return reportRecovery;

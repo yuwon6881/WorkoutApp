@@ -2,6 +2,7 @@ import type { Preferences, Session } from '../types';
 import { refreshRecovery, sameWorkoutEdits, setConflict } from './workoutRecovery';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
 import { followRemote, takeRemoteChanges } from './workoutLiveMerge';
+import { isNewerFocus } from './workoutFocus';
 
 /// The app reopened on the workout this device already holds: decide whether its copy, the
 /// server's, or a review of both is what the lifter sees.
@@ -31,6 +32,7 @@ export async function reconcileReopenedWorkout(
       && local.preferences.restSeconds === preferences.restSeconds
       && local.preferences.restAlerts === preferences.restAlerts
       && local.preferences.trackRir === preferences.trackRir
+      && !isNewerFocus(server.activeExerciseUpdatedAt, local.activeExerciseUpdatedAt)
       && JSON.stringify(local.rest ?? null) === JSON.stringify(server.rest ?? null)
       && JSON.stringify(local.serverSession) === JSON.stringify(server);
     if (sameMeta) return local;

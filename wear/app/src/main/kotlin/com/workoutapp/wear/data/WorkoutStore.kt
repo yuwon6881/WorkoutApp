@@ -43,7 +43,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE workout_state (
             id INTEGER PRIMARY KEY CHECK (id = 1), session_json TEXT NOT NULL, unit TEXT NOT NULL,
-            default_rest_seconds INTEGER NOT NULL, active_exercise_id TEXT, rest_ends_at INTEGER,
+            default_rest_seconds INTEGER NOT NULL, active_exercise_id TEXT, active_exercise_updated_at TEXT, rest_ends_at INTEGER,
             paused_rest_remaining_ms INTEGER, rest_duration_ms INTEGER, rest_generation TEXT, alerted_rest_generation TEXT, conflict_operation_id TEXT,
             conflict_session_json TEXT, pending_finish INTEGER NOT NULL DEFAULT 0, last_logged_set_id TEXT,
             track_rir INTEGER NOT NULL DEFAULT 1, set_timers_json TEXT
@@ -69,6 +69,9 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         if (oldVersion < 7 && !hasColumn(db, "workout_state", "rest_duration_ms")) {
             db.execSQL("ALTER TABLE workout_state ADD COLUMN rest_duration_ms INTEGER")
         }
+        if (oldVersion < 8 && !hasColumn(db, "workout_state", "active_exercise_updated_at")) {
+            db.execSQL("ALTER TABLE workout_state ADD COLUMN active_exercise_updated_at TEXT")
+        }
     }
 
     @Synchronized
@@ -83,6 +86,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
                 unit = cursor.getString(cursor.getColumnIndexOrThrow("unit")),
                 defaultRestSeconds = cursor.getInt(cursor.getColumnIndexOrThrow("default_rest_seconds")),
                 activeExerciseId = cursor.stringOrNull("active_exercise_id"),
+                activeExerciseUpdatedAt = cursor.stringOrNull("active_exercise_updated_at"),
                 restEndsAtEpochMs = cursor.longOrNull("rest_ends_at"),
                 pausedRestRemainingMs = cursor.longOrNull("paused_rest_remaining_ms"),
                 restDurationMs = cursor.longOrNull("rest_duration_ms"),
@@ -370,6 +374,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
         put("unit", snapshot.unit)
         put("default_rest_seconds", snapshot.defaultRestSeconds)
         put("active_exercise_id", snapshot.activeExerciseId)
+        put("active_exercise_updated_at", snapshot.activeExerciseUpdatedAt)
         put("rest_ends_at", snapshot.restEndsAtEpochMs)
         put("paused_rest_remaining_ms", snapshot.pausedRestRemainingMs)
         put("rest_duration_ms", snapshot.restDurationMs)
@@ -414,7 +419,7 @@ class WorkoutStore(context: Context) : SQLiteOpenHelper(context.applicationConte
 
     companion object {
         private const val DATABASE_NAME = "workout-wear.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private const val NOTICE_PREFERENCES = "workout-wear-notices"
         private const val NOTICE_KEY = "sync-notice"
         private const val PROMPTED_KEY = "notifications-asked"

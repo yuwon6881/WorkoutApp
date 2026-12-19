@@ -285,7 +285,9 @@ public static class WorkoutViewBuilder
             workingDone.Count, warmupDone.Count, bodyWeight, context,
             volume.System, session.PausedAt, session.PausedSeconds,
             sessionPrCount, restView, !string.IsNullOrEmpty(session.StartPlanJson),
-            ReadOptional<List<FinishPlanEditView>>(session.ProgramUpdatesJson ?? ""));
+            ReadOptional<List<FinishPlanEditView>>(session.ProgramUpdatesJson ?? ""),
+            session.Active ? session.ActiveExerciseId : null,
+            session.Active ? session.ActiveExerciseUpdatedAt : null);
     }
 
     private static string? StartNoteOf(SessionExercise exercise)

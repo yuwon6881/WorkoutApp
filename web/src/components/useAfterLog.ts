@@ -49,6 +49,7 @@ export function useAfterLog({ unit, advance, onAdvance }: {
     haptic(pr !== null || exercise.sets.every(set => set.done) ? 'success' : 'log');
     const target = advanceTarget(logged, exerciseIndex, setIndex, advance);
     if (target !== null) onAdvance(target);
+    return target;
   }
 
   return { celebration, afterLog, dismissCelebration: () => setCelebration(null) };

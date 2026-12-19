@@ -9,8 +9,10 @@ import { withLoadGrid } from '../lib/exerciseLoadGrid';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import { useTrackRir } from '../lib/trackRir';
 import { exerciseListChanged, indexAfterMove, indexAfterRemoval, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
-import { firstOpenExercise, nextUpText, type AdvanceOptions } from '../lib/workoutLogging';
+import { nextUpText, type AdvanceOptions } from '../lib/workoutLogging';
+import { initialActiveIndex } from '../lib/workoutFocus';
 import { useAfterLog } from './useAfterLog';
+import { useWorkoutFocus } from './useWorkoutFocus';
 import { validateLoggedSet, validateLoggedWeight, validateSessionDraft } from '../lib/validation';
 import { restTimer } from '../lib/restTimer';
 import { stopStopwatch } from '../lib/setStopwatch';
@@ -20,7 +22,7 @@ import { useRestMode } from './useRestMode';
 import { useLoadBand } from './useLoadBand';
 import {
   enqueueSave, enqueueSetEdits,
-  isStorageFailure, persistDraftOnly, saveNavigation
+  isStorageFailure, persistDraftOnly
 } from '../lib/workoutRecovery';
 import { startRestAfterSetIsDurable } from '../lib/workoutRecoveryActions';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
@@ -94,7 +96,7 @@ export function Workout({
   const [error, setError] = useState('');
   const loadCatalog = () => { void onCatalogNeeded?.().catch(failure => setError(failure instanceof Error ? failure.message : 'Exercises could not be loaded. Try again.')); };
   const [busy, setBusy] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() => recovery?.activeIndex ?? firstOpenExercise(session));
+  const [activeIndex, setActiveIndex] = useState(() => initialActiveIndex(session, recovery));
   const [finishIntentAt, setFinishIntentAt] = useState(() => recovery?.operations.find(operation => operation.type === 'finish')?.finishedAt ?? null);
   const [localStatus, setLocalStatus] = useState('');
   const [queueStatus, setQueueStatus] = useState(queue.current);
@@ -106,6 +108,10 @@ export function Workout({
   const reportRecovery = useWorkoutRecoverySync({
     accountId, session, preferences, recovery, activeIndex, serverSession, revision,
     onRecoveryChange, setRecoveryConflict, setFinishIntentAt, setDraft, setActiveIndex, setLocalStatus
+  });
+  const selectExercise = useWorkoutFocus({
+    accountId, sessionId: draft.id, draft, online, disabled: Boolean(finishIntentAt) || recoveryConflict,
+    setActiveIndex, reportRecovery
   });
   const setToggleGenerations = useRef(new Map<string, number>());
   const written = useFillProvenance(accountId, session.id, recovery, draft);
@@ -301,7 +307,9 @@ export function Workout({
       // must not leave an older countdown running over the superset partner.
       if (replacesRest && saved && setGeneration.get(set.id) === generation) restTimer.skip();
     }
-    if (logging && saved && setGeneration.get(set.id) === generation) afterLog(draft, ei, si);
+    if (logging && saved && setGeneration.get(set.id) === generation) {
+      if (afterLog(draft, ei, si) === null) selectExercise(ei);
+    }
     return saved;
   }
 
@@ -345,11 +353,6 @@ export function Workout({
     const accepted = online && !finishIntentAt && !onlineFallback.hasPendingFinish();
     void change(next);
     if (accepted) selectExercise(indexAfterMove(activeIndex, from, to));
-  }
-
-  function selectExercise(index: number) {
-    setActiveIndex(index);
-    void saveNavigation(accountId, draft.id, { activeIndex: index }).catch(() => undefined);
   }
 
   const resolveConflict = useWorkoutConflictResolution({

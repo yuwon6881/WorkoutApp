@@ -20,6 +20,7 @@ import { applyCachedResources, saveCachedResource } from '../lib/resourceReadCac
 import { clearStartupReloadAttempt, reloadStartupOnce } from '../lib/startupRetry';
 import { StartupStorageTimeoutError, waitForStartupStorage } from '../lib/startupWait';
 import { clearRecentExerciseSetsCache } from '../components/useRecentExerciseSets';
+import { resolveSessionFocus } from '../lib/workoutFocus';
 import { retireCurrentPushDevice, sameRecoveryState, shellBootstrap, signInFailed } from './appHelpers';
 
 // Running set stopwatches exist only once a workout has loaded their module, so clearing them
@@ -234,10 +235,10 @@ export function useApp(): AppState {
         }
       } else if (next.activeWorkout) {
         try {
+          const focus = resolveSessionFocus(next.activeWorkout);
           await waitForStartupStorage(startRecovery({
             accountId: next.account.id, displayName: next.account.displayName, sessionId: next.activeWorkout.id,
-            draft: next.activeWorkout, serverSession: next.activeWorkout, preferences: next.preferences,
-            activeIndex: 0
+            draft: next.activeWorkout, serverSession: next.activeWorkout, preferences: next.preferences, ...focus
           }));
           if (epoch !== loadEpoch.current) return;
           local = await waitForStartupStorage(getRecovery(next.account.id));
