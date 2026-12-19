@@ -44,25 +44,38 @@ export function ExerciseHistory({ rows, exercise, unit }: {
   const days = groupHistoryByDate(rows);
   return <div className="exercise-history-days">
     {days.map(day => {
-      let workingNumber = 0;
-      let warmupNumber = 0;
+      // Warm-ups are kept (they feed warm-up ramps) but read as one quiet line, so the working
+      // sets that carry progression and records lead each day.
+      const warmups = day.sets.filter(set => set.warmup);
+      const working = day.sets.filter(set => !set.warmup);
       return <section className="exercise-history-day" key={day.dateKey} aria-label={day.label}>
-        <h4 className="exercise-history-date">{day.label}</h4>
-        <ol className="exercise-history-set-list">
-          {day.sets.map(set => {
-            const label = set.warmup ? `Warm-up ${++warmupNumber}` : `Set ${++workingNumber}`;
-            const effort = showActualRir(set.rir, set.rpe);
-            const summary = setSummary(exercise, set, unit);
-            return <li key={set.id} className={`exercise-history-set${set.warmup ? ' is-warmup' : ''}`}>
-              <span className="exercise-history-set-label">{label}</span>
-              <span className="exercise-history-set-value">
-                {set.durationSeconds != null && <Clock3 size={13} aria-hidden="true" className="exercise-history-timer-icon" />}
-                <strong>{summary}</strong>
-              </span>
-              {trackRir && effort !== '—' && <span className="exercise-history-set-effort">{effort}</span>}
-            </li>;
-          })}
-        </ol>
+        <header className="exercise-history-day-head">
+          <h4 className="exercise-history-date">{day.label}</h4>
+          {working.length > 0 && <span className="exercise-history-day-count">
+            {working.length} {working.length === 1 ? 'set' : 'sets'}
+          </span>}
+        </header>
+        <div className="exercise-history-card">
+          {warmups.length > 0 && <p className="exercise-history-warmups">
+            <span className="exercise-history-set-label">{warmups.length === 1 ? 'Warm-up' : `${warmups.length} warm-ups`}</span>
+            <span className="exercise-history-warmup-values">
+              {warmups.map(set => setSummary(exercise, set, unit)).join(' · ')}
+            </span>
+          </p>}
+          {working.length > 0 && <ol className="exercise-history-set-list">
+            {working.map((set, index) => {
+              const effort = showActualRir(set.rir, set.rpe);
+              return <li key={set.id} className="exercise-history-set">
+                <span className="exercise-history-set-number"><span className="sr-only">Set </span>{index + 1}</span>
+                <span className="exercise-history-set-value">
+                  {set.durationSeconds != null && <Clock3 size={13} aria-hidden="true" className="exercise-history-timer-icon" />}
+                  <strong>{setSummary(exercise, set, unit)}</strong>
+                </span>
+                {trackRir && effort !== '—' && <span className="exercise-history-set-effort">{effort}</span>}
+              </li>;
+            })}
+          </ol>}
+        </div>
       </section>;
     })}
   </div>;

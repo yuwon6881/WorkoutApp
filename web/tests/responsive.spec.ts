@@ -949,6 +949,16 @@ for (const theme of ['dark', 'light'] as const) {
       history: historyCleared ? [] : [{ sessionId, sessionName: 'Upper body training', programName, date: when.slice(0, 10),
         finishedAt: when, setCount: 2, volumeKg: 900, partial: false }]
     } }));
+    // The History tab reads its own set-level page; only logged sets come back.
+    await page.route('**/api/exercises/' + exercise.id + '/history?*', route => route.fulfill({ json: {
+      page: 0, size: 20, totalRows: historyCleared ? 0 : 1,
+      rows: historyCleared ? [] : [{ sessionId, sessionName: 'Upper body training', programName, date: when.slice(0, 10),
+        finishedAt: when, setCount: 2, volumeKg: 900, partial: false, sets: [
+          { id: 'warmup', warmup: true, weightKg: 20, reps: 10, durationSeconds: null, rir: null, rpe: null, resistanceMode: 'external' },
+          { id: 'working-one', warmup: false, weightKg: 60, reps: 8, durationSeconds: null, rir: '2', rpe: 8, resistanceMode: 'external' },
+          { id: 'working-two', warmup: false, weightKg: 60, reps: 7, durationSeconds: null, rir: '1', rpe: 9, resistanceMode: 'external' }
+        ] }]
+    } }));
     const clearPreview = { exerciseId: exercise.id, name: exercise.name, affectedWorkouts: 1,
       affectedSets: 3, hasActiveWorkout: false, canClear: true };
     await page.route('**/api/exercises/' + exercise.id + '/clear-preview', route => route.fulfill({ json: clearPreview }));

@@ -203,6 +203,11 @@ export function WorkoutHistory({
               const prCount = session.prCount ?? 0;
               const hasVolume = session.volumeKg != null && session.volumeKg > 0;
               const day = historyDay(session.startedAt);
+              const prPill = prCount > 0 && (
+                <span className="pill pill-accent history-pr-pill">
+                  <Trophy size={12} aria-hidden="true" />{prCount} {prCount === 1 ? 'PR' : 'PRs'}
+                </span>
+              );
               return (
                 <div className="history-item-wrap" key={session.id}>
                   <Button
@@ -218,17 +223,16 @@ export function WorkoutHistory({
                       <strong>{day.day}</strong>
                     </span>
                     <span className="row-title">
-                      <strong>{session.name}</strong>
+                      {/* A recent card keeps the badge on its title line, so every card is the same two lines tall. */}
+                      {recent
+                        ? <span className="history-title-line"><strong>{session.name}</strong>{prPill}</span>
+                        : <strong>{session.name}</strong>}
                       <span className="sr-only">{day.full}</span>
                       <span className="history-stats">
                         <span><Clock3 size={13} aria-hidden="true" />{duration(session)} min</span>
                         <span><Layers size={13} aria-hidden="true" />{showSetCount(session.completedSets)}</span>
                         {hasVolume && <span className="history-volume"><Dumbbell size={13} aria-hidden="true" />{showVolume(session.volumeKg, unit)}</span>}
-                        {prCount > 0 && (
-                          <span className="pill pill-accent history-pr-pill">
-                            <Trophy size={12} aria-hidden="true" />{prCount} {prCount === 1 ? 'PR' : 'PRs'}
-                          </span>
-                        )}
+                        {!recent && prPill}
                       </span>
                     </span>
                   </Button>
