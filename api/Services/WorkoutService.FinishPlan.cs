@@ -193,7 +193,19 @@ public sealed partial class WorkoutService
             row.SubstitutionsJson = edit.Exercise.SubstitutionsJson;
         }
         if (note) row.Note = edit.Exercise.Note;
-        if (rest) row.RestSeconds = edit.Exercise.RestSeconds;
+        if (rest)
+        {
+            row.RestSeconds = edit.Exercise.RestSeconds;
+            // Clear printed rest ranges so an explicit exercise rest equal to the old range's
+            // midpoint is never overridden by minimal/maximal mode next session.
+            if (edit.Exercise.RestSeconds is not null)
+            {
+                var sets = Json.Read<List<SetPrescription>>(row.SetsJson);
+                if (sets.Any(s => s.RestText is not null))
+                    row.SetsJson = Json.Write(sets.Select(s => s.RestText is not null
+                        ? s with { RestText = null, RestSource = "userEdited" } : s).ToList());
+            }
+        }
         PrescriptionDelta? applied = null;
         var prescriptionsChanged = false;
         if (edit.Sets.Changed)

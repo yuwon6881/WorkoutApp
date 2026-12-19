@@ -121,6 +121,7 @@ export function sameWorkoutNonSetEdits(left: Session, right: Session): boolean {
       id: exercise.id, exerciseId: exercise.exerciseId, name: exercise.name, note: exercise.note,
       position: exercise.position, ...comparableExerciseSource(exercise), sequenceGroup: exercise.sequenceGroup,
       substitutions: exercise.substitutions, progression: exercise.progression, loadModel: exercise.loadModel,
+      restSeconds: exercise.restSeconds ?? null,
       setIds: exercise.sets.map(set => set.id)
     }))
   });

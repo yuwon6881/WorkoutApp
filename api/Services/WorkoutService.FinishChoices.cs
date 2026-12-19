@@ -110,6 +110,9 @@ public sealed partial class WorkoutService
 
     private static string Seconds(int? seconds) => seconds is { } value ? $"{value} sec" : "default";
 
+    private static bool BlankJsonText(System.Text.Json.Nodes.JsonNode? node)
+        => node is null || (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text) && string.IsNullOrWhiteSpace(text));
+
     private static string Planned(SetPrescription set)
     {
         var kind = PrescriptionDelta.Kind(set) switch { "warmup" => "warm-up", "working" => "working set", var other => other };
@@ -147,6 +150,11 @@ public sealed partial class WorkoutService
             {
                 var fields = new System.Text.Json.Nodes.JsonObject();
                 foreach (var pair in group) fields[pair.Key] = pair.Value?.DeepClone();
+                // Editing the exercise's rest timer updates every set prescription to match; skip
+                // per-set choices that only repeat that exercise-level rest change.
+                if (group.Key == "rest" && original.Rest && original.Exercise.RestSeconds is int exerciseRest &&
+                    BlankJsonText(fields["restText"]) && fields["restSeconds"]?.GetValue<int?>() == exerciseRest)
+                    continue;
                 var values = string.Join("–", group.Where(p => p.Value != null).Select(p => p.Value!.ToString()).Distinct());
                 if (group.Key == "type") values = Planned(updated[index]).Split(',')[0];
                 if (group.Key == "rest" && fields["restSeconds"] != null) values = fields["restText"]?.ToString() ?? $"{fields["restSeconds"]} sec";

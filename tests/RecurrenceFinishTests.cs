@@ -59,6 +59,45 @@ public sealed class RecurrenceFinishTests
     }
 
     [Fact]
+    public async Task Editing_an_exercise_rest_timer_offers_one_choice_and_clears_range_text_on_future_days()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench press", "Chest", "Barbell", null));
+        var bench = await h.ExerciseId("bench");
+        var rangedSet = new SetPrescription(8, 10, 8, 90, null, null, null, RestText: "60–120 sec");
+        var exercise = Harness.Exercise(bench, "Bench press", rangedSet, rangedSet, rangedSet) with { RepeatRole = "main", RestSeconds = null };
+        var program = await h.Programs.Create(new ProgramInput("Ranged rest", [
+            new(1, "Push", "Chest", null, [exercise], RepeatGroup: "push-a"),
+            new(2, "Push", "Chest", null, [exercise], RepeatGroup: "push-a")
+        ]), true, null, default);
+
+        var week1 = program.Workouts.Single(d => d.Week == 1);
+        var started = await h.Workouts.Start(week1.Id, null, default);
+        var row = started.Exercises.Single();
+        // Mirrors web/src/lib/restRules.ts withExerciseRestSeconds choosing the range's midpoint (90s).
+        var updatedSets = row.Prescription.Select(set => set with { RestSeconds = 90, RestText = null, RestSource = "userEdited" }).ToList();
+        var saved = await h.Workouts.Save(started.Id, new SessionInput(null, [
+            new SessionExerciseInput(bench, row.Name, row.Note, updatedSets, Logged(row), Id: row.Id, RestSeconds: 90)
+        ], started.Revision, null), default);
+
+        var preview = await h.Workouts.PreviewFinishPlan(saved.Id, default);
+        var option = Assert.Single(preview.Options!);
+        Assert.EndsWith("/rest", option.Key);
+        var target = Assert.Single(option.Targets);
+
+        var finished = await h.Workouts.Finish(saved.Id, saved.Revision, default,
+            planUpdate: new FinishPlanUpdateInput("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions,
+                new Dictionary<string, List<Guid>> { [option.Key] = [target.Id] }));
+        Assert.False(finished.Active);
+
+        var week2 = await h.Templates.Get(program.Workouts.Single(d => d.Week == 2).Id, default);
+        var futureExercise = Assert.Single(week2.Exercises);
+        Assert.Equal(90, futureExercise.RestSeconds);
+        Assert.All(futureExercise.Sets, set => Assert.Null(set.RestText));
+    }
+
+    [Fact]
     public async Task A_changed_rep_target_keeps_the_progression_later_weeks_plan()
     {
         await using var h = await Harness.Create();

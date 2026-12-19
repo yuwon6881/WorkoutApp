@@ -94,8 +94,9 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const setName = `${exercise.name} set ${si + 1}`;
   const locked = paused && !set.done;
   // Sets are logged in order; the tick still answers a tap, with a nudge and a note naming the set to log first.
-  const target = setTarget(set, unplanned ? undefined : plan, exercise, unit, trackRir);
-  const prescribedPercentage = percentagePrescription(plan?.loadText, plan?.notes);
+  const targetPlan = unplanned ? undefined : plan;
+  const target = setTarget(set, targetPlan, exercise, unit, trackRir);
+  const prescribedPercentage = percentagePrescription(targetPlan?.loadText, targetPlan?.notes);
   const targetDescription = `set-target-reason-${set.id}`;
   // The next load the exercise allows: its own weight list when it has one, else its increment.
   const steppedLoadKg = (fromKg: number | null, direction: 1 | -1): number | null => availableLoadsKg?.length
@@ -173,7 +174,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
         <WorkoutSetTimeCell
           set={set}
           label={`${exercise.name} set ${si + 1}`}
-          targetSeconds={timedTargetSeconds(plan)}
+          targetSeconds={timedTargetSeconds(targetPlan)}
           onChange={durationSeconds => editSet(ei, si, { durationSeconds })}
         />
       ) : (

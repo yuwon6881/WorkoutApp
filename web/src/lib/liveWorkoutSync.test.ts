@@ -103,6 +103,19 @@ describe('following an open workout on another device', () => {
     expect(sets((await getRecovery('account'))!.draft).map(set => set.done)).toEqual([true, true]);
   });
 
+  it('does not silently drop a remote exercise restSeconds-only change', async () => {
+    const base = session(2, [false, false]);
+    base.exercises[0].restSeconds = 90;
+    await startRecovery({ accountId: 'account', displayName: 'Lifter', sessionId: base.id, draft: base, serverSession: base, preferences, activeIndex: 0 });
+    const remote = structuredClone(base);
+    remote.revision = 3;
+    remote.exercises[0].restSeconds = 120;
+    serverHolds(remote);
+
+    const change = await checkLiveWorkout(live);
+    expect(change.kind).toBe('reload');
+  });
+
   it('keeps the next set\'s half-typed entry while taking in the watch\'s set', async () => {
     const typing = session(2, [false, false]);
     typing.exercises[0].sets[1].reps = 5;

@@ -37,4 +37,22 @@ describe('WorkoutActiveExercise', () => {
   it('renders Done column header text in the set table head', () => {
     expect(render(exercise)).toContain('<span class="col-log">Done</span>');
   });
+
+  it('hides prescribed percentage and timed targets in a blank workout', () => {
+    const timed: SessionExercise = {
+      ...exercise,
+      name: 'Plank',
+      trackingMode: 'duration',
+      prescription: [{ repMin: 45, repMax: 45, repsText: '45 sec', loadText: '75%', targetRpe: null, restSeconds: null, tempo: null, notes: null, restText: null, rir: null, warmup: false, repsSource: 'userEdited', rpeSource: 'userEdited', restSource: 'userEdited', resistanceMode: 'bodyweight' }],
+      sets: [{ id: 's1', position: 0, weightKg: null, reps: null, durationSeconds: null, rpe: null, done: false, warmup: false, resistanceMode: 'bodyweight' }]
+    };
+    const blankDraft = { id: 'session', templateId: null, programId: null, name: 'Morning workout', exercises: [timed] } as unknown as Session;
+    const html = renderToStaticMarkup(createElement(WorkoutActiveExercise, {
+      exercise: timed, index: 0, unit: 'kg', draft: blankDraft, exercises: [],
+      change: () => undefined, onSaveExerciseNote: async () => true, editSet: () => undefined, toggle: () => undefined,
+      onSwap: async () => undefined, onRemoveExercise: () => undefined
+    }));
+    expect(html).not.toContain('75%');
+    expect(html).not.toContain('placeholder="0:45"');
+  });
 });

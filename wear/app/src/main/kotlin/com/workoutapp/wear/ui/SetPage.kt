@@ -206,7 +206,7 @@ fun SetPage(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 SetBadgeRow(
-                    model, paused, pausedRestSeconds, restComplete, sync,
+                    model, action, paused, pausedRestSeconds, restComplete, sync,
                     feedback = if (compactFeedback) inlineFeedback(message, error) else null
                 )
                 // The name is what the lifter is doing, so it never drops: a name too long for its lines
@@ -461,6 +461,7 @@ private fun inlineFeedback(message: String?, error: String?): InlineFeedback? = 
 @Composable
 private fun SetBadgeRow(
     model: ActiveSetModel,
+    action: SetAction,
     paused: Boolean,
     pausedRestSeconds: Long?,
     restComplete: Boolean,
@@ -488,7 +489,9 @@ private fun SetBadgeRow(
                 // The frozen rest is trailing text so a narrow row shortens it rather than the state.
                 pausedRestSeconds?.let { BadgeRowText("Rest ${formatClock(it)}", Palette.Amber, small = true) }
             }
-            model.awaitingExercises || (model.set == null && model.setCount == 0) -> Badge("Add on phone", Palette.Muted, Palette.SurfaceRaised)
+            model.awaitingExercises || (model.set == null && model.setCount == 0 && action == SetAction.AwaitExercises) ->
+                Badge("Add on phone", Palette.Muted, Palette.SurfaceRaised)
+            model.set == null && model.setCount == 0 -> Badge("No sets", Palette.Muted, Palette.SurfaceRaised)
             model.set == null -> Badge("All ${model.setCount} done", Palette.Teal, Palette.TealContainer)
             else -> {
                 val badgeText = when {
