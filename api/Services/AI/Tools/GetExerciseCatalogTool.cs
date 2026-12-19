@@ -38,7 +38,7 @@ public sealed class GetExerciseCatalogTool : IAiTool
             ["category"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Filter by category: Free Weights, Machine, or Body Weight."
+                ["description"] = "Filter by category: Free Weights, Machine, Body Weight, or Bands."
             },
             ["limit"] = new JsonObject
             {

@@ -4163,11 +4163,12 @@
     "requires": [
       "bands"
     ],
-    "category": "Body Weight",
+    "category": "Bands",
     "aliases": [
       "Banded Lateral Walk",
       "Band Lateral Walk"
-    ]
+    ],
+    "loadModel": "reps_only"
   },
   {
     "slug": "banded-clamshell",
@@ -4178,12 +4179,13 @@
     "requires": [
       "bands"
     ],
-    "category": "Body Weight",
+    "category": "Bands",
     "aliases": [
       "Clamshell",
       "Clam Shell",
       "Side-Lying Clamshell"
-    ]
+    ],
+    "loadModel": "reps_only"
   },
   {
     "slug": "banded-monster-walk",
@@ -4194,10 +4196,11 @@
     "requires": [
       "bands"
     ],
-    "category": "Body Weight",
+    "category": "Bands",
     "aliases": [
       "Monster Walk"
-    ]
+    ],
+    "loadModel": "reps_only"
   },
   {
     "slug": "db-curtsy-lunge",
@@ -4846,11 +4849,12 @@
     "requires": [
       "bands"
     ],
-    "category": "Body Weight",
+    "category": "Bands",
     "aliases": [],
     "secondaryMuscles": [
       "Shoulders"
-    ]
+    ],
+    "loadModel": "reps_only"
   },
   {
     "slug": "reverse-hyper",
@@ -5630,8 +5634,9 @@
     "requires": [
       "bands"
     ],
-    "category": "Free Weights",
-    "aliases": []
+    "category": "Bands",
+    "aliases": [],
+    "loadModel": "reps_only"
   },
   {
     "slug": "standing-dumbbell-press",
@@ -5654,8 +5659,9 @@
     "requires": [
       "bands"
     ],
-    "category": "Free Weights",
-    "aliases": []
+    "category": "Bands",
+    "aliases": [],
+    "loadModel": "reps_only"
   },
   {
     "slug": "1-arm-dumbbell-upright-row",
@@ -6185,9 +6191,10 @@
     "requires": [
       "bands"
     ],
-    "category": "Body Weight",
+    "category": "Bands",
     "aliases": [
       "Band-Resisted Push Up"
-    ]
+    ],
+    "loadModel": "reps_only"
   }
 ]

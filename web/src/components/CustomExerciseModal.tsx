@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { CustomExerciseCreated, ExerciseCategory, TrackingMode, WeightBasis } from '../types';
 import { ApiError, api } from '../lib/api';
-import { getExerciseCategory, loadModelForEquipment } from '../lib/exerciseCategory';
+import { EXERCISE_CATEGORIES, getExerciseCategory, loadModelForEquipment } from '../lib/exerciseCategory';
 import { ChevronDown } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -124,9 +124,7 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
         <div className="custom-exercise-more-body">
           <label className="field"><span>Secondary muscles</span><MultiSelect name="custom-exercise-secondary-muscles" label="Secondary muscles" values={secondaryMuscles} onChange={setSecondaryMuscles} placeholder="None" disabled={!!createdExercise} options={MUSCLE_OPTIONS.filter(item => item !== muscle).map(item => ({ value: item, label: item }))} /></label>
           <div className="form-grid-two">
-            <label className="field"><span>Category</span><Select name="custom-exercise-category" label="Category" value={category} onChange={value => setCategory(value as ExerciseCategory)} disabled={!!createdExercise} options={[
-              { value: 'Free Weights', label: 'Free Weights' }, { value: 'Machine', label: 'Machine' }, { value: 'Body Weight', label: 'Body Weight' }
-            ]} /></label>
+            <label className="field"><span>Category</span><Select name="custom-exercise-category" label="Category" value={category} onChange={value => setCategory(value as ExerciseCategory)} disabled={!!createdExercise} options={EXERCISE_CATEGORIES.map(item => ({ value: item, label: item }))} /></label>
             <label className="field"><span>Load model</span><Select name="custom-exercise-load-model" label="Load model" value={loadModel} onChange={value => {
               setLoadModel(value as string);
               setCategory(getExerciseCategory({ equipment, loadModel: value as string }));

@@ -144,7 +144,8 @@ public class CatalogAndValidationTests
         Assert.Equal(ExerciseCategories.Machine, ExerciseCategories.Normalize(null, equipment: "Machine"));
         Assert.Equal(ExerciseCategories.Machine, ExerciseCategories.Normalize(null, equipment: "Cable"));
         Assert.Equal(ExerciseCategories.BodyWeight, ExerciseCategories.Normalize(null, equipment: "Bodyweight"));
-        Assert.Equal(ExerciseCategories.BodyWeight, ExerciseCategories.Normalize(null, equipment: "Band"));
+        Assert.Equal(ExerciseCategories.Bands, ExerciseCategories.Normalize(null, equipment: "Band"));
+        Assert.Equal(ExerciseCategories.Bands, ExerciseCategories.Normalize("Bands"));
         Assert.Equal(ExerciseCategories.BodyWeight, ExerciseCategories.Normalize(null, equipment: null, loadModel: LoadModels.FullBodyweight));
         Assert.Equal(ExerciseCategories.FreeWeights, ExerciseCategories.Normalize(null, equipment: "Dumbbell"));
 

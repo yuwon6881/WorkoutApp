@@ -364,6 +364,14 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
         date: '2025-01-01', setCount: 1, volumeKg: null, partial: true
       }]
     } }));
+    // The History tab reads its own set-level page.
+    await page.route(`**/api/exercises/${exercise.id}/history?*`, route => route.fulfill({ json: {
+      page: 0, size: 20, totalRows: 1, rows: [{
+        sessionId: '00000000-0000-0000-0000-000000000001', sessionName: 'Earlier workout',
+        date: '2025-01-01', finishedAt: '2025-01-01T12:00:00Z', setCount: 1, volumeKg: null, partial: true,
+        sets: [{ id: 'earlier-set', weightKg: null, reps: 12, durationSeconds: null, rpe: null, rir: null, warmup: false, resistanceMode: 'external' }]
+      }]
+    } }));
     // This installs a different history fixture without a server generation change. Begin a new
     // page so the previous empty-history result is not intentionally reused from the view cache.
     await page.reload();
@@ -373,7 +381,8 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
     await expect(dialog.getByText('No completed working sets in this range.', { exact: true })).toBeVisible();
     await expect(dialog.getByRole('table', { name: 'Exercise progress table', exact: true })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(dialog.getByRole('button', { name: 'Earlier workout', exact: false })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Jan 1, 2025', exact: true })).toBeVisible();
+    await expect(dialog.getByText('1 set', { exact: true })).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Progress', exact: true })).toHaveCount(0);
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });

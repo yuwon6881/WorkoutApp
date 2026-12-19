@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getExerciseCategory, loadModelForEquipment } from './exerciseCategory';
+import { getExerciseCategory, informativeEquipment, loadModelForEquipment } from './exerciseCategory';
 import { customAsExercise, selectDraftExercise } from './draftExerciseSwap';
 import { toKg } from './training';
 import type { DraftExercise } from '../types';
@@ -9,6 +9,11 @@ describe('getExerciseCategory', () => {
     expect(getExerciseCategory({ equipment: 'Plate-Loaded Machine', loadModel: 'external' })).toBe('Machine');
     expect(getExerciseCategory({ equipment: 'Barbell', loadModel: 'external' })).toBe('Free Weights');
   });
+
+  it('files band movements under Bands and does not repeat Band as their equipment', () => {
+    expect(getExerciseCategory({ equipment: 'Band', loadModel: 'reps_only' })).toBe('Bands');
+    expect(informativeEquipment({ category: 'Bands', equipment: 'Band' })).toBeNull();
+  });
 });
 
 describe('loadModelForEquipment', () => {
@@ -16,6 +21,13 @@ describe('loadModelForEquipment', () => {
     const implied = loadModelForEquipment('', 'Bodyweight', 'external');
     expect(implied).toBe('full_bodyweight');
     expect(loadModelForEquipment('Bodyweight', 'Barbell', implied)).toBe('external');
+  });
+
+  it('implies reps only for Band, since band tension is not a weight, and takes it back', () => {
+    const implied = loadModelForEquipment('', 'Band', 'external');
+    expect(implied).toBe('reps_only');
+    expect(loadModelForEquipment('Band', 'Cable', implied)).toBe('external');
+    expect(loadModelForEquipment('Band', 'Bodyweight', implied)).toBe('full_bodyweight');
   });
 
   it('keeps a model the lifter chose for other equipment', () => {

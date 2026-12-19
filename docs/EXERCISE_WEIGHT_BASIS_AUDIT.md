@@ -308,7 +308,7 @@ This is an input convention, not a count of implements or repetitions. Stored we
 | machine-hip-abduction | Machine Hip Abduction | Machine | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | cable-hip-abduction | Cable Hip Abduction | Cable | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | standing-plate-abduction | Standing Plate Abduction | Plate | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
-| lateral-band-walk | Lateral Band Walk | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
+| lateral-band-walk | Lateral Band Walk | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
 | hex-bar-shrug | Hex Bar Shrug | Trap Bar | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | smith-machine-shrug | Smith Machine Shrug | Smith Machine | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | dumbbell-shrug | Dumbbell Shrug | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
@@ -351,7 +351,7 @@ This is an input convention, not a count of implements or repetitions. Stored we
 | cable-upright-row | Cable Upright Row | Cable | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | barbell-floor-press | Barbell Floor Press | Barbell | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | california-press | California Press | Barbell | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
-| band-pull-apart | Band Pull-Apart | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
+| band-pull-apart | Band Pull-Apart | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
 | reverse-hyper | Reverse Hyper | Machine | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | plank | Plank | Bodyweight | Total | Bodyweight / loadless semantics unchanged; any added load is total. |
 | crunch | Crunch | Bodyweight | Total | Bodyweight / loadless semantics unchanged; any added load is total. |
@@ -403,9 +403,9 @@ This is an input convention, not a count of implements or repetitions. Stored we
 | cable-external-rotation | Cable External Rotation | Cable | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
 | incline-dumbbell-lateral-hold | Incline Dumbbell Lateral Hold | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
 | dumbbell-lateral-raise-isometric-hold | DB Lateral Raise Isometric Hold | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
-| banded-lateral-raise | Banded Lateral Raise | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
+| banded-lateral-raise | Banded Lateral Raise | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
 | standing-dumbbell-press | Standing Dumbbell Press | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
-| banded-front-y-raise | Banded Front Y Raise | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
+| banded-front-y-raise | Banded Front Y Raise | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
 | 1-arm-dumbbell-upright-row | 1-Arm Dumbbell Upright Row | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
 | hammer-preacher-curl | Hammer Preacher Curl | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
 | barbell-curl | Barbell Curl | Barbell | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
@@ -443,8 +443,8 @@ This is an input convention, not a count of implements or repetitions. Stored we
 | db-reverse-lunge | DB Reverse Lunge | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
 | db-static-lunge | DB Static Lunge | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
 | smith-machine-split-squat | Smith Machine Split Squat | Smith Machine | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
-| banded-push-up | Banded Push Up | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
-| banded-clamshell | Banded Clamshell | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
-| banded-monster-walk | Banded Monster Walk | Band | Total | Enter the full implement, selected stack, or total machine plates; unilateral execution does not halve it. |
+| banded-push-up | Banded Push Up | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
+| banded-clamshell | Banded Clamshell | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
+| banded-monster-walk | Banded Monster Walk | Band | Total | Reps only: band tension is not a weight, so no load is entered. |
 | db-curtsy-lunge | DB Curtsy Lunge | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |
 | db-lateral-lunge | DB Lateral Lunge | Dumbbell | Per side | Enter one dumbbell, including one-arm variants; never add left and right. |

@@ -15,6 +15,7 @@ import { GoogleHealthSettings } from './GoogleHealthSettings';
 import { PersonalApiTokens } from './PersonalApiTokens';
 import './PersonalApiTokens.css';
 import { RestAlertSettings } from './RestAlertSettings';
+import { DefaultRestSetting } from './DefaultRestSetting';
 import { WatchPairingSettings } from './WatchPairingSettings';
 import { WorkoutFlowSettings } from './WorkoutFlowSettings';
 import { SettingsNav, SettingsSection, type SettingsSectionLink } from './SettingsLayout';
@@ -150,6 +151,8 @@ export function SettingsView(props: SettingsViewProps) {
           </SettingsSection>
 
           <SettingsSection {...rest} title="Rest timer & alerts" description="Timer and notification preferences.">
+            {/* A failed save shows the page's Settings not saved card, like the other account preferences. */}
+            <DefaultRestSetting preferences={preferences} onPreferences={next => void save(next)} />
             <RestAlertSettings
               accountId={account.id}
               preferences={preferences}

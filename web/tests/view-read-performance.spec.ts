@@ -44,6 +44,7 @@ test('exercise insight ranges survive a return visit in memory', async ({ page }
   const baseline = await (await page.request.get(`/api/exercises/${exercise.id}/insight?range=3m&page=0&size=20`)).json();
   let metadataReads = 0;
   const rangeReads = new Map<string, number>();
+  const historyReads = new Map<number, number>();
   await page.route('**/api/bootstrap/launch', async route => {
     const response = await route.fetch();
     const launch = await response.json();
@@ -73,15 +74,26 @@ test('exercise insight ranges survive a return visit in memory', async ({ page }
       history: range === '1m' ? [pageZeroRow] : pageIndex === 0 ? [pageZeroRow] : [pageOneRow]
     } });
   });
+  // The History tab pages its own set-level read, newest workout first.
+  await page.route(`**/api/exercises/${exercise.id}/history?*`, route => {
+    const pageIndex = Number(new URL(route.request().url()).searchParams.get('page') ?? '0');
+    historyReads.set(pageIndex, (historyReads.get(pageIndex) ?? 0) + 1);
+    const day = pageIndex === 0 ? '2026-10-27' : '2026-10-20';
+    return route.fulfill({ json: { page: pageIndex, size: 20, totalRows: 2, rows: [{
+      sessionId: `s-${pageIndex + 1}`, sessionName: 'Upper', date: day, finishedAt: `${day}T12:00:00Z`,
+      setCount: 1, volumeKg: 800, partial: false, programName: null,
+      sets: [{ id: `set-${pageIndex}`, weightKg: 100 - pageIndex * 5, reps: 8, durationSeconds: null, rpe: null, rir: null, warmup: false, resistanceMode: 'external' }]
+    }] } });
+  });
   try {
     await page.goto('/exercises');
     await page.getByRole('textbox', { name: 'Search exercises', exact: true }).fill(exercise.name);
     await page.getByRole('button', { name: `View ${exercise.name} details`, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: exercise.name, exact: true });
     await dialog.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(dialog.getByText('Upper Alpha')).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Oct 27, 2026', exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Load more history', exact: true }).click();
-    await expect(dialog.getByText('Upper Beta')).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Oct 20, 2026', exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Progress', exact: true }).click();
     await dialog.getByRole('button', { name: 'Progress range' }).click();
     await page.getByRole('option', { name: 'Last month', exact: true }).click();
@@ -90,9 +102,12 @@ test('exercise insight ranges survive a return visit in memory', async ({ page }
     await page.getByRole('option', { name: 'Last 3 months', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Progress range' })).toContainText('Last 3 months');
     await dialog.getByRole('button', { name: 'History', exact: true }).click();
-    await expect(dialog.getByText('Upper Alpha')).toBeVisible();
-    await expect(dialog.getByText('Upper Beta')).toBeVisible();
-    expect(rangeReads.get('3m')).toBe(2);
+    await expect(dialog.getByRole('heading', { name: 'Oct 27, 2026', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Oct 20, 2026', exact: true })).toBeVisible();
+    // Returning to a range or tab reuses what was read: one insight read for the range, one per history page.
+    expect(rangeReads.get('3m')).toBe(1);
+    expect(historyReads.get(0)).toBe(1);
+    expect(historyReads.get(1)).toBe(1);
     expect(metadataReads).toBe(0);
     await dialog.screenshot({ path: info.outputPath('cached-insight.png') });
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();

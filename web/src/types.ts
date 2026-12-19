@@ -8,7 +8,7 @@ export type LoadModel = 'external' | 'full_bodyweight' | 'bodyweight_context_onl
 /** A timed exercise (plank, dead hang) records seconds instead of reps. */
 export type TrackingMode = 'reps' | 'duration';
 export type ResistanceMode = 'external' | 'bodyweight' | 'added' | 'assistance' | 'reps_only';
-export type ExerciseCategory = 'Free Weights' | 'Machine' | 'Body Weight';
+export type ExerciseCategory = 'Free Weights' | 'Machine' | 'Body Weight' | 'Bands';
 export type GymEquipmentGroup = 'free-weights' | 'benches-racks' | 'cables' | 'machines';
 /** A machine built both ways is listed once per build, grouped under its machine name. */
 export type GymEquipmentItem = { key: string; label: string; group: GymEquipmentGroup; machine?: string | null; variant?: 'plate' | 'stack' | null };

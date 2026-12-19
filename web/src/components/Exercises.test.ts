@@ -29,7 +29,7 @@ describe('getExerciseCategory', () => {
     expect(getExerciseCategory({ equipment: 'Cable' })).toBe('Machine');
 
     expect(getExerciseCategory({ equipment: 'Bodyweight' })).toBe('Body Weight');
-    expect(getExerciseCategory({ equipment: 'Band' })).toBe('Body Weight');
+    expect(getExerciseCategory({ equipment: 'Band' })).toBe('Bands');
     expect(getExerciseCategory({ equipment: '', loadModel: 'full_bodyweight' })).toBe('Body Weight');
     expect(getExerciseCategory({ equipment: '', loadModel: 'reps_only' })).toBe('Body Weight');
 

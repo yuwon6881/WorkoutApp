@@ -92,7 +92,9 @@ public static class ExerciseCategories
     public const string FreeWeights = "Free Weights";
     public const string Machine = "Machine";
     public const string BodyWeight = "Body Weight";
-    public static readonly string[] All = [FreeWeights, Machine, BodyWeight];
+    /// Band tension is not a weight, so band movements are their own group and track reps only.
+    public const string Bands = "Bands";
+    public static readonly string[] All = [FreeWeights, Machine, BodyWeight, Bands];
 
     public static string Normalize(string? value, string? equipment = null, string? loadModel = null)
     {
@@ -109,10 +111,14 @@ public static class ExerciseCategories
             if (trimmed.Equals(BodyWeight, StringComparison.OrdinalIgnoreCase)
                 || trimmed.Equals("Bodyweight", StringComparison.OrdinalIgnoreCase))
                 return BodyWeight;
+            if (trimmed.Equals(Bands, StringComparison.OrdinalIgnoreCase)
+                || trimmed.Equals("Band", StringComparison.OrdinalIgnoreCase))
+                return Bands;
         }
 
         var eq = (equipment ?? "").Trim().ToLowerInvariant();
-        if (eq is "bodyweight" or "band"
+        if (eq is "band" or "bands") return Bands;
+        if (eq is "bodyweight"
             || loadModel is LoadModels.FullBodyweight or LoadModels.BodyweightContextOnly or LoadModels.RepsOnly)
             return BodyWeight;
         if (eq is "machine" or "plate-loaded machine" or "smith machine" or "cable")

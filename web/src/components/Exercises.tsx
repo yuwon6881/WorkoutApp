@@ -6,7 +6,7 @@ import { useLastPerformed } from './useLastPerformed';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
 import { CustomExerciseModal } from './CustomExerciseModal';
-import { categoryTone, getExerciseCategory, informativeEquipment } from '../lib/exerciseCategory';
+import { EXERCISE_CATEGORIES, categoryTone, getExerciseCategory, informativeEquipment } from '../lib/exerciseCategory';
 import { buildExerciseSearchIndex, searchExerciseScores } from '../lib/exerciseSearch';
 import { ChipScroller } from './ui/ChipScroller';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
@@ -123,10 +123,9 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
   const ActionIcon = action === 'add' ? Plus : action === 'swap' ? ArrowLeftRight : Link2;
 
   const currentCategory = current ? getExerciseCategory(current) : null;
-  const baseCategories: ExerciseCategory[] = ['Free Weights', 'Machine', 'Body Weight'];
   const categoryOrder: ExerciseCategory[] = currentCategory
-    ? [currentCategory, ...baseCategories.filter(c => c !== currentCategory)]
-    : ['Free Weights', 'Machine', 'Body Weight'];
+    ? [currentCategory, ...EXERCISE_CATEGORIES.filter(c => c !== currentCategory)]
+    : [...EXERCISE_CATEGORIES];
 
   const isRelevant = (e: Exercise) => (ranks.get(e.id) ?? 4) < 4;
   const showBoundary = isSwapping && !query.trim() && muscle === 'All muscles';
@@ -293,9 +292,7 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
           className="exercise-filter-select"
           options={[
             { value: 'all', label: 'All equipment' },
-            { value: 'Free Weights', label: 'Free Weights' },
-            { value: 'Machine', label: 'Machine' },
-            { value: 'Body Weight', label: 'Body Weight' }
+            ...EXERCISE_CATEGORIES.map(item => ({ value: item, label: item }))
           ]}
         />
       </div>

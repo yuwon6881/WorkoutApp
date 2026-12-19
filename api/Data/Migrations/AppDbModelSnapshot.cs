@@ -498,7 +498,7 @@ namespace Workout.Api.Data.Migrations
 
                     b.ToTable("CustomExercises", null, t =>
                         {
-                            t.HasCheckConstraint("CK_CustomExercises_Category", "\"Category\" IN ('Free Weights','Machine','Body Weight')");
+                            t.HasCheckConstraint("CK_CustomExercises_Category", "\"Category\" IN ('Free Weights','Machine','Body Weight','Bands')");
 
                             t.HasCheckConstraint("CK_CustomExercises_LoadModel", "\"LoadModel\" IN ('external','full_bodyweight','bodyweight_context_only','reps_only')");
 
@@ -642,7 +642,7 @@ namespace Workout.Api.Data.Migrations
 
                     b.ToTable("Exercises", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Exercises_Category", "\"Category\" IN ('Free Weights','Machine','Body Weight')");
+                            t.HasCheckConstraint("CK_Exercises_Category", "\"Category\" IN ('Free Weights','Machine','Body Weight','Bands')");
 
                             t.HasCheckConstraint("CK_Exercises_LoadModel", "\"LoadModel\" IN ('external','full_bodyweight','bodyweight_context_only','reps_only')");
 

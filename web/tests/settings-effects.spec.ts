@@ -77,3 +77,23 @@ test('settings changes (theme, weight unit, track RIR) take effect immediately i
     await page.request.delete(`/api/templates/${templateId}`, { headers, timeout: 15000 }).catch(() => undefined);
   }
 });
+
+test('Default rest saves the account rest that empty workouts start with', async ({ page }, info) => {
+  await signIn(page, 'e2e-lifter');
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const original = (await (await page.request.get('/api/bootstrap')).json()).preferences;
+  try {
+    await page.goto('/settings');
+    const rest = page.locator('#settings-rest');
+    const picker = rest.getByRole('button', { name: 'Default rest' });
+    await picker.scrollIntoViewIfNeeded();
+    await expect(picker).toContainText(/min|sec/);
+    await picker.click();
+    await page.getByRole('option', { name: '2 min 30 sec', exact: true }).click();
+    await expect(picker).toContainText('2 min 30 sec');
+    await expect.poll(async () => (await (await page.request.get('/api/bootstrap')).json()).preferences.restSeconds).toBe(150);
+    await rest.screenshot({ path: info.outputPath('default-rest.png') });
+  } finally {
+    await page.request.put('/api/preferences', { headers, data: original });
+  }
+});
