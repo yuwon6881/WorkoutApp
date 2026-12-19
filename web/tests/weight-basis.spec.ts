@@ -268,7 +268,7 @@ test('Settings edits another gym’s weights without switching gyms', async ({ p
     await editCable.click();
     const editor = page.getByRole('dialog', { name: 'Cable weights', exact: true });
     await expect(editor.getByText(`Weight settings for ${name}.`)).toBeVisible();
-    await editor.getByRole('spinbutton', { name: 'Weight increase (kg)', exact: true }).fill('7.5');
+    await editor.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('7.5');
     await editor.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(editor).toBeHidden();
     await expect(defaults.getByText(/7\.5 kg steps/)).toBeVisible();

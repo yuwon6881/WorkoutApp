@@ -199,15 +199,15 @@ test('unified plate defaults and active exercise menu keep weight editing availa
       const dialog = page.getByRole('dialog', { name: 'Plate-loaded weights', exact: true });
       await dialog.screenshot({ path: join(screenshotsDirectory, `increment-editor-${info.project.name}-${theme}.png`) });
       await dialog.getByRole('button', { name: 'Decrease increment', exact: true }).click();
-      await expect(dialog.getByRole('spinbutton', { name: 'Weight increase (kg)', exact: true })).toHaveValue('2');
+      await expect(dialog.getByRole('textbox', { name: 'Weight increase (kg)', exact: true })).toHaveValue('2');
       await dialog.getByRole('button', { name: 'Increase increment', exact: true }).click();
-      await expect(dialog.getByRole('spinbutton', { name: 'Weight increase (kg)', exact: true })).toHaveValue('2.5');
+      await expect(dialog.getByRole('textbox', { name: 'Weight increase (kg)', exact: true })).toHaveValue('2.5');
       await dialog.getByRole('button', { name: 'Set weights', exact: true }).click();
       await dialog.getByRole('button', { name: 'Available weights (kg)', exact: true }).click();
       const weightList = dialog.getByRole('listbox', { name: 'Available weights (kg)' });
       for (const value of ['2.5', '5', '7.5', '10']) await weightList.getByRole('option', { name: value + ' kg', exact: true }).click();
       await expect(weightList.getByRole('option', { name: '5 kg', exact: true })).toHaveAttribute('aria-selected', 'true');
-      await dialog.getByRole('spinbutton', { name: 'Other weight (kg)', exact: true }).fill('3');
+      await dialog.getByRole('textbox', { name: 'Other weight (kg)', exact: true }).fill('3');
       await dialog.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(weightList.getByRole('option', { name: '3 kg', exact: true })).toHaveAttribute('aria-selected', 'true');
       const customWeight = weightList.getByRole('option', { name: '3 kg', exact: true });
@@ -224,7 +224,7 @@ test('unified plate defaults and active exercise menu keep weight editing availa
       await expect(dialog.getByRole('button', { name: 'Available weights (kg)', exact: true })).toContainText('2.5 kg, 5 kg');
       await page.screenshot({ path: join(screenshotsDirectory, `weights-picker-closed-${info.project.name}-${theme}.png`) });
       await dialog.getByRole('button', { name: 'Fixed step', exact: true }).click();
-      await dialog.getByRole('spinbutton', { name: 'Weight increase (kg)', exact: true }).fill('2.5');
+      await dialog.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('2.5');
       await expect.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
       await page.screenshot({ path: join(screenshotsDirectory, `plate-editor-${info.project.name}-${theme}.png`) });
       await dialog.getByRole('button', { name: 'Save weights', exact: true }).click();
@@ -249,7 +249,7 @@ test('unified plate defaults and active exercise menu keep weight editing availa
     await page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Weight settings', exact: true }).click();
     const weights = page.getByRole('dialog', { name: `${created[1].name} weights`, exact: true });
-    await weights.getByRole('spinbutton', { name: 'Weight increase (kg)', exact: true }).fill('1');
+    await weights.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('1');
     await page.screenshot({ path: join(screenshotsDirectory, `active-weight-menu-${info.project.name}.png`) });
     await weights.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(weights).toBeHidden();
@@ -345,7 +345,7 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
     await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
     const weights = page.getByRole('dialog', { name: `${name} weights`, exact: true });
     await weights.getByRole('button', { name: 'Fixed step', exact: true }).click();
-    await weights.getByRole('spinbutton', { name: 'Weight increase (lb)', exact: true }).fill('5');
+    await weights.getByRole('textbox', { name: 'Weight increase (lb)', exact: true }).fill('5');
     await weights.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(weights).toBeHidden();
     await expect(dialog.getByText(`5 lb steps · This exercise's setting · ${gymName}`, { exact: true })).toBeVisible();
