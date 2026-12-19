@@ -83,14 +83,19 @@ internal class ChangeWaiter(
                         FocusPolicy.isNewerFocus(remoteFocusAt, shownSnapshot.activeExerciseUpdatedAt)) {
                         onFocusChanged(version.id, remoteFocusId, remoteFocusAt)
                         if (settingsChanged) return true
-                        earlyReplies = 0
-                        continue
-                    }
-                    val localFocusId = shownSnapshot.activeExerciseId
-                    val localFocusAt = shownSnapshot.activeExerciseUpdatedAt
-                    if (localFocusId != null && localFocusAt != null &&
-                        FocusPolicy.isNewerFocus(localFocusAt, remoteFocusAt)) {
-                        runCatching { onLocalFocusAhead(version.id, localFocusId, localFocusAt) }
+                        // A focus this watch cannot show (its exercise is not here yet) falls through to the
+                        // early-answer pause, or the next held ask would come straight back and spin.
+                        if (store.readSnapshot()?.activeExerciseUpdatedAt == remoteFocusAt) {
+                            earlyReplies = 0
+                            continue
+                        }
+                    } else {
+                        val localFocusId = shownSnapshot.activeExerciseId
+                        val localFocusAt = shownSnapshot.activeExerciseUpdatedAt
+                        if (localFocusId != null && localFocusAt != null &&
+                            FocusPolicy.isNewerFocus(localFocusAt, remoteFocusAt)) {
+                            runCatching { onLocalFocusAhead(version.id, localFocusId, localFocusAt) }
+                        }
                     }
                 }
                 if (settingsChanged) return true

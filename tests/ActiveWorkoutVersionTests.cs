@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Workout.Api.Domain;
 using Workout.Api.Services;
@@ -118,5 +119,36 @@ public sealed class ActiveWorkoutVersionTests
         Assert.Null(woken.Session);
         Assert.Equal(rowId, woken.ActiveExerciseId);
         Assert.Equal(moved.ActiveExerciseUpdatedAt, woken.ActiveExerciseUpdatedAt);
+    }
+
+    [Fact]
+    public async Task A_focus_on_a_removed_exercise_is_not_reported_and_does_not_wake_waiters()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench press", "Chest", "Barbell", null));
+        var bench = await h.ExerciseId("bench");
+        var template = await h.Templates.Create(new TemplateInput("Push", "Chest", null,
+            [new TemplateExerciseInput(bench, "Bench press", null, [new SetPrescription(8, 10, 8, 90, null, null, null)])],
+            null, null), null, 1, 0, default);
+        var session = await h.Workouts.Start(template.Id, null, default);
+        var focus = await h.Workouts.SetActiveExercise(session.Id, new WorkoutFocusInput(session.Exercises[0].Id, null), default);
+
+        // An exercise removed later leaves its id on the workout row.
+        var stored = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
+        stored.ActiveExerciseId = Guid.NewGuid();
+        await h.Db.SaveChangesAsync();
+
+        var current = await h.Workouts.ActiveVersion(default, session.Id, session.Revision);
+        Assert.Null(current.ActiveExerciseId);
+        Assert.Null(current.ActiveExerciseUpdatedAt);
+        Assert.Null((await h.Workouts.Active(default))!.ActiveExerciseId);
+
+        // A device that never saw the focus is not answered at once over a focus it cannot show.
+        using var stopping = new CancellationTokenSource(300);
+        var held = await h.Workouts.ActiveVersionAfter(session.Id, session.Revision, TimeSpan.FromSeconds(15), stopping.Token, default,
+            sinceFocusAt: focus.ActiveExerciseUpdatedAt!.Value.AddSeconds(-30)).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(stopping.IsCancellationRequested);
+        Assert.Null(held.ActiveExerciseId);
     }
 }

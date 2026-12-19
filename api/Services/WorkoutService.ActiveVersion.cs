@@ -33,7 +33,18 @@ public sealed partial class WorkoutService
         await using var gate = await MutationLock.AcquireRead(db, ct);
         var current = await db.Workouts.AsNoTracking()
             .Where(workout => workout.Active)
-            .Select(workout => new ActiveWorkoutVersion(workout.Id, workout.Revision, null, null, workout.ActiveExerciseId, workout.ActiveExerciseUpdatedAt))
+            .Select(workout => new
+            {
+                workout.Id,
+                workout.Revision,
+                // A removed exercise leaves its id behind; a focus nobody can show would keep waking devices.
+                Focused = workout.ActiveExerciseId != null
+                    && db.SessionExercises.Any(e => e.Id == workout.ActiveExerciseId && e.SessionId == workout.Id),
+                workout.ActiveExerciseId,
+                workout.ActiveExerciseUpdatedAt
+            })
+            .Select(workout => new ActiveWorkoutVersion(workout.Id, workout.Revision, null, null,
+                workout.Focused ? workout.ActiveExerciseId : null, workout.Focused ? workout.ActiveExerciseUpdatedAt : null))
             .SingleOrDefaultAsync(ct) ?? new ActiveWorkoutVersion(null, null);
         if (sessionId is not { } knownId || sinceRevision is null || SameRevision(current, sessionId, sinceRevision)) return current;
 
@@ -67,5 +78,6 @@ public sealed partial class WorkoutService
         => SameRevision(current, sessionId, sinceRevision) && !FocusMoved(current, sinceFocusAt);
 
     private static bool FocusMoved(ActiveWorkoutVersion current, DateTimeOffset? sinceFocusAt)
-        => sinceFocusAt is { } known && current.ActiveExerciseUpdatedAt is { } actual && actual > known.UtcDateTime;
+        => sinceFocusAt is { } known && current.ActiveExerciseId is not null
+            && current.ActiveExerciseUpdatedAt is { } actual && actual > known.UtcDateTime;
 }

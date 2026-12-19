@@ -235,6 +235,8 @@ public static class WorkoutViewBuilder
         var workingDone = done.Where(s => !s.Warmup).ToList();
         var warmupDone = done.Where(s => s.Warmup).ToList();
         var volume = WorkoutAccounting.Volume(exercises, sets);
+        // A removed exercise leaves its id behind; a focus nobody can show would keep waking devices.
+        var focused = session.Active && session.ActiveExerciseId is { } focusId && exercises.Any(e => e.Id == focusId);
         var bodyWeight = ReadOptional<BodyWeightSnapshot>(session.BodyWeightSnapshotJson);
         var context = ReadOptional<NutritionTrainingContext>(session.NutritionContextJson);
         var restStatus = session.RestStatus switch
@@ -286,8 +288,8 @@ public static class WorkoutViewBuilder
             volume.System, session.PausedAt, session.PausedSeconds,
             sessionPrCount, restView, !string.IsNullOrEmpty(session.StartPlanJson),
             ReadOptional<List<FinishPlanEditView>>(session.ProgramUpdatesJson ?? ""),
-            session.Active ? session.ActiveExerciseId : null,
-            session.Active ? session.ActiveExerciseUpdatedAt : null);
+            focused ? session.ActiveExerciseId : null,
+            focused ? session.ActiveExerciseUpdatedAt : null);
     }
 
     private static string? StartNoteOf(SessionExercise exercise)
