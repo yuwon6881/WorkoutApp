@@ -63,12 +63,14 @@ export function isWarmupStep(step: RestStep | null | undefined): boolean {
 
 export function restAppliesAfter(
   currentStep: RestStep,
-  nextStep: RestStep | null | undefined
+  nextStep: RestStep | null | undefined,
+  unplanned = false
 ): boolean {
   const currentWarmup = isWarmupStep(currentStep);
   const nextWarmup = isWarmupStep(nextStep);
-  // No rest timer after the final remaining set of the workout.
-  if (!nextStep) return false;
+  // No rest timer after the final remaining set of a planned workout. An empty workout adds each
+  // set by hand, so every logged set is the last one so far and still earns the default rest.
+  if (!nextStep) return unplanned;
   // Only the final warm-up before working sets needs recovery. Working sets (including myo-reps
   // and drop sets) rest before the next set, except for the immediate superset handoff.
   if (currentWarmup) return !nextWarmup;

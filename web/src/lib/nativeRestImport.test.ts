@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
 import type { NativeRestAction } from './platform';
-import { projectNativeRestActions } from './nativeRestImport';
+import { hasUnknownRestGeneration, projectNativeRestActions } from './nativeRestImport';
 
 const baseline = () => ({
   accountId: 'account', sessionId: 'session', conflict: false, operations: [],
@@ -11,6 +11,19 @@ const baseline = () => ({
 const tap = (id = 'one', generation = 'g', resultingGeneration = 'g2'): NativeRestAction => ({
   id, accountId: 'account', sessionId: 'session', generation, resultingGeneration,
   kind: 'extend', seconds: 30, atMs: 1000
+});
+
+describe('taps on a rest the page has not heard of', () => {
+  it('flags a tap on a rest the watch started while the phone was locked', () => {
+    expect(hasUnknownRestGeneration(baseline(), [tap('one', 'watch-rest')])).toBe(true);
+  });
+
+  it('does not flag taps on the known rest, chained taps, or other sessions', () => {
+    expect(hasUnknownRestGeneration(baseline(), [tap(), tap('two', 'g2', 'g3')])).toBe(false);
+    expect(hasUnknownRestGeneration(baseline(), [{ ...tap('one', 'watch-rest'), sessionId: 'other' }])).toBe(false);
+    const imported = { ...baseline(), operations: [{ id: 'one' }] } as unknown as WorkoutRecoveryRecord;
+    expect(hasUnknownRestGeneration(imported, [tap('one', 'watch-rest')])).toBe(false);
+  });
 });
 
 describe('durable native rest import projection', () => {

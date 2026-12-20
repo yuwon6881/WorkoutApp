@@ -303,6 +303,28 @@ public sealed class WatchActiveConditionalTests : IAsyncDisposable
         Assert.Equal(await Read("/api/watch/active"), await Read("/api/watch/active/version"));
     }
 
+    [Fact]
+    public async Task Watch_focus_post_with_device_token_moves_the_open_workout_focus()
+    {
+        var (user, token) = await CreateUserAndPairedDeviceToken("user_watch_focus");
+        using var clientForUser = CreateWatchClient(token);
+        var (workoutId, _, _) = await StartWorkoutWithSet(user.Id);
+        Guid exerciseId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            db.CurrentUser = user.Id;
+            exerciseId = (await db.SessionExercises.SingleAsync(e => e.SessionId == workoutId)).Id;
+        }
+
+        using var focus = new StringContent($$"""{"exerciseId":"{{exerciseId}}"}""", Encoding.UTF8, "application/json");
+        var res = await clientForUser.PostAsync($"/api/watch/workouts/{workoutId}/focus", focus);
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        using var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        Assert.Equal(exerciseId, body.RootElement.GetProperty("activeExerciseId").GetGuid());
+    }
+
     private HttpClient CreateWatchClient(string token)
     {
         var watchClient = factory.CreateClient();

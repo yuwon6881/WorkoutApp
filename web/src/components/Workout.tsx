@@ -273,7 +273,7 @@ export function Workout({
     const plan = exercise.prescription[si];
     const restSeconds = restMode.secondsAfter(exercise, si);
     const nextStep = findNextStep(draft.exercises, ei, si);
-    const shouldRest = !set.done && restSeconds > 0 && !draft.pausedAt && restAppliesAfter({ exercise, setIndex: si, set, prescription: plan }, nextStep);
+    const shouldRest = !set.done && restSeconds > 0 && !draft.pausedAt && restAppliesAfter({ exercise, setIndex: si, set, prescription: plan }, nextStep, isUnplannedWorkout(draft));
     const logging = !set.done;
 
     let restMutation: RestMutationInput | null = null;

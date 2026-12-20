@@ -6,7 +6,8 @@ object RestPolicy {
     /**
      * Mirrors `restAppliesAfter` in the phone's `restRules.ts`, so one set logged on either device
      * starts the same shared rest: only the last warm-up before working sets rests among warm-ups;
-     * no rest starts after the final remaining set of the workout; working sets otherwise rest
+     * no rest starts after the final remaining set of a planned workout (an empty workout still rests);
+     * working sets otherwise rest
      * except for the immediate hand-off to the next superset partner.
      */
     fun shouldRestAfter(session: WorkoutSession, exerciseId: String, setId: String): Boolean {
@@ -14,7 +15,8 @@ object RestPolicy {
         val currentSetIndex = currentExercise.sets.indexOfFirst { it.id == setId }
         if (currentSetIndex < 0) return false
         val currentSet = currentExercise.sets[currentSetIndex]
-        val next = nextSet(session, exerciseId, setId) ?: return false
+        // An empty workout adds each set by hand, so its last set so far still rests, as on the phone.
+        val next = nextSet(session, exerciseId, setId) ?: return session.isAdHoc
         if (isWarmup(currentExercise, currentSet, currentSetIndex)) return !isWarmup(next.exercise, next.set)
         val currentGroup = supersetGroup(currentExercise.sequenceGroup)
         val nextGroup = supersetGroup(next.exercise.sequenceGroup)

@@ -8,8 +8,14 @@ import org.junit.Test
 class RestPolicyTest {
     @Test
     fun `rest does not start after the final remaining working set, as on the phone`() {
-        val session = session(exercise("bench", "", listOf(set("s1", 0, done = true))))
+        val session = session(exercise("bench", "", listOf(set("s1", 0, done = true)))).copy(templateId = "template")
         assertFalse(RestPolicy.shouldRestAfter(session, "bench", "s1"))
+    }
+
+    @Test
+    fun `an empty workout rests after its last set so far, as on the phone`() {
+        val session = session(exercise("bench", "", listOf(set("s1", 0, done = true))))
+        assertTrue(RestPolicy.shouldRestAfter(session, "bench", "s1"))
     }
 
     @Test
@@ -42,9 +48,10 @@ class RestPolicyTest {
     }
 
     @Test
-    fun `rest does not start after a final warm-up with nothing following`() {
+    fun `rest does not start after a final warm-up with nothing following in a planned workout`() {
         val warmup = SetPrescription(10, 10, warmup = true)
         val session = session(exercise("bench", "", listOf(set("s1", 0, done = true)), prescriptions = listOf(warmup)))
+            .copy(templateId = "template")
         assertFalse(RestPolicy.shouldRestAfter(session, "bench", "s1"))
     }
 

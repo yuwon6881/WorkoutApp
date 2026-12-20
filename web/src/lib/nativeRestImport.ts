@@ -1,8 +1,10 @@
 import type { SessionRest } from '../types';
+import { api } from './api';
 import { commitNativeRestImport, readNativeRestActions, type NativeRestAction } from './platform';
 import { extendedRestLength } from './restTimer';
 import { toServerTime } from './serverClock';
 import { getRecovery, writeRecoveryMutation, type WorkoutRecoveryRecord } from './workoutRecovery';
+import { takeRemoteChanges } from './workoutLiveMerge';
 export { recoveredRestState as committedRestState } from './recoveredRestState';
 
 /** Project from durable recovery, never from the notification snapshot which already includes taps. */
@@ -37,6 +39,29 @@ export function projectNativeRestActions(baseline: WorkoutRecoveryRecord, action
     record.updatedAt = new Date().toISOString();
   }
   return { record, importedIds, supersededIds };
+}
+
+/// True when a tap was made on a rest this page has not heard of. While the phone is locked the
+/// native follow puts a rest the watch started into the notification but not into the page's
+/// recovery, so such a tap is newer than the page, not stale.
+export function hasUnknownRestGeneration(baseline: WorkoutRecoveryRecord, actions: NativeRestAction[]): boolean {
+  const rest = baseline.rest ?? baseline.draft.rest ?? baseline.serverSession.rest;
+  const known = new Set(baseline.operations.map(operation => operation.id));
+  const generations = new Set<string>(rest?.generation ? [rest.generation] : []);
+  for (const action of actions) if (action.resultingGeneration) generations.add(action.resultingGeneration);
+  return actions.some(action => action.accountId === baseline.accountId && action.sessionId === baseline.sessionId &&
+    !(action.id && known.has(action.id)) && !generations.has(action.generation));
+}
+
+/// Before importing such a tap, takes the server's copy (and its rest) into recovery so the tap
+/// lands on the rest it was made on rather than being dropped as replaced. Best effort: offline,
+/// the import treats the tap as before.
+export async function catchUpRestForNativeActions(accountId: string, sessionId: string): Promise<WorkoutRecoveryRecord | null> {
+  const [actions, baseline] = await Promise.all([readNativeRestActions(), getRecovery(accountId)]);
+  if (!baseline || baseline.sessionId !== sessionId || baseline.conflict || !hasUnknownRestGeneration(baseline, actions)) return null;
+  const session = await api.getWorkout(sessionId).catch(() => null);
+  if (!session?.active) return null;
+  return takeRemoteChanges(accountId, session);
 }
 
 function transitionRest(rest: SessionRest, action: NativeRestAction): SessionRest {

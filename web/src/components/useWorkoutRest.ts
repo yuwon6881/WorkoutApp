@@ -4,7 +4,7 @@ import { hasNativeWorkoutStore, onNativeRestAction } from '../lib/platform';
 import { restTimer, type RestState } from '../lib/restTimer';
 import { workoutEventIso } from '../lib/workoutDraft';
 import { toServerTime } from '../lib/serverClock';
-import { committedRestState, importNativeRestActions } from '../lib/nativeRestImport';
+import { catchUpRestForNativeActions, committedRestState, importNativeRestActions } from '../lib/nativeRestImport';
 import { enqueueRest, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
 export function useWorkoutRest({
@@ -117,6 +117,8 @@ export function useWorkoutRest({
   });
 
   async function recoverNativeActions() {
+    const caughtUp = await catchUpRestForNativeActions(accountId, draft.id);
+    if (caughtUp) onRecoveryChange(caughtUp);
     const committed = await importNativeRestActions(accountId, draft.id);
     if (!committed) return;
     onRecoveryChange(committed);

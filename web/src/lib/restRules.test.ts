@@ -79,6 +79,12 @@ describe('restAppliesAfter', () => {
     expect(restAppliesAfter(current, undefined)).toBe(false);
   });
 
+  it('rests after the last set so far of an empty workout, whose sets are added by hand', () => {
+    const ex = makeExercise('ex1', 'Bench Press');
+    const current: WorkoutStep = { exercise: ex, setIndex: 2, set: ex.sets[2], prescription: ex.prescription[2] };
+    expect(restAppliesAfter(current, null, true)).toBe(true);
+  });
+
   it('returns true between normal working sets of the same exercise', () => {
     const ex = makeExercise('ex1', 'Bench Press');
     const current: WorkoutStep = { exercise: ex, setIndex: 0, set: ex.sets[0], prescription: ex.prescription[0] };
