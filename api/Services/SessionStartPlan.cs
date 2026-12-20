@@ -8,6 +8,12 @@ public sealed record SessionStartExercise(Guid Id, int Position, Guid? SourceTem
 
 internal static class SessionStartPlan
 {
+    /// A workout started empty (no plan, built set by set). It is told apart by its empty start
+    /// plan, not by missing plan links: a planned workout loses those when its program or day is
+    /// deleted or edited elsewhere, and must keep its suggestions.
+    public static bool IsManual(WorkoutSession session)
+        => session.TemplateId is null && session.ProgramId is null && session.StartPlanJson is "" or "[]";
+
     public static SessionStartExercise Capture(SessionExercise row) => new(row.Id, row.Position,
         row.SourceTemplateExerciseId, row.SourceSlotKey, row.SourcePhaseId, row.DemoLinksJson, row.BaselineJson);
 

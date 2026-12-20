@@ -32,7 +32,7 @@ public sealed partial class WorkoutService
         }
         // Blank workouts stay manual: swapping an exercise clears incompatible values without
         // prefilling weights, RIR, or progression suggestions from prior history.
-        if (session.TemplateId is null && session.ProgramId is null) return;
+        if (SessionStartPlan.IsManual(session)) return;
         if (timed)
         {
             var timedAccount = await LoadRuleReader.ReadAccountContext(db, ct);

@@ -38,6 +38,32 @@ public class RemoteNextUpTest {
     }
 
     @Test
+    public void theFirstWatchChangeAfterALockFollowsThePagesSupersetRound() throws JSONException {
+        // The page logged one set of each partner and moved back to the row before the phone locked.
+        String page = "{\"activeIndex\":0,\"draft\":{\"exercises\":["
+                + exercise("Row", "A1", set("a1", true, 8), set("a2", false, 8), set("a3", false, 8)) + ","
+                + exercise("Press", "A2", set("b1", true, 8), set("b2", false, 8), set("b3", false, 8)) + "]}}";
+        RemoteNextUp.Focus seeded = RemoteNextUp.fromPage(page);
+
+        JSONArray watchLoggedRow = workout(
+                exercise("Row", "A1", set("a1", true, 8), set("a2", true, 8), set("a3", false, 8)),
+                exercise("Press", "A2", set("b1", true, 8), set("b2", false, 8), set("b3", false, 8)));
+        assertEquals("Press · set 2 · 60 kg × 8", RemoteNextUp.choose(watchLoggedRow, "kg", seeded).text);
+
+        // Only the rest changed on the watch: the notification keeps the set the page was on.
+        JSONArray restOnly = workout(
+                exercise("Row", "A1", set("a1", true, 8), set("a2", false, 8), set("a3", false, 8)),
+                exercise("Press", "A2", set("b1", true, 8), set("b2", false, 8), set("b3", false, 8)));
+        assertEquals("Row · set 2 · 60 kg × 8", RemoteNextUp.choose(restOnly, "kg", seeded).text);
+    }
+
+    @Test
+    public void anUnreadablePageRecordFallsBackToNoBaseline() {
+        assertEquals(RemoteNextUp.Focus.NONE, RemoteNextUp.fromPage("not json"));
+        assertEquals(RemoteNextUp.Focus.NONE, RemoteNextUp.fromPage(null));
+    }
+
+    @Test
     public void anEarlierSkippedSetDoesNotPullTheNotificationBack() throws JSONException {
         JSONArray before = workout(
                 exercise("Squat", "", set("s1", true, 5), set("s2", false, 5)),

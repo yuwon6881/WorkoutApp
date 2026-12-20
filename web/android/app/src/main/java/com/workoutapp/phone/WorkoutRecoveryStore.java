@@ -65,6 +65,12 @@ public class WorkoutRecoveryStore {
         return null;
     }
 
+    /// The recovery record of the account that owns this workout, or null when none or several do.
+    public synchronized String getRecoveryForSession(String sessionId) {
+        if (sessionId == null) return null;
+        return getRecovery(ownerOf(sessionId));
+    }
+
     public synchronized void saveRecovery(String accountId, String sessionId, String recordJson) {
         if (accountId == null || recordJson == null) return;
         SQLiteDatabase db = helper.getWritableDatabase();

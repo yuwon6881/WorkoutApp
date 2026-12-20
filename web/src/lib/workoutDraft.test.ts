@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SessionExercise } from '../types';
-import { addedSessionExercise, blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, withAdjustedDuration, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
+import { addedSessionExercise, blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, isUnplannedWorkout, withAdjustedDuration, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
 import { exerciseRestSeconds, restSecondsAfter, withExerciseRestSeconds } from './restRules';
+
+describe('isUnplannedWorkout', () => {
+  it('reads the server flag, so a planned workout that lost its plan links stays planned', () => {
+    expect(isUnplannedWorkout({ templateId: null, programId: null, manual: false })).toBe(false);
+    expect(isUnplannedWorkout({ templateId: null, programId: null, manual: true })).toBe(true);
+  });
+
+  it('falls back to the plan links for copies saved before the flag', () => {
+    expect(isUnplannedWorkout({ templateId: null, programId: null })).toBe(true);
+    expect(isUnplannedWorkout({ templateId: 'template', programId: null })).toBe(false);
+  });
+});
 
 function loggedSet(id: string, patch: Partial<LoggedSet> = {}): LoggedSet {
   return { id, position: 0, weightKg: 60, reps: 8, rpe: null, done: false, warmup: false, resistanceMode: 'external', ...patch };

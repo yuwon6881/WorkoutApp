@@ -41,6 +41,8 @@ final class WorkoutBackgroundSync {
 
     interface Callback {
         RestSnapshot currentSnapshot();
+        /// The page's recovery record for this workout, or null.
+        String pageRecovery(String sessionId);
         void onRemoteUpdated(RestSnapshot expected, RestSnapshot updated);
         void onRemoteFinished(RestSnapshot expected);
     }
@@ -115,7 +117,7 @@ final class WorkoutBackgroundSync {
                 failures = 0;
                 earlyAnswers = 0;
                 seenRevision = 0;
-                focus = RemoteNextUp.Focus.NONE;
+                focus = RemoteNextUp.fromPage(callback.pageRecovery(snapshot.sessionId));
                 lastChangeAt = now;
             } else if (snapshot.supersedes(previous)) {
                 // A page write can reject an in-flight native update. Ask against the new baseline.

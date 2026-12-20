@@ -73,6 +73,11 @@ public class WorkoutForegroundService extends Service {
             }
 
             @Override
+            public String pageRecovery(String sessionId) {
+                return WorkoutRecoveryStore.get(WorkoutForegroundService.this).getRecoveryForSession(sessionId);
+            }
+
+            @Override
             public void onRemoteUpdated(RestSnapshot expected, RestSnapshot updated) {
                 handler.post(() -> {
                     if (instance != WorkoutForegroundService.this || !running || MainActivity.isResumed()) return;

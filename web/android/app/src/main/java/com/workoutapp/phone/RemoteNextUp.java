@@ -20,13 +20,48 @@ final class RemoteNextUp {
     /// Where the workout is, carried from one read to the next: the exercise in focus and the sets
     /// already logged, so the next read can tell which set is new.
     static final class Focus {
-        static final Focus NONE = new Focus(-1, Collections.emptySet());
+        static final Focus NONE = new Focus(-1, Collections.emptySet(), -1, false);
         final int exercise;
         final Set<String> loggedSetIds;
+        /// The exercise the page was showing, used until a set logged elsewhere says where the lifter is.
+        final int here;
+        /// Whether [loggedSetIds] is a real baseline, so a set missing from it is new.
+        final boolean known;
 
         Focus(int exercise, Set<String> loggedSetIds) {
+            this(exercise, loggedSetIds, -1, true);
+        }
+
+        Focus(int exercise, Set<String> loggedSetIds, int here, boolean known) {
             this.exercise = exercise;
             this.loggedSetIds = loggedSetIds;
+            this.here = here;
+            this.known = known;
+        }
+    }
+
+    /// The page's own state when the phone locked (its recovery record): the sets it had logged and
+    /// the exercise on screen. Without it the first change read after every lock could not tell which
+    /// set was new and named the last exercise with any logged set, wrong for supersets.
+    static Focus fromPage(String recordJson) {
+        if (recordJson == null || recordJson.isEmpty()) return Focus.NONE;
+        try {
+            JSONObject record = new JSONObject(recordJson);
+            JSONObject draft = record.optJSONObject("draft");
+            JSONArray exercises = draft == null ? null : draft.optJSONArray("exercises");
+            if (exercises == null) return Focus.NONE;
+            Set<String> logged = new HashSet<>();
+            for (int i = 0; i < exercises.length(); i++) {
+                JSONArray sets = setsOf(exercises, i);
+                for (int j = 0; j < sets.length(); j++) {
+                    JSONObject set = sets.optJSONObject(j);
+                    String id = set == null ? "" : set.optString("id", "");
+                    if (set != null && set.optBoolean("done", false) && !id.isEmpty()) logged.add(id);
+                }
+            }
+            return new Focus(-1, logged, record.optInt("activeIndex", -1), true);
+        } catch (JSONException e) {
+            return Focus.NONE;
         }
     }
 
@@ -42,7 +77,7 @@ final class RemoteNextUp {
 
     static Choice choose(JSONArray exercises, String unit, Focus previous) {
         if (exercises == null || exercises.length() == 0) return new Choice(null, Focus.NONE);
-        boolean firstRead = previous.loggedSetIds.isEmpty();
+        boolean firstRead = !previous.known;
         Set<String> logged = new HashSet<>();
         int newest = -1;
         int lastWithLogged = -1;
@@ -60,10 +95,13 @@ final class RemoteNextUp {
         }
         int current = newest >= 0 ? newest
                 : previous.exercise >= 0 && previous.exercise < exercises.length() ? previous.exercise
-                : lastWithLogged;
-        int next = nextExercise(exercises, current);
+                : -1;
+        int here = current < 0 && previous.here >= 0 && previous.here < exercises.length()
+                && pendingSet(exercises, previous.here) >= 0 ? previous.here : -1;
+        if (current < 0 && here < 0) current = lastWithLogged;
+        int next = here >= 0 ? here : nextExercise(exercises, current);
         String text = next < 0 ? null : describe(exercises.optJSONObject(next), unit);
-        return new Choice(text, new Focus(current, logged));
+        return new Choice(text, new Focus(current, logged, here, true));
     }
 
     private static int nextExercise(JSONArray exercises, int current) {

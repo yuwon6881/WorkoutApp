@@ -10,8 +10,11 @@ export type RemovedSet = {
   prescription: SessionExercise['prescription'][number] | undefined;
 };
 
-export function isUnplannedWorkout(session: Pick<Session, 'templateId' | 'programId'>): boolean {
-  return session.templateId === null && session.programId === null;
+// The server marks a workout started empty; a planned one whose program was deleted or edited
+// elsewhere also loses its plan links but keeps its suggestions. Copies saved before the flag
+// existed fall back to the links.
+export function isUnplannedWorkout(session: Pick<Session, 'templateId' | 'programId' | 'manual'>): boolean {
+  return session.manual ?? (session.templateId === null && session.programId === null);
 }
 
 export function blankPrescription(

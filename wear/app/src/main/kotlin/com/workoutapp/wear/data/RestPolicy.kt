@@ -28,6 +28,14 @@ object RestPolicy {
     }
 
     /**
+     * Whether reopening a set (Undo) leaves the running rest alone: it ends only a rest this watch
+     * started. One the phone started (the server records who started each rest) belongs to a later
+     * set; the phone's own untick never ends a rest either. Logging a set decides on its own.
+     */
+    fun undoKeepsRest(logging: Boolean, rest: SessionRest?, deviceId: String): Boolean =
+        !logging && rest?.originDeviceId != deviceId
+
+    /**
      * How long to rest after this set, matching the phone: the exercise's own rest timer, else the
      * rest its plan gives this set, else the account default.
      */

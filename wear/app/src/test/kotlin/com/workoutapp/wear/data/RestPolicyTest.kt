@@ -13,6 +13,24 @@ class RestPolicyTest {
     }
 
     @Test
+    fun `undo ends only a rest this watch started`() {
+        val ownRest = SessionRest(generation = "g", status = "running", originDeviceId = "watch")
+        val phoneRest = ownRest.copy(originDeviceId = "phone")
+        assertFalse(RestPolicy.undoKeepsRest(logging = false, rest = ownRest, deviceId = "watch"))
+        assertTrue(RestPolicy.undoKeepsRest(logging = false, rest = phoneRest, deviceId = "watch"))
+        assertFalse(RestPolicy.undoKeepsRest(logging = true, rest = phoneRest, deviceId = "watch"))
+    }
+
+    @Test
+    fun `a planned workout that lost its plan links is not taken for an empty one`() {
+        val orphaned = session(exercise("bench", "", listOf(set("s1", 0, done = true)))).copy(manual = false)
+        assertFalse(orphaned.isAdHoc)
+        assertFalse(RestPolicy.shouldRestAfter(orphaned, "bench", "s1"))
+        assertTrue(session().copy(manual = true).isAdHoc)
+        assertTrue(session().isAdHoc)
+    }
+
+    @Test
     fun `an empty workout rests after its last set so far, as on the phone`() {
         val session = session(exercise("bench", "", listOf(set("s1", 0, done = true))))
         assertTrue(RestPolicy.shouldRestAfter(session, "bench", "s1"))

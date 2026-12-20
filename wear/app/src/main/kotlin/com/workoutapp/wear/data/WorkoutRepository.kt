@@ -657,6 +657,9 @@ class WorkoutRepository private constructor(context: Context) {
         val restDeadline = if (restGeneration != null) System.currentTimeMillis() + restSeconds * 1_000L else null
         val restDurationMs = if (restGeneration != null) restSeconds * 1_000L else null
         val restOccurredAt = workoutEventInstant(ServerClock.now(), snapshot.session).toString()
+        val restRunning = snapshot.restEndsAtEpochMs != null || snapshot.pausedRestRemainingMs != null
+        // Undo takes back this watch's own rest only; a rest the phone has since started for a later set keeps running.
+        val keepRest = RestPolicy.undoKeepsRest(patch.done, snapshot.session.rest, secureStore.deviceId())
         val updatedSessionRest = when {
             shouldRest && restGeneration != null && restDeadline != null -> {
                 val restObj = JsonObject().apply {
@@ -676,7 +679,7 @@ class WorkoutRepository private constructor(context: Context) {
                     originDeviceId = secureStore.deviceId()
                 )
             }
-            !shouldRest && (snapshot.restEndsAtEpochMs != null || snapshot.pausedRestRemainingMs != null) -> {
+            !shouldRest && restRunning && !keepRest -> {
                 val restObj = JsonObject().apply {
                     addProperty("action", "skip")
                     addProperty("generation", UUID.randomUUID().toString())
@@ -694,11 +697,11 @@ class WorkoutRepository private constructor(context: Context) {
             session = nextSession.copy(rest = updatedSessionRest),
             activeExerciseId = nextActiveId,
             activeExerciseUpdatedAt = focusAt,
-            restEndsAtEpochMs = restDeadline,
-            restDurationMs = restDurationMs,
-            restGeneration = restGeneration,
-            pausedRestRemainingMs = null,
-            alertedRestGeneration = null,
+            restEndsAtEpochMs = if (keepRest) snapshot.restEndsAtEpochMs else restDeadline,
+            restDurationMs = if (keepRest) snapshot.restDurationMs else restDurationMs,
+            restGeneration = if (keepRest) snapshot.restGeneration else restGeneration,
+            pausedRestRemainingMs = if (keepRest) snapshot.pausedRestRemainingMs else null,
+            alertedRestGeneration = if (keepRest) snapshot.alertedRestGeneration else null,
             lastLoggedSetId = if (patch.done) set.id else null,
             setTimers = if (patch.done) snapshot.setTimers.orEmpty() - set.id else snapshot.setTimers
         )

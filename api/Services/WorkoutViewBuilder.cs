@@ -289,7 +289,8 @@ public static class WorkoutViewBuilder
             sessionPrCount, restView, !string.IsNullOrEmpty(session.StartPlanJson),
             ReadOptional<List<FinishPlanEditView>>(session.ProgramUpdatesJson ?? ""),
             focused ? session.ActiveExerciseId : null,
-            focused ? session.ActiveExerciseUpdatedAt : null);
+            focused ? session.ActiveExerciseUpdatedAt : null,
+            SessionStartPlan.IsManual(session));
     }
 
     private static string? StartNoteOf(SessionExercise exercise)

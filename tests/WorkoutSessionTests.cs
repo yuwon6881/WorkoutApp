@@ -241,6 +241,38 @@ public class WorkoutSessionTests
         Assert.Null(timedSet.DurationSeconds);
     }
 
+    [Fact] public async Task A_planned_workout_that_loses_its_plan_links_stays_planned_and_keeps_swap_suggestions()
+    {
+        var (h, templateId, benchId) = await Ready();
+        await using var cleanup = h;
+        await h.Seed(new SeedExercise("row", "Barbell row", "Back", "Barbell", null));
+        var rowId = await h.ExerciseId("row");
+        var unplanned = new SetPrescription(null, null, null, null, null, null, null);
+
+        var blank = await h.Workouts.Start(null, "Prior blank workout", default);
+        Assert.True(blank.Manual);
+        var priorSaved = await h.Workouts.Save(blank.Id, new SessionInput(null, [
+            new SessionExerciseInput(rowId, "Barbell row", null, [unplanned], [new SetInput(70, 8, 8, true)])
+        ], blank.Revision, null), default);
+        await h.Workouts.Finish(blank.Id, priorSaved.Revision, default);
+
+        var planned = await h.Workouts.Start(templateId, null, default);
+        Assert.False(planned.Manual);
+        // The program or day was deleted or edited elsewhere while this workout was open.
+        var stored = await h.Db.Workouts.SingleAsync(row => row.Id == planned.Id);
+        stored.TemplateId = null;
+        stored.ProgramId = null;
+        await h.Db.SaveChangesAsync();
+        var orphaned = (await h.Workouts.Active(default))!;
+        Assert.Null(orphaned.TemplateId);
+        Assert.False(orphaned.Manual);
+
+        var slotId = Assert.Single(orphaned.Exercises).Id;
+        var swapped = await h.Workouts.Swap(planned.Id, new SessionSubstitutionInput(slotId, rowId, "Barbell row", orphaned.Revision, Guid.NewGuid()), default);
+        var set = Assert.Single(swapped.Exercises).Sets.First(row => !row.Done);
+        Assert.NotNull(set.WeightKg);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

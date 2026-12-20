@@ -27,9 +27,12 @@ data class WorkoutSession(
     val programId: String? = null,
     val prCount: Int = 0,
     val activeExerciseId: String? = null,
-    val activeExerciseUpdatedAt: String? = null
+    val activeExerciseUpdatedAt: String? = null,
+    /** Set by the server for a workout started empty; absent from copies saved before it existed. */
+    val manual: Boolean? = null
 ) {
-    val isAdHoc: Boolean get() = templateId == null && programId == null
+    /** A planned workout whose program was deleted or edited elsewhere loses its links but not its plan. */
+    val isAdHoc: Boolean get() = manual ?: (templateId == null && programId == null)
 }
 
 data class BodyWeightReference(val referenceKg: Double? = null)
