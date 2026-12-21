@@ -83,14 +83,13 @@ private fun roundLoadStep(value: Double): Double = kotlin.math.round(value * 1_0
 private const val AVAILABLE_STEP_TOLERANCE = 0.005
 
 /**
- * Steps through [RirPolicy.choices]. On an unrated set with no exact prescribed choice, pressing +
- * starts at "1" (so two taps land on "2") and pressing − starts at "0"; an exact prescribed target
- * is still confirmed on the first press.
+ * Steps through [RirPolicy.choices]. On an unrated set, pressing − always starts at "0", while
+ * pressing + accepts an exact prescribed target or starts at "1" (so two taps land on "2").
  */
 fun stepRir(current: String?, increase: Boolean, target: String?): String {
     val choices = RirPolicy.choices
     if (current == null || current !in choices) {
-        return target?.takeIf { it in choices } ?: if (increase) "1" else "0"
+        return if (increase) target?.takeIf { it in choices } ?: "1" else "0"
     }
     val index = (choices.indexOf(current) + if (increase) 1 else -1).coerceIn(0, choices.lastIndex)
     return choices[index]
