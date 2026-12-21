@@ -16,7 +16,11 @@ export type RepPlan = { low: number; high: number; goal: number };
 /// session's frozen bodyweight plus the added load, and an assisted one bodyweight minus the
 /// assistance (so more assistance is a lighter set). Null when only reps can change: a plain
 /// bodyweight or reps-only movement, equipment with no increment, or bodyweight with no reference.
-export type LoadAxis = { total: (entered: number) => number; candidates: (planned: number) => number[] };
+export type LoadAxis = {
+  total: (entered: number) => number;
+  entered?: (total: number) => number;
+  candidates: (planned: number, anchor?: number) => number[];
+};
 
 const EPSILON = 1e-6;
 /// The steepest drop from one set to the next the session's trend is allowed to project, in reps.
@@ -43,38 +47,67 @@ export function carriedDeviation(reps: number): number {
 
 export function loadAxisFor(entry: LoadEntry, referenceKg: number | null | undefined, grid: LoadGrid): LoadAxis | null {
   if (!grid.availableLoadsKg?.length && grid.stepKg <= 0) return null;
-  if (entry === 'external') return { total: load => load, candidates: planned => nearbyLoads(planned, grid, false) };
+  if (entry === 'external') {
+    return { total: load => load, entered: total => total, candidates: (planned, anchor) => nearbyLoads(planned, grid, false, anchor) };
+  }
   if (referenceKg == null || referenceKg <= 0) return null;
-  if (entry === 'added') return { total: load => referenceKg + load, candidates: planned => nearbyLoads(planned, grid, true) };
+  if (entry === 'added') {
+    return {
+      total: load => referenceKg + load,
+      entered: total => total - referenceKg,
+      candidates: (planned, anchor) => nearbyLoads(planned, grid, true, anchor)
+    };
+  }
   if (entry === 'assistance') {
     return {
       total: load => referenceKg - load,
+      entered: total => referenceKg - total,
       // Assistance can reach zero (no help) but never the whole bodyweight.
-      candidates: planned => nearbyLoads(planned, grid, true).filter(load => referenceKg - load > EPSILON)
+      candidates: (planned, anchor) => nearbyLoads(planned, grid, true, anchor).filter(load => referenceKg - load > EPSILON)
     };
   }
   return null;
 }
 
-/// The entries near the planned one: the weight list's within reach, else whole steps either side.
+/// The entries near the planned one (and near the projected target load when the lifter moved far
+/// beyond the initial suggestion): the weight list's within reach, else whole steps either side.
 /// External loads never reach zero; added load and assistance may (bodyweight alone).
-function nearbyLoads(planned: number, grid: LoadGrid, zeroAllowed: boolean): number[] {
+function nearbyLoads(planned: number, grid: LoadGrid, zeroAllowed: boolean, anchor?: number): number[] {
   const usable = (load: number) => zeroAllowed ? load >= -EPSILON : load > EPSILON;
   const reach = LOAD_REACH_STEPS * Math.max(grid.stepKg, Math.abs(planned) * 0.05, 0.5);
+  const validAnchor = anchor !== undefined && Number.isFinite(anchor) && usable(anchor) ? anchor : null;
   if (grid.availableLoadsKg?.length) {
     const listed = grid.availableLoadsKg.filter(usable);
     // Keep the closest listed weight on each side so wide or equidistant gaps can still move either way.
-    const below = listed.filter(load => load <= planned + EPSILON);
-    const above = listed.filter(load => load >= planned - EPSILON);
-    const nearestBelow = below.length ? Math.max(...below) : null;
-    const nearestAbove = above.length ? Math.min(...above) : null;
+    const keepAround = (center: number) => {
+      const below = listed.filter(load => load <= center + EPSILON);
+      const above = listed.filter(load => load >= center - EPSILON);
+      return {
+        nearestBelow: below.length ? Math.max(...below) : null,
+        nearestAbove: above.length ? Math.min(...above) : null,
+        center
+      };
+    };
+    const windows = [keepAround(planned), ...(validAnchor !== null ? [keepAround(validAnchor)] : [])];
     const candidates = [...new Set([...listed, ...(zeroAllowed ? [0] : [])])];
     return candidates.filter(load =>
-      (zeroAllowed && load === 0) || load === nearestBelow || load === nearestAbove || Math.abs(load - planned) <= reach);
+      (zeroAllowed && load === 0) ||
+      windows.some(window => load === window.nearestBelow || load === window.nearestAbove || Math.abs(load - window.center) <= reach));
   }
-  const loads = Array.from({ length: LOAD_REACH_STEPS * 2 + 1 }, (_, i) => Number((planned + (i - LOAD_REACH_STEPS) * grid.stepKg).toFixed(4)))
-    .filter(usable);
-  return [planned, ...loads.filter(load => Math.abs(load - planned) > EPSILON)];
+  const windowAround = (center: number) =>
+    Array.from({ length: LOAD_REACH_STEPS * 2 + 1 }, (_, i) => Number((center + (i - LOAD_REACH_STEPS) * grid.stepKg).toFixed(4)))
+      .filter(usable);
+  const raw = [...windowAround(planned)];
+  if (validAnchor !== null && Math.abs(validAnchor - planned) > LOAD_REACH_STEPS * grid.stepKg) {
+    // Snap the anchor onto the same step grid as planned so candidate loads stay on real equipment steps.
+    const snapped = Number((planned + Math.round((validAnchor - planned) / grid.stepKg) * grid.stepKg).toFixed(4));
+    raw.push(...windowAround(snapped));
+  }
+  const unique: number[] = [planned];
+  for (const load of raw) {
+    if (!unique.some(existing => Math.abs(existing - load) <= EPSILON)) unique.push(load);
+  }
+  return unique;
 }
 
 /// How far one logged set landed from its plan, in reps to failure at its planned load, and its
@@ -106,7 +139,11 @@ export function aimedInputs(base: FilledInputs, target: RepPlan, projected: numb
   const goal = Math.round(target.goal);
   const planned = base.weightKg;
   const plannedTotal = axis && planned !== null ? axis.total(planned) : null;
-  const loads = axis && planned !== null && plannedTotal !== null && plannedTotal > 0 ? axis.candidates(planned) : [planned];
+  const idealTotal = plannedTotal !== null && plannedTotal > 0 && projected + 30 > EPSILON
+    ? (plannedTotal * (projected + 30)) / (target.high + target.goal + 30)
+    : null;
+  const anchor = axis?.entered && idealTotal !== null && idealTotal > EPSILON ? axis.entered(idealTotal) : undefined;
+  const loads = axis && planned !== null && plannedTotal !== null && plannedTotal > 0 ? axis.candidates(planned, anchor) : [planned];
 
   let best: { load: number | null; reps: number; reserve: number; cost: number } | null = null;
   for (const load of loads) {

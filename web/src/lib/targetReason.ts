@@ -16,6 +16,7 @@ export function shortTargetReason(reason: string | null | undefined): string | n
   if (lower.includes('technique set')) return 'Matches straight set';
   if (lower.includes('no actual rpe')) return 'Hold · no RIR';
   if (lower.includes('left more reps')) return 'Room to add load';
+  if (lower.includes('no heavier than') || lower.includes('no more reps than')) return 'Matches earlier set';
   if (lower.includes('two hard') || lower.includes('three hard') || lower.includes('lighter')) return 'Lighter load';
   if (lower.includes('harder than') || lower.includes('fell short') || lower.includes('hard exposure')) return 'Hard last time';
   if (lower.includes('add weight') || lower.includes('heavier') || lower.includes('next step')) return 'Increase load';

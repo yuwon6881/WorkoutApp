@@ -27,6 +27,8 @@ internal static class PrescriptionProgression
         history = history.Where(exposure => exposure.Technique == technique && exposure.Reps is not null &&
             (repsOnly || selector(exposure) is not null)).ToList();
         history = ProgressionHistory.Prepare(history, min, max, goal);
+        if (history.FirstOrDefault() is { LaterStronger: { } stronger } && (repsOnly || selector(stronger) is not null))
+            history = [stronger, .. history.Skip(1)];
         var source = history.FirstOrDefault();
         var load = source is null ? null : selector(source);
         bool SameProgressionLoad(SetExposure exposure) => source is not null &&

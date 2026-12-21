@@ -78,6 +78,7 @@ public sealed partial class WorkoutService
                     if (set.WorkingSetOrdinal is not null) legacyOrdinal = Math.Max(legacyOrdinal, ordinal);
                     var before = ProgressionFatigue.Before(earlier);
                     var floor = ProgressionEvidence.LaterRepFloor(exposure, rowExposures.Skip(index + 1));
+                    var stronger = ProgressionEvidence.LaterStrongerSet(exposure, rowExposures.Skip(index + 1));
                     if (floor is null)
                         earlier.Add(new SetEffort(exposure.Rir, exposure.Rpe, exposure.TargetRir, exposure.TargetRpe));
                     var list = exposures.GetValueOrDefault(ordinal);
@@ -87,7 +88,7 @@ public sealed partial class WorkoutService
                     if (list.Any(previous => previous.SessionId == match.SessionId && previous.SessionExerciseId == match.Id)) continue;
                     if (list.Select(previous => previous.SessionId).Distinct().Count() >= 30 &&
                         list.All(previous => previous.SessionId != match.SessionId)) continue;
-                    list.Add(exposure with { PriorOvershoot = before.Overshoot, PriorReserve = before.Reserve, LaterRepFloor = floor });
+                    list.Add(exposure with { PriorOvershoot = before.Overshoot, PriorReserve = before.Reserve, LaterRepFloor = floor, LaterStronger = stronger });
                 }
             }
         }

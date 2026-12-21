@@ -34,6 +34,9 @@ public sealed record SetExposure(
     public Guid? SessionExerciseId { get; init; }
     /// A later comparable set's completed reps, when they exceeded the implied capacity of this set.
     internal int? LaterRepFloor { get; init; }
+    /// A later like-prescribed set in the same session that lifted a strictly heavier load with higher capacity,
+    /// showing this earlier set's load was underestimated.
+    internal SetExposure? LaterStronger { get; init; }
 }
 
 public static class ProgressionModes

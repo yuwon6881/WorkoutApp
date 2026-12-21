@@ -65,7 +65,7 @@ object LiveAim {
             }
             val nextWeight = next?.weightKg
             if (last == null && axis != null && next != null && nextWeight != null &&
-                !exercise.availableLoadsKg.isNullOrEmpty() && axis.candidates(nextWeight).none { abs(it - nextWeight) < 1e-4 }
+                !exercise.availableLoadsKg.isNullOrEmpty() && axis.candidates(nextWeight, null).none { abs(it - nextWeight) < 1e-4 }
             ) {
                 next = aimedInputs(next, target, (next.reps ?: target.low) + target.goal, axis, trackRir)
             }
@@ -92,7 +92,11 @@ object LiveAim {
     private data class Reading(val entry: String, val referenceKg: Double?, val trackRir: Boolean)
     internal data class RepPlan(val low: Int, val high: Int, val goal: Double)
     internal data class Deviation(val position: Int, val reps: Double)
-    private class LoadAxis(val total: (Double) -> Double, val candidates: (Double) -> List<Double>)
+    private class LoadAxis(
+        val total: (Double) -> Double,
+        val entered: (Double) -> Double,
+        val candidates: (Double, Double?) -> List<Double>
+    )
     private data class LoadGrid(val stepKg: Double, val availableLoadsKg: List<Double>?)
 
     private fun loadGrid(exercise: WorkoutExercise, unit: String) = LoadGrid(
@@ -248,32 +252,51 @@ object LiveAim {
 
     private fun loadAxisFor(entry: String, referenceKg: Double?, grid: LoadGrid): LoadAxis? {
         if (grid.availableLoadsKg.isNullOrEmpty() && grid.stepKg <= 0) return null
-        if (entry == "external") return LoadAxis({ it }, { nearbyLoads(it, grid, false) })
+        if (entry == "external") return LoadAxis({ it }, { it }, { planned, anchor -> nearbyLoads(planned, grid, false, anchor) })
         if (referenceKg == null || referenceKg <= 0) return null
         return when (entry) {
-            "added" -> LoadAxis({ referenceKg + it }, { nearbyLoads(it, grid, true) })
-            "assistance" -> LoadAxis({ referenceKg - it }, { planned -> nearbyLoads(planned, grid, true).filter { referenceKg - it > EPSILON } })
+            "added" -> LoadAxis({ referenceKg + it }, { it - referenceKg }, { planned, anchor -> nearbyLoads(planned, grid, true, anchor) })
+            "assistance" -> LoadAxis(
+                { referenceKg - it },
+                { referenceKg - it },
+                { planned, anchor -> nearbyLoads(planned, grid, true, anchor).filter { referenceKg - it > EPSILON } }
+            )
             else -> null
         }
     }
 
-    private fun nearbyLoads(planned: Double, grid: LoadGrid, zeroAllowed: Boolean): List<Double> {
+    private fun nearbyLoads(planned: Double, grid: LoadGrid, zeroAllowed: Boolean, anchor: Double? = null): List<Double> {
         val usable = { load: Double -> if (zeroAllowed) load >= -EPSILON else load > EPSILON }
         val reach = LOAD_REACH_STEPS * maxOf(grid.stepKg, abs(planned) * 0.05, 0.5)
+        val validAnchor = anchor?.takeIf { it.isFinite() && usable(it) }
         val listed = grid.availableLoadsKg
         if (!listed.isNullOrEmpty()) {
             val usableListed = listed.filter(usable)
-            val below = usableListed.filter { it <= planned + EPSILON }
-            val above = usableListed.filter { it >= planned - EPSILON }
-            val nearestBelow = below.maxOrNull()
-            val nearestAbove = above.minOrNull()
+            fun keepAround(center: Double): Triple<Double?, Double?, Double> {
+                val below = usableListed.filter { it <= center + EPSILON }
+                val above = usableListed.filter { it >= center - EPSILON }
+                return Triple(below.maxOrNull(), above.minOrNull(), center)
+            }
+            val windows = listOfNotNull(keepAround(planned), validAnchor?.let(::keepAround))
             val candidates = (usableListed + if (zeroAllowed) listOf(0.0) else emptyList()).distinct()
-            return candidates.filter {
-                (zeroAllowed && it == 0.0) || it == nearestBelow || it == nearestAbove || abs(it - planned) <= reach
+            return candidates.filter { load ->
+                (zeroAllowed && load == 0.0) || windows.any { (nearestBelow, nearestAbove, center) ->
+                    load == nearestBelow || load == nearestAbove || abs(load - center) <= reach
+                }
             }
         }
-        val loads = (0..LOAD_REACH_STEPS * 2).map { i -> roundTo4(planned + (i - LOAD_REACH_STEPS) * grid.stepKg) }.filter(usable)
-        return listOf(planned) + loads.filter { abs(it - planned) > EPSILON }
+        fun windowAround(center: Double) =
+            (0..LOAD_REACH_STEPS * 2).map { i -> roundTo4(center + (i - LOAD_REACH_STEPS) * grid.stepKg) }.filter(usable)
+        val raw = windowAround(planned).toMutableList()
+        if (validAnchor != null && abs(validAnchor - planned) > LOAD_REACH_STEPS * grid.stepKg) {
+            val snapped = roundTo4(planned + jsRound((validAnchor - planned) / grid.stepKg) * grid.stepKg)
+            raw += windowAround(snapped)
+        }
+        val unique = mutableListOf(planned)
+        for (load in raw) {
+            if (unique.none { abs(it - load) <= EPSILON }) unique += load
+        }
+        return unique
     }
 
     private fun aimedInputs(base: AimedInputs, target: RepPlan, projected: Double, axis: LoadAxis?, trackRir: Boolean): AimedInputs? {
@@ -281,7 +304,13 @@ object LiveAim {
         val goal = jsRound(target.goal)
         val planned = base.weightKg
         val plannedTotal = if (axis != null && planned != null) axis.total(planned) else null
-        val loads: List<Double?> = if (axis != null && planned != null && plannedTotal != null && plannedTotal > 0) axis.candidates(planned) else listOf(planned)
+        val idealTotal = if (plannedTotal != null && plannedTotal > 0 && projected + 30 > EPSILON) {
+            plannedTotal * (projected + 30) / (target.high + target.goal + 30)
+        } else null
+        val anchor = if (axis != null && idealTotal != null && idealTotal > EPSILON) axis.entered(idealTotal) else null
+        val loads: List<Double?> = if (axis != null && planned != null && plannedTotal != null && plannedTotal > 0) {
+            axis.candidates(planned, anchor)
+        } else listOf(planned)
 
         var bestLoad: Double? = null
         var bestReps = 0

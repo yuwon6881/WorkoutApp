@@ -13,6 +13,8 @@ describe('shortTargetReason', () => {
     expect(shortTargetReason('Last time was harder than the target effort: aim for 9 reps at the same load to land on it.')).toBe('Hard last time');
     expect(shortTargetReason('No comparable completed set found for this target. Check the gym, set number and technique.')).toBe('No prior match');
     expect(shortTargetReason('Last time was easy.')).toBe('Last time was easy');
+    expect(shortTargetReason('Same prescription as the set before it: start no heavier than that set, and add load once it moves up.')).toBe('Matches earlier set');
+    expect(shortTargetReason('Same prescription and load as the set before it: aim for no more reps than that set, and add reps once it moves up.')).toBe('Matches earlier set');
     expect(shortTargetReason('A long custom multi-sentence explanation that does not match any known pattern. It should stay hidden in the card.')).toBeNull();
   });
 });

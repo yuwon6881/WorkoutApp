@@ -353,6 +353,20 @@ describe('sessions reported from the gym', () => {
       expect(next.rir).toBe('2');
     }
   });
+
+  it('reaches past 8 grid steps instead of bouncing back with 5+ RIR after a much heavier set', () => {
+    // Calf press, 12 reps at 2 RIR: 155 kg suggested on a 2.5 kg step; the lifter logged 200 kg × 12 at 2 RIR.
+    const calf = draftWith(
+      [set('a', 0, 155, 12), set('b', 1, 155, 12), set('c', 2, 155, 12)],
+      plan({ repMin: 12, repMax: 12, rir: '2', targetRpe: null })
+    );
+    const sets = adjust(logged(calf, 0, { weightKg: 200, reps: 12, rpe: 8, rir: '2' }));
+    for (const next of sets.slice(1)) {
+      expect(next.weightKg).toBeGreaterThanOrEqual(195);
+      expect(next.reps).toBe(12);
+      expect(next.rir).toBe('2');
+    }
+  });
 });
 
 describe('targetReserve', () => {

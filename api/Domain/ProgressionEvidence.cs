@@ -52,6 +52,69 @@ internal static class ProgressionEvidence
             .Max(set => set.Reps);
     }
 
+    // A later like-prescribed set of the same technique in the same session that lifted a heavier
+    // load with strictly higher capacity while meeting effort shows the earlier set's load was
+    // underestimated. Intentional pyramids have different prescriptions and are left untouched.
+    public static SetExposure? LaterStrongerSet(SetExposure earlier, IEnumerable<SetExposure> later)
+    {
+        var earlierLoad = ComparableLoad(earlier);
+        if (earlier.ResistanceMode is not (ResistanceModes.External or ResistanceModes.Added or ResistanceModes.Assistance) ||
+            earlier.Reps is not > 0 || earlierLoad is not > 0)
+            return null;
+
+        var earlierCap = Capacity(earlier, earlierLoad, AssumedReserve(earlier, null));
+        SetExposure? best = null;
+        double bestLoad = 0;
+        double bestCap = 0;
+        foreach (var candidate in later)
+        {
+            if (candidate.Technique != earlier.Technique || candidate.ResistanceMode != earlier.ResistanceMode ||
+                candidate.Reps is not > 0 || !SamePrescription(earlier, candidate))
+                continue;
+            var candidateLoad = ComparableLoad(candidate);
+            if (candidateLoad is not > 0 || candidateLoad <= earlierLoad + LoadToleranceKg) continue;
+            var candidateGoal = Reserve(candidate.TargetRir, candidate.TargetRpe);
+            var candidateReserve = Reserve(candidate);
+            if (candidateGoal is not null)
+            {
+                if (candidateReserve is not null && candidateReserve < candidateGoal) continue;
+                if (candidateReserve is null && candidate.Reps < earlier.Reps) continue;
+            }
+            else if (candidateReserve is not null && candidateReserve < EffortPrefill.DefaultReserve)
+            {
+                continue;
+            }
+            else if (candidateReserve is null && candidate.Reps < earlier.Reps)
+            {
+                continue;
+            }
+
+            var candidateCap = Capacity(candidate, candidateLoad, AssumedReserve(candidate, null));
+            var stronger = earlierCap is { } eCap && candidateCap is { } cCap
+                ? cCap > eCap + 1e-6
+                : candidate.Reps >= earlier.Reps;
+            if (!stronger) continue;
+
+            var scoreCap = candidateCap ?? 0;
+            if (best is null || candidateLoad > bestLoad + LoadToleranceKg ||
+                (SameLoad(candidateLoad, bestLoad) && (scoreCap > bestCap || (scoreCap == bestCap && candidate.Reps > best.Reps))))
+            {
+                best = candidate;
+                bestLoad = candidateLoad.Value;
+                bestCap = scoreCap;
+            }
+        }
+        return best;
+    }
+
+    private static bool SamePrescription(SetExposure left, SetExposure right)
+    {
+        if (left.HasPrescription != right.HasPrescription) return false;
+        if (!left.HasPrescription) return true;
+        return left.RepMin == right.RepMin && left.RepMax == right.RepMax &&
+            Reserve(left.TargetRir, left.TargetRpe) == Reserve(right.TargetRir, right.TargetRpe);
+    }
+
     private static double? ComparableLoad(SetExposure set) => set.ResistanceMode switch
     {
         ResistanceModes.External => set.LoadKg,

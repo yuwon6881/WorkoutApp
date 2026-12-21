@@ -210,4 +210,46 @@ public sealed class PrescriptionProgressionSessionTests
         Assert.Equal(25, next[2].WeightKg);
         Assert.DoesNotContain("No comparable completed set", next[2].Suggestion!.Reason);
     }
+
+    [Fact]
+    public async Task An_underestimated_first_set_adopts_the_heavier_later_set_instead_of_capping_the_whole_exercise_down()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var pause = Harness.Set(12, 12) with { Rir = "2", TargetRpe = null, Notes = "Pause set" };
+        var template = await Template(h, pause, pause, pause);
+        await LogSets(h, await h.Workouts.Start(template, null, default),
+            (160, 10, "3"), (190, 10, "2"), (190, 10, "2"));
+
+        var sets = (await h.Workouts.Start(template, null, default)).Exercises.Single().Sets;
+        Assert.All(sets, set =>
+        {
+            Assert.Equal(180, set.WeightKg);
+            Assert.Equal(12, set.Reps);
+            Assert.DoesNotContain("no heavier", set.Suggestion!.Reason, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
+    [Fact]
+    public async Task A_heavier_later_set_does_not_override_an_earlier_set_when_prescriptions_differ_or_effort_was_missed()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        // Pyramid prescription: Set 1 (12 reps) and Set 2 (8 reps) have different targets.
+        var pyramid = await Template(h,
+            Harness.Set(12, 12) with { Rir = "2", TargetRpe = null },
+            Harness.Set(8, 8) with { Rir = "2", TargetRpe = null });
+        await LogSets(h, await h.Workouts.Start(pyramid, null, default), (160, 10, "3"), (190, 8, "2"));
+        var pyramidNext = (await h.Workouts.Start(pyramid, null, default)).Exercises.Single().Sets;
+        Assert.Equal(155, pyramidNext[0].WeightKg);
+
+        // Same prescription, but Set 2 overshot its effort target (0 RIR vs 2 RIR target).
+        await using var h2 = await Harness.Create();
+        await h2.SignIn();
+        var flat = Harness.Set(12, 12) with { Rir = "2", TargetRpe = null };
+        var flatTemplate = await Template(h2, flat, flat);
+        await LogSets(h2, await h2.Workouts.Start(flatTemplate, null, default), (160, 10, "3"), (190, 10, "0"));
+        var flatNext = (await h2.Workouts.Start(flatTemplate, null, default)).Exercises.Single().Sets;
+        Assert.Equal(155, flatNext[0].WeightKg);
+    }
 }

@@ -138,4 +138,25 @@ class LiveAimTest {
         assertEquals(95.0, hiddenModel.startingLoad!!, 0.0)
         assertEquals(null, hiddenModel.startingRir)
     }
+
+    @Test
+    fun reachesPastEightStepsInsteadOfBouncingBackWithFivePlusRir() {
+        val calfPlan = SetPrescription(repMin = 12, repMax = 12, rir = "2")
+        val calfSuggestion = SetSuggestion(suggestedLoadKg = 155.0, suggestedReps = 12, sourceDate = "2026-12-15")
+        val calf = WorkoutExercise(
+            id = "calf",
+            name = "Plate-Loaded Leg Press Calf Press",
+            loadModel = "external",
+            loadStepKg = 2.5,
+            prescription = listOf(calfPlan, calfPlan, calfPlan),
+            sets = listOf(
+                WorkoutSet(id = "c0", position = 0, weightKg = 200.0, reps = 12, rpe = 8.0, rir = "2", done = true, suggestion = calfSuggestion),
+                WorkoutSet(id = "c1", position = 1, weightKg = 155.0, reps = 12, rpe = 8.0, rir = "2", done = false, suggestion = calfSuggestion),
+                WorkoutSet(id = "c2", position = 2, weightKg = 155.0, reps = 12, rpe = 8.0, rir = "2", done = false, suggestion = calfSuggestion)
+            )
+        )
+        val aimed = aim(calf)
+        assertAim(AimedInputs(195.0, 12, 8.0, "2"), aimed[1])
+        assertAim(AimedInputs(195.0, 12, 8.0, "2"), aimed[2])
+    }
 }
