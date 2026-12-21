@@ -43,37 +43,6 @@ export type PlateLoad = {
 // Hundredths, so 1.25 and 2.5 add up exactly.
 const units = (value: number) => Math.round(value * 100);
 
-/**
- * The plates for each side that get closest to the target without going over, taking the heaviest
- * plates first (the way a lifter loads a bar). With a full set of every size this greedy choice is
- * also the fewest plates. A target under the bar loads the bar alone.
- */
-export function loadBar(target: number, bar: number, plates: readonly number[]): PlateLoad {
-  const sorted = [...new Set(plates)].filter(plate => plate > 0).sort((a, b) => b - a);
-  let side = Math.max(0, Math.floor((units(target) - units(bar)) / 2));
-  const perSide: PlateCount[] = [];
-  for (const plate of sorted) {
-    const count = Math.floor(side / units(plate));
-    if (count > 0) {
-      perSide.push({ plate, count });
-      side -= count * units(plate);
-    }
-  }
-  const loadedSide = perSide.reduce((sum, item) => sum + item.count * units(item.plate), 0);
-  const total = (units(bar) + 2 * loadedSide) / 100;
-  const rawDiff = total - target;
-  const difference = Math.abs(rawDiff) < 1e-9 ? 0 : Math.round(rawDiff * 1000) / 1000;
-  const smallest = sorted.at(-1);
-  const nextUp = difference < 0 && smallest !== undefined ? (units(total) + 2 * units(smallest)) / 100 : null;
-  return { perSide, total, difference, nextUp };
-}
-
-/// The step the weight stepper moves by: one pair of the smallest plate switched on.
-export function plateStep(plates: readonly number[], unit: Unit): number {
-  const smallest = Math.min(...plates.filter(plate => plate > 0));
-  return Number.isFinite(smallest) ? smallest * 2 : unit === 'lb' ? 5 : 2.5;
-}
-
 function gcd(a: number, b: number): number {
   let x = Math.abs(a);
   let y = Math.abs(b);
@@ -81,12 +50,90 @@ function gcd(a: number, b: number): number {
   return x;
 }
 
-/// The finest increment a pair of plates can form (smaller than `plateStep` when plates do not
-/// divide evenly, e.g. 25 and 10 -> 10 kg total instead of 20 kg).
-export function plateGridStep(plates: readonly number[], unit: Unit): number {
-  const sizes = plates.filter(plate => plate > 0).map(units);
-  if (!sizes.length) return plateStep(plates, unit);
-  return (sizes.reduce(gcd) * 2) / 100;
+/// The plates switched on, in hundredths, heaviest first, and the finest amount a side can change by.
+function plateSizes(plates: readonly number[]): { sizes: number[]; step: number } {
+  const sizes = [...new Set(plates.map(units))].filter(size => size > 0).sort((a, b) => b - a);
+  return { sizes, step: sizes.length ? sizes.reduce(gcd) : 0 };
+}
+
+/**
+ * For every side load up to `limit` steps, the fewest plates that make it exactly (-1 when no plates
+ * can) and the plate added last. Iterating heaviest first with a strict comparison keeps the heaviest
+ * plate on a tie, the way a lifter loads a bar; with a standard plate set this matches loading
+ * heaviest first, and with uneven plates (25 and 10) it still finds 30 as 10 + 10 + 10.
+ */
+function sideTable(sizes: number[], step: number, limit: number) {
+  const fewest = new Int32Array(limit + 1).fill(-1);
+  const last = new Int32Array(limit + 1);
+  fewest[0] = 0;
+  for (let i = 1; i <= limit; i++) {
+    for (const size of sizes) {
+      const before = i - size / step;
+      if (before < 0 || fewest[before] < 0) continue;
+      if (fewest[i] < 0 || fewest[before] + 1 < fewest[i]) {
+        fewest[i] = fewest[before] + 1;
+        last[i] = size;
+      }
+    }
+  }
+  return { fewest, last };
+}
+
+// Past any real bar (and the calculator's 1,000 kg limit), so a mistyped target cannot build a huge table.
+const MAX_SIDE = units(2000);
+
+/// The side loads (in hundredths) the plates can make next to `side`: the most at or under it and the
+/// least over it.
+function sideNeighbours(sizes: number[], step: number, side: number) {
+  if (!sizes.length) return { below: 0, above: null as number | null, table: null };
+  const target = Math.max(0, Math.floor(Math.min(side, MAX_SIDE) / step));
+  const table = sideTable(sizes, step, target + sizes[0] / step);
+  let below = target;
+  while (below > 0 && table.fewest[below] < 0) below--;
+  let above = target + 1;
+  while (table.fewest[above] < 0) above++;
+  return { below: below * step, above: above * step, table };
+}
+
+/**
+ * The plates for each side that get closest to the target without going over, with the fewest plates
+ * and the heaviest first. A target under the bar loads the bar alone.
+ */
+export function loadBar(target: number, bar: number, plates: readonly number[]): PlateLoad {
+  const { sizes, step } = plateSizes(plates);
+  const side = Math.max(0, Math.floor((units(target) - units(bar)) / 2));
+  const { below, above, table } = sideNeighbours(sizes, step, side);
+  const counts = new Map<number, number>();
+  if (table) {
+    for (let i = below / step; i > 0; i -= table.last[i] / step) {
+      counts.set(table.last[i], (counts.get(table.last[i]) ?? 0) + 1);
+    }
+  }
+  const perSide = [...counts].sort((a, b) => b[0] - a[0]).map(([size, count]) => ({ plate: size / 100, count }));
+  const total = (units(bar) + 2 * below) / 100;
+  const rawDiff = total - target;
+  const difference = Math.abs(rawDiff) < 1e-9 ? 0 : Math.round(rawDiff * 1000) / 1000;
+  const nextUp = difference < 0 && above !== null ? (units(bar) + 2 * above) / 100 : null;
+  return { perSide, total, difference, nextUp };
+}
+
+/**
+ * The loadable total one step from `from` in the given direction: the next weight the bar and plates
+ * can make exactly, never under the bar. A weight between loadable totals steps to the one on that
+ * side, so the steppers only ever land on weights the plates make.
+ */
+export function steppedLoad(from: number, bar: number, plates: readonly number[], direction: 1 | -1): number {
+  const { sizes, step } = plateSizes(plates);
+  if (!sizes.length) return bar;
+  const side = (units(from) - units(bar)) / 2;
+  if (direction > 0) {
+    const { above } = sideNeighbours(sizes, step, Math.max(0, side));
+    return side < 0 ? bar : (units(bar) + 2 * (above ?? 0)) / 100;
+  }
+  if (side <= 0) return bar;
+  // Just under the current side load, so an exact load steps to the one below it.
+  const { below } = sideNeighbours(sizes, step, Math.ceil(side) - 1);
+  return (units(bar) + 2 * below) / 100;
 }
 
 /// A plate's height on the drawn bar, relative to the heaviest plate a gym uses.

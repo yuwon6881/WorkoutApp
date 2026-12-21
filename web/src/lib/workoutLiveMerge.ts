@@ -3,7 +3,7 @@ import type { WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery'
 import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { getRecoveryStorage } from './recoveryStorage';
 import { canRebaseRestOperation, findSetInSession, sameSetContent, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
-import { applyFocusToRecord } from './workoutFocus';
+import { applyFocusToRecord, settleSentFocusOnRecord } from './workoutFocus';
 import { writeRecoveryMutation } from './workoutRecoveryLock';
 
 /// A server copy that replaced `base` because another device (the watch) changed the workout.
@@ -225,6 +225,28 @@ export async function applyRemoteFocus(
     if (!record || record.sessionId !== sessionId) return null;
     if (!applyFocusToRecord(record, activeExerciseId, activeExerciseUpdatedAt)) return null;
     record.serverSession = { ...record.serverSession, activeExerciseId, activeExerciseUpdatedAt };
+    record.updatedAt = new Date().toISOString();
+    await getRecoveryStorage().put(record);
+    return record;
+  });
+}
+
+/// Records the server's answer to a focus this device sent (`settleSentFocusOnRecord`).
+export async function settleSentFocus(
+  accountId: string,
+  sessionId: string,
+  sent: { exerciseId: string; occurredAt: string },
+  answer: { activeExerciseId: string | null; activeExerciseUpdatedAt: string | null }
+): Promise<WorkoutRecoveryRecord | null> {
+  return writeRecoveryMutation(accountId, async () => {
+    const record = await getRecoveryStorage().get(accountId);
+    if (!record || record.sessionId !== sessionId) return null;
+    if (!settleSentFocusOnRecord(record, sent, answer)) return null;
+    record.serverSession = {
+      ...record.serverSession,
+      activeExerciseId: answer.activeExerciseId,
+      activeExerciseUpdatedAt: answer.activeExerciseUpdatedAt
+    };
     record.updatedAt = new Date().toISOString();
     await getRecoveryStorage().put(record);
     return record;

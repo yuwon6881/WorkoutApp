@@ -349,6 +349,33 @@ class WorkoutOngoingServiceTest {
     }
 
     @Test
+    fun `with exact alarms allowed the check is allowed while idle, so Doze cannot hold it back`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        try {
+            val alarms = Shadows.shadowOf(context.getSystemService(AlarmManager::class.java))
+            var asked = 0
+            val check = QuietWorkoutCheck(context, Handler(Looper.getMainLooper()), CoroutineScope(Dispatchers.Unconfined), { 5 * 60_000L }) {
+                asked++
+            }
+            check.scheduleAfter(0L)
+            val alarm = alarms.scheduledAlarms.single()
+            assertTrue(alarm.isAllowWhileIdle)
+            assertEquals(AlarmManager.ELAPSED_REALTIME_WAKEUP, alarm.type)
+            // It goes to the receiver, delivered here by hand: Robolectric does not route an explicit
+            // broadcast to a manifest receiver without an intent filter.
+            assertEquals(QuietWorkoutCheck.Alarm::class.java.name, Shadows.shadowOf(alarm.operation).savedIntent.component?.className)
+            QuietWorkoutCheck.Alarm().onReceive(context, Shadows.shadowOf(alarm.operation).savedIntent)
+            idle()
+            assertEquals(1, asked)
+            assertEquals("The next check is set the same way", true, alarms.scheduledAlarms.single().isAllowWhileIdle)
+            check.stop()
+            assertTrue(alarms.scheduledAlarms.isEmpty())
+        } finally {
+            ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        }
+    }
+
+    @Test
     fun `a sleeping watch looks in often enough to find the shortest rest the workout can start`() {
         fun resting(seconds: Int, paused: String? = null) = snapshot(null, null).let {
             it.copy(session = it.session.copy(pausedAt = paused, exercises = listOf(

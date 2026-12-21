@@ -127,8 +127,35 @@ public class RemoteNextUpTest {
     }
 
     @Test
-    public void poundsAreShownInPounds() throws JSONException {
+    public void poundsAreShownInPoundsToTheHundredthAsThePageShowsThem() throws JSONException {
         JSONArray sets = workout(exercise("Bench", "", set("b1", false, 5)));
-        assertEquals("Bench · set 1 · 132.5 lb × 5", RemoteNextUp.choose(sets, "lb", RemoteNextUp.Focus.NONE).text);
+        assertEquals("Bench · set 1 · 132.28 lb × 5", RemoteNextUp.choose(sets, "lb", RemoteNextUp.Focus.NONE).text);
+    }
+
+    private static String first(String exerciseJson) throws JSONException {
+        return RemoteNextUp.choose(workout(exerciseJson), "kg", RemoteNextUp.Focus.NONE).text;
+    }
+
+    @Test
+    public void eachLoadKindReadsAsThePageWritesIt() throws JSONException {
+        String pending = "\"sets\":[{\"id\":\"s1\",\"done\":false,\"weightKg\":10,\"reps\":8}]";
+        assertEquals("Weighted Pull-Up · set 1 · +10 kg × 8",
+                first("{\"name\":\"Weighted Pull-Up\",\"loadModel\":\"full_bodyweight\"," + pending + "}"));
+        assertEquals("Assisted Dip · set 1 · 10 kg assist × 8",
+                first("{\"name\":\"Assisted Dip\",\"loadModel\":\"full_bodyweight\"," + pending + "}"));
+        assertEquals("Pull-Up · set 1 · BW × 8",
+                first("{\"name\":\"Pull-Up\",\"loadModel\":\"full_bodyweight\"," + pending + "}"));
+        assertEquals("Crunch · set 1 · 8 reps",
+                first("{\"name\":\"Crunch\",\"loadModel\":\"reps_only\"," + pending + "}"));
+        assertEquals("Dumbbell Press · set 1 · 10 kg/side × 8",
+                first("{\"name\":\"Dumbbell Press\",\"weightBasis\":\"per_side\"," + pending + "}"));
+    }
+
+    @Test
+    public void aTimedSetShowsItsClock() throws JSONException {
+        assertEquals("Farmer Carry · set 1 · 40 kg · 0:45",
+                first("{\"name\":\"Farmer Carry\",\"sets\":[{\"id\":\"t1\",\"done\":false,\"weightKg\":40,\"durationSeconds\":45}]}"));
+        assertEquals("Plank · set 1 · BW · 1:30",
+                first("{\"name\":\"Plank\",\"loadModel\":\"full_bodyweight\",\"sets\":[{\"id\":\"t1\",\"done\":false,\"durationSeconds\":90}]}"));
     }
 }

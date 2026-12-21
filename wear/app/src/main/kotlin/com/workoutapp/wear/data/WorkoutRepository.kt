@@ -8,6 +8,7 @@ import com.workoutapp.wear.service.WorkoutOngoingService
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +30,15 @@ class WorkoutRepository private constructor(context: Context) {
     private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = WearGson
     private val focusScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Where the screen's taps run their edits: each writes SQLite and serialises the session, too slow
+     * for the frame it was tapped in. One at a time, so taps apply in the order they were made.
+     */
+    val writes: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var focusJob: Job? = null
+    /** The focus the live check last sent, so it is sent once rather than on every check. */
+    @Volatile private var focusTried: Pair<String, String>? = null
     @Volatile private var readAtMs = 0L
     private val pace = SendPace()
     /** The settings tag of the last full read; see [ActiveWorkoutResponse.settings]. */
@@ -41,12 +50,10 @@ class WorkoutRepository private constructor(context: Context) {
         onResponse = { readAtMs = SystemClock.elapsedRealtime() },
         onFocusChanged = { sessionId, exerciseId, updatedAt -> applyRemoteFocus(sessionId, exerciseId, updatedAt) },
         onLocalFocusAhead = { sessionId, exerciseId, updatedAt ->
-            if (isPaired()) {
-                val response = api.setFocus(sessionId, exerciseId, updatedAt)
-                if (response.activeExerciseId != null && response.activeExerciseUpdatedAt != null &&
-                    FocusPolicy.isNewerFocus(response.activeExerciseUpdatedAt, updatedAt)) {
-                    applyRemoteFocus(sessionId, response.activeExerciseId, response.activeExerciseUpdatedAt)
-                }
+            // Sent once per focus: a refusal or a lost answer is not retried on every live check.
+            if (isPaired() && focusTried != exerciseId to updatedAt) {
+                focusTried = exerciseId to updatedAt
+                settleFocus(sessionId, exerciseId, updatedAt, api.setFocus(sessionId, exerciseId, updatedAt))
             }
         }
     ) { showChanged(it) }
@@ -536,11 +543,12 @@ class WorkoutRepository private constructor(context: Context) {
         focusJob?.cancel()
         focusJob = focusScope.launch {
             val response = runCatching { api.setFocus(sessionId, exerciseId, occurredAt) }.getOrNull() ?: return@launch
-            if (response.activeExerciseId != null && response.activeExerciseUpdatedAt != null &&
-                FocusPolicy.isNewerFocus(response.activeExerciseUpdatedAt, occurredAt)) {
-                applyRemoteFocus(sessionId, response.activeExerciseId, response.activeExerciseUpdatedAt)
-            }
+            settleFocus(sessionId, exerciseId, occurredAt, response)
         }
+    }
+
+    private fun settleFocus(sessionId: String, sentId: String, sentAt: String, response: WorkoutFocusResponse) {
+        store.update { local, _ -> FocusPolicy.settleSent(local, sessionId, sentId, sentAt, response) ?: local }
     }
 
     fun clearNotice() = store.clearNotice()
@@ -548,8 +556,13 @@ class WorkoutRepository private constructor(context: Context) {
     /** True once per install, so opening a workout asks for notifications without nagging. */
     fun claimNotificationPrompt(): Boolean = store.claimNotificationPrompt()
 
-    suspend fun syncPending(): SyncOutcome = gate.withLock {
-        syncLocked().also { outcome -> if (outcome.retryable) dispatcher.ensureRetry() }
+    /** [fromWorker] when the background work sends: it retries with its own backoff, see [SyncDispatcher.retryingInWorker]. */
+    suspend fun syncPending(fromWorker: Boolean = false): SyncOutcome = gate.withLock {
+        syncLocked().also { outcome ->
+            if (outcome.retryable) {
+                if (fromWorker) dispatcher.retryingInWorker() else dispatcher.ensureRetry()
+            }
+        }
     }
 
     private suspend fun syncLocked(): SyncOutcome {

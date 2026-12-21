@@ -28,6 +28,7 @@ import com.workoutapp.wear.ui.theme.WearWorkoutTheme
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifications: () -> Unit, onEnableNotifications: () -> Unit) {
@@ -347,12 +348,23 @@ private fun ActiveRoute(
     onStartPairing: () -> Unit,
     onEnableNotifications: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    // Edits run off the main thread (`WorkoutRepository.writes`), in tap order; the screen follows the
+    // store's state as each lands.
+    suspend fun <T> write(edit: () -> T): T = withContext(repository.writes) { edit() }
+    fun writeLater(edit: () -> Unit) {
+        scope.launch { runCatching { write(edit) } }
+    }
     fun runRestChange(change: () -> Unit) {
-        try {
-            setError(null)
-            change()
-        } catch (failure: Exception) {
-            setError(FailureText.of(failure, "That didn't work. Try again."))
+        setError(null)
+        scope.launch {
+            try {
+                write(change)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                setError(FailureText.of(failure, "That didn't work. Try again."))
+            }
         }
     }
 
@@ -372,31 +384,31 @@ private fun ActiveRoute(
         onCompleteSet = { reps, load, rir, durationSeconds ->
             val model = activeSetModel(active)
             model.set?.let { set ->
-                runAction { repository.logSet(model.exercise.id, set.id, reps, load, rir, durationSeconds); setMessage("Set logged.") }
+                runAction { write { repository.logSet(model.exercise.id, set.id, reps, load, rir, durationSeconds) }; setMessage("Set logged.") }
             }
         },
         onSaveSetDraft = { reps, load, rir, durationSeconds ->
             val model = activeSetModel(active)
             model.set?.let { set ->
-                runCatching { repository.saveSetDraft(model.exercise.id, set.id, reps, load, rir, durationSeconds) }
+                writeLater { repository.saveSetDraft(model.exercise.id, set.id, reps, load, rir, durationSeconds) }
             }
         },
-        onSetTimerChanged = repository::saveSetTimer,
+        onSetTimerChanged = { setId, timer -> writeLater { repository.saveSetTimer(setId, timer) } },
         onCountdownFinished = repository::claimSetTimerAlert,
         onRestExpired = repository::claimRestAlert,
-        onUndoLastSet = { runAction { repository.undoLastSet(); setMessage("Set undone. Log it again when ready.") } },
+        onUndoLastSet = { runAction { write { repository.undoLastSet() }; setMessage("Set undone. Log it again when ready.") } },
         onExtendRest = { runRestChange { repository.extendRest(REST_ADJUST_SECONDS) } },
         onShortenRest = { runRestChange { repository.shortenRest(REST_ADJUST_SECONDS) } },
         onSkipRest = { runRestChange { repository.skipRest() } },
         onPauseResume = {
             val pausing = active.session.pausedAt == null
             runAction {
-                if (pausing) repository.pause() else repository.resume()
+                write { if (pausing) repository.pause() else repository.resume() }
                 setMessage(if (pausing) "Workout paused." else "Workout resumed.")
             }
         },
-        onFinish = { runAction { repository.finish() } },
-        onSelectExercise = repository::selectExercise,
+        onFinish = { runAction { write { repository.finish() } } },
+        onSelectExercise = { id -> writeLater { repository.selectExercise(id) } },
         onRetrySync = { runAction { setMessage(syncResultMessage(repository.syncPending())) } },
         onStartPairing = onStartPairing,
         onDisconnect = { runAction { repository.disconnect(); setMessage("Watch disconnected.") } },

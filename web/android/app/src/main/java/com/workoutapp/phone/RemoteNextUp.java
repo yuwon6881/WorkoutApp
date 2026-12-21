@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -14,7 +15,9 @@ import org.json.JSONObject;
 /// to the superset partner after each superset set, else to the next exercise once this one is done.
 /// An earlier set left unlogged therefore no longer pulls the notification back to it.
 final class RemoteNextUp {
-    private static final double LB_PER_KG = 2.20462262185;
+    private static final double LB_PER_KG = 2.2046226218;
+    private static final Pattern ASSISTED = Pattern.compile("\\bassist(?:ed|ance)?\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WEIGHTED = Pattern.compile("\\bweighted\\b", Pattern.CASE_INSENSITIVE);
 
     private RemoteNextUp() { }
 
@@ -168,30 +171,54 @@ final class RemoteNextUp {
             if (warmup) warmups++; else working++;
             if (set.optBoolean("done", false)) continue;
             String label = warmup ? "warm-up " + warmups : "set " + working;
-            String summary = summary(set, unit);
+            String summary = summary(exercise, set, unit);
             return summary == null ? name + " \u00b7 " + label : name + " \u00b7 " + label + " \u00b7 " + summary;
         }
         return null;
     }
 
-    private static String summary(JSONObject set, String unit) {
-        double loadKg = set.isNull("weightKg") ? Double.NaN : set.optDouble("weightKg", Double.NaN);
-        int reps = set.isNull("reps") ? -1 : set.optInt("reps", -1);
-        int durationSec = set.isNull("durationSeconds") ? -1 : set.optInt("durationSeconds", -1);
-        String load = null;
-        if (!Double.isNaN(loadKg) && loadKg > 0) {
-            boolean pounds = "lb".equals(unit);
-            double value = pounds ? Math.round(loadKg * LB_PER_KG * 2.0) / 2.0 : loadKg;
-            String formatted = value == Math.rint(value)
-                    ? String.valueOf((long) value)
-                    : String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
-            load = formatted + (pounds ? " lb" : " kg");
+    /// How the load reads, from the exercise as the page decides it (`loadEntryFor` in
+    /// `web/src/lib/resistanceVariant.ts`): the name says whether a bodyweight movement adds weight
+    /// or takes some away, and an assisted machine reads as assistance too.
+    private static String loadEntry(JSONObject exercise) {
+        String model = exercise.optString("loadModel", "external");
+        String name = exercise.optString("name", "");
+        if ("reps_only".equals(model) || "bodyweight_context_only".equals(model)) return "none";
+        if ("full_bodyweight".equals(model)) {
+            if (ASSISTED.matcher(name).find()) return "assistance";
+            return WEIGHTED.matcher(name).find() ? "added" : "bodyweight";
         }
-        if (load != null && reps > 0) return load + " \u00d7 " + reps;
-        if (load != null && durationSec > 0) return load + " \u00b7 " + durationSec + "s";
-        if (load != null) return load;
-        if (reps > 0) return reps + " reps";
-        if (durationSec > 0) return durationSec + "s";
-        return null;
+        return ASSISTED.matcher(name).find() ? "assistance" : "external";
+    }
+
+    /// The set as the page's `setSummary` writes it (`web/src/lib/workoutLogging.ts`): "+10 kg × 8"
+    /// for added weight, "20 kg assist × 8", "BW × 8", "kg/side" for a per-side load, and a timed set's
+    /// clock. Pounds round to the hundredth as `toDisplay` does.
+    private static String summary(JSONObject exercise, JSONObject set, String unit) {
+        String entry = loadEntry(exercise);
+        boolean pounds = "lb".equals(unit);
+        double loadKg = set.isNull("weightKg") ? Double.NaN : set.optDouble("weightKg", Double.NaN);
+        String load = null;
+        if (!Double.isNaN(loadKg) && !"bodyweight".equals(entry) && !"none".equals(entry)) {
+            double value = pounds ? Math.round(loadKg * LB_PER_KG * 100.0) / 100.0 : Math.round(loadKg * 100.0) / 100.0;
+            String perSide = "per_side".equals(exercise.optString("weightBasis", "total")) ? "/side" : "";
+            String weight = number(value) + " " + (pounds ? "lb" : "kg") + perSide;
+            load = "added".equals(entry) ? "+" + weight : "assistance".equals(entry) ? weight + " assist" : weight;
+        } else if ("bodyweight".equals(entry)) {
+            load = "BW";
+        }
+        if (!set.isNull("durationSeconds") && set.has("durationSeconds")) {
+            int seconds = Math.max(0, set.optInt("durationSeconds", 0));
+            String clock = (seconds / 60) + ":" + String.format(Locale.ROOT, "%02d", seconds % 60);
+            return load == null ? clock : load + " \u00b7 " + clock;
+        }
+        int reps = set.isNull("reps") || !set.has("reps") ? -1 : set.optInt("reps", -1);
+        if (reps < 0) return load;
+        return load == null ? reps + " reps" : load + " \u00d7 " + reps;
+    }
+
+    private static String number(double value) {
+        if (value == Math.rint(value)) return String.valueOf((long) value);
+        return String.format(Locale.ROOT, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
     }
 }

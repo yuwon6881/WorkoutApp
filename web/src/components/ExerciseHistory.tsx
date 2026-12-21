@@ -11,8 +11,11 @@ type HistoryDay = {
   sets: ExerciseHistorySet[];
 };
 
+/// Labels the day the group is keyed on. `row.date` is the day the server dates the workout (the
+/// day it started); reading `finishedAt` in the browser's zone could name a different day than the
+/// one the sets are grouped under, such as a workout finished after midnight.
 function formatHistoryDate(row: ExerciseHistoryRow) {
-  return new Date(row.finishedAt ?? `${row.date}T12:00:00`).toLocaleDateString('en', {
+  return new Date(`${row.date}T12:00:00`).toLocaleDateString('en', {
     month: 'short',
     day: 'numeric',
     year: 'numeric'

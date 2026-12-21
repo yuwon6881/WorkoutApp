@@ -43,6 +43,31 @@ export function initialActiveIndex(session: Session, recovery: FocusRecordLike |
   return resolveSessionFocus(session).activeIndex;
 }
 
+/**
+ * Takes the server's answer to a focus this device sent. The server keeps the newest focus but moves
+ * a stamp ahead of its own clock back to now, so its stamp can be older than the one sent: while the
+ * record still holds the focus it sent, the answer replaces it, or this device would go on seeing its
+ * own focus as newer and send it again on every live check. A focus chosen since sending gives way
+ * only to a newer one. Mirrors `FocusPolicy.settleSent` on the watch.
+ */
+export function settleSentFocusOnRecord(
+  record: FocusRecordLike,
+  sent: { exerciseId: string; occurredAt: string },
+  answer: { activeExerciseId: string | null; activeExerciseUpdatedAt: string | null }
+): boolean {
+  const { activeExerciseId, activeExerciseUpdatedAt } = answer;
+  if (!activeExerciseId || !activeExerciseUpdatedAt) return false;
+  const index = exerciseIndexById(record.draft, activeExerciseId);
+  if (index < 0) return false;
+  const stillSent = record.draft.exercises[record.activeIndex]?.id === sent.exerciseId
+    && focusTimeMs(record.activeExerciseUpdatedAt) === focusTimeMs(sent.occurredAt);
+  if (!stillSent && !isNewerFocus(activeExerciseUpdatedAt, record.activeExerciseUpdatedAt)) return false;
+  if (record.activeIndex === index && record.activeExerciseUpdatedAt === activeExerciseUpdatedAt) return false;
+  record.activeIndex = index;
+  record.activeExerciseUpdatedAt = activeExerciseUpdatedAt;
+  return true;
+}
+
 export function applyFocusToRecord(
   record: FocusRecordLike,
   activeExerciseId: string | null | undefined,

@@ -55,6 +55,13 @@ describe('ExerciseHistory', () => {
     expect(grouped[0].sets).toHaveLength(4);
   });
 
+  it('labels each day by the date it is grouped on, not by when the workout finished', () => {
+    const lateFinish: ExerciseHistoryRow[] = [
+      { ...sampleRows[1], date: '2026-12-10', finishedAt: '2026-12-11T23:30:00Z' }
+    ];
+    expect(groupHistoryByDate(lateFinish)[0].label).toBe('Dec 10, 2026');
+  });
+
   it('renders flat date-separated set lines without collapse buttons or workout descriptions', () => {
     const html = renderToStaticMarkup(
       createElement(TrackRirContext.Provider, { value: true },

@@ -1,7 +1,7 @@
 import type { Session } from '../types';
 import { api } from './api';
 import { FOCUS_EPOCH, isNewerFocus } from './workoutFocus';
-import { applyRemoteFocus, takeRemoteChanges } from './workoutLiveMerge';
+import { applyRemoteFocus, settleSentFocus, takeRemoteChanges } from './workoutLiveMerge';
 import { clearSettledRecovery, getRecovery, type WorkoutRecoveryRecord } from './workoutRecovery';
 
 /// The open workout as this device last had it from the server.
@@ -14,6 +14,10 @@ export type LiveWorkoutChange =
   | { kind: 'finished'; session: Session }
   /// Discarded, replaced, or changed in a way only a full read can settle.
   | { kind: 'reload' };
+
+/// The focus the live check last sent, so it is sent once rather than on every check when the server
+/// refuses it or the answer is lost.
+let focusTried: string | null = null;
 
 /// Asks the server whether another device (usually the watch) moved the open workout on, and
 /// takes the workout that comes back when it did. With `hold` the server answers the moment that happens
@@ -35,9 +39,16 @@ export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal, 
     }
     if (localRecord && !localRecord.conflict && isNewerFocus(localRecord.activeExerciseUpdatedAt, version.activeExerciseUpdatedAt)) {
       const focused = localRecord.draft.exercises[localRecord.activeIndex];
-      if (focused && localRecord.activeExerciseUpdatedAt) {
-        void api.setWorkoutFocus(live.sessionId, { exerciseId: focused.id, occurredAt: localRecord.activeExerciseUpdatedAt })
-          .catch(() => undefined);
+      const sent = focused && localRecord.activeExerciseUpdatedAt
+        ? { exerciseId: focused.id, occurredAt: localRecord.activeExerciseUpdatedAt } : null;
+      const key = sent && `${live.sessionId}|${sent.exerciseId}|${sent.occurredAt}`;
+      if (sent && key !== focusTried) {
+        focusTried = key;
+        const answer = await api.setWorkoutFocus(live.sessionId, sent).catch(() => null);
+        const settled = answer && await settleSentFocus(live.accountId, live.sessionId, sent, answer);
+        if (settled && settled.draft.exercises[settled.activeIndex]?.id !== sent.exerciseId) {
+          return { kind: 'changed', session: settled.serverSession, recovery: settled, focusOnly: true };
+        }
       }
     }
     return { kind: 'none' };

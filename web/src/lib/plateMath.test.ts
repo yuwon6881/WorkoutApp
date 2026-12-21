@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLATES, defaultBar, loadBar, loadsPlates, plateGridStep, plateStep } from './plateMath';
+import { DEFAULT_PLATES, defaultBar, loadBar, loadsPlates, steppedLoad } from './plateMath';
 
 describe('loadBar', () => {
   it('loads each side heaviest plate first', () => {
@@ -44,11 +44,26 @@ describe('bar and step defaults', () => {
     expect(defaultBar('Trap bar', 'kg')).toBe(25);
   });
 
-  it('steps by a pair of the smallest plate and exposes the finest uneven grid step', () => {
-    expect(plateStep(DEFAULT_PLATES.kg, 'kg')).toBe(2.5);
-    expect(plateStep(DEFAULT_PLATES.lb, 'lb')).toBe(5);
-    expect(plateStep([], 'kg')).toBe(2.5);
-    expect(plateGridStep([25, 10], 'kg')).toBe(10);
+  it('loads uneven plate sets exactly when any mix of them makes the target', () => {
+    // Heaviest first would take a 25 and leave 5 unloadable; three 10s make it.
+    expect(loadBar(80, 20, [25, 10])).toMatchObject({ perSide: [{ plate: 10, count: 3 }], total: 80, difference: 0 });
+    expect(loadBar(50, 20, [25, 10])).toMatchObject({ total: 40, difference: -10, nextUp: 60 });
+  });
+
+  it('steps only between weights the plates can make', () => {
+    // With 25s and 10s a side can hold 10, 20, 25, 30, 35, 40, 45, 50 ...
+    expect(steppedLoad(20, 20, [25, 10], 1)).toBe(40);
+    expect(steppedLoad(60, 20, [25, 10], 1)).toBe(70);
+    expect(steppedLoad(70, 20, [25, 10], 1)).toBe(80);
+    expect(steppedLoad(70, 20, [25, 10], -1)).toBe(60);
+    expect(steppedLoad(40, 20, [25, 10], -1)).toBe(20);
+    // A typed weight between loadable totals steps to the one on that side.
+    expect(steppedLoad(63, 20, [25, 10], 1)).toBe(70);
+    expect(steppedLoad(63, 20, [25, 10], -1)).toBe(60);
+    expect(steppedLoad(100, 20, DEFAULT_PLATES.kg, 1)).toBe(102.5);
+    expect(steppedLoad(100, 20, DEFAULT_PLATES.kg, -1)).toBe(97.5);
+    expect(steppedLoad(15, 20, DEFAULT_PLATES.kg, -1)).toBe(20);
+    expect(steppedLoad(15, 20, DEFAULT_PLATES.kg, 1)).toBe(20);
   });
 });
 

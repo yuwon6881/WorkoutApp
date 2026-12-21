@@ -275,4 +275,26 @@ describe('following an open workout on another device', () => {
       exerciseId: 'row', occurredAt: '2026-12-04T08:06:00.000Z'
     });
   });
+
+  it('takes the clamped stamp the server answers for a focus it sent, so later checks do not send it again', async () => {
+    const multi = twoExerciseSession(2, [false, false]);
+    await startRecovery({ accountId: 'account', displayName: 'Lifter', sessionId: multi.id, draft: multi, serverSession: multi, preferences, activeIndex: 0 });
+    await saveNavigation('account', multi.id, { activeIndex: 1, activeExerciseUpdatedAt: '2026-12-04T08:09:00.000Z' });
+    server.activeWorkoutVersion.mockResolvedValue({
+      id: multi.id, revision: 2, activeExerciseId: 'bench', activeExerciseUpdatedAt: '2026-12-04T08:05:00.000Z'
+    });
+    // The device clock ran ahead; the server keeps the focus at its own now.
+    server.setWorkoutFocus.mockResolvedValue({ activeExerciseId: 'row', activeExerciseUpdatedAt: '2026-12-04T08:07:00.000Z' });
+
+    expect(await checkLiveWorkout(live)).toEqual({ kind: 'none' });
+    const settled = await getRecovery('account');
+    expect(settled?.activeIndex).toBe(1);
+    expect(settled?.activeExerciseUpdatedAt).toBe('2026-12-04T08:07:00.000Z');
+
+    server.activeWorkoutVersion.mockResolvedValue({
+      id: multi.id, revision: 2, activeExerciseId: 'row', activeExerciseUpdatedAt: '2026-12-04T08:07:00.000Z'
+    });
+    await checkLiveWorkout(live);
+    expect(server.setWorkoutFocus).toHaveBeenCalledTimes(1);
+  });
 });

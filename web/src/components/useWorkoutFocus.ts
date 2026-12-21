@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { Session } from '../types';
 import { api } from '../lib/api';
 import { serverNow } from '../lib/serverClock';
-import { exerciseIndexById, isNewerFocus } from '../lib/workoutFocus';
-import { applyRemoteFocus } from '../lib/workoutLiveMerge';
+import { exerciseIndexById } from '../lib/workoutFocus';
+import { settleSentFocus } from '../lib/workoutLiveMerge';
 import { saveNavigation, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
 const FOCUS_DEBOUNCE_MS = 140;
@@ -32,8 +32,7 @@ export function useWorkoutFocus(args: {
     void api.setWorkoutFocus(item.sessionId, { exerciseId: item.exerciseId, occurredAt: item.occurredAt })
       .then(async response => {
         if (item.seq !== lastSeq.current || latest.current.sessionId !== item.sessionId) return;
-        if (!response.activeExerciseId || !response.activeExerciseUpdatedAt || !isNewerFocus(response.activeExerciseUpdatedAt, item.occurredAt)) return;
-        const updated = await applyRemoteFocus(cur.accountId, item.sessionId, response.activeExerciseId, response.activeExerciseUpdatedAt);
+        const updated = await settleSentFocus(cur.accountId, item.sessionId, item, response);
         if (!updated || item.seq !== lastSeq.current) return;
         latest.current.reportRecovery(updated);
         const index = exerciseIndexById(updated.draft, response.activeExerciseId);

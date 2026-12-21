@@ -9,7 +9,7 @@ import kotlin.coroutines.cancellation.CancellationException
 class WorkoutSyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val outcome = try {
-            WorkoutRepository.get(applicationContext).syncPending()
+            WorkoutRepository.get(applicationContext).syncPending(fromWorker = true)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

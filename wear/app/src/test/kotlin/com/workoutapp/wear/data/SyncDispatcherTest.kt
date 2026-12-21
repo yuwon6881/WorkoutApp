@@ -74,6 +74,19 @@ class SyncDispatcherTest {
         assertEquals(fresh, queued())
     }
 
+    @Test
+    fun `work that fails after the queue was sent keeps its own backoff and is not left over`() {
+        dispatcher.ensureRetry()
+        val running = queued()
+        dispatcher.markSettled()
+
+        // The worker's own sync fails: it retries itself, so it is neither replaced nor restarted.
+        dispatcher.retryingInWorker()
+        assertEquals(running, queued())
+        dispatcher.ensureRetry()
+        assertEquals("The same outage keeps the same backoff", running, queued())
+    }
+
     private fun queued() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(SyncDispatcher.SYNC_WORK).get()
         .single { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }.id
 }

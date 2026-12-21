@@ -21,6 +21,27 @@ object FocusPolicy {
     fun nowStamp(now: Instant = ServerClock.now()): String =
         Instant.ofEpochMilli(now.toEpochMilli()).toString()
 
+    /**
+     * The snapshot after the server answers a focus this watch sent, or null when it stays as it is.
+     * The server keeps the newest focus but moves a stamp ahead of its own clock back to now, so its
+     * stamp can be older than the one sent: while the watch still shows the focus it sent, the server's
+     * answer replaces it, or the watch would go on seeing its own focus as newer and send it again on
+     * every live check. A focus changed since sending gives way only to a newer one.
+     */
+    fun settleSent(local: WorkoutSnapshot?, sessionId: String, sentId: String, sentAt: String, response: WorkoutFocusResponse): WorkoutSnapshot? {
+        val id = response.activeExerciseId ?: return null
+        val at = response.activeExerciseUpdatedAt ?: return null
+        if (local == null || local.session.id != sessionId || local.session.exercises.none { it.id == id }) return null
+        val stillSent = local.activeExerciseId == sentId && parseMillis(local.activeExerciseUpdatedAt) == parseMillis(sentAt)
+        if (!stillSent && !isNewerFocus(at, local.activeExerciseUpdatedAt)) return null
+        if (local.activeExerciseId == id && local.activeExerciseUpdatedAt == at) return null
+        return local.copy(
+            activeExerciseId = id,
+            activeExerciseUpdatedAt = at,
+            session = local.session.copy(activeExerciseId = id, activeExerciseUpdatedAt = at)
+        )
+    }
+
     data class AdoptedFocus(
         val exerciseId: String?,
         val updatedAt: String?,

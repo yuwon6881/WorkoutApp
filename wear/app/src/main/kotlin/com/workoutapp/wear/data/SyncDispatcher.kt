@@ -65,6 +65,13 @@ internal class SyncDispatcher(private val context: Context, private val send: su
         schedule(if (leftover) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP)
     }
 
+    /**
+     * Call from the background work when its own sync could not finish. It retries with its own backoff,
+     * so it is not replaced (from inside the worker that would cancel it and run another at once), and it
+     * belongs to this outage, so it is no longer left over.
+     */
+    fun retryingInWorker() { settled = false }
+
     /** Call when nothing is left to send. */
     fun markSettled() { settled = true }
 

@@ -5,7 +5,7 @@ import { Modal, useModalDismiss } from './ui/Modal';
 import { Button } from './ui/Button';
 import { PlateBar, formatPlate as format, plateTone } from './PlateBar';
 import { usePlateSetup } from './usePlateSetup';
-import { BAR_WEIGHTS, PLATE_SETS, defaultBar, loadBar, plateGridStep } from '../lib/plateMath';
+import { BAR_WEIGHTS, PLATE_SETS, defaultBar, loadBar, steppedLoad } from '../lib/plateMath';
 import { toDisplay, toKg } from '../lib/training';
 import './PlateCalculator.css';
 
@@ -46,19 +46,16 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
   const typed = Number(text.replace(',', '.'));
   const target = text.trim() !== '' && Number.isFinite(typed) && typed >= 0 ? typed : null;
   const load = loadBar(target ?? bar, bar, setup.plates);
-  const gridStep = plateGridStep(setup.plates, unit);
+  const lighter = steppedLoad(target ?? bar, bar, setup.plates, -1);
+  const heavier = steppedLoad(target ?? bar, bar, setup.plates, 1);
   const exact = target !== null && load.difference === 0;
   const underBar = target !== null && target < bar;
   const overLimit = (toKg(load.total, unit) ?? 0) > 1000 + 1e-9;
   const perSideTotal = (load.total - bar) / 2;
 
-  const nudge = (direction: 1 | -1) => {
-    const base = target ?? bar;
-    // Steps land on the finest plate-pair grid so uneven plate sets (e.g. 25 and 10) reach every loadable weight.
-    const snapped = direction > 0 ? Math.floor((base - bar) / gridStep + 1e-9) * gridStep + bar + gridStep
-      : Math.ceil((base - bar) / gridStep - 1e-9) * gridStep + bar - gridStep;
-    setText(format(Math.max(bar, snapped)));
-  };
+  // Steps move to the next weight the plates can make exactly, so uneven plate sets (e.g. 25 and 10)
+  // never land on a weight that cannot be loaded.
+  const nudge = (direction: 1 | -1) => setText(format(direction > 0 ? heavier : lighter));
   const togglePlate = (plate: number) => {
     const has = setup.plates.includes(plate);
     // At least one plate stays on, or nothing could be loaded at all.
@@ -70,7 +67,7 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
     <>
       <div className="plate-calculator-body">
         <div className="plate-target" role="group" aria-label="Target weight">
-          <Button variant="secondary" className="plate-step" aria-label={`${format(gridStep)} ${unit} lighter`}
+          <Button variant="secondary" className="plate-step" aria-label={`Lighter: ${format(lighter)} ${unit}`}
             disabled={(target ?? bar) <= bar} onClick={() => nudge(-1)}>
             <Minus size={22} aria-hidden="true" />
           </Button>
@@ -95,7 +92,7 @@ function PlateCalculatorBody({ unit, initialKg, equipment, onApply, onClose }: P
               <span className="plate-target-unit" aria-hidden="true">{unit}</span>
             </span>
           </label>
-          <Button variant="secondary" className="plate-step" aria-label={`${format(gridStep)} ${unit} heavier`} onClick={() => nudge(1)}>
+          <Button variant="secondary" className="plate-step" aria-label={`Heavier: ${format(heavier)} ${unit}`} onClick={() => nudge(1)}>
             <Plus size={22} aria-hidden="true" />
           </Button>
         </div>
