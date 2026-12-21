@@ -258,44 +258,63 @@ fun ActiveWorkoutScreen(
             HorizontalPager(state = pagerState, userScrollEnabled = adjusting == null) { page ->
                 AnimatedPage(pageIndex = page, pagerState = pagerState) {
                     if (page == 0) {
+                        val nowPage = if (restEndsAt != null && !paused) {
+                            NowPage.Rest(
+                                restEndsAtEpochMs = restEndsAt,
+                                restDurationMs = snapshot.restDurationMs,
+                                restGeneration = snapshot.restGeneration,
+                                nowEpochMs = effectiveNowMs,
+                                nextUp = nextUpPreview
+                            )
+                        } else {
+                            NowPage.Set(
+                                model = model,
+                                draft = draft,
+                                action = setAction(model, paused, allSetsLogged(session), draft.reps, canFinish),
+                                paused = paused,
+                                pausedRestSeconds = snapshot.pausedRestRemainingMs?.let { (it + 999) / 1_000 },
+                                restComplete = showRestDoneBadge && restEndsAt == null,
+                                nowEpochMs = effectiveNowMs
+                            )
+                        }
                         AnimatedContent(
-                            targetState = restEndsAt != null && !paused,
+                            targetState = nowPage,
                             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                            contentKey = { it::class },
                             label = "set-or-rest"
-                        ) { resting ->
-                            if (resting && restEndsAt != null) {
-                                RestPage(
-                                    restEndsAtEpochMs = restEndsAt,
-                                    restDurationMs = snapshot.restDurationMs,
-                                    restGeneration = snapshot.restGeneration,
-                                    nowEpochMs = effectiveNowMs,
-                                    nextUp = nextUpPreview,
+                        ) { now ->
+                            when (now) {
+                                is NowPage.Rest -> RestPage(
+                                    restEndsAtEpochMs = now.restEndsAtEpochMs,
+                                    restDurationMs = now.restDurationMs,
+                                    restGeneration = now.restGeneration,
+                                    nowEpochMs = now.nowEpochMs,
+                                    nextUp = now.nextUp,
                                     busy = busy,
                                     onExtend = onExtendRest,
                                     onShorten = onShortenRest,
                                     onSkip = onSkipRest
                                 )
-                            } else {
-                                SetPage(
-                                    model = model,
-                                    draft = draft,
+                                is NowPage.Set -> SetPage(
+                                    model = now.model,
+                                    draft = now.draft,
                                     unit = unit,
-                                    action = setAction(model, paused, allSetsLogged(session), draft.reps, canFinish),
-                                    paused = paused,
-                                    pausedRestSeconds = snapshot.pausedRestRemainingMs?.let { (it + 999) / 1_000 },
-                                    restComplete = showRestDoneBadge && restEndsAt == null,
+                                    action = now.action,
+                                    paused = now.paused,
+                                    pausedRestSeconds = now.pausedRestSeconds,
+                                    restComplete = now.restComplete,
                                     sync = sync,
                                     busy = busy,
                                     message = message,
                                     error = error,
-                                    nowEpochMs = effectiveNowMs,
+                                    nowEpochMs = now.nowEpochMs,
                                     onAdjust = { showRestDoneBadge = false; adjusting = it },
                                     onToggleTimer = {
-                                        val now = System.currentTimeMillis()
+                                        val nowMs = System.currentTimeMillis()
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        val wasRunning = draft.timing
-                                        if (wasRunning) draft.stopTimer(now) else draft.startTimer(now, model.targetSeconds)
-                                        model.set?.id?.let { onSetTimerChanged(it, draft.snapshotTimer()) }
+                                        val wasRunning = now.draft.timing
+                                        if (wasRunning) now.draft.stopTimer(nowMs) else now.draft.startTimer(nowMs, now.model.targetSeconds)
+                                        now.model.set?.id?.let { onSetTimerChanged(it, now.draft.snapshotTimer()) }
                                         if (wasRunning) persistDraft()
                                     },
                                     onAction = onSetAction
@@ -431,6 +450,31 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             canIncrease = (draft.seconds ?: 0) < WorkoutRepository.MAX_SET_SECONDS
         )
     }
+}
+
+/**
+ * The "now" page's two modes; each carries the state it was chosen from so a fading-out set page
+ * stays on the set that was just logged instead of flashing the next set while the rest timer fades
+ * in, and a fading-out rest page keeps its countdown instead of flipping to a second set page.
+ */
+private sealed interface NowPage {
+    data class Rest(
+        val restEndsAtEpochMs: Long,
+        val restDurationMs: Long?,
+        val restGeneration: String?,
+        val nowEpochMs: Long,
+        val nextUp: NextUp?
+    ) : NowPage
+
+    data class Set(
+        val model: ActiveSetModel,
+        val draft: SetDraft,
+        val action: SetAction,
+        val paused: Boolean,
+        val pausedRestSeconds: Long?,
+        val restComplete: Boolean,
+        val nowEpochMs: Long
+    ) : NowPage
 }
 
 private const val PAGE_COUNT = 2
