@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './signIn';
+import { openSettingsSection } from './settingsMenu';
 
 test.use({ actionTimeout: 10000 });
 
@@ -51,7 +52,8 @@ test('settings changes (theme, weight unit, track RIR) take effect immediately i
     await sheet.getByRole('button', { name: 'Minimize workout' }).click();
     await expect(sheet).toBeHidden();
     await page.getByRole('button', { name: 'Settings' }).first().click();
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+    await openSettingsSection(page, 'General');
 
     // 1. Appearance: Dark -> Light
     await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: 'Light' }).click();
@@ -61,6 +63,7 @@ test('settings changes (theme, weight unit, track RIR) take effect immediately i
     await page.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'Pounds (lb)' }).click();
 
     // 3. Track RIR: on -> off
+    await openSettingsSection(page, 'Training');
     await page.getByRole('switch', { name: 'Track reps in reserve (RIR)' }).click();
 
     // Resume the active workout directly from Settings and confirm live preferences apply immediately.
@@ -83,7 +86,7 @@ test('Default rest saves the account rest that empty workouts start with', async
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const original = (await (await page.request.get('/api/bootstrap')).json()).preferences;
   try {
-    await page.goto('/settings');
+    await page.goto('/settings/rest');
     const rest = page.locator('#settings-rest');
     const picker = rest.getByRole('button', { name: 'Default rest', exact: true });
     await picker.scrollIntoViewIfNeeded();

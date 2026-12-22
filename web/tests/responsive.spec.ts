@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { join, resolve } from 'node:path';
 import { signIn as auth } from './signIn';
+import { chooseTheme, openSettings, openSettingsSection } from './settingsMenu';
 import type { Exercise, ExerciseInsight, ImportView, MuscleBalanceView, ShellBootstrap } from '../src/types';
 
 // Geometry checks use reduced motion so the swipe discovery animation cannot shift controls.
@@ -168,9 +169,7 @@ for (const theme of ['dark', 'light']) {
   test(`exercise library search stays usable on mobile in ${theme} theme`, async ({ page }) => {
     test.skip(page.viewportSize()!.width >= 640, 'Search pins only in the compact layout');
     await signIn(page);
-    await navigate(page, 'Settings');
-    await page.getByRole('group', { name: 'Appearance' })
-      .getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
     await page.route('**/api/exercises', async route => {
       const response = await route.fetch();
       const catalog = await response.json() as Exercise[];
@@ -202,9 +201,7 @@ for (const theme of ['dark', 'light']) {
 
   test(`populated exercise progress in ${theme} theme`, async ({ page }, info) => {
     await signIn(page);
-    await navigate(page, 'Settings');
-    await page.getByRole('group', { name: 'Appearance' })
-      .getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
     await page.route('**/api/exercises/*/insight?*', async route => {
       const response = await route.fetch();
       const original = await response.json() as ExerciseInsight;
@@ -305,9 +302,7 @@ for (const theme of ['dark', 'light']) {
 
   test(`active supersets stay joined in ${theme} theme`, async ({ page }, info) => {
     await signIn(page);
-    await navigate(page, 'Settings');
-    await page.getByRole('group', { name: 'Appearance' })
-      .getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
 
     const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
     const catalog: Exercise[] = await (await page.request.get('/api/exercises')).json();
@@ -439,9 +434,7 @@ for (const theme of ['dark', 'light']) {
       return route.fulfill({ status: response.status(), headers, json: applySummaryFixture(payload) });
     });
     await page.reload();
-    await navigate(page, 'Settings');
-    await page.getByRole('group', { name: 'Appearance' })
-      .getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
     await navigate(page, 'Workouts');
     await page.evaluate(async () => {
       const response = await fetch('/api/workouts', {
@@ -532,22 +525,55 @@ for (const theme of ['dark', 'light']) {
     await expect(repsInput).toHaveValue('8');
     await expect(logger.locator('.reps-rir-badge').first()).toHaveText('2');
     await logger.getByRole('button', { name: 'Log Barbell bench press set 1', exact: true }).click();
-    await expect(logger.locator('.workout-rest-bar')).toBeVisible();
-    const timerAlignment = await logger.locator('.rest-clock').evaluate(element => {
-      const pill = element.getBoundingClientRect();
-      const value = element.querySelector('.rest-clock-value')!;
-      const valueBox = value.getBoundingClientRect();
-      const text = document.createRange();
-      text.selectNodeContents(value);
-      const textBox = text.getBoundingClientRect();
-      return {
-        vertical: Math.abs((valueBox.top + valueBox.bottom - pill.top - pill.bottom) / 2),
-        horizontal: Math.abs((textBox.left + textBox.right - pill.left - pill.right) / 2),
+    const restBar = logger.locator('.workout-rest-bar');
+    const restDock = logger.locator('.workout-rest-dock');
+    if (width < 640) {
+      // A phone rests at the bottom of the sheet, under the thumb, and nowhere else.
+      await expect(restDock).toBeVisible();
+      await expect(restBar).toBeHidden();
+      // The clock is painted once on each side of the draining edge; the two must sit on the same spot.
+      const clockDrift = (element: HTMLElement | SVGElement) => {
+        const [plain, lit] = [...element.querySelectorAll('.rest-dock-value')].map(value => value.getBoundingClientRect());
+        return Math.hypot(plain.left - lit.left, plain.top - lit.top);
       };
-    });
-    expect(timerAlignment.vertical).toBeLessThanOrEqual(1);
-    if (width < 360) expect(timerAlignment.horizontal).toBeLessThanOrEqual(1);
-    expect(await logger.locator('.workout-rest-bar').evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(100);
+      const dock = await restDock.boundingBox();
+      expect(dock!.y + dock!.height).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) + 1);
+      expect(dock!.height).toBeLessThan(200);
+      expect(await restDock.evaluate(clockDrift)).toBeLessThanOrEqual(0.5);
+      await restDock.getByRole('button', { name: 'Show the rest full screen', exact: true }).click();
+      const restScreen = page.getByRole('dialog', { name: 'Rest', exact: true });
+      await expect(restScreen).toBeVisible();
+      expect(await restScreen.evaluate(clockDrift)).toBeLessThanOrEqual(0.5);
+      // The clock stands in the middle, and one of ten minutes or more still fits across the phone.
+      const clockSides = await restScreen.locator('.rest-face:not(.lit) .rest-dock-value').evaluate(value => {
+        const sides = (clock: string) => {
+          value.textContent = clock;
+          value.style.setProperty('--rest-chars', String(clock.length));
+          const range = document.createRange();
+          range.selectNodeContents(value);
+          const { left, right } = range.getBoundingClientRect();
+          return { left, right: window.innerWidth - right };
+        };
+        const shown = value.textContent!;
+        const long = sides('10:08');
+        return { long, short: sides(shown) };
+      });
+      expect(Math.min(clockSides.long.left, clockSides.long.right, clockSides.short.left, clockSides.short.right)).toBeGreaterThanOrEqual(8);
+      await checkLayout(page, 'full-screen rest');
+      await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-rest-screen.png`) });
+      await restScreen.getByRole('button', { name: 'Back to the workout', exact: true }).click();
+      await expect(restScreen).toBeHidden();
+    } else {
+      await expect(restBar).toBeVisible();
+      await expect(restDock).toBeHidden();
+      const timerDrift = await logger.locator('.rest-clock').evaluate(element => {
+        const pill = element.getBoundingClientRect();
+        const value = element.querySelector('.rest-clock-value')!.getBoundingClientRect();
+        return Math.abs((value.top + value.bottom - pill.top - pill.bottom) / 2);
+      });
+      expect(timerDrift).toBeLessThanOrEqual(1);
+      expect(await restBar.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(100);
+    }
     await checkLayout(page, 'active logger');
     await expect(logger.locator('.workout-set-row.current')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     await expect(logger.locator('.workout-set-row.current')).toHaveCSS('box-shadow', 'none');
@@ -609,8 +635,7 @@ for (const theme of ['dark', 'light']) {
     await expect(page.locator('.nav-label, .breadcrumb, .profile, .page-footer')).toHaveCount(0);
     // Sign out moves to the page end on phones; every layout shows exactly one.
     await expect(page.getByRole('button', { name: 'Sign out', exact: true }).filter({ visible: true })).toHaveCount(1);
-    await page.getByRole('group', { name: 'Appearance' })
-      .getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page).toHaveTitle('Workout');
     await expect(page.locator('body')).not.toContainText(/repwise/i);
@@ -628,7 +653,14 @@ for (const theme of ['dark', 'light']) {
       await card.screenshot({ animations: 'disabled', style: '.topbar, .bottom-nav, .toast, .modal > header, .modal-actions { visibility: hidden !important; }', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-${label}.png`) });
       await page.setViewportSize(viewport);
     };
+    await screenshot('settings-general');
+    await openSettings(page);
     await screenshot('settings');
+    for (const [label, file] of [['Training', 'training'], ['Gyms', 'gyms'], ['Rest timer', 'rest'], ['Wear OS', 'watch'], ['Connected apps', 'connections'], ['Equipment weights', 'weights']] as const) {
+      await openSettingsSection(page, label);
+      await expect(page.locator('.settings-section')).toHaveCount(1);
+      await screenshot(`settings-${file}`);
+    }
     await expect(page.getByRole('heading', { name: 'Weight stacks', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Exercises with their own weights', exact: true })).toHaveCount(0);
     const plateWeights = page.getByRole('button', { name: 'Edit Plate-loaded weights', exact: true });
@@ -709,6 +741,8 @@ for (const theme of ['dark', 'light']) {
     await expect(editor.getByRole('textbox', { name: 'Name for exercise 1' })).toHaveValue('Barbell back squat');
     await expect(builderPicker).toBeHidden();
     await screenshot('populated-workout-editor');
+    // A list of one exercise opens it; there is nothing else to look through.
+    await expect(editor.locator('.exercise-fold')).toHaveAttribute('aria-expanded', 'true');
     await cardScreenshot(editor.locator('.workout-builder-exercise-card').first(), 'builder-card');
     await editor.getByRole('button', { name: 'Range', exact: true }).click();
     await screenshot('builder-range-prescriptions');
@@ -740,6 +774,8 @@ for (const theme of ['dark', 'light']) {
     await expect(detail.getByText('Complete a workout with ', { exact: false })).toBeVisible();
     await expect(detail.locator('.detail-record-grid, .chart-table, .detail-selectors')).toHaveCount(0);
     await screenshot('exercise-detail');
+    await detail.getByRole('button', { name: 'Setup', exact: true }).click();
+    await screenshot('exercise-detail-setup');
     await detail.getByRole('button', { name: 'Edit weights', exact: true }).click();
     const exerciseWeights = page.getByRole('dialog', { name: 'Barbell bench press weights', exact: true });
     await exerciseWeights.getByRole('button', { name: 'Set weights', exact: true }).click();
@@ -771,6 +807,9 @@ for (const theme of ['dark', 'light']) {
     await screenshot('import-review');
     const dayToggle = page.locator('.draft-day-summary').first();
     await dayToggle.click();
+    await screenshot('expanded-import-day-folded');
+    const firstFold = page.locator('.draft-day .exercise-fold').first();
+    if (await firstFold.getAttribute('aria-expanded') === 'false') await firstFold.click();
     const setRows = page.locator('.draft-day .set-grid-row:visible');
     await expect(setRows.first()).toBeVisible();
     const fieldsFit = await setRows.evaluateAll(rows => rows.every(row => {
@@ -890,8 +929,7 @@ for (const theme of ['dark', 'light'] as const) {
       await route.fulfill({ json: session(id) });
     });
     await signIn(page);
-    await navigate(page, 'Settings');
-    await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
     await navigate(page, 'Overview');
     const history = page.getByRole('region', { name: 'Recent workouts' });
     await expect(history.locator('.history-row').first()).toBeVisible();
@@ -923,8 +961,7 @@ for (const theme of ['dark', 'light'] as const) {
 for (const theme of ['dark', 'light'] as const) {
   test('muscle contributors and exercise history fit in ' + theme, async ({ page }, info) => {
     await signIn(page);
-    await navigate(page, 'Settings');
-    await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+    await chooseTheme(page, theme);
     const catalog: Exercise[] = await (await page.request.get('/api/exercises')).json();
     const exercise = catalog.find(item => item.name === 'Barbell bench press')!;
     const balance: MuscleBalanceView = await (await page.request.get('/api/progress/muscles?range=1w&timeZone=UTC')).json();

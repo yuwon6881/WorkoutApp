@@ -7,10 +7,10 @@ import { DraftOutline } from './ImportDraftTree';
 
 const noop = async () => {};
 
-function render(currentWeek: number, passed: Parameters<typeof activeProgram>[1] = {}, openDayId: string | null = null) {
+function render(currentWeek: number, passed: Parameters<typeof activeProgram>[1] = {}, openDayId: string | null = null, draft = baseDraft()) {
   const locks = programEditLocks(activeProgram(currentWeek, passed), openDayId);
   return renderToStaticMarkup(createElement(DraftOutline, {
-    draft: baseDraft(), expandedDay: null, setExpandedDay: () => {}, exercises: [], onDayChange: noop, onDraftChange: noop,
+    draft, expandedDay: null, setExpandedDay: () => {}, exercises: [], onDayChange: noop, onDraftChange: noop,
     editorMode: 'custom', actionLabel: 'Save changes', locks
   }));
 }
@@ -38,9 +38,15 @@ describe('DraftOutline over an activated program', () => {
     expect(markup).toContain('aria-label="Add workout day"');
   });
 
-  it('seals the week list of an earlier week: no handles, no menus, no add-day actions', () => {
+  it('opens on the week being trained rather than the first one', () => {
     const markup = render(2);
-    // Week one is shown first and is wholly past.
+    expect(markup).toContain('W2A');
+    expect(markup).not.toContain('W1A');
+  });
+
+  it('seals the week list of an earlier week: no handles, no menus, no add-day actions', () => {
+    // Only week one is left to show, and it is wholly past.
+    const markup = render(2, {}, null, { ...baseDraft(), workouts: baseDraft().workouts.filter(day => day.week === 1) });
     expect(markup).not.toContain('Reorder W1A');
     expect(markup).not.toContain('Reorder W1B');
     expect(markup).not.toContain('Actions for W1B');

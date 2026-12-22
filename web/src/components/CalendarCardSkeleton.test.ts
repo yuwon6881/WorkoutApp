@@ -28,10 +28,9 @@ function classesIn(html: string): string[] {
 describe('CalendarCardSkeleton', () => {
   const html = renderToStaticMarkup(React.createElement(CalendarCardSkeleton));
 
-  it('draws the week, the three totals and the legend line', () => {
+  it('draws the week and the three totals', () => {
     expect(html.match(/cal-sk-day/g)).toHaveLength(7);
     expect(html.match(/skeleton-stat/g)).toHaveLength(3);
-    expect(html).toContain('cal-sk-legend');
   });
 
   it('borrows no class from the lazily loaded calendar styles', () => {

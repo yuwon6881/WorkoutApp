@@ -99,10 +99,11 @@ test('an activated program can be edited while its passed days stay locked, and 
     await card.getByRole('button', { name: `Actions for ${programName}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Edit program', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Edit program', exact: true })).toBeVisible();
-    await expect(page.getByText(/days already passed are read-only/)).toBeVisible();
+    await expect(page.getByText('Days already passed are read-only.')).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Block 1 (has passed days)' })).toBeVisible();
     const editedName = `${programName} edited`;
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled();
+    // The save bar arrives with the first edit, so an untouched plan is all plan.
+    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reorder Lower A', exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Reorder Upper A/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Delete week 1' })).toHaveCount(0);
@@ -160,7 +161,7 @@ test('an activated program can be edited while its passed days stay locked, and 
     await libraryCard.getByRole('button', { name: `Actions for ${editedName}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Edit program', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Edit program', exact: true })).toBeVisible();
-    await expect(page.getByText(/days already passed are read-only/)).toHaveCount(0);
+    await expect(page.getByText(/already passed are read-only/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reorder Upper A', exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Back to workouts' }).click();
     await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
@@ -168,6 +169,55 @@ test('an activated program can be edited while its passed days stay locked, and 
   } finally {
     const active = await (await page.request.get('/api/workouts/active')).json().catch(() => null);
     if (active) await page.request.post(`/api/workouts/${active.id}/discard`, { headers }).catch(() => {});
+    if (programId) await page.request.delete(`/api/programs/${programId}`, { headers }).catch(() => {});
+  }
+});
+
+test('the program editor opens on the week being trained, one line per exercise', async ({ page }, info) => {
+  await signIn(page, USER);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const open = await (await page.request.get('/api/workouts/active')).json();
+  if (open) await page.request.post(`/api/workouts/${open.id}/discard`, { headers });
+  const programName = `Current week ${info.project.name} ${Date.now()}`;
+  let programId: string | null = null;
+  try {
+    const catalog = await (await page.request.get('/api/exercises')).json() as { id: string; name: string }[];
+    const bench = catalog.find(item => item.name === 'Barbell bench press') ?? catalog[0];
+    const row = catalog.find(item => item.name !== bench.name && item.name.toLowerCase().includes('row')) ?? catalog[1];
+    const exercises = [bench, row].map(item => ({ exerciseId: item.id, sourceName: item.name, sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }] }));
+    await vacate(page.request, headers);
+    const response = await page.request.post('/api/programs', { headers, data: { name: programName, workouts:
+      ['First day', 'Second day', 'Third day', 'Fourth day'].map((name, index) => ({ week: index + 1, name, exercises })) } });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const created = await response.json();
+    programId = created.id;
+    for (const name of ['First day', 'Second day'])
+      await finishWorkout(page.request, headers, created.workouts.find((day: { name: string }) => day.name === name).id);
+
+    await page.goto('/workouts');
+    const card = page.locator('.program-card').filter({ hasText: programName });
+    await card.getByRole('button', { name: `Actions for ${programName}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit program', exact: true }).click();
+    await expect(page.getByText('Weeks before Week 3 and days already passed are read-only.')).toBeVisible();
+    const day = page.getByRole('button', { name: 'Third day', exact: true });
+    await expect(day).toBeVisible();
+    await expect(page.getByRole('button', { name: /^First day/ })).toHaveCount(0);
+    // Changing the plan holds the editor where the lifter is, not back at the first week.
+    await page.getByLabel('Program name').fill(`${programName} edited`);
+    await expect(day).toBeVisible();
+
+    await day.click();
+    const folds = page.locator('.day-detail-modal .exercise-fold');
+    await expect(folds).toHaveCount(2);
+    await expect(folds.filter({ hasText: bench.name })).toContainText('8–10');
+    await expect(page.locator('.day-detail-modal .exercise-fold[aria-expanded="true"]')).toHaveCount(0);
+    for (const name of [bench.name, row.name]) {
+      await folds.filter({ hasText: name }).click();
+      await expect(page.locator('.day-detail-modal .exercise-fold[aria-expanded="true"]')).toHaveCount(1);
+      await expect(page.locator('.day-detail-modal').getByRole('list', { name: `Set prescriptions for ${name}`, exact: true })).toBeVisible();
+    }
+    await page.screenshot({ path: join(screenshotsDirectory, `${info.project.name}-program-edit-one-open.png`) });
+  } finally {
     if (programId) await page.request.delete(`/api/programs/${programId}`, { headers }).catch(() => {});
   }
 });

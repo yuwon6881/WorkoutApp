@@ -152,6 +152,11 @@ test('workouts move between the library and the active slot, forgetting progress
     await expect(activeCard).toBeVisible();
     await expect(activeCard.getByRole('button', { name: `Collapse ${programName}`, exact: true })).toBeVisible();
     await expect(activeCard.getByRole('button', { name: 'View Upper A', exact: true })).toBeVisible();
+    // The week's bar runs from the program's name to the card's edge, not part of the way across.
+    const [card, title, track] = await Promise.all([activeCard, activeCard.getByRole('heading', { name: programName }), activeCard.locator('.program-week-meter-track')]
+      .map(async part => (await part.boundingBox())!));
+    expect(Math.abs(track.x - title.x)).toBeLessThan(1);
+    expect(card.x + card.width - track.x - track.width).toBeLessThan(24);
     await expect(library.locator('.library-program-card').filter({ hasText: programName })).toHaveCount(0);
 
     // Dragging an active program collapses it; releasing it on active workout expands it.

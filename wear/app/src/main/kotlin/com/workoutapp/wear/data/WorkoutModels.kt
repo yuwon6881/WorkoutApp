@@ -6,6 +6,8 @@ data class ActiveWorkoutResponse(
     /** Null from a server that predates the setting, which means RIR is tracked. */
     val trackRir: Boolean? = null,
     val session: WorkoutSession? = null,
+    /** The workout to start when none is open; null when nothing is planned, or from a server that predates it. */
+    val next: NextWorkout? = null,
     /** Moves when anything outside the workout that the watch shows does; null from a server without it. */
     val settings: String? = null
 )

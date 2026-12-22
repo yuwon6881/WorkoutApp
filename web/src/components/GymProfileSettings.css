@@ -142,8 +142,8 @@
 }
 
 @media (max-width: 639px) {
-  /* Compact rows give their actions the whole line, like a lone settings button. */
-  .gym-settings-row-actions {
+  /* Two actions take the whole line; the gym in use has only Edit, which stays beside its name. */
+  .setting-row:not(.setting-row-inline) .gym-settings-row-actions {
     width: 100%;
     flex-wrap: nowrap;
   }

@@ -1,155 +1,53 @@
-/* Compact unboxed three-metric strip */
+/* The week's totals (ProgressPanels.tsx): three figures in one row under the days they count,
+   separated by space alone. */
 .stats-grid.progress-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  padding: 18px 22px;
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  margin-bottom: 0;
-  box-sizing: border-box;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--border);
 }
 
-.progress-stat-card {
+.stat-card.progress-stat-card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 16px;
+  gap: 2px;
   min-width: 0;
-  background: transparent;
-  border: none;
+  padding: 0;
+  border: 0;
   border-radius: 0;
+  background: transparent;
   box-shadow: none;
-  box-sizing: border-box;
 }
-
-.progress-stat-card:first-child {
-  padding-left: 0;
-}
-
-/* The scope caption is a <small>, so the last card is the last of its own type, not the last child. */
-.progress-stat-card:not(:last-of-type) {
-  border-right: 1px solid var(--border);
-}
-
-.progress-stat-card:last-of-type {
-  padding-right: 0;
-}
-
 
 .stat-label-text {
-  font-size: var(--font-secondary);
-  font-weight: 620;
-  letter-spacing: -0.005em;
-  text-transform: none;
   color: var(--muted);
-  line-height: 1.25;
-  min-width: 0;
-  overflow-wrap: break-word;
-  white-space: normal;
+  font-size: var(--font-secondary);
+  line-height: 1.3;
 }
 
-.stat-card-value {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 4px;
-  min-width: 0;
-}
-
-.progress-stat-card strong,
 .stat-card-value > strong {
-  font-size: clamp(24px, 2.4vw, 28px);
-  font-weight: 700;
   margin: 0;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
   color: var(--text);
-  min-width: 0;
-}
-
-.stat-unit {
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--muted);
-  min-width: 0;
-}
-
-@media (max-width: 639px) {
-  .stats-grid.progress-stats {
-    padding: 14px 12px;
-    gap: 0;
-    margin-bottom: 0;
-  }
-  .progress-stat-card {
-    padding: 0 10px;
-    gap: 3px;
-  }
-  .stat-label-text {
-    font-size: var(--font-secondary);
-  }
-  .progress-stat-card strong,
-  .stat-card-value > strong {
-    font-size: 20px;
-  }
-}
-
-/* The icon distinguishes each measure while the tiles use the same surface as the week strip. */
-.training-calendar-card .stats-grid.progress-stats {
-  gap: 8px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.training-calendar-card .progress-stat-card,
-.training-calendar-card .progress-stat-card:first-child,
-.training-calendar-card .progress-stat-card:last-of-type {
-  --stat-tone: var(--muted);
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 12px 12px 13px;
-  border: none;
-  border-radius: 14px;
-  background: var(--surface-raised);
-}
-
-.training-calendar-card .progress-stat-card[data-tone="accent"] { --stat-tone: var(--accent); }
-.training-calendar-card .progress-stat-card[data-tone="teal"] { --stat-tone: var(--teal); }
-.training-calendar-card .progress-stat-card[data-tone="amber"] { --stat-tone: var(--amber); }
-
-.training-calendar-card .stat-label-text {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-secondary);
-  font-weight: 560;
-  white-space: nowrap;
-}
-
-.training-calendar-card .stat-label-text > svg {
-  flex: 0 0 auto;
-  color: color-mix(in srgb, var(--stat-tone) 55%, var(--muted));
-}
-
-.training-calendar-card .progress-stat-card strong,
-.training-calendar-card .stat-card-value > strong {
   font-size: 26px;
-  font-weight: 680;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
 }
+.stat-unit { color: var(--muted); font-weight: 500; letter-spacing: 0; }
 
-@media (max-width: 359px) {
-  .training-calendar-card .progress-stat-card,
-  .training-calendar-card .progress-stat-card:first-child,
-  .training-calendar-card .progress-stat-card:last-of-type {
-    padding: 10px 8px 11px;
+/* In the narrow column beside the next workout the totals read as a list, label to figure, and share
+   whatever height the card is stretched by, so the week above them stays together. */
+@media (min-width: 1360px) {
+  .stats-grid.progress-stats { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(46px, 1fr); gap: 0; padding-top: 0; border-top: 0; }
+  .stat-card.progress-stat-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 46px;
+    border-top: 1px solid var(--border);
   }
-  .training-calendar-card .stat-label-text > svg { display: none; }
+  .stat-card-value > strong { font-size: 20px; }
 }

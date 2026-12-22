@@ -24,11 +24,11 @@
       "dest": "https://workout-api-i47taxhzba-as.a.run.app/health",
       "headers": { "Cache-Control": "no-store" }
     },
-    { "src": "/(?:sw\\.js|index\\.html|manifest\\.webmanifest|(?:settings|workouts|muscles|exercises|import)/?|)", "headers": { "Cache-Control": "no-cache" }, "continue": true },
+    { "src": "/(?:sw\\.js|index\\.html|manifest\\.webmanifest|(?:settings(?:/[a-z]+)?|workouts|muscles|exercises|import)/?|)", "headers": { "Cache-Control": "no-cache" }, "continue": true },
     { "handle": "filesystem" },
     { "src": "/open/?", "status": 308, "headers": { "Location": "/" } },
     { "src": "/open/(settings|workouts|muscles|exercises|import)/?", "status": 308, "headers": { "Location": "/$1" } },
-    { "src": "/(?:settings|workouts|muscles|exercises|import)/?", "dest": "/index.html" },
+    { "src": "/(?:settings(?:/[a-z]+)?|workouts|muscles|exercises|import)/?", "dest": "/index.html" },
     { "src": "/", "dest": "/index.html" },
     { "src": "/(.*)", "status": 404 }
   ]

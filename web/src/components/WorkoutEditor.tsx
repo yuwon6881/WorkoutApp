@@ -49,7 +49,7 @@ export function WorkoutEditor({
     onSelect: onSelectExercise
   });
   return <ModalHostContext.Provider value={modalHost}><div className="workout-swipe-surface" {...swipe}>
-    <WorkoutExerciseStrip exercises={draft.exercises} activeIndex={activeIndex} onSelect={onSelectExercise} onAdd={onAddExercise}
+    <WorkoutExerciseStrip exercises={draft.exercises} catalog={exercises} activeIndex={activeIndex} onSelect={onSelectExercise} onAdd={onAddExercise}
       addDisabled={!online || Boolean(finishIntentAt) || recoveryConflict} onMove={onMoveExercise} />
 
     <div className="modal-body workout-body">

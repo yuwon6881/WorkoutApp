@@ -26,7 +26,6 @@
   height: 52px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
   color: var(--accent);
   font-size: 18px;
   font-weight: 680;
@@ -88,69 +87,51 @@
   display: none;
 }
 
-.settings-nav {
-  display: none;
-  min-width: 0;
-  max-width: 100%;
-}
-
+/* The menu: one card of rows, each naming a section and what it is set to. */
+.settings-nav { min-width: 0; max-width: 100%; }
 .settings-nav-list {
   display: grid;
-  gap: 4px;
-  border-radius: var(--radius-control);
+  padding: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
 }
-
-.settings-nav-list > .button {
-  justify-content: flex-start;
-  gap: 10px;
-  min-height: 40px;
-  padding: 9px 14px;
-  font-size: var(--font-secondary);
-  font-weight: 550;
-  color: var(--muted);
-  background: transparent;
-  border-radius: calc(var(--radius-control) - 3px);
+.settings-nav-row {
   position: relative;
   z-index: 1;
-  transition: color var(--motion-control) ease, background-color var(--motion-control) ease;
-}
-
-.settings-nav-list > .button:hover:not(:disabled):not(.is-current) {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.settings-nav-list > .button.is-current {
-  color: var(--text);
-  font-weight: 700;
-}
-
-:root:not([data-theme=light]) .settings-nav-list > .button.is-current {
-  color: var(--accent);
-}
-
-.settings-nav-list.selection-indicator .selection-indicator-marker {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
   border: 0;
-  border-radius: calc(var(--radius-control) - 3px);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-control) ease;
 }
-
-:root:not([data-theme=light]) .settings-nav-list.selection-indicator .selection-indicator-marker {
-  background: var(--surface-raised);
-  box-shadow: none;
-}
+.settings-nav-row + .settings-nav-row { border-top: 1px solid var(--border); }
+.settings-nav-row:hover { background: var(--surface-hover); }
+.settings-nav-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.settings-nav-icon,
+.settings-nav-chevron { color: var(--muted); }
+.settings-nav-text { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; }
+.settings-nav-label { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.settings-nav-summary { min-width: 0; color: var(--muted); font-size: var(--font-secondary); overflow-wrap: anywhere; }
 
 .settings-section {
   min-width: 0;
-  scroll-margin-top: 96px;
 }
 
 .settings-section-header {
   margin-bottom: 14px;
 }
 
-.settings-section-header h2 {
+.settings-section-header :is(h1, h2) {
   margin: 0;
   font-size: 18px;
   font-weight: 680;
@@ -158,11 +139,14 @@
   color: var(--text);
 }
 
-.settings-section-header h2:focus {
+/* Opened as a page of its own, a section carries the page's heading. */
+.settings-section-header h1 { font-size: 28px; font-weight: 700; line-height: 1.15; }
+
+.settings-section-header :is(h1, h2):focus {
   outline: none;
 }
 
-.settings-section-header h2:focus-visible {
+.settings-section-header :is(h1, h2):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 4px;
@@ -304,26 +288,23 @@
   color: var(--muted);
 }
 
+/* Expanded: the menu stays beside the open section, its summaries under the names. */
 @media (min-width: 1024px) {
   .settings-shell {
-    grid-template-columns: 184px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
     align-items: start;
+    gap: 32px;
   }
-
-  .settings-nav {
-    display: block;
-    position: sticky;
-    top: 24px;
-  }
-
-  .settings-section {
-    scroll-margin-top: 24px;
-  }
-}
-
-@media (max-width: 1023px) {
-  .settings-nav-list > .button {
-    min-height: 44px;
+  .settings-nav { position: sticky; top: 24px; }
+  .settings-nav-text { display: grid; gap: 1px; }
+  .settings-nav-chevron { display: none; }
+  .settings-nav-row { grid-template-columns: 20px minmax(0, 1fr); padding-block: 9px; }
+  .settings-nav-row.is-current .settings-nav-icon { color: var(--accent); }
+  .settings-nav-list.selection-indicator .selection-indicator-marker {
+    border: 0;
+    border-radius: 0;
+    background: var(--accent-soft);
+    box-shadow: none;
   }
 }
 
@@ -331,7 +312,7 @@
   .settings-account {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 14px;
-    padding: 18px;
+    padding: 14px 16px;
     margin-bottom: 28px;
   }
 
@@ -386,72 +367,4 @@
     min-height: 44px;
     justify-content: center;
   }
-}
-
-/* Below the expanded layout: the section links become one row of chips that stays under
-   the top bar, so a long settings page is one tap from any section. */
-@media (max-width: 1023px) {
-  .settings-nav {
-    display: block;
-    position: sticky;
-    top: calc(68px + env(safe-area-inset-top, 0px));
-    z-index: 8;
-    margin: 0 -4px 16px;
-    padding: 2px 0;
-    background: var(--bg);
-    min-width: 0;
-    /* Not capped at 100%: with the negative side margins that would stop it short on the right
-       and let the cards scrolling underneath show through. */
-    max-width: none;
-    overflow: hidden;
-  }
-  /* The scroller clips its chips, so it carries no radius of its own (that would shave the first
-     and last chip's corners) and keeps an inset so their borders and focus rings stay whole. */
-  .settings-nav-list {
-    display: flex;
-    gap: 6px;
-    padding: 4px;
-    scroll-padding-inline: 4px;
-    border-radius: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-    min-width: 0;
-    max-width: 100%;
-  }
-  .settings-nav-list::-webkit-scrollbar { display: none; }
-  .settings-nav-list > .button {
-    flex: 0 0 auto;
-    min-height: 44px;
-    padding: 0 11px;
-    gap: 6px;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius-control) - 3px);
-    white-space: nowrap;
-  }
-  .settings-nav-list > .button.is-current { border-color: var(--accent-border-strong); background: var(--accent-soft); color: var(--accent); font-weight: 650; }
-  .settings-nav-list > .selection-indicator-marker { display: none; }
-  /* The scrollbar is hidden, so a fade at each edge that hides chips says the row scrolls. */
-  .settings-nav::before,
-  .settings-nav::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 1;
-    width: 36px;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--motion-control) var(--motion-ease);
-  }
-  .settings-nav::before { left: 0; background: linear-gradient(to left, transparent, var(--bg)); }
-  .settings-nav::after { right: 0; background: linear-gradient(to right, transparent, var(--bg)); }
-  .settings-nav[data-overflow-start]::before,
-  .settings-nav[data-overflow-end]::after { opacity: 1; }
-  .settings-section { scroll-margin-top: calc(136px + env(safe-area-inset-top, 0px)); }
-  /* The chip row already carries its own margin; the shell gap on top of it left a blank band. */
-  .settings-shell { gap: 8px; }
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  .settings-nav { top: calc(20px + env(safe-area-inset-top, 0px)); }
 }

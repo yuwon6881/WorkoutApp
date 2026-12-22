@@ -12,6 +12,7 @@ import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
 import { ExerciseLibrary } from './Exercises';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
+import { useOpenExercise } from './useOpenExercise';
 import { WorkoutPrescriptionCard } from './WorkoutPrescriptionCard';
 import {InlineError} from './ui/InlineError';
 
@@ -68,6 +69,7 @@ export function WorkoutEditorModal({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<WorkoutDraft>(initialDraft);
+  const { openId, open: openExercise, toggle: toggleExercise } = useOpenExercise(initialDraft.exercises.map(exercise => exercise.id));
   const [pickerOpen, setPickerOpen] = useState(false);
   // The picker stays open so several movements can be added in one visit: what the workout held
   // when it opened is left out, and each one added since stays in place marked Added.
@@ -104,12 +106,13 @@ export function WorkoutEditorModal({
   }
 
   function addExercise(chosen: Exercise) {
+    const id = crypto.randomUUID();
     setDraft(current => ({
       ...current,
       exercises: [
         ...current.exercises,
         {
-          id: crypto.randomUUID(),
+          id,
           exerciseId: chosen.id,
           sourceName: chosen.name,
           name: chosen.name,
@@ -126,6 +129,8 @@ export function WorkoutEditorModal({
         }
       ]
     }));
+    // One movement added opens to be set up; several stay a list to go through.
+    openExercise(pickerAdded.length === 0 ? id : null);
     setPickerAdded(current => [...current, chosen.id]);
   }
 
@@ -277,6 +282,8 @@ export function WorkoutEditorModal({
                 <WorkoutPrescriptionCard
                   key={exercise.id}
                   exercise={exercise}
+                  open={openId === exercise.id}
+                  onToggle={heading => toggleExercise(exercise.id, heading)}
                   index={ei}
                   exercises={exercises}
                   allExercises={draft.exercises}

@@ -1,9 +1,14 @@
-import { Dumbbell, Link2, LogOut, MapPin, Moon, SlidersHorizontal, Sun, Timer, Watch } from 'lucide-react';
+import { Dumbbell, Link2, LogOut, MapPin, Moon, SlidersHorizontal, Sun, Timer, Watch, Weight } from 'lucide-react';
 import type { Account, Preferences } from '../types';
-import { useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { EquipmentWeightSettings } from './EquipmentWeightSettings';
 import { GymProfileSettings } from './GymProfileSettings';
 import { AppVersionInfo } from './AppVersionInfo';
 import type { DevicePreferences } from '../lib/workoutRecovery';
+import { useWindowTier } from '../lib/breakpoints';
+import { GymAvailabilityContext } from '../lib/gymAvailability';
+import type { SettingsSectionId } from '../lib/settingsSections';
+import { BackButton } from './ui/BackButton';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -15,13 +20,16 @@ import { GoogleHealthSettings } from './GoogleHealthSettings';
 import { PersonalApiTokens } from './PersonalApiTokens';
 import './PersonalApiTokens.css';
 import { RestAlertSettings } from './RestAlertSettings';
-import { DefaultRestSetting } from './DefaultRestSetting';
+import { DEFAULT_REST_SECONDS, DefaultRestSetting, restChoiceLabel } from './DefaultRestSetting';
 import { WatchPairingSettings } from './WatchPairingSettings';
 import { WorkoutFlowSettings } from './WorkoutFlowSettings';
-import { SettingsNav, SettingsSection, type SettingsSectionLink } from './SettingsLayout';
+import { SettingsMenu, settingsMenuId, SettingsSection, settingsTitleId, type SettingsMenuItem } from './SettingsLayout';
 import './Settings.css';
 
 type SettingsViewProps = {
+  /** The section the address names; none is the menu. */
+  section: SettingsSectionId | null;
+  onSection: (section: SettingsSectionId | null) => void;
   account: Account;
   preferences: Preferences;
   devicePreferences: DevicePreferences;
@@ -36,15 +44,6 @@ type SettingsViewProps = {
   onRevertPreferences?: () => void;
 };
 
-const sections: SettingsSectionLink[] = [
-  { id: 'settings-general', label: 'General', icon: SlidersHorizontal, tone: 'accent' },
-  { id: 'settings-training', label: 'Training', icon: Dumbbell, tone: 'blue' },
-  { id: 'settings-gyms', label: 'Gyms', icon: MapPin, tone: 'teal' },
-  { id: 'settings-rest', label: 'Rest timer', icon: Timer, tone: 'green' },
-  { id: 'settings-watch', label: 'Wear OS', icon: Watch, tone: 'blue' },
-  { id: 'settings-connections', label: 'Connected apps', icon: Link2, tone: 'teal' }
-];
-
 function initials(name: string) {
   const words = name.trim().split(/[\s._-]+/).filter(Boolean);
   const letters = words.length > 1 ? words[0][0] + words[1][0] : name.trim().slice(0, 2);
@@ -55,7 +54,30 @@ export function SettingsView(props: SettingsViewProps) {
   const { account, preferences, devicePreferences, onDevicePreferences, onPreferences, notify, onSignOut, version, onCatalogChanged } = props;
   const [saveError, setSaveError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
-  const [general, training, gyms, rest, watch, connections] = sections;
+  const { gym } = useContext(GymAvailabilityContext);
+  // An expanded layout has room for a section beside the menu, so it always shows one.
+  const expanded = useWindowTier() === 'expanded';
+  const shown = props.section ?? (expanded ? 'general' : null);
+  const page = !expanded;
+  const menu: SettingsMenuItem[] = [
+    { id: 'general', label: 'General', icon: SlidersHorizontal, summary: `${preferences.theme === 'light' ? 'Light' : 'Dark'} · ${preferences.unit}` },
+    { id: 'training', label: 'Training', icon: Dumbbell, summary: tracksRir(preferences) ? 'RIR tracked' : 'RIR hidden' },
+    { id: 'gyms', label: 'Gyms', icon: MapPin, summary: gym?.active.name ?? 'Where you train' },
+    { id: 'weights', label: 'Equipment weights', icon: Weight, summary: 'Weight steps' },
+    { id: 'rest', label: 'Rest timer', icon: Timer, summary: restChoiceLabel(preferences.restSeconds ?? DEFAULT_REST_SECONDS) },
+    { id: 'watch', label: 'Wear OS', icon: Watch, summary: 'Watch companion' },
+    { id: 'connections', label: 'Connected apps', icon: Link2, summary: 'Health, Nutrition' }
+  ];
+
+  // Focus follows the page: into the section just opened, and back to the row it was opened from.
+  const previous = useRef(shown);
+  useEffect(() => {
+    const left = previous.current;
+    previous.current = shown;
+    if (left === shown) return;
+    const target = shown ? settingsTitleId(shown) : left && settingsMenuId(left);
+    if (target) document.getElementById(target)?.focus({ preventScroll: true });
+  }, [shown]);
 
   async function signOut() {
     setSigningOut(true);
@@ -76,11 +98,11 @@ export function SettingsView(props: SettingsViewProps) {
 
   return (
     <div className="settings-page">
-      <div className="page-heading">
-        <h1 data-page-heading>Settings</h1>
-      </div>
+      {page && shown
+        ? <BackButton to="settings" onClick={() => props.onSection(null)} />
+        : <div className="page-heading"><h1 data-page-heading>Settings</h1></div>}
 
-      <section className="panel settings-account" aria-labelledby="settings-account-title">
+      {!(page && shown) && <section className="panel settings-account" aria-labelledby="settings-account-title">
         <span className="settings-avatar" aria-hidden="true">{initials(account.displayName)}</span>
         <div className="settings-account-copy">
           <span className="settings-account-kicker">Fitness Account</span>
@@ -90,7 +112,7 @@ export function SettingsView(props: SettingsViewProps) {
         <Button variant="secondary" className="account-signout-btn" disabled={signingOut} onClick={() => void signOut()}>
           <LogOut size={16} aria-hidden="true" /> Sign out
         </Button>
-      </section>
+      </section>}
 
       {saveError && <CardFeedback className="settings-save-failure" title="Settings not saved" message={saveError}
         actions={props.preferencePending && <>
@@ -99,9 +121,9 @@ export function SettingsView(props: SettingsViewProps) {
         </>} />}
 
       <div className="settings-shell">
-        <SettingsNav links={sections} />
+        {!(page && shown) && <SettingsMenu items={menu} active={shown} onOpen={props.onSection} />}
         <div className="settings-sections">
-          <SettingsSection {...general} title="General" description="Applies to all devices.">
+          {shown === 'general' && <SettingsSection id="general" page={page} title="General" description="Applies to all devices.">
             <SettingRow label={<strong>Appearance</strong>} description="Color theme.">
               <SegmentedControl
                 label="Appearance"
@@ -128,9 +150,9 @@ export function SettingsView(props: SettingsViewProps) {
                 ]}
               />
             </SettingRow>
-          </SettingsSection>
+          </SettingsSection>}
 
-          <SettingsSection {...training} title="Training" description="Tracking and exercise flow.">
+          {shown === 'training' && <SettingsSection id="training" page={page} title="Training" description="Tracking and exercise flow.">
             <SettingRow
               label={<strong>Track reps in reserve (RIR)</strong>}
               description="Hides RIR everywhere when off."
@@ -148,13 +170,17 @@ export function SettingsView(props: SettingsViewProps) {
               />
             </SettingRow>
             <WorkoutFlowSettings devicePreferences={devicePreferences} onDevicePreferences={saveDevice} />
-          </SettingsSection>
+          </SettingsSection>}
 
-          <SettingsSection {...gyms} layout="plain" title="Gyms" description="Equipment and weight steps.">
-            <GymProfileSettings unit={preferences.unit} notify={notify} onWeightsChanged={onCatalogChanged} />
-          </SettingsSection>
+          {shown === 'gyms' && <SettingsSection id="gyms" page={page} layout="plain" title="Gyms" description="Where you train and what each gym has.">
+            <GymProfileSettings notify={notify} />
+          </SettingsSection>}
 
-          <SettingsSection {...rest} title="Rest timer & alerts" description="Timer and alerts.">
+          {shown === 'weights' && <SettingsSection id="weights" page={page} layout="plain" title="Equipment weights" description="The weights suggestions can land on.">
+            <EquipmentWeightSettings unit={preferences.unit} notify={notify} onChanged={onCatalogChanged} />
+          </SettingsSection>}
+
+          {shown === 'rest' && <SettingsSection id="rest" page={page} title="Rest timer & alerts" description="Timer and alerts.">
             {/* A failed save shows the page's Settings not saved card, like the other account preferences. */}
             <DefaultRestSetting preferences={preferences} onPreferences={next => void save(next)} />
             <RestAlertSettings
@@ -165,23 +191,25 @@ export function SettingsView(props: SettingsViewProps) {
               onPreferences={async next => { if (!(await save(next))) throw new Error('Rest alert preferences were not saved. Retry in Settings.'); }}
               notify={notify}
             />
-          </SettingsSection>
+          </SettingsSection>}
 
-          <SettingsSection {...watch} title="Wear OS" description="Watch companion.">
+          {shown === 'watch' && <SettingsSection id="watch" page={page} title="Wear OS" description="Watch companion.">
             <WatchPairingSettings accountId={account.id} notify={notify} />
-          </SettingsSection>
+          </SettingsSection>}
 
-          <SettingsSection {...connections} layout="plain" title="Connected apps" description="App integrations.">
+          {shown === 'connections' && <SettingsSection id="connections" page={page} layout="plain" title="Connected apps" description="App integrations.">
             <GoogleHealthSettings />
             <PersonalApiTokens />
             <ConnectedApps />
-          </SettingsSection>
+          </SettingsSection>}
 
-          <AppVersionInfo version={version} />
-          {/* Phones end the page with Sign out rather than open it with one (Settings.css). */}
-          <Button variant="secondary" className="settings-signout-end" disabled={signingOut} onClick={() => void signOut()}>
-            <LogOut size={16} aria-hidden="true" /> Sign out
-          </Button>
+          {!(page && shown) && <>
+            <AppVersionInfo version={version} />
+            {/* Phones end the menu with Sign out rather than open it with one (Settings.css). */}
+            <Button variant="secondary" className="settings-signout-end" disabled={signingOut} onClick={() => void signOut()}>
+              <LogOut size={16} aria-hidden="true" /> Sign out
+            </Button>
+          </>}
         </div>
       </div>
     </div>

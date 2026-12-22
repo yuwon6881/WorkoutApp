@@ -37,6 +37,19 @@ class ChangeWaiterTest {
         context.deleteDatabase("workout-wear.db")
     }
 
+    @Test
+    fun `a watch left with nothing to show reads at once instead of holding a question`() = runBlocking {
+        val server = Server(heldMs = 15_000) { ActiveVersion() }
+        var unread = true
+        val waiter = ChangeWaiter(store, server, clock = { server.now }, unread = { unread })
+        assertTrue(waiter.await(30_000))
+        assertTrue(server.asked.isEmpty())
+        unread = false
+        store.clearAll()
+        assertFalse(waiter.await(30_000))
+        assertEquals(2, server.asked.size)
+    }
+
     /** Each answer moves the clock by how long WorkoutApp held it. */
     private inner class Server(private val heldMs: Long, private val answer: (Int) -> ActiveVersion) : WorkoutGateway {
         var now = 0L

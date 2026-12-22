@@ -38,7 +38,6 @@ object Palette {
     val Teal = Color(0xFF5ED8C3)
     val TealContainer = Color(0xFF0D211E)
     val Amber = Color(0xFFF6BD48)
-    val AmberContainer = Color(0xFF261D0B)
     val Red = Color(0xFFFF6B6B)
     val RedContainer = Color(0xFF261012)
     /** A destructive button's fill: [RedContainer] is too close to the black canvas to read as a button. */

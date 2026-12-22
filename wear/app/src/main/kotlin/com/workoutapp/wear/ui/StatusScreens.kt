@@ -1,42 +1,82 @@
 package com.workoutapp.wear.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.material3.MaterialTheme
+import com.workoutapp.wear.data.NextWorkout
+import com.workoutapp.wear.data.UpNext
 import com.workoutapp.wear.ui.theme.Palette
 
+/** With no workout open: the next one, ready to start, or how to get one when nothing is planned. */
 @Composable
 fun NoWorkoutScreen(
+    upNext: UpNext?,
     busy: Boolean,
     message: String?,
     error: String?,
+    onStart: (NextWorkout) -> Unit,
     onJoin: () -> Unit,
     onDisconnect: () -> Unit
 ) {
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
-    val feedback = error?.takeIf { it.isNotBlank() } ?: message?.takeIf { it.isNotBlank() }
+    val problem = error?.takeIf { it.isNotBlank() }
+    val news = message?.takeIf { it.isNotBlank() }
+    val feedback = problem ?: news
+    val next = upNext?.workout
+    val shownAtMs = remember(next?.templateId) { SystemClock.uptimeMillis() }
+    val disconnect: @Composable ColumnScope.() -> Unit = {
+        DisconnectButton(enabled = !busy, onClick = { confirmDisconnect = true })
+    }
+    // Until WorkoutApp has answered, nothing is said about having no workout.
+    if (next != null || (upNext == null && feedback == null)) CenteredScreen(
+        edgeAction = {
+            PrimaryEdgeButton(
+                if (busy) "Starting…" else "Start",
+                onClick = { if (next != null && isForThisScreen(shownAtMs, SystemClock.uptimeMillis())) onStart(next) },
+                enabled = next != null && !busy,
+                description = if (busy) "Starting" else "Start ${next?.name ?: "next workout"}"
+            )
+        },
+        below = disconnect
+    ) {
+        // News is about what came before ("Workout saved."), so it stands above the next workout, not under its name.
+        if (news != null) BodyText(news)
+        // The name needs the room at large text.
+        else if (!largeText()) BodyText("Up next")
+        if (next == null) ScreenTitle("Checking…")
+        else {
+            ScreenTitle(next.name, maxLines = 3, style = MaterialTheme.typography.titleLarge)
+            if (problem != null) BodyText(problem, color = Palette.Red)
+            else FittedText(
+                listOf(nextWorkoutDetail(next), exerciseCount(next.exerciseCount)),
+                style = MaterialTheme.typography.bodySmall, color = Palette.Muted, textAlign = TextAlign.Center
+            )
+        }
+    }
     // The watch finds a workout on its own; the edge action asks now.
-    CenteredStatus(
+    else CenteredStatus(
         title = "No workout",
-        // On a short face at large text the hint would push Disconnect off the first screen; feedback still shows.
-        body = feedback ?: "Start one in WorkoutApp.".takeUnless { largeText() && LocalConfiguration.current.screenHeightDp < SHORT_STATUS_FACE_DP },
+        body = feedback ?: "Start one in WorkoutApp.",
         shortBody = "Start on your phone.".takeIf { feedback == null },
-        bodyColor = if (!error.isNullOrBlank()) Palette.Red else Palette.Muted,
+        bodyColor = if (problem != null) Palette.Red else Palette.Muted,
         action = when { busy -> "Checking…"; largeText() -> "Check"; else -> "Check now" },
         actionEnabled = !busy,
         actionDescription = if (busy) "Checking…" else "Check for an active workout",
         onAction = onJoin,
-        footer = { DisconnectButton(enabled = !busy, onClick = { confirmDisconnect = true }) }
+        below = disconnect
     )
     DisconnectDialog(confirmDisconnect, onDismiss = { confirmDisconnect = false }) {
         confirmDisconnect = false
@@ -114,5 +154,16 @@ fun TransformingLazyColumnScope.disconnectItem(
     }
 }
 
-// The 180 dp square and 192 dp small round faces.
-private const val SHORT_STATUS_FACE_DP = 200
+/**
+ * Start appears where Finish was pressed. A tap sooner than anyone could have read the new screen was meant for
+ * the last one, and must not start another workout.
+ */
+internal fun isForThisScreen(shownAtMs: Long, tappedAtMs: Long): Boolean = tappedAtMs - shownAtMs >= READING_MS
+
+private const val READING_MS = 700L
+
+/** "Week 3 · 6 exercises"; a workout outside a program has no week. */
+internal fun nextWorkoutDetail(next: NextWorkout): String =
+    listOfNotNull(next.week?.let { "Week $it" }, exerciseCount(next.exerciseCount)).joinToString(" · ")
+
+private fun exerciseCount(count: Int): String = if (count == 1) "1 exercise" else "$count exercises"

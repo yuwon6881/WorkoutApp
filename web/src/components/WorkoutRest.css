@@ -1,0 +1,160 @@
+/* The phone's rest (WorkoutRestDock.tsx): one flat block of accent that drains, docked at the bottom
+   of the workout or opened to the whole screen. Two identical faces are stacked; the accent one is
+   cut at --rest-gone, so the digits change colour exactly where the edge crosses them. */
+.modal.workout-sheet .workout-rest-dock {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface-raised);
+  overflow: hidden;
+  animation: rest-dock-rise 340ms cubic-bezier(.32, .72, 0, 1);
+}
+/* It rises under the finger that just logged a set, so it takes no taps until it has landed. */
+@keyframes rest-dock-rise { 0% { transform: translateY(100%); pointer-events: none; } 99% { pointer-events: none; } }
+
+.rest-face {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  /* The row, not the box, holds the height, so both faces centre the clock on the same line. */
+  grid-template-rows: minmax(64px, auto);
+  align-items: center;
+  gap: 16px;
+  padding-right: 44px;
+  color: var(--text);
+}
+/* The lit copy fills the whole dock, so its padding repeats the dock's own. */
+.rest-face.lit {
+  position: absolute;
+  inset: 0;
+  align-content: start;
+  padding: 14px 60px 0 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  clip-path: inset(0 var(--rest-gone, 0%) 0 0);
+  transition: clip-path 1s linear;
+}
+.workout-rest-dock.paused .rest-face.lit,
+.rest-screen-body.paused .rest-face.lit { background: var(--surface-hover); color: var(--text); }
+
+.rest-dock-value {
+  min-width: 3.1ch;
+  font-size: 60px;
+  font-weight: 700;
+  letter-spacing: -.055em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.rest-dock-next { display: grid; gap: 1px; min-width: 0; font-size: var(--font-secondary); font-weight: 560; line-height: 1.3; }
+.rest-dock-label { color: var(--muted); }
+.rest-face.lit .rest-dock-label { color: inherit; }
+.rest-dock-name { font-weight: 680; overflow-wrap: anywhere; }
+.rest-dock-detail { display: block; font-variant-numeric: tabular-nums; }
+.rest-dock-detail::first-letter { text-transform: uppercase; }
+/* The page above already names the exercise; the whole screen has to say it. */
+.workout-rest-dock .rest-dock-name.here { display: none; }
+.workout-rest-dock .rest-dock-name.here + .rest-dock-detail { font-size: 17px; font-weight: 640; letter-spacing: -.015em; }
+
+.workout-rest-dock .rest-dock-expand.button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+/* See-through when pressed: its icon is drawn by the faces underneath. */
+.workout-rest-dock .rest-dock-expand.button:is(:hover, :active):not(:disabled) { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.rest-dock-mark { position: absolute; top: 23px; right: 23px; }
+.rest-screen-body .rest-dock-mark { display: none; }
+
+/* The controls stand on their own surface, so they read the same over either face. */
+.rest-dock-actions { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; }
+.rest-dock-actions.rest-dock-actions .button.secondary[type] {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px !important;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+.rest-dock-actions.rest-dock-actions .button.secondary[type]:hover:not(:disabled) { background: var(--surface-hover); }
+
+/* The whole screen: the level falls from the top like a tank emptying. */
+.modal.rest-screen {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+  overflow: hidden;
+}
+.modal.rest-screen::before { display: none; }
+.modal.rest-screen[open] { animation: rest-screen-open 380ms cubic-bezier(.32, .72, 0, 1); }
+.modal.rest-screen[open][data-leaving] { animation: rest-screen-close 240ms cubic-bezier(.4, 0, .9, .6) forwards; }
+@keyframes rest-screen-open { from { clip-path: inset(calc(100% - 170px) 0 0 0); } to { clip-path: inset(0); } }
+@keyframes rest-screen-close { from { clip-path: inset(0); } to { clip-path: inset(calc(100% - 170px) 0 0 0); } }
+
+.rest-screen-body { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+.rest-screen-body .rest-face {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  align-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: calc(64px + env(safe-area-inset-top)) 24px 24px;
+  text-align: center;
+}
+.rest-screen-body .rest-face.lit {
+  bottom: 0;
+  /* The controls' row under the plain face, so both countdowns sit at the same height. */
+  padding-bottom: calc(24px + 100px + env(safe-area-inset-bottom));
+  clip-path: inset(var(--rest-gone, 0%) 0 0 0);
+}
+/* As large as the clock's length allows, so ten minutes and more still fits across.
+   Letter spacing also follows the last digit; the same indent before the first keeps the clock centred. */
+.rest-screen-body .rest-dock-value { min-width: 0; font-size: min(220px, 84vw / (var(--rest-chars, 4) * .53)); letter-spacing: -.045em; text-indent: -.045em; }
+.rest-screen-body .rest-dock-next { gap: 4px; font-size: 18px; }
+.rest-screen-body .rest-dock-name { font-size: 24px; letter-spacing: -.02em; line-height: 1.2; }
+.rest-screen-body .rest-dock-actions { height: calc(100px + env(safe-area-inset-bottom)); padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+.rest-screen-body .rest-dock-actions.rest-dock-actions .button.secondary[type] { min-height: 60px; font-size: 18px !important; }
+.rest-screen-fold.button {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 12px;
+  z-index: 1;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+}
+
+@media (max-width: 359px) {
+  .rest-dock-value { font-size: 52px; }
+  .rest-face { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal.workout-sheet .workout-rest-dock,
+  .modal.rest-screen[open],
+  .modal.rest-screen[open][data-leaving] { animation: none; }
+  .rest-face.lit { transition: none; }
+}

@@ -1,0 +1,8 @@
+/* The exercise's own muscle as its progress (MuscleFill.tsx): tinted while sets are waiting, and
+   filled with the accent from its lower edge by the share logged. */
+.muscle-fill-base { fill: color-mix(in oklch, var(--accent) 26%, color-mix(in srgb, var(--muted) 42%, var(--surface))); stroke: var(--muscle-thumb-skin); stroke-width: 1.6; stroke-linejoin: round; }
+.muscle-fill-value { fill: var(--accent); stroke: var(--muscle-thumb-skin); stroke-width: 1.6; stroke-linejoin: round; }
+.muscle-fill-level { transition: transform 620ms cubic-bezier(.32, .72, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .muscle-fill-level { transition: none; }
+}

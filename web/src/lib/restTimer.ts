@@ -50,6 +50,8 @@ export class RestTimer {
   private syncMeta: { sessionId: string; origin: string; revision: number; unit: string } | null = null;
   // The last rest the server confirmed, so a skip made on another device can end the same rest here.
   private serverGeneration: string | null = null;
+  // Changes made here whose save is still on its way, for the workout in scope.
+  private unsaved = new Set<object>();
 
   get current(): RestState { return this.state; }
   get remainingMs(): number {
@@ -60,7 +62,7 @@ export class RestTimer {
     const changed = accountId !== this.accountId || sessionId !== this.sessionId;
     this.options = options;
     if (!changed) {
-      if (committedRest !== undefined) { this.state = recoveredRestState(committedRest); this.emit(); }
+      if (committedRest !== undefined && !this.isOlder(committedRest?.generation)) { this.state = recoveredRestState(committedRest); this.emit(); }
       this.syncAlarm(); this.syncNative(); return;
     }
     this.disarm();
@@ -69,6 +71,7 @@ export class RestTimer {
     this.accountId = accountId;
     this.sessionId = sessionId;
     this.serverGeneration = null;
+    this.unsaved.clear();
     this.storageKey = accountId && sessionId ? `${STORAGE_PREFIX}:${accountId}:${sessionId}` : null;
     if (accountId !== null && sessionId !== null) {
       try {
@@ -94,7 +97,7 @@ export class RestTimer {
   /// changed on the watch counts down and alerts here too. The caller skips this while this
   /// device still has its own rest change waiting to sync, so an unsent change is never replaced.
   adoptServerRest(rest: SessionRest | null | undefined): void {
-    if (!rest || !this.sessionId) return;
+    if (!rest || !this.sessionId || this.isOlder(rest.generation)) return;
     const previous = this.serverGeneration;
     this.serverGeneration = rest.generation;
     if (rest.generation && rest.generation === this.state.generation) { this.realign(rest); return; }
@@ -110,6 +113,19 @@ export class RestTimer {
       // The rest this device took from the server was skipped elsewhere.
       this.skip();
     }
+  }
+
+  /// Runs the save of a rest change this device has already made. A lifter tapping +30 quickly is always
+  /// ahead of the saves, so until the last one lands any other rest read back is one they have moved on
+  /// from; putting it on the clock would make the next tap count from the wrong place.
+  async whileSaving<T>(save: () => Promise<T>): Promise<T> {
+    const change = {};
+    this.unsaved.add(change);
+    try { return await save(); } finally { this.unsaved.delete(change); }
+  }
+
+  private isOlder(generation: string | null | undefined): boolean {
+    return this.unsaved.size > 0 && (generation ?? '') !== this.state.generation;
   }
 
   /// The server's deadline is the one every device counts to. This device set its own the moment the

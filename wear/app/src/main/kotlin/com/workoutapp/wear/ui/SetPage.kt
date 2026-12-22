@@ -1,13 +1,12 @@
 package com.workoutapp.wear.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -27,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,11 +191,19 @@ fun SetPage(
     val editable = model.set != null && !paused && !busy
     val timerState = if (model.timed) TimerState(draft.timing, draft.secondsAt(nowEpochMs) != null) else null
     // With large text or on a short face the page only fits above the Log action without a separate
-    // feedback row, so the message briefly replaces the badge row; the overview still shows it in full.
+    // feedback row, so the message briefly replaces the state line; the overview still shows it in full.
     val compactFeedback = largeText() || LocalConfiguration.current.screenHeightDp < SHORT_FACE_DP
     // Beside a hold's time and its start button there is room for the passive bodyweight tile only on a
     // wide face at normal text; elsewhere it clipped to "Bod", and the time matters more than the reminder.
     val hideBodyweightTile = model.timed && (largeText() || LocalConfiguration.current.screenWidthDp < SHORT_FACE_DP)
+    if (LocalConfiguration.current.isScreenRound && model.setCount > 0) {
+        SetBezel(
+            done = if (model.set == null) model.setCount else model.setNumber - 1,
+            count = model.setCount,
+            modifier = Modifier.fillMaxSize().padding(1.dp),
+            color = if (model.warmup) Palette.Blue else Palette.Accent
+        )
+    }
     WearListScreen(
         edgeButton = { SetEdgeButton(action, busy, timerState) { onAction(action) } },
         edgeButtonSpacing = ScreenScaffoldDefaults.EdgeButtonMinSpacing,
@@ -208,7 +217,7 @@ fun SetPage(
                 Modifier.fillMaxWidth().padding(start = topRowInset(), end = topRowInset(), top = underClockGap()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SetBadgeRow(
+                SetStateLine(
                     model, action, paused, pausedRestSeconds, restComplete, sync,
                     feedback = if (compactFeedback) inlineFeedback(message, error) else null
                 )
@@ -226,7 +235,7 @@ fun SetPage(
                 )
             }
         }
-        // With every set logged the "All N done" badge and the Next/Finish action say it all.
+        // With every set logged the "All N done" line and the Next/Finish action say it all.
         if (model.set != null) {
             item {
                 val loadValue = if (model.loadEditable) loadTileValue(model, draft.load) else null
@@ -310,7 +319,10 @@ fun SetPage(
     }
 }
 
-/** A value summary; when editable the whole tile is the touch target for its crown editor. */
+/**
+ * One value of the set and its unit, standing straight on the canvas: a frame around each number would only
+ * take the room that lets it be read at arm's length. When editable the whole slot opens its crown editor.
+ */
 @Composable
 private fun RowScope.MetricTile(
     name: String,
@@ -324,27 +336,13 @@ private fun RowScope.MetricTile(
     onClick: (() -> Unit)?
 ) {
     val config = LocalConfiguration.current
-    // A larger face has room under the tiles; spending it on taller tiles and larger numerals makes
-    // the values readable at arm's length instead of leaving a gap above the Log action.
+    // A larger face spends its spare height on taller slots and larger numerals, not on a gap above the Log action.
     val roomy = config.screenHeightDp >= ROOMY_FACE_DP && !largeText()
-    val shape = RoundedCornerShape(if (roomy) 18.dp else 14.dp)
-    val surface = when {
-        highlighted -> Palette.AccentContainer
-        onClick == null -> Palette.Surface
-        else -> Palette.SurfaceRaised
-    }
-    val borderColor = when {
-        highlighted -> Palette.Accent.copy(alpha = 0.45f)
-        onClick == null -> Palette.Border.copy(alpha = 0.6f)
-        else -> Palette.Border
-    }
     Column(
         modifier = Modifier
             .weight(width.weight)
-            .heightIn(min = if (roomy) 64.dp else 48.dp)
-            .clip(shape)
-            .background(surface)
-            .border(1.dp, borderColor, shape)
+            .heightIn(min = if (roomy) 68.dp else 48.dp)
+            .clip(RoundedCornerShape(if (roomy) 20.dp else 14.dp))
             .then(
                 if (onClick == null) Modifier
                 else Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = "Adjust $name", onClick = onClick)
@@ -355,21 +353,26 @@ private fun RowScope.MetricTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        val tunedFontSize = numeralSp.sp * (if (onClick == null) PASSIVE_VALUE_SCALE else 1f)
+        val passive = onClick == null
         // Line heights hug the glyphs so the tile stays one touch target tall at large text sizes, and the
         // font's spare leading above the first line and below the last is trimmed so the value and its
-        // caption sit on the tile's true vertical centre instead of riding high.
+        // caption sit on the tile's true vertical centre instead of riding high. A word smaller than the
+        // numbers keeps their line, so it stands on the same baseline.
         Text(
             value,
-            style = MaterialTheme.typography.numeralExtraSmall.copy(fontSize = tunedFontSize, lineHeight = tunedFontSize * 1.1f, lineHeightStyle = TrimmedLines),
-            color = if (enabled || highlighted || onClick == null) valueColor else Palette.Muted,
+            style = MaterialTheme.typography.numeralExtraSmall.copy(
+                fontSize = numeralSp.sp * (if (passive) PASSIVE_VALUE_SCALE else 1f),
+                lineHeight = numeralSp.sp * 1.1f,
+                lineHeightStyle = if (passive) BaselineLines else TrimmedLines
+            ),
+            color = if (enabled || highlighted || passive) valueColor else Palette.Muted,
             maxLines = 1
         )
         Text(
             caption,
             style = MaterialTheme.typography.labelSmall.copy(lineHeightStyle = TrimmedLines),
-            fontSize = if (roomy) 12.sp else 10.sp,
-            lineHeight = if (roomy) 14.sp else 12.sp,
+            fontSize = if (roomy) 14.sp else 12.sp,
+            lineHeight = if (roomy) 16.sp else 14.sp,
             color = if (highlighted) Palette.Accent else Palette.Muted,
             maxLines = 1
         )
@@ -384,7 +387,8 @@ private fun tileRowNumeralSp(tiles: List<Pair<String, TileWidth>>, rowDp: Float,
     val slots = tiles.map { (text, width) ->
         NumeralSlot(text, perWeight * width.weight - TILE_INSET_DP, if (width == TileWidth.Passive) PASSIVE_VALUE_SCALE else 1f)
     }
-    return rememberSharedNumeralSp(slots, style, TILE_NUMERAL_SP * scale, MIN_TILE_NUMERAL_SP * scale)
+    val largest = if (largeText()) LARGE_TEXT_NUMERAL_SP else TILE_NUMERAL_SP
+    return rememberSharedNumeralSp(slots, style, largest * scale, MIN_TILE_NUMERAL_SP * scale)
 }
 
 /** What the tiles are measured against: last time's result, or the working load a warm-up leads to. */
@@ -404,7 +408,7 @@ internal fun setContext(model: ActiveSetModel, unit: String): SetContext? = when
  */
 @Composable
 private fun SetContextLine(context: SetContext, roomy: Boolean, labelColor: Color) {
-    val style = MaterialTheme.typography.labelSmall.copy(fontSize = if (roomy) 13.sp else 11.sp, lineHeight = if (roomy) 16.sp else 13.sp)
+    val style = MaterialTheme.typography.labelSmall.copy(fontSize = if (roomy) 13.sp else 12.sp, lineHeight = if (roomy) 16.sp else 14.sp)
     Row(
         Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -452,7 +456,7 @@ private fun SetEdgeButton(action: SetAction, busy: Boolean, timer: TimerState?, 
     PrimaryEdgeButton(label, onClick, enabled = !busy && action != SetAction.AwaitExercises, description = description)
 }
 
-/** Feedback squeezed into the badge row: its text, and whether it reports a failure. */
+/** Feedback squeezed into the state line: its text, and whether it reports a failure. */
 private data class InlineFeedback(val text: String, val error: Boolean)
 
 private fun inlineFeedback(message: String?, error: String?): InlineFeedback? = when {
@@ -462,7 +466,7 @@ private fun inlineFeedback(message: String?, error: String?): InlineFeedback? = 
 }
 
 @Composable
-private fun SetBadgeRow(
+private fun SetStateLine(
     model: ActiveSetModel,
     action: SetAction,
     paused: Boolean,
@@ -472,8 +476,8 @@ private fun SetBadgeRow(
     feedback: InlineFeedback?
 ) {
     Row(
-        modifier = Modifier.widthIn(max = underClockMaxWidth()),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.widthIn(max = ringedClockMaxWidth()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when {
@@ -488,43 +492,40 @@ private fun SetBadgeRow(
                 scrollWhenTooLong = true
             )
             paused -> {
-                Badge("Paused", Palette.Amber, Palette.AmberContainer)
+                StateText("Paused", Palette.Amber)
                 // The frozen rest is trailing text so a narrow row shortens it rather than the state.
-                pausedRestSeconds?.let { BadgeRowText("Rest ${formatClock(it)}", Palette.Amber, small = true) }
+                pausedRestSeconds?.let { StateDetail(if (largeText()) formatClock(it) else "Rest ${formatClock(it)}", Palette.Amber, spoken = "Rest ${formatClock(it)}") }
             }
             model.awaitingExercises || (model.set == null && model.setCount == 0 && action == SetAction.AwaitExercises) ->
-                Badge("Add on phone", Palette.Muted, Palette.SurfaceRaised)
-            model.set == null && model.setCount == 0 -> Badge("No sets", Palette.Muted, Palette.SurfaceRaised)
-            model.set == null -> Badge("All ${model.setCount} done", Palette.Teal, Palette.TealContainer)
+                StateText("Add on phone", Palette.Muted)
+            model.set == null && model.setCount == 0 -> StateText("No sets", Palette.Muted)
+            model.set == null -> StateText("All ${model.setCount} done", Palette.Teal)
             else -> {
-                val badgeText = when {
+                val stateText = when {
                     model.warmup && model.setCount > 1 -> "W${model.setNumber}"
                     model.warmup -> "Warm-up"
                     model.superset != null && model.technique != null -> "${model.superset} · ${model.technique}"
                     model.technique != null -> "${model.setNumber}/${model.setCount} · ${model.technique}"
                     model.superset != null -> "${model.superset} · ${model.setNumber}/${model.setCount}"
-                    else -> "Set ${model.setNumber}/${model.setCount}"
+                    // The ring leaves a small face room for the target only beside the shorter count.
+                    tightRing() -> "Set ${model.setNumber}/${model.setCount}"
+                    else -> "Set ${model.setNumber} of ${model.setCount}"
                 }
-                val badgeColor = when {
+                val stateColor = when {
                     model.warmup -> Palette.Blue
                     model.technique != null -> Palette.Accent
-                    else -> Palette.Muted
+                    else -> Palette.Text
                 }
-                val badgeContainer = when {
-                    model.warmup -> Palette.BlueContainer
-                    model.technique != null -> Palette.AccentContainer
-                    else -> Palette.SurfaceRaised
-                }
-                Badge(badgeText, badgeColor, badgeContainer)
+                StateText(stateText, stateColor)
                 when {
                     // Sync trouble outranks the target, which the crown editors repeat anyway.
                     sync.tone != SyncTone.Synced -> SyncStatusLine(sync, Modifier.weight(1f, fill = false))
-                    restComplete -> Badge("Rest done", Palette.Teal, Palette.TealContainer)
+                    restComplete -> StateText("Rest done", Palette.Teal)
                     // The target steps down to its rep range, then drops; the crown editors repeat it in full.
                     else -> FittedText(
                         targetLineForms(model),
                         modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                        style = stateLineStyle(),
                         color = Palette.Muted
                     )
                 }
@@ -533,24 +534,25 @@ private fun SetBadgeRow(
     }
 }
 
-// "Small" matches the pills beside it, for a short value that must not be ellipsized away. Feedback
-// scrolls rather than ellipsizing: at large text sizes a cut-off error would say nothing useful.
-@Composable
 internal fun firstSentence(text: String): String =
     text.indexOf(". ").takeIf { it > 0 }?.let { text.substring(0, it + 1) } ?: text
 
 @Composable
-private fun RowScope.BadgeRowText(text: String, color: Color, small: Boolean = false) {
+private fun RowScope.StateDetail(text: String, color: Color, spoken: String) {
     Text(
         text,
-        modifier = Modifier
-            .weight(1f, fill = false)
-            .semantics { contentDescription = text },
-        style = MaterialTheme.typography.labelSmall.let { if (small) it.copy(fontSize = 10.sp, lineHeight = 13.sp) else it },
+        modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = spoken },
+        style = stateLineStyle(),
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
+}
+
+@Composable
+private fun stateLineStyle(): TextStyle = MaterialTheme.typography.labelSmall.let {
+    if (LocalConfiguration.current.screenHeightDp >= ROOMY_FACE_DP && !largeText()) it.copy(fontSize = 13.sp, lineHeight = 16.sp)
+    else it.copy(fontSize = 12.sp, lineHeight = 14.sp)
 }
 
 /** Starts or stops a timed set without logging it, for a hold taken in parts or timed before logging. */
@@ -567,21 +569,13 @@ private fun TimerToggle(running: Boolean, enabled: Boolean, compact: Boolean = f
     }
 }
 
+/** Where the set stands, in the colour of its state. */
 @Composable
-fun Badge(text: String, color: Color, container: Color) {
-    Text(
-        text,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(container).padding(horizontal = 7.dp, vertical = 1.dp),
-        style = MaterialTheme.typography.labelSmall,
-        fontSize = 10.sp,
-        lineHeight = 13.sp,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
+private fun StateText(text: String, color: Color) {
+    Text(text, style = stateLineStyle().copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** The badge row's target, longest first: reps and effort, then reps alone for a narrow row. */
+/** The state line's target, longest first: reps and effort, then reps alone for a narrow row. */
 fun targetLineForms(model: ActiveSetModel): List<String> = listOfNotNull(targetLine(model), model.targetReps).distinct()
 
 fun targetLine(model: ActiveSetModel): String? {
@@ -644,17 +638,20 @@ fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String {
 }
 
 private val TrimmedLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+private val BaselineLines = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None)
 
 // A passive tile (the bodyweight reminder) is context, so its word sits a step below the editable numbers.
-private const val PASSIVE_VALUE_SCALE = 0.85f
+private const val PASSIVE_VALUE_SCALE = 0.6f
 private const val PASSIVE_VALUE = "Body"
 
 // The tiles' numerals: full size, the least they may shrink to, and how much a roomy face enlarges both.
-private const val TILE_NUMERAL_SP = 20f
+private const val TILE_NUMERAL_SP = 31f
+/** Before the system's own enlargement, which brings it back to about the same height. */
+private const val LARGE_TEXT_NUMERAL_SP = 22f
 private const val MIN_TILE_NUMERAL_SP = 13f
 private const val ROOMY_SCALE = 1.2f
 private const val TILE_GAP_DP = 4f
-/** Kept clear inside a tile, both sides together, so a number never touches its border. */
+/** Kept clear inside a slot, both sides together, so two numbers never run into each other. */
 private const val TILE_INSET_DP = 8f
 private const val TIMER_DP = 48f
 private const val COMPACT_TIMER_DP = 44f

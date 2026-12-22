@@ -5,23 +5,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalIconButton
@@ -29,13 +36,16 @@ import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TimeText
+import androidx.wear.compose.material3.TimeTextDefaults
+import androidx.wear.compose.material3.timeTextCurvedText
 import com.workoutapp.wear.ui.theme.Palette
 
 /**
- * Full-screen rest countdown. The progress indicator drains toward the deadline persisted in the
- * snapshot against its total duration, so it stays accurate across recreation and page swipes.
- * Round faces use the bezel ring; square faces use a full-width bar under the clock so the ring
- * never collides with the corners or the edge button.
+ * Full-screen rest countdown. The face itself is the timer: an iris fill as high as the time left sinks
+ * toward the bottom, so how much rest remains is seen from across the rack without reading a digit. It
+ * drains toward the deadline persisted in the snapshot against its total duration, so it stays accurate
+ * across recreation and page swipes. The buttons sit over it, dark on either colour.
  */
 @Composable
 fun RestPage(
@@ -62,141 +72,113 @@ fun RestPage(
     val seconds = remainingSeconds(restEndsAtEpochMs, nowEpochMs)
     val finished = seconds == 0L
     val config = LocalConfiguration.current
-    val round = config.isScreenRound
     val compact = config.screenWidthDp < COMPACT_WATCH_DP
     val shortScreen = config.screenHeightDp <= SHORT_WATCH_DP
-    // Large system text grows the TimeText clock; without the allowance it touches the countdown.
-    val topPadding = when {
-        shortScreen -> 18.dp
-        round -> 18.dp
-        else -> 16.dp
-    } + timeTextAllowance()
     // On a small face at large text the next-set line pushes the countdown into the clock and the
     // ±30 buttons into Skip; the overview page still names the next set.
     val showNextUp = !(largeText() && (compact || shortScreen))
-    val bottomPadding = when {
-        shortScreen -> 50.dp
-        compact -> 56.dp
-        else -> 58.dp
+    val clockSize = when {
+        largeText() -> 34.sp
+        shortScreen -> 36.sp
+        compact -> 40.sp
+        else -> 54.sp
     }
-    val clockStyle = MaterialTheme.typography.numeralMedium.copy(
-        fontSize = when {
-            shortScreen -> 22.sp
-            compact -> 28.sp
-            else -> 40.sp
-        },
-        lineHeight = when {
-            shortScreen -> 24.sp
-            compact -> 30.sp
-            else -> 44.sp
-        }
-    )
-    val contextStyle = MaterialTheme.typography.labelSmall.copy(
-        fontSize = if (shortScreen) 11.sp else 12.sp,
-        lineHeight = if (shortScreen) 12.sp else 14.sp
-    )
-    val edgeLabelStyle = MaterialTheme.typography.labelMedium.copy(
-        fontSize = when {
-            shortScreen -> 12.sp
-            compact -> 13.sp
-            else -> 14.sp
-        },
-        lineHeight = when {
-            shortScreen -> 14.sp
-            compact -> 16.sp
-            else -> 18.sp
-        },
-        letterSpacing = if (shortScreen) 0.sp else 0.5.sp
-    )
-    val progressColor = if (finished) Palette.Teal else Palette.Accent
-    ScreenScaffold {
+    ScreenScaffold(timeText = { RestTimeText(progress, restEndsAtEpochMs) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (round) {
-                // Open bottom arc leaves clear space for the Skip/Continue edge button so the ring never collides with it.
-                CountdownRing(
-                    progress,
-                    modifier = Modifier.fillMaxSize().padding(2.dp),
-                    color = progressColor,
-                    startAngle = 135f,
-                    endAngle = 45f,
-                    endsAtEpochMs = restEndsAtEpochMs
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topPadding, bottom = bottomPadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (shortScreen) 2.dp else 4.dp, Alignment.CenterVertically)
-            ) {
-                Text(
-                    formatClock(seconds),
-                    style = clockStyle,
-                    color = if (finished) Palette.Teal else Palette.Text
-                )
-                if (!round) {
-                    CountdownBar(progress, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp), progressColor, restEndsAtEpochMs)
-                }
-                if (nextUp != null && showNextUp) {
-                    val forms = nextUp.detailForms(compact)
-                    val spokenLoad = nextUp.loadDetail ?: nextUp.workingLoadDetail?.let { "working $it" }
-                    val spoken = listOfNotNull("Next up: ${nextUp.exerciseName}", nextUp.detail, spokenLoad).joinToString(", ")
-                    if (compact) {
-                        FittedText(
-                            forms,
-                            modifier = Modifier
-                                .widthIn(max = 154.dp)
-                                .semantics { contentDescription = spoken },
-                            style = contextStyle,
-                            color = Palette.Muted,
-                            textAlign = TextAlign.Center
-                        )
-                    } else {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            // The next exercise is named only when it fits whole; the set line below still shows.
-                            FittedText(
-                                listOf(nextUp.exerciseName),
-                                modifier = Modifier.widthIn(max = 164.dp),
-                                style = contextStyle,
-                                color = Palette.Text,
-                                textAlign = TextAlign.Center
-                            )
-                            FittedText(
-                                forms,
+            CountdownFace(progress, restEndsAtEpochMs, Modifier.fillMaxSize()) {
+                val rowGap = if (shortScreen) 2.dp else if (compact) 3.dp else 4.dp
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Large system text grows the TimeText clock; without the allowance it touches the countdown.
+                        .padding(top = (if (compact && !shortScreen) 22.dp else 18.dp) + timeTextAllowance(), bottom = if (shortScreen) 50.dp else 64.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(rowGap, Alignment.CenterVertically)
+                ) {
+                    Inked { onFill ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(rowGap)) {
+                            Text(
+                                formatClock(seconds),
                                 modifier = Modifier
-                                    .widthIn(max = 172.dp)
-                                    .semantics { contentDescription = spoken },
-                                style = contextStyle,
-                                color = Palette.Muted,
-                                textAlign = TextAlign.Center
+                                    .height(with(LocalDensity.current) { (clockSize * DIGIT_HEIGHT).toDp() })
+                                    .wrapContentHeight(unbounded = true),
+                                style = MaterialTheme.typography.numeralMedium.copy(fontSize = clockSize, lineHeight = clockSize * 1.1f),
+                                color = if (finished) Palette.Teal else if (onFill) Palette.OnAccent else Palette.Text
                             )
+                            if (nextUp != null && showNextUp) NextUpLines(nextUp, compact, shortScreen, onFill)
                         }
                     }
-                }
-                Row(
-                    modifier = Modifier.padding(top = if (shortScreen) 1.dp else 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RestAdjustButton("−30", "Take 30 seconds off the rest", enabled = !busy && !finished, onClick = { adjust(onShorten) })
-                    RestAdjustButton("+30", "Add 30 seconds of rest", enabled = !busy, onClick = { adjust(onExtend) })
+                    // Dark on either side of the fill, so they need no second colour.
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RestAdjustButton("−30", "Take 30 seconds off the rest", enabled = !busy && !finished, onClick = { adjust(onShorten) })
+                        RestAdjustButton("+30", "Add 30 seconds of rest", enabled = !busy, onClick = { adjust(onExtend) })
+                    }
                 }
             }
             EdgeButton(
                 onClick = { adjust(onSkip) },
                 enabled = !busy,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                buttonSize = if (shortScreen) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small
+                buttonSize = if (shortScreen) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small,
+                // Cutting a rest short is not the next thing to do, so only its end takes the accent.
+                colors = if (finished) ButtonDefaults.buttonColors()
+                    else ButtonDefaults.buttonColors(containerColor = Palette.SurfaceHover, contentColor = Palette.Text)
             ) {
-                Text(
-                    if (finished) "Continue" else "Skip",
-                    style = edgeLabelStyle,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                EdgeLabel(if (finished) "Continue" else "Skip")
             }
         }
+    }
+}
+
+/**
+ * The time of day, turning to ink where the fill stands behind it. It has no backing of its own: nothing
+ * scrolls under it here, and the backing's curved edge cut the tops off the countdown on a small face.
+ */
+@Composable
+private fun RestTimeText(progress: Float, endsAtEpochMs: Long) {
+    val level = countdownProgress(progress, endsAtEpochMs)
+    FaceClock(Palette.Muted, Modifier.drawWithContent {
+        clipRect(bottom = size.height * (1f - level)) { this@drawWithContent.drawContent() }
+    })
+    if (level > 0f) FaceClock(Palette.OnAccent, Modifier.clearAndSetSemantics {}.drawWithContent {
+        clipRect(top = size.height * (1f - level)) { this@drawWithContent.drawContent() }
+    })
+}
+
+@Composable
+private fun FaceClock(color: Color, modifier: Modifier) {
+    val style = TimeTextDefaults.timeTextStyle(color = color)
+    Box(modifier.fillMaxSize()) {
+        TimeText(backgroundColor = Color.Transparent) { time -> timeTextCurvedText(time, style) }
+    }
+}
+
+/** What comes after the rest: the exercise where there is room for its name, then its set and load. */
+@Composable
+private fun NextUpLines(nextUp: NextUp, compact: Boolean, shortScreen: Boolean, onFill: Boolean) {
+    val ink = if (onFill) Palette.OnAccent else Palette.Text
+    val style = MaterialTheme.typography.labelSmall.copy(
+        fontSize = if (shortScreen) 12.sp else 13.sp,
+        lineHeight = if (shortScreen) 14.sp else 16.sp
+    )
+    val spokenLoad = nextUp.loadDetail ?: nextUp.workingLoadDetail?.let { "working $it" }
+    val spoken = listOfNotNull("Next up: ${nextUp.exerciseName}", nextUp.detail, spokenLoad).joinToString(", ")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Named only when it fits whole; the set line below still shows.
+        if (!compact) FittedText(
+            listOf(nextUp.exerciseName),
+            modifier = Modifier.widthIn(max = 180.dp),
+            style = style.copy(fontWeight = FontWeight.SemiBold),
+            color = ink,
+            textAlign = TextAlign.Center
+        )
+        FittedText(
+            nextUp.detailForms(compact),
+            modifier = Modifier.widthIn(max = if (compact) 160.dp else 188.dp).semantics { contentDescription = spoken },
+            style = style,
+            color = if (compact || onFill) ink else Palette.Muted,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -205,13 +187,15 @@ private fun RestAdjustButton(label: String, description: String, enabled: Boolea
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
+        modifier = Modifier.requiredSize(48.dp).semantics { contentDescription = description },
         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Palette.SurfaceHover, contentColor = Palette.Text)
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
+/** Share of the type size the clock takes up: digits have no descenders, and the room under them goes to the buttons. */
+private const val DIGIT_HEIGHT = 0.84f
 // Below this width (for example 40 mm faces) the large numerals push the rest controls into the bezel.
 private const val COMPACT_WATCH_DP = 200
 private const val SHORT_WATCH_DP = 180

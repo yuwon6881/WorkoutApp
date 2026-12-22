@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo } from 'react';
-import { CalendarDays, RotateCcw, Trash2 } from 'lucide-react';
+import { RotateCcw, Trash2 } from 'lucide-react';
 import type { DraftWorkout, Exercise, ImportDraft } from '../types';
 import { previewReach, type ExerciseEditing } from '../lib/exerciseEditScope';
 import { applyExerciseEdits } from '../lib/exerciseBatchEdit';
@@ -115,6 +115,13 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
           if (++attempts < 30) window.setTimeout(tryFocus, 20);
           return;
         }
+        // A folded exercise holds none of the fields an issue can point at, so it is opened first.
+        const folded = exerciseNode?.querySelector<HTMLElement>('.exercise-fold[aria-expanded="false"]');
+        if (folded && ++attempts < 30) {
+          folded.click();
+          window.setTimeout(tryFocus, 20);
+          return;
+        }
         const scope = exerciseNode ?? dayNode;
         let destination: HTMLElement;
         let highlight: HTMLElement;
@@ -224,14 +231,9 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
   return <>
     <section className="panel import-program-card ptl-timeline-card" data-editor-mode={editorMode}>
       <div className="section-heading import-program-heading ptl-header">
-        {/* The icon belongs to the one-line kicker, not to the title block: beside a labelled name
-            field it would float against three rows of text. */}
         <div className="import-program-title ptl-title-block">
           <div className="ptl-title-content">
-            <span className="ptl-kicker-row">
-              <span className="ptl-icon-tile" aria-hidden="true"><CalendarDays size={15} /></span>
-              <span className="import-program-kicker ptl-kicker">Program timeline · {weeks.length} {weeks.length === 1 ? 'week' : 'weeks'}</span>
-            </span>
+            <span className="ptl-kicker">{weeks.length} {weeks.length === 1 ? 'week' : 'weeks'}</span>
             {editableProgramName
               ? <Field
                   label="Program name"
@@ -244,7 +246,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
               : <h2 className="ptl-title-text">{draft.programName}</h2>}
           </div>
         </div>
-        <div className="import-program-actions ptl-actions-group">
+        {(onAcceptProgram || onRestoreDraft || onDiscardDraft) && <div className="import-program-actions ptl-actions-group">
           <div className="ptl-actions-row">
             {onAcceptProgram && !acceptable && blockedAction && (
               <Button variant="secondary" onClick={blockedAction.onClick} className="ptl-primary-btn">
@@ -284,7 +286,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
               {actionHint ?? 'Resolve review items before creating the program'}
             </p>
           )}
-        </div>
+        </div>}
       </div>
 
       <ProgramStructureBar structure={structure} />

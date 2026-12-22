@@ -11,6 +11,8 @@
   margin: 0;
 }
 
+.pp-workouts-page .program-section > .section-heading { margin-bottom: 0; }
+
 /* =============================================================================
    1. Import-ready and in-progress banner
    ============================================================================= */
@@ -287,20 +289,6 @@
   text-align: left;
 }
 
-.pp-library-empty-icon {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  box-shadow: var(--shadow);
-}
-
 .pp-library-empty-text {
   display: flex;
   flex-direction: column;
@@ -350,13 +338,6 @@
     align-items: flex-start;
     gap: 12px;
     flex: 0 0 auto;
-  }
-
-  .pp-library-empty-icon {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    margin-top: 2px;
   }
 
   .pp-library-empty-actions {

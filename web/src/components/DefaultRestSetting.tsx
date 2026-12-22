@@ -2,7 +2,7 @@ import type { Preferences } from '../types';
 import { SettingRow } from './ui/SettingRow';
 import { Select } from './ui/Select';
 
-const DEFAULT_REST_SECONDS = 90;
+export const DEFAULT_REST_SECONDS = 90;
 const CHOICES = [30, 45, 60, 90, 120, 150, 180, 240, 300];
 
 export function restChoiceLabel(seconds: number): string {

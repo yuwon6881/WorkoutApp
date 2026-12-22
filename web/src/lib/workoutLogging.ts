@@ -54,8 +54,18 @@ export function advanceTarget(
   return options.nextExercise ? target : null;
 }
 
-// What the rest leads into, shown under the countdown so the next plate change can start early.
-export function nextUpText(draft: Session, exerciseIndex: number, unit: Unit): string | null {
+export type NextUp = {
+  exerciseId: string;
+  setId: string;
+  name: string;
+  /** It belongs to the exercise asked about, whose name is already on screen. */
+  here: boolean;
+  /** "set 2 · 60 kg × 8", or "warm-up 1 · 40 kg × 8". */
+  detail: string;
+};
+
+// What the rest leads into, shown with the countdown so the next plate change can start early.
+export function nextUpSet(draft: Session, exerciseIndex: number, unit: Unit): NextUp | null {
   const exercise = draft.exercises[exerciseIndex];
   const pending = nextPendingSet(exercise);
   let target = pending >= 0 ? { exercise, setIndex: pending } : null;
@@ -66,8 +76,20 @@ export function nextUpText(draft: Session, exerciseIndex: number, unit: Unit): s
     target = { exercise: draft.exercises[fallback], setIndex: nextPendingSet(draft.exercises[fallback]) };
   }
   const { label, warmup } = setNumberLabel(target.exercise, target.setIndex);
-  const summary = setSummary(target.exercise, target.exercise.sets[target.setIndex], unit);
-  return `${target.exercise.name} · ${warmup ? `warm-up ${label.slice(1)}` : `set ${label}`}${summary ? ` · ${summary}` : ''}`;
+  const set = target.exercise.sets[target.setIndex];
+  const summary = setSummary(target.exercise, set, unit);
+  return {
+    exerciseId: target.exercise.id,
+    setId: set.id,
+    name: target.exercise.name,
+    here: target.exercise === exercise,
+    detail: `${warmup ? `warm-up ${label.slice(1)}` : `set ${label}`}${summary ? ` · ${summary}` : ''}`
+  };
+}
+
+export function nextUpText(draft: Session, exerciseIndex: number, unit: Unit): string | null {
+  const next = nextUpSet(draft, exerciseIndex, unit);
+  return next && `${next.name} · ${next.detail}`;
 }
 
 export { loggedWorkingShare } from './workoutShare';

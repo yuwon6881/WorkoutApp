@@ -1,194 +1,97 @@
+/* Overview's headline (NextWorkoutHero.tsx, PlannedWorkoutHero.tsx): the workout to do next, or the
+   one under way. On a phone it stands on the page itself, with the name set large and one full-width
+   action; from the medium tier it is a card. Everything inside is separated by space and hairlines. */
 .panel.next-workout-hero {
   position: relative;
   display: flex;
   flex-direction: column;
   container-type: inline-size;
-  gap: 16px;
-  padding: 24px 28px;
+  gap: 20px;
+  padding: 28px 32px;
   background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  transition: border-color var(--motion-control) ease, box-shadow var(--motion-control) ease;
 }
 
-.next-workout-hero.is-active {
-  border-color: var(--accent-border);
-  background: color-mix(in srgb, var(--surface) 96%, var(--accent));
+/* The name and figure lead, the plan or the open workout's next step follows, the action closes. */
+.hero-layout {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "head figure" "plan plan" "start start";
+  gap: 16px 12px;
+  align-items: start;
 }
+.hero-head { grid-area: head; display: flex; flex-direction: column; min-width: 0; }
+.hero-layout > .workout-figure { grid-area: figure; }
+.hero-layout > .hero-plan,
+.hero-layout > .hero-now { grid-area: plan; }
+.hero-layout > .hero-start { grid-area: start; }
 
-.panel.next-workout-hero.is-actionable {
-  cursor: pointer;
-  user-select: none;
-  transition: border-color var(--motion-control) ease, background-color var(--motion-control) ease, box-shadow var(--motion-control) ease, transform var(--motion-control) var(--motion-ease);
-}
-
-.panel.next-workout-hero.is-actionable:hover {
-  border-color: var(--border-hover);
-  background-color: var(--surface-hover);
-  transform: translateY(-1px);
-}
-
-.panel.next-workout-hero.is-actionable:active {
-  transform: scale(0.995);
-}
-
-.panel.next-workout-hero.is-actionable:has(.hero-card-trigger:focus-visible) {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft-glow);
-}
-
-.hero-card-trigger {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: pointer;
-}
-
-.hero-card-trigger:focus-visible {
-  outline: none;
-  box-shadow: none;
+/* Room for two columns: the workout on the leading side, its exercises on the other. */
+@container (min-width: 620px) {
+  .hero-layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas: "head plan" "figure plan" "start plan";
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 20px 40px;
+  }
+  .hero-layout > .workout-figure { align-self: center; }
+  /* An open workout has one next step rather than a list, so its figure takes the other side. */
+  .is-active > .hero-layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "head figure" "plan figure" "start figure";
+  }
 }
 
 .hero-eyebrow {
   display: flex;
-  align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
-}
-
-.hero-eyebrow-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  flex: 1;
+  align-items: baseline;
+  gap: 2px 8px;
   min-width: 0;
-}
-
-.hero-card-cue {
-  flex: none;
-  margin-left: auto;
-  color: var(--muted);
-  transition: transform var(--motion-control) var(--motion-ease), color var(--motion-control) ease;
-}
-
-.panel.next-workout-hero.is-actionable:hover .hero-card-cue {
-  color: var(--text);
-  transform: translateX(2px);
 }
 
 .hero-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  color: var(--muted);
   font-size: var(--font-secondary);
-  font-weight: 620;
-  letter-spacing: -0.005em;
-  text-transform: none;
-  color: var(--muted);
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  font-weight: 600;
 }
-
-.hero-status-pill.active-pill {
-  color: var(--accent);
-  font-weight: 680;
-}
-
-.hero-status-pill.active-pill::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  display: inline-block;
-}
-
-.hero-status-pill.paused-pill {
-  color: var(--muted);
-}
-
-.hero-status-pill.finished-pill {
-  color: var(--accent);
-  font-weight: 680;
-}
+.hero-status-pill.active-pill,
+.hero-status-pill.finished-pill { color: var(--accent); }
 
 .hero-program-pill {
-  display: inline-block;
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  color: var(--muted);
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   max-width: 100%;
-  text-align: left;
-}
-
-.hero-program-pill::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--border-hover);
-}
-
-.hero-body {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 20px;
-}
-
-@container (max-width: 580px) {
-  .hero-body {
-    flex-direction: column;
-    gap: 14px;
-  }
-  .hero-muscles-col {
-    width: 100%;
-  }
-}
-
-.hero-meta-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hero-title {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  margin: 6px 0 0;
   color: var(--text);
-  line-height: 1.18;
+  font-size: clamp(38px, 12.5vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.052em;
+  line-height: 1;
   overflow-wrap: break-word;
-  word-break: normal;
-  min-width: 0;
+  text-wrap: balance;
+}
+/* A long name (HeroTitle.tsx) steps down so it stays three or four lines beside the figure. */
+.hero-title.long { font-size: 28px; letter-spacing: -0.04em; line-height: 1.08; }
+@supports (width: 1cqi) {
+  .hero-title { font-size: clamp(34px, 13cqi, 52px); }
+  .hero-title.long { font-size: clamp(26px, 8.6cqi, 40px); }
 }
 
 .hero-description {
-  margin: 0;
-  font-size: 14px;
+  max-width: 540px;
+  margin: 10px 0 0;
   color: var(--muted);
   line-height: 1.5;
-  max-width: 540px;
   overflow-wrap: anywhere;
 }
 
@@ -196,164 +99,88 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  margin-top: 4px;
+  gap: 2px 14px;
+  margin-top: 14px;
 }
-
 .hero-count-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-secondary);
   color: var(--muted);
+  font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
+.hero-count-item strong { color: var(--text); font-weight: 650; }
+.hero-count-item .workout-elapsed-clock { color: var(--text); font: inherit; font-weight: 650; }
+.hero-count-item .workout-elapsed-clock svg { display: none; }
+.hero-muscles { margin: 2px 0 0; color: var(--muted); }
 
-.hero-count-item strong {
-  color: var(--text);
-  font-weight: 680;
-}
-
-.hero-focus-text {
-  color: var(--muted);
-}
-
-.hero-muscles-col {
-  flex-shrink: 0;
-}
-
-.hero-muscle-thumbs {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.hero-muscle-crop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 52px;
-  max-width: 76px;
-}
-
-.hero-thumb-svg {
-  width: 44px;
-  height: 48px;
-  border-radius: 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  padding: 2px;
-}
-
-.hero-muscle-name {
-  font-size: var(--font-secondary);
-  font-weight: 550;
-  color: var(--muted);
-  text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  width: 100%;
-  line-height: 1.25;
-}
-
-.hero-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  padding-top: 6px;
-  margin-top: auto;
-}
-
-.hero-error {
-  margin: 0;
-}
-
-.hero-action-btn {
-  min-height: 44px;
+.hero-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; }
+.hero-error { margin: 0; }
+.hero-action-btn.button {
+  min-height: 48px;
   padding: 11px 24px;
-  border-radius: var(--radius-control);
-  font-size: 14px;
-  font-weight: 680;
-  letter-spacing: -0.005em;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  font-weight: 650;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-
-@media (max-width: 639px) {
-  /* The program line sits under the status on phones, so the inline separator would dangle. */
-  .hero-eyebrow { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .panel.next-workout-hero.is-actionable .hero-eyebrow { flex-direction: row; align-items: flex-start; gap: 8px; }
-  .hero-eyebrow-meta { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .hero-program-pill::before { content: none; }
-  .panel.next-workout-hero {
-    padding: 20px 18px;
-    gap: 14px;
-  }
-  .hero-body {
-    flex-direction: column;
-    gap: 14px;
-  }
-  .hero-title {
-    font-size: 25px;
-    line-height: 1.2;
-  }
-  .hero-muscles-col {
-    width: 100%;
-  }
-  .hero-action-btn {
-    width: 100%;
-    justify-content: center;
-    min-height: 48px;
-  }
+.hero-action-btn.hero-start.button {
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  border-radius: 16px;
+  font-size: 17px !important;
+  letter-spacing: -0.015em;
+}
+/* One control, a whole card to tap: the button's hit area covers the card. A transform or filter on
+   the button would make it the hit area's frame and shrink it mid-press, so its states are colour only. */
+.hero-start.button::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
+.hero-action-btn.hero-start.button:is(:hover, :active):not(:disabled) { transform: none; filter: none; }
+.hero-action-btn.hero-start.button:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--bg)); }
+.next-workout-hero.is-planned,
+.next-workout-hero.is-active { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .panel.next-workout-hero:is(.is-planned, .is-active):hover { border-color: var(--border-hover); }
 }
 
-
-/* The open workout's next step (ActiveWorkoutNow.tsx): the exercise and set the lifter is on, and
-   a running rest draining beside it, so the card says where training stands without opening it. */
+/* The open workout's next step (ActiveWorkoutNow.tsx): the set the lifter is on and, while one runs,
+   the rest draining across the row's lower edge. */
 .hero-now {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+  gap: 16px;
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
 }
-.hero-now-text { display: grid; gap: 1px; min-width: 0; }
-.hero-now-label { color: var(--accent); font-size: var(--font-secondary); font-weight: 650; }
-.hero-now-text strong { overflow: hidden; color: var(--text); font-size: 15px; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
+.hero-now-text { display: grid; gap: 2px; min-width: 0; }
+.hero-now-label,
 .hero-now-step { color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; }
+.hero-now-text strong { color: var(--text); font-size: 20px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; overflow-wrap: anywhere; }
 .hero-now-rest {
-  position: relative;
-  display: inline-flex;
   flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px 3px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
   color: var(--accent);
-  font-size: 17px;
+  font-size: 34px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1;
 }
-.hero-now-track { position: absolute; right: 12px; bottom: 6px; left: 12px; height: 2px; border-radius: 2px; background: var(--accent-border); }
-.hero-now-track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left center; transition: transform 1s linear; }
+.hero-now-track { position: absolute; right: 0; bottom: -2px; left: 0; height: 3px; overflow: hidden; }
+.hero-now-track > span { display: block; height: 100%; background: var(--accent); transform-origin: left center; transition: transform 1s linear; }
 @media (prefers-reduced-motion: reduce) {
   .hero-now-track > span { transition: none; }
-  .panel.next-workout-hero.is-actionable,
-  .hero-card-cue { transition: none; transform: none; }
+}
+
+@media (max-width: 639px) {
+  .panel.next-workout-hero {
+    gap: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .hero-program-pill { flex: 1 0 100%; }
+  .hero-layout > .workout-figure { --muscle-thumb-gap: var(--bg); margin-top: 4px; }
+  .hero-footer { flex-direction: column; align-items: stretch; }
+  .hero-footer .hero-action-btn { width: 100%; }
 }

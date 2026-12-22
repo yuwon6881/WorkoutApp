@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { SessionExercise } from '../types';
+import type { Exercise, SessionExercise } from '../types';
 import { Button } from './ui/Button';
 import { useReducedMotion } from './ui/Motion';
 import { useWindowTier } from '../lib/breakpoints';
 import { supersetLayout } from '../lib/supersets';
+import { lineThumbMuscle } from '../lib/muscleThumbTarget';
+import { MuscleFill } from './MuscleFill';
 import { previewOrder, useStripReorder } from './useStripReorder';
-
-const RING = 2 * Math.PI * 16;
 
 // Working sets decide an exercise's progress; an all-warm-up exercise counts its warm-ups.
 function countedSets(exercise: SessionExercise) {
@@ -20,8 +20,11 @@ function isComplete(exercise: SessionExercise) {
   return counted.length > 0 && counted.every(set => set.done);
 }
 
+/// The session's exercises as tabs. Each shows the muscle it trains, filling as its sets are logged
+/// (MuscleFill.tsx), with a check once every set is in; a superset partner also shows its place (A1).
 export function WorkoutExerciseStrip({
   exercises,
+  catalog = [],
   activeIndex,
   onSelect,
   onAdd,
@@ -29,6 +32,8 @@ export function WorkoutExerciseStrip({
   onMove
 }: {
   exercises: SessionExercise[];
+  /** The exercise library, when it is on the device, for each tab's muscle. */
+  catalog?: Exercise[];
   activeIndex: number;
   onSelect: (index: number) => void;
   onAdd: () => void;
@@ -132,20 +137,10 @@ export function WorkoutExerciseStrip({
               {...itemProps(index)}
               onClick={() => onSelect(index)}
             >
-              <span className="workout-strip-ring" aria-hidden="true">
-                <svg className="ring-svg" viewBox="0 0 36 36">
-                  <circle className="ring-track" cx="18" cy="18" r="16" />
-                  <circle
-                    className="ring-value"
-                    cx="18"
-                    cy="18"
-                    r="16"
-                    strokeDasharray={RING}
-                    strokeDashoffset={RING * (1 - progress)}
-                  />
-                </svg>
-                {slot ? <span className="workout-strip-position">{slot.group}{slot.position}</span>
-                  : completed ? <Check size={14} strokeWidth={3} /> : <span>{shownAt + 1}</span>}
+              <span className="workout-strip-figure" aria-hidden="true">
+                <MuscleFill muscle={lineThumbMuscle(exercise.name, catalog.find(item => item.id === exercise.exerciseId))} progress={progress} />
+                {slot && <span className="workout-strip-position">{slot.group}{slot.position}</span>}
+                {completed && <span className="workout-strip-check"><Check size={11} strokeWidth={3.4} /></span>}
               </span>
               <span className="workout-strip-text">
                 <span className="workout-strip-name">{exercise.name}</span>

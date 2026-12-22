@@ -16,6 +16,8 @@ internal class ChangeWaiter(
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     /** The settings last read in full; an answer naming others means they must be read again. */
     private val knownSettings: () -> String? = { null },
+    /** True when this watch holds nothing to show, as after its own finish was saved: the next read is due now. */
+    private val unread: () -> Boolean = { false },
     /** When a queue WorkoutApp refused is next worth sending, on [clock]; there is nothing to do for it before. */
     private val nextSendAtMs: () -> Long = { 0L },
     private val pause: suspend (Long) -> Unit = { delay(it) },
@@ -56,6 +58,7 @@ internal class ChangeWaiter(
                     withTimeoutOrNull(retryIn) { store.state.first { it.pending.isEmpty() } } ?: return true
                     continue
                 }
+                if (unread()) return true
                 val knownSnapshot = store.readSnapshot()
                 val known = knownSnapshot?.session
                 val sinceFocusAt = knownSnapshot?.activeExerciseUpdatedAt ?: FocusPolicy.FOCUS_EPOCH

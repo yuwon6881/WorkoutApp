@@ -8,6 +8,7 @@ namespace Workout.Api.Endpoints;
 public sealed record WatchPairingStartInput(string DeviceId, string DeviceName, string DeviceToken);
 public sealed record WatchPairingStatusInput(Guid PairingId, string DeviceToken);
 public sealed record WatchPairingApproveInput(string Code);
+public sealed record WatchStartInput(Guid TemplateId, Guid MutationId);
 public sealed record WatchFinishInput(int Revision, Guid MutationId, DateTimeOffset FinishedAt);
 
 public static class WatchEndpoints
@@ -38,7 +39,7 @@ public static class WatchEndpoints
             return Results.NoContent();
         });
 
-        app.MapGet("/api/watch/active", async (AppDb db, WorkoutService workouts, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/watch/active", async (AppDb db, WatchLiveWorkoutService live, HttpContext http, CancellationToken ct) =>
         {
             var user = await db.Users.AsNoTracking().SingleAsync(item => item.Id == db.CurrentUser, ct);
             var tag = await WatchActiveTag.Compute(db, user, ct);
@@ -48,12 +49,10 @@ public static class WatchEndpoints
                 return Results.StatusCode(StatusCodes.Status304NotModified);
             }
             http.Response.Headers.ETag = tag;
-            // Read before the workout: a setting changed in between then shows as a newer tag and is read again.
-            var settings = await WatchActiveTag.Settings(db, ct);
-            // workouts.Active already attaches the active gym's resolved load rules via WithLoadGrids.
-            var session = await workouts.Active(ct);
-            return Results.Ok(new { unit = user.Unit, restSeconds = user.RestSeconds, trackRir = user.TrackRir, settings, session });
+            return Results.Ok(await live.Get(user, ct));
         });
+        app.MapPost(WatchAuthentication.StartPath, async (WatchStartInput input, WatchLiveWorkoutService live, CancellationToken ct)
+            => Results.Ok(await live.Start(input.TemplateId, input.MutationId, ct)));
         app.MapGet("/api/watch/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct)
             => Results.Ok(await WatchWorkoutAccess.ActiveSession(workouts, id, ct)));
         app.MapPatch("/api/watch/workouts/{id:guid}/sets/{setId:guid}", async (Guid id, Guid setId, JsonElement payload,

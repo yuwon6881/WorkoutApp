@@ -98,6 +98,8 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const target = setTarget(set, targetPlan, exercise, unit, trackRir);
   const prescribedPercentage = percentagePrescription(targetPlan?.loadText, targetPlan?.notes);
   const targetDescription = `set-target-reason-${set.id}`;
+  // The target load only speaks up while the entered one differs from it.
+  const offTarget = target.load !== null && set.weightKg !== set.suggestion?.suggestedLoadKg;
   // The next load the exercise allows: its own weight list when it has one, else its increment.
   const hasList = Boolean(availableLoadsKg?.length);
   const fixedLoad = !hasList && stepKg <= 0;
@@ -146,7 +148,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
         <span className="target-text">{target.reps}</span>
         {prescribedPercentage && <small className="set-percentage-target">{prescribedPercentage}</small>}
         {partialTechnique && <small className="set-technique-note">{partialTechnique}</small>}
-        {target.load && <small className="suggestion-text">{target.load}</small>}
+        {target.load && <small className={`suggestion-text ${offTarget ? 'differs' : ''}`.trim()}>{target.load}</small>}
         {target.reason && <span id={targetDescription} className="sr-only">{target.reason}</span>}
       </div>
 

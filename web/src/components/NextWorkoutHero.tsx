@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
 import type { Bootstrap, ProgramSummary } from '../types';
 import { ApiError, api } from '../lib/api';
 import { capProgramName } from '../lib/programName';
@@ -7,7 +6,9 @@ import { nextWorkout } from '../lib/nextWorkout';
 import { getPlannedMuscleCredits } from '../lib/programMuscles';
 import { passableRestDayIds, passRestDaysInOrder, programDayActionInput } from '../lib/programDayState';
 import { Button } from './ui/Button';
-import { MuscleThumb } from './MuscleThumb';
+import { HeroTitle } from './HeroTitle';
+import { WorkoutFigure } from './WorkoutFigure';
+import { HeroMuscleNames, PlannedWorkoutHero } from './PlannedWorkoutHero';
 import { NextWorkoutPlan } from './NextWorkoutPlan';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import { ActiveWorkoutNow } from './ActiveWorkoutNow';
@@ -71,7 +72,7 @@ function HeroStatusCard({
 
       <div className="hero-body">
         <div className="hero-meta-col">
-          <h2 className="hero-title">{title}</h2>
+          <HeroTitle name={title} />
           <p className="hero-description">{description}</p>
         </div>
       </div>
@@ -147,22 +148,6 @@ function RestDayHero({
   );
 }
 
-function HeroMuscles({ muscles }: { muscles: { muscle: string; sets: number }[] }) {
-  if (muscles.length === 0) return null;
-  return (
-    <div className="hero-muscles-col" aria-label="Target muscles">
-      <div className="hero-muscle-thumbs">
-        {muscles.map(m => (
-          <div key={m.muscle} className="hero-muscle-crop" title={`${m.muscle} (${m.sets} planned sets)`}>
-            <MuscleThumb muscle={m.muscle} shade={1} aspect={1} className="hero-thumb-svg" />
-            <span className="hero-muscle-name">{m.muscle}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, onProgram, onChanged }: NextWorkoutHeroProps) {
   const activeWorkout = data.activeWorkout?.active ? data.activeWorkout : null;
   const program = data.activeProgram;
@@ -196,16 +181,15 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
 
     return (
       <section className="panel next-workout-hero is-active" aria-label="Active workout in progress">
-        <div className="hero-eyebrow">
-          <span className={`hero-status-pill ${isPaused ? 'paused-pill' : 'active-pill'}`}>
-            {isPaused ? 'Workout paused' : 'In progress'}
-          </span>
-          {program && <span className="hero-program-pill" title={program.name}>{capProgramName(program.name)}</span>}
-        </div>
-
-        <div className="hero-body">
-          <div className="hero-meta-col">
-            <h2 className="hero-title">{activeWorkout.name}</h2>
+        <div className="hero-layout">
+          <div className="hero-head">
+            <div className="hero-eyebrow">
+              <span className={`hero-status-pill ${isPaused ? 'paused-pill' : 'active-pill'}`}>
+                {isPaused ? 'Workout paused' : 'In progress'}
+              </span>
+              {program && <span className="hero-program-pill" title={program.name}>{capProgramName(program.name)}</span>}
+            </div>
+            <HeroTitle name={activeWorkout.name} />
             <div className="hero-factual-counts">
               <span className="hero-count-item">
                 <WorkoutElapsed session={activeWorkout} finishedAt={null} />
@@ -217,15 +201,11 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
                 <strong>{activeWorkout.exercises.length}</strong> {activeWorkout.exercises.length === 1 ? 'exercise' : 'exercises'}
               </span>
             </div>
+            <HeroMuscleNames muscles={topMuscles} />
           </div>
-
-          <HeroMuscles muscles={topMuscles} />
-        </div>
-
-        <ActiveWorkoutNow session={activeWorkout} />
-
-        <div className="hero-footer">
-          <Button variant="primary" className="hero-action-btn" aria-label={`Resume ${activeWorkout.name}`} onClick={onResume}>
+          <WorkoutFigure muscles={topMuscles} />
+          <ActiveWorkoutNow session={activeWorkout} />
+          <Button variant="primary" className="hero-action-btn hero-start" aria-label={`Resume ${activeWorkout.name}`} onClick={onResume}>
             Resume workout
           </Button>
         </div>
@@ -277,56 +257,39 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
     }
 
     return (
-      <section className="panel next-workout-hero is-actionable" aria-label="Next planned workout">
-        <Button
-          presentation="plain"
-          className="hero-card-trigger"
-          aria-label={`Start ${next.name}`}
-          onClick={() => onStart(next.id)}
-        />
-        <div className="hero-eyebrow">
-          <div className="hero-eyebrow-meta">
-            <span className="hero-status-pill planned-pill">
-              Next workout
+      <PlannedWorkoutHero
+        name={next.name}
+        muscles={topMuscles}
+        onStart={() => onStart(next.id)}
+        eyebrow={<>
+          <span className="hero-status-pill planned-pill">Next workout</span>
+          {program ? (
+            <span className="hero-program-pill" title={`${program.name} · Week ${week}`}>
+              {capProgramName(program.name)} · Week {week}
             </span>
-            {program ? (
-              <span className="hero-program-pill" title={`${program.name} · Week ${week}`}>
-                {capProgramName(program.name)} · Week {week}
-              </span>
-            ) : focus ? (
-              <span className="hero-program-pill">{focus}</span>
-            ) : null}
-          </div>
-          <ChevronRight size={18} aria-hidden="true" className="hero-card-cue" />
-        </div>
-
-        <div className="hero-body">
-          <div className="hero-meta-col">
-            <h2 className="hero-title">{next.name}</h2>
-            <div className="hero-factual-counts">
-              {exerciseCount > 0 && (
-                <span className="hero-count-item">
-                  <strong>{exerciseCount}</strong> {exerciseCount === 1 ? 'exercise' : 'exercises'}
-                </span>
-              )}
-              {plannedWorkingSetsCount !== null && (
-                <span className="hero-count-item">
-                  <strong>{plannedWorkingSetsCount}</strong> working {plannedWorkingSetsCount === 1 ? 'set' : 'sets'}
-                </span>
-              )}
-              {focus && (
-                <span className="hero-count-item hero-focus-text">
-                  Target: <strong>{focus}</strong>
-                </span>
-              )}
-            </div>
-          </div>
-
-          <HeroMuscles muscles={topMuscles} />
-        </div>
-
-        <NextWorkoutPlan data={data} templateId={next.id} unconfirmed={unconfirmed} />
-      </section>
+          ) : focus ? (
+            <span className="hero-program-pill">{focus}</span>
+          ) : null}
+        </>}
+        counts={<>
+          {exerciseCount > 0 && (
+            <span className="hero-count-item">
+              <strong>{exerciseCount}</strong> {exerciseCount === 1 ? 'exercise' : 'exercises'}
+            </span>
+          )}
+          {plannedWorkingSetsCount !== null && (
+            <span className="hero-count-item">
+              <strong>{plannedWorkingSetsCount}</strong> working {plannedWorkingSetsCount === 1 ? 'set' : 'sets'}
+            </span>
+          )}
+          {focus && (
+            <span className="hero-count-item hero-focus-text">
+              Target: <strong>{focus}</strong>
+            </span>
+          )}
+        </>}
+        plan={<NextWorkoutPlan data={data} templateId={next.id} expected={exerciseCount} unconfirmed={unconfirmed} />}
+      />
     );
   }
 

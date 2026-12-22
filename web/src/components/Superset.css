@@ -68,17 +68,6 @@
   line-height: 1.3;
 }
 
-/* A paired exercise's position ("C1") in the header icon slot: same box as the icon it replaces. */
-.import-exercise-heading .import-exercise-icon.superset-position {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Builder card field trigger: quiet secondary pill */
 .superset-trigger {
   width: 100%;
@@ -96,6 +85,12 @@
   transition: background-color var(--motion-control) ease,
               border-color var(--motion-control) ease,
               color var(--motion-control) ease;
+}
+
+/* The smallest phones have room for the words or the icon beside the rest field, not both. */
+@media (max-width: 359px) {
+  .button.superset-trigger { padding-inline: 12px; }
+  .button.superset-trigger > svg { display: none; }
 }
 
 .superset-trigger:hover:not(:disabled) {

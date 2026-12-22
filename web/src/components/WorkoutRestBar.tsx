@@ -4,16 +4,18 @@ import { showClock } from '../lib/training';
 import { remainingRestSeconds, restTimer, type RestState } from '../lib/restTimer';
 import { REST_OVER_MS, restPhase, restShareLeft } from '../lib/restDisplay';
 import { useVisibleClock } from '../lib/useVisibleClock';
+import type { NextUp } from '../lib/workoutLogging';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
 
-/// The rest countdown, in the trailing half of the workout header's status row. That row keeps its
-/// height whether or not a rest runs, so starting or ending a rest never moves the sets below it.
-/// The clock drains a track beneath it; a rest that runs out says so for a moment after its chime.
+/// The rest countdown, beside the workout's name where the header has room. The header keeps its
+/// height whether or not a rest runs, so starting or ending one never moves the sets below it. The
+/// clock drains a track beneath it; a rest that runs out says so for a moment after its chime. A
+/// phone hides this copy and shows the rest in the thumb zone (WorkoutRestDock.tsx).
 export function WorkoutRestBar({ rest, disabled, nextUp, onRestMutate }: {
   rest: RestState;
   disabled: boolean;
-  nextUp: string | null;
+  nextUp: NextUp | null;
   onRestMutate?: (action: RestAction, seconds?: number) => void;
 }) {
   const now = useVisibleClock(rest.endsAt > 0 && Date.now() - rest.endsAt < REST_OVER_MS, rest.endsAt);
@@ -32,7 +34,7 @@ export function WorkoutRestBar({ rest, disabled, nextUp, onRestMutate }: {
           <span style={{ transform: `scaleX(${restShareLeft(rest, now)})` }} />
         </span>
       </span>
-      {nextUp && phase === 'running' && <p className="rest-next">Next: {nextUp}</p>}
+      {nextUp && phase === 'running' && <p className="rest-next">Next: {nextUp.here ? '' : `${nextUp.name} · `}{nextUp.detail}</p>}
       {phase === 'running' && <RestAdjustButtons className="rest-bar-actions" variant="tertiary" disabled={disabled} onRestMutate={onRestMutate} />}
     </div>
   );

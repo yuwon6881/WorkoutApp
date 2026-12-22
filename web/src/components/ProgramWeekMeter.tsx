@@ -15,7 +15,7 @@ export function ProgramWeekMeter({ week, weeks, passedDays, totalDays }: {
   return <span className="program-week-meter">
     <span className="program-week-meter-row">
       <span className="program-week-meter-label">Week <strong>{week}</strong> of {weeks}</span>
-      {totalDays > 0 && <span className="program-week-meter-count" aria-hidden="true">{days} this week</span>}
+      {totalDays > 0 && <span className="program-week-meter-count" aria-hidden="true">{days}</span>}
     </span>
     {totalDays > 0 && <span className="program-week-meter-track" role="progressbar" aria-label="Days passed this week"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)} aria-valuetext={`${days} passed this week`}>

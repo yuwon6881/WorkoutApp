@@ -10,7 +10,7 @@ vi.mock('react', async importOriginal => {
   const react = await importOriginal<typeof import('react')>();
   return { ...react, useEffect: (effect: EffectCallback) => { controls.effects.push(effect); } };
 });
-vi.mock('./SettingsLayout', () => ({ SettingsNav: () => null, SettingsSection: ({ children }: { children: ReactNode }) => children }));
+vi.mock('./SettingsLayout', () => ({ SettingsMenu: () => null, settingsMenuId: String, settingsTitleId: String, SettingsSection: ({ children }: { children: ReactNode }) => children }));
 vi.mock('./ui/SegmentedControl', () => ({ SegmentedControl: (props: { label: string; onChange: (value: Unit) => Promise<void> }) => {
   if (props.label === 'Weight unit') controls.unit = props.onChange;
   return null;
@@ -37,7 +37,7 @@ beforeEach(() => {
 
 describe('opening Settings', () => {
   it('does not refresh Nutrition context automatically', () => {
-    renderToStaticMarkup(createElement(SettingsView, {
+    renderToStaticMarkup(createElement(SettingsView, { section: 'general', onSection: vi.fn(),
       account: { id: 'account', displayName: 'Lifter' }, preferences: { unit: 'kg', theme: 'dark', restAlerts: true },
       devicePreferences: defaultDevicePreferences, onDevicePreferences: vi.fn(), onPreferences: vi.fn(), notify: vi.fn(),
       onSignOut: vi.fn(), version: 'test'
@@ -54,7 +54,7 @@ describe('weight unit switch', () => {
     let finishSave!: () => void;
     const onPreferences = vi.fn(() => new Promise<void>(resolve => { events.push('save started'); finishSave = () => { events.push('saved'); resolve(); }; }));
     const onCatalogChanged = vi.fn(async () => { events.push('reload'); });
-    renderToStaticMarkup(createElement(SettingsView, {
+    renderToStaticMarkup(createElement(SettingsView, { section: 'general', onSection: vi.fn(),
       account: { id: 'account', displayName: 'Lifter' }, preferences: { unit: 'kg', theme: 'dark', restAlerts: true },
       devicePreferences: defaultDevicePreferences, onDevicePreferences: vi.fn(), onPreferences, notify: vi.fn(),
       onSignOut: vi.fn(), version: 'test', onCatalogChanged

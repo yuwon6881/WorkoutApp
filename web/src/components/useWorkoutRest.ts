@@ -99,8 +99,12 @@ export function useWorkoutRest({
     }
 
     try {
-      if (recovery) onRecoveryChange(await enqueueRest(accountId, draft.id, mutation, draft, nextRestState));
-      else await saveDirect(mutation);
+      const saved = await restTimer.whileSaving(async () => {
+        if (recovery) return enqueueRest(accountId, draft.id, mutation, draft, nextRestState);
+        await saveDirect(mutation);
+        return null;
+      });
+      if (saved) onRecoveryChange(saved);
     } catch (failure) {
       onError(failure instanceof Error ? failure.message : 'This rest change could not be saved.');
     }

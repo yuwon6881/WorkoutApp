@@ -1,10 +1,13 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../types';
 import { getExerciseCategory } from '../lib/exerciseCategory';
 import { buildExerciseSearchIndex, searchExerciseScores } from '../lib/exerciseSearch';
 import { ExerciseLibrary, hasActiveExerciseFilters } from './Exercises';
+
+// Nothing trained yet, already known.
+vi.mock('./useLastPerformed', () => ({ useLastPerformedRead: () => ({ map: new Map(), settled: true }) }));
 
 const sampleExercises: Exercise[] = [
   { id: 'ex-bench', slug: 'bench', name: 'Barbell bench press', muscle: 'Chest', equipment: 'Barbell', aliases: [], loadStepKg: 2.5, category: 'Free Weights' },
@@ -170,11 +173,11 @@ describe('ExerciseLibrary UI and grouping', () => {
   it('prints equipment only when it says more than the category', () => {
     const markup = renderToStaticMarkup(createElement(ExerciseLibrary, { exercises: sampleExercises }));
 
-    expect(markup).toContain('<span class="pill pill-equipment">Barbell</span>');
-    expect(markup).toContain('<span class="pill pill-equipment">Cable</span>');
+    expect(markup).toContain('<span>Barbell</span>');
+    expect(markup).toContain('<span>Cable</span>');
     // "Machine" under Machine and "Bodyweight" under Body Weight repeat their heading.
-    expect(markup).not.toContain('<span class="pill pill-equipment">Machine</span>');
-    expect(markup).not.toContain('<span class="pill pill-equipment">Bodyweight</span>');
+    expect(markup).not.toContain('<span>Machine</span>');
+    expect(markup).not.toContain('<span>Bodyweight</span>');
   });
 
   it('finds Pull-Up however the search is spelled', () => {
@@ -243,9 +246,8 @@ describe('ExerciseLibrary UI and grouping', () => {
     // Remaining 2 secondary muscles are abstracted to +2 with title attribute
     expect(markup).toContain('+2');
     expect(markup).toContain('title="Shoulders, Core"');
-    // Direct raw tags for remaining muscles are not rendered as individual pills
-    expect(markup).not.toContain('<span class="pill pill-muted">Shoulders</span>');
-    expect(markup).not.toContain('<span class="pill pill-muted">Core</span>');
+    // The remaining muscles are only counted, never written out beside the first one.
+    expect(markup).toMatch(/Chest<\/span>, Triceps <span title="Shoulders, Core">\+2<\/span>/);
   });
 });
 

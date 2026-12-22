@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_REGIONS } from '../components/bodyMapPaths';
-import { focusViewBox, MUSCLE_SIDE, parseViewBox, type ViewBox } from './muscleFocus';
+import { focusViewBox, MUSCLE_SIDE, parseViewBox, type ViewBox, figureViewBox } from './muscleFocus';
 
 const frame = parseViewBox(BODY_MAP_VIEW_BOX);
 const regionsFor = (muscle: string) => (MUSCLE_SIDE[muscle] === 'front' ? FRONT_REGIONS : BACK_REGIONS);
@@ -52,5 +52,21 @@ describe('muscle focus crop', () => {
 
   it('falls back to the whole figure for a missing plate', () => {
     expect(focusViewBox('Unknown', '', 4 / 3, frame)).toEqual(frame);
+  });
+});
+
+describe('figureViewBox', () => {
+  it('frames the torso for an upper day and the legs for a lower one, always at the full body width', () => {
+    const upper = figureViewBox([FRONT_REGIONS.Chest, FRONT_REGIONS.Shoulders], 0.8, frame);
+    const lower = figureViewBox([FRONT_REGIONS.Quads], 0.8, frame);
+    expect(upper.width).toBe(frame.width);
+    expect(upper.height).toBe(lower.height);
+    expect(upper.y).toBeLessThan(lower.y);
+    expect(contains(upper, 100, 100)).toBe(true);
+  });
+
+  it('shows the whole figure for a day that trains more than one crop holds, or nothing known', () => {
+    expect(figureViewBox([FRONT_REGIONS.Shoulders, BACK_REGIONS.Calves], 0.8, frame)).toEqual(frame);
+    expect(figureViewBox([], 0.8, frame)).toEqual(frame);
   });
 });

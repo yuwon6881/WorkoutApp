@@ -5,10 +5,7 @@
 .exercise-grid.render-windowed > article:nth-child(n + 9),
 .picker-list.render-windowed > article:nth-child(n + 9) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 180px;
-}
-@media (max-width: 639px) {
-  .exercise-grid.render-windowed > article:nth-child(n + 9) { contain-intrinsic-size: auto 102px; }
+  contain-intrinsic-size: auto 80px;
 }
 .history-windowed .history-item-wrap {
   content-visibility: auto;

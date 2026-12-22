@@ -17,7 +17,7 @@ const buildRevision = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? process.
 const apiTarget = process.env.WORKOUT_API ?? 'http://127.0.0.1:5183';
 // The shell's tab paths (app/useTabNavigation.ts) serve index.html, as vercel.json does in
 // production. Everything else keeps the multi-page behaviour: an unknown path is a real 404.
-const tabPaths = /^\/(?:settings|workouts|muscles|exercises|import)\/?(?:[?#].*)?$/;
+const tabPaths = /^\/(?:settings(?:\/[a-z]+)?|workouts|muscles|exercises|import)\/?(?:[?#].*)?$/;
 // Returns nothing on purpose: a function returned from these hooks is run as a later middleware.
 function serveTabShell(server: { middlewares: { use: (handler: (req: { url?: string }, res: unknown, next: () => void) => void) => void } }): void {
   server.middlewares.use((req, _res, next) => {

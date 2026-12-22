@@ -9,6 +9,14 @@ public sealed record NextWorkoutView(Guid Id, string Name, string Focus, int Wee
 
 public sealed partial class ProgramService
 {
+    /// The workout the app offers to start: the active program's next pending day, or without a program
+    /// the workout in the active slot or the first saved one.
+    public async Task<(ProgramLaunchView? Program, NextWorkoutView? Next)> UpNext(CancellationToken ct)
+    {
+        var (program, next) = await Launch(ct);
+        return program is null ? (null, await StandaloneNext(db, ct)) : (program, next);
+    }
+
     public static async Task<NextWorkoutView?> StandaloneNext(AppDb db, CancellationToken ct)
     {
         var candidate = await db.Templates.AsNoTracking()

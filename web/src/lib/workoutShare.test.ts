@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '../types';
-import { loggedWorkingShare } from './workoutShare';
+import { exerciseSetCounts, loggedWorkingShare } from './workoutShare';
 
 function sessionWithSets(sets: Array<{ warmup: boolean; done: boolean }>): Session {
   return {
@@ -55,5 +55,12 @@ describe('loggedWorkingShare', () => {
       { warmup: false, done: true },
     ]);
     expect(loggedWorkingShare(session)).toBe(1);
+  });
+});
+
+describe('exerciseSetCounts', () => {
+  it('counts working sets per exercise and leaves warm-ups out', () => {
+    const session = sessionWithSets([{ warmup: true, done: true }, { warmup: false, done: true }, { warmup: false, done: false }]);
+    expect(exerciseSetCounts(session)).toEqual([{ id: 'se-1', done: 1, total: 2 }]);
   });
 });

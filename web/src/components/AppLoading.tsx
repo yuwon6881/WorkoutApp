@@ -14,7 +14,7 @@ export function AppLoading({ onWorkout }: { onWorkout?: () => void }) {
         <div className="brand"><img src="/favicon.svg" alt="" /><span>Workout</span></div>
         <div className={onWorkout ? 'sidebar-action-wrap' : 'app-loading-action'}>
           {onWorkout ? <Button variant="primary" className="sidebar-action" aria-label="Start workout" onClick={onWorkout}>
-            <span className="sidebar-action-icon"><Play size={18} /></span><span className="sidebar-action-label">Start workout</span>
+            <Play size={20} className="sidebar-action-icon" aria-hidden="true" /><span className="sidebar-action-label">Start workout</span>
           </Button> : <Skeleton className="skeleton-action-button" />}
         </div>
         <div className="app-loading-nav">

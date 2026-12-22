@@ -300,41 +300,12 @@
 :root .day-detail-modal .day-editor-fields .field input:hover { border-color: var(--border-hover); }
 :root .day-detail-modal .day-editor-fields .field input:focus { border-color: var(--accent); }
 .day-detail-modal .import-exercise{border:1px solid var(--section-border);border-radius:12px;background:var(--surface-raised);box-shadow:none;margin:0 0 14px;padding:16px}
-.day-detail-modal .import-exercise-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-}
-.day-detail-modal .prescription-context-row { justify-content: flex-end; }
 .day-detail-modal .day-editor-fields { margin-bottom: 4px; }
 .import-exercise-dim-wrap{transition:opacity var(--motion-panel) ease}
 .import-exercise-dim-wrap.exercise-dimmed{opacity:.35}
 
 @media(max-width:639px){
   .modal.day-detail-modal{height:calc(94dvh - env(safe-area-inset-top, 0px));max-height:calc(94dvh - env(safe-area-inset-top, 0px))}
-  .day-detail-modal .import-exercise-actions{
-    display:grid;
-    grid-template-columns:minmax(0,1fr) 44px;
-    align-items:center;
-    gap:6px;
-    width:100%;
-    max-width:100%;
-    min-width:0;
-    flex-shrink:1;
-  }
-  .day-detail-modal .import-exercise-actions:has(.exercise-demo-pill){grid-template-columns:minmax(0,1fr) auto 44px}
-  .day-detail-modal .import-exercise-actions .import-rest-field{width:100%;max-width:100%;min-width:0;flex:0 1 auto}
-  .day-detail-modal .import-exercise-actions .import-rest-field .custom-select-wrap{width:100%;max-width:100%;min-width:0}
-  .day-detail-modal .import-exercise-actions .import-rest-field .custom-select-trigger{
-    width:100%;
-    max-width:100%;
-    min-width:0;
-    box-sizing:border-box;
-    justify-content:space-between;
-  }
-  .day-detail-modal .import-exercise-actions .exercise-demo-pill{width:100%;max-width:100%;min-width:0;padding-inline:8px;justify-content:center}
 }
 
 @media(max-width:1023px){

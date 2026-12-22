@@ -75,7 +75,6 @@ export const TrainingCalendarWeek = memo(function TrainingCalendarWeek(
                 </span>
               ) : (
                 <span className="day-status-disc rest" title="No workout recorded">
-                  <span className="rest-ring" aria-hidden="true" />
                   <span className="day-status-label">No workout</span>
                 </span>
               )}

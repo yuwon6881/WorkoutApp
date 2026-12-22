@@ -1,386 +1,96 @@
-/* ImportExerciseCard.css: Polished exercise card for day sheet editor (Task T9).
-   Obeying design system tokens, responsive contract 320-1920px, and both themes. */
-
-/* Card surface */
+/* One exercise in the day editor (ImportExerciseEditor.tsx). Folded it is only its heading
+   (ExerciseFold.css); open, the heading keeps its place and everything that can be changed follows:
+   the movement and its rest, the sets, then the note. */
 :root .import-exercise.iex-card {
   scroll-margin-top: 12px;
-  margin: 0 0 14px;
-  padding: 16px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
   border: 1px solid var(--card-border);
   border-radius: var(--radius-control);
   background: var(--surface-card);
   box-shadow: none;
   transition: border-color var(--motion-control) var(--motion-ease);
-  box-sizing: border-box;
-  min-width: 0;
-  width: 100%;
 }
+:root[data-theme='light'] .import-exercise.iex-card { border-color: var(--border); background: var(--surface); }
+:root .import-exercise.iex-card:not(.iex-open):hover { border-color: var(--border-hover); }
+:root .import-exercise.iex-card.iex-open { padding-bottom: 14px; border-color: var(--border-hover); }
 
-:root[data-theme='light'] .import-exercise.iex-card {
-  border-color: var(--border);
-  background: var(--surface);
-  box-shadow: none;
+/* The movement, its rest and everything rarer behind the menu, on one line. */
+.iex-setup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
-
-@media (max-width: 639px) {
-  :root .import-exercise.iex-card {
-    padding: 12px;
-    margin: 0 0 12px;
-    border-radius: 12px;
-  }
-}
-
-/* ==========================================================================
-   1. Card Header: Single tidy row across all screen widths.
-   Badge + name (wraps up to 2 lines) + trailing controls (Rest + Menu + Demo).
-   ========================================================================== */
-:root .day-detail-modal .import-exercise.iex-card .iex-header,
-:root .import-exercise.iex-card .iex-header {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 8px !important;
-  width: 100% !important;
-  margin: 0 0 12px 0 !important;
-  padding: 0 0 10px 0 !important;
-  border-bottom: 1px solid var(--section-border) !important;
-  box-sizing: border-box !important;
-}
-
-/* Leading part: icon/badge + exercise name */
-:root .import-exercise.iex-card .iex-title {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-}
-
-/* Badge (Dumbbell or Superset A1/A2) */
-:root .import-exercise.iex-card .import-exercise-icon {
-  width: 34px !important;
-  height: 34px !important;
-  min-width: 34px !important;
-  min-height: 34px !important;
-  flex: 0 0 34px !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  border-radius: 10px !important;
-  border: 1px solid var(--control-border) !important;
-  background: var(--control-surface) !important;
-  color: var(--muted) !important;
-}
-
-:root .import-exercise.iex-card .import-exercise-icon.superset-position {
-  border-color: var(--accent-border) !important;
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-  font-size: var(--font-secondary) !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.01em !important;
-}
-
-/* The catalog name is the title; it wraps without behaving like an input. */
-:root .import-exercise.iex-card .iex-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0 10px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
+.iex-library-field { flex: 0 1 auto; min-width: 0; margin-right: auto; }
+.iex-rest-field { flex: 0 0 auto; }
+.iex-rest-field .custom-select-wrap { width: auto; min-width: 0; max-width: 100%; }
+:root .iex-library-trigger.button,
+:root .iex-rest-field .custom-select-trigger,
+:root .iex-card .iex-menu-trigger,
+:root .iex-card .exercise-demo-pill {
+  min-height: 40px;
+  height: auto;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-surface);
   color: var(--text);
-  overflow-wrap: anywhere;
+  font-size: var(--font-secondary);
+  font-weight: 600;
 }
+:root .iex-library-trigger.button { justify-content: flex-start; gap: 8px; max-width: 100%; padding: 6px 12px; text-align: left; }
+.iex-library-trigger > svg { flex: none; color: var(--muted); }
+.iex-library-trigger .import-library-name { min-width: 0; overflow-wrap: anywhere; }
+:root .iex-rest-field .custom-select-trigger { gap: 6px; width: auto; min-width: 0; padding: 0 10px; }
+:root .iex-card .iex-menu-trigger { display: grid; place-items: center; width: 40px; min-width: 40px; padding: 0; color: var(--muted); }
+:root .iex-card .exercise-demo-pill { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+:root .iex-library-trigger.button:hover:not(:disabled),
+:root .iex-rest-field .custom-select-trigger:hover:not(:disabled),
+:root .iex-card .exercise-demo-pill:hover,
+:root .iex-card .iex-menu-trigger:hover:not(:disabled),
+:root .iex-card .iex-menu-trigger[aria-expanded="true"] { border-color: var(--border-hover); background: var(--surface-hover); color: var(--text); }
+:root .iex-library-trigger.button.issue-focus { outline: none; border-color: var(--accent); background: var(--accent-soft); box-shadow: none; animation: none; }
 
-/* Trailing controls wrapper */
-:root .day-detail-modal .import-exercise.iex-card .iex-actions-wrap,
-:root .import-exercise.iex-card .iex-actions-wrap {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: flex-end !important;
-  flex: 0 0 auto !important;
-  width: auto !important;
-  margin: 0 !important;
+.iex-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.iex-meta:empty { display: none; }
+.iex-meta .iex-muscle-badges { display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 6px; }
+:root .iex-muscle-badges .pill { min-height: 26px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--font-secondary); font-weight: 600; }
+:root .iex-muscle-badges .pill-accent { border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent); }
+:root .iex-muscle-badges .pill-muted { border: 1px solid var(--control-border); background: var(--control-surface); color: var(--muted); }
+
+:root .import-exercise.iex-card .iex-notes { gap: 6px; margin: 16px 0 0; }
+.iex-notes > span:first-child { color: var(--muted); font-size: var(--font-secondary); font-weight: 600; }
+:root .iex-notes textarea {
+  min-height: 48px;
+  max-height: none;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-surface);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  resize: none;
 }
+:root .iex-notes textarea:hover { border-color: var(--border-hover); background: var(--surface-hover); }
+:root .iex-notes textarea:focus { border-color: var(--accent); background: var(--surface); box-shadow: none; outline: none; }
 
-:root .day-detail-modal .import-exercise.iex-card .iex-actions,
-:root .import-exercise.iex-card .iex-actions {
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  width: auto !important;
-  max-width: none !important;
-  margin: 0 !important;
-  flex-shrink: 0 !important;
+@media (max-width: 1023px) {
+  :root .iex-library-trigger.button,
+  :root .iex-rest-field .custom-select-trigger,
+  :root .iex-card .iex-menu-trigger,
+  :root .iex-card .exercise-demo-pill { min-height: 44px; }
+  :root .iex-card .iex-menu-trigger { width: 44px; min-width: 44px; }
 }
-
-/* Rest timer select trigger */
-:root .day-detail-modal .import-exercise.iex-card .iex-rest-field,
-:root .import-exercise.iex-card .iex-rest-field {
-  width: auto !important;
-  min-width: 0 !important;
-  flex: 0 0 auto !important;
-  margin: 0 !important;
-}
-
-:root .day-detail-modal .import-exercise.iex-card .iex-rest-field .custom-select-wrap,
-:root .import-exercise.iex-card .iex-rest-field .custom-select-wrap {
-  width: auto !important;
-  min-width: 0 !important;
-}
-
-:root .day-detail-modal .import-exercise.iex-card .iex-rest-field .custom-select-trigger,
-:root .import-exercise.iex-card .iex-rest-field .custom-select-trigger {
-  width: auto !important;
-  min-width: 0 !important;
-  min-height: 40px !important;
-  height: 40px !important;
-  padding: 0 10px !important;
-  border-radius: var(--radius-control) !important;
-  background: var(--control-surface) !important;
-  border: 1px solid var(--control-border) !important;
-  color: var(--text) !important;
-  font-size: var(--font-secondary) !important;
-  font-weight: 600 !important;
-  gap: 6px !important;
-  box-sizing: border-box !important;
-  justify-content: center !important;
-}
-
-:root .import-exercise.iex-card .iex-rest-field .custom-select-trigger:hover:not(:disabled) {
-  background: var(--surface-hover) !important;
-  border-color: var(--border-hover) !important;
-}
-
-:root .import-exercise.iex-card .iex-rest-field .custom-select-trigger:focus-visible,
-:root .import-exercise.iex-card .iex-rest-field .custom-select-trigger.active {
-  border-color: var(--accent) !important;
-  box-shadow: none !important;
-}
-
-/* Demo link button */
-:root .import-exercise.iex-card .exercise-demo-pill {
-  min-height: 40px !important;
-  height: 40px !important;
-  padding: 0 10px !important;
-  border-radius: var(--radius-control) !important;
-  background: var(--control-surface) !important;
-  border: 1px solid var(--control-border) !important;
-  color: var(--text) !important;
-  font-size: var(--font-secondary) !important;
-  font-weight: 600 !important;
-  gap: 6px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-}
-
-:root .import-exercise.iex-card .exercise-demo-pill:hover {
-  background: var(--surface-hover) !important;
-  border-color: var(--border-hover) !important;
-}
-
-/* Header menu button trigger */
-:root .import-exercise.iex-card .iex-menu-trigger {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  min-height: 40px !important;
-  border-radius: var(--radius-control) !important;
-  background: var(--control-surface) !important;
-  border: 1px solid var(--control-border) !important;
-  color: var(--muted) !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  padding: 0 !important;
-  transition: background-color var(--motion-control) ease,
-              border-color var(--motion-control) ease,
-              color var(--motion-control) ease !important;
-}
-
-:root .import-exercise.iex-card .iex-menu-trigger:hover:not(:disabled),
-:root .import-exercise.iex-card .iex-menu-trigger[aria-expanded="true"] {
-  background: var(--surface-hover) !important;
-  border-color: var(--border-hover) !important;
-  color: var(--text) !important;
-}
-
 @media (max-width: 639px) {
-  :root .day-detail-modal .import-exercise.iex-card .iex-rest-field .custom-select-trigger,
-  :root .import-exercise.iex-card .iex-rest-field .custom-select-trigger,
-  :root .import-exercise.iex-card .exercise-demo-pill {
-    min-height: 44px !important;
-    height: 44px !important;
-    padding: 0 8px !important;
-  }
-  :root .import-exercise.iex-card .iex-menu-trigger {
-    width: 44px !important;
-    height: 44px !important;
-    min-width: 44px !important;
-    min-height: 44px !important;
-  }
-}
-
-@media (max-width: 359px) {
-  :root .import-exercise.iex-card .exercise-demo-pill span {
-    display: none !important;
-  }
-  :root .import-exercise.iex-card .exercise-demo-pill {
-    padding: 0 8px !important;
-    min-width: 36px !important;
-  }
-  :root .import-exercise.iex-card .iex-rest-field .custom-select-trigger {
-    padding: 0 6px !important;
-  }
-}
-
-
-/* ==========================================================================
-   2. Compact Meta Block: Library Link + Muscle Badges + Substitutions.
-   Grouped with consistent gaps and clean alignment.
-   ========================================================================== */
-:root .import-exercise.iex-card .iex-meta-group {
-  display: flex !important;
-  flex-direction: column !important;
-  flex-wrap: nowrap !important;
-  /* Legacy rules make this a column, where centring would centre each item horizontally. */
-  align-items: flex-start !important;
-  gap: 8px !important;
-  width: 100% !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  box-sizing: border-box !important;
-}
-
-:root .import-exercise.iex-card .iex-library-field {
-  flex: 0 1 auto !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  margin: 0 !important;
-}
-
-:root .import-exercise.iex-card .iex-library-trigger {
-  min-height: 38px !important;
-  padding: 0 12px !important;
-  border-radius: var(--radius-control) !important;
-  background: var(--control-surface) !important;
-  border: 1px solid var(--control-border) !important;
-  color: var(--text) !important;
-  font-size: var(--font-secondary) !important;
-  font-weight: 600 !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  max-width: 100% !important;
-}
-
-:root .import-exercise.iex-card .iex-library-trigger:hover:not(:disabled) {
-  background: var(--surface-hover) !important;
-  border-color: var(--border-hover) !important;
-}
-
-:root .import-exercise.iex-card .iex-library-trigger:focus-visible {
-  border-color: var(--accent) !important;
-  box-shadow: none !important;
-}
-
-:root .import-exercise.iex-card .import-library-status {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 4px !important;
-  color: var(--amber) !important;
-  font-size: var(--font-secondary) !important;
-  font-weight: 600 !important;
-  white-space: nowrap !important;
-}
-
-:root .import-exercise.iex-card .iex-muscle-badges {
-  align-self: flex-start !important;
-  justify-content: flex-start !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  flex-wrap: wrap !important;
-}
-
-:root .import-exercise.iex-card .iex-muscle-badges .pill {
-  min-height: 28px !important;
-  padding: 3px 10px !important;
-  border-radius: var(--radius-pill) !important;
-  font-size: var(--font-secondary) !important;
-  font-weight: 600 !important;
-}
-
-:root .import-exercise.iex-card .iex-muscle-badges .pill-accent {
-  background: var(--accent-soft) !important;
-  border: 1px solid var(--accent-border) !important;
-  color: var(--accent) !important;
-}
-
-:root .import-exercise.iex-card .iex-muscle-badges .pill-muted {
-  background: var(--control-surface) !important;
-  border: 1px solid var(--control-border) !important;
-  color: var(--muted) !important;
-}
-
-@media (max-width: 639px) {
-  :root .import-exercise.iex-card .iex-library-trigger {
-    min-height: 44px !important;
-  }
-}
-
-
-/* ==========================================================================
-   3. Description: a neutral coaching surface separated by the card's regular gap.
-   ========================================================================== */
-:root .import-exercise.iex-card .import-exercise-notes,
-:root .import-exercise.iex-card .iex-notes {
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-left: 0 !important;
-  background: transparent !important;
-  gap: 6px !important;
-  display: flex !important;
-  flex-direction: column !important;
-}
-
-:root .import-exercise.iex-card .iex-notes > span:first-child {
-  font-size: var(--font-secondary) !important;
-  font-weight: 650 !important;
-  color: var(--muted) !important;
-}
-
-:root .import-exercise.iex-card .iex-notes textarea {
-  min-height: 48px !important;
-  padding: 10px 12px !important;
-  font-size: 14px !important;
-  line-height: 1.45 !important;
-  color: var(--text) !important;
-  background: var(--control-surface) !important;
-  border: 1px solid var(--control-border) !important;
-  border-radius: var(--radius-control) !important;
-  transition: background-color var(--motion-control) ease,
-              border-color var(--motion-control) ease,
-              box-shadow var(--motion-control) ease !important;
-}
-
-:root .import-exercise.iex-card .iex-notes textarea:hover {
-  background: var(--surface-hover) !important;
-  border-color: var(--border-hover) !important;
-}
-
-:root .import-exercise.iex-card .iex-notes textarea:focus,
-:root .import-exercise.iex-card .iex-notes textarea:focus-visible {
-  background: var(--surface) !important;
-  border-color: var(--accent) !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-:root .import-exercise.iex-card .iex-meta-group > .iex-muscle-badges {
-  align-items: flex-start !important;
-  justify-content: flex-start !important;
+  :root .import-exercise.iex-card { padding: 10px 12px; }
+  /* Swap, rest and the menu fill the line; a demo link keeps its icon only. */
+  .iex-library-field { flex: 1 1 0; }
+  :root .iex-library-trigger.button { width: 100%; }
+  .iex-card .exercise-demo-pill span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

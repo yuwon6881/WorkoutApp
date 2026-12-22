@@ -39,7 +39,7 @@ async function checkSkeleton(page: Page, info: TestInfo, view: SkeletonView) {
       if (view === 'import') expect(geometry.uploadCount).toBe(2);
       if (view === 'settings') {
         expect(geometry.settingsColumns).toBe(width < 1024 ? 1 : 2);
-        expect(geometry.settingsNavDisplay).toBe(width < 1024 ? 'flex' : 'grid');
+        expect(geometry.settingsNavDisplay).toBe('grid');
       }
       if (SCREENSHOT_WIDTHS.has(width)) {
         await page.screenshot({ path: info.outputPath(`${view}-${width}-${theme}.png`), fullPage: true });

@@ -1,7 +1,7 @@
 /* Shared by the live Overview and its first-load skeleton. */
 .overview-hero-calendar-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(380px, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
   gap: 24px;
   margin-bottom: 24px;
   align-items: start;
@@ -23,17 +23,21 @@
   box-sizing: border-box;
 }
 
-@media (max-width: 1199px) {
+/* The two cards stand side by side only once the next workout has room for its own two columns
+   (NextWorkoutHero.css, 620px). Narrower than that its list runs tall, and the week beside it would
+   be stretched to match. */
+@media (max-width: 1359px) {
   .overview-hero-calendar-grid {
     grid-template-columns: 1fr;
     gap: 20px;
   }
 }
 
+/* A phone stacks the sections on the page itself, so space alone keeps them apart. */
 @media (max-width: 639px) {
   .overview-hero-calendar-grid {
-    gap: 16px;
-    margin-bottom: 16px;
+    gap: 40px;
+    margin-bottom: 36px;
   }
   .overview-calendar-column {
     gap: 16px;
@@ -41,18 +45,15 @@
 }
 
 /* Side by side, the next-workout card and the calendar card end on the same line: whichever is
-   shorter grows, and the calendar spreads its rows over the extra height. The first-load skeleton
+   shorter grows, and the calendar gives the extra height to its totals (ProgressPanels.css). The first-load skeleton
    (.app-loading) keeps its own fixed shapes: it is drawn before the calendar styles arrive, and its
    pixel baseline is rendered from exactly that. */
-@media (min-width: 1200px) {
+@media (min-width: 1360px) {
   .overview-hero-calendar-grid:not(.app-loading *) {
     align-items: stretch;
   }
   .overview-hero-calendar-grid:not(.app-loading *) > .overview-main-column > .next-workout-hero,
   .overview-hero-calendar-grid:not(.app-loading *) > .overview-calendar-column > .panel {
     flex: 1 1 auto;
-  }
-  .overview-hero-calendar-grid:not(.app-loading *) > .overview-calendar-column > .training-calendar-card {
-    justify-content: space-between;
   }
 }

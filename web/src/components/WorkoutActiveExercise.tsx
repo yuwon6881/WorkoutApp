@@ -23,6 +23,8 @@ import { useActiveExerciseLoads } from './useActiveExerciseLoads';
 import { exerciseRestLabel } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
+import { MuscleFill } from './MuscleFill';
+import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { WorkoutSupersetControl, WorkoutSupersetDialog } from './WorkoutSupersetDialog';
 import { earlierPendingSet, isUnplannedWorkout, setNumberLabel, setOrderProblem, withSetAdded, withSetRemoved } from '../lib/workoutDraft';
 import { allowedSetTypes, withSetType } from '../lib/workoutSetTypes';
@@ -169,6 +171,8 @@ export function WorkoutActiveExercise({
   const lastSourceDate = exercise.sets.find(set => set.suggestion?.sourceDate)?.suggestion?.sourceDate ?? null;
   const workingSets = exercise.sets.filter(s => !s.warmup);
   const hasCompletedSets = exercise.sets.some(s => s.done);
+  // The figure fills with working sets; an all-warm-up exercise counts its warm-ups, as its tab does.
+  const counted = workingSets.length ? workingSets : exercise.sets;
   const libraryExercise = exercises.find(item => item.id === exercise.exerciseId);
   const { resolvedLoads, useSaved, rememberSavedLoads } = useActiveExerciseLoads(exercise, exercises, libraryExercise, unit);
   const rowExercise = useMemo(() => ({ id: exercise.id, name: exercise.name, loadModel: exercise.loadModel,
@@ -214,7 +218,7 @@ export function WorkoutActiveExercise({
     <section className="workout-active-exercise">
       <div className="workout-active-header">
         <div className="workout-active-title-group">
-          <h2>{exercise.name}</h2>
+          <h2 className={exercise.name.length > 26 ? 'long' : undefined}>{exercise.name}</h2>
           <div className="workout-active-meta">
             {currentSetDisplay && <span className={`workout-set-progress ${nextUnloggedWorkingIndex < 0 ? 'complete' : ''}`.trim()}>
               {nextUnloggedWorkingIndex < 0 && <Check size={15} strokeWidth={3} aria-hidden="true" />}{currentSetDisplay}
@@ -230,6 +234,7 @@ export function WorkoutActiveExercise({
             <GymAvailabilityBadge exerciseId={exercise.exerciseId} compact />
             <DemoLink url={exercise.demoUrl} exerciseName={exercise.name} />
           </div>
+          <ProgressionChangeBadge exercise={exercise} unit={unit} />
           {exercise.progression?.lastE1rmKg != null && (
             <p className="workout-last-time">
               Last time: e1RM {showExerciseWeight(exercise.progression.lastE1rmKg, unit, exercise)}
@@ -238,7 +243,7 @@ export function WorkoutActiveExercise({
           )}
         </div>
 
-        <ProgressionChangeBadge exercise={exercise} unit={unit} />
+        <MuscleFill className="workout-active-figure" muscle={lineThumbMuscle(exercise.name, libraryExercise)} progress={counted.length ? counted.filter(s => s.done).length / counted.length : 0} />
       </div>
 
       {exercise.sequenceGroup && <WorkoutSupersetControl ref={supersetControl} exercise={exercise} exercises={draft.exercises}
@@ -248,7 +253,6 @@ export function WorkoutActiveExercise({
         {!unplanned && <Button
           variant="tertiary"
           className="action-pill"
-          data-tone="blue"
           aria-haspopup="dialog"
           onClick={() => setShowTargets(true)}
         >
@@ -261,7 +265,6 @@ export function WorkoutActiveExercise({
           <Button
             variant="tertiary"
             className="action-pill"
-            data-tone="teal"
             aria-haspopup="dialog"
             aria-label={`${exercise.name} progress and history`}
             onClick={() => onOpenExercise(exercise.exerciseId!)}
@@ -372,7 +375,7 @@ export function WorkoutActiveExercise({
         <div className="workout-set-table-footer">
           <div className="workout-set-table-actions">
             <Button
-              variant="secondary"
+              variant="tertiary"
               className="add-set-btn"
               disabled={exercise.sets.length >= 24}
               onClick={() => change(withSetAdded(draft, index))}

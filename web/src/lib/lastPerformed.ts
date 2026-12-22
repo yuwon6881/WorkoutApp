@@ -25,3 +25,9 @@ export function lastPerformedLabel(last: ExerciseLastPerformed, unit: Unit, exer
   const date = new Date(last.finishedAt).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   return `Last: ${set} · ${date}`;
 }
+
+/// The exercises that have been trained, latest first; ones trained in the same workout keep their given order.
+export function byLastTrained<T extends { id: string }>(exercises: readonly T[], last: ReadonlyMap<string, ExerciseLastPerformed>): T[] {
+  const trainedAt = (exercise: T) => last.get(exercise.id)?.finishedAt ?? '';
+  return exercises.filter(exercise => last.has(exercise.id)).sort((a, b) => trainedAt(b).localeCompare(trainedAt(a)));
+}

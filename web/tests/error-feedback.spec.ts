@@ -14,7 +14,7 @@ test.describe('tab chunk recovery', () => {
     let navigations = 0;
     page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
     await page.getByRole('button', { name: 'Try this view again' }).click();
-    await expect(page.getByRole('group', { name: 'Appearance', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible();
     expect(navigations).toBe(0);
   });
 
@@ -27,7 +27,7 @@ test.describe('tab chunk recovery', () => {
     await page.route('**/assets/Settings-*.js', route => reloaded ? route.continue() : route.abort('failed'));
     await page.goto('/');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await expect(page.getByRole('group', { name: 'Appearance', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible();
     expect(reloaded).toBe(true);
     expect(await page.evaluate(() => sessionStorage.getItem('workout-chunk-reload'))).toBeTruthy();
   });
@@ -35,7 +35,7 @@ test.describe('tab chunk recovery', () => {
 });
 
 test('failed preferences retain their choice through refresh and retry explicitly', async ({ page }, info) => {
-  await page.goto('/settings');
+  await page.goto('/settings/general');
   await expect(page.getByRole('group', { name: 'Appearance', exact: true })).toBeVisible();
   const original = (await (await page.request.get('/api/bootstrap')).json()).preferences;
   const changedTheme = original.theme === 'dark' ? 'light' : 'dark';
@@ -71,7 +71,7 @@ test('Google Health status appears while uploads are still pending',async({page}
     await route.fulfill({json:{...status,workoutSync:{...status.workoutSync,state:'idle',pendingCount:0}}});
   });
   try{
-    await page.goto('/settings');
+    await page.goto('/settings/connections');
     await expect(page.getByText(/Connected since/)).toBeVisible();
     await expect.poll(()=>passes).toBe(1);
     await page.evaluate(()=>{document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('online'));});
@@ -118,7 +118,7 @@ test('Google Health retries temporary availability and offers recovery from cold
     await route.fulfill({json:{status:'connected',connectedAt:'2026-09-20T10:00:00Z',freshness:'fresh',days:[],
       workoutSync:{enabled:true,permissionGranted:true,state:'idle',pendingCount:0,revision:1,lastSuccessfulSyncAt:null}}});
   });
-  await page.goto('/settings');
+  await page.goto('/settings/connections');
   await expect(page.getByText(/Connected since/)).toBeVisible({timeout:15000});
   expect(requests).toBe(2);
   failing=true;

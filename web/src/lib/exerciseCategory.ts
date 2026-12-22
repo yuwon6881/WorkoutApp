@@ -17,14 +17,6 @@ export function informativeEquipment(exercise: { category?: string; equipment?: 
   return letters(equipment) === letters(getExerciseCategory(exercise)) ? null : equipment;
 }
 
-/// The data colour that names an exercise category, so a Free Weights, Machine, Body Weight or Bands chip
-/// reads the same everywhere. Anything that is not a category (a "Recently trained" heading) gets none.
-export type Tone = 'accent' | 'blue' | 'teal' | 'green' | 'amber';
-const categoryTones: Record<string, Tone> = { 'Free Weights': 'blue', 'Machine': 'teal', 'Body Weight': 'green', 'Bands': 'amber' };
-export function categoryTone(category: string): Tone | undefined {
-  return categoryTones[category];
-}
-
 export function getExerciseCategory(exercise: { category?: string; equipment?: string; loadModel?: string }): ExerciseCategory {
   if (exercise.category && EXERCISE_CATEGORIES.includes(exercise.category as ExerciseCategory)) {
     return exercise.category as ExerciseCategory;

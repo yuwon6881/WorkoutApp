@@ -14,8 +14,8 @@
 .view-skeleton-chip { height: 36px; flex: 0 0 84px; border-radius: var(--radius-pill); }
 
 .view-skeleton-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.view-skeleton-exercises .view-skeleton-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.view-skeleton .view-skeleton-exercise { height: 168px; }
+.view-skeleton-exercises .view-skeleton-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.view-skeleton .view-skeleton-exercise { height: 82px; }
 
 .view-skeleton-program-section { display: grid; gap: 12px; }
 .view-skeleton .view-skeleton-slot { height: 240px; }
@@ -25,13 +25,17 @@
 .view-skeleton .view-skeleton-external { height: 320px; }
 
 .view-skeleton .view-skeleton-account { height: 96px; margin-bottom: 12px; }
-.view-skeleton-settings-shell { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 40px; align-items: start; }
-.view-skeleton-settings-nav { display: grid; gap: 6px; min-width: 0; }
-.view-skeleton-settings-pill { height: 40px; width: 100%; border-radius: calc(var(--radius-control) - 3px); }
+.view-skeleton-settings-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
+.view-skeleton-settings-nav { display: grid; gap: 1px; min-width: 0; overflow: hidden; border-radius: var(--radius); }
+.view-skeleton-settings-pill { height: 60px; width: 100%; border-radius: 0; }
 .view-skeleton-settings-group { display: grid; gap: 12px; }
 .view-skeleton .view-skeleton-settings-card { height: 160px; }
 
 .view-skeleton-sections { display: grid; gap: 16px; min-width: 0; }
+/* The period select and the window's four totals, as MuscleBalance.css sets them. */
+.view-skeleton-period { width: 144px; height: 44px; border-radius: var(--radius-control); }
+.view-skeleton-figures { display: grid; grid-template-columns: repeat(4, 88px); gap: 16px 48px; }
+.view-skeleton-figure { height: 52px; border-radius: var(--radius-control); }
 .view-skeleton-muscle-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
 .view-skeleton-muscle-grid > div { display: grid; gap: 16px; align-content: start; }
 .view-skeleton-map { height: 520px; border-radius: var(--radius); }
@@ -42,8 +46,9 @@
 @media (max-width: 1023px) {
   .view-skeleton-muscle-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .view-skeleton-settings-shell { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .view-skeleton-settings-nav { display: flex; gap: 6px; overflow: hidden; }
-  .view-skeleton-settings-pill { height: 44px; flex: 0 0 96px; width: auto; }
+  .view-skeleton-settings-pill { height: 56px; }
+  /* The menu is the whole page here; a section opens as a page of its own. */
+  .view-skeleton-settings-shell > .view-skeleton-sections { display: none; }
 }
 @media (max-width: 767px) {
   .view-skeleton-filters { flex-direction: column; align-items: stretch; gap: 10px; }
@@ -51,9 +56,12 @@
   .view-skeleton-filter { width: 100%; }
 }
 @media (max-width: 639px) {
-  .view-skeleton-exercises .view-skeleton-cards { grid-template-columns: minmax(0, 1fr); }
-  .view-skeleton .view-skeleton-exercise { height: 132px; }
+  .view-skeleton-exercises .view-skeleton-cards { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .view-skeleton .view-skeleton-exercise { height: 78px; border-radius: 0; }
   .view-skeleton .view-skeleton-account { height: 86px; }
+  .view-skeleton-body .page-heading { flex-wrap: wrap; gap: 12px; }
+  .view-skeleton-period { width: 100%; }
+  .view-skeleton-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
   .view-skeleton-map { height: 380px; }
 }
 @media (max-width: 339px) {

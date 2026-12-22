@@ -16,7 +16,7 @@
   min-width: 160px;
 }
 :root .import-exercise.iex-card .iex-set-grid {
-  --iex-type-width: 160px;
+  --iex-type-width: clamp(96px, 34cqi, 160px);
   container: set-grid / inline-size;
   margin: 0 !important;
   padding: 0 !important;
@@ -154,9 +154,6 @@
   height: 44px !important;
   min-height: 44px !important;
 }
-:root .import-exercise.iex-card .iex-row-sublabels {
-  display: none;
-}
 :root .import-exercise.iex-card .import-set-swipe-row {
   border: 0;
   border-radius: var(--radius-control);
@@ -181,24 +178,21 @@
 @media (max-width: 639px) {
   :root .import-exercise.iex-card .iex-set-head { padding-right: 10px !important; }
 }
+/* A phone keeps a set on one line too: its type sized to its longest usual name, then the reps and
+   the effort. The column labels stay above them. */
 @container set-grid (max-width: 439px) {
-  :root .import-exercise.iex-card .iex-set-head { display: none !important; }
+  :root .import-exercise.iex-card .iex-set-head,
   :root .import-exercise.iex-card .iex-set-row {
-    grid-template-columns: minmax(0, 1fr) 44px !important;
-    grid-template-areas: "meta meta" "sublabel sublabel" "reps rir" !important;
-    gap: 4px 8px !important;
-    padding: 8px !important;
+    grid-template-columns: var(--iex-type-width) minmax(0, 1fr) 44px !important;
+    gap: 8px !important;
   }
-  :root .import-exercise.iex-card .iex-row-sublabels {
-    grid-area: sublabel;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px;
-    gap: 8px;
-    color: var(--muted);
-    font-size: var(--font-secondary);
-  }
-  .iex-sublabel-reps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 232px; text-align: center; }
-  .iex-sublabel-rir { text-align: center; }
+  :root .import-exercise.iex-card .iex-set-head { padding: 4px 0 2px !important; }
+  :root .import-exercise.iex-card .iex-set-head .set-grid-head-reps { justify-content: center; }
+  :root .import-exercise.iex-card .iex-set-head .set-grid-head-rir { display: block; }
+  :root .import-exercise.iex-card .iex-set-row { padding: 4px 0 !important; }
+  :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-trigger { gap: 6px; padding: 0 8px; }
+  :root .import-exercise.iex-card .iex-set-row .rep-single-input-wrap,
+  :root .import-exercise.iex-card .iex-set-row .rep-open-value { margin-inline: auto; }
 }
 
 :root .import-exercise.iex-card .iex-set-footer {

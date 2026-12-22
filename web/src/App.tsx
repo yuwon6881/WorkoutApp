@@ -56,7 +56,7 @@ const IMPORT_BLOCKED_MESSAGE = 'Finish or discard the active workout before impo
 export default function App() {
   const app = useApp();
   const { data, status, loading, signedOut, online } = app;
-  const { tab, setTab } = useTabNavigation();
+  const { tab, setTab, settingsSection, setSettingsSection } = useTabNavigation();
   useKeyboardInset();
   useEffect(() => prefetchView('overview'), []);
   // The workout sheet is small and must be ready the moment Start is tapped, so it warms once the
@@ -433,8 +433,8 @@ export default function App() {
             {tab === 'import' && <ImportReview exercises={data.exercises} imports={data.imports}
               onBack={() => setTab('program')} onChanged={app.reload} notify={setToast} />}
             {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
-            {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} onOpen={setExerciseDetail} onChanged={app.reload} />}
-            {tab === 'settings' && <SettingsView account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}
+            {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} unit={data.preferences.unit} onOpen={setExerciseDetail} onChanged={app.reload} />}
+            {tab === 'settings' && <SettingsView section={settingsSection} onSection={setSettingsSection} account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}
               version={__APP_VERSION__}
               onDevicePreferences={app.setDevicePreferences} onPreferences={app.savePreferences} notify={setToast} onSignOut={async () => { await app.signOut(); }}
               preferencePending={app.preferencePending} onRetryPreferences={app.retryPreferences} onRevertPreferences={app.revertPreferences} />}

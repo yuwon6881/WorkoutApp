@@ -1,0 +1,14 @@
+/* What an exercise trains and needs, as one quiet line (ExerciseFacts.tsx). Each fact carries its own
+   separator, so a line that wraps ends in a dot rather than starting with one. */
+.exercise-facts {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 450;
+  line-height: 1.4;
+}
+.exercise-facts > span:not(:last-child)::after { content: "·"; margin-inline: 6px; }
+.exercise-facts-main { color: var(--text); font-weight: 550; }

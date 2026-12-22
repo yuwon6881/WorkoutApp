@@ -132,9 +132,9 @@ describe('NextWorkoutHero', () => {
 
     expect(html).toContain('Upper Body Hypertrophy');
     expect(html).toContain('2</strong> working sets');
-    expect(html).not.toContain('Start workout');
-    expect(html).toContain('hero-card-trigger');
-    expect(html).toContain('aria-label="Start Upper Body Hypertrophy"');
+    // One control, labelled in words: its hit area covers the card, so no second trigger sits behind it.
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Start workout, Upper Body Hypertrophy"');
   });
 
   it('uses undated wording for rest days without claiming calendar date absence', () => {

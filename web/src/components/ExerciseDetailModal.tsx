@@ -3,13 +3,13 @@ import { Trash2 } from 'lucide-react';
 import type { Exercise, ExerciseInsight, Unit } from '../types';
 import { ApiError, api } from '../lib/api';
 import { canEnterPerSide } from '../lib/equipmentGroups';
-import { categoryTone, getExerciseCategory, informativeEquipment } from '../lib/exerciseCategory';
 import { loadAdjustable } from '../lib/exerciseLoads';
 import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
 import { chartMetricLabel, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric } from '../lib/exerciseMetrics';
 import { useTrackRir } from '../lib/trackRir';
 import { showSetCount, showVolume } from '../lib/training';
 import { showExerciseWeight, weightBasisDescription, type WithWeightBasis } from '../lib/weightBasis';
+import { ExerciseFacts } from './ExerciseFacts';
 import { ExerciseGymAvailability } from './ExerciseGymAvailability';
 import { ExerciseHistoryEmpty, ExerciseProgressEmpty } from './ExerciseEmptyState';
 import { ExerciseHistory } from './ExerciseHistory';
@@ -26,7 +26,7 @@ import { SegmentedControl } from './ui/SegmentedControl';
 import { Select } from './ui/Select';
 import './ExerciseDetail.css';
 
-type DetailTab = 'progress' | 'history';
+type DetailTab = 'progress' | 'history' | 'setup';
 
 const metricOptions: { value: ChartMetric; label: string }[] = [
   { value: 'estimated1rm', label: 'Estimated 1RM' },
@@ -47,13 +47,9 @@ function dateLabel(value: string | null | undefined) {
   return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function typeLabel(exercise: Exercise) {
-  if (exercise.archived && exercise.isCustom) return 'Deleted custom exercise';
-  return exercise.isCustom ? 'Custom exercise' : exercise.muscle || 'Full body';
-}
-
-/// Both tabs stay mounted and the inactive one is hidden, so going to History and back does not
-/// reload the weight settings or collapse the history rows that were opened.
+/// Progress opens on the chart and the best lifts; what the exercise needs at each gym waits in Setup.
+/// Every tab stays mounted and the inactive ones are hidden, so changing tabs does not reload the
+/// weight settings or collapse the history rows that were opened.
 export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   exercise: Exercise;
   unit: Unit;
@@ -70,8 +66,9 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   const editable = adjustable && !exercise.archived;
   const hasHistory = Boolean(insight && insight.totalHistoryRows > 0);
   const onProgress = detailTab === 'progress';
+  const onHistory = detailTab === 'history';
   const emptyHistory = insight && !hasHistory && !insight.historyClears?.length;
-  const history = useExerciseHistory(exercise.id, !onProgress && hasHistory);
+  const history = useExerciseHistory(exercise.id, onHistory && hasHistory);
 
   async function onHistoryCleared() {
     history.reset();
@@ -91,27 +88,22 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   }
 
   return <>
-    <Modal title={exercise.name} onClose={onClose} wide className={!onProgress && emptyHistory ? 'exercise-details-empty-history' : undefined}>
+    <Modal title={exercise.name} onClose={onClose} wide className={onHistory && emptyHistory ? 'exercise-details-empty-history' : undefined}>
       <div className="modal-body exercise-detail-modal">
         <SegmentedControl label="Exercise detail view" value={detailTab} onChange={setDetailTab}
-          options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }]} />
+          options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }, { value: 'setup', label: 'Setup' }]} />
 
-        <div className="exercise-detail-panel" hidden={!onProgress}>
-          <div className="exercise-detail-meta">
-            <span className="pill pill-accent">{typeLabel(exercise)}</span>
-            {(exercise.secondaryMuscles ?? []).map(secondary => <span className="pill pill-muted" key={secondary}>{secondary}</span>)}
-            {informativeEquipment(exercise) && <span className="pill pill-equipment">{informativeEquipment(exercise)}</span>}
-            <span className="pill pill-category" data-tone={categoryTone(getExerciseCategory(exercise))}>{getExerciseCategory(exercise)}</span>
-          </div>
+        <div className="exercise-detail-panel" hidden={detailTab !== 'setup'}>
+          <ExerciseFacts exercise={exercise} full />
           {!exercise.archived && <ExerciseGymAvailability exerciseId={exercise.id} requires={exercise.requires} />}
           {editable && <ExerciseLoadSettings key={exercise.id} exerciseId={exercise.id} exerciseName={exercise.name} unit={unit}
             perSide={canEnterPerSide(exercise)} onChanged={onChanged} />}
           {(loadNote || adjustable) && <p className="muted">{loadNote ?? weightBasisDescription(exercise)}</p>}
         </div>
 
-        {error && <CardFeedback title="Could not load this exercise" message={error}
+        {detailTab !== 'setup' && error && <CardFeedback title="Could not load this exercise" message={error}
           action={{ label: 'Retry', onClick: () => void retry() }} />}
-        {!insight && !error && <div className="skeleton detail-loading" aria-label="Loading exercise details" />}
+        {detailTab !== 'setup' && !insight && !error && <div className="skeleton detail-loading" aria-label="Loading exercise details" />}
         {insight && !hasHistory && <div className="exercise-detail-panel" hidden={!onProgress}>
           <ExerciseProgressEmpty exerciseName={exercise.name} />
         </div>}
@@ -121,7 +113,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
             range={range} onRange={setRange} />
         </div>}
 
-        <div className="exercise-detail-panel" hidden={onProgress}>
+        <div className="exercise-detail-panel" hidden={!onHistory}>
           {emptyHistory && <ExerciseHistoryEmpty />}
           {insight && hasHistory && <>
             <div className="section-heading exercise-history-heading">

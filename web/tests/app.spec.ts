@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { signIn as auth } from './signIn';
+import { openSettingsSection } from './settingsMenu';
 
 const USER = 'e2e-lifter';
 
@@ -186,7 +187,7 @@ test('unified plate defaults and active exercise menu keep weight editing availa
     for (const theme of ['dark', 'light']) {
       const preferences = await page.request.put('/api/preferences', { headers, data: { ...originalPreferences, unit: 'kg', theme } });
       expect(preferences.ok()).toBeTruthy();
-      await page.goto('/settings');
+      await page.goto('/settings/weights');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const panel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Equipment defaults', exact: true }) });
       await expect(panel.getByRole('button', { name: 'Edit Plate-loaded weights', exact: true })).toBeVisible();
@@ -298,7 +299,7 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
   }
   try {
     for (const theme of ['dark', 'light']) {
-      await page.goto('/settings');
+      await page.goto('/settings/general');
       await preference('Kilograms (kg)');
       await preference(theme === 'dark' ? 'Dark' : 'Light');
       await page.goto('/exercises');
@@ -311,6 +312,7 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
       await expect(dialog.locator('.detail-record-grid, .chart-table')).toHaveCount(0);
       await expect(dialog.getByRole('button', { name: 'Clear history', exact: true })).toHaveCount(0);
       await dialog.screenshot({ path: `${screenshotsDirectory}/exercise-empty-${testInfo.project.name}-${theme}.png` });
+      await dialog.getByRole('button', { name: 'Setup', exact: true }).click();
       await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
       const weights = page.getByRole('dialog', { name: `${name} weights`, exact: true });
       await expect(weights.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
@@ -335,12 +337,13 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
       await expect(dialog.getByRole('button', { name: 'Edit weights', exact: true })).toBeFocused();
       await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     }
-    await page.goto('/settings');
+    await page.goto('/settings/general');
     await preference('Pounds (lb)');
     await page.goto('/exercises');
     await page.getByRole('textbox', { name: 'Search exercises', exact: true }).fill(name);
     await page.getByRole('button', { name: `View ${name} details`, exact: true }).click();
     const dialog = page.getByRole('dialog', { name, exact: true });
+    await dialog.getByRole('button', { name: 'Setup', exact: true }).click();
     await expect(dialog.getByText(`11.02, 27.56, 44.09 lb · This exercise's setting · ${gymName}`, { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
     const weights = page.getByRole('dialog', { name: `${name} weights`, exact: true });
@@ -407,7 +410,7 @@ test('one weight unit switch sticks and shows that unit\'s gym steps', async ({ 
   try {
     expect((await page.request.put('/api/preferences', { headers, data: { ...originalPreferences, unit: 'kg' } })).ok()).toBeTruthy();
     await saveDumbbell(2, null);
-    await page.goto('/settings');
+    await page.goto('/settings/weights');
     const dumbbell = page.locator('#load-dumbbell-description');
     await expect(dumbbell).toHaveText('2 kg steps · Dumbbell default');
 
@@ -424,19 +427,25 @@ test('one weight unit switch sticks and shows that unit\'s gym steps', async ({ 
     const pounds = page.getByRole('button', { name: 'Pounds (lb)', exact: true });
     const kilograms = page.getByRole('button', { name: 'Kilograms (kg)', exact: true });
     const reloaded = page.waitForResponse(response => response.url().includes('/api/bootstrap/launch'));
+    await openSettingsSection(page, 'General');
     await pounds.click();
+    await openSettingsSection(page, 'Equipment weights');
     await expect(dumbbell).toHaveText('5 lb steps · Dumbbell default');
     await reloaded;
+    await openSettingsSection(page, 'General');
     await expect(pounds).toHaveAttribute('aria-pressed', 'true');
+    await openSettingsSection(page, 'Equipment weights');
     await expect(dumbbell).toHaveText('5 lb steps · Dumbbell default');
     await expect(page.getByText(/4\.41 lb/)).toHaveCount(0);
     expect(order.indexOf('saved lb')).toBeGreaterThanOrEqual(0);
     expect(order.indexOf('shell')).toBeGreaterThan(order.indexOf('saved lb'));
 
     const reloadedAgain = page.waitForResponse(response => response.url().includes('/api/bootstrap/launch'));
+    await openSettingsSection(page, 'General');
     await kilograms.click();
     await reloadedAgain;
     await expect(kilograms).toHaveAttribute('aria-pressed', 'true');
+    await openSettingsSection(page, 'Equipment weights');
     await expect(dumbbell).toHaveText('2 kg steps · Dumbbell default');
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -799,8 +808,11 @@ test('build a workout, log a set against the server, and see it in history', asy
       await page.mouse.up();
     }
     const addSet = activeLogger.getByRole('button', { name: 'Add set', exact: true });
+    const removeSecond = activeLogger.getByRole('button', { name: 'Remove Barbell bench press set 2', exact: true });
+    // Scrolled first, so the click cannot scroll the page between the two measurements.
+    await removeSecond.scrollIntoViewIfNeeded();
     const addSetBefore = (await addSet.boundingBox())!.y;
-    await activeLogger.getByRole('button', { name: 'Remove Barbell bench press set 2', exact: true }).click();
+    await removeSecond.click();
     await expect(weights).toHaveCount(setCount - 1);
     expect(Math.abs((await addSet.boundingBox())!.y - addSetBefore)).toBeLessThan(1.5);
     // The removed set holds its row's place, so the rows below it do not move while Undo is offered.
@@ -1195,18 +1207,16 @@ test('overview completion follows the active program week rather than calendar a
     await route.fulfill({ response, json });
   });
   await signIn(page);
-  const ring = page.getByRole('img', { name: '2 of 4 workouts completed and 1 skipped in program week 2', exact: true });
-  await expect(ring).toBeVisible();
-  await expect(ring.locator('.completion-fill')).toHaveAttribute('stroke-dasharray', '50 100');
-  if ((page.viewportSize()?.width ?? 0) >= 1024) {
-    await expect(ring).toHaveCSS('width', '44px');
-    await expect(ring.locator('text')).toHaveCSS('font-size', '22px');
-    await expect(ring.locator('.completion-total')).toHaveCount(0);
-  }
+  // One pip per planned workout: a skipped day is shown without counting as done.
+  const pips = page.getByRole('img', { name: '2 of 4 workouts completed and 1 skipped in program week 2', exact: true });
+  await expect(pips).toBeVisible();
+  await expect(pips.locator('i')).toHaveCount(4);
+  await expect(pips.locator('.done')).toHaveCount(2);
+  await expect(pips.locator('.skipped')).toHaveCount(1);
   await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, `overview-program-week-${info.project.name}.png`) });
   await page.getByRole('region', { name: 'Training calendar' }).getByRole('button', { name: 'Previous week', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Return to this week' })).toBeEnabled();
-  await expect(ring).toBeVisible();
+  await expect(pips).toBeVisible();
 });
 
 test('create a custom multi-block program and cap each week at fourteen scheduled days', async ({ page }) => {
@@ -1329,18 +1339,65 @@ test('create a custom multi-block program and cap each week at fourteen schedule
   }
 });
 
-test('settings section links keep the chosen section current, even one near the page end', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'The section links appear only on expanded layouts.');
+test('the exercise library starts with the exercises being trained, latest first', async ({ page }) => {
+  // The test database holds only a few movements, so the library is filled up to eight with copies. Both reads
+  // are answered this way from the start, since the app keeps what it read and would not ask again.
+  const seeded = await (await page.request.get('/api/exercises')).json() as { id: string; slug: string; name: string }[];
+  const catalog = Array.from({ length: 8 }, (_, index) => ({ ...seeded[index % seeded.length], id: crypto.randomUUID(), slug: `trained-${index + 1}`, name: `Trained movement ${index + 1}`, aliases: [] }));
+  await page.route('**/api/exercises', route => route.fulfill({ json: catalog }));
+  // The first exercise is the oldest; the last trained one must lead the list.
+  await page.route('**/api/exercises/last-performed', route => route.fulfill({ json: catalog.map((exercise, index) => ({
+    exerciseId: exercise.id, finishedAt: `2026-10-${String(index + 1).padStart(2, '0')}T10:00:00Z`, weightKg: null, reps: 8, durationSeconds: null })) }));
+  await signIn(page);
+  await openTab(page, 'Exercises');
+  const cards = page.getByRole('region', { name: 'Exercises you train', exact: true }).locator('.exercise-card');
+  await expect(cards).toHaveCount(6);
+  await expect(cards.first()).toContainText(catalog[7].name);
+  await expect(cards.first().locator('.exercise-card-last')).toContainText('Last: 8 reps · Oct 8');
+  await page.getByRole('button', { name: 'Show all 8', exact: true }).click();
+  await expect(cards).toHaveCount(8);
+  await expect(cards.last()).toContainText(catalog[0].name);
+  // Each exercise is listed once: the catalog below holds only the rest.
+  await expect(page.locator('.exercise-card').filter({ has: page.getByRole('heading', { name: catalog[7].name, exact: true }) })).toHaveCount(1);
+  // A search looks through everything, so the personal list steps aside.
+  await page.getByRole('textbox', { name: 'Search exercises', exact: true }).fill(catalog[7].name);
+  await expect(page.locator('.exercise-trained')).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('Settings opens one section at a time, keeps it through a reload, and Back returns to the menu', async ({ page }, testInfo) => {
   await signIn(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).first().click();
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
-  for (const label of ['Wear OS', 'Rest timer', 'Connected apps', 'General']) {
-    await nav.getByRole('button', { name: label, exact: true }).click();
-    // Sample through the smooth scroll: the highlight must never pass through another section.
-    for (let sample = 0; sample < 12; sample++) {
-      await expect(nav.locator('[aria-current="true"]')).toHaveText(label);
-      await page.waitForTimeout(80);
-    }
+  const sections = page.locator('.settings-section');
+  const beside = testInfo.project.name === 'desktop';
+  await expect(nav.getByRole('button')).toHaveCount(7);
+  // An expanded layout has room for a section beside the menu; smaller ones start on the menu alone.
+  await expect(sections).toHaveCount(beside ? 1 : 0);
+
+  await nav.getByRole('button', { name: 'Rest timer', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/rest$/);
+  const rest = page.getByRole('region', { name: 'Rest timer & alerts', exact: true });
+  await expect(rest).toBeVisible();
+  await expect(rest.getByRole('heading', { name: 'Rest timer & alerts', exact: true })).toBeFocused();
+  await expect(sections).toHaveCount(1);
+  if (beside) await expect(nav.locator('[aria-current="true"]')).toContainText('Rest timer');
+  else await expect(nav).toBeHidden();
+
+  await page.reload();
+  await expect(rest).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/rest$/);
+
+  if (!beside) {
+    await page.getByRole('button', { name: 'Back to settings', exact: true }).click();
+    await expect(nav.getByRole('button', { name: 'Rest timer', exact: true })).toBeFocused();
+    await expect(page).toHaveURL(/\/settings$/);
+    // The device's own Back does the same.
+    await nav.getByRole('button', { name: 'Gyms', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Gyms', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(nav).toBeVisible();
+    await expect(sections).toHaveCount(0);
   }
 });
 
@@ -1385,7 +1442,7 @@ test('Back closes the open sheet first, then walks back through tabs, and a relo
 
 test('personal API tokens can be created and revoked in Settings', async ({ page }) => {
   await signIn(page);
-  await page.goto('/settings');
+  await page.goto('/settings/connections');
   await page.getByRole('button', { name: 'Manage tokens' }).click();
   const name = 'Muse browser test';
   const details = page.getByRole('textbox', { name: 'Token name' });

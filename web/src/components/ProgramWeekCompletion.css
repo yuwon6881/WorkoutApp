@@ -1,11 +1,17 @@
-/* Skipped workouts: passed, not done. A muted arc after the completed one. */
-.completion-skipped {
-  stroke: var(--border-hover);
-  stroke-linecap: round;
+/* One pip per workout in the program week: the same counted segments the workout header uses for
+   its sets. A skipped workout is passed, not done, so its pip is toned rather than filled. */
+.week-pips {
+  display: flex;
+  flex: 0 1 132px;
+  gap: 4px;
+  min-width: 0;
 }
-
-.program-week-card-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.week-pips > i {
+  flex: 1 1 0;
+  min-width: 4px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-hover);
 }
+.week-pips > i.done { background: var(--accent); }
+.week-pips > i.skipped { background: var(--border-hover); }

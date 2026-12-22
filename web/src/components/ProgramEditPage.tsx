@@ -12,6 +12,7 @@ import { DraftOutline } from './ImportDraftTree';
 import { Button } from './ui/Button';
 import { BackButton } from './ui/BackButton';
 import { CardFeedback } from './ui/CardFeedback';
+import { InfoTooltip } from './ui/InfoTooltip';
 import { Modal } from './ui/Modal';
 import './ProgramTimeline.css';
 import './ProgramStructureBar.css';
@@ -134,19 +135,25 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
 
     {draft && original && locks && <>
       {hasLocks(locks) && <p className="ptl-lock-note">
-        <Lock size={14} aria-hidden="true" /> Weeks before Week {locks.currentWeek} and days already passed are read-only.
-        Weeks and blocks with passed days cannot be moved or deleted, but pending days in them are still editable.
-        {locks.pinnedDayIds.size > 0 && ' A day with a workout in progress can still be edited, but cannot be deleted or moved to another week.'}
+        <Lock size={14} aria-hidden="true" /> {locks.currentWeek > 1 ? `Weeks before Week ${locks.currentWeek} and days` : 'Days'} already passed are read-only.
+        <InfoTooltip label="What can still be changed" align="end" content={`Weeks and blocks with passed days cannot be moved or deleted, but pending days in them are still editable.${
+          locks.pinnedDayIds.size > 0 ? ' A day with a workout in progress can still be edited, but cannot be deleted or moved to another week.' : ''}`} />
       </p>}
-      {notice && <CardFeedback message={notice} />}
-      {saveError && <CardFeedback message={saveError.message}
-        action={saveError.conflict ? { label: 'Reload program', onClick: () => void load() } : undefined} />}
       <DraftOutline draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
         exercises={exercises} onDayChange={changeDay} onDraftChange={apply}
-        editorMode="custom" actionLabel="Save changes" editableProgramName
+        editorMode="custom" editableProgramName
         onProgramNameChange={programName => void apply({ ...draft, programName })}
-        acceptable={edited && !issue} busy={saving} actionHint={issue ?? (edited ? undefined : 'Make a change to save it.')}
-        onAcceptProgram={() => void save()} locks={locks} />
+        busy={saving} locks={locks} />
+      {/* Saving stays in reach wherever the change was made, with whatever stands in its way. */}
+      {(edited || notice) && <div className="ptl-save-dock">
+        {notice && <CardFeedback message={notice} />}
+        {saveError && <CardFeedback message={saveError.message}
+          action={saveError.conflict ? { label: 'Reload program', onClick: () => void load() } : undefined} />}
+        {edited && <div className="ptl-save-bar">
+          <p role="status">{issue ?? 'Unsaved changes'}</p>
+          <Button variant="primary" disabled={saving || !!issue} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</Button>
+        </div>}
+      </div>}
     </>}
 
     {leaveOpen && <Modal title="Leave without saving?" onClose={() => setLeaveOpen(false)}>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Timer } from 'lucide-react';
 import type { Session } from '../types';
 import { restTimer, remainingRestSeconds } from '../lib/restTimer';
 import { restPhase, restShareLeft } from '../lib/restDisplay';
@@ -32,7 +31,6 @@ export function ActiveWorkoutNow({ session }: { session: Session }) {
       </div>
       {resting && (
         <span className="hero-now-rest" role="timer" aria-label={`Rest, ${showClock(remainingRestSeconds(rest, now))} left`}>
-          <Timer size={15} aria-hidden="true" />
           <span>{showClock(remainingRestSeconds(rest, now))}</span>
           <span className="hero-now-track" aria-hidden="true">
             <span style={{ transform: `scaleX(${restShareLeft(rest, now)})` }} />

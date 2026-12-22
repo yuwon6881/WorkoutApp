@@ -22,6 +22,7 @@ import androidx.wear.compose.material3.AppScaffold
 import com.workoutapp.wear.data.FailureText
 import com.workoutapp.wear.data.ServerClock
 import com.workoutapp.wear.data.SyncOutcome
+import com.workoutapp.wear.data.UpNext
 import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSnapshot
 import com.workoutapp.wear.ui.theme.WearWorkoutTheme
@@ -37,6 +38,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     val repository = remember(context) { WorkoutRepository.get(context) }
     val storeState by repository.state.collectAsState()
     val notice by repository.notice.collectAsState()
+    val upNext by repository.upNext.collectAsState()
     val pendingPairing = remember { repository.secureStore.pendingPairing() }
     var pairingCode by remember { mutableStateOf(pendingPairing?.second) }
     var pairingExpiry by remember { mutableStateOf(pendingPairing?.third) }
@@ -241,7 +243,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         (current?.session?.active != true && current?.pendingFinish != true) && (!paired || pairingCode != null) -> Route.Pairing
         current?.conflictOperationId != null -> Route.Conflict(current)
         current?.pendingFinish == true -> Route.FinishPending
-        current == null || !current.session.active -> Route.NoWorkout
+        current == null || !current.session.active -> Route.NoWorkout(upNext)
         else -> Route.Active(current)
     }
 
@@ -287,10 +289,12 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         onStartPairing = { startPairing(null) },
                         onDisconnect = { runAction { repository.disconnect(); message = "Watch disconnected." } }
                     )
-                    Route.NoWorkout -> NoWorkoutScreen(
+                    is Route.NoWorkout -> NoWorkoutScreen(
+                        upNext = screen.upNext,
                         busy = busy,
                         message = shownMessage,
                         error = shownError ?: "Offline.".takeIf { offline },
+                        onStart = { next -> runAction { repository.startNext(next) } },
                         onJoin = {
                             runAction {
                                 val joined = repository.refresh()
@@ -421,7 +425,7 @@ private sealed interface Route {
     data object Pairing : Route
     data class Conflict(val snapshot: WorkoutSnapshot) : Route
     data object FinishPending : Route
-    data object NoWorkout : Route
+    data class NoWorkout(val upNext: UpNext?) : Route
     data class Active(val snapshot: WorkoutSnapshot) : Route
 }
 

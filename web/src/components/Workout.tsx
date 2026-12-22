@@ -9,7 +9,8 @@ import { withLoadGrid } from '../lib/exerciseLoadGrid';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import { useTrackRir } from '../lib/trackRir';
 import { exerciseListChanged, indexAfterMove, indexAfterRemoval, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
-import { nextUpText, type AdvanceOptions } from '../lib/workoutLogging';
+import { exerciseSetCounts } from '../lib/workoutShare';
+import { nextUpSet, type AdvanceOptions } from '../lib/workoutLogging';
 import { initialActiveIndex } from '../lib/workoutFocus';
 import { useAfterLog } from './useAfterLog';
 import { useWorkoutFocus } from './useWorkoutFocus';
@@ -383,9 +384,10 @@ export function Workout({
       await queue.whenIdle();
     }
   });
-  const nextUp = nextUpText(draft, activeIndex, unit);
+  const nextUp = nextUpSet(draft, activeIndex, unit);
+  const nextUpLine = nextUp && `${nextUp.name} · ${nextUp.detail}`;
   // The Android notification shows the next set once the phone is unlocked.
-  useEffect(() => { restTimer.setNextUp(draft.id, nextUp); }, [draft.id, nextUp]);
+  useEffect(() => { restTimer.setNextUp(draft.id, nextUpLine); }, [draft.id, nextUpLine]);
   useNotificationSetLogging({
     enabled: Boolean(recovery) && notificationSetLogging && !busy && !finishIntentAt && !recoveryConflict && !confirm,
     draft, exerciseIndex: activeIndex, unit, trackRir,
@@ -413,6 +415,7 @@ export function Workout({
         finishedAt={finishIntentAt}
         done={done}
         planned={planned}
+        exerciseSets={exerciseSetCounts(draft)}
         paused={paused}
         pauseHint={pauseHint}
         pauseDisabled={busy || Boolean(finishIntentAt) || recoveryConflict}
@@ -442,7 +445,8 @@ export function Workout({
         onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 
       <WorkoutFooter error={error} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
-        canFinish={canFinish} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} onRestMutate={handleRestMutate} />
+        canFinish={canFinish} setsLeft={done < planned} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} exerciseId={currentExercise?.id ?? null}
+        onOpenExercise={id => selectExercise(draft.exercises.findIndex(exercise => exercise.id === id))} onRestMutate={handleRestMutate} />
 
       {detailsOpen && <WorkoutDetailsModal draft={draft} unit={unit} onClose={() => setDetailsOpen(false)} />}
       {durationOpen && <WorkoutDurationModal session={draft} busy={busy} onSave={adjustDuration} onClose={() => setDurationOpen(false)} />}

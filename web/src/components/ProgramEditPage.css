@@ -1,7 +1,7 @@
 /* The note above an activated program's timeline: what is locked and why. */
 .ptl-lock-note {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   margin: 0 0 14px;
   color: var(--muted);
@@ -9,6 +9,35 @@
   line-height: 1.5;
 }
 
-.ptl-lock-note svg {
-  margin-top: 3px;
+.ptl-lock-note > svg { flex: none; }
+
+/* The way to save, floating over the end of the page from the first change until it is saved. */
+.ptl-save-dock {
+  position: sticky;
+  bottom: 24px;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.ptl-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+  animation: ptl-save-bar-in var(--motion-panel) var(--motion-ease);
+}
+.ptl-save-bar > p { min-width: 0; margin: 0; font-size: var(--font-secondary); font-weight: 600; line-height: 1.4; }
+.ptl-save-bar > .button { flex: none; min-height: 44px; }
+@keyframes ptl-save-bar-in { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 639px) {
+  .ptl-save-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ptl-save-bar { animation: none; }
 }

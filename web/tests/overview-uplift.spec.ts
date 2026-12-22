@@ -176,3 +176,20 @@ test('weekly totals follow calendar navigation while its controls stay fixed', a
   await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(stats.locator('.stat-card-value')).toHaveText(['0', '0', '0 min']);
 });
+
+test('the week card keeps its rows together beside a tall next workout', async ({ page }) => {
+  await signIn(page);
+  const card = page.getByRole('region', { name: 'Training calendar' });
+  await expect(card).toBeVisible();
+  // The next workout stretches with its exercise list; the week must not spread out to match it.
+  await page.locator('.overview-hero-calendar-grid > :first-child').evaluate(element => { (element as HTMLElement).style.minHeight = '720px'; });
+  for (const width of [1024, 1232, 1280, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const gaps = await card.evaluate(element => {
+      const rows = [...element.children].map(child => child.getBoundingClientRect()).filter(box => box.height > 1).sort((a, b) => a.top - b.top);
+      return rows.slice(1).map((box, index) => Math.round(box.top - rows[index].bottom));
+    });
+    expect(gaps.length, `rows at ${width}px`).toBeGreaterThan(1);
+    expect(Math.max(...gaps), `widest gap at ${width}px: ${gaps.join(', ')}`).toBeLessThanOrEqual(24);
+  }
+});

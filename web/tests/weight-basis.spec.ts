@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signIn';
+import { chooseTheme, openSettingsSection } from './settingsMenu';
 import type { Session } from '../src/types';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -234,9 +235,9 @@ test('Settings edits another gym’s weights without switching gyms', async ({ p
   try {
     const preferences = await page.request.put('/api/preferences', { headers, data: { ...original, unit: 'kg' } });
     expect(preferences.ok()).toBeTruthy();
-    await page.goto('/settings');
-    const gyms = page.getByRole('region', { name: 'Gyms', exact: true });
-    const defaults = gyms.getByRole('article', { name: 'Equipment defaults' });
+    await page.goto('/settings/weights');
+    const section = page.getByRole('region', { name: 'Equipment weights', exact: true });
+    const defaults = section.getByRole('article', { name: 'Equipment defaults' });
     const select = defaults.getByRole('button', { name: 'Gym for weight increments' });
     await expect(select).toContainText('(in use)');
     const editCable = defaults.getByRole('button', { name: 'Edit Cable weights', exact: true });
@@ -281,10 +282,12 @@ test('Settings edits another gym’s weights without switching gyms', async ({ p
     await page.getByRole('option', { name, exact: true }).click();
     await expect(defaults.getByText(/7\.5 kg steps/)).toBeVisible();
     for (const theme of ['dark', 'light']) {
-      await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light' }).click();
+      await chooseTheme(page, theme);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await openSettingsSection(page, 'Equipment weights');
+      await expect(select).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= Math.round(visualViewport!.width) + 1)).toBe(true);
-      await gyms.screenshot({ path: info.outputPath(`gym-weight-settings-${theme}.png`) });
+      await section.screenshot({ path: info.outputPath(`gym-weight-settings-${theme}.png`) });
     }
   } finally {
     await page.request.put('/api/preferences', { headers, data: original });

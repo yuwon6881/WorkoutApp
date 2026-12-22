@@ -70,7 +70,7 @@ export function WorkoutWarmupButton({ exercise, offer, unit, catalogReady, loadC
   }
 
   return <>
-    <Button variant="secondary" className="add-set-btn warmup-btn" disabled={waiting} onClick={start}
+    <Button variant="tertiary" className="add-set-btn warmup-btn" disabled={waiting} onClick={start}
       aria-describedby={notice ? `warmup-note-${exercise.id}` : undefined}>
       <Flame size={16} aria-hidden="true" />{waiting ? 'Planning…' : label}
     </Button>

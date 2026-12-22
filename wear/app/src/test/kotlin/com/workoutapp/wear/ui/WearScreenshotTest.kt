@@ -1,7 +1,9 @@
 package com.workoutapp.wear.ui
 
 import androidx.compose.runtime.Composable
+import com.workoutapp.wear.data.NextWorkout
 import com.workoutapp.wear.data.SetTimerSnapshot
+import com.workoutapp.wear.data.UpNext
 import com.workoutapp.wear.data.WorkoutSnapshot
 import com.workoutapp.wear.ui.FakeWorkouts.now
 import com.workoutapp.wear.ui.FakeWorkouts.snapshot
@@ -34,17 +36,28 @@ class WearScreenshotTest {
                 val file = renderScreen(device, name, content = content)
                 assertTrue("$name was not written for ${device.id}", file.length() > 0)
             }
+            renderScreen(device, "04g-next-workout-scrolled", interact = { root -> repeat(2) { dragBy(root, dy = -0.25f) } }) { Idle(UpNext(NextWorkout("t1", "Upper A", 3, 6))) }
             scrolledOverview.forEach { (name, drags) ->
                 renderScreen(device, name, interact = { root -> repeat(drags) { dragBy(root, dy = -0.45f) } }) { Active(MIDWAY, page = 1) }
             }
         }
     }
 
+    @Composable
+    private fun Idle(upNext: UpNext?, busy: Boolean = false, error: String? = null) =
+        NoWorkoutScreen(upNext, busy, null, error, {}, {}, {})
+
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "01-pairing-start" to { PairingScreen(null, null, now, false, null, null) {} },
         "02-pairing-code" to { PairingScreen("K7QM2XRP", "2026-09-25T10:36:47Z", now, false, null, null) {} },
         "03-pairing-error" to { PairingScreen(null, null, now, false, null, "No connection.") {} },
-        "04-no-workout" to { NoWorkoutScreen(false, null, null, {}, {}) },
+        "04-no-workout" to { Idle(UpNext(null)) },
+        "04b-next-workout" to { Idle(UpNext(NextWorkout("t1", "Upper A", 3, 6))) },
+        "04c-next-workout-long-name" to { Idle(UpNext(NextWorkout("t1", "Lower Body Hypertrophy (Quad Focus)", 12, 11))) },
+        "04d-next-workout-offline" to { Idle(UpNext(NextWorkout("t1", "Upper A", 3, 6)), error = "No connection.") },
+        "04e-next-workout-starting" to { Idle(UpNext(NextWorkout("t1", "Push", null, 1)), busy = true) },
+        "04h-next-workout-after-finish" to { NoWorkoutScreen(UpNext(NextWorkout("t1", "Lower A", 3, 4)), false, "Workout saved.", null, {}, {}, {}) },
+        "04f-checking" to { Idle(null) },
         "05-active-set" to { Active(snapshot()) },
         "06-active-set-warmup" to { Active(snapshot(session = FakeWorkouts.warmupFirst)) },
         "07-active-set-unknown-load-pending" to { Active(snapshot(activeExerciseId = "lateral"), queued = 3) },
@@ -134,6 +147,7 @@ class WearScreenshotTest {
             ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = { true }, onDone = {}, onType = {})
         },
         "35b-type-quarter-load" to { LoadKeypad("Load", 102.25, "kg", {}, {}) },
+        "35c-type-widest-load" to { LoadKeypad("Load", 2204.25, "lb", {}, {}) },
         "36-overview-midway" to { Active(MIDWAY, page = 1) }
     )
 

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { signIn } from './signIn';
+import { chooseTheme } from './settingsMenu';
 import type { Page } from '@playwright/test';
 
 async function waitForCapture(page: Page) {
@@ -29,10 +30,7 @@ test.describe('Visual Redesign Capture', () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
       for (const theme of THEMES) {
-        await page.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).first().click();
-        await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
-        await page.getByRole('group', { name: 'Appearance' })
-          .getByRole('button', { name: theme === 'dark' ? 'Dark' : 'Light', exact: true }).click();
+        await chooseTheme(page, theme);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
         // 1. Overview
@@ -112,6 +110,14 @@ test.describe('Visual Redesign Capture', () => {
                 fullPage: false,
               });
             }
+
+            // Setup tab: gym availability and weight settings
+            await page.locator('.segmented button').filter({ hasText: 'Setup' }).click();
+            await waitForCapture(page);
+            await page.screenshot({
+              path: join(outputDir, `exercise-detail-setup-${vp.name}-${theme}.png`),
+              fullPage: false,
+            });
 
             // Close modal
             await page.getByRole('button', { name: 'Close dialog', exact: true }).click();

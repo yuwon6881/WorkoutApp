@@ -44,8 +44,8 @@
 .category-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 28px;
 }
 .category-group:last-child {
   margin-bottom: 0;
@@ -54,7 +54,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 4px 6px;
+  padding: 4px 0;
 }
 /* In a picker dialog the heading stays pinned under the dialog header while its group scrolls past,
    so a long list always says which category is on screen; the next group's heading pushes it off.
@@ -70,8 +70,8 @@
   background: var(--surface);
 }
 .category-group-title {
-  font-size: 16px !important;
-  font-weight: 700;
+  font-size: 18px !important;
+  font-weight: 680;
   text-transform: none;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -127,150 +127,72 @@
   }
 }
 
-/* Category & equipment badges as soft pills */
-.pill-category {
-  background: var(--surface-raised);
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  color: var(--text);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-secondary);
-  font-weight: 550;
-  padding: 3px 9px;
-}
-.pill-equipment {
-  background: var(--surface-raised);
-  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  color: var(--muted);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  padding: 3px 9px;
-}
 .pill-overflow {
   font-weight: 600;
   letter-spacing: .1px;
   font-variant-numeric: tabular-nums;
 }
 
-/* Calm text-first exercise cards: radius 24px, title first */
-.panel.exercise-card,
-.exercise-card,
-.category-group .exercise-card {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 16px 20px;
-  min-height: 96px;
+/* The lifter's own exercises lead the library, each with its last top set. */
+.exercise-trained { display: grid; gap: 14px; margin-bottom: 32px; }
+.exercise-trained .category-group { margin-bottom: 0; }
+.exercise-trained-more { justify-self: center; min-height: 44px; }
+.exercise-card-last { margin: 0; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.exercise-card-placeholder { height: 82px; border-radius: var(--radius-control); }
+
+/* The library leads each row with a body-map crop of the muscle the movement trains, so the list can
+   be scanned by shape before it is read. Compact cards where there are columns; on a phone the same
+   content is a plain hairline list, with no box around every row. */
+.exercise-grid { grid-auto-rows: auto; }
+.exercise-grid > .panel.exercise-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
-  width: 100%;
-  margin-bottom: 0;
-  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px 12px 12px;
   text-align: left;
-  border-radius: var(--radius);
   border: 1px solid var(--card-border);
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
-.exercise-card-action {
+.exercise-grid > .exercise-card-action {
   cursor: pointer;
   user-select: none;
-  transition: border-color var(--motion-control) ease, background-color var(--motion-control) ease, box-shadow var(--motion-control) ease, transform var(--motion-control) var(--motion-ease);
+  transition: border-color var(--motion-control) ease, background-color var(--motion-control) ease;
 }
-.exercise-card-action:hover {
+.exercise-grid > .panel.exercise-card-action:hover {
   border-color: var(--border-hover);
-  background-color: var(--surface-hover);
-  transform: translateY(-1px);
+  background: var(--surface-hover);
+  box-shadow: none;
 }
-.exercise-card-action:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft-glow);
+.exercise-grid > .panel.exercise-card-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-.exercise-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-  margin-bottom: 0;
-}
-.exercise-card-title,
-.exercise-card h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--text);
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: normal;
-  letter-spacing: -0.02em;
-  text-align: left;
-}
-.exercise-card-badges {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  margin-left: auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.exercise-card-badges .pill {
-  white-space: nowrap;
-}
-.exercise-card-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-}
-@container (max-width: 380px) {
-  .exercise-card .exercise-card-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .exercise-card .exercise-card-badges {
-    min-width: 0;
-    max-width: 100%;
-    margin-left: 0;
-    justify-content: flex-start;
-    flex-shrink: 1;
-  }
-  .exercise-card .exercise-card-badges .pill {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: break-word;
-  }
-}
-
-/* Library cards lead with a body-map crop of the muscle the movement trains, so the grid can be
-   scanned by shape before it is read. Equipment drops to a quiet line under the title; the muscle
-   pills follow. */
-/* Rows size to their own content: equal-height rows left short cards with a block of empty space
-   under their pills whenever one card in the list ran taller. */
-.exercise-grid { grid-auto-rows: auto; }
-.exercise-grid > .exercise-card.exercise-card-action { min-height: 0; }
-.exercise-grid > .exercise-card {
+.exercise-card-copy {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  grid-auto-rows: min-content;
-  align-content: start;
-  justify-content: normal;
-  gap: 6px 14px;
-  padding: 16px;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
 }
+.exercise-card h3.exercise-card-title {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 620;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+}
+.exercise-card-copy > .gym-availability-badge { margin-top: 3px; }
+.exercise-card-chevron { color: var(--faint); }
 .exercise-card-thumb {
   --muscle-thumb-gap: var(--surface-raised);
-  grid-row: 1 / span 2;
-  align-self: start;
   display: block;
   width: 56px;
   height: 56px;
@@ -284,30 +206,20 @@
   width: 100%;
   height: 100%;
 }
-.exercise-grid > .exercise-card > .exercise-card-top {
-  grid-column: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
+.category-group > .exercise-grid { gap: 12px; }
+@media (max-width: 639px) {
+  .category-group > .exercise-grid { gap: 0; }
+  .exercise-grid > .panel.exercise-card {
+    padding: 11px 0;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--border);
+    background: transparent;
+  }
+  .exercise-grid > .panel.exercise-card-action:hover { background: transparent; }
+  .exercise-grid > .panel.exercise-card-action:active { background: var(--surface-hover); }
 }
-.exercise-grid > .exercise-card .exercise-card-badges {
-  margin-left: 0;
-  justify-content: flex-start;
-}
-.exercise-grid > .exercise-card .exercise-card-badges .pill {
-  min-height: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  white-space: normal;
-}
-.exercise-grid > .exercise-card > .exercise-card-meta {
-  grid-column: 2;
-  align-self: start;
-}
+
 /* Aligned search well & filter toolbar */
 .exercise-minor-filters {
   display: flex;
@@ -344,9 +256,10 @@
   box-shadow: var(--shadow);
   transition: border-color var(--motion-control) ease, background-color var(--motion-control) ease;
 }
-.search-box input {
+label.search-box input[name] {
   min-height: 44px;
   min-width: 44px;
+  padding-inline: 0;
   border-radius: var(--radius-control);
 }
 @media (max-width: 767px) {
@@ -391,8 +304,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .exercise-card-action {
-    transform: none;
+  .exercise-grid > .exercise-card-action {
     transition: none;
   }
 }

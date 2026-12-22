@@ -79,6 +79,7 @@ builder.Services.AddHttpClient<GoogleHealthService>(c => c.Timeout = TimeSpan.Fr
 builder.Services.AddHttpClient<GoogleHealthWorkoutSyncService>(c => c.Timeout = TimeSpan.FromSeconds(30)).AddHttpMessageHandler<ExternalCallMetricsHandler>();
 builder.Services.AddScoped<IntegrationTokenService>();
 builder.Services.AddScoped<WorkoutService>();
+builder.Services.AddScoped<WatchLiveWorkoutService>();
 builder.Services.AddScoped<WatchPairingService>();
 builder.Services.AddSingleton<IGoogleAccessTokenProvider, GoogleAdcAccessTokenProvider>();
 builder.Services.AddHttpClient<IWorkoutPushSender, WorkoutFcmPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));

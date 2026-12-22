@@ -15,8 +15,7 @@ public sealed partial class WorkoutService
     public async Task<PreparedWorkoutView> PrepareWorkout(Guid templateId, CancellationToken ct)
     {
         var context = await nutrition.Get(ct);
-        var (program, next) = await programs.Launch(ct);
-        if (program is null) next = await ProgramService.StandaloneNext(db, ct);
+        var (program, next) = await programs.UpNext(ct);
         Validation.Require(next?.Id == templateId && !await db.Workouts.AnyAsync(row => row.Active, ct),
             "This workout is no longer next.", 409);
         var template = await db.Templates.AsNoTracking().SingleOrDefaultAsync(row => row.Id == templateId, ct);

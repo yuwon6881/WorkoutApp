@@ -25,14 +25,13 @@ interface BottomNavProps {
   actionProgress?: number | null;
 }
 
-/** The phone dock: two destinations either side of a raised round workout action. */
+/** The phone dock: two destinations either side of the workout action. */
 export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProgress = null }: BottomNavProps) {
   const half = NAV.length / 2;
   const item = (entry: (typeof NAV)[number]) => (
     <Button
       key={entry.id}
       data-selection-key={entry.id}
-      data-tone={entry.tone}
       onPointerEnter={() => prefetchView(navView(entry.id))}
       onFocus={() => prefetchView(navView(entry.id))}
       variant="tertiary"
@@ -42,7 +41,7 @@ export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProg
       onClick={() => onTab(entry.id)}
     >
       <span className="bottom-nav-icon-slot">
-        <entry.icon size={20} />
+        <entry.icon size={22} strokeWidth={1.9} />
       </span>
       <span className="bottom-nav-label">{entry.label}</span>
     </Button>

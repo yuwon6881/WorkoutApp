@@ -1,5 +1,6 @@
 import type { Exercise } from '../types';
 import { MUSCLE_SIDE } from './muscleFocus';
+import { exerciseCredits } from './programMuscles';
 
 /// The catalog files some movements under a group of muscles ("Biceps and forearms"). A thumbnail can
 /// frame only one plate, so the movement's own name picks the member it trains.
@@ -22,4 +23,29 @@ export function muscleThumbTarget(exercise: Pick<Exercise, 'name' | 'muscle' | '
     return group.fallback;
   }
   return exercise.secondaryMuscles?.find(isPlate) ?? null;
+}
+
+/// The plate a common movement is known for, most specific first. It only picks a picture: the
+/// muscle counts read the library (lib/programMuscles.ts) and never these.
+const NAMED_MOVEMENTS: [RegExp, string][] = [
+  [/calf|calves|toe press/i, 'Calves'],
+  [/leg curl|hamstring|romanian|\brdl\b|deadlift|good morning|nordic/i, 'Hamstrings'],
+  [/tricep|push-?down|skull|close[- ]grip bench/i, 'Triceps'],
+  [/hip thrust|glute|kickback/i, 'Glutes'],
+  [/squat|leg press|lunge|leg extension|step-?up/i, 'Quads'],
+  [/shoulder|lateral raise|front raise|delt|overhead press|military press|arnold|upright row|face pull|reverse fl/i, 'Shoulders'],
+  [/bench|chest|\bfl(y|ies|ye)\b|\bpec\b|push-?up|\bdips?\b|(incline|decline|floor).*press/i, 'Chest'],
+  [/\brows?\b|pull-?up|chin-?up|pull-?down|pullover/i, 'Back'],
+  [/curl/i, 'Biceps'],
+  [/crunch|sit-?up|plank|leg raise|ab wheel|pallof/i, 'Core']
+];
+
+/**
+ * The plate for a planned or logged line: its library exercise's, or, before the library is on the
+ * device, the one its written name states ("Lying leg curl") or is known for ("Bench press").
+ */
+export function lineThumbMuscle(name: string, exercise: Pick<Exercise, 'name' | 'muscle' | 'secondaryMuscles'> | undefined): string | null {
+  if (exercise) return muscleThumbTarget(exercise);
+  const stated = [...exerciseCredits(name, undefined)].find(([, weight]) => weight === 1);
+  return stated ? stated[0] : NAMED_MOVEMENTS.find(([pattern]) => pattern.test(name))?.[1] ?? null;
 }

@@ -1,10 +1,11 @@
 # Wear OS Companion
 
-The standalone Wear OS companion (`wear/`) provides on-wrist logging and rest timer alerts for an active strength training session started from WorkoutApp.
+The standalone Wear OS companion (`wear/`) provides on-wrist logging and rest timer alerts for an active strength training session started from WorkoutApp or, for the active plan's next workout, from the watch.
 
 ## Core capabilities
 
 - **Active workout pairing & discovery**: Discovers the active workout started on phone or web via a short 5-minute approval code. An empty workout shows **Add on phone** until it has a set.
+- **Start the next workout**: With nothing open, the watch names the active plan's next workout and starts it (`WorkoutStarter.kt`, `POST /api/watch/workouts/start`). Only that workout can be started; the server refuses a plan that changed since the watch read it, a retry after a lost answer never starts a second one, and a workout already open elsewhere is joined instead.
 - **Manual strength logging**: Interactive entry and crown-adjusted editing of reps, load (typed on a keypad or stepped; kg/lb, total or per-side, weighted/assisted/bodyweight, warm-ups, empty-load carry-forward), RIR (respecting the account RIR toggle), and timed holds (countdown or count-up) with undo of the last logged set.
 - **Rest timer & ongoing activity**: Tracks prescribed rest intervals (−30/+30 s and skip, synced two-way with the phone), presents an active ongoing activity chip on the watch face, and buzzes once (two pulses, as an alarm, so silent mode and battery saver do not mute it) when rest completes.
 - **Offline queue & conflict safeguards**: Queues watch edits in local SQLite for ordered replay. Revision-only server bumps rebase cleanly; edits that were already made on the phone, or that only clash with a suggested load, settle on their own. Only the same set logged with different values, or external edits during session finish, are held for user review.
@@ -96,7 +97,7 @@ The watch and the phone each talk to the API, so neither needs the other nearby.
 
 While a workout is open the watch keeps one request waiting at `GET /api/watch/active/version`: the API answers the moment another device saves a change, or after 15 seconds, with the changed workout in the same reply, which the watch shows at once without a second request. A watch is only ever sent the open workout: one that was finished or discarded is reported as gone, without its details. The screen does the waiting while it is on and `WorkoutOngoingService` while it is off; a paused, quiet (10 minutes untouched) or unreachable workout is asked about on a timer instead. One lost request is retried after a second; from the second on the set page says "Offline" beside the set number, and sets are kept on the watch.
 
-The rest ring, the rest bar and the pairing countdown use `CountdownProgress.kt`, not the Material indicators: those restart their own animation on every new value and stood still when fed a moving count. The bar is drawn against the most the rest has had left, the same on the server, the phone and the watch, so a −30 and a +30 cancel out. An ordinary second is drawn once and only a moved deadline (−30 or +30) glides, so a rest does not keep the watch drawing.
+The rest page's draining face (`CountdownFace.kt`) and the pairing countdown (`CountdownProgress.kt`) are drawn here, not with the Material indicators: those restart their own animation on every new value and stood still when fed a moving count. The fill is drawn against the most the rest has had left, the same on the server, the phone and the watch, so a −30 and a +30 cancel out. An ordinary second is drawn once and only a moved deadline (−30 or +30) glides, so a rest does not keep the watch drawing.
 
 A rest is stored as a deadline in server time, while the watch and the phone each count on their own clock. Every API answer carries `X-Workout-Time` (when the request arrived and when its answer left, in milliseconds), and each device keeps its best measurement of how far its clock is off. Deadlines are converted when read and edits when sent, and both displays change on the deadline's own second. A server without the header leaves both devices on their own clocks.
 
@@ -120,7 +121,7 @@ Wear OS suspends the CPU when the screen dims or turns off. To ensure the end-of
 
 - The end of a rest and of a timed hold pulse twice as an alarm (`AlertVibration.kt`), once for each.
 - Touch button presses use the watch's own haptics. A value editor's crown plays what the overview list plays (`RotaryFeedback.kt`): one list tick for each crown event that moved the value, at most every 30 ms, and one end bump when a turn meets either end (`ValueControls.kt`). That is the platform's scroll feedback (`ScrollFeedbackProviderCompat`) on Android 15 (Wear OS 5.1) and later, and before that the effects Wear Compose picks per watch family (the Wear SDK's own, Galaxy Watch, Wear OS 4 and 3.5; checked in `RotaryFeedbackTest.kt`), never the generic clock tick. Crown feedback never also plays a touch tick, checked with real crown events in `CrownCheck.kt`.
-- The rest ring sweeps only for a change the lifter made (±30 s, a new or skipped rest); waking the watch re-places the same deadline a fraction of a second off and is drawn in place (`CountdownProgress.kt`). The weight keypad (`LoadKeypad.kt`) takes crown turns silently so the page behind it does not scroll.
+- The rest page's fill glides only for a change the lifter made (±30 s, a new or skipped rest); waking the watch re-places the same deadline a fraction of a second off and is drawn in place (`CountdownProgress.kt`). The weight keypad (`LoadKeypad.kt`) takes crown turns silently so the page behind it does not scroll.
 - The notification never vibrates.
 
 ## Physical-watch power and timing check
@@ -137,5 +138,5 @@ Repeat the same procedure after any change to the service, wake-lock bound, or a
 
 The `Wear OS` workflow (`.github/workflows/wear.yml`) runs on every push that touches `wear/`:
 
-- `gradle -p wear :app:testDebugUnitTest :app:assembleDebug` runs the unit and Robolectric tests, including `WearScreenshotTest`, which renders every screen state on small round, large round and square watches (plus large text) into `wear/app/build/wear-shots` and fails a screen that draws nothing. The renders and test reports are uploaded as `wear-unit-reports`.
+- `gradle -p wear :app:testDebugUnitTest :app:assembleDebug` runs the unit and Robolectric tests, including `WearScreenshotTest`, which renders every screen state on small round, large round and square watches (plus large and bold text) into `wear/app/build/wear-shots` and fails a screen that draws nothing. The renders and test reports are uploaded as `wear-unit-reports`.
 - A Wear OS emulator (API 34) per face shape installs the debug APK with `scripts/emulator-smoke.sh`, launches it at normal and large text sizes, fails on an app crash, and uploads the screenshots as `wear-emulator-<profile>`.

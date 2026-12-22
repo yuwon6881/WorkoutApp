@@ -64,7 +64,7 @@ export function MuscleBreakdownGroup({ title, muscles, peak, activeMuscle, onSel
   return <div className="muscle-breakdown-group">
     <div className="muscle-group-header">
       <h3>{title}</h3>
-      <span className={`pill ${total > 0 ? 'pill-accent' : 'pill-muted'}`}>{formatSets(total)} {total === 1 ? 'set' : 'sets'}</span>
+      <span className="muscle-group-total">{formatSets(total)} {total === 1 ? 'set' : 'sets'}</span>
     </div>
     <ul className="muscle-breakdown-list">
       {shown.map(row)}

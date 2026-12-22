@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftExercise, SetPrescription, Template } from '../types';
-import { nextWorkoutPlan, plannedWorkingTarget } from './nextWorkoutPlan';
+import { nextWorkoutPlan, plannedSetsLine, plannedWorkingTarget } from './nextWorkoutPlan';
 
 function set(overrides: Partial<SetPrescription> = {}): SetPrescription {
   return {
@@ -36,12 +36,12 @@ describe('nextWorkoutPlan', () => {
       ['bench-top', [null, '72.5 kg']],
       ['bench-backoff', [null, '67.5 kg', '67.5 kg']]
     ]);
-    const plan = nextWorkoutPlan(template, loads, 90);
+    const plan = nextWorkoutPlan(template, loads, 90, [], 3);
 
     expect(plan.rows).toEqual([
-      { key: 'deadlift', name: 'Pause Deadlift', target: '120 kg × 2 · 4 sets' },
-      { key: 'bench-top', name: 'Bench Press', target: '72.5 kg × 3 · 1 set' },
-      { key: 'bench-backoff', name: 'Bench Press', target: '67.5 kg × 4 · 2 sets' }
+      { key: 'deadlift', exerciseId: 'deadlift', name: 'Pause Deadlift', target: '120 kg × 2 · 4 sets', sets: '4 sets of 2', load: '120 kg' },
+      { key: 'bench-top', exerciseId: 'bench-top', name: 'Bench Press', target: '72.5 kg × 3 · 1 set', sets: '1 set of 3', load: '72.5 kg' },
+      { key: 'bench-backoff', exerciseId: 'bench-backoff', name: 'Bench Press', target: '67.5 kg × 4 · 2 sets', sets: '2 sets of 4', load: '67.5 kg' }
     ]);
     expect(plan.more).toBe(1);
   });
@@ -54,11 +54,27 @@ describe('nextWorkoutPlan', () => {
 
   it('falls back to the printed load hint, and never invents a load, when Start has none', () => {
     const plan = nextWorkoutPlan(template, undefined, 90);
-    expect(plan.rows.map(row => row.target)).toEqual(['75% × 2 · 4 sets', '3 · 1 set', '4 · 2 sets']);
+    expect(plan.rows.map(row => row.target)).toEqual(['75% × 2 · 4 sets', '3 · 1 set', '4 · 2 sets', '8–10 · 3 sets']);
+    expect(plan.rows.map(row => row.load)).toEqual(['75%', null, null, null]);
+  });
+
+  it('draws a lighter last set in the row as well as in the sentence', () => {
+    const day = { ...template, exercises: [exercise('curl', 'Curl', 0)] };
+    const row = nextWorkoutPlan(day, new Map([['curl', ['31.75 kg', '30 kg', '30 kg']]]), 90).rows[0];
+    expect(row).toMatchObject({ sets: '1 set of 8–10, then 2 at 30 kg', load: '31.75 kg', target: '31.75 kg × 8–10 · 1 set, then 2 at 30 kg' });
   });
 
   it('estimates the length at the planned rests', () => {
     expect(nextWorkoutPlan(template, undefined, 90).minutes).toBeGreaterThan(0);
+  });
+});
+
+describe('plannedSetsLine', () => {
+  it('says the working sets in words, and what there is when there are none', () => {
+    expect(plannedSetsLine([warmup, set(), set(), set()])).toBe('3 sets of 8–10');
+    expect(plannedSetsLine([warmup, warmup])).toBe('2 warm-ups');
+    expect(plannedSetsLine([warmup])).toBe('1 warm-up');
+    expect(plannedSetsLine([])).toBe('No sets yet');
   });
 });
 

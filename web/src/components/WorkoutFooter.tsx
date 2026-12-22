@@ -1,49 +1,69 @@
 import type { RestState } from '../lib/restTimer';
+import { REST_OVER_MS, restPhase } from '../lib/restDisplay';
+import { useVisibleClock } from '../lib/useVisibleClock';
+import { useWindowTier } from '../lib/breakpoints';
+import type { NextUp } from '../lib/workoutLogging';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
+import { WorkoutLogAction, WorkoutNextExercise } from './WorkoutLogAction';
 import { WorkoutRestDock } from './WorkoutRestDock';
 import {InlineError} from './ui/InlineError';
 
-/// The bottom of the sheet. Sets are logged with their own tick, so the footer only appears when it
-/// has something to say: an error or, once every working set is logged, the way to finish. Above it,
-/// a phone shows the running rest's adjustments in the thumb zone (WorkoutRestDock.tsx). Finishing
-/// early lives in the workout's options menu; a personal best floats under the header.
+/// The bottom of the sheet. On a phone it is the thumb zone and always holds the next thing to do:
+/// the running rest (WorkoutRestDock.tsx), else the set to log, else the exercise still to do. Wider
+/// layouts log with each set's own tick, so there it appears only for an error. Once every working
+/// set is logged it holds the way to finish. A workout without a plan can finish after any set, so
+/// there Finish waits quietly beside the set to log; a planned one finishes early from the options menu.
 export function WorkoutFooter({
   error,
   busy,
   canFinish,
+  setsLeft,
   onFinish,
   rest,
   paused,
   nextUp = null,
+  exerciseId = null,
+  onOpenExercise,
   onRestMutate
 }: {
   error: string;
   busy: boolean;
   canFinish: boolean;
+  /** Working sets are still open, so finishing now is finishing early. */
+  setsLeft: boolean;
   onFinish: () => void;
   rest: RestState;
   paused: boolean;
-  /** The set the rest leads into, named in the phone's rest dock. */
-  nextUp?: string | null;
+  /** The next set to log, named in the phone's rest and its log button. */
+  nextUp?: NextUp | null;
+  /** The exercise on screen. */
+  exerciseId?: string | null;
+  onOpenExercise: (exerciseId: string) => void;
   onRestMutate: (action: RestAction, seconds?: number) => void;
 }) {
-  // A paused workout holds its rest, so the adjustments wait for it to resume, as in the header.
-  const dock = <WorkoutRestDock rest={rest} nextUp={nextUp} disabled={busy || paused} onRestMutate={onRestMutate} />;
-  if (!error && !canFinish) return dock;
+  const compact = useWindowTier() === 'compact';
+  const now = useVisibleClock(rest.endsAt > 0 && Date.now() - rest.endsAt < REST_OVER_MS, rest.endsAt);
+  const resting = compact && restPhase(rest, now) !== 'idle';
+  const early = canFinish && setsLeft;
+  const action = compact && !resting && (!canFinish || early) && !paused && !busy && nextUp;
   return (
     <>
-      {dock}
-      <div className="workout-footer">
-        <div className="workout-footer-actions">
+      {(error || canFinish || action) && <div className="workout-footer">
+        <div className={`workout-footer-actions ${early && action ? 'paired' : ''}`.trim()}>
           {error && <InlineError className="workout-footer-error">{error}</InlineError>}
           {canFinish && (
-            <Button variant="primary" className="workout-finish-btn" aria-label="Finish workout" disabled={busy} onClick={onFinish}>
-              Finish workout
+            <Button variant={early ? 'secondary' : 'primary'} className="workout-finish-btn" aria-label="Finish workout" disabled={busy} onClick={onFinish}>
+              {early && action ? 'Finish' : 'Finish workout'}
             </Button>
           )}
+          {action && (nextUp.exerciseId === exerciseId
+            ? <WorkoutLogAction next={nextUp} onOpenExercise={onOpenExercise} />
+            : <WorkoutNextExercise next={nextUp} onOpenExercise={onOpenExercise} />)}
         </div>
-      </div>
+      </div>}
+      {/* A paused workout holds its rest, so the adjustments wait for it to resume, as in the header. */}
+      {compact && <WorkoutRestDock rest={rest} now={now} nextUp={nextUp} disabled={busy || paused} onRestMutate={onRestMutate} />}
     </>
   );
 }

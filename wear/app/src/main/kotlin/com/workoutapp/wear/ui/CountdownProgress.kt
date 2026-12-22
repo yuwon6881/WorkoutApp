@@ -11,49 +11,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.workoutapp.wear.ui.theme.Palette
 
 /*
- * Countdown ring and bar. Drawn here because the library's indicators animate every change themselves
+ * Countdown ring and bar, and how far a countdown stands. Drawn here because the library's indicators animate every change themselves
  * and start over on each new value: fed a count that moves all the time, they never get under way, and
- * the rest ring stood still whatever the clock said.
+ * the countdown stood still whatever the clock said.
  */
 
-/** Share of the track still to go, along the bezel from [startAngle] clockwise to [endAngle]. */
+/** Share of the time still to go, around the bezel clockwise from the top. */
 @Composable
-fun CountdownRing(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    color: Color = Palette.Accent,
-    startAngle: Float = 270f,
-    endAngle: Float = startAngle,
-    endsAtEpochMs: Long? = null
-) {
-    val shown = countdownProgress(progress, endsAtEpochMs)
+fun CountdownRing(progress: Float, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val sweep = ((endAngle - startAngle + 360f) % 360f).let { if (it == 0f) 360f else it }
         val width = COUNTDOWN_STROKE.toPx()
         val corner = Offset(width / 2, width / 2)
         val arc = Size(size.width - width, size.height - width)
         val stroke = Stroke(width, cap = StrokeCap.Round)
-        drawArc(Palette.SurfaceRaised, startAngle, sweep, useCenter = false, topLeft = corner, size = arc, style = stroke)
-        if (shown > 0f) drawArc(color, startAngle, sweep * shown, useCenter = false, topLeft = corner, size = arc, style = stroke)
+        drawArc(Palette.SurfaceRaised, 270f, 360f, useCenter = false, topLeft = corner, size = arc, style = stroke)
+        if (progress > 0f) drawArc(Palette.Accent, 270f, 360f * progress, useCenter = false, topLeft = corner, size = arc, style = stroke)
     }
 }
 
 /** The same countdown as a line, for square faces. */
 @Composable
-fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = Palette.Accent, endsAtEpochMs: Long? = null) {
-    val shown = countdownProgress(progress, endsAtEpochMs)
+fun CountdownBar(progress: Float, modifier: Modifier = Modifier) {
     Canvas(modifier.height(COUNTDOWN_STROKE)) {
         val inset = size.height / 2
         val length = size.width - size.height
         drawLine(Palette.SurfaceRaised, Offset(inset, inset), Offset(inset + length, inset), size.height, StrokeCap.Round)
-        if (shown > 0f) drawLine(color, Offset(inset, inset), Offset(inset + length * shown, inset), size.height, StrokeCap.Round)
+        if (progress > 0f) drawLine(Palette.Accent, Offset(inset, inset), Offset(inset + length * progress, inset), size.height, StrokeCap.Round)
     }
 }
 
@@ -63,7 +52,7 @@ fun CountdownBar(progress: Float, modifier: Modifier = Modifier, color: Color = 
  * deadline moving, not the size of the step: one second of a short rest is a large one.
  */
 @Composable
-private fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
+internal fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
     val animatable = remember { Animatable(target) }
     val lastEndsAt = remember { arrayOf(endsAtEpochMs) }
     val lastShown = remember { floatArrayOf(target) }
@@ -93,7 +82,7 @@ private fun countdownProgress(target: Float, endsAtEpochMs: Long?): Float {
 /**
  * Whether a moved deadline is one the lifter made (−30, +30, a new rest), which glides. Waking the
  * watch re-reads the rest and places the same deadline again on this watch's clock, a fraction of a
- * second off; that is drawn in place, or the ring would sweep on every wake.
+ * second off; that is drawn in place, or the fill would sweep on every wake.
  */
 internal fun glidesBetween(previousEndsAtMs: Long?, endsAtMs: Long?): Boolean =
     previousEndsAtMs != endsAtMs && (previousEndsAtMs == null || endsAtMs == null ||

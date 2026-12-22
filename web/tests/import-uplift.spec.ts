@@ -240,7 +240,6 @@ for (const theme of ['dark', 'light']) {
       expect(preview.overflows, JSON.stringify(preview)).toBe(false);
       if (preview.shown < names.length) expect(preview.more).toBe(`+${names.length - preview.shown} more`);
     }
-    await expect(page.locator('.ptl-icon-tile')).toHaveCSS('box-shadow', 'none');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`timeline-${theme}.png`), fullPage: true });
     await expect(page.getByText('Lalaport', { exact: true })).toBeVisible();

@@ -82,7 +82,7 @@
     align-items: center;
   }
 
-  .setting-controls-wrap,
+  .setting-row:not(.setting-row-inline) .setting-controls-wrap,
   .setting-row-stacked .setting-controls-wrap {
     width: 100%;
     justify-content: stretch;
@@ -92,9 +92,15 @@
     width: auto;
   }
 
-  .setting-controls-wrap > .segmented,
-  .setting-controls-wrap > .button {
+  .setting-row:not(.setting-row-inline) .setting-controls-wrap > .segmented,
+  .setting-row:not(.setting-row-inline) .setting-controls-wrap > .button {
     width: 100%;
+  }
+
+  /* A row whose one control is a short button keeps it beside the label, so a list of them stays short. */
+  .setting-row-inline {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
 
 }

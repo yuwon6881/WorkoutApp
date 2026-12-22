@@ -104,6 +104,20 @@ export function focusViewBox(muscle: string, path: string, aspect: number, frame
   return { x: round(x), y: round(y), width: round(width), height: round(height) };
 }
 
+/**
+ * One crop for a whole workout: the body's full width at `aspect` (width / height), centred on every
+ * trained plate, so an upper day frames the torso and a lower day the legs. A day that spans more
+ * than the crop shows the whole figure.
+ */
+export function figureViewBox(paths: readonly string[], aspect: number, frame: ViewBox): ViewBox {
+  const bounds = paths.reduce<Bounds | null>((all, path) => merge(all, regionBounds('figure', path, true)), null);
+  if (!bounds) return frame;
+  const height = Math.min(frame.height, frame.width / aspect);
+  if (bounds.maxY - bounds.minY > height) return frame;
+  const y = Math.min(Math.max((bounds.minY + bounds.maxY - height) / 2, frame.y), frame.y + frame.height - height);
+  return { x: frame.x, y: round(y), width: round(frame.width), height: round(height) };
+}
+
 const round = (value: number) => Math.round(value * 10) / 10;
 
 export function parseViewBox(value: string): ViewBox {

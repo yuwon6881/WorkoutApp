@@ -112,6 +112,56 @@ describe('taking over a rest from another device', () => {
     expect(rest.current.generation).toBe('');
   });
 
+  it('keeps the newest of several quick taps while the earlier ones are still being saved', async () => {
+    const rest = timer();
+    const at = (generation: string, seconds: number) => ({ generation, status: 'running' as const, deadlineUtc: new Date(started + seconds * 1000).toISOString(), pausedRemainingMs: null, durationMs: seconds * 1000, originDeviceId: null });
+    rest.start(90, 'started');
+    const started = rest.current.endsAt - 90_000;
+    const saves: Array<() => void> = [];
+    const tap = (generation: string) => {
+      rest.extend(30, generation);
+      return rest.whileSaving(() => new Promise<void>(resolve => { saves.push(resolve); }));
+    };
+    const first = tap('tap-1');
+    const second = tap('tap-2');
+    saves[0]();
+    await first;
+    // The first tap is read back from this device and from the server; the clock has moved past both.
+    rest.setScope('account-a', 'session-a', quiet, at('tap-1', 120));
+    rest.adoptServerRest(at('tap-1', 120));
+    expect(rest.current.generation).toBe('tap-2');
+    expect(rest.current.endsAt).toBe(started + 150_000);
+    saves[1]();
+    await second;
+    rest.setScope('account-a', 'session-a', quiet, at('tap-2', 150));
+    expect(rest.current.endsAt).toBe(started + 150_000);
+    // Once nothing is on its way, a rest from another device is taken over again.
+    rest.adoptServerRest(at('watch-1', 200));
+    expect(rest.current.generation).toBe('watch-1');
+    rest.skip();
+  });
+
+  it('does not bring back a rest that was skipped while its last change was being saved', async () => {
+    const rest = timer();
+    rest.start(90, 'started');
+    rest.skip();
+    let saved = () => {};
+    const skip = rest.whileSaving(() => new Promise<void>(resolve => { saved = resolve; }));
+    rest.adoptServerRest({ generation: 'started', status: 'running', deadlineUtc: inTwoMinutes(), pausedRemainingMs: null, durationMs: 90_000, originDeviceId: null });
+    expect(rest.current.endsAt).toBe(0);
+    saved();
+    await skip;
+  });
+
+  it('takes over another device\'s rest again after a save fails', async () => {
+    const rest = timer();
+    rest.start(90, 'started');
+    await expect(rest.whileSaving(() => Promise.reject(new Error('storage')))).rejects.toThrow('storage');
+    rest.adoptServerRest({ generation: 'watch-1', status: 'running', deadlineUtc: inTwoMinutes(), pausedRemainingMs: null, durationMs: 120_000, originDeviceId: 'watch' });
+    expect(rest.current.generation).toBe('watch-1');
+    rest.skip();
+  });
+
   it('keeps a local rest the server has never seen when the server reads idle', () => {
     const rest = timer();
     rest.start(90, 'phone-unsent');

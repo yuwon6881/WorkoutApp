@@ -33,7 +33,7 @@ export function featureCss(): Plugin {
         const css = await transformWithEsbuild(processed, path, { loader: 'css', minify: true });
         const reference = this.emitFile({ type: 'asset', name, source: css.code });
         url = `import.meta.ROLLUP_FILE_URL_${reference}`;
-      } else url = JSON.stringify(`/src/components/${name}?direct`);
+      } else url = JSON.stringify(`${path.slice(path.lastIndexOf('/src/components/'))}?direct`);
       return `import { loadFeatureStyle } from '/src/lib/featureStyles.ts'; await loadFeatureStyle(${url}, ${JSON.stringify(name)});`;
     }
   };

@@ -5,24 +5,29 @@ import type { RestMode } from '../lib/restRange';
 import type { LoadBand } from '../lib/loadBand';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import { WorkoutRestBar } from './WorkoutRestBar';
+import { WorkoutSetPips } from './WorkoutSetPips';
+import type { ExerciseSetCount } from '../lib/workoutShare';
+import type { NextUp } from '../lib/workoutLogging';
 import { shortSyncStatus } from '../lib/workoutSyncStatus';
 import { Button } from './ui/Button';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { useModalDismiss } from './ui/Modal';
 
-/// The workout's only header, in two rows: the name with its three actions, then a status row with
-/// the clock and logged sets leading and the rest timer trailing. The status row keeps one height
-/// with or without a rest, so a rest never pushes the sets down. On phones the header is also the
-/// sheet's drag handle, so pulling it down minimizes the workout like the chevron does. Logged
-/// working sets fill the line along its bottom edge. Routine saving stays quiet: only a save problem
-/// (offline, not saved, needs review) shows a word, and the full sentence is read to assistive tech.
+/// The workout's only header, in one row: minimize, the name over its clock and logged sets, the
+/// running rest where there is room for it, then pause and options. A phone shows the rest in the
+/// thumb zone instead (WorkoutRestDock.tsx), so the row keeps one height and a rest never pushes the
+/// sets down. On phones the header is also the sheet's drag handle, so pulling it down minimizes the
+/// workout like the chevron does. Under it, a pip per working set fills as they are logged. Routine
+/// saving stays quiet: only a save problem (offline, not saved, needs review) shows a word, and the
+/// full sentence is read to assistive tech.
 export function WorkoutTopBar({
   name,
   session,
   finishedAt,
   done,
   planned,
+  exerciseSets,
   paused,
   pauseHint,
   pauseDisabled,
@@ -56,6 +61,8 @@ export function WorkoutTopBar({
   finishedAt: string | null;
   done: number;
   planned: number;
+  /** Each exercise's working sets, for the pips under the header. */
+  exerciseSets: ExerciseSetCount[];
   paused: boolean;
   /** Taps on a set's log button while paused; each change replays the paused pill's pulse. */
   pauseHint: number;
@@ -70,7 +77,7 @@ export function WorkoutTopBar({
   restoreDisabled: boolean;
   rest: RestState;
   /** The set the rest leads into, shown beside the countdown where there is room. */
-  nextUp: string | null;
+  nextUp: NextUp | null;
   restDisabled: boolean;
   onRestMutate: (action: RestAction, seconds?: number) => void;
   onClose: () => void;
@@ -91,11 +98,29 @@ export function WorkoutTopBar({
   const minimize = useModalDismiss() ?? onClose;
   const sync = shortSyncStatus(syncMessage, online);
   const problem = sync && (sync.tone === 'offline' || sync.tone === 'warning') ? sync : null;
-  const fraction = planned > 0 ? Math.min(1, done / planned) : 0;
   return (
     <div className={`workout-top-status-bar ${paused ? 'paused' : ''}`} data-sheet-handle="">
       <div className="workout-top-row">
-        <h2 className="workout-top-title">{name}</h2>
+        <Button variant="tertiary" className="workout-top-icon" aria-label="Minimize workout" title="Minimize" onClick={minimize}>
+          <ChevronDown size={22} />
+        </Button>
+        <div className="workout-top-heading">
+          <h2 className="workout-top-title">{name}</h2>
+          <div className="workout-top-meta">
+            <WorkoutElapsed session={session} finishedAt={finishedAt} />
+            {planned > 0 && <span className="workout-top-sets">{Math.min(done, planned)}/{planned} sets</span>}
+            {paused && (
+              <span key={pauseHint} className={`workout-paused-label ${pauseHint > 0 ? 'pulse' : ''}`} role="status">Paused</span>
+            )}
+            {problem && (
+              <span className={`workout-sync-status ${problem.tone}`} aria-hidden="true">
+                {problem.tone === 'offline' ? <WifiOff size={13} /> : <AlertTriangle size={13} />}
+                {problem.label}
+              </span>
+            )}
+          </div>
+        </div>
+        <WorkoutRestBar rest={rest} nextUp={nextUp} disabled={restDisabled} onRestMutate={onRestMutate} />
         <div className="workout-top-actions">
           <Button
             variant={paused ? 'primary' : 'tertiary'}
@@ -170,48 +195,12 @@ export function WorkoutTopBar({
               Discard workout
             </MenuItem>
           </MenuButton>
-          <Button variant="tertiary" className="workout-top-icon" aria-label="Minimize workout" title="Minimize" onClick={minimize}>
-            <ChevronDown size={20} />
-          </Button>
         </div>
       </div>
 
-      <div className="workout-top-rail">
-        <div className="workout-top-meta">
-          <WorkoutElapsed session={session} finishedAt={finishedAt} />
-          {paused && (
-            <span key={pauseHint} className={`workout-paused-label ${pauseHint > 0 ? 'pulse' : ''}`} role="status">
-              <Pause size={12} aria-hidden="true" />
-              Paused
-            </span>
-          )}
-          {(planned > 0 || problem) && (
-            <div className="workout-top-submeta">
-              {planned > 0 && <span className="workout-top-sets">{Math.min(done, planned)}/{planned} sets</span>}
-              {problem && (
-                <span className={`workout-sync-status ${problem.tone}`} aria-hidden="true">
-                  {problem.tone === 'offline' ? <WifiOff size={12} /> : <AlertTriangle size={12} />}
-                  {problem.label}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-        <WorkoutRestBar rest={rest} nextUp={nextUp} disabled={restDisabled} onRestMutate={onRestMutate} />
-      </div>
       <p className="sr-only workout-sync-announcement" role="status">{syncMessage}</p>
 
-      <div
-        className="workout-sets-progress"
-        role="progressbar"
-        aria-label="Working sets logged"
-        aria-valuemin={0}
-        aria-valuemax={planned}
-        aria-valuenow={Math.min(done, planned)}
-        aria-valuetext={`${done} of ${planned} working sets logged`}
-      >
-        <span style={{ transform: `scaleX(${fraction})` }} />
-      </div>
+      <WorkoutSetPips exercises={exerciseSets} done={done} planned={planned} />
     </div>
   );
 }

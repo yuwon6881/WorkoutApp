@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,9 +44,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
@@ -100,10 +105,17 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Row(
+                    // One line that steps down in size: on a small round face "102.25 kg" is wider than the
+                    // arc leaves it, and a cut number is a different weight.
+                    val style = MaterialTheme.typography.numeralSmall.copy(fontSize = fixedSp(20f), lineHeight = fixedSp(22f))
+                    BasicText(
+                        buildAnnotatedString {
+                            append(entry.text.ifEmpty { "—" })
+                            withStyle(MaterialTheme.typography.labelSmall.toSpanStyle().copy(fontSize = 0.55.em, color = Palette.Muted)) { append(" $unit") }
+                        },
                         Modifier
                             .weight(1f)
-                            .semantics(mergeDescendants = true) {
+                            .semantics {
                                 liveRegion = LiveRegionMode.Polite
                                 contentDescription = when {
                                     entry.text.isEmpty() -> "$title, not recorded"
@@ -111,19 +123,15 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                                     else -> "$title ${entry.text} $unit, too heavy"
                                 }
                             },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)
-                    ) {
-                        Text(
-                            entry.text.ifEmpty { "—" },
-                            style = MaterialTheme.typography.numeralSmall.copy(fontSize = fixedSp(20f), lineHeight = fixedSp(22f)),
+                        style = style.merge(
                             // Until a key is pressed this is still the old weight, which the first digit replaces.
                             color = when { !accepted -> Palette.Red; untouched -> Palette.Muted; else -> Palette.Text },
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip
-                        )
-                        Text(unit, style = MaterialTheme.typography.labelSmall.copy(fontSize = fixedSp(11f)), color = Palette.Muted, maxLines = 1)
-                    }
+                            textAlign = TextAlign.Center
+                        ),
+                        softWrap = false,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = fixedSp(11f), maxFontSize = style.fontSize, stepSize = 0.5.sp)
+                    )
                     Box(
                         Modifier
                             .width(DELETE_KEY_WIDTH)

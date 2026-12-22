@@ -3,7 +3,7 @@ import type { DraftExercise, DraftWorkout, Exercise } from '../types';
 import { exerciseCredits, getPlannedMuscleCredits } from '../lib/programMuscles';
 import { draftExerciseName } from '../lib/draftExerciseSwap';
 import { getSupersetGroup } from '../lib/supersets';
-import { summarizeSets } from '../lib/setSummary';
+import { plannedRestSeconds, summarizeSets } from '../lib/setSummary';
 import { exerciseRestLabel, formatRest } from '../lib/training';
 import { draftRestRange } from '../lib/restRange';
 import { useTrackRir } from '../lib/trackRir';
@@ -98,8 +98,7 @@ function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resol
   defaultRestSeconds?: number;
 }) {
   const lines = summarizeSets(exercise.sets, trackRir, loads, timed);
-  const workingSet = exercise.sets.find(set => !set.warmup) ?? exercise.sets[0];
-  const rest = exercise.restSeconds ?? workingSet?.restSeconds;
+  const rest = plannedRestSeconds(exercise);
   // A printed range reads as the range; the workout starts at its average and the menu offers Minimal or Maximal.
   const range = draftRestRange(exercise);
   let restLabel = 'Uses default rest';

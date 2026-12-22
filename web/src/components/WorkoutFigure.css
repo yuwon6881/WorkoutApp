@@ -1,0 +1,19 @@
+/* The next workout's muscles on the body map (WorkoutFigure.tsx). One figure on a phone, the pair
+   where the card is wide. It stands on the page or card itself, with no tile around it. */
+.workout-figure {
+  --muscle-thumb-gap: var(--surface);
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+.workout-figure > svg {
+  width: 100px;
+  height: 125px;
+  flex: none;
+}
+.workout-figure > svg + svg { display: none; }
+@container (min-width: 620px) {
+  .workout-figure { justify-content: flex-start; }
+  .workout-figure > svg { width: 128px; height: 160px; }
+  .workout-figure > svg + svg { display: block; }
+}

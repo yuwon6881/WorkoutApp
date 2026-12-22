@@ -1,87 +1,85 @@
-/* The hero's glimpse of the next workout: length, then its opening exercises with today's planned sets. */
-.hero-plan {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--section-border);
-}
+/* The next workout's exercises with today's planned sets (NextWorkoutPlan.tsx): a muscle crop, the
+   name in full, its sets beneath, and the load in the column a lifter scans. Hairlines separate the
+   rows; nothing sits in a box of its own. */
+.hero-plan { min-width: 0; }
 
 .hero-plan-estimate {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   margin: 0;
-  font-size: var(--font-secondary);
-  font-weight: 560;
+  padding-bottom: 8px;
   color: var(--muted);
 }
 
 .hero-plan-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .hero-plan-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 8px 0;
+  box-sizing: border-box;
+  border-top: 1px solid var(--border);
 }
 
+.hero-plan-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.hero-plan-text { display: grid; gap: 2px; min-width: 0; }
+
+/* Names wrap rather than shorten: which exercise it is matters more than one more row on screen. */
 .hero-plan-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--text);
-  font-weight: 560;
-}
-
-.hero-plan-target {
-  flex: none;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-plan-more {
-  margin: 0;
-  font-size: var(--font-secondary);
-  color: var(--muted);
-}
-
-.hero-plan-skeleton-line {
-  width: 180px;
-  height: 16px;
-}
-
-.hero-plan-skeleton-row {
-  width: 100%;
-  height: 18px;
-}
-
-/* The opening exercises read as an ordered plan: a quiet position number leads each row and a
-   hairline separates them. Row height is unchanged, so the loading rows still reserve the same space. */
-.hero-plan-list {
-  counter-reset: hero-plan;
-}
-
-.hero-plan-row {
-  counter-increment: hero-plan;
-}
-
-.hero-plan-name::before {
-  content: counter(hero-plan);
-  display: inline-block;
-  width: 22px;
-  color: var(--faint);
+  font-size: 16px;
   font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.hero-plan-sets {
+  color: var(--muted);
+  font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.hero-plan-load {
+  max-width: 120px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.hero-plan-load small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.hero-plan-more { margin: 0; padding: 10px 0 0 58px; color: var(--muted); }
+
+.hero-plan-skeleton-line { width: 200px; height: 14px; margin-bottom: 16px; }
+.hero-plan-skeleton-thumb { width: 44px; height: 44px; border-radius: var(--radius-control); }
+.hero-plan-skeleton-row { width: min(220px, 80%); height: 18px; }
+
+/* Beside the title rather than under it, the first row starts level with the workout's name. */
+@container (min-width: 620px) {
+  .hero-plan-row { min-height: 62px; padding: 6px 0; }
+  .hero-plan-list > .hero-plan-row:first-child { border-top: 0; }
 }

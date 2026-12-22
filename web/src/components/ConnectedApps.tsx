@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link2, RefreshCw, Salad, Unlink } from 'lucide-react';
 import { ApiError, api } from '../lib/api';
 import { consumeCentralAuthError } from '../lib/centralAuthError';
+import { rememberSettingsReturn } from '../lib/settingsSections';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { connectedAppActions, parseConnectionState, type ConnectionState } from './connectedAppsState';
@@ -59,6 +60,7 @@ export function ConnectedApps() {
   function connect() {
     setBusy(true);
     setError('');
+    rememberSettingsReturn('connections');
     window.location.href = `/api/auth/central/connect?theme=${initialTheme()}`;
   }
 

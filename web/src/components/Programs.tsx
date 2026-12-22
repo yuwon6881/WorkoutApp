@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Dumbbell, FileText, FolderOpen, Play, Plus, Trash2, Zap } from 'lucide-react';
+import { ArrowRight, Dumbbell, FileText, Play, Plus, Trash2, Zap } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
 import { api } from '../lib/api';
 import { createEmptyProgramDraft } from '../lib/importDraftWeeks';
@@ -282,9 +282,6 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
           : libraryPrograms.length === 0 && (
             <section className="panel pp-library-empty-card" aria-label="Workout library empty">
               <div className="pp-library-empty-content">
-                <div className="pp-library-empty-icon" data-tone="amber" aria-hidden="true">
-                  <FolderOpen size={22} />
-                </div>
                 <div className="pp-library-empty-text">
                   <h3>{holder ? 'No other workouts' : 'Library empty'}</h3>
                   <p>

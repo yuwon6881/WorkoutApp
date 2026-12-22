@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { backStack } from '../lib/backStack';
 import { haptic } from '../lib/platform';
 import { APP_LINK_EVENT, appLinkTab } from '../lib/appLinks';
+import { initialSettingsSection, SETTINGS_PATH, settingsPath, settingsSectionFromPath, type SettingsSectionId } from '../lib/settingsSections';
 
 export type Tab = 'overview' | 'program' | 'body' | 'exercises' | 'import' | 'settings';
+
+type Place = { tab: Tab; section: SettingsSectionId | null };
 
 // Paths are part of the deployment contract: vercel.json serves the shell for each of them.
 export const TAB_PATHS: Record<Tab, string> = {
@@ -12,67 +15,92 @@ export const TAB_PATHS: Record<Tab, string> = {
   body: '/muscles',
   exercises: '/exercises',
   import: '/import',
-  settings: '/settings'
+  settings: SETTINGS_PATH
 };
 
 export function tabFromPath(pathname: string): Tab {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (normalized.startsWith(`${SETTINGS_PATH}/`)) return 'settings';
   const match = (Object.entries(TAB_PATHS) as Array<[Tab, string]>).find(([, path]) => path === normalized);
   return match?.[0] ?? 'overview';
 }
 
-function initialTab(): Tab {
-  if (typeof window === 'undefined') return 'overview';
+function initialPlace(): Place {
+  if (typeof window === 'undefined') return { tab: 'overview', section: null };
   // A central sign-in error returns to the shell with the error in the query; Settings explains it.
-  if (/[?&](central_error|error)=/.test(window.location.search)) return 'settings';
-  return tabFromPath(window.location.pathname);
+  const tab = /[?&](central_error|error)=/.test(window.location.search) ? 'settings' : tabFromPath(window.location.pathname);
+  return { tab, section: tab === 'settings' ? initialSettingsSection(window.location) : null };
 }
 
 // The address always names the open tab, so a reload or Back lands where the user was.
 // Initial alignment preserves the active tab address via replaceState so unprompted history items
 // are not added without user interaction.
-function alignHistory(tab: Tab) {
+function alignHistory({ tab, section }: Place) {
   const { search, hash } = window.location;
-  const address = `${TAB_PATHS[tab]}${search}${hash}`;
+  const address = `${section ? settingsPath(section) : TAB_PATHS[tab]}${search}${hash}`;
   window.history.replaceState(window.history.state ?? { overlayDepth: 0 }, '', address);
 }
 
 export function useTabNavigation() {
-  const [tab, setTabState] = useState<Tab>(initialTab);
-  const current = useRef(tab);
-  current.current = tab;
+  const [place, setPlace] = useState<Place>(initialPlace);
+  const current = useRef(place);
+  current.current = place;
+  // A section opened from the menu is left with Back, so the menu is not added to the history twice.
+  const openedFromMenu = useRef(false);
 
   useEffect(() => {
     const stack = backStack();
     if (!stack) return;
-    alignHistory(tab);
+    alignHistory(place);
     return stack.onNavigate(path => {
-      const next = tabFromPath(path);
+      const next: Place = { tab: tabFromPath(path), section: settingsSectionFromPath(path) };
       // Back that only closed a sheet keeps the tab and its scroll position.
-      if (next === current.current) return;
-      setTabState(next);
+      if (next.tab === current.current.tab && next.section === current.current.section) return;
+      openedFromMenu.current = false;
+      setPlace(next);
       window.scrollTo({ top: 0 });
     });
     // The stack is shared for the page's lifetime; subscribing once is intended.
   }, []);
 
-  const setTab = useCallback((next: Tab) => {
-    if (current.current === next) return;
-    backStack()?.navigate(TAB_PATHS[next]);
+  const go = useCallback((next: Place) => {
+    backStack()?.navigate(next.section ? settingsPath(next.section) : TAB_PATHS[next.tab]);
     haptic('tick');
-    setTabState(next);
+    setPlace(next);
     // A new tab opens at its top rather than halfway down, where the last tab was left.
     window.scrollTo({ top: 0 });
   }, []);
 
+  const setSettingsSection = useCallback((section: SettingsSectionId | null) => {
+    if (current.current.section === section) return;
+    if (section) {
+      openedFromMenu.current = current.current.section === null;
+      go({ tab: 'settings', section });
+    } else if (openedFromMenu.current) {
+      window.history.back();
+    } else {
+      // Reached by its address or from another section: this entry becomes the menu.
+      window.history.replaceState(window.history.state, '', SETTINGS_PATH);
+      setPlace({ tab: 'settings', section: null });
+      window.scrollTo({ top: 0 });
+    }
+  }, [go]);
+
+  const setTab = useCallback((next: Tab) => {
+    if (current.current.tab !== next) go({ tab: next, section: null });
+    else if (next === 'settings') setSettingsSection(null);
+  }, [go, setSettingsSection]);
+
   useEffect(() => {
     const openLink = (event: Event) => {
       const next = appLinkTab((event as CustomEvent<unknown>).detail, window.location.origin);
-      if (next) setTab(next);
+      // The app's one Settings link brings a finished Google Health consent back to its card.
+      if (next === 'settings') setSettingsSection('connections');
+      else if (next) setTab(next);
     };
     window.addEventListener(APP_LINK_EVENT, openLink);
     return () => window.removeEventListener(APP_LINK_EVENT, openLink);
-  }, [setTab]);
+  }, [setTab, setSettingsSection]);
 
-  return { tab, setTab };
+  return { tab: place.tab, setTab, settingsSection: place.section, setSettingsSection };
 }

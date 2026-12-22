@@ -17,8 +17,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The watch's single entry point to the live workout. Logging is local-first: every edit is written
- * to the store with its projected result before any request, then replayed in order. The watch only
- * joins a workout already running in WorkoutApp; starting, editing exercises and discarding stay on
+ * to the store with its projected result before any request, then replayed in order. The watch joins the
+ * workout running in WorkoutApp or starts the next planned one; editing exercises and discarding stay on
  * the phone.
  */
 class WorkoutRepository private constructor(context: Context) {
@@ -46,6 +46,7 @@ class WorkoutRepository private constructor(context: Context) {
     private val changes = ChangeWaiter(
         store, api,
         knownSettings = { readSettings },
+        unread = { store.readSnapshot() == null && upNext.value == null },
         nextSendAtMs = ::nextSendAtMs,
         onResponse = { readAtMs = SystemClock.elapsedRealtime() },
         onFocusChanged = { sessionId, exerciseId, updatedAt -> applyRemoteFocus(sessionId, exerciseId, updatedAt) },
@@ -59,6 +60,10 @@ class WorkoutRepository private constructor(context: Context) {
     ) { showChanged(it) }
 
     private val gate = SyncGate()
+    private val starter = WorkoutStarter()
+
+    /** What to offer while no workout is open; null until WorkoutApp has said. */
+    val upNext: StateFlow<UpNext?> get() = starter.upNext
 
     val state: StateFlow<StoreState> get() = store.state
     val notice: StateFlow<String?> get() = store.notice
@@ -116,6 +121,11 @@ class WorkoutRepository private constructor(context: Context) {
     /** True while the screen is already waiting on WorkoutApp, so the background service need not. */
     val isAwaitingChange: Boolean get() = changes.isWaiting
 
+    /** Starts the next workout and shows it; needs a connection. Joins the workout already open, if there is one. */
+    suspend fun startNext(workout: NextWorkout): WorkoutSnapshot? = starter.start(
+        workout, ask = api::start, take = { answer -> gate.withLock { adopt(answer) } }, read = ::refresh
+    )
+
     /** Sends what is queued, then reads the live workout. */
     suspend fun refresh(): WorkoutSnapshot? =
         gate.readAround(prepare = ::sendBeforeRead, read = ::readActive, otherwise = store::readSnapshot, take = ::adopt)
@@ -144,7 +154,7 @@ class WorkoutRepository private constructor(context: Context) {
     private suspend fun showChanged(session: WorkoutSession) = gate.withLock change@{
         val local = store.readSnapshot() ?: return@change
         if (local.session.id != session.id || session.revision <= local.session.revision || local.conflictOperationId != null) return@change
-        adopt(ActiveWorkoutResponse(local.unit, local.defaultRestSeconds, local.trackRir, session, readSettings))
+        adopt(ActiveWorkoutResponse(local.unit, local.defaultRestSeconds, local.trackRir, session, settings = readSettings))
     }
 
     /**
@@ -218,6 +228,7 @@ class WorkoutRepository private constructor(context: Context) {
                 pushFocusAsync(sessionId, exerciseId, occurredAt)
             }
         }
+        starter.heard(active)
         if (next == null) WorkoutOngoingService.stop(application)
         // Read every couple of seconds: an answer that changes nothing leaves the notification and alerts alone.
         else if (next == before && WorkoutOngoingService.isRunning) return next
@@ -238,6 +249,7 @@ class WorkoutRepository private constructor(context: Context) {
     }
 
     suspend fun beginPairing(): PairingStart {
+        starter.forget()
         val pairing = api.startPairing()
         secureStore.savePendingPairing(pairing.pairingId, pairing.code, pairing.expiresAt)
         return pairing
@@ -602,6 +614,7 @@ class WorkoutRepository private constructor(context: Context) {
         secureStore.clearDeviceSession()
         secureStore.clearPendingPairing()
         store.clearAll()
+        starter.forget()
         WorkoutOngoingService.stop(application)
     }
 

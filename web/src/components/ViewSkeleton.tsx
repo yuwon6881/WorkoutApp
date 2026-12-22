@@ -27,6 +27,7 @@ export function ViewSkeleton({ label, view = 'overview' }: { label: string; view
         <div className="page-heading" aria-hidden="true">
           <Skeleton className="skeleton-title" />
           {view === 'exercises' && <Skeleton className="view-skeleton-action" />}
+          {view === 'body' && <Skeleton className="view-skeleton-period" />}
           {/* Workouts: Empty workout, then New, as Programs.tsx draws them. */}
           {view === 'program' && (
             <div className="heading-actions">
@@ -57,13 +58,18 @@ export function ViewSkeleton({ label, view = 'overview' }: { label: string; view
       )}
 
       {view === 'body' && (
-        <div className="view-skeleton-muscle-grid" aria-hidden="true">
-          <Skeleton className="view-skeleton-map" />
-          <div>
-            <Skeleton className="skeleton-panel" />
-            <Skeleton className="skeleton-panel tall" />
+        <>
+          <div className="view-skeleton-figures" aria-hidden="true">
+            {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="view-skeleton-figure" />)}
           </div>
-        </div>
+          <div className="view-skeleton-muscle-grid" aria-hidden="true">
+            <Skeleton className="view-skeleton-map" />
+            <div>
+              <Skeleton className="skeleton-panel" />
+              <Skeleton className="skeleton-panel tall" />
+            </div>
+          </div>
+        </>
       )}
 
       {view === 'program' && (
@@ -96,12 +102,10 @@ export function ViewSkeleton({ label, view = 'overview' }: { label: string; view
               {Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="view-skeleton-settings-pill" />)}
             </div>
             <div className="view-skeleton-sections">
-              {Array.from({ length: 3 }, (_, index) => (
-                <div key={index} className="view-skeleton-settings-group">
-                  <Skeleton className="view-skeleton-section-title" />
-                  <Skeleton className="skeleton-panel view-skeleton-settings-card" />
-                </div>
-              ))}
+              <div className="view-skeleton-settings-group">
+                <Skeleton className="view-skeleton-section-title" />
+                <Skeleton className="skeleton-panel view-skeleton-settings-card" />
+              </div>
             </div>
           </div>
         </>

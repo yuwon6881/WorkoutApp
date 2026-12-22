@@ -50,6 +50,14 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
         return response
     }
 
+    override suspend fun start(templateId: String, mutationId: String): ActiveWorkoutResponse {
+        val body = JsonObject().apply {
+            addProperty("templateId", templateId)
+            addProperty("mutationId", mutationId)
+        }
+        return request("/watch/workouts/start", "POST", body, readTimeoutMs = START_TIMEOUT_MS)
+    }
+
     override suspend fun activeVersion(sessionId: String?, revision: Int?, waitSeconds: Int): ActiveVersion =
         activeVersion(sessionId, revision, waitSeconds, null)
 
@@ -184,6 +192,8 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
 
     companion object {
         private const val READ_TIMEOUT_MS = 12_000
+        /** Planning every set of a workout takes the server longer than any other answer. */
+        private const val START_TIMEOUT_MS = 25_000
         const val DEVICE_TOKEN_HEADER = "X-Workout-Device-Token"
     }
 }

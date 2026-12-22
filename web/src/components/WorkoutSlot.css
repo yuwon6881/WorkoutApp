@@ -110,12 +110,31 @@
   border-radius: var(--radius);
   border: 1px solid var(--card-border);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: none;
   overflow: hidden;
 }
 
 .slot-library-list .panel.slot-card {
   padding: 14px 16px;
+}
+
+/* The active plan is the page's subject, so its name is set larger than a library card's. */
+.active-slot-zone .slot-card-title h3 {
+  font-size: 22px !important;
+  line-height: 1.2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+@media (max-width: 479px) {
+  .active-slot-zone .slot-card-title h3 { font-size: 20px !important; }
+}
+
+.active-slot-zone .slot-card-title {
+  gap: 8px;
+}
+
+.active-slot-zone .slot-card-controls {
+  margin: -6px -10px 0 0;
 }
 
 .slot-card-header.is-clickable {
@@ -180,13 +199,6 @@
 .active-slot-zone .slot-card-header,
 .panel.program-card .slot-card-header {
   column-gap: 12px;
-}
-
-@media (min-width: 640px) {
-  .active-slot-zone .slot-card-header,
-  .panel.program-card .slot-card-header {
-    column-gap: 24px;
-  }
 }
 
 .slot-card-grip {

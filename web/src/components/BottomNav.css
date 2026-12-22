@@ -1,33 +1,27 @@
-/* Phone dock (< 640px): a floating pill-shaped bar with two destinations either side of the workout
-   action. Each tab is an icon over a small caption, tab-bar style, so four names share a 320px
-   phone with room between them. The open tab is marked by a small pill behind its icon that slides
-   between tabs. The track ignores taps outside the bar itself. */
+/* Phone dock (< 640px): a bar along the bottom edge with two destinations either side of the workout
+   action. Each tab is an icon over a small caption, so four names share a 320px phone with room
+   between them. The open tab is marked by its colour and a short accent bar on the dock's top edge,
+   the same mark the sidebar uses on its leading edge. It is a solid surface: nothing shows through,
+   and the Android WebView has no backdrop blur to re-composite when the app returns. */
 
 .bottom-nav {
   position: fixed;
-  display: flex;
+  right: 0;
   bottom: 0;
   left: 0;
-  right: 0;
   z-index: 10;
+  display: flex;
   justify-content: center;
-  background: transparent;
+  padding: 0 max(8px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-left, 0px));
   border: 0;
-  padding: 0 max(8px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px));
-  pointer-events: none;
-}
-
-@media (max-width: 399px) {
-  .bottom-nav {
-    padding-left: max(6px, env(safe-area-inset-left, 0px));
-    padding-right: max(6px, env(safe-area-inset-right, 0px));
-  }
+  border-top: 1px solid var(--border);
+  background: var(--bg);
 }
 
 @media (max-width: 359px) {
   .bottom-nav {
-    padding-left: max(4px, env(safe-area-inset-left, 0px));
-    padding-right: max(4px, env(safe-area-inset-right, 0px));
+    padding-left: max(2px, env(safe-area-inset-left, 0px));
+    padding-right: max(2px, env(safe-area-inset-right, 0px));
   }
 }
 
@@ -36,36 +30,14 @@
 }
 
 .bottom-nav-track {
-  pointer-events: auto;
+  position: relative;
   display: grid;
   /* Four equal tabs around a centre slot exactly as wide as the workout action. */
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 0;
   width: 100%;
-  max-width: 480px;
-  position: relative;
-  padding: 5px 6px;
-  border-radius: 30px;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow: var(--shadow-float);
-}
-
-:root:not([data-theme=light]) .bottom-nav-track {
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-}
-
-:root[data-shell=android] .bottom-nav-track {
-  /* The dock is the one fixed layer left with a live backdrop blur in the app, and the WebView
-     re-composites that layer when the app returns from the background, which showed the dock
-     jumping up for a moment. A solid surface has nothing to re-composite; the topbar and dialog
-     backdrops already drop their blur in the app for the same reason (surfaces.css). */
-  background: var(--surface);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  max-width: 520px;
+  height: 64px;
 }
 
 .bottom-nav .selection-indicator-marker {
@@ -74,7 +46,7 @@
   left: 0;
   z-index: 0;
   border: 0;
-  /* The marker spans the whole tab so it can follow it; only the pill behind the icon is drawn. */
+  /* The marker spans the whole tab so it can follow it; only the bar on the top edge is drawn. */
   background: transparent;
   pointer-events: none;
   transition: transform var(--motion-panel) var(--motion-ease), width var(--motion-panel) var(--motion-ease), height var(--motion-panel) var(--motion-ease);
@@ -83,13 +55,13 @@
 .bottom-nav .selection-indicator-marker::before {
   content: '';
   position: absolute;
-  top: 7px;
+  top: -1px;
   left: 50%;
-  width: 56px;
-  height: 30px;
-  margin-left: -28px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  width: 28px;
+  height: 3px;
+  margin-left: -14px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
 }
 
 [data-motion-reduced] .bottom-nav .selection-indicator-marker { transition: none; }
@@ -101,35 +73,29 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: 60px;
+  gap: 4px;
+  min-height: 64px;
   min-width: 44px;
-  padding: 7px 0 5px;
-  border-radius: 24px;
-  background: transparent;
+  padding: 4px 0 2px;
   border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
   box-shadow: none;
   color: var(--muted);
-  transition: color var(--motion-control) ease, transform var(--motion-control) ease;
+  transition: color var(--motion-control) ease;
 }
-
-/* The chosen tab's icon settles a little larger, so the selection reads in the glyph as well as the pill. */
-.bottom-nav-icon-slot svg { transition: transform var(--motion-panel) var(--motion-spring); }
-.bottom-nav-track > .bottom-nav-item.selected .bottom-nav-icon-slot svg { transform: scale(1.1); }
 
 @media (hover: hover) and (pointer: fine) {
   .bottom-nav-track > .bottom-nav-item.button:hover:not(:disabled) { color: var(--text); background: transparent; }
 }
-
-.bottom-nav-track > .bottom-nav-item.button:active:not(:disabled) { transform: scale(0.96); }
-.bottom-nav-track > .bottom-nav-item.selected { color: var(--text); }
+.bottom-nav-track > .bottom-nav-item.button:active:not(:disabled) { background: transparent; color: var(--text); }
+.bottom-nav-track > .bottom-nav-item.selected.button { color: var(--text); }
 .bottom-nav-track > .bottom-nav-item.selected .bottom-nav-icon-slot { color: var(--accent); }
 
 .bottom-nav-icon-slot {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 30px;
+  height: 24px;
   color: inherit;
   transition: color var(--motion-control) ease;
 }
@@ -163,7 +129,7 @@
   min-height: 52px;
   padding: 0;
   gap: 0;
-  border-radius: 18px;
+  border-radius: 17px;
   box-shadow: none;
 }
 

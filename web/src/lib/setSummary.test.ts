@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftSet } from '../types';
-import { summarizeSets } from './setSummary';
+import { plannedRestSeconds, summarizeSets } from './setSummary';
 
 const set = (overrides: Partial<DraftSet> = {}): DraftSet => ({
   repMin: 8, repMax: 10, targetRpe: null, restSeconds: 90, tempo: null, loadText: null, notes: null,
   repsSource: 'extracted', rpeSource: 'extracted', restSource: 'extracted', repsText: null, restText: null,
   rir: '2', warmup: false, ...overrides
+});
+
+describe('plannedRestSeconds', () => {
+  const set = (restSeconds: number | null, warmup = false) => ({ restSeconds, warmup }) as DraftSet;
+
+  it('reads the exercise, then its working sets, and stays unknown when nothing states a rest', () => {
+    expect(plannedRestSeconds({ restSeconds: 60, sets: [set(120)] })).toBe(60);
+    expect(plannedRestSeconds({ restSeconds: null, sets: [set(45, true), set(120)] })).toBe(120);
+    expect(plannedRestSeconds({ sets: [set(45, true)] })).toBe(45);
+    expect(plannedRestSeconds({ restSeconds: 0, sets: [set(120)] })).toBe(0);
+    expect(plannedRestSeconds({ sets: [set(null)] })).toBeNull();
+    expect(plannedRestSeconds({ sets: [] })).toBeNull();
+  });
 });
 
 describe('summarizeSets', () => {

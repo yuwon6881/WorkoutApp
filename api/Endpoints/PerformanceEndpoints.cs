@@ -12,9 +12,7 @@ public static class PerformanceEndpoints
             ImportService imports, CancellationToken ct) =>
         {
             var user = await db.Users.AsNoTracking().SingleAsync(row => row.Id == db.CurrentUser, ct);
-            var (program, next) = await programs.Launch(ct);
-            if (program is null)
-                next = await ProgramService.StandaloneNext(db, ct);
+            var (program, next) = await programs.UpNext(ct);
             var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();
             var activeWorkout = await workouts.Active(ct);
             return new {

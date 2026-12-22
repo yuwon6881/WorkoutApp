@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { categoryTone } from '../lib/exerciseCategory';
 import { ExerciseHistoryEmpty, ExerciseProgressEmpty } from './ExerciseEmptyState';
 
 describe('exercise empty states', () => {
@@ -19,12 +18,5 @@ describe('exercise empty states', () => {
     const html = renderToStaticMarkup(createElement(ExerciseHistoryEmpty));
     expect(html).toContain('No sessions yet');
     expect(html).toContain('every set you logged');
-  });
-
-  it('colours only real exercise categories', () => {
-    expect(categoryTone('Free Weights')).toBe('blue');
-    expect(categoryTone('Machine')).toBe('teal');
-    expect(categoryTone('Body Weight')).toBe('green');
-    expect(categoryTone('Recently trained')).toBeUndefined();
   });
 });

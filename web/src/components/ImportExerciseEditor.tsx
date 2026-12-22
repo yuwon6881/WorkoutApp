@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, Dumbbell, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
 import type { CustomExerciseCreated, DraftExercise, DraftSet, Exercise } from '../types';
 import { targetReserve } from '../lib/liveAdjustment';
 import { restOptions, targetRirLabel } from '../lib/training';
@@ -17,8 +17,11 @@ import { Modal } from './ui/Modal';
 import { ExerciseLibrary } from './Exercises';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { CustomExerciseModal } from './CustomExerciseModal';
+import { ExerciseFold } from './ExerciseFold';
 import { SwipeableRow } from './ui/SwipeableRow';
 import { toggleRepMode, usesRepRange } from '../lib/repMode';
+import { lineThumbMuscle } from '../lib/muscleThumbTarget';
+import { plannedRestSeconds } from '../lib/setSummary';
 import { ImportSetNotes } from './ImportSetNotes';
 import './SetPrescriptionGrid.css';
 import './ProgramBuilder.css';
@@ -49,9 +52,12 @@ export function blankExercise(): DraftExercise {
   return { lineId: crypto.randomUUID(), sourceName: 'New exercise', exerciseId: null, restSeconds: 90, notes: null, sequenceGroup: '', substitutions: [], sets: [blankSet()] };
 }
 
-export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, rememberedRepWidths, editing, onRemove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, canRestore, onRestore }: {
+export function ExerciseEditor({ exercise: saved, open, onToggle, exercises, allDayExercises, rememberedRepWidths, editing, onRemove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, canRestore, onRestore }: {
   /// The exercise as last saved. Edits are held here until Save, then committed with a scope.
   exercise: DraftExercise;
+  /// Folded, the exercise is one line saying what it plans; its held edits stay with it.
+  open: boolean;
+  onToggle: (heading: HTMLElement) => void;
   exercises: Exercise[];
   allDayExercises: DraftExercise[];
   rememberedRepWidths: Map<number, number>;
@@ -132,115 +138,108 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
 
   const currentGroup = getSupersetGroup(exercise.sequenceGroup);
   const isPaired = isSuperset(exercise.sequenceGroup);
-  const partners = allDayExercises.filter(e => e.lineId !== exercise.lineId && getSupersetGroup(e.sequenceGroup) === currentGroup);
+  const partners = isPaired ? allDayExercises.filter(e => e.lineId !== exercise.lineId && getSupersetGroup(e.sequenceGroup) === currentGroup) : [];
   const partnerNames = partners.map(p => draftExerciseName(p, exercises)).join(', ');
   const title = draftExerciseName(exercise, exercises);
   const groupExercises = allDayExercises.filter(e => getSupersetGroup(e.sequenceGroup) === currentGroup);
   const exercisePos = groupExercises.findIndex(e => e.lineId === exercise.lineId) + 1;
 
-  return <div className={`import-exercise iex-card ${exercise.sequenceGroup ? 'exercise-card-superset-active' : ''}`} data-import-exercise={exercise.lineId}>
-    <div className="import-exercise-heading iex-header">
-      <div className="import-exercise-title iex-title">
-        {partners.length > 0
-          ? <SupersetPosition group={currentGroup} position={exercisePos || 1} partnerNames={partnerNames} />
-          : <span className="import-exercise-icon" aria-hidden="true"><Dumbbell size={17} /></span>}
-        <strong className="iex-name">{title}</strong>
-      </div>
-      <div className="prescription-context-row iex-actions-wrap">
-        <div className="import-exercise-actions iex-actions">
-          <DemoLink url={exercise.demoUrl} exerciseName={exercise.sourceName} />
-          <div className="field import-rest-field iex-rest-field" data-import-field="rest">
-            <Select
-              name={`exercise-rest-${exercise.lineId}`}
-              ariaLabel={`Rest timer for ${title}`}
-              title="Rest timer"
-              icon={<Timer size={14} className="rest-timer-icon" />}
-              value={exercise.restSeconds ?? 90}
-              options={restOptions(exercise.restSeconds)}
-              onChange={val => onChange({ ...exercise, restSeconds: Number(val) })}
-            />
-          </div>
-          <MenuButton
-            label={`Actions for ${title}`}
-            triggerClassName="iex-menu-trigger"
-            icon={isRestoring ? <Loader2 size={16} className="spin" /> : undefined}
-          >
-            <MenuItem onClick={() => setSupersetModalOpen(true)}>
-              <Link2 size={14} />
-              <span>{isPaired ? `Superset options (Group ${currentGroup})` : 'Pair into superset'}</span>
+  const rest = plannedRestSeconds(exercise);
+
+  return <div className={`import-exercise iex-card ${open ? 'iex-open' : ''} ${isPaired ? 'exercise-card-superset-active' : ''}`}
+    data-exercise-card data-import-exercise={exercise.lineId}>
+    <ExerciseFold
+      name={title}
+      muscle={lineThumbMuscle(title, selected)}
+      sets={exercise.sets}
+      restSeconds={rest}
+      timed={timed}
+      badge={partners.length > 0
+        ? <SupersetPosition group={currentGroup} position={exercisePos || 1} partnerNames={partnerNames} />
+        : undefined}
+      status={exercise.exerciseId ? undefined : <span className="exercise-fold-status"><AlertTriangle size={13} aria-hidden="true" />Not linked</span>}
+      edited={dirty}
+      open={open}
+      onToggle={onToggle}
+    />
+    {open && <>
+      {restoreError && (
+        <CardFeedback className="restore-error" message={restoreError} action={{ label: 'Retry', onClick: () => void handleRestore() }} />
+      )}
+      <div className="iex-setup">
+        <div className="iex-library-field">
+          <Button variant="secondary" className="iex-library-trigger" aria-haspopup="dialog" data-import-field="library"
+            disabled={isRestoring}
+            aria-label={`Library exercise for ${title}`} onClick={() => setPickerOpen(true)}>
+            <ArrowLeftRight size={15} aria-hidden="true" />
+            <span className="import-library-name">
+              {!exercise.exerciseId ? 'Link to library' : !selected || selected.name === title ? 'Swap exercise' : selected.name}
+            </span>
+          </Button>
+        </div>
+        <div className="iex-rest-field" data-import-field="rest">
+          <Select
+            name={`exercise-rest-${exercise.lineId}`}
+            ariaLabel={`Rest timer for ${title}`}
+            title="Rest timer"
+            icon={<Timer size={14} className="rest-timer-icon" />}
+            value={rest ?? 90}
+            options={restOptions(rest)}
+            onChange={val => onChange({ ...exercise, restSeconds: Number(val) })}
+          />
+        </div>
+        <DemoLink url={exercise.demoUrl} exerciseName={exercise.sourceName} />
+        <MenuButton
+          label={`Actions for ${title}`}
+          triggerClassName="iex-menu-trigger"
+          icon={isRestoring ? <Loader2 size={16} className="spin" /> : undefined}
+        >
+          <MenuItem onClick={() => setSupersetModalOpen(true)}>
+            <Link2 size={14} />
+            <span>{isPaired ? `Superset options (Group ${currentGroup})` : 'Pair into superset'}</span>
+          </MenuItem>
+          {isPaired && (
+            <MenuItem onClick={onUnlinkExercise}>
+              <Unlink2 size={14} />
+              <span>Unlink from superset</span>
             </MenuItem>
-            {isPaired && (
-              <MenuItem onClick={onUnlinkExercise}>
-                <Unlink2 size={14} />
-                <span>Unlink from superset</span>
-              </MenuItem>
-            )}
-            {restoreAvailable && (
-              <MenuItem disabled={isRestoring} onClick={() => void handleRestore()}>
-                <RotateCcw size={14} />
-                <span>Restore default</span>
-              </MenuItem>
-            )}
-            {onRemove && (
-              <MenuItem destructive disabled={allDayExercises.length <= 1 || isRestoring} onClick={onRemove}>
-                <Trash2 size={14} />
-                <span>Delete exercise</span>
-              </MenuItem>
-            )}
-          </MenuButton>
-        </div>
-      </div>
-    </div>
-    {restoreError && (
-      <CardFeedback className="restore-error" message={restoreError} action={{ label: 'Retry', onClick: () => void handleRestore() }} />
-    )}
-    <div className="import-exercise-body iex-body">
-      <div className="import-exercise-col import-exercise-details-col iex-details-col">
-        <div className="import-fields iex-meta-group">
-          <div className="field import-library-field iex-library-field">
-            <Button variant="secondary" className="import-library-trigger iex-library-trigger" aria-haspopup="dialog" data-import-field="library"
-              disabled={isRestoring}
-              aria-describedby={!exercise.exerciseId ? `${exercise.lineId}-library-status` : undefined}
-              aria-label={`Library exercise for ${title}`} onClick={() => setPickerOpen(true)}>
-              <Dumbbell size={15} />
-              <span className="import-library-name">
-                {selected?.name ?? (exercise.exerciseId ? 'Swap exercise' : 'Link')}
-              </span>
-              {!exercise.exerciseId && (
-                <span id={`${exercise.lineId}-library-status`} className="import-library-status" title="Not linked to the library">
-                  <AlertTriangle size={13} aria-hidden="true" />Not linked
-                </span>
-              )}
-              <ArrowLeftRight size={14} className="import-library-affordance" aria-hidden="true" />
-            </Button>
-          </div>
-          {unspecifiedMachine && <span className="muted">The program does not specify the machine type. Check the linked exercise.</span>}
-          <GymAvailabilityBadge exerciseId={exercise.exerciseId} />
-          {selected && (
-            <div className="import-exercise-muscles iex-muscle-badges" aria-label={`Target muscles: ${[selected.muscle, ...(selected.secondaryMuscles ?? [])].filter(Boolean).join(', ')}`}>
-              <span className="pill pill-accent">{selected.muscle || 'Full body'}</span>
-              {selected.secondaryMuscles && selected.secondaryMuscles.length > 0 && (
-                <span className="pill pill-muted">{selected.secondaryMuscles[0]}</span>
-              )}
-              {selected.secondaryMuscles && selected.secondaryMuscles.length > 1 && (
-                <span className="pill pill-muted pill-overflow" title={selected.secondaryMuscles.slice(1).join(', ')}>
-                  +{selected.secondaryMuscles.length - 1}
-                </span>
-              )}
-            </div>
           )}
-
-        </div>
-        <TextAreaField name={`exercise-notes-${exercise.lineId}`} className="import-exercise-notes iex-notes" label="Description"
-          value={exercise.notes ?? ''} placeholder="Cues, tempo or coaching notes"
-          autoGrow maxLength={1000}
-          onChange={event => onChange({ ...exercise, notes: event.target.value })} />
+          {restoreAvailable && (
+            <MenuItem disabled={isRestoring} onClick={() => void handleRestore()}>
+              <RotateCcw size={14} />
+              <span>Restore default</span>
+            </MenuItem>
+          )}
+          {onRemove && (
+            <MenuItem destructive disabled={allDayExercises.length <= 1 || isRestoring} onClick={onRemove}>
+              <Trash2 size={14} />
+              <span>Delete exercise</span>
+            </MenuItem>
+          )}
+        </MenuButton>
+      </div>
+      <div className="iex-meta">
+        {unspecifiedMachine && <span className="muted">The program does not specify the machine type. Check the linked exercise.</span>}
+        <GymAvailabilityBadge exerciseId={exercise.exerciseId} />
+        {selected && (
+          <div className="import-exercise-muscles iex-muscle-badges" aria-label={`Target muscles: ${[selected.muscle, ...(selected.secondaryMuscles ?? [])].filter(Boolean).join(', ')}`}>
+            <span className="pill pill-accent">{selected.muscle || 'Full body'}</span>
+            {selected.secondaryMuscles && selected.secondaryMuscles.length > 0 && (
+              <span className="pill pill-muted">{selected.secondaryMuscles[0]}</span>
+            )}
+            {selected.secondaryMuscles && selected.secondaryMuscles.length > 1 && (
+              <span className="pill pill-muted pill-overflow" title={selected.secondaryMuscles.slice(1).join(', ')}>
+                +{selected.secondaryMuscles.length - 1}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="import-exercise-col import-exercise-sets-col iex-sets-col">
+      <div className="iex-sets-col">
         <div className="iex-prescription-toolbar">
           <span>{timed ? 'Time targets' : 'Rep targets'}</span>
-            <RepModeToggle
+          <RepModeToggle
               range={repRange}
               label={`${timed ? 'Time' : 'Rep'} target for ${title}`}
               onChange={range => onChange({
@@ -281,21 +280,6 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
                       number={setDisplayNumber}
                       onChange={type => changeSetType(index, type)}
                     />
-                  </div>
-                  <div className="iex-row-sublabels" aria-hidden="true">
-                    <div className="iex-sublabel-reps">
-                      {hasOpenReps(set) ? (
-                        <span>Reps</span>
-                      ) : repRange ? (
-                        <>
-                          <span>{timed ? 'Min sec' : 'Min reps'}</span>
-                          <span>{timed ? 'Max sec' : 'Max reps'}</span>
-                        </>
-                      ) : (
-                        <span>{timed ? 'Seconds' : 'Target reps'}</span>
-                      )}
-                    </div>
-                    {trackRir && !timed && !set.warmup && <div className="iex-sublabel-rir">RIR</div>}
                   </div>
                   <div className="import-set-fields">
                     <RepPrescriptionControl
@@ -349,7 +333,11 @@ export function ExerciseEditor({ exercise: saved, exercises, allDayExercises, re
           </Button>
         </div>
       </div>
-    </div>
+      <TextAreaField name={`exercise-notes-${exercise.lineId}`} className="iex-notes" label="Description"
+        value={exercise.notes ?? ''} placeholder="Cues, tempo or coaching notes"
+        autoGrow maxLength={1000}
+        onChange={event => onChange({ ...exercise, notes: event.target.value })} />
+    </>}
 
     {pickerOpen && <Modal title={`Choose exercise for ${title.length > 32 ? `${title.slice(0, 30)}…` : title}`} wide onClose={() => setPickerOpen(false)}>
       <div className="modal-body import-library-picker">

@@ -2,11 +2,10 @@
    personal-best note. The sheet frame, header and rest timer live in WorkoutSheet.css. Phone
    first; every row here must fit 320 px without wrapping or clipping. */
 
-/* Exercise strip: a tab bar of the session's exercises. Each tab names the exercise, shows its
-   logged share as a ring, and sits on an underline segment that turns accent for the open one. */
+/* Exercise strip: a tab bar of the session's exercises. Each tab shows the muscle it trains, filling
+   as its sets are logged, and the open one stands on an accent underline. */
 .workout-exercise-strip-container {
   position: relative;
-  padding: 8px 0;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -16,7 +15,7 @@
   display: flex;
   align-items: stretch;
   gap: 4px;
-  padding: 0 12px;
+  padding: 8px 12px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-padding-inline: 12px;
@@ -61,16 +60,16 @@
   display: flex;
   flex: 0 0 auto;
   width: auto;
-  min-width: 150px;
+  min-width: 0;
   max-width: 220px;
   box-sizing: border-box;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 4px 14px 4px 6px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 12px 4px 6px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--surface-raised);
+  background: var(--surface);
   color: var(--muted);
   text-align: left;
   cursor: pointer;
@@ -86,16 +85,23 @@
               box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
-.workout-strip-item::after { display: none; }
-
-.workout-strip-item:hover { background: var(--surface-hover); color: var(--text); }
-.workout-strip-item.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
+/* The open tab's underline sits on the strip's own bottom edge. */
+.workout-strip-item::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: -9px;
+  left: 8px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(.6);
+  transition: opacity var(--motion-control) var(--motion-ease), transform var(--motion-panel) var(--motion-ease);
 }
-.workout-strip-item.completed:not(.active) { color: var(--text); }
-.workout-strip-item.completed:not(.active, .in-superset) { border-color: var(--border); }
+.workout-strip-item:hover { background: var(--surface-raised); color: var(--text); }
+.workout-strip-item.active { color: var(--text); }
+.workout-strip-item.active::after { opacity: 1; transform: none; }
 
 /* Reordering: a held tab lifts and follows the finger exactly (--drag-x, written on every move with
    no transition), the tabs it passes glide aside by its width (--shift-x), and on release it glides
@@ -121,53 +127,39 @@
   z-index: 10;
   transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
-.workout-strip-item.held::after { opacity: 0; }
+.workout-exercise-strip.reordering .workout-strip-item::after { opacity: 0; }
 /* The frame the new order lands: every tab is already drawn where it now lives. */
 .workout-exercise-strip.snapping .workout-strip-item { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .workout-exercise-strip.reordering .workout-strip-item:not(.held) { transition: none; }
 }
 
-.workout-strip-ring {
-  position: relative;
+.workout-strip-figure { position: relative; display: block; flex: 0 0 40px; width: 40px; height: 40px; }
+.workout-strip-figure .muscle-fill { --muscle-thumb-gap: var(--surface-raised); width: 100%; height: 100%; border-radius: 10px; background: var(--surface-raised); }
+
+/* A check on the figure's corner marks an exercise with every set in. */
+@keyframes strip-done { 0% { transform: scale(.4); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.workout-strip-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
   display: grid;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
+  width: 18px;
+  height: 18px;
   place-items: center;
+  border: 2px solid var(--surface);
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.workout-strip-item.active .workout-strip-ring {
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-  color: var(--accent);
-}
-.workout-strip-ring .ring-svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.workout-strip-ring circle { fill: none; stroke-width: 2.5; }
-.workout-strip-ring .ring-track { stroke: transparent; }
-.workout-strip-ring .ring-value {
-  stroke: var(--accent);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 420ms cubic-bezier(.32, .72, 0, 1);
-}
+.workout-strip-item.just-completed .workout-strip-check { animation: strip-done 420ms var(--motion-ease) 260ms both; }
 
-/* A filled badge marks completion, with the superset position still readable. */
-@keyframes strip-done { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-.workout-strip-item.completed .workout-strip-ring { background: var(--accent); color: var(--on-accent); }
-.workout-strip-item.just-completed .workout-strip-ring { animation: strip-done 360ms var(--motion-ease); }
-.workout-strip-item.completed .ring-svg { display: none; }
-
-.workout-strip-text { display: grid; gap: 1px; min-width: 0; flex: 1 1 0; }
+.workout-strip-text { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
 
 .workout-strip-name {
   /* The 14px text floor holds here too; two clamped lines carry longer names. */
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 560;
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -175,15 +167,13 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.workout-strip-item:not(.active) .workout-strip-name { color: var(--muted); }
-.workout-strip-item.active .workout-strip-name { color: var(--accent); font-weight: 700; }
+.workout-strip-item.active .workout-strip-name { font-weight: 680; }
 
 .workout-strip-count {
   color: var(--faint);
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
 }
-.workout-strip-item.active .workout-strip-count { color: var(--accent); opacity: 0.85; }
 
 /* The shared outline and single divider keep adjacent partners joined in every selection state. */
 .workout-strip-item.in-superset { border-color: var(--control-border); }
@@ -199,12 +189,19 @@
   outline-offset: -2px;
   box-shadow: none;
 }
+/* A superset partner's place, on the figure's other corner. */
 .workout-strip-position {
-  max-width: calc(100% - 8px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  letter-spacing: -0.02em;
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 18px;
 }
 
 /* The add tile stretches with the strip so it matches the exercise tabs' height and edges. */
@@ -217,34 +214,24 @@
   padding: 0 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--text);
+  background: transparent;
+  color: var(--muted);
 }
 .workout-exercise-strip .workout-strip-add-item.button:hover:not(:disabled) { background: var(--surface-hover); }
 
 /* Phones: the strip is an overview and a jump list, so it gives its height to the sets. */
 @media (max-width: 639px) {
-  .workout-exercise-strip-container { padding-top: 6px; padding-bottom: 6px; }
-  .workout-exercise-strip { padding-inline: 8px; scroll-padding-inline: 8px; }
-  .workout-strip-item {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 130px;
-    max-width: 170px;
-    min-height: 44px;
-    gap: 6px;
-    padding: 3px 10px 3px 5px;
-    border-radius: var(--radius-control);
-  }
-  .workout-strip-ring { flex-basis: 34px; width: 34px; height: 34px; }
+  .workout-exercise-strip { padding-inline: 10px; scroll-padding-inline: 10px; }
+  .workout-strip-item { max-width: 170px; padding: 3px 10px 3px 4px; }
   /* Allow a pair and the compact Add button to fit together at phone widths. */
-  .workout-strip-item.in-superset { min-width: 126px; width: clamp(126px, calc(50vw - 33px), 170px); }
+  .workout-strip-item.in-superset { min-width: 126px; width: clamp(126px, calc(50vw - 35px), 170px); gap: 8px; padding-right: 6px; }
   .workout-exercise-strip:has(.in-superset) .workout-strip-add-item.button { width: 44px; padding-inline: 0; }
   .workout-exercise-strip:has(.in-superset) .workout-strip-add-item > span { display: none; }
   .workout-strip-count { display: none; }
 }
 @media (max-width: 359px) {
   .workout-strip-item.in-superset .workout-strip-name { -webkit-line-clamp: 3; }
+  .workout-strip-item.in-superset .workout-strip-figure { flex-basis: 34px; width: 34px; height: 34px; }
 }
 
 /* Each exercise is a page; a sideways swipe anywhere on the workout turns it, and the page follows
@@ -257,7 +244,7 @@
 .workout-page { min-width: 0; will-change: auto; }
 .workout-page.dragging { will-change: transform; }
 
-/* Finish appears once every working set is logged; errors and personal bests share its row. */
+/* The next thing to do on a phone, and the way to finish everywhere; errors share its row. */
 @keyframes footer-rise { from { opacity: 0; transform: translateY(14px); } }
 .modal.workout-sheet .workout-footer {
   position: relative;
@@ -274,6 +261,8 @@
   gap: 8px;
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
 }
+.workout-footer-actions.paired { grid-template-columns: auto minmax(0, 1fr); }
+.workout-footer-actions.paired > .workout-footer-error { grid-column: 1 / -1; }
 .workout-footer-actions:empty { display: none; }
 .workout-footer-actions > .workout-footer-error {
   justify-content: center;
@@ -284,19 +273,18 @@
   background: var(--red-soft);
   text-align: left;
 }
+/* The rest below it already clears the safe area. */
+.workout-footer:has(+ .workout-rest-dock) .workout-footer-actions { padding-bottom: 10px; }
+.workout-footer-actions .workout-log-btn.button,
 .workout-footer-actions .workout-finish-btn.button {
-  min-height: 52px;
+  min-height: 54px;
   justify-content: center;
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 16px !important;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.workout-footer-actions .workout-finish-btn.button:hover:not(:disabled) {
-  box-shadow: var(--shadow-raised);
-  filter: brightness(1.05);
+  gap: 8px;
+  border-radius: 14px;
+  font-size: 17px !important;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* A personal best floats just under the workout header for a few seconds (WorkoutCelebration.tsx).
@@ -420,28 +408,6 @@
   resize: none;
 }
 
-/* Status row submeta keeps set count and offline/warning pill on one horizontal line on phones,
-   preventing a 3-line vertical stack inside the fixed-height header. */
-.workout-top-submeta {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.workout-top-submeta .workout-sync-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--amber-border);
-  background: var(--amber-soft);
-  line-height: 1.35;
-}
-.workout-top-submeta .workout-sync-status.warning {
-  border-color: var(--red-border);
-  background: var(--red-soft);
-}
 @media (max-width: 639px) {
   .modal.workout-sheet .card-feedback.workout-recovery-conflict {
     margin: 10px 12px 0;
@@ -452,8 +418,8 @@
 @media (prefers-reduced-motion: reduce) {
   .workout-strip-item.held,
   .workout-strip-item.pressing { transform: none; }
-  .workout-strip-ring .ring-value { transition: none; }
-  .workout-strip-item.just-completed .workout-strip-ring,
+  .workout-strip-item::after { transition: none; }
+  .workout-strip-item.just-completed .workout-strip-check,
   .modal.workout-sheet .workout-footer,
   .workout-celebration { animation: none; }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SessionExercise } from '../types';
 import { blankPrescription } from './workoutDraft';
-import { advanceTarget, nextUpText, setSummary } from './workoutLogging';
+import { advanceTarget, nextUpSet, nextUpText, setSummary } from './workoutLogging';
 import { notificationSetTarget } from './notificationSetLogging';
 
 function set(id: string, patch: Partial<LoggedSet> = {}): LoggedSet {
@@ -21,6 +21,22 @@ function workout(exercises: SessionExercise[]): Session {
     finishedAt: null, revision: 1, exercises, volumeKg: null, completedSets: 0, warmupSets: 0
   };
 }
+
+describe('nextUpSet', () => {
+  const draft = () => workout([exercise('a', 'Bench', [set('a1', { done: true }), set('a2')]), exercise('b', 'Row', [set('b1', { warmup: true })])]);
+
+  it('names the open exercise\'s next set and marks it as already on screen', () => {
+    expect(nextUpSet(draft(), 0, 'kg')).toEqual({ exerciseId: 'a', setId: 'a2', name: 'Bench', here: true, detail: 'set 2 · 60 kg × 8' });
+  });
+
+  it('moves to the exercise that still has sets once the open one is done', () => {
+    const next = draft();
+    next.exercises[0].sets[1].done = true;
+    expect(nextUpSet(next, 0, 'kg')).toMatchObject({ exerciseId: 'b', setId: 'b1', here: false, detail: 'warm-up 1 · 60 kg × 8' });
+    next.exercises[1].sets[0].done = true;
+    expect(nextUpSet(next, 0, 'kg')).toBeNull();
+  });
+});
 
 describe('notification set logging', () => {
   it('uses the first unlogged set on the open exercise and describes its actual inputs', () => {

@@ -1,19 +1,21 @@
-import { loadAdjustable } from '../lib/exerciseLoads';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Check, Link2, Plus, Search, X } from 'lucide-react';
-import type { Exercise, ExerciseCategory } from '../types';
-import { useLastPerformed } from './useLastPerformed';
+import type { Exercise, ExerciseCategory, Unit } from '../types';
+import { byLastTrained, lastPerformedLabel } from '../lib/lastPerformed';
+import { useLastPerformedRead } from './useLastPerformed';
+import { ExerciseCard } from './ExerciseCard';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
+import { Skeleton } from './ui/Skeleton';
 import { CustomExerciseModal } from './CustomExerciseModal';
-import { EXERCISE_CATEGORIES, categoryTone, getExerciseCategory, informativeEquipment } from '../lib/exerciseCategory';
+import { EXERCISE_CATEGORIES, getExerciseCategory } from '../lib/exerciseCategory';
 import { buildExerciseSearchIndex, searchExerciseScores } from '../lib/exerciseSearch';
 import { ChipScroller } from './ui/ChipScroller';
+import { ExerciseFacts } from './ExerciseFacts';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { useGymAvailabilityCheck } from '../lib/gymAvailability';
-import { muscleThumbTarget } from '../lib/muscleThumbTarget';
 import { trainsMuscle } from '../lib/muscles';
-import { MuscleThumbSprite, MuscleThumbUse } from './MuscleThumbSprite';
+import { MuscleThumbSprite } from './MuscleThumbSprite';
 import { exercisesForWrittenName } from '../lib/machineVariants';
 import './Exercises.css';
 import './RenderWindow.css';
@@ -61,8 +63,10 @@ function exerciseRank(candidate: Exercise, current: Exercise | undefined, prefer
   return 4;
 }
 
-export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added = emptyIds, onOpen, onChanged, action = 'add', currentExerciseId, preferredNames = emptyIds, disabled = false }: {
+export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = emptyIds, added = emptyIds, onOpen, onChanged, action = 'add', currentExerciseId, preferredNames = emptyIds, disabled = false }: {
   exercises: Exercise[];
+  /** For the last set on the cards of exercises already trained. */
+  unit?: Unit;
   /** Picked during this visit to the picker: kept in place and marked Added rather than removed. */
   added?: string[];
   onSelect?: (id: string) => void;
@@ -76,7 +80,10 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
 }) {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState('All muscles');
-  const lastPerformed = useLastPerformed(Boolean(onSelect) && action === 'add');
+  // The library, and adding to a workout, start from what the lifter trains.
+  const startsFromTrained = !onSelect || action === 'add';
+  const { map: lastPerformed, settled: trainedKnown } = useLastPerformedRead(startsFromTrained);
+  const [showAllTrained, setShowAllTrained] = useState(false);
   const [source, setSource] = useState<'all' | 'custom' | 'catalog'>('all');
   const [category, setCategory] = useState<'all' | ExerciseCategory>('all');
   const [createOpen, setCreateOpen] = useState(false);
@@ -137,12 +144,13 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
   const recommendedIds = new Set(recommended.map(e => e.id));
   const unmatchedSuggestions = showRecommended ? preferredNames.filter(name => !exercises.some(e =>
     [e.name, ...e.aliases].some(alias => normalized(alias) === normalized(name)))) : [];
-  // Adding to a workout starts from the movements trained most recently, while nothing narrows the list.
-  const showRecent = Boolean(onSelect) && action === 'add' && !query.trim() && muscle === 'All muscles'
+  // The movements trained most recently come first, while nothing narrows the list.
+  const showRecent = startsFromTrained && !query.trim() && muscle === 'All muscles'
     && source === 'all' && category === 'all';
-  const recent = showRecent ? ordered.filter(e => lastPerformed.has(e.id))
-    .sort((a, b) => (lastPerformed.get(b.id)?.finishedAt ?? '').localeCompare(lastPerformed.get(a.id)?.finishedAt ?? ''))
-    .slice(0, RECENT_LIMIT) : [];
+  const trained = showRecent ? byLastTrained(ordered, lastPerformed) : [];
+  const recent = showAllTrained && !onSelect ? trained : trained.slice(0, RECENT_LIMIT);
+  // Until the library knows what goes first, a list drawn now would be pushed down a moment later.
+  const awaitingTrained = !onSelect && showRecent && !trainedKnown;
   const recentIds = new Set(recent.map(e => e.id));
   const relevantList = (showBoundary ? ordered.filter(isRelevant) : ordered).filter(e => !recommendedIds.has(e.id) && !recentIds.has(e.id));
   const otherList = showBoundary ? ordered.filter(e => !isRelevant(e) && !recommendedIds.has(e.id)) : [];
@@ -153,7 +161,12 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
     && (muscle === 'All muscles' || [current.muscle, ...(current.secondaryMuscles ?? [])].some(val => val.toLowerCase() === muscle.toLowerCase()));
   const showCurrentAtTop = isSwapping && current && currentMatches && (muscle === 'All muscles' || [current.muscle, ...(current.secondaryMuscles ?? [])].some(val => val.toLowerCase() === muscle.toLowerCase()));
 
-  function renderCategoryGroups(items: Exercise[], heading?: string) {
+  const lastSet = (e: Exercise) => {
+    const last = lastPerformed.get(e.id);
+    return last ? lastPerformedLabel(last, unit, e) : null;
+  };
+
+  function renderCategoryGroups(items: Exercise[], heading?: string, count = items.length) {
     const groups: [string, Exercise[]][] = heading
       ? [[heading, items]]
       : categoryOrder.map(cat => [cat, items.filter(e => getExerciseCategory(e) === cat)]);
@@ -162,10 +175,10 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
     return groups.map(([cat, catItems]) => {
       if (!catItems.length) return null;
       return (
-        <section className="category-group" key={cat} aria-label={`${cat} exercises`} data-tone={categoryTone(cat)}>
+        <section className="category-group" key={cat} aria-label={heading ?? `${cat} exercises`}>
           <div className="category-group-header">
             <h4 className="category-group-title">{cat}</h4>
-            <span className="tiny-label category-group-count">{catItems.length}</span>
+            <span className="tiny-label category-group-count">{heading ? count : catItems.length}</span>
           </div>
           <div className={`${onSelect ? 'picker-list' : 'exercise-grid'}${items.length > 100 ? ' render-windowed' : ''}`}>
             {catItems.map(e => (
@@ -175,21 +188,8 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
                     <div className="picker-card-header">
                       <h3 title={e.name}>{e.name}</h3>
                     </div>
-                    <div className="picker-tags">
-                      {loadAdjustable(e) && e.weightBasis === 'per_side' && <span className="pill pill-muted">Per side</span>}
-                      {e.isCustom && <span className="pill pill-muted">Custom</span>}
-                      <span className="pill pill-accent picker-muscle-tag">{e.muscle || 'Full body'}</span>
-                      {e.secondaryMuscles && e.secondaryMuscles.length > 0 && (
-                        <span className="pill pill-muted">{e.secondaryMuscles[0]}</span>
-                      )}
-                      {e.secondaryMuscles && e.secondaryMuscles.length > 1 && (
-                        <span className="pill pill-muted pill-overflow" title={e.secondaryMuscles.slice(1).join(', ')}>
-                          +{e.secondaryMuscles.length - 1}
-                        </span>
-                      )}
-                      {informativeEquipment(e) && <span className="pill pill-equipment">{informativeEquipment(e)}</span>}
-                      <GymAvailabilityBadge exerciseId={e.id} compact />
-                    </div>
+                    <ExerciseFacts exercise={e} />
+                    <GymAvailabilityBadge exerciseId={e.id} compact />
                   </div>
                   {added.includes(e.id) ? (
                     <Button className="picker-add-btn picker-added" variant="tertiary" aria-label={`${e.name} added`} disabled>
@@ -210,30 +210,7 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
                   )}
                 </article>
               ) : (
-                <article className="panel exercise-card exercise-card-action" key={e.id} tabIndex={0} role="button" aria-label={`View ${e.name} details`}
-                  onClick={() => onOpen?.(e)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen?.(e); } }}>
-                  <span className="exercise-card-thumb"><MuscleThumbUse muscle={muscleThumbTarget(e)} /></span>
-                  <div className="exercise-card-top">
-                    <h3 className="exercise-card-title" title={e.name}>{e.name}</h3>
-                    {informativeEquipment(e) && <div className="exercise-card-badges">
-                      <span className="pill pill-equipment">{informativeEquipment(e)}</span>
-                    </div>}
-                  </div>
-                  <div className="exercise-card-meta">
-                    {loadAdjustable(e) && e.weightBasis === 'per_side' && <span className="pill pill-muted">Per side</span>}
-                    {e.isCustom && <span className="pill pill-muted">Custom</span>}
-                    <span className="pill pill-accent">{e.muscle || 'Full body'}</span>
-                    {e.secondaryMuscles && e.secondaryMuscles.length > 0 && (
-                      <span className="pill pill-muted">{e.secondaryMuscles[0]}</span>
-                    )}
-                    {e.secondaryMuscles && e.secondaryMuscles.length > 1 && (
-                      <span className="pill pill-muted pill-overflow" title={e.secondaryMuscles.slice(1).join(', ')}>
-                        +{e.secondaryMuscles.length - 1}
-                      </span>
-                    )}
-                    <GymAvailabilityBadge exerciseId={e.id} compact passive />
-                  </div>
-                </article>
+                <ExerciseCard key={e.id} exercise={e} last={heading ? lastSet(e) : null} onOpen={onOpen} />
               )
             ))}
           </div>
@@ -319,14 +296,8 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
             <div className="picker-card-header">
               <h3 title={current.name}>{current.name}</h3>
             </div>
-            <div className="picker-tags">
-              {current.isCustom && <span className="pill pill-muted">Custom</span>}
-              <span className="pill pill-accent picker-muscle-tag">{current.muscle || 'Full body'}</span>
-              {(current.secondaryMuscles ?? []).map(secondary => <span className="pill pill-muted" key={`cur-${current.id}-${secondary}`}>{secondary}</span>)}
-              {informativeEquipment(current) && <span className="pill pill-equipment">{informativeEquipment(current)}</span>}
-              <GymAvailabilityBadge exerciseId={current.id} compact />
-              <span className="pill pill-category" data-tone={categoryTone(getExerciseCategory(current))}>{getExerciseCategory(current)}</span>
-            </div>
+            <ExerciseFacts exercise={current} />
+            <GymAvailabilityBadge exerciseId={current.id} compact />
           </div>
           <Button
             className="picker-add-btn picker-current-btn"
@@ -340,7 +311,16 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
       </div>
     )}
 
-    {recent.length > 0 && renderCategoryGroups(recent, 'Recently trained')}
+    {recent.length > 0 && (onSelect ? renderCategoryGroups(recent, 'Recently trained') : (
+      <div className="exercise-trained">
+        {renderCategoryGroups(recent, 'Exercises you train', trained.length)}
+        {trained.length > RECENT_LIMIT && (
+          <Button variant="secondary" className="exercise-trained-more" aria-expanded={showAllTrained} onClick={() => setShowAllTrained(open => !open)}>
+            {showAllTrained ? 'Show fewer' : `Show all ${trained.length}`}
+          </Button>
+        )}
+      </div>
+    ))}
 
     {recommended.length > 0 && (
       <div className="picker-recommended">
@@ -353,7 +333,11 @@ export function ExerciseLibrary({ exercises, onSelect, exclude = emptyIds, added
       </div>
     )}
 
-    {renderCategoryGroups(relevantList)}
+    {awaitingTrained
+      ? <div className="exercise-grid" role="status" aria-label="Loading your exercises">
+        {Array.from({ length: RECENT_LIMIT }, (_, index) => <Skeleton key={index} className="exercise-card-placeholder" />)}
+      </div>
+      : renderCategoryGroups(relevantList)}
 
     {showBoundary && otherList.length > 0 && !showAllMuscles && (
       <div className="picker-relevancy-boundary" role="region" aria-label="End of similar exercises">

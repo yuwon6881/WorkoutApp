@@ -27,7 +27,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
 
 /** A watch form factor as Robolectric resource qualifiers. */
-data class WatchDevice(val id: String, val qualifiers: String, val fontScale: Float = 1f)
+data class WatchDevice(val id: String, val qualifiers: String, val fontScale: Float = 1f, val boldText: Boolean = false)
 
 val WATCH_DEVICES = listOf(
     WatchDevice("small-round", "w192dp-h192dp-round-watch-xhdpi"),
@@ -37,6 +37,8 @@ val WATCH_DEVICES = listOf(
     WatchDevice("square", "w180dp-h180dp-notround-watch-xhdpi"),
     // Accessibility text size on the smallest face: values and actions must stay legible and on screen.
     WatchDevice("small-round-large-text", "w192dp-h192dp-round-watch-xhdpi", fontScale = 1.3f),
+    // The system's bold text setting. A watch's own font also draws our semibold wider than the plain renderer does.
+    WatchDevice("small-round-bold-text", "w192dp-h192dp-round-watch-xhdpi", boldText = true),
     WatchDevice("square-large-text", "w180dp-h180dp-notround-watch-xhdpi", fontScale = 1.3f),
     // Not a real watch: a tall canvas that shows every list item at once for layout review.
     WatchDevice("tall-review", "w192dp-h560dp-notround-watch-xhdpi")
@@ -52,6 +54,8 @@ fun renderScreen(device: WatchDevice, name: String, settleMs: Long = 2_000, inte
     RuntimeEnvironment.setFontScale(device.fontScale)
     val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
     val activity = controller.get()
+    // Set either way: the configuration outlives the activity, so the next watch would inherit bold text.
+    activity.resources.configuration.fontWeightAdjustment = if (device.boldText) BOLD_TEXT_ADJUSTMENT else 0
     activity.setContent {
         WearWorkoutTheme {
             AppScaffold { Box(Modifier.fillMaxSize().background(Palette.Background)) { content() } }
@@ -93,6 +97,7 @@ fun dragBy(root: View, dx: Float = 0f, dy: Float = 0f) {
 }
 
 private const val DRAG_STEPS = 12
+private const val BOLD_TEXT_ADJUSTMENT = 300
 
 /** Share of pixels that differ from the screen background, so a screen that fails to draw is caught. */
 private fun drawnFraction(bitmap: Bitmap): Double {

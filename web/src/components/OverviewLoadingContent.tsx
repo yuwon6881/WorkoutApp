@@ -2,6 +2,8 @@ import { Skeleton } from './ui/Skeleton';
 import { RecentWorkoutsSkeleton } from './RecentWorkoutsSkeleton';
 import { CalendarCardSkeleton } from './CalendarCardSkeleton';
 
+const HERO_ROWS = 5;
+
 /// Everything the Overview shows before its data arrives. The boot shell and the lazy view's
 /// placeholder both draw exactly this (inside an `.app-loading` element), so the first frame and the
 /// frame after it are identical and only the finished page differs. It carries no CSS import: the
@@ -19,14 +21,24 @@ export function OverviewLoadingContent() {
 
       <div className="overview-hero-calendar-grid">
         <div className="overview-main-column">
-          <section className="panel app-loading-quick-start" aria-hidden="true">
-            <div>
-              <Skeleton className="skeleton-pill" />
+          <section className="panel app-loading-quick-start" aria-hidden="true"><div className="skeleton-hero-layout">
+            <div className="skeleton-hero-head">
+              <Skeleton className="skeleton-hero-kicker" />
               <Skeleton className="skeleton-hero-title" />
+              <Skeleton className="skeleton-hero-title short" />
               <Skeleton className="skeleton-hero-line" />
             </div>
+            <Skeleton className="skeleton-hero-figure" />
+            <div className="skeleton-hero-plan">
+              {Array.from({ length: HERO_ROWS }, (_, row) => (
+                <div key={row} className="skeleton-hero-row">
+                  <Skeleton className="skeleton-hero-thumb" />
+                  <Skeleton className="skeleton-hero-name" />
+                </div>
+              ))}
+            </div>
             <Skeleton className="skeleton-hero-button" />
-          </section>
+          </div></section>
         </div>
 
         <div className="overview-calendar-column">

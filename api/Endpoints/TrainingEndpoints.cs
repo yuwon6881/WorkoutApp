@@ -150,7 +150,7 @@ public static class TrainingEndpoints
         => AnswerVersion(async () =>
         {
             var version = await Version(sessionId, sinceRevision, sinceFocusAt, wait, workouts, lifetime, true, ct);
-            return version with { Settings = await WatchActiveTag.Settings(db, ct) };
+            return version with { Settings = await WatchActiveTag.Settings(db, version.Id is not null, ct) };
         }, ct);
 
     private static Task<ActiveWorkoutVersion> Version(Guid? sessionId, int? sinceRevision, DateTimeOffset? sinceFocusAt, int? wait, WorkoutService workouts,

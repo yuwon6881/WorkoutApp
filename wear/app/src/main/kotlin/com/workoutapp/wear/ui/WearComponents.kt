@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -20,6 +22,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -101,11 +105,11 @@ fun HeroIcon(@DrawableRes id: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ScreenTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) {
+fun ScreenTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 2, style: TextStyle = MaterialTheme.typography.titleMedium) {
     Text(
         text,
         modifier = modifier.fillMaxWidth(),
-        style = MaterialTheme.typography.titleMedium,
+        style = style,
         textAlign = TextAlign.Center,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis
@@ -144,30 +148,42 @@ fun secondaryButtonColors(): ButtonColors = ButtonDefaults.filledTonalButtonColo
 /** The screen's one primary action. Short text only: the top of an edge button is too narrow for an icon and a word. */
 @Composable
 fun PrimaryEdgeButton(label: String, onClick: () -> Unit, enabled: Boolean = true, description: String = label) {
-    val config = LocalConfiguration.current
-    val compact = config.screenWidthDp < 200
-    val shortScreen = config.screenHeightDp <= 180
-    val edgeLabelStyle = MaterialTheme.typography.labelMedium.copy(
-        fontSize = when {
-            shortScreen -> 12.sp
-            compact -> 13.sp
-            else -> 14.sp
-        },
-        lineHeight = when {
-            shortScreen -> 14.sp
-            compact -> 16.sp
-            else -> 18.sp
-        },
-        letterSpacing = if (shortScreen) 0.sp else 0.5.sp
-    )
     EdgeButton(
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = description },
         enabled = enabled,
         buttonSize = EdgeButtonSize.Small
     ) {
-        Text(label, style = edgeLabelStyle, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        EdgeLabel(label)
     }
+}
+
+/**
+ * The words on every edge button: as large as the face allows, since they are read mid-set at arm's length.
+ * How wide they come out depends on the watch's own font, so a label the curve would cut steps down in size.
+ */
+@Composable
+fun EdgeLabel(label: String) {
+    val style = edgeLabelStyle()
+    BasicText(
+        label,
+        style = style.merge(color = LocalContentColor.current, textAlign = TextAlign.Center),
+        overflow = TextOverflow.Ellipsis,
+        softWrap = false,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp)
+    )
+}
+
+@Composable
+private fun edgeLabelStyle(): TextStyle {
+    val config = LocalConfiguration.current
+    val (size, line) = when {
+        config.screenHeightDp <= 180 -> 13.sp to 15.sp
+        config.screenWidthDp < 200 -> 15.sp to 18.sp
+        else -> 17.sp to 20.sp
+    }
+    return MaterialTheme.typography.labelMedium.copy(fontSize = size, lineHeight = line, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
 }
 
 /**
@@ -191,6 +207,14 @@ fun underClockMaxWidth(): Dp {
     return (config.screenWidthDp * if (config.isScreenRound) 0.65f else 0.70f).dp
 }
 
+/** [underClockMaxWidth] inside the set ring: a small face starts its first line higher, where the ring is closest. */
+@Composable
+fun ringedClockMaxWidth(): Dp = if (tightRing()) (LocalConfiguration.current.screenWidthDp * 0.575f).dp else underClockMaxWidth()
+
+/** Whether the set ring leaves the line under the clock too little room for its usual wording. */
+@Composable
+fun tightRing(): Boolean = LocalConfiguration.current.let { it.isScreenRound && it.screenWidthDp < 200 }
+
 /**
  * The time text grows with the system font size but the scaffold's top padding does not, so a list's
  * first row moves down by the difference rather than sitting under the clock.
@@ -200,7 +224,7 @@ fun timeTextAllowance(): Dp = ((LocalDensity.current.fontScale - 1f).coerceAtLea
 
 /**
  * Space above a list's first row. The clock's scrim is curved, so on a square face, and at large text on
- * any face, it reaches lower than the scaffold allows for and would cut into a badge or a title.
+ * any face, it reaches lower than the scaffold allows for and would cut into a line or a title.
  */
 @Composable
 fun underClockGap(): Dp = timeTextAllowance() + when {

@@ -1,16 +1,17 @@
+/* Overview's week (TrainingCalendar.tsx): the program week and its pips, a plain bar to change weeks,
+   the seven days, and the week's totals. One card at most: the days and totals sit straight on it. */
 .panel.training-calendar-card {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 22px;
+  gap: 16px;
+  box-sizing: border-box;
   margin-bottom: 0;
+  padding: 24px;
   background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  overflow: hidden;
-  box-sizing: border-box;
 }
 
 /* Header */
@@ -19,85 +20,51 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
 }
-
 .calendar-completion {
   display: flex;
-  align-items: center;
-  gap: 12px;
   flex: 1 1 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   min-width: 0;
 }
-
-.weekly-completion-ring {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  overflow: visible;
-}
-.weekly-completion-ring circle {
-  fill: none;
-  stroke-width: 10;
-}
-.completion-track {
-  stroke: var(--border);
-}
-.completion-fill {
-  stroke: var(--accent);
-  stroke-linecap: round;
-}
-.weekly-completion-ring text {
-  fill: var(--text);
-  font-family: inherit;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-.weekly-completion-ring .completion-total {
-  fill: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.calendar-title-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
+.calendar-title-wrap { display: grid; gap: 1px; min-width: 0; }
 .calendar-title-wrap h3 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
   color: var(--text);
-  letter-spacing: -0.02em;
-  white-space: normal;
+  font-size: 20px !important;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.calendar-ring-caption {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  /* A long program name otherwise leaves its last word alone on the second line. */
-  text-wrap: balance;
+.calendar-week-caption { color: var(--muted); font-size: var(--font-secondary); line-height: 1.35; }
+
+/* The way back to this week, shown only away from it. */
+.calendar-today-btn.button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.calendar-today-btn.button:hover { background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 1023px) {
+  .calendar-today-btn.button { min-height: 44px; }
 }
 
-/* Week bar: the range between two arrows, the range itself opening the calendar sheet. The same
-   bar on every layout, so changing weeks is a tap rather than a swipe. It reads as one segmented
-   control: each of the three segments fills its own cell, so a hover lights a whole segment rather
-   than a box floating in the middle of the bar. */
+/* Week bar: the range between two arrows, the range itself opening the calendar sheet. The same bar
+   on every layout, so changing weeks is a tap rather than a swipe. The arrows' glyphs, not their hit
+   areas, line up with the days below. */
 .calendar-month-nav {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
-  align-items: stretch;
-  gap: 2px;
+  align-items: center;
   min-width: 0;
-  padding: 2px;
-  border-radius: calc(var(--radius-control) + 2px);
-  background: var(--surface-raised);
 }
 .calendar-nav-btn.button {
   width: 44px;
@@ -108,351 +75,112 @@
   border-radius: var(--radius-control);
   color: var(--muted);
 }
-.calendar-nav-btn.button:hover {
-  color: var(--text);
-  background: var(--surface-hover);
-}
+.calendar-nav-btn.button:hover { background: var(--surface-hover); color: var(--text); }
 .calendar-month-label.button {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 10px;
-  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  justify-self: center;
+  max-width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 4px 12px;
+  padding: 4px;
   border-radius: var(--radius-control);
-  line-height: 1.2;
+  line-height: 1.25;
 }
-.calendar-month-label.button:hover {
-  background: var(--surface-hover);
-}
-/* The icon sits in a tile as tall as the two lines beside it, so it reads as their badge rather
-   than a glyph lost beside them. */
-.calendar-month-label.button .calendar-month-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--accent-border);
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  transition: border-color var(--motion-control) var(--motion-ease);
-}
-.calendar-month-label.button:hover .calendar-month-icon {
-  border-color: var(--accent-border-strong);
-}
+.calendar-month-label.button:hover { background: var(--surface-hover); }
+.calendar-month-icon { flex: none; color: var(--muted); }
 .calendar-month-text {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 8px;
   min-width: 0;
-  text-align: left;
 }
-
-/* The way back to this week: a quiet labelled pill in the title row, shown only away from it. */
-.calendar-today-btn.button {
-  flex: none;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 650;
-}
-.calendar-today-btn.button:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-@media (max-width: 1023px) {
-  .calendar-today-btn.button {
-    min-height: 44px;
-  }
-}
-
-/* Week row: the seven days share one sunken track, so the week reads as a single strip and today
-   stands out of it as a solid tile. */
-.calendar-week-row {
-  width: 100%;
-  min-width: 0;
-  padding: 4px;
-  border-radius: calc(var(--radius-control) + 4px);
-  background: var(--surface-raised);
-}
-
-.calendar-days-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(44px, 1fr));
-  gap: 6px;
-  min-width: 0;
-  padding: 2px;
-}
-
-@container (max-width: 400px) {
-  .calendar-card-header {
-  gap: 8px;
-}
-  .calendar-completion {
-  flex: 1 1 0;
-}
-  /* A phone-width card: the week always shows whole. The seven tiles share the strip edge to edge,
-     keeping their full 72px height while their width follows the card, and the date disc steps
-     down so the weekday and two digits still sit clear of the tile edge. */
-  .calendar-days-grid {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-  padding: 2px 0;
-}
-  .calendar-days-grid .calendar-day-cell {
-  min-width: 0;
-  padding-inline: 0;
-}
-  .calendar-day-cell .day-weekday {
-  letter-spacing: -0.02em;
-}
-  .calendar-day-cell .day-number {
-  width: 30px;
-  height: 30px;
+.calendar-range {
+  color: var(--text);
   font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
 }
-}
+.calendar-range-relative { color: var(--muted); font-weight: 500; white-space: nowrap; }
 
+/* Days. The disc carries the state: filled for a trained day, ringed for today, solid once today is
+   trained; a check or dot under it repeats the state for anyone who cannot rely on colour. */
+.calendar-week-row { width: 100%; min-width: 0; }
+.calendar-days-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
 .calendar-day-cell {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 44px;
-  min-height: 72px;
-  border: 1px solid transparent;
+  gap: 6px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 4px 0 2px;
+  border: 0;
   border-radius: var(--radius-control);
-  padding: 8px 2px 6px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  transition: background-color var(--motion-control) var(--motion-ease), border-color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease), transform var(--motion-control) var(--motion-ease);
 }
-.calendar-day-cell:hover {
-  background: var(--surface-hover);
-}
-
-/* Day states. The date's disc carries the state. Status keeps its icon below for anyone who cannot rely on
-   colour. */
-.calendar-day-cell.day-completed .day-weekday {
-  color: var(--text);
-}
-/* A trained day wears the same iris as today, one step quieter: a tinted disc instead of a solid
-   one, so the week reads as one family with today as its brightest member. */
-.calendar-day-cell.day-completed .day-number {
-  color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-
-.calendar-day-cell.day-in_progress .day-weekday,
-.calendar-day-cell.day-in_progress .day-number {
-  color: var(--accent);
-}
-/* An open workout is an outlined disc: started, not yet filled in. */
-.calendar-day-cell.day-in_progress .day-number {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-/* Days still ahead are quieter, so the week shows how far it has come. */
-.calendar-day-cell.day-ahead .day-weekday,
-.calendar-day-cell.day-ahead .day-number {
-  color: var(--muted);
-}
-
-/* Today is the one lit tile in the strip: a tinted, outlined tile whose date sits on a solid accent
-   disc, the same disc the other days use for their state, so today reads as part of the week rather
-   than a block pasted over it. Weekday and status mark take the accent whatever the day's state. */
-.calendar-day-cell.today.is-today {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-.calendar-day-cell.today.is-today:hover {
-  border-color: var(--accent-border-strong);
-  background: var(--accent-soft);
-}
-.calendar-day-cell.today.is-today .day-weekday,
-.calendar-day-cell.today.is-today .day-status-disc {
-  color: var(--accent);
-}
-.calendar-day-cell.today.is-today .day-weekday {
-  font-weight: 700;
-}
-.calendar-day-cell.today.is-today .day-number {
-  color: var(--on-accent);
-  background: var(--accent);
-  box-shadow: 0 2px 10px var(--accent-soft-glow);
-}
-.calendar-day-cell.today.is-today .rest-ring {
-  border-color: var(--accent);
-}
-.calendar-day-cell.today.is-today .status-dot {
-  background: var(--accent);
-}
-
 .day-weekday {
   color: var(--muted);
   font-size: var(--font-secondary);
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 .day-number {
   display: grid;
-  width: 34px;
-  height: 34px;
   place-items: center;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   line-height: 1;
+  transition: background-color var(--motion-control) var(--motion-ease);
 }
-
-.day-status-indicator {
-  height: 18px;
-  display: grid;
-  place-items: center;
-}
-.day-status-disc {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.day-status-disc.completed {
+.calendar-day-cell:hover .day-number { background: var(--surface-hover); }
+.calendar-day-cell.day-ahead .day-number { color: var(--muted); }
+.calendar-day-cell.day-completed .day-number,
+.calendar-day-cell.day-completed:hover .day-number {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
   color: var(--accent);
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: transparent;
+  font-weight: 700;
 }
-.day-status-disc.in-progress {
-  color: var(--accent);
-}
-.day-status-disc.rest {
-  color: var(--faint);
-}
-.day-status-label, .day-marker {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.rest-ring {
-  width: 5px;
-  height: 5px;
-  border: 1.5px solid var(--border-hover);
-  border-radius: 50%;
-}
+.calendar-day-cell.day-in_progress .day-number { box-shadow: inset 0 0 0 1.5px var(--accent-border-strong); color: var(--accent); }
+.calendar-day-cell.is-today .day-weekday { color: var(--text); font-weight: 650; }
+.calendar-day-cell.is-today .day-number { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); font-weight: 700; }
+.calendar-day-cell.is-today.day-completed .day-number,
+.calendar-day-cell.is-today.day-completed:hover .day-number { background: var(--accent); box-shadow: none; color: var(--on-accent); }
 
-/* Footer */
-/* The legend is the footer's only content, so it sits centred under the card rather than trailing
-   off the leading edge. */
-.calendar-card-footer {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
+.day-status-indicator { display: grid; place-items: center; height: 14px; }
+.day-status-disc { display: grid; place-items: center; color: var(--accent); }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.day-status-label,
+.day-marker { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A week the read has not reached yet: its status marks are unknown, not "no workout". */
+.calendar-week-row[data-loading] .day-status-indicator { opacity: .35; }
 
-/* A key, not controls: plain text beside its dot, so nothing here reads as a button. */
-.calendar-legend-pills {
-  display: flex;
-  justify-content: center;
-  gap: 4px 14px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.calendar-legend-pill {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  color: var(--muted);
-  white-space: nowrap;
-  line-height: 1.2;
-}
-.legend-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.legend-dot.completed {
-  background: var(--accent);
-}
-.legend-dot.in-progress {
-  background: var(--accent);
-}
-/* Shapes match the day tiles (check, filled dot, hollow ring), so the legend never relies on colour alone. */
-.legend-dot.rest {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--faint);
-  width: 8px;
-  height: 8px;
-}
-.legend-mark.completed {
-  flex-shrink: 0;
-  color: var(--accent);
-}
+.calendar-error { margin: 0; }
 
-.calendar-error {
-  margin: 6px 0 0;
-}
-
-/* Responsive */
+/* Phones: the week stands on the page, like the workout above it. */
 @media (max-width: 639px) {
   .panel.training-calendar-card {
-    padding: 16px 8px;
     gap: 12px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
-  .calendar-card-header {
-    gap: 8px;
-    padding-inline-end: 4px;
-  }
-  .calendar-completion {
-    flex: 1 1 0;
-    gap: 10px;
-    padding-inline: 4px;
-  }
-  .weekly-completion-ring {
-    width: 42px;
-    height: 42px;
-    flex-basis: 42px;
-  }
-  .calendar-week-row {
-    padding: 4px 2px;
-  }
-  .calendar-days-grid .calendar-day-cell {
-    min-height: 72px;
-    gap: 3px;
-  }
-  .calendar-card-footer {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 8px;
-  }
-  .calendar-legend-pills {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-/* A week the read has not reached yet: its status marks are unknown, not "no workout". */
-.calendar-week-row[data-loading] .day-status-indicator {
-  opacity: .35;
+  .calendar-day-cell.day-completed .day-number,
+  .calendar-day-cell.day-completed:hover .day-number { background: color-mix(in srgb, var(--accent) 20%, var(--bg)); }
 }

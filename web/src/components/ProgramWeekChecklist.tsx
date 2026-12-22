@@ -6,6 +6,7 @@ import { prefetchView } from '../app/lazyViews';
 import { ApiError, api } from '../lib/api';
 import { dayTitle, isGenericDayTitle } from '../lib/dayTitle';
 import { dayRowState, inProgressDayId, nextDayId as findNextDayId, programDayActionInput } from '../lib/programDayState';
+import { getPlannedMuscleCredits } from '../lib/programMuscles';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { MenuButton, MenuItem } from './ui/MenuButton';
@@ -54,6 +55,10 @@ export function ProgramWeekChecklist({
   const nextDayId = findNextDayId(days, optimisticPassed, runningDayId);
   const dayDetails = useMemo(() => new Map(program.days.map(day => [day.id, day])), [program.days]);
   const currentDays = useMemo(() => progress ? program.days.filter(day => day.week === progress.currentWeek) : program.days, [program.days, progress]);
+
+  /** What each day trains most, in a few words, once the program's exercises are known. */
+  const dayMuscles = useMemo(() => new Map((draft?.workouts ?? []).map(day =>
+    [day.lineId, getPlannedMuscleCredits(day.exercises, exercises).muscles.slice(0, 2).map(entry => entry.muscle).join(', ')])), [draft, exercises]);
 
   const opensSession = (day: ProgramProgressDay) => day.status === 'completed' && Boolean(day.sessionId) && Boolean(onSession);
   const canPreviewLoads = (day: ProgramProgressDay) =>
@@ -195,6 +200,10 @@ export function ProgramWeekChecklist({
               </span>
               <div className="program-week-info">
                 <span className="program-week-name">{info.name}</span>
+                <span className="program-week-meta">
+                  {info.exerciseCount} {info.exerciseCount === 1 ? 'exercise' : 'exercises'}
+                  {dayMuscles.get(day.templateId) && ` · ${dayMuscles.get(day.templateId)}`}
+                </span>
               </div>
             </div>
             <div className="program-week-status-col">

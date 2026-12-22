@@ -197,27 +197,19 @@
   justify-content: center;
 }
 
-/* The logger's chip is only a number, so a small tab on its lower edge shows it opens a menu:
-   a set can change type (myo-reps, drop set, partials…) during the workout too. */
-.set-type-select.set-type-compact .custom-select-trigger {
-  position: relative;
-  overflow: visible;
-}
-.set-type-select.set-type-compact .custom-select-chevron {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 16px;
-  height: 16px;
-  padding: 2px;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--muted);
-  pointer-events: none;
-}
+/* In the logger the chip is the set's number, plain on its row, with a small caret after it to show
+   it opens a menu: a set can change type (myo-reps, drop set, partials…) during the workout too. */
+.set-type-select.set-type-compact .custom-select-trigger { position: relative; gap: 0; overflow: visible; }
+.set-type-select.set-type-compact.set-type-normal .custom-select-trigger { background: transparent; box-shadow: none; color: var(--muted); font-size: 16px; }
+.set-type-select.set-type-compact.set-type-normal .custom-select-trigger:hover { background: var(--surface-hover); color: var(--text); }
+.workout-set-row.current .set-type-select.set-type-compact.set-type-normal .custom-select-trigger { color: var(--text); }
+.set-type-select.set-type-compact .custom-select-chevron { width: 11px; height: 11px; margin: 1px -4px 0 1px; padding: 0; color: var(--faint); pointer-events: none; }
 .set-type-select.set-type-compact .custom-select-chevron.rotated { transform: rotate(180deg); }
+
+/* A phone's row is narrower, so the chip keeps its 44 px height and gives its width to the numbers. */
+@media (max-width: 639px) {
+  .workout-set-row .set-type-select.set-type-compact.custom-select-wrap { margin-inline: -4px; }
+}
 
 @media (min-width: 1024px) {
   .set-type-select.set-type-compact.custom-select-wrap {

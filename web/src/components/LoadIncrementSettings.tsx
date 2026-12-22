@@ -98,7 +98,7 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
   if (error && (!loaded || loaded.gymId !== gym.id)) return <CardFeedback title="Could not load weight settings" message={error}
     action={{label: 'Retry', onClick: () => setReload(value => value + 1)}} />;
   if (!loaded) return <div role="status" aria-label="Loading weight settings">
-    {[0, 1, 2, 3].map(row => <SettingRow key={row} className="load-settings-placeholder"
+    {[0, 1, 2, 3].map(row => <SettingRow key={row} className="setting-row-inline load-settings-placeholder"
       label={<span className="skeleton load-settings-label-placeholder" />} description={<span className="skeleton load-settings-value-placeholder" />}>
       <Skeleton className="load-settings-button-placeholder" />
     </SettingRow>)}
@@ -120,7 +120,7 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
       <div inert={switching} className={loadingGymId === gym.id && switching ? 'load-settings-pending' : undefined}>
         {groups.map(item => {
           const info = equipmentGroupInfo(item.group);
-          return <SettingRow key={item.group} label={<strong>{info.label}</strong>} descriptionId={`load-${item.group}-description`}
+          return <SettingRow key={item.group} className="setting-row-inline" label={<strong>{info.label}</strong>} descriptionId={`load-${item.group}-description`}
             description={`${describeLoad(item.stepKg, item.availableLoadsKg, shown)} · ${describeSource(item.source, item.group)}`}>
             <Button variant="secondary" disabled={busy || Boolean(error)} aria-label={`Edit ${info.label} weights`} aria-describedby={`load-${item.group}-description`}
               onClick={event => {

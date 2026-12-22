@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dumbbell, Layers, RotateCw, BicepsFlexed, Trophy, WifiOff } from 'lucide-react';
+import { RotateCw, WifiOff } from 'lucide-react';
 import type { MuscleBalanceRow, MuscleBalanceView as MuscleBalanceData } from '../types';
 import { ApiError, api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
@@ -166,26 +166,26 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
         <>
           <div className="muscle-balance-stats-strip" role="region" aria-label="Coverage summary">
             <div className="muscle-balance-stat-card">
-              <span className="muscle-balance-stat-label" data-tone="accent"><Dumbbell size={14} aria-hidden="true" />Workouts</span>
+              <span className="muscle-balance-stat-label">Workouts</span>
               <strong className="muscle-balance-stat-value">{view.sessions ? view.sessions : '—'}</strong>
             </div>
             <div className="muscle-balance-stat-card">
-              <span className="muscle-balance-stat-label" data-tone="teal"><Layers size={14} aria-hidden="true" />Total sets</span>
+              <span className="muscle-balance-stat-label">Total sets</span>
               <strong className="muscle-balance-stat-value">{view.totalSets > 0 ? formatSets(view.totalSets) : '—'}</strong>
             </div>
             <div className="muscle-balance-stat-card">
-              <span className="muscle-balance-stat-label" data-tone="blue"><BicepsFlexed size={14} aria-hidden="true" />Trained groups</span>
+              <span className="muscle-balance-stat-label">Trained groups</span>
               <strong className="muscle-balance-stat-value">{trained.length > 0 ? `${trained.length} of ${muscles.length}` : '—'}</strong>
             </div>
             {trained[0] ? (
               <Button presentation="plain" className="muscle-balance-stat-card muscle-balance-stat-action"
                 aria-label={`Top muscle: ${trained[0].muscle}. Show its sets`} onClick={() => showMuscle(trained[0].muscle)}>
-                <span className="muscle-balance-stat-label" data-tone="amber"><Trophy size={14} aria-hidden="true" />Top muscle</span>
+                <span className="muscle-balance-stat-label">Top muscle</span>
                 <strong className="muscle-balance-stat-value">{trained[0].muscle}</strong>
               </Button>
             ) : (
               <div className="muscle-balance-stat-card">
-                <span className="muscle-balance-stat-label" data-tone="amber"><Trophy size={14} aria-hidden="true" />Top muscle</span>
+                <span className="muscle-balance-stat-label">Top muscle</span>
                 <strong className="muscle-balance-stat-value">—</strong>
               </div>
             )}
@@ -195,13 +195,12 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
             <section className="panel muscle-balance-map-panel" aria-busy={loading}>
               <div className="section-heading muscle-balance-section-heading">
                 <h2>Anatomy map</h2>
-              </div>
-              {/* The key sits above the figure so it is read first, even when the map fills the screen. */}
-              <div className="muscle-balance-legend" aria-label="Sets scale">
-                <span className="muscle-legend-item"><i className="legend-swatch empty" />Untrained</span>
-                <span className="muscle-legend-item"><i className="legend-swatch low" />Fewer sets</span>
-                <span className="muscle-legend-item"><i className="legend-swatch mid" />More sets</span>
-                <span className="muscle-legend-item"><i className="legend-swatch peak" />Most sets</span>
+                {/* The key sits above the figure so it is read first, even when the map fills the screen. */}
+                <div className="muscle-balance-legend" role="img" aria-label="Sets scale, from untrained to most sets">
+                  <span>None</span>
+                  <i className="legend-swatch empty" /><i className="legend-swatch low" /><i className="legend-swatch mid" /><i className="legend-swatch peak" />
+                  <span>Most</span>
+                </div>
               </div>
               <MotionPanel motionKey={`muscle-map-${range}`} className="muscle-balance-map-body">
                 <BodyMap

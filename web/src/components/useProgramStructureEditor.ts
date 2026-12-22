@@ -31,7 +31,10 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
   const normalizedDraft = useMemo(() => ensureStructureIds(draft), [draft]);
   const weeks = useMemo(() => groupWeeks(normalizedDraft), [normalizedDraft]);
   const blocks = useMemo(() => orderedBlocks(weeks), [weeks]);
-  const [selectedWeek, setSelectedWeek] = useState(weeks[0]?.week ?? 1);
+  // A program under way opens on the week being trained, not on the finished ones before it.
+  const [selectedWeek, setSelectedWeek] = useState(() => (hasLocks(locks)
+    ? weeks.find(entry => entry.sourceWeek >= locks.currentWeek) ?? weeks[0]
+    : weeks[0])?.week ?? 1);
   const [weekModalOpen, setWeekModalOpen] = useState(false);
   const [deleteConfirmWeek, setDeleteConfirmWeek] = useState<number | null>(null);
   const [deleteConfirmBlock, setDeleteConfirmBlock] = useState<string | null>(null);

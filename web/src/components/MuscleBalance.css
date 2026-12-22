@@ -5,47 +5,35 @@
 .muscle-balance-page .button{min-height:44px;font-size:14px}
 .card-feedback.muscle-balance-error{margin:0}
 
+/* The window's totals stand on the page itself, as they do on Overview: figure first, then its label. */
 .muscle-balance-stats-strip{
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  border:1px solid var(--card-border);
-  border-radius:var(--radius);
-  background:var(--surface);
-  box-shadow:var(--shadow);
-  overflow:hidden;
+  grid-template-columns:repeat(4,auto);
+  justify-content:start;
+  gap:16px 48px;
 }
 .muscle-balance-stat-card{
   display:flex;
-  flex-direction:column;
-  gap:4px;
+  flex-direction:column-reverse;
+  justify-content:flex-end;
+  gap:2px;
   min-width:0;
-  padding:16px 20px;
+  padding:0;
   border:none;
-  border-radius:0;
+  border-radius:var(--radius-control);
   background:transparent;
 }
-.muscle-balance-stat-card:not(:first-child){
-  border-left:1px solid var(--border);
-}
-/* Each summary label leads with an icon in its measure's data colour; the figure stays ink. */
-.muscle-balance-stat-label{display:flex;align-items:center;gap:6px;min-width:0}
-.muscle-balance-stat-label>svg{flex:0 0 auto;color:var(--stat-tone,var(--muted))}
-.muscle-balance-stat-label[data-tone="accent"]{--stat-tone:var(--accent)}
-.muscle-balance-stat-label[data-tone="teal"]{--stat-tone:var(--teal)}
-.muscle-balance-stat-label[data-tone="blue"]{--stat-tone:var(--blue)}
-.muscle-balance-stat-label[data-tone="amber"]{--stat-tone:var(--amber)}
 .muscle-balance-stat-label{
   color:var(--muted);
   font-size: var(--font-secondary);
-  font-weight:620;
-  letter-spacing:-0.005em;
-  text-transform:none;
+  font-weight:500;
 }
 .muscle-balance-stat-value{
   color:var(--text);
-  font-size:22px;
-  font-weight:700;
-  letter-spacing:-0.03em;
+  font-size:28px;
+  font-weight:650;
+  line-height:1.15;
+  letter-spacing:-0.035em;
   font-variant-numeric:tabular-nums;
   overflow:hidden;
   text-overflow:ellipsis;
@@ -104,40 +92,35 @@
     align-self: center;
   }
 }
-.muscle-balance-section-heading{align-items:center;justify-content:space-between;gap:12px;margin:0}
+.muscle-balance-section-heading{flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0}
 .muscle-balance-section-heading h2{font-weight:700;letter-spacing:-0.025em}
 .muscle-balance-section-heading>.muted{font-size:14px}
 .muscle-balance-range-control{display:flex;align-items:center;gap:10px;min-width:0;flex-shrink:0}
 .muscle-balance-range-control .custom-select-wrap{min-width:144px;width:144px}
-.muscle-balance-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 14px;margin-top:0;font-size:14px;color:var(--muted)}
-.muscle-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
-.legend-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;flex-shrink:0}
+.muscle-balance-legend{display:flex;align-items:center;gap:4px;flex:none;font-size:var(--font-secondary);color:var(--muted)}
+.muscle-balance-legend>span:first-child{margin-right:4px}
+.muscle-balance-legend>span:last-child{margin-left:4px}
+.legend-swatch{display:inline-block;width:16px;height:8px;border-radius:2px;flex-shrink:0}
 .legend-swatch.empty{background:var(--muscle-empty);border:1px solid var(--border)}
-.legend-swatch.low{background:color-mix(in oklch,var(--accent) 35%,var(--muscle-empty));border:1px solid var(--accent-border)}
-.legend-swatch.mid{background:color-mix(in oklch,var(--accent) 65%,var(--muscle-empty));border:1px solid var(--accent-border)}
-.legend-swatch.peak{background:var(--accent);border:1px solid var(--accent)}
+.legend-swatch.low{background:color-mix(in oklch,var(--accent) 35%,var(--muscle-empty))}
+.legend-swatch.mid{background:color-mix(in oklch,var(--accent) 65%,var(--muscle-empty))}
+.legend-swatch.peak{background:var(--accent)}
 
 .muscle-balance-unattributed{padding-top:12px;border-top:1px solid var(--border);font-size:14px}
 .muscle-balance-loading-title{width:min(280px,70%);height:24px;border-radius:7px}
 .muscle-balance-loading-map{height:270px;border-radius:10px}
 
-@media(max-width:1023px){
-  .muscle-balance-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
-  .muscle-balance-stat-card:not(:first-child){border-left:none}
-  .muscle-balance-stat-card:nth-child(even){border-left:1px solid var(--border)}
-  .muscle-balance-stat-card:nth-child(n+3){border-top:1px solid var(--border)}
-}
 
 @media(max-width:639px){
   .muscle-balance-page{gap:18px}
-  .muscle-balance-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
-  .muscle-balance-stat-card{padding:10px 12px}
-  .muscle-balance-stat-value{font-size:16px}
+  .muscle-balance-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:16px 20px}
+  .muscle-balance-stat-value{font-size:24px}
   .muscle-balance-map-panel,.muscle-balance-loading{gap:12px}
-  .muscle-balance-section-heading{align-items:stretch;flex-direction:column;gap:8px}
-  .muscle-balance-page .page-heading>h1{font-size:clamp(20px,5.5vw,26px)!important;line-height:1.2}
+  /* The title keeps the size every page has, so the period gets a line of its own under it. */
+  .muscle-balance-page .page-heading{flex-wrap:wrap}
+  .muscle-balance-page .page-heading .heading-actions,.muscle-balance-page .muscle-balance-range-control{width:100%}
   .muscle-balance-range-control .custom-select-trigger{padding:9px 12px}
-  .muscle-balance-range-control .custom-select-wrap{flex:0 0 auto;min-width:136px;width:136px}
+  .muscle-balance-range-control .custom-select-wrap{flex:1 1 auto;width:100%;max-width:none}
   .muscle-balance-unattributed{font-size:14px}
   .muscle-balance-loading-map{height:220px}
 }
@@ -208,11 +191,15 @@
 
 .muscle-group-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+}
+
+.muscle-group-total {
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .muscle-group-header h3 {
@@ -348,7 +335,7 @@
 .muscle-breakdown-track {
   display: block;
   width: 100%;
-  height: 8px;
+  height: 4px;
   background: var(--surface-raised);
   border-radius: var(--radius-pill);
   overflow: hidden;
@@ -392,14 +379,14 @@
 .muscle-breakdown-untrained>summary{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   min-height:44px;padding:0 14px;
-  border:1px dashed var(--border-hover);border-radius:var(--radius-control);
+  border:1px solid transparent;border-radius:var(--radius-control);
   color:var(--muted);font-size:var(--font-secondary);font-weight:600;cursor:pointer;
   transition:color var(--motion-control) var(--motion-ease),background var(--motion-control) var(--motion-ease),border-color var(--motion-control) var(--motion-ease);
 }
 .muscle-breakdown-untrained>summary::-webkit-details-marker{display:none}
 .muscle-breakdown-untrained>summary::after{content:'';flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform var(--motion-control) var(--motion-ease)}
 .muscle-breakdown-untrained[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
-.muscle-breakdown-untrained>summary:hover,.muscle-breakdown-untrained[open]>summary{color:var(--text);background:var(--surface-hover);border-color:var(--muted)}
+.muscle-breakdown-untrained>summary:hover{color:var(--text);background:var(--surface-hover)}
 .muscle-breakdown-untrained>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .muscle-breakdown-untrained[open]>.muscle-breakdown-list{margin-top:8px}
 @media(prefers-reduced-motion:reduce){.muscle-breakdown-untrained>summary,.muscle-breakdown-untrained>summary::after{transition:none}}

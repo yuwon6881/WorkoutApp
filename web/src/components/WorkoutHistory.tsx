@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Clock3, Dumbbell, History, Layers, Trash2, Trophy, WifiOff } from 'lucide-react';
+import { ArrowRight, History, Trash2, Trophy, WifiOff } from 'lucide-react';
 import type { HistoryPage, HistorySummaryPage, Session, Unit } from '../types';
 import { viewReadCache } from '../lib/viewReadCache';
 import { ApiError, api } from '../lib/api';
@@ -229,9 +229,9 @@ export function WorkoutHistory({
                         : <strong>{session.name}</strong>}
                       <span className="sr-only">{day.full}</span>
                       <span className="history-stats">
-                        <span><Clock3 size={13} aria-hidden="true" />{duration(session)} min</span>
-                        <span><Layers size={13} aria-hidden="true" />{showSetCount(session.completedSets)}</span>
-                        {hasVolume && <span className="history-volume"><Dumbbell size={13} aria-hidden="true" />{showVolume(session.volumeKg, unit)}</span>}
+                        <span>{duration(session)} min</span>
+                        <span>{showSetCount(session.completedSets)}</span>
+                        {hasVolume && <span className="history-volume">{showVolume(session.volumeKg, unit)}</span>}
                         {!recent && prPill}
                       </span>
                     </span>

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Moon, Plus } from 'lucide-react';
+import { ChevronDown, Moon, Plus } from 'lucide-react';
 import type { DraftExercise, DraftWorkout, Exercise } from '../types';
 import { exerciseCredits } from '../lib/programMuscles';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { pairExercises, unlinkExercise } from '../lib/supersets';
 import { ExerciseEditor, blankExercise } from './ImportExerciseEditor';
+import { useOpenExercise } from './useOpenExercise';
 import { SupersetGroupHeader } from './SupersetTag';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
 import './ImportDaySheet.css';
@@ -35,6 +36,7 @@ export function DayEditor({
   const [draft, setDraft] = useState(day);
   const [saveError, setSaveError] = useState('');
   useEffect(() => setDraft(day), [day]);
+  const { openId, open, toggle } = useOpenExercise(day.exercises.map(exercise => exercise.lineId));
 
   const save = (next: DraftWorkout) => {
     setDraft(next);
@@ -80,6 +82,12 @@ export function DayEditor({
     save({ ...draft, exercises: remaining });
   };
 
+  const handleAddExercise = () => {
+    const added = blankExercise();
+    save({ ...draft, exercises: [...draft.exercises, added] });
+    open(added.lineId);
+  };
+
   // When a muscle tile is selected, compute which exercises contribute to it so non-contributing
   // exercises are visually dimmed.
   const catalogById = useMemo(() => new Map(exercises.map(e => [e.id, e])), [exercises]);
@@ -108,13 +116,6 @@ export function DayEditor({
           onBlur={() => save(draft)}
         />
       </div>
-      {!draft.isRestDay && <details>
-        <summary>Future repeats · {draft.repeatGroup || 'Unlinked'}</summary>
-        <p>Use the same group on matching days, even in alternating weeks. Give the same exercise the same link on those days, never two exercises one link on a day. Leave a link blank when unsure: that exercise then changes only on workouts you pick.</p>
-        <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={() => save(draft)} />
-        {draft.exercises.map((row, i) => <Field key={row.lineId} name={'role-' + row.lineId} label={i + 1 + '. ' + row.sourceName + ' link'} value={row.repeatRole ?? ''}
-          onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={() => save(draft)} />)}
-      </details>}
       {draft.isRestDay ? (
         <div className="ids-rest-callout rest-callout" role="status">
           <span className="ids-rest-icon" aria-hidden="true">
@@ -139,6 +140,8 @@ export function DayEditor({
                   >
                     <ExerciseEditor
                       exercise={exercise}
+                      open={openId === exercise.lineId}
+                      onToggle={heading => toggle(exercise.lineId, heading)}
                       exercises={exercises}
                       allDayExercises={draft.exercises}
                       rememberedRepWidths={getRepRangeMemory(exercise.lineId)}
@@ -162,13 +165,20 @@ export function DayEditor({
           <Button
             variant="secondary"
             className="ids-add-exercise-button day-add-exercise-button"
-            onClick={() => save({ ...draft, exercises: [...draft.exercises, blankExercise()] })}
+            onClick={handleAddExercise}
           >
             <Plus size={16} aria-hidden="true" />
             <span>Add exercise</span>
           </Button>
         </div>
       )}
+      {!draft.isRestDay && <details className="ids-repeats">
+        <summary>Future repeats <span>{draft.repeatGroup || 'Unlinked'}<ChevronDown size={18} aria-hidden="true" /></span></summary>
+        <p>Use the same group on matching days, even in alternating weeks. Give the same exercise the same link on those days, never two exercises one link on a day. Leave a link blank when unsure: that exercise then changes only on workouts you pick.</p>
+        <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={() => save(draft)} />
+        {draft.exercises.map((row, i) => <Field key={row.lineId} name={'role-' + row.lineId} label={i + 1 + '. ' + row.sourceName + ' link'} value={row.repeatRole ?? ''}
+          onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={() => save(draft)} />)}
+      </details>}
     </div>
   );
 }

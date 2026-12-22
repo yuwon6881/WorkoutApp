@@ -85,8 +85,8 @@
   justify-content: center;
   gap: 1px;
   flex: 0 0 auto;
-  width: 50px;
-  height: 54px;
+  width: 48px;
+  height: 52px;
   border-radius: var(--radius-control);
   background: var(--surface-raised);
   font-variant-numeric: tabular-nums;
@@ -116,14 +116,14 @@
 .history-row .row-title {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
   flex: 1 1 auto;
 }
 
 .history-row .row-title > strong {
-  font-size: 15px;
-  font-weight: 680;
+  font-size: 16px;
+  font-weight: 620;
   line-height: 1.3;
   letter-spacing: -0.015em;
   color: var(--text);
@@ -134,43 +134,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
+  gap: 2px 14px;
   font-size: var(--font-secondary);
-  font-weight: 550;
+  font-weight: 450;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.history-stats > span:not(.history-pr-pill) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
+.history-stats > span:not(.history-pr-pill) { white-space: nowrap; }
 
-.history-stats svg {
-  color: var(--faint);
-}
-
-.history-pr-pill {
+.history-list .history-pr-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
-  font-size: var(--font-secondary);
-  font-weight: 680;
-  letter-spacing: -0.005em;
-  text-transform: none;
-  white-space: nowrap;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--accent);
-  border: 1px solid var(--accent-border);
+  font-weight: 650;
+  white-space: nowrap;
 }
-
-.history-pr-pill svg {
-  color: inherit;
-}
+.history-pr-pill svg { color: inherit; }
 
 .history-menu-trigger {
   flex-shrink: 0;
@@ -199,8 +183,8 @@
   padding-top: 22px;
 }
 
-/* A real row is its 54 px date tile inside 4 px of row padding, 8 px of wrapper padding and a 1 px
-   border, so the placeholder reserves the same 80 px. */
+/* A real row is its 52 px date tile inside 4 px of row padding, 8 px of wrapper padding and a 1 px
+   border, so the placeholder reserves the same 78 px. */
 .history-row-skeleton-shape {
   display: flex;
   align-items: center;
@@ -217,8 +201,8 @@
 
 .history-date-skeleton {
   flex: 0 0 auto;
-  width: 50px;
-  height: 54px;
+  width: 48px;
+  height: 52px;
   border-radius: var(--radius-control);
 }
 
@@ -262,24 +246,11 @@
     gap: 10px;
     padding: 2px 0;
   }
-  .history-date,
-  .history-date-skeleton {
-    width: 46px;
-    height: 52px;
-  }
   .history-date > strong {
     font-size: 17px;
   }
-  .history-row .row-title > strong {
-    font-size: 14px;
-  }
   /* Duration, sets and volume share one line on most phones; the narrowest wrap instead of clipping. */
-  .history-stats {
-    gap: 6px 8px;
-  }
-  .history-stats > span:not(.history-pr-pill) {
-    gap: 4px;
-  }
+  .history-stats { gap: 2px 12px; }
 }
 
 /* Overview lists only the newest workouts; the whole history opens in a sheet. */
@@ -301,8 +272,9 @@
   .history-show-all { min-height: 36px; }
 }
 
-/* Overview: once there are workouts to show, the newest sit as cards on the canvas under a bare
-   section title, side by side where there is room. Loading and empty states keep the one panel. */
+/* Overview: once there are workouts to show, a phone lists the newest as plain rows on the page and
+   wider layouts set them side by side as cards, both under a bare section title. Loading and empty
+   states keep the one panel. */
 .panel.history-recent:has(.history-item-wrap) {
   padding: 0;
   background: transparent;
@@ -310,9 +282,7 @@
   box-shadow: none;
 }
 
-.history-recent:has(.history-item-wrap) .section-heading {
-  margin: 0 2px 12px;
-}
+.history-recent:has(.history-item-wrap) .section-heading { margin: 0 0 12px; }
 
 .history-recent .history-month {
   display: grid;
@@ -325,51 +295,17 @@
 }
 
 .history-recent .history-item-wrap {
-  align-items: flex-start;
   gap: 4px;
-  padding: 16px 10px 16px 16px;
+  padding: 16px 8px 16px 16px;
   background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  transition: border-color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease), transform var(--motion-control) var(--motion-ease);
+  transition: border-color var(--motion-control) var(--motion-ease), background-color var(--motion-control) var(--motion-ease);
 }
-
-.history-recent .history-item-wrap:hover {
-  background: var(--surface);
-  box-shadow: var(--shadow-raised);
-  transform: translateY(-1px);
-}
-
-.history-recent .history-item-wrap:has(.history-row:active) {
-  background: var(--surface-raised);
-}
-
-/* Where cards sit side by side, the date tile and name share the first line and the figures run
-   beneath both; a phone keeps the compact row. */
-.history-recent .history-row {
-  padding: 0;
-}
-
-@media (min-width: 640px) {
-  .history-recent .history-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 14px 12px;
-  }
-  .history-recent .history-row .row-title { display: contents; }
-  .history-recent .history-row .history-title-line > strong { font-size: 16px; }
-  .history-recent .history-stats { grid-column: 1 / -1; }
-}
-
-.history-recent .history-date {
-  background: var(--accent-soft);
-}
-
-.history-recent .history-date > span {
-  color: var(--accent);
-}
+.history-recent .history-item-wrap:hover { background: var(--surface); border-color: var(--border-hover); }
+.history-recent .history-item-wrap:has(.history-row:active) { background: var(--surface-raised); }
+.history-recent .history-row { padding: 0; }
 
 /* One title line and one figures line on every card, with or without records: a long name
    shortens rather than wrapping, and the record badge stays beside it. */
@@ -379,41 +315,33 @@
   gap: 8px;
   min-width: 0;
   /* The record badge's height, held by every title line so a card without one is no shorter. */
-  min-height: 24px;
+  min-height: 22px;
 }
-
 .history-recent .history-row .history-title-line > strong {
   min-width: 0;
-  font-size: 15px;
-  font-weight: 680;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  color: var(--text);
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.history-title-line > .history-pr-pill {
-  flex-shrink: 0;
-  height: 24px;
-  padding-block: 0;
-}
-
-.history-recent .history-stats {
-  gap: 6px 12px;
-}
+.history-title-line > .history-pr-pill { flex-shrink: 0; }
 
 @media (max-width: 639px) {
-  .history-recent .history-month {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
+  .panel.history-recent:has(.history-item-wrap) { border: 0; }
+  .history-recent .history-month { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .history-recent .history-item-wrap {
-    padding: 14px 6px 14px 14px;
+    padding: 12px 0;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .history-recent .history-item-wrap:hover { transform: none; }
+  .history-recent .history-item-wrap:hover { background: transparent; }
+  .history-recent .history-item-wrap:has(.history-row:active) { background: var(--surface-hover); }
+  .history-recent .history-menu-trigger { margin-right: -10px; }
 }

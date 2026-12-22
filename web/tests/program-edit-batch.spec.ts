@@ -7,6 +7,11 @@ const USER = 'e2e-lifter';
 const screenshotsDirectory = process.env.WORKOUT_TEST_SCREENSHOTS || 'artifacts';
 
 async function chooseRest(day: ReturnType<Page['locator']>, page: Page, exercise: string, rest: string) {
+  // One exercise is open at a time: opening this one folds the last.
+  const heading = day.locator('.exercise-fold').filter({ hasText: exercise });
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
+  await heading.click();
+  await expect(day.locator('.exercise-fold[aria-expanded="true"]')).toHaveCount(1);
   await day.getByRole('button', { name: `Rest timer for ${exercise}`, exact: true }).click();
   await page.getByRole('option', { name: rest, exact: true }).click();
 }
@@ -44,6 +49,10 @@ test('several exercises edited on one day are saved together with one question a
     await chooseRest(day, page, bench.name, '3m');
     await expect(day.getByRole('button', { name: 'Save changes', exact: true })).toBeVisible();
     await chooseRest(day, page, row.name, '2m');
+    // The folded exercise still says what is planned and that it was changed.
+    const folded = day.locator('.exercise-fold').filter({ hasText: bench.name });
+    await expect(folded).toContainText('Edited');
+    await expect(folded).toContainText(/3 ?m/);
     const saveAll = day.getByRole('button', { name: 'Save changes', exact: true });
     await expect(saveAll).toBeVisible();
 
