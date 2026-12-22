@@ -1,3 +1,4 @@
+using Workout.Api.Data;
 using Workout.Api.Domain;
 
 namespace Workout.Api.Services;
@@ -10,7 +11,8 @@ public static class RepeatLinks
 {
     public const int MaxLength = 80;
 
-    public sealed record Row(string? Role, string MovementKey);
+    /// Slot is the exercise's stable place in the plan, which it keeps when it is swapped.
+    public sealed record Row(string? Role, string MovementKey, Guid? Slot = null);
     public sealed record Day(string Label, string? Group, IReadOnlyList<Row> Rows);
 
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -20,8 +22,17 @@ public static class RepeatLinks
 
     /// Plain-language problems: a label held twice on one day, or one group and label naming
     /// different movements on different days.
-    public static List<string> Problems(IEnumerable<Day> days)
+    ///
+    /// Of a program that is already saved only the links an edit introduces are held to that. The
+    /// ones it holds, and the ones an exercise kept while it was swapped, may name different
+    /// movements: one day can be trained differently, and a passed day keeps what was trained.
+    /// Readers never carry a change along such a link (`WorkoutService.FinishChoices`).
+    public static List<string> Problems(IReadOnlyCollection<Day> days, IReadOnlyCollection<Day>? stored = null)
     {
+        var held = Links(stored ?? []).ToList();
+        var heldSlots = held.Where(link => link.Slot is not null).Select(link => (link.Group, link.Role, link.Slot)).ToHashSet();
+        var kept = held.Concat(Links(days).Where(link => heldSlots.Contains((link.Group, link.Role, link.Slot))))
+            .Select(link => (link.Group, link.Role, link.MovementKey)).ToHashSet();
         var problems = new List<string>();
         var holders = new Dictionary<(string Group, string Role), Dictionary<string, List<string>>>();
         foreach (var day in days)
@@ -37,11 +48,17 @@ public static class RepeatLinks
                 (byMovement.TryGetValue(row.MovementKey, out var labels) ? labels : byMovement[row.MovementKey] = []).Add(day.Label);
             }
         }
-        foreach (var ((group, role), byMovement) in holders.Where(pair => pair.Value.Count > 1))
+        foreach (var ((group, role), byMovement) in holders.Where(pair => pair.Value.Count > 1
+            && !pair.Value.Keys.All(movement => kept.Contains((pair.Key.Group, pair.Key.Role, movement)))))
             problems.Add($"Day group \"{group}\" links \"{role}\" to different exercises ({string.Join(", ", byMovement.Values.Select(v => v[0]))}). " +
                 "Use a different link for a different exercise.");
         return problems;
     }
+
+    private static IEnumerable<(string Group, string Role, string MovementKey, Guid? Slot)> Links(IEnumerable<Day> days)
+        => days.SelectMany(day => day.Rows.Select(row => (Group: Clean(day.Group), Role: Clean(row.Role), row.MovementKey, row.Slot)))
+            .Where(link => link.Group is not null && link.Role is not null)
+            .Select(link => (link.Group!, link.Role!, link.MovementKey, link.Slot));
 
     /// An imported draft whose links are ambiguous loses only the ambiguous exercise links, so
     /// the review shows those exercises as unlinked instead of confirmed repeats. Within one
@@ -74,24 +91,24 @@ public static class RepeatLinks
 /// Saving a program, an edited program or a single program day refuses ambiguous links.
 internal static class RepeatLinkRules
 {
-    private static RepeatLinks.Row Row(TemplateExerciseInput e) => new(e.RepeatRole, ImportValidation.MovementKey(e.SourceName, Guid.NewGuid()));
+    private static RepeatLinks.Row Row(TemplateExerciseInput e) => new(e.RepeatRole, ImportValidation.MovementKey(e.SourceName, Guid.NewGuid()), e.SlotKey);
+    private static RepeatLinks.Row Row(TemplateExercise e) => new(e.RepeatRole, ImportValidation.MovementKey(e.SourceName, e.Id), e.SlotKey);
 
     public static RepeatLinks.Day Day(int week, string name, string? group, IEnumerable<TemplateExerciseInput> exercises)
         => new($"Week {week} · {name}", group, exercises.Select(Row).ToList());
 
-    public static RepeatLinks.Day Day(WorkoutTemplateSnapshot day)
-        => new($"Week {day.Week} · {day.Name}", day.Group, day.Rows);
+    public static RepeatLinks.Day Day(WorkoutTemplate day, IEnumerable<TemplateExercise> rows)
+        => new($"Week {day.Week} · {day.Name}", day.RepeatGroup, rows.Select(Row).ToList());
 
-    public static void Require(IEnumerable<RepeatLinks.Day> days, IEnumerable<(string? Group, IEnumerable<string?> Roles)> lengths)
+    public static void Require(IEnumerable<RepeatLinks.Day> days, IEnumerable<(string? Group, IEnumerable<string?> Roles)> lengths,
+        IEnumerable<RepeatLinks.Day>? stored = null)
     {
         foreach (var (group, roles) in lengths)
         {
             RepeatLinks.ValidateLength(group, "Day group");
             foreach (var role in roles) RepeatLinks.ValidateLength(role, "Exercise link");
         }
-        var problems = RepeatLinks.Problems(days);
+        var problems = RepeatLinks.Problems(days.ToList(), stored?.ToList());
         Validation.Require(problems.Count == 0, problems.FirstOrDefault() ?? "", 422);
     }
 }
-
-internal sealed record WorkoutTemplateSnapshot(int Week, string Name, string? Group, IReadOnlyList<RepeatLinks.Row> Rows);

@@ -34,8 +34,9 @@ public sealed partial class ProgramEditorService
 
         var plan = ProgramEditPlan.Build(input, stored, rows, locks);
         RepeatLinkRules.Require(input.Days.Where(d => !d.IsRestDay).Select(d => RepeatLinkRules.Day(d.Week, d.Name, d.RepeatGroup, d.Exercises)),
-            input.Days.Select(d => (d.RepeatGroup, d.Exercises.Select(e => e.RepeatRole))));
-        await ValidateChangedDays(plan, rows, requireWorkingRpe: program.SourceImportId is null && !program.AllowUnspecifiedEffort, ct);
+            input.Days.Select(d => (d.RepeatGroup, d.Exercises.Select(e => e.RepeatRole))),
+            stored.Where(day => !day.IsRestDay).Select(day => RepeatLinkRules.Day(day, rows[day.Id])));
+        await ValidateChangedDays(plan, rows, requireWorkingRpe: ProgramService.EffortRequired(program), ct);
 
         var removed = stored.Where(day => plan.All(planned => planned.Stored?.Id != day.Id)).ToList();
         var final = new List<WorkoutTemplate>(plan.Count);
@@ -140,7 +141,7 @@ public sealed partial class ProgramEditorService
 
     private static void Describe(WorkoutTemplate day, ProgramEditDayInput input, int position)
     {
-        day.RepeatGroup = input.RepeatGroup;
+        day.RepeatGroup = RepeatLinks.Clean(input.RepeatGroup);
         day.Name = input.Name.Trim();
         day.Focus = input.Focus?.Trim() ?? "";
         day.Note = input.Note?.Trim() ?? "";

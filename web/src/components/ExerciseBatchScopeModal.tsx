@@ -9,6 +9,10 @@ import {InlineError} from './ui/InlineError';
 
 type RowState = { scope: EditScope; carry: ChangeField[] };
 
+/// A swap between reps and time brings its own targets, so its label says they go along.
+const changeLabel = (item: PendingEdit, field: ChangeField) =>
+  field === 'library' && item.reach.recounted ? `${fieldLabel(field)} with its new targets` : fieldLabel(field);
+
 const workouts = (count: number) => `${count} other ${count === 1 ? 'workout' : 'workouts'}`;
 
 function scopeOptions(item: PendingEdit): SelectOption<EditScope>[] {
@@ -62,7 +66,7 @@ export function ExerciseBatchScopeModal({ pending, busy, error, onConfirm, onCan
             <div className="exercise-batch-head">
               <span className="exercise-batch-name">
                 <strong>{item.base.sourceName}</strong>
-                <small>{item.fields.length ? item.fields.map(fieldLabel).join(', ') : 'library link'}{travels ? '' : ' · this workout only'}</small>
+                <small>{item.fields.length ? item.fields.map(field => changeLabel(item, field)).join(', ') : 'library link'}{travels ? '' : ' · this workout only'}</small>
               </span>
               {travels && <Select<EditScope> ariaLabel={`Where to apply the changes to ${item.base.sourceName}`}
                 value={row.scope} disabled={busy} options={scopeOptions(item)}
@@ -76,7 +80,7 @@ export function ExerciseBatchScopeModal({ pending, busy, error, onConfirm, onCan
                     onChange={event => update(item.base.lineId, {
                       carry: event.target.checked ? [...row.carry, field] : row.carry.filter(value => value !== field)
                     })} />
-                  {fieldLabel(field)}
+                  {changeLabel(item, field)}
                 </label>)}
               </fieldset>}
               <ul className="exercise-batch-targets" aria-label={`Workouts ${item.base.sourceName} changes reach`}>

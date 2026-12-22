@@ -4,7 +4,7 @@ import type { DraftExercise, Exercise } from '../types';
 import { ApiError, api } from '../lib/api';
 import { getPlannedMuscleCredits } from '../lib/programMuscles';
 import { validateName, validateTemplateDraft } from '../lib/validation';
-import { pairLines, removeLine, unlinkLine } from '../lib/supersets';
+import { moveLine, pairLines, removeLine, unlinkLine } from '../lib/supersets';
 import { editWorkoutDraft, libraryExercise, withRestoredExercise, workoutDraftSnapshot, type WorkoutDraft } from '../lib/workoutEditorDraft';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -170,6 +170,7 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
               allExercises={draft.exercises}
               rememberedRepWidths={getRepRangeMemory(line)}
               onRemove={() => setExercises(current => removeLine(current, line))}
+              onMove={by => setExercises(current => moveLine(current, line, by))}
               onPairExercises={target => setExercises(current => pairLines(current, line, target))}
               onUnlinkExercise={() => setExercises(current => unlinkLine(current, line))}
               onCustomExerciseCreated={onCustomExerciseCreated}

@@ -12,9 +12,9 @@ const exercise = (): TemplateExercise => ({
 describe('application-owned validation', () => {
   it('accepts reps in reserve in place of a working-set RPE', () => {
     const set = { ...exercise().sets[0], targetRpe: null };
-    expect(validatePrescription(set, true)).toMatch(/target RPE/);
+    expect(validatePrescription(set, true)).toMatch(/target RIR/);
     expect(validatePrescription({ ...set, rir: '3' }, true)).toBeUndefined();
-    expect(validatePrescription({ ...set, rir: ' ' }, true)).toMatch(/target RPE/);
+    expect(validatePrescription({ ...set, rir: ' ' }, true)).toMatch(/target RIR/);
   });
 
 
@@ -36,7 +36,26 @@ describe('application-owned validation', () => {
   it('validates program fields before a save is sent', () => {
     expect(validateTemplateDraft('', [])).toBe('Workout name is required.');
     expect(validateTemplateDraft('Upper body', [exercise()])).toBeUndefined();
-    expect(validateTemplateDraft('Upper body', [{ ...exercise(), sets: [] }])).toBe('Each exercise needs at least one set.');
+    expect(validateTemplateDraft('Upper body', [{ ...exercise(), sets: [] }])).toBe('Bench press: Each exercise needs at least one set.');
+  });
+
+  it('says which week, day, and exercise a program problem is in', () => {
+    const draft = programDraft();
+    draft.workouts[2].exercises[0].sets[0].repMin = 20;
+    expect(validateProgramEditorDocument(draft)).toBe('Week 1, Day 3. Bench press: The lowest rep target cannot exceed the highest.');
+  });
+
+  it('refuses two days that share an identity', () => {
+    const draft = programDraft();
+    draft.workouts[1].lineId = draft.workouts[0].lineId;
+    expect(validateProgramEditorDocument(draft)).toBe('Each day must have a unique identity.');
+  });
+
+  it('asks for an effort only on the days that must state one', () => {
+    const draft = programDraft();
+    draft.workouts[0].exercises[0].sets[0].targetRpe = null;
+    expect(validateProgramEditorDocument(draft, true, true, undefined, day => day.lineId !== 'day-0')).not.toContain('RIR');
+    expect(validateProgramEditorDocument(draft, true, true, undefined, () => true)).toContain('Choose a target RIR');
   });
 
   it('allows incomplete sets while rejecting invalid values and completed reps blanks', () => {

@@ -1,6 +1,6 @@
 import type { DraftExercise, Exercise, Template } from '../types';
 import { templateExerciseInput, templateToDraft } from './activeSlot';
-import { withExerciseResistance } from './draftExerciseSwap';
+import { selectDraftExercise } from './draftExerciseSwap';
 import { blankExercise, blankSet } from './importDraftWeeks';
 
 /// One saved workout while it is being edited. Its exercises have the same shape a program day's do,
@@ -18,25 +18,22 @@ export type WorkoutDraft = {
   isLegacyBaseline?: boolean;
 };
 
-/// A movement picked from the library, ready to train as it is: three sets of 8 to 12.
+/// A movement picked from the library, ready to train as it is: three sets of 8 to 12, or of 30 to
+/// 60 seconds when it is held.
 export function libraryExercise(chosen: Exercise): DraftExercise {
-  return { ...blankExercise(), sourceName: chosen.name, exerciseId: chosen.id,
-    sets: withExerciseResistance([blankSet(), blankSet(), blankSet()], chosen) };
+  return selectDraftExercise({ ...blankExercise(), sets: [blankSet(), blankSet(), blankSet()] }, chosen, [chosen], false);
 }
 
 export const newWorkoutDraft = (): WorkoutDraft =>
   ({ id: null, name: '', focus: '', revision: null, exercises: [], restorable: [] });
 
 export function editWorkoutDraft(template: Template): WorkoutDraft {
-  const written = new Map(template.exercises.map(exercise => [exercise.id, exercise.sourceName || exercise.name]));
   return {
     id: template.id,
     name: template.name,
     focus: template.focus,
     revision: template.revision,
-    // The name as stored, not as displayed: sending the library's name back would read as an edit
-    // of a workout nobody changed.
-    exercises: templateToDraft(template).exercises.map(exercise => ({ ...exercise, sourceName: written.get(exercise.lineId) ?? exercise.sourceName })),
+    exercises: templateToDraft(template).exercises,
     restorable: template.exercises.filter(exercise => exercise.canRestore).map(exercise => exercise.id),
     canRestore: template.canRestore,
     isLegacyBaseline: template.isLegacyBaseline
@@ -54,7 +51,10 @@ export function withRestoredExercise(draft: WorkoutDraft, saved: Template, exerc
     restorable: restored.restorable,
     canRestore: restored.canRestore,
     isLegacyBaseline: restored.isLegacyBaseline,
-    exercises: exercise ? draft.exercises.map(item => item.lineId === exerciseId ? exercise : item) : restored.exercises
+    // Its superset is not part of the default: pairs may have changed here since the last save.
+    exercises: exercise
+      ? draft.exercises.map(item => item.lineId === exerciseId ? { ...exercise, sequenceGroup: item.sequenceGroup } : item)
+      : restored.exercises
   };
 }
 

@@ -47,9 +47,6 @@
   padding: 0;
   width: 44px;
 }
-:root .import-exercise.iex-card .iex-no-rir .set-grid-head-rir {
-  visibility: hidden;
-}
 :root .import-exercise.iex-card .iex-set-list {
   display: grid !important;
   gap: 4px !important;

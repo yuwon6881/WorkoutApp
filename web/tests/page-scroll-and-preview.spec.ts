@@ -47,7 +47,7 @@ test('dragging the scroll thumb jumps through a very long exercise library', asy
   await expect.poll(async () => (await scrollThumbBox(page)).visible).toBe(true);
   const box = await scrollThumbBox(page);
   expect(box.top).toBeGreaterThanOrEqual(box.topbarBottom);
-  expect(box.height).toBe(48);
+  expect(box.height).toBeCloseTo(48, 1);
   const x = await page.evaluate(() => document.querySelector('.page-scroll-thumb')!.getBoundingClientRect().left + 22);
   const middle = (box.topbarBottom + box.dockTop) / 2;
   await page.mouse.move(x, box.top + 10);

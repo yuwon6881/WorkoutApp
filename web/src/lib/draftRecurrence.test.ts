@@ -95,3 +95,32 @@ describe('recurrence-aware program editing', () => {
     expect(recurrenceIssues(draft)[0]).toContain('more than once');
   });
 });
+
+describe('links of a program that is already saved', () => {
+  const swapped = (draft: ImportDraft, lineId: string) => {
+    const next = structuredClone(draft);
+    Object.assign(find(next, lineId), { sourceName: 'Front squat', exerciseId: 'front' });
+    return next;
+  };
+
+  it('lets one linked day be swapped, and the program be edited again afterwards', () => {
+    const saved = program();
+    const next = swapped(saved, 'a3');
+    expect(recurrenceIssues(next)).toHaveLength(1);
+    expect(recurrenceIssues(next, saved)).toEqual([]);
+    expect(recurrenceIssues(swapped(next, 'a5'), next)).toEqual([]);
+  });
+
+  it('still names a link typed onto a different exercise', () => {
+    const saved = program();
+    const next = structuredClone(saved);
+    next.workouts[4].exercises = [exercise('new', 'Deadlift', [set(5)], 'squat-main')];
+    expect(recurrenceIssues(next, saved)[0]).toContain('links "squat-main" to different exercises');
+  });
+
+  it('refuses one link used twice on a day whatever was saved', () => {
+    const saved = program();
+    saved.workouts[0].exercises.push(exercise('twice', 'Squat', [set(5)], 'squat-main'));
+    expect(recurrenceIssues(saved, saved)[0]).toContain('more than once');
+  });
+});

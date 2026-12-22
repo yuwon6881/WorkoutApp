@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DraftWorkout, Exercise, ImportDraft, ProgramEditorDocument } from '../types';
 import { validateProgramEditorDocument } from '../lib/validation';
+import { recurrenceIssues } from '../lib/recurrenceIssues';
 import { ApiError, api } from '../lib/api';
 import { DraftOutline, type DraftOutlineHandle } from './ImportDraftTree';
 import { Button } from './ui/Button';
@@ -12,11 +13,12 @@ import './ProgramStructureBar.css';
 
 /// The whole program is built in the browser and reaches the server once, when the lifter asks for
 /// the program. Nothing half-built is stored, so leaving is a confirmed decision.
-export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated }: {
+export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated, onCustomExerciseCreated }: {
   initialDraft: ImportDraft;
   exercises: Exercise[];
   onBack: () => void;
   onCreated: () => Promise<void> | void;
+  onCustomExerciseCreated?: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<ProgramEditorDocument>(initialDraft);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
@@ -25,7 +27,8 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
   const [creating, setCreating] = useState(false);
   const outlineRef = useRef<DraftOutlineHandle>(null);
   const requestId = useRef(crypto.randomUUID());
-  const issue = validateProgramEditorDocument(draft, true, true, exercises);
+  // The same questions the server asks of a new program, so it is never refused only once it is sent.
+  const issue = validateProgramEditorDocument(draft, true, true, exercises, () => true) ?? recurrenceIssues(draft)[0];
 
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => {
@@ -46,9 +49,8 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
   }, [draft, update]);
 
   const create = useCallback(async () => {
-    const invalid = validateProgramEditorDocument(draft, true, true, exercises);
-    if (invalid) {
-      setValidationError(invalid);
+    if (issue) {
+      setValidationError(issue);
       const unmappedDay = draft.workouts.find(day => !day.isRestDay && day.exercises.some(exercise => !exercise.exerciseId));
       const unmappedExercise = unmappedDay?.exercises.find(exercise => !exercise.exerciseId);
       if (unmappedDay && unmappedExercise) {
@@ -76,7 +78,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
     } finally {
       setCreating(false);
     }
-  }, [draft, exercises, onBack, onCreated]);
+  }, [draft, issue, onBack, onCreated]);
 
   const setProgramName = useCallback((programName: string) => update({ ...draft, programName }), [draft, update]);
 
@@ -93,6 +95,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated 
     <DraftOutline ref={outlineRef} draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
       exercises={exercises} onDayChange={changeDay} onDraftChange={async next => update(next)}
       editorMode="custom" actionLabel="Create program" editableProgramName onProgramNameChange={setProgramName}
+      onCustomExerciseCreated={onCustomExerciseCreated}
       acceptable busy={creating}
       onAcceptProgram={() => void create()} />
     {issue && !validationError && (draft.programName.trim() !== '' || issue !== 'Program name is required.') && (

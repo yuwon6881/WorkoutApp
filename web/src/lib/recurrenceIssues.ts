@@ -4,10 +4,32 @@ import { workoutLabel } from './draftRecurrence';
 
 const clean = (value: string | null | undefined) => value?.trim() || null;
 
+type LinkedRow = { key: string; movement: string; slot: string };
+
+const linkKey = (group: string, role: string) => `${group}\u001f${role}`;
+
+function linkedRows(draft: Pick<ImportDraft, 'workouts'>): LinkedRow[] {
+  return draft.workouts.filter(day => !day.isRestDay).flatMap(day => day.exercises.flatMap(exercise => {
+    const [group, role] = [clean(day.repeatGroup), clean(exercise.repeatRole)];
+    return group && role ? [{ key: linkKey(group, role), movement: writtenMovementKey(exercise), slot: exercise.slotKey ?? exercise.lineId }] : [];
+  }));
+}
+
+/// The links a saved program may keep although they name different exercises: the ones it already
+/// has, and the ones an exercise kept while it was swapped. Neither is a mislabelled link, and a
+/// change never travels along them (`draftRecurrence.ts`).
+function keptLinks(draft: Pick<ImportDraft, 'workouts'>, saved: Pick<ImportDraft, 'workouts'>): (key: string, movement: string) => boolean {
+  const stored = linkedRows(saved);
+  const slots = new Set(stored.map(row => `${row.key}\u001f${row.slot}`));
+  const kept = new Set([...stored, ...linkedRows(draft).filter(row => slots.has(`${row.key}\u001f${row.slot}`))].map(row => `${row.key}\u001f${row.movement}`));
+  return (key, movement) => kept.has(`${key}\u001f${movement}`);
+}
+
 /// Ambiguous recurrence links, in the server's words (`api/Services/RepeatLinks.cs`), so the editor
 /// names them before saving refuses them: a link used twice on one day, or one day group and link
-/// naming different exercises.
-export function recurrenceIssues(draft: Pick<ImportDraft, 'workouts'>): string[] {
+/// naming different exercises. Of a saved program only the links an edit introduces are held to that.
+export function recurrenceIssues(draft: Pick<ImportDraft, 'workouts'>, saved?: Pick<ImportDraft, 'workouts'>): string[] {
+  const kept = saved ? keptLinks(draft, saved) : () => false;
   const issues: string[] = [];
   const holders = new Map<string, Map<string, DraftWorkout>>();
   for (const day of draft.workouts.filter(workout => !workout.isRestDay)) {
@@ -19,14 +41,14 @@ export function recurrenceIssues(draft: Pick<ImportDraft, 'workouts'>): string[]
     for (const exercise of day.exercises) {
       const role = clean(exercise.repeatRole);
       if (!role) continue;
-      const key = `${group}\u001f${role}`;
+      const key = linkKey(group, role);
       const byMovement = holders.get(key) ?? new Map<string, DraftWorkout>();
       if (!byMovement.has(writtenMovementKey(exercise))) byMovement.set(writtenMovementKey(exercise), day);
       holders.set(key, byMovement);
     }
   }
   for (const [key, byMovement] of holders) {
-    if (byMovement.size < 2) continue;
+    if (byMovement.size < 2 || [...byMovement.keys()].every(movement => kept(key, movement))) continue;
     const [group, role] = key.split('\u001f');
     issues.push(`Day group "${group}" links "${role}" to different exercises (${[...byMovement.values()].map(workoutLabel).join(', ')}). Use a different link for a different exercise.`);
   }

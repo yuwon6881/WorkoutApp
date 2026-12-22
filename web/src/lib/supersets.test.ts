@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjacentSupersets, getSupersetGroup, isSuperset, getSupersetPartners, pairExercises, pairLines, removeLine, supersetLayout, unlinkExercise } from './supersets';
+import { adjacentSupersets, getSupersetGroup, isSuperset, getSupersetPartners, moveLine, pairExercises, pairLines, removeLine, supersetLayout, unlinkExercise } from './supersets';
 
 describe('supersets logic', () => {
   it('extracts superset group correctly', () => {
@@ -121,5 +121,33 @@ describe('supersetLayout', () => {
 
   it('ignores a group with a single exercise', () => {
     expect(supersetLayout(rows('A1', '', 'B1')).size).toBe(0);
+  });
+});
+
+describe('regrouping supersets', () => {
+  const rows = (...groups: string[]) => groups.map((sequenceGroup, index) => ({ id: String(index + 1), lineId: String(index + 1), sequenceGroup }));
+  const groups = (list: { sequenceGroup: string }[]) => list.map(row => row.sequenceGroup);
+
+  it('ends the superset a partner leaves when only one exercise stays in it', () => {
+    expect(groups(pairExercises(rows('A1', 'A2', 'B1', 'B2'), '1', '3'))).toEqual(['A1', 'A2', 'A3', '']);
+  });
+
+  it('closes the gap in a larger superset a partner leaves', () => {
+    expect(groups(pairExercises(rows('A1', 'A2', 'B1', 'B2', 'B3'), '1', '3'))).toEqual(['A1', 'A2', 'A3', 'B1', 'B2']);
+  });
+
+  it('gives every pair of a long workout its own name', () => {
+    let list = rows(...Array.from({ length: 40 }, () => ''));
+    for (let index = 0; index < 40; index += 2) list = pairExercises(list, String(index + 1), String(index + 2));
+    expect(new Set(groups(list)).size).toBe(40);
+    expect(adjacentSupersets(list)).toHaveLength(20);
+  });
+
+  it('moves an exercise and numbers its superset in the new order', () => {
+    expect(moveLine(rows('A1', 'A2', ''), '2', -1).map(row => [row.lineId, row.sequenceGroup])).toEqual([['2', 'A1'], ['1', 'A2'], ['3', '']]);
+    expect(moveLine(rows('A1', 'A2', ''), '2', 1).map(row => [row.lineId, row.sequenceGroup])).toEqual([['1', 'A1'], ['3', ''], ['2', 'A2']]);
+    const ends = rows('', '');
+    expect(moveLine(ends, '1', -1)).toBe(ends);
+    expect(moveLine(ends, '2', 1)).toBe(ends);
   });
 });

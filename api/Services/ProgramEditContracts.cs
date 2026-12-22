@@ -29,7 +29,7 @@ internal static class ProgramDayComparer
 
     public static bool Same(WorkoutTemplate day, IReadOnlyList<TemplateExercise> rows, ProgramEditDayInput input, bool strict)
     {
-        if (day.RepeatGroup != input.RepeatGroup || Text(day.Name) != Text(input.Name) || Text(day.Focus) != Text(input.Focus) || Text(day.Note) != Text(input.Note)
+        if (Text(day.RepeatGroup) != Text(input.RepeatGroup) || Text(day.Name) != Text(input.Name) || Text(day.Focus) != Text(input.Focus) || Text(day.Note) != Text(input.Note)
             || BlockLabel(day.Block) != BlockLabel(input.Block) || Text(day.Phase) != Text(input.Phase)
             || day.IsRestDay != input.IsRestDay) return false;
         if (strict && (day.PhaseWeek != input.PhaseWeek || day.SourcePage != input.SourcePage)) return false;
@@ -45,7 +45,7 @@ internal static class ProgramDayComparer
     {
         if (row.ExerciseId != input.ExerciseId || Text(row.SourceName) != Text(input.SourceName)
             || Text(row.Note) != Text(input.Note) || Text(row.SequenceGroup) != Text(input.SequenceGroup)
-            || row.RepeatRole != input.RepeatRole || row.RestSeconds != input.RestSeconds || (input.SlotKey is { } slot && slot != row.SlotKey)) return false;
+            || Text(row.RepeatRole) != Text(input.RepeatRole) || row.RestSeconds != input.RestSeconds || (input.SlotKey is { } slot && slot != row.SlotKey)) return false;
         var sets = Json.Read<List<SetPrescription>>(row.SetsJson);
         if (sets.Count != input.Sets.Count) return false;
         for (var index = 0; index < sets.Count; index++)

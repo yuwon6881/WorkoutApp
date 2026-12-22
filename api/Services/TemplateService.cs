@@ -63,7 +63,8 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
                 var resolvedName = e.ExerciseId is { } id && names.TryGetValue(id, out var name) ? name : e.SourceName;
                 var model = e.ExerciseId is { } modelId && models.TryGetValue(modelId, out var m) ? m : LoadModels.External;
                 var bEx = baselineBySlot.GetValueOrDefault(e.SlotKey);
-                var isModified = bEx != null && (bEx.ExerciseId != e.ExerciseId || bEx.SourceName != e.SourceName || bEx.SetsJson != e.SetsJson || bEx.RestSeconds != e.RestSeconds);
+                var isModified = bEx != null && (bEx.ExerciseId != e.ExerciseId || bEx.SourceName != e.SourceName || bEx.SetsJson != e.SetsJson
+                    || bEx.RestSeconds != e.RestSeconds || bEx.Note != e.Note);
                 var canRestore = bEx != null && isModified;
                 return new TemplateExerciseView(e.Id, e.ExerciseId, e.SourceName, resolvedName, e.Note, e.Position,
                     Json.Read<List<SetPrescription>>(e.SetsJson), e.SequenceGroup, Json.Read<List<string>>(e.SubstitutionsJson),
@@ -73,7 +74,8 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
 
             var templateModified = baseline != null && (
                 baseline.Name != t.Name || baseline.Focus != t.Focus || baseline.Note != t.Note ||
-                exerciseViews.Any(ev => ev.IsModified) || exerciseViews.Count != baseline.Exercises.Count);
+                exerciseViews.Any(ev => ev.IsModified) || exerciseViews.Count != baseline.Exercises.Count
+                || exerciseViews.Any(ev => ev.SlotKey is { } slot && baselineBySlot.GetValueOrDefault(slot) is { } was && (was.Position != ev.Position || was.SequenceGroup != ev.SequenceGroup)));
             var canRestoreTemplate = baseline != null && templateModified;
 
             return new TemplateView(t.Id, t.ProgramId, t.Name, t.Focus, t.Note, t.Week, t.Position, t.Revision,
@@ -153,11 +155,9 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             var siblings = await db.Templates.Where(t => t.ProgramId == programId && t.Id != id && !t.IsRestDay).ToListAsync(ct);
             var siblingIds = siblings.Select(t => t.Id).ToList();
             var siblingRows = (await db.TemplateExercises.Where(r => siblingIds.Contains(r.TemplateId)).ToListAsync(ct)).ToLookup(r => r.TemplateId);
-            RepeatLinkRules.Require(
-                siblings.Select(t => RepeatLinkRules.Day(new WorkoutTemplateSnapshot(t.Week, t.Name, t.RepeatGroup,
-                    siblingRows[t.Id].Select(r => new RepeatLinks.Row(r.RepeatRole, ImportValidation.MovementKey(r.SourceName, r.Id))).ToList())))
-                    .Append(RepeatLinkRules.Day(template.Week, input.Name, group, input.Exercises)),
-                [(group, input.Exercises.Select(e => e.RepeatRole))]);
+            var others = siblings.Select(t => RepeatLinkRules.Day(t, siblingRows[t.Id])).ToList();
+            RepeatLinkRules.Require(others.Append(RepeatLinkRules.Day(template.Week, input.Name, group, input.Exercises)),
+                [(group, input.Exercises.Select(e => e.RepeatRole))], others.Append(RepeatLinkRules.Day(template, existing)));
             template.RepeatGroup = group;
             await AdvanceProgramRevision(programId, ct);
         }
@@ -203,7 +203,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             var demoLinks = inputExercise.DemoLinks is null
                 ? Json.Read<Dictionary<string, string>>(row.DemoLinksJson)
                 : ImportDemoLinks.NormalizeMap(inputExercise.DemoLinks);
-            row.RepeatRole = inputExercise.RepeatRole;
+            row.RepeatRole = RepeatLinks.Clean(inputExercise.RepeatRole);
             row.DemoLinksJson = Json.Write(demoLinks);
             row.DemoUrl = ImportDemoLinks.ForName(demoLinks, row.SourceName)
                 ?? (string.Equals(previousName, row.SourceName, StringComparison.OrdinalIgnoreCase)
@@ -308,7 +308,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
                 SetsJson = Json.Write(exercise.Sets), SequenceGroup = exercise.SequenceGroup?.Trim() ?? "",
                 RestSeconds = exercise.RestSeconds,
                 SubstitutionsJson = Json.Write((exercise.Substitutions ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Take(Validation.MaxSubstitutions).ToList()),
-                RepeatRole = exercise.RepeatRole, SourcePage = exercise.SourcePage, SlotKey = exercise.SlotKey ?? Guid.NewGuid(),
+                RepeatRole = RepeatLinks.Clean(exercise.RepeatRole), SourcePage = exercise.SourcePage, SlotKey = exercise.SlotKey ?? Guid.NewGuid(),
                 DemoLinksJson = Json.Write(ImportDemoLinks.NormalizeMap(exercise.DemoLinks)),
                 DemoUrl = ImportDemoLinks.ForName(exercise.DemoLinks, exercise.SourceName)
                     ?? ImportDemoLinks.Video(exercise.DemoUrl) ?? ""
@@ -336,13 +336,21 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             Validation.Text(exercise.SequenceGroup, 8, "Sequence group");
             Validation.Substitutions(exercise.Substitutions);
             Validation.ExerciseRestSeconds(exercise.RestSeconds);
-            Validation.Prescriptions(exercise.Sets, requireWorkingRpe,
-                timed: exercise.ExerciseId is { } id && trackingModes.ContainsKey(id));
-            if (requireWorkingRpe)
+            try
             {
-                foreach (var set in exercise.Sets)
-                    Validation.Require(string.IsNullOrWhiteSpace(set.Rir) || ProgressionEvidence.PrescribedReserve(set.Rir.Trim()) is not null,
-                        "RIR must be a target from 0 to 10, a range such as 1-2, or a minimum such as 5+.");
+                Validation.Prescriptions(exercise.Sets, requireWorkingRpe,
+                    timed: exercise.ExerciseId is { } id && trackingModes.ContainsKey(id));
+                if (requireWorkingRpe)
+                {
+                    foreach (var set in exercise.Sets)
+                        Validation.Require(string.IsNullOrWhiteSpace(set.Rir) || ProgressionEvidence.PrescribedReserve(set.Rir.Trim()) is not null,
+                            "RIR must be a target from 0 to 10, a range such as 1-2, or a minimum such as 5+.");
+                }
+            }
+            catch (DomainException problem)
+            {
+                // A day holds many exercises, so a refused set says whose it is.
+                throw new DomainException($"{exercise.SourceName.Trim()}: {problem.Message}", problem.Status);
             }
         }
         // A saved slot can keep its archived movement. New links must still be active.

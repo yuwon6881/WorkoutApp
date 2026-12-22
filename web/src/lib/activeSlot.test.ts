@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Program, ProgramSummary, SetPrescription, Template } from '../types';
-import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, programToDraft } from './activeSlot';
+import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, programToDraft, templateExerciseInput, templateToDraft } from './activeSlot';
 
 const set: SetPrescription = {
   repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90, tempo: null, loadText: null, notes: null, repsText: null, restText: null,
@@ -96,5 +96,21 @@ describe('optimisticRunProgress', () => {
 
   it('has no run for a program without days', () => {
     expect(optimisticRunProgress(program({ progress: null, days: [] }))).toBeNull();
+  });
+});
+
+describe('a saved exercise shown under its library name', () => {
+  const shown = () => templateToDraft(template()).exercises[0];
+
+  it('goes back under the name it was written with, so a day nobody changed is not a change', () => {
+    expect(shown().sourceName).toBe('Bench press');
+    expect(templateExerciseInput(shown()).sourceName).toBe('Bench');
+    expect(templateExerciseInput({ ...shown(), notes: 'Slow' }).sourceName).toBe('Bench');
+  });
+
+  it('takes the new name once it is swapped, and the written one again when swapped back', () => {
+    const swapped = { ...shown(), exerciseId: 'incline', sourceName: 'Incline press' };
+    expect(templateExerciseInput(swapped).sourceName).toBe('Incline press');
+    expect(templateExerciseInput({ ...swapped, exerciseId: 'bench', sourceName: 'Bench press' }).sourceName).toBe('Bench');
   });
 });

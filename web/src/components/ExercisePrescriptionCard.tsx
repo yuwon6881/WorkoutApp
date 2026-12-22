@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
 import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
 import { restOptions } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
@@ -25,10 +25,13 @@ import './ProgramBuilder.css';
 import './PrescriptionCardLayout.css';
 import './ImportExerciseCard.css';
 
+/// No rest is planned, so the workout uses the account's own; the menu says so instead of a time.
+const DEFAULT_REST = -1;
+
 /// One planned exercise, the same in the workout editor and in a program day: a line saying what it
 /// plans, which opens to its movement and rest, its sets, and its note. Whoever shows it holds the
 /// edits and decides when they are saved.
-export function ExercisePrescriptionCard({ exercise, onChange, edited = false, keepWrittenName, open, onToggle, exercises, allExercises, rememberedRepWidths, onRemove, canRemove = true, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, onRestore }: {
+export function ExercisePrescriptionCard({ exercise, onChange, edited = false, keepWrittenName, open, onToggle, exercises, allExercises, rememberedRepWidths, onRemove, canRemove = true, onMove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, onRestore }: {
   exercise: DraftExercise;
   onChange: (exercise: DraftExercise) => void;
   /** Marks an exercise holding edits its owner has not saved yet. */
@@ -44,6 +47,8 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
   rememberedRepWidths: Map<number, number>;
   onRemove?: () => void;
   canRemove?: boolean;
+  /** One place up (-1) or down (1) in the workout. */
+  onMove: (by: -1 | 1) => void;
   onPairExercises: (targetLineId: string) => void;
   onUnlinkExercise: () => void;
   onCustomExerciseCreated?: () => Promise<void>;
@@ -56,6 +61,13 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
   const [supersetModalOpen, setSupersetModalOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  // What the set grid remembers (Range kept open, each set's span) belongs to the targets being
+  // edited. Once others take their place it starts again.
+  const [targetsRun, setTargetsRun] = useState(0);
+  const forgetTargets = () => {
+    rememberedRepWidths.clear();
+    setTargetsRun(run => run + 1);
+  };
 
   const selected = exercises.find(option => option.id === exercise.exerciseId)
     || (createdExercise?.id === exercise.exerciseId ? createdExercise : null)
@@ -63,7 +75,10 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
   const unspecifiedMachine = keepWrittenName && !!exercise.exerciseId && exercisesForWrittenName(exercise.sourceName, exercises).length > 1;
   const timed = selected?.trackingMode === 'duration';
   const selectExercise = (selectedExercise: Exercise | undefined) => {
-    if (selectedExercise) onChange(selectDraftExercise(exercise, selectedExercise, exercises, keepWrittenName));
+    if (selectedExercise) {
+      if ((selectedExercise.trackingMode === 'duration') !== timed) forgetTargets();
+      onChange(selectDraftExercise(exercise, selectedExercise, exercises, keepWrittenName));
+    }
     setPickerOpen(false);
   };
 
@@ -73,6 +88,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
     setRestoreError(null);
     try {
       await onRestore();
+      forgetTargets();
     } catch (err) {
       setRestoreError(err instanceof Error ? err.message : 'Could not restore exercise.');
     } finally {
@@ -88,6 +104,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
   const exercisePos = groupExercises.findIndex(e => e.lineId === exercise.lineId) + 1;
   const title = draftExerciseName(exercise, exercises);
   const rest = plannedRestSeconds(exercise);
+  const place = allExercises.findIndex(e => e.lineId === exercise.lineId);
 
   return <div className={`import-exercise iex-card ${open ? 'iex-open' : ''} ${isPaired ? 'exercise-card-superset-active' : ''}`}
     data-exercise-card data-import-exercise={exercise.lineId}>
@@ -126,9 +143,9 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
             ariaLabel={`Rest timer for ${title}`}
             title="Rest timer"
             icon={<Timer size={14} className="rest-timer-icon" />}
-            value={rest ?? 90}
-            options={restOptions(rest)}
-            onChange={val => onChange({ ...exercise, restSeconds: Number(val) })}
+            value={rest ?? DEFAULT_REST}
+            options={rest === null ? [{ value: DEFAULT_REST, label: 'Default' }, ...restOptions()] : restOptions(rest)}
+            onChange={val => { if (val !== DEFAULT_REST) onChange({ ...exercise, restSeconds: Number(val) }); }}
           />
         </div>
         <DemoLink url={exercise.demoUrl} exerciseName={exercise.sourceName} />
@@ -147,6 +164,10 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
               <span>Unlink from superset</span>
             </MenuItem>
           )}
+          {allExercises.length > 1 && <>
+            <MenuItem disabled={place <= 0} onClick={() => onMove(-1)}><ArrowUp size={14} /><span>Move up</span></MenuItem>
+            <MenuItem disabled={place === allExercises.length - 1} onClick={() => onMove(1)}><ArrowDown size={14} /><span>Move down</span></MenuItem>
+          </>}
           {onRestore && (
             <MenuItem disabled={isRestoring} onClick={() => void handleRestore()}>
               <RotateCcw size={14} />
@@ -179,7 +200,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
         )}
       </div>
 
-      <ExerciseSetGrid exercise={exercise} title={title} timed={timed} rememberedRepWidths={rememberedRepWidths} onChange={onChange} />
+      <ExerciseSetGrid key={targetsRun} exercise={exercise} title={title} timed={timed} rememberedRepWidths={rememberedRepWidths} onChange={onChange} />
       <TextAreaField name={`exercise-notes-${exercise.lineId}`} className="iex-notes" label="Description"
         value={exercise.notes ?? ''} placeholder="Cues, tempo or coaching notes"
         autoGrow maxLength={1000}

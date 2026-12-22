@@ -49,8 +49,8 @@ internal static class ProgramEditRig
     internal static ProgramEditDayInput ToDay(TemplateView day) => new(day.Id, day.Week, day.Name, day.Focus, day.Note,
         day.Exercises.Select(exercise => new TemplateExerciseInput(exercise.ExerciseId, exercise.SourceName, exercise.Note,
             exercise.Sets, exercise.SequenceGroup, exercise.Substitutions, exercise.SourcePage, exercise.SlotKey,
-            exercise.RestSeconds, exercise.DemoUrl, exercise.DemoLinks)).ToList(),
-        day.Block, day.Phase, day.PhaseWeek, day.IsRestDay, day.SourcePage);
+            exercise.RestSeconds, exercise.DemoUrl, exercise.DemoLinks, exercise.RepeatRole)).ToList(),
+        day.Block, day.Phase, day.PhaseWeek, day.IsRestDay, day.SourcePage, day.RepeatGroup);
 
     internal static ProgramEditDayInput NewDay(int week, string name, Guid exercise, int? phaseWeek = null, string block = "Block 1")
         => new(Guid.NewGuid(), week, name, "Strength", null, [Harness.Exercise(exercise, "Bench press", Harness.Set(8, 10))],

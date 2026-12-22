@@ -45,7 +45,7 @@ export function validateRpe(value: number | null, label = 'RPE'): string | undef
 
 export function validateTargetRpe(value: number | null, warmup = false): string | undefined {
   if (warmup && value === null) return undefined;
-  if (value === null) return 'Working sets need a target RPE from 6 to 10.';
+  if (value === null) return 'Choose a target RIR for every working set.';
   if (!Number.isFinite(value) || value < 6 || value > 10) return 'Target RPE must be between 6 and 10.';
   if (Math.abs(value * 2 - Math.round(value * 2)) >= 1e-9) return 'Target RPE must use whole or half points.';
   return undefined;
@@ -94,6 +94,12 @@ export function validateExerciseRestSeconds(value: number | null | undefined): s
   return validateInteger(value, 0, 3600, 'Rest');
 }
 
+/// A problem inside an exercise says which one: the exercise that has it is usually folded or on another day.
+function named(exercise: { exerciseId: string | null; sourceName: string }, problem: string | undefined, catalog?: readonly Exercise[]): string | undefined {
+  const name = catalog?.find(item => item.id === exercise.exerciseId)?.name ?? exercise.sourceName.trim();
+  return problem && name ? `${name}: ${problem}` : problem;
+}
+
 function validateExercise(exercise: TemplateExercise | {
   exerciseId: string | null; sourceName: string; notes: string | null; sequenceGroup: string; substitutions: string[]; sets: ValidatablePrescription[]; restSeconds?: number | null;
 }, requireWorkingRpe = false, catalog?: readonly Exercise[]): string | undefined {
@@ -121,10 +127,10 @@ export function validateTemplateDraft(name: string, exercises: Parameters<typeof
   if (nameError) return nameError;
   if (exercises.length === 0) return 'Add at least one exercise.';
   if (exercises.length > 40) return 'A workout can have at most 40 exercises.';
-  return exercises.map(exercise => validateExercise(exercise, true, catalog)).find(Boolean);
+  return exercises.map(exercise => named(exercise, validateExercise(exercise, true, catalog), catalog)).find(Boolean);
 }
 
-export function validateDraftWorkout(day: DraftWorkout, catalog?: readonly Exercise[]): string | undefined {
+export function validateDraftWorkout(day: DraftWorkout, catalog?: readonly Exercise[], requireEffort = false): string | undefined {
   const name = validateName(day.name, 'Workout name');
   if (name) return name;
   const block = validateText(day.block, 'Block', 80);
@@ -139,7 +145,7 @@ export function validateDraftWorkout(day: DraftWorkout, catalog?: readonly Exerc
   if (!day.isRestDay && day.exercises.length === 0) return 'Each workout needs at least one exercise.';
   if (day.exercises.length > 40) return 'A workout can have at most 40 exercises.';
   for (const exercise of day.exercises) {
-    const error = validateExercise(exercise, false, catalog);
+    const error = named(exercise, validateExercise(exercise, requireEffort, catalog), catalog);
     if (error) return error;
   }
   return undefined;
@@ -150,7 +156,10 @@ export function validateProgramEditorDocument(
   requireCatalogExercises = false,
   /// An imported program may repeat a block name across separate blocks; only a new one is held to unique names.
   requireUniqueBlockNames = true,
-  catalog?: readonly Exercise[]
+  catalog?: readonly Exercise[],
+  /// Whether a day must state an effort for every working set. A program from a document may leave it
+  /// out; a day the program already held that way is not a mistake either.
+  requireEffort: (day: DraftWorkout) => boolean = () => false
 ): string | undefined {
   const name = validateName(document.programName, 'Program name');
   if (name) return name;
@@ -160,7 +169,8 @@ export function validateProgramEditorDocument(
   const dayIds = new Set<string>();
   const weeks = new Map<number, DraftWorkout[]>();
   for (const day of days) {
-    if (!dayIds.add(day.lineId)) return 'Each day must have a unique identity.';
+    if (dayIds.has(day.lineId)) return 'Each day must have a unique identity.';
+    dayIds.add(day.lineId);
     if (!day.blockId || !day.weekId) return 'Save the program structure before creating it.';
     if (day.week < 1 || day.week > 104 || !Number.isInteger(day.week)) return 'Program weeks must be between 1 and 104.';
     weeks.set(day.week, [...(weeks.get(day.week) ?? []), day]);
@@ -195,8 +205,8 @@ export function validateProgramEditorDocument(
   if (!days.some(day => !day.isRestDay)) return 'A program needs at least one training day.';
   const workoutIds = new Set<string>();
   for (const day of days) {
-    const invalid = validateDraftWorkout(day, catalog);
-    if (invalid) return invalid;
+    const invalid = validateDraftWorkout(day, catalog, requireEffort(day));
+    if (invalid) return `Week ${day.week}${day.name.trim() ? `, ${day.name.trim()}` : ''}. ${invalid}`;
     for (const exercise of day.exercises) {
       if (requireCatalogExercises && !exercise.exerciseId) return `Select a library exercise for ${exercise.sourceName}.`;
       if (workoutIds.has(exercise.lineId)) return 'Each exercise must have a unique identity.';

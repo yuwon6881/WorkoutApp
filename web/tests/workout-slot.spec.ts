@@ -107,7 +107,8 @@ test('workouts move between the library and the active slot, forgetting progress
     await expect(libraryCard.getByRole('button', { name: 'Upper A', exact: true })).toBeVisible();
     if (info.project.name === 'mobile') {
       const strip = libraryCard.getByRole('tablist', { name: 'Program weeks' });
-      await strip.scrollIntoViewIfNeeded();
+      // In the middle of the screen: at its foot the strip sits behind the navigation, which would take the swipe.
+      await strip.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const box = (await strip.boundingBox())!;
       expect(await strip.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
       const cdp = await page.context().newCDPSession(page);

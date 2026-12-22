@@ -5,7 +5,7 @@ import { exerciseCredits } from '../lib/programMuscles';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { blankExercise } from '../lib/importDraftWeeks';
-import { pairLines, removeLine, unlinkLine } from '../lib/supersets';
+import { moveLine, pairLines, removeLine, unlinkLine } from '../lib/supersets';
 import { ExerciseEditor } from './ImportExerciseEditor';
 import { ExerciseGroupList } from './ExerciseGroupList';
 import { useOpenExercise } from './useOpenExercise';
@@ -47,6 +47,9 @@ export function DayEditor({
     );
   };
 
+  /// Names and links are saved when their field is left, and only when something was typed.
+  const saveTyped = () => { if (draft !== day) save(draft); };
+
   const handleRemoveExercise = (lineId: string) => {
     if (draft.exercises.length <= 1) return;
     editing.unsaved.delete(lineId);
@@ -84,7 +87,7 @@ export function DayEditor({
           value={draft.name}
           data-import-field="name"
           onChange={event => setDraft({ ...draft, name: event.target.value })}
-          onBlur={() => save(draft)}
+          onBlur={saveTyped}
         />
       </div>
       {draft.isRestDay ? (
@@ -113,6 +116,7 @@ export function DayEditor({
               rememberedRepWidths={getRepRangeMemory(exercise.lineId)}
               editing={editing}
               onRemove={() => handleRemoveExercise(exercise.lineId)}
+              onMove={by => save({ ...draft, exercises: moveLine(draft.exercises, exercise.lineId, by) })}
               onPairExercises={targetLineId => save({ ...draft, exercises: pairLines(draft.exercises, exercise.lineId, targetLineId) })}
               onUnlinkExercise={() => save({ ...draft, exercises: unlinkLine(draft.exercises, exercise.lineId) })}
               onCustomExerciseCreated={onCustomExerciseCreated}
@@ -137,9 +141,9 @@ export function DayEditor({
       {!draft.isRestDay && <details className="ids-repeats">
         <summary>Future repeats <span>{draft.repeatGroup || 'Unlinked'}<ChevronDown size={18} aria-hidden="true" /></span></summary>
         <p>Use the same group on matching days, even in alternating weeks. Give the same exercise the same link on those days, never two exercises one link on a day. Leave a link blank when unsure: that exercise then changes only on workouts you pick.</p>
-        <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={() => save(draft)} />
+        <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={saveTyped} />
         {draft.exercises.map((row, i) => <Field key={row.lineId} name={'role-' + row.lineId} label={i + 1 + '. ' + row.sourceName + ' link'} value={row.repeatRole ?? ''}
-          onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={() => save(draft)} />)}
+          onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={saveTyped} />)}
       </details>}
     </div>
   );

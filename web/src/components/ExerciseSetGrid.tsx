@@ -1,11 +1,12 @@
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { DraftExercise, DraftSet } from '../types';
 import { targetReserve } from '../lib/liveAdjustment';
 import { targetRirLabel } from '../lib/training';
 import { toggleRepMode, usesRepRange } from '../lib/repMode';
 import { useTrackRir } from '../lib/trackRir';
-import { applySetType, cleanTechniqueNotes, getSetType, hasOpenReps, type SetType } from '../lib/importSetTypes';
-import { blankSet } from '../lib/importDraftWeeks';
+import { getSetType, hasOpenReps } from '../lib/importSetTypes';
+import { withSetAdded, withSetType } from '../lib/setEditing';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { RepModeToggle, RepPrescriptionControl } from './ui/RepPrescriptionControl';
@@ -28,8 +29,16 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
   rememberedRepWidths: Map<number, number>;
   onChange: (exercise: DraftExercise) => void;
 }) {
-  const trackRir = useTrackRir();
-  const repRange = usesRepRange(exercise.sets.filter(set => !hasOpenReps(set)));
+  // A hold has no reps left in reserve, so it gets no effort column at all.
+  const showEffort = useTrackRir() && !timed;
+  // A timed set always shows its seconds; only a rep set can be left open.
+  const isOpen = (set: DraftSet) => !timed && hasOpenReps(set);
+  // The mode is read from the bounds, but bounds that meet while one is being typed, or that are
+  // still empty, are no reason to swap the boxes under the lifter: a range stays until Exact is chosen.
+  const [keepsRange, setKeepsRange] = useState(false);
+  const written = usesRepRange(exercise.sets.filter(set => !isOpen(set)));
+  const repRange = written || keepsRange;
+  if (written && !keepsRange) setKeepsRange(true);
 
   const editSet = (index: number, patch: Partial<DraftSet>) =>
     onChange({ ...exercise, sets: exercise.sets.map((set, current) => current === index ? { ...set, ...patch } : set) });
@@ -43,25 +52,17 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
     onChange({ ...exercise, sets: exercise.sets.filter((_, current) => current !== index) });
   };
 
-  const changeSetType = (index: number, newType: SetType) => {
-    const patch = applySetType(exercise.sets[index], newType);
-    let newSets = exercise.sets.map((s, i) => i === index ? { ...s, ...patch } : s);
-    if (newType === 'warmup') {
-      newSets = newSets.map((s, i) => i < index && !s.warmup ? { ...s, warmup: true, targetRpe: null, rir: null, rpeSource: 'userEdited', notes: cleanTechniqueNotes(s.notes) } : s);
-    } else {
-      newSets = newSets.map((s, i) => i > index && s.warmup ? { ...s, warmup: false, targetRpe: s.targetRpe ?? 8, notes: cleanTechniqueNotes(s.notes), rpeSource: 'userEdited' } : s);
-    }
-    onChange({ ...exercise, sets: newSets });
+  const changeRepMode = (range: boolean) => {
+    setKeepsRange(range);
+    const changed = toggleRepMode(exercise.sets, range, rememberedRepWidths);
+    onChange({ ...exercise, sets: exercise.sets.map((set, index) =>
+      isOpen(set) ? set : { ...changed[index], repsText: null, repsSource: 'userEdited' }) });
   };
 
   const addSet = () => {
-    const previous = exercise.sets.at(-1) ?? blankSet();
     const previousWidth = rememberedRepWidths.get(exercise.sets.length - 1);
     if (previousWidth !== undefined && previousWidth > 0) rememberedRepWidths.set(exercise.sets.length, previousWidth);
-    onChange({ ...exercise, sets: [...exercise.sets, { ...previous, warmup: false,
-      targetRpe: timed || (!previous.warmup && previous.rir?.trim()) ? null : previous.targetRpe ?? 8,
-      rir: timed || previous.warmup ? null : previous.rir,
-      repsSource: 'userEdited', rpeSource: 'userEdited', restSource: 'userEdited' }] });
+    onChange({ ...exercise, sets: withSetAdded(exercise.sets, timed) });
   };
 
   return <div className="iex-sets-col">
@@ -70,22 +71,16 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
       <RepModeToggle
         range={repRange}
         label={`${timed ? 'Time' : 'Rep'} target for ${title}`}
-        onChange={range => onChange({
-          ...exercise,
-          sets: toggleRepMode(exercise.sets, range, rememberedRepWidths)
-            .map(set => hasOpenReps(set)
-              ? set
-              : { ...set, repsText: null, repsSource: 'userEdited' })
-        })}
+        onChange={changeRepMode}
       />
     </div>
-    <div className={`set-grid-wrap set-grid-typed iex-set-grid ${repRange ? 'set-grid-range' : 'set-grid-exact'} ${!trackRir ? 'iex-no-rir' : ''}`}>
+    <div className={`set-grid-wrap set-grid-typed iex-set-grid ${repRange ? 'set-grid-range' : 'set-grid-exact'}`}>
       <div className="set-grid-head iex-set-head">
         <span className="set-grid-head-type" aria-hidden="true">Set type</span>
         <span className="set-grid-head-reps">
           <span aria-hidden="true">{timed ? 'Seconds' : 'Reps'}</span>
         </span>
-        {trackRir && <span className="set-grid-head-rir" aria-hidden="true">RIR</span>}
+        {showEffort && <span className="set-grid-head-rir" aria-hidden="true">RIR</span>}
       </div>
       <ol className="import-sets set-grid-list iex-set-list" aria-label={`Set prescriptions for ${title}`} data-import-field="sets">
         {exercise.sets.map((set, index) => {
@@ -107,7 +102,7 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
                     ariaLabel={`Set ${setDisplayNumber} type for ${title}`}
                     type={kind}
                     number={setDisplayNumber}
-                    onChange={type => changeSetType(index, type)}
+                    onChange={type => onChange({ ...exercise, sets: withSetType(exercise.sets, index, type, timed) })}
                   />
                 </div>
                 <div className="import-set-fields">
@@ -120,13 +115,13 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
                     nameSingle={`rep-${exercise.lineId}-${index}`}
                     dataImportIndex={index}
                     labelPrefix={`${title} ${setName}`}
-                    openReps={!timed && hasOpenReps(set)}
+                    openReps={isOpen(set)}
                     seconds={timed}
                     onChange={({ repMin, repMax }) =>
                       editSet(index, { repMin, repMax, repsText: null, repsSource: 'userEdited' })
                     }
                   />
-                  {!trackRir || timed ? null : set.warmup ? <WarmupRirNote dataImportIndex={index} /> : <div className="field rpe-field" data-import-field="targetRpe" data-import-set-index={index}>
+                  {!showEffort ? null : set.warmup ? <WarmupRirNote dataImportIndex={index} /> : <div className="field rpe-field" data-import-field="targetRpe" data-import-set-index={index}>
                     <span>RIR</span>
                     <RpeControl
                       name={`target-rir-${exercise.lineId}-${index}`}

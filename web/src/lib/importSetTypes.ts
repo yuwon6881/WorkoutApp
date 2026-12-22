@@ -56,12 +56,32 @@ export function cleanTechniqueNotes(notes: string | null): string | null {
   return cleaned || null;
 }
 
+// Clauses of a coach's note; a comma inside brackets belongs to its bracket.
+const CLAUSE = /(?:\([^)]*\)|[^—,;\n.(]|\.(?!\s|$)|\()+/g;
+
+/// The note once its set is given another type. A technique the page wrote in its own words ("Last
+/// set to failure") would go on naming the old type, so the clause that states it goes.
+function withoutTechnique(notes: string | null): string | null {
+  const cleaned = cleanTechniqueNotes(notes);
+  const states = (text: string) => getSetType({ notes: text, warmup: false } as DraftSet) !== 'normal';
+  if (!cleaned || !states(cleaned)) return cleaned;
+  return (cleaned.match(CLAUSE) ?? []).map(clause => clause.trim()).filter(clause => clause && !states(clause)).join(', ') || null;
+}
+
 export function addTechniqueNote(notes: string | null, technique: string): string {
-  const base = cleanTechniqueNotes(notes);
+  const base = withoutTechnique(notes);
   return base ? `${base} — ${technique}` : technique;
 }
 
+/// What a type itself changes about a set. The effort a set takes on leaving a warm-up or a set to
+/// failure depends on the sets around it, which `withSetType` (setEditing.ts) knows.
 export function applySetType(set: DraftSet, newType: SetType): Partial<DraftSet> {
+  // Leaving AMRAP asks for a rep target, so a printed "AMRAP" stops standing in for one.
+  const target = newType !== 'amrap' && hasOpenReps(set) ? { repsText: null } : {};
+  return { ...target, ...typePatch(set, newType) };
+}
+
+function typePatch(set: DraftSet, newType: SetType): Partial<DraftSet> {
   switch (newType) {
     case 'warmup':
       return {
@@ -69,7 +89,7 @@ export function applySetType(set: DraftSet, newType: SetType): Partial<DraftSet>
         targetRpe: null,
         rir: null,
         rpeSource: 'userEdited',
-        notes: cleanTechniqueNotes(set.notes)
+        notes: withoutTechnique(set.notes)
       };
     case 'dropset':
       return {
@@ -107,10 +127,7 @@ export function applySetType(set: DraftSet, newType: SetType): Partial<DraftSet>
     default:
       return {
         warmup: false,
-        // Leaving AMRAP asks for a rep target, so a printed "AMRAP" stops standing in for one.
-        ...(hasOpenReps(set) ? { repsText: null } : {}),
-        targetRpe: set.targetRpe ?? 8,
-        notes: cleanTechniqueNotes(set.notes),
+        notes: withoutTechnique(set.notes),
         rpeSource: 'userEdited'
       };
   }

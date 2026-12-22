@@ -212,7 +212,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
   const frozenDayIds = locks?.lockedDayIds;
   const editing = useMemo<Omit<ExerciseEditing, 'unsaved'>>(() => ({
     saveAll: edits => (onExerciseChange ?? onDraftChange)(applyExerciseEdits(normalizedDraft, edits, exercises, frozenDayIds)),
-    reach: (base, edited) => previewReach(normalizedDraft, base, edited, frozenDayIds),
+    reach: (base, edited) => previewReach(normalizedDraft, base, edited, frozenDayIds, exercises),
     keepWrittenName: editorMode === 'import'
   }), [editorMode, exercises, frozenDayIds, normalizedDraft, onDraftChange, onExerciseChange]);
 

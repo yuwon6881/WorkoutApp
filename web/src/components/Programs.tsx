@@ -49,6 +49,8 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
       await ensureResources(['programs', 'templates'], true, true);
     }
   };
+  // An exercise made while editing joins the library at once; nothing else on this page changed.
+  const refreshLibrary = async () => { await (ensureResources ? ensureResources(['catalog'], true, true) : onChanged()); };
   const slot = useWorkoutSlotActions({ holder, onChanged: handleChanged, onTemplateDeleted });
   const { drag, handlers } = useWorkoutSlotDrag(slot.drop);
 
@@ -182,12 +184,12 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
   if (building) {
     return <ProgramBuilderPage initialDraft={createEmptyProgramDraft()} exercises={exercises}
       onBack={() => setBuilding(false)}
-      onCreated={async () => { await onChanged(); }} />;
+      onCreated={async () => { await onChanged(); }} onCustomExerciseCreated={refreshLibrary} />;
   }
 
   if (editingProgramId) {
     return <ProgramEditPage programId={editingProgramId} exercises={exercises} activeTemplateId={activeTemplateId}
-      onBack={() => setEditingProgramId(null)} onSaved={handleChanged} />;
+      onBack={() => setEditingProgramId(null)} onSaved={handleChanged} onCustomExerciseCreated={refreshLibrary} />;
   }
 
   return <>
@@ -294,6 +296,6 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
     {drag && <SlotDragGhost drag={drag} />}
     {slot.confirmation && <SlotConfirmDialog confirmation={slot.confirmation} onCancel={slot.cancel} onConfirm={slot.confirm} />}
     {draft && <WorkoutEditorModal initialDraft={draft} exercises={exercises} busy={busy} onSave={save} onDelete={remove} onClose={() => setDraft(null)}
-      onCustomExerciseCreated={onChanged} />}
+      onCustomExerciseCreated={refreshLibrary} />}
   </>;
 }

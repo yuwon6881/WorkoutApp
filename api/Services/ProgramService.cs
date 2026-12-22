@@ -12,7 +12,9 @@ public record ProgramPhaseView(Guid Id, string Name, string Block, int WeekFrom,
     int? SourcePageFrom = null, int? SourcePageTo = null);
 public record ProgramView(Guid Id, string Name, int Weeks, bool Active, int Revision, Guid? SourceImportId, List<TemplateView> Workouts, List<Guid> CompletedTemplateIds, Guid? NextTemplateId,
     string LifecycleStatus = ProgramLifecycle.Standby, DateTime? CompletedAt = null, List<Guid>? SkippedTemplateIds = null,
-    List<ProgramPhaseView>? Phases = null, ProgramProgressView? Progress = null);
+    List<ProgramPhaseView>? Phases = null, ProgramProgressView? Progress = null,
+    /// Whether a changed day must state an effort for every working set. One from a document may leave it out.
+    bool EffortRequired = false);
 public record ProgramDayView(Guid Id, string Name, string Focus, string Block, string Phase, int Week, int PhaseWeek, int Position, bool IsRestDay, int ExerciseCount,
     int? SourcePage = null, string? ProgressStatus = null);
 /// SessionId names the finished workout that completed the day, so the day can open its review.
@@ -109,8 +111,11 @@ public sealed partial class ProgramService(AppDb db, TemplateService templates, 
         var phases = await PhaseViews(program.Id, rows, completed, skipped, ct);
         return new ProgramView(program.Id, program.Name, program.Weeks, program.Active, program.Revision, program.SourceImportId, workouts, completed, next,
             program.LifecycleStatus, program.CompletedAt, skipped, phases,
-            CreateProgressView(run, rows, relevantProgress, await FinishedSessions(relevantProgress, ct)));
+            CreateProgressView(run, rows, relevantProgress, await FinishedSessions(relevantProgress, ct)),
+            EffortRequired(program));
     }
+
+    public static bool EffortRequired(TrainingProgram program) => program.SourceImportId is null && !program.AllowUnspecifiedEffort;
 
     public async Task<ProgramSummaryView> Summary(TrainingProgram program, CancellationToken ct)
     {
@@ -170,7 +175,7 @@ public sealed partial class ProgramService(AppDb db, TemplateService templates, 
             {
                 UserId = program.UserId, ProgramId = program.Id, Name = workout.Name.Trim(), Focus = workout.Focus?.Trim() ?? "",
                 Note = workout.Note?.Trim() ?? "", Week = workout.Week, Position = index,
-                Block = workout.Block?.Trim() ?? "", Phase = workout.Phase?.Trim() ?? "", RepeatGroup = workout.RepeatGroup, PhaseWeek = workout.PhaseWeek,
+                Block = workout.Block?.Trim() ?? "", Phase = workout.Phase?.Trim() ?? "", RepeatGroup = RepeatLinks.Clean(workout.RepeatGroup), PhaseWeek = workout.PhaseWeek,
                 IsRestDay = workout.IsRestDay, SourcePage = workout.SourcePage
             };
             db.Templates.Add(template);

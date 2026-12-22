@@ -108,17 +108,18 @@ test('exercise insight ranges survive a return visit in memory', async ({ page }
     expect(rangeReads.get('3m')).toBe(1);
     expect(historyReads.get(0)).toBe(1);
     expect(historyReads.get(1)).toBe(1);
-    expect(metadataReads).toBe(0);
+    // The library starts from the exercises being trained, which it reads once.
+    expect(metadataReads).toBe(1);
     await dialog.screenshot({ path: info.outputPath('cached-insight.png') });
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await page.getByRole('button', { name: 'Overview', exact: true }).filter({ visible: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
-    // Overview's plan shows today's planned sets, not history, so neither view reads last-performed.
+    // Overview's plan shows today's planned sets, not history, and coming back reuses the library's read.
     await expect(page.locator('.hero-plan')).toBeVisible();
     await expect(page.locator('.hero-plan')).toContainText(exercise.name);
     await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).first().click();
     await expect(page.getByRole('textbox', { name: 'Search exercises', exact: true })).toBeVisible();
-    expect(metadataReads).toBe(0);
+    expect(metadataReads).toBe(1);
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.request.delete(`/api/templates/${template.id}`, { headers });

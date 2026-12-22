@@ -1,6 +1,6 @@
 import type { DraftExercise, DraftSet, Exercise, ImportDraft } from '../types';
 import { demoUrlForName } from './demoLinks';
-import { selectDraftExercise, writtenMovementKey } from './draftExerciseSwap';
+import { countsDifferently, selectDraftExercise, withCountedTargets, withExerciseResistance, writtenMovementKey } from './draftExerciseSwap';
 import { resolveDraftTargets, workoutLabel } from './draftRecurrence';
 import { settleMovementQuestion } from './importUncertaintySettle';
 import { applySetChange, setChangeFits, type SetChange } from './setChangeFit';
@@ -38,7 +38,12 @@ export type ReachTarget = {
   keptOwn: number;
 };
 
-export type EditReach = { block: ReachTarget[]; program: ReachTarget[]; excluded: string[] };
+export type EditReach = {
+  block: ReachTarget[]; program: ReachTarget[]; excluded: string[];
+  /// The replacement is timed where the old exercise had reps, or the other way round. Its sets only
+  /// make sense with it, so they travel with the exercise and are not a choice of their own.
+  recounted?: boolean;
+};
 
 /// One exercise's edit as the review settles it: where it reaches, and which of its changed
 /// fields travel there (the rest stay on this occurrence only).
@@ -109,6 +114,16 @@ export function diffSets(base: DraftSet[], next: DraftSet[]): SetChange | null {
   return { removed, ...(ties.some(list => list.length) ? { ties } : {}), patches, appended };
 }
 
+const withoutResistance = ({ resistanceMode: _follows, ...set }: DraftSet): DraftSet => set;
+
+/// The library exercise that replaces one counted the other way, or undefined when nothing changes
+/// between reps and time.
+function recountedAs(from: string | null | undefined, to: string | null | undefined, library: Exercise[]): Exercise | undefined {
+  if (!from || !to || from === to) return undefined;
+  const replacement = library.find(item => item.id === to);
+  return countsDifferently(library.find(item => item.id === from), replacement) ? replacement : undefined;
+}
+
 export function diffExercise(base: DraftExercise, next: DraftExercise): ExerciseChange | null {
   const change: ExerciseChange = {};
   const idChanged = base.exerciseId !== next.exerciseId;
@@ -122,7 +137,8 @@ export function diffExercise(base: DraftExercise, next: DraftExercise): Exercise
   }
   if ((base.restSeconds ?? null) !== (next.restSeconds ?? null)) change.rest = { restSeconds: next.restSeconds ?? null };
   if ((base.notes ?? '') !== (next.notes ?? '')) change.notes = { notes: next.notes };
-  const sets = diffSets(base.sets, next.sets);
+  // How a movement is loaded follows from the exercise, so a swap alone is not a change to the sets.
+  const sets = idChanged ? diffSets(base.sets.map(withoutResistance), next.sets.map(withoutResistance)) : diffSets(base.sets, next.sets);
   if (sets) change.sets = sets;
   return Object.keys(change).length > 0 ? change : null;
 }
@@ -164,23 +180,26 @@ function movementOccurrences(draft: ImportDraft, base: DraftExercise, scope: 'bl
 }
 
 /// What each scope would change, named by workout, with what it leaves alone and why.
-export function previewReach(draft: ImportDraft, base: DraftExercise, edited: DraftExercise, frozenDayIds?: ReadonlySet<string>): EditReach {
+export function previewReach(draft: ImportDraft, base: DraftExercise, edited: DraftExercise, frozenDayIds?: ReadonlySet<string>, library: Exercise[] = []): EditReach {
   const change = diffExercise(base, edited);
+  const recounted = recountedAs(base.exerciseId, edited.exerciseId, library);
+  const counted = (list: DraftSet[]) => recounted ? withCountedTargets(list, recounted) : list;
   const describe = (scope: 'block' | 'program') => (resolveDraftTargets(draft, base, scope, frozenDayIds)?.targets ?? []).map(target => {
     const sets = change?.sets;
-    const fits = !sets || setChangeFits(base.sets, target.exercise.sets, sets);
+    const [from, own] = [counted(base.sets), counted(target.exercise.sets)];
+    const fits = !sets || setChangeFits(from, own, sets);
     return {
       lineId: target.exercise.lineId,
       workoutLineId: target.workout.lineId,
       label: `${workoutLabel(target.workout)} · ${target.exercise.sourceName}`,
       repeat: target.repeat,
       setsSkipped: !fits,
-      keptOwn: sets && fits ? applySetChange(base.sets, target.exercise.sets, sets).keptOwn : 0
+      keptOwn: sets && fits ? applySetChange(from, own, sets).keptOwn : 0
     };
   });
   const excluded = (resolveDraftTargets(draft, base, 'program', frozenDayIds)?.excluded ?? [])
     .map(item => `${workoutLabel(item.workout)} · ${item.exercise.sourceName}: ${item.reason}`);
-  return { block: describe('block'), program: describe('program'), excluded };
+  return { block: describe('block'), program: describe('program'), excluded, ...(recounted ? { recounted: true } : {}) };
 }
 
 function applyLibraryChange(
@@ -210,11 +229,18 @@ function applyLibraryChange(
 /// with the occurrence's sets is skipped rather than landing on a set with another job.
 export function applyChange(exercise: DraftExercise, change: ExerciseChange, library: Exercise[], sourceSets: DraftSet[]): DraftExercise {
   let next = exercise;
+  let from = sourceSets;
+  const recounted = recountedAs(exercise.exerciseId, change.library?.exerciseId, library);
   if (change.library) next = applyLibraryChange(next, change.library, library);
+  if (recounted) {
+    next = { ...next, sets: withCountedTargets(next.sets, recounted) };
+    from = withCountedTargets(sourceSets, recounted);
+  }
   if (change.rest) next = { ...next, restSeconds: change.rest.restSeconds };
   if (change.notes) next = { ...next, notes: change.notes.notes };
-  if (change.sets && setChangeFits(sourceSets, next.sets, change.sets)) next = { ...next, sets: applySetChange(sourceSets, next.sets, change.sets).sets };
-  return next;
+  if (change.sets && setChangeFits(from, next.sets, change.sets)) next = { ...next, sets: applySetChange(from, next.sets, change.sets).sets };
+  const replacement = change.library?.exerciseId ? library.find(item => item.id === change.library!.exerciseId) : undefined;
+  return replacement ? { ...next, sets: withExerciseResistance(next.sets, replacement) } : next;
 }
 
 function onlyCarried(change: ExerciseChange, carry: readonly ChangeField[] | undefined): ExerciseChange | null {
@@ -236,7 +262,9 @@ export function applyExerciseEdit(
   const diff = diffExercise(base, edited);
   const firstLink = diff && isFirstLink(base, diff) ? { library: diff.library } : null;
   const rest = diff ? withoutFirstLink(base, diff) : null;
-  const change = rest ? onlyCarried(rest, options.carry) : null;
+  const carry = options.carry && recountedAs(base.exerciseId, edited.exerciseId, library)
+    ? CHANGE_FIELDS.filter(field => options.carry!.includes(field === 'sets' ? 'library' : field)) : options.carry;
+  const change = rest ? onlyCarried(rest, carry) : null;
   const reached = new Set(change ? findOccurrences(draft, base, scope, frozenDayIds, options.matching).map(item => item.exercise.lineId) : []);
   const linked = new Set(firstLink ? movementOccurrences(draft, base, 'block', frozenDayIds)
     .filter(item => !item.exercise.exerciseId).map(item => item.exercise.lineId) : []);

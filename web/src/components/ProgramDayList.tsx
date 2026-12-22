@@ -113,6 +113,8 @@ export function ProgramDayList({
   const lastScrollTop = useRef<number>(0);
 
   const closeModal = useCallback(() => {
+    // The day's name and links are saved when their field is left, which Escape and Back never do.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (unsaved.size > 0 && openDay) {
       const modalBody = document.querySelector('.day-detail-modal-body');
       if (modalBody) {

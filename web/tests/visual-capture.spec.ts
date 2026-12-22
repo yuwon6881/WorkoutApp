@@ -62,7 +62,7 @@ test.describe('Visual Redesign Capture', () => {
 
         // 4. Exercises
         await page.getByRole('button', { name: 'Exercises' }).filter({ visible: true }).first().click();
-        await expect(page.getByRole('heading', { name: 'Exercises' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
         await waitForCapture(page);
         await page.screenshot({
           path: join(outputDir, `exercises-${vp.name}-${theme}.png`),
@@ -87,7 +87,7 @@ test.describe('Visual Redesign Capture', () => {
         // 6. Exercise Detail (Progress and History tabs) on desktop and phone
         if (vp.name !== 'tablet') {
           await page.getByRole('button', { name: 'Exercises' }).filter({ visible: true }).first().click();
-          await expect(page.getByRole('heading', { name: 'Exercises' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
           const firstExercise = page.locator('.exercise-card').first();
           await expect(firstExercise).toBeVisible();
           {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../types';
 import { mockTemplate } from '../components/nextWorkoutHeroTestFixtures';
+import { pairLines } from './supersets';
 import { editWorkoutDraft, libraryExercise, newWorkoutDraft, withRestoredExercise, workoutDraftInput, workoutDraftSnapshot } from './workoutEditorDraft';
 
 function template() {
@@ -31,6 +32,15 @@ describe('a saved workout in the editor', () => {
     const next = withRestoredExercise(draft, saved, 'a');
     expect(next.exercises.map(exercise => exercise.notes)).toEqual(['Default cue', 'edited b']);
     expect(next).toMatchObject({ revision: 5, restorable: [] });
+  });
+});
+
+describe('restoring an exercise after pairing it', () => {
+  it('leaves both partners in the superset', () => {
+    const draft = editWorkoutDraft(template());
+    draft.exercises = pairLines(draft.exercises, 'a', 'b');
+    const next = withRestoredExercise(draft, template(), 'a');
+    expect(next.exercises.map(exercise => exercise.sequenceGroup)).toEqual(['A1', 'A2']);
   });
 });
 

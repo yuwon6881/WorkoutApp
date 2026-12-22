@@ -5,8 +5,9 @@ import { ApiError, api } from '../lib/api';
 import { programToDraft } from '../lib/activeSlot';
 import { ensureStructureIds } from '../lib/importDraftWeeks';
 import {
-  checkProgramEdit, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
+  checkProgramEdit, daySignature, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
 } from '../lib/programEditLocks';
+import { recurrenceIssues } from '../lib/recurrenceIssues';
 import { validateProgramEditorDocument } from '../lib/validation';
 import { DraftOutline } from './ImportDraftTree';
 import { Button } from './ui/Button';
@@ -22,13 +23,14 @@ import './ProgramEditPage.css';
 /// Save, like a new program in the builder. For an active program the weeks and days the run has
 /// already passed are shown but cannot be changed, and every change is checked against them
 /// before it is applied.
-export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack, onSaved }: {
+export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack, onSaved, onCustomExerciseCreated }: {
   programId: string;
   exercises: Exercise[];
   /// The day the open workout started from; it cannot be removed or moved while the workout is open.
   activeTemplateId: string | null;
   onBack: () => void;
   onSaved: () => Promise<void> | void;
+  onCustomExerciseCreated?: () => Promise<void>;
 }) {
   const [program, setProgram] = useState<Program | null>(null);
   const [original, setOriginal] = useState<ImportDraft | null>(null);
@@ -94,8 +96,11 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
 
   const issue = useMemo(() => {
     if (!original || !draft) return undefined;
-    return validateProgramEditorDocument(draft, false, false, exercises) ?? unmappedExerciseIn(original, draft) ?? undefined;
-  }, [draft, original, exercises]);
+    const before = new Map(original.workouts.map(day => [day.lineId, daySignature(day)]));
+    return validateProgramEditorDocument(draft, false, false, exercises,
+      day => !!program?.effortRequired && before.get(day.lineId) !== daySignature(day))
+      ?? unmappedExerciseIn(original, draft) ?? recurrenceIssues(draft, original)[0];
+  }, [draft, original, exercises, program?.effortRequired]);
 
   const save = useCallback(async () => {
     if (!program || !original || !draft || !locks) return;
@@ -143,6 +148,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
         exercises={exercises} onDayChange={changeDay} onDraftChange={apply}
         editorMode="custom" editableProgramName
         onProgramNameChange={programName => void apply({ ...draft, programName })}
+        onCustomExerciseCreated={onCustomExerciseCreated}
         busy={saving} locks={locks} />
       {/* Saving stays in reach wherever the change was made, with whatever stands in its way. */}
       {(edited || notice) && <div className="ptl-save-dock">

@@ -1,4 +1,4 @@
-import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
+import type { CustomExerciseCreated, DraftExercise, DraftSet, Exercise } from '../types';
 import { demoUrlForName } from './demoLinks';
 import { MAX_SUBSTITUTIONS } from './validation';
 import { resistanceModeFor } from './resistanceVariant';
@@ -21,11 +21,34 @@ export function writtenMovementKey(exercise: Pick<DraftExercise, 'lineId' | 'sou
   return `name\u001f${exercise.sourceName.trim().toLowerCase().replace(/\s+/g, ' ')}`;
 }
 
+/// Reps and seconds are kept in the same two bounds, so when an exercise counted one way gives way to
+/// one counted the other, the old numbers mean nothing: 8 to 12 reps are not 8 to 12 seconds. The
+/// sets then start from a usual target. Their number, order, rest and notes stay.
+const TIMED_TARGET = { repMin: 30, repMax: 60, targetRpe: null, rir: null };
+const REP_TARGET = { repMin: 8, repMax: 12, targetRpe: 8, rir: null };
+
+type Counted = Pick<Exercise, 'trackingMode'> | undefined;
+const isTimed = (exercise: Counted) => exercise?.trackingMode === 'duration';
+/// Unknown on either side is not a change: numbers are only dropped when they are known to be wrong.
+export const countsDifferently = (from: Counted, to: Counted): boolean => !!from && !!to && isTimed(from) !== isTimed(to);
+
+export function withCountedTargets(sets: DraftSet[], replacement: Counted): DraftSet[] {
+  const target = isTimed(replacement) ? TIMED_TARGET : REP_TARGET;
+  return sets.map(set => ({
+    ...set, ...target, ...(set.warmup ? { targetRpe: null } : {}),
+    repsText: null, repsSource: 'userEdited', rpeSource: 'userEdited'
+  }));
+}
+
 export function selectDraftExercise(exercise: DraftExercise, replacement: Exercise, library: Exercise[], keepWrittenName: boolean): DraftExercise {
   const swapping = !!exercise.exerciseId && exercise.exerciseId !== replacement.id;
   const sourceName = swapping || !keepWrittenName || isPlaceholderName(exercise.sourceName) ? replacement.name : exercise.sourceName;
+  // A row just added holds the usual rep target, which nobody wrote for this exercise.
+  const added = !exercise.exerciseId && isPlaceholderName(exercise.sourceName);
+  const current: Counted = added ? { trackingMode: 'reps' } : swapping ? library.find(item => item.id === exercise.exerciseId) : undefined;
+  const sets = countsDifferently(current, replacement) ? withCountedTargets(exercise.sets, replacement) : exercise.sets;
   const next = { ...exercise, exerciseId: replacement.id, sourceName, demoUrl: demoUrlForName(exercise.demoLinks, sourceName),
-    sets: withExerciseResistance(exercise.sets, replacement) };
+    sets: withExerciseResistance(sets, replacement) };
   if (!swapping) return next;
   next.uncertainty = settleMovementQuestion(next).uncertainty;
   const previous = library.find(item => item.id === exercise.exerciseId)?.name ?? exercise.sourceName;

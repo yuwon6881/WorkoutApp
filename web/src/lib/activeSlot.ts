@@ -92,6 +92,8 @@ export function templateToDraft(day: Template): DraftWorkout {
       .map(exercise => ({
         lineId: exercise.id,
         sourceName: exercise.name,
+        ...(exercise.sourceName && exercise.sourceName !== exercise.name
+          ? { writtenAs: { name: exercise.sourceName, shown: exercise.name, exerciseId: exercise.exerciseId } } : {}),
         exerciseId: exercise.exerciseId,
         notes: exercise.note || null,
         sets: exercise.sets.map(toDraftSet),
@@ -106,11 +108,17 @@ export function templateToDraft(day: Template): DraftWorkout {
   };
 }
 
+/// The name to store. The editor shows the library's name; sent back, that would overwrite the wording
+/// the program was written in and make a day nobody touched read as changed, which a past day may not be.
+function storedName({ sourceName, exerciseId, writtenAs }: DraftExercise): string {
+  return writtenAs && writtenAs.shown === sourceName && writtenAs.exerciseId === exerciseId ? writtenAs.name : sourceName;
+}
+
 /// One exercise as the server stores it. Day saves and whole-program saves send the same shape.
 export function templateExerciseInput(exercise: DraftExercise) {
   return {
     exerciseId: exercise.exerciseId,
-    sourceName: exercise.sourceName,
+    sourceName: storedName(exercise),
     note: exercise.notes || null,
     sets: exercise.sets,
     sequenceGroup: exercise.sequenceGroup || null,

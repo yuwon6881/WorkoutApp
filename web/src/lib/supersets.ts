@@ -5,7 +5,20 @@ export interface ExerciseWithGroup {
 
 type ExerciseLine = { lineId: string; sequenceGroup: string };
 
-const GROUP_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const;
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+
+/// The first unused group name: A to Z, then AA onwards, so a new pair never joins another one.
+function freeGroup(used: ReadonlySet<string>): string {
+  return [...LETTERS, ...LETTERS.map(letter => `A${letter}`)].find(name => !used.has(name))!;
+}
+
+/// Numbers a group's members in the order they are done. One left on its own is no longer paired.
+function regroup<T extends { sequenceGroup?: string | null }>(exercises: T[], group: string): T[] {
+  const alone = exercises.filter(exercise => getSupersetGroup(exercise.sequenceGroup) === group).length < 2;
+  let position = 1;
+  return exercises.map(exercise => getSupersetGroup(exercise.sequenceGroup) === group
+    ? { ...exercise, sequenceGroup: alone ? '' : `${group}${position++}` } : exercise);
+}
 
 export function getSupersetGroup(sequenceGroup?: string | null): string {
   if (!sequenceGroup) return '';
@@ -41,31 +54,11 @@ export function pairExercises<T extends ExerciseWithGroup>(
   const groupA = getSupersetGroup(exA.sequenceGroup);
   const groupB = getSupersetGroup(exB.sequenceGroup);
 
-  let targetGroup = groupA || groupB;
-  if (!targetGroup) {
-    const usedLetters = new Set(
-      exercises.map(e => getSupersetGroup(e.sequenceGroup)).filter(Boolean)
-    );
-    targetGroup = GROUP_LETTERS.find(letter => !usedLetters.has(letter)) ?? 'A';
-  }
-
-  const pairedIds = new Set<string>([idA, idB]);
-  for (const e of exercises) {
-    if (getSupersetGroup(e.sequenceGroup) === targetGroup) {
-      pairedIds.add(e.id);
-    }
-  }
-
-  let index = 1;
-  return exercises.map(e => {
-    if (pairedIds.has(e.id)) {
-      return {
-        ...e,
-        sequenceGroup: `${targetGroup}${index++}`
-      };
-    }
-    return e;
-  });
+  const targetGroup = groupA || groupB
+    || freeGroup(new Set(exercises.map(e => getSupersetGroup(e.sequenceGroup)).filter(Boolean)));
+  const joined = regroup(exercises.map(e => e.id === idA || e.id === idB ? { ...e, sequenceGroup: targetGroup } : e), targetGroup);
+  // The partner may have come out of another superset, which then closes up or ends.
+  return groupB && groupB !== targetGroup ? regroup(joined, groupB) : joined;
 }
 
 export function unlinkExercise<T extends ExerciseWithGroup>(
@@ -77,23 +70,7 @@ export function unlinkExercise<T extends ExerciseWithGroup>(
   const group = getSupersetGroup(target.sequenceGroup);
   if (!group) return exercises;
 
-  const updated = exercises.map(e => (e.id === targetId ? { ...e, sequenceGroup: '' } : e));
-
-  const remainingInGroup = updated.filter(e => getSupersetGroup(e.sequenceGroup) === group);
-  if (remainingInGroup.length <= 1) {
-    return updated.map(e => (getSupersetGroup(e.sequenceGroup) === group ? { ...e, sequenceGroup: '' } : e));
-  }
-
-  let index = 1;
-  return updated.map(e => {
-    if (getSupersetGroup(e.sequenceGroup) === group) {
-      return {
-        ...e,
-        sequenceGroup: `${group}${index++}`
-      };
-    }
-    return e;
-  });
+  return regroup(exercises.map(e => (e.id === targetId ? { ...e, sequenceGroup: '' } : e)), group);
 }
 
 /// Pairing for an editor's exercises, which are known by their line rather than an id.
@@ -111,6 +88,17 @@ export const unlinkLine = <T extends ExerciseLine>(exercises: T[], line: string)
 /// Takes an exercise out, leaving no partner behind paired with nothing.
 export const removeLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
   unlinkLine(exercises, line).filter(exercise => exercise.lineId !== line);
+
+/// Moves an exercise one place up or down. Supersets keep their members, numbered in the new order.
+export function moveLine<T extends ExerciseLine>(exercises: T[], line: string, by: -1 | 1): T[] {
+  const from = exercises.findIndex(exercise => exercise.lineId === line);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= exercises.length) return exercises;
+  const moved = [...exercises];
+  [moved[from], moved[to]] = [moved[to], moved[from]];
+  const group = getSupersetGroup(moved[to].sequenceGroup);
+  return group && group === getSupersetGroup(moved[from].sequenceGroup) ? regroup(moved, group) : moved;
+}
 
 /// Exercises in order, with neighbours of one superset gathered into one run.
 export function adjacentSupersets<T extends { sequenceGroup?: string | null }>(exercises: T[]): T[][] {

@@ -117,6 +117,15 @@ public sealed partial class TemplateService
             row.DemoLinksJson = slotBaseline.DemoLinksJson ?? "{}";
             row.DemoUrl = ImportDemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), row.SourceName)
                 ?? slotBaseline.DemoUrl ?? "";
+            // One exercise goes back to its default whole, everything the view offers it for. A phase
+            // only undoes the swap: each of its days keeps the sets it plans for itself.
+            if (input.Scope == "slot")
+            {
+                row.SetsJson = slotBaseline.SetsJson;
+                row.RestSeconds = slotBaseline.RestSeconds;
+                row.Note = slotBaseline.Note;
+                row.SubstitutionsJson = slotBaseline.SubstitutionsJson;
+            }
             rowTemplate.Revision++;
             affected.Add(new SubstitutionAffectedSlot(rowTemplate.Id, row.Id, row.SlotKey, rowTemplate.Week, rowTemplate.Name));
         }
@@ -148,6 +157,8 @@ public sealed partial class TemplateService
         templateRow.Revision++;
         await AdvanceProgramRevision(templateRow.ProgramId, ct);
 
+        // A baseline keeps no repeat links, which say where the day recurs rather than what it plans.
+        var roles = existing.Where(e => e.RepeatRole is not null).ToLookup(e => e.SlotKey, e => e.RepeatRole);
         db.TemplateExercises.RemoveRange(existing);
         foreach (var bEx in baseline.Exercises)
         {
@@ -164,6 +175,7 @@ public sealed partial class TemplateService
                 SubstitutionsJson = bEx.SubstitutionsJson,
                 SourcePage = bEx.SourcePage,
                 SlotKey = bEx.SlotKey,
+                RepeatRole = roles[bEx.SlotKey].FirstOrDefault(),
                 RestSeconds = bEx.RestSeconds,
                 DemoUrl = bEx.DemoUrl ?? "",
                 DemoLinksJson = bEx.DemoLinksJson ?? "{}"

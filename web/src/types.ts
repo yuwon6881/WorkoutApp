@@ -44,17 +44,22 @@ export type ProgramWeekResetInput = ProgramDayActionInput & { confirmation: stri
 export type ProgramDay = { id: string; name: string; focus: string; block: string; phase: string; week: number; phaseWeek: number; position: number; isRestDay: boolean; exerciseCount: number; sourcePage?: number | null; progressStatus?: ProgramDayStatus | null };
 export type ProgramPhase = { id: string; name: string; block: string; weekFrom: number; weekTo: number; durationWeeks: number; completedWorkouts: number; totalWorkouts: number; complete: boolean; currentWeek?: number; skippedWorkouts?: number; sourcePageFrom?: number | null; sourcePageTo?: number | null };
 export type ProgramSummary = { id: string; name: string; weeks: number; active: boolean; revision: number; sourceImportId: string | null; days: ProgramDay[]; completedTemplateIds: string[]; nextTemplateId: string | null; lifecycleStatus?: 'standby' | 'active' | 'completed'; completedAt?: string | null; skippedTemplateIds?: string[]; phases?: ProgramPhase[]; progress?: ProgramProgress | null };
-export type Program = ProgramSummary & { workouts: Template[] };
+export type Program = ProgramSummary & {
+  workouts: Template[];
+  /** Whether a changed day must state an effort for each working set, as programs built by hand do. */
+  effortRequired?: boolean;
+};
 /// One exercise as the program editor saves it; the same fields a single-day save sends.
 export type ProgramEditExercise = {
   exerciseId: string | null; sourceName: string; note: string | null; sets: SetPrescription[]; sequenceGroup: string | null;
   substitutions: string[]; sourcePage: number | null; slotKey: string | null; restSeconds: number | null; demoUrl: string | null;
-  demoLinks: Record<string, string> | null;
+  demoLinks: Record<string, string> | null; repeatRole?: string | null;
 };
 /// A day of an edited program. An id that names a day of the program keeps that day; null makes a new one.
 export type ProgramEditDay = {
   id: string | null; week: number; name: string; focus: string | null; note: string | null; exercises: ProgramEditExercise[];
   block: string | null; phase: string | null; phaseWeek: number; isRestDay: boolean; sourcePage: number | null;
+  repeatGroup?: string | null;
 };
 export type ProgramEditInput = { name: string; revision: number; days: ProgramEditDay[]; idempotencyId: string };
 
@@ -159,7 +164,9 @@ export type DraftSet = {
   /** Kept from a saved program so a day saved back does not lose it; imports leave it out. */
   resistanceMode?: ResistanceMode;
 };
-export type DraftExercise = { repeatRole?: string | null; lineId: string; sourceName: string; exerciseId: string | null; notes: string | null; sets: DraftSet[]; sequenceGroup: string; substitutions: string[]; sourcePage?: number | null; sourceReference?: ImportSourceReference | null; uncertainty?: ImportUncertainty | null; slotKey?: string | null; restSeconds?: number | null; demoUrl?: string | null; demoLinks?: Record<string, string> | null; movementKey?: string | null };
+export type DraftExercise = { repeatRole?: string | null; lineId: string; sourceName: string; exerciseId: string | null; notes: string | null; sets: DraftSet[]; sequenceGroup: string; substitutions: string[]; sourcePage?: number | null; sourceReference?: ImportSourceReference | null; uncertainty?: ImportUncertainty | null; slotKey?: string | null; restSeconds?: number | null; demoUrl?: string | null; demoLinks?: Record<string, string> | null; movementKey?: string | null;
+  /** A saved exercise's own wording where the editor shows the library's name for it. */
+  writtenAs?: { name: string; shown: string; exerciseId: string | null } };
 export type DraftWorkout = { repeatUncertain?: boolean; repeatGroup?: string | null; lineId: string; week: number; name: string; focus: string | null; notes: string | null; exercises: DraftExercise[]; block: string | null; phase: string | null; phaseWeek: number; isRestDay: boolean; sourcePage?: number | null; sourceReference?: ImportSourceReference | null; blockId?: string | null; weekId?: string | null };
 /// sourceWeekDays is the longest week the source confirms (10 for a ten-day cycle); set by the server.
 export type ImportAlternativeMember = { id: string; name: string; dayCount: number; dayLineIds?: string[] | null; uncertainty?: ImportUncertainty | null };

@@ -53,7 +53,9 @@ export function pendingEdits(
     if (!change) return [];
     // A first library link travels with the written movement by itself, so it is not a choice here.
     const travelling = withoutFirstLink(base, change);
-    return [{ base, edited, fields: travelling ? changedFields(travelling) : [], reach: reach(base, edited) }];
+    const reached = reach(base, edited);
+    const fields = travelling ? changedFields(travelling) : [];
+    return [{ base, edited, fields: reached.recounted ? fields.filter(field => field !== 'sets') : fields, reach: reached }];
   });
 }
 

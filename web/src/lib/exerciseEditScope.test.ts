@@ -6,8 +6,10 @@ import {
   diffExercise,
   diffSets,
   fieldLabel,
-  findOccurrences
+  findOccurrences,
+  previewReach
 } from './exerciseEditScope';
+import { selectDraftExercise } from './draftExerciseSwap';
 
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({
   repMin: 8, repMax: 10, targetRpe: 8, restSeconds: null, tempo: null, loadText: null, notes: null,
@@ -202,5 +204,48 @@ describe('diffExercise', () => {
 describe('diffSets', () => {
   it('is null for identical sets', () => {
     expect(diffSets([set()], [set()])).toBeNull();
+  });
+});
+
+describe('a swap between reps and time across the program', () => {
+  const catalog = [{ ...library('bench', 'Bench Press'), trackingMode: 'reps' }, { ...library('plank', 'Plank'), trackingMode: 'duration' }] as Exercise[];
+  const linked = () => {
+    const value = draft();
+    for (const workout of value.workouts) for (const item of workout.exercises) if (item.sourceName === 'Bench Press') item.exerciseId = 'bench';
+    return value;
+  };
+  const targets = (value: ImportDraft, lineId: string) => find(value, lineId).sets.map(item => [item.repMin, item.repMax, item.rir]);
+  const plank = (base: DraftExercise) => selectDraftExercise(base, catalog[1], catalog, false);
+
+  it('brings its own targets to every day it reaches, each keeping how many sets it has', () => {
+    const start = linked();
+    find(start, 'b1-bench').sets.push(set());
+    const base = find(start, 'a1-bench');
+    const reach = previewReach(start, base, plank(base), undefined, catalog);
+    expect(reach.recounted).toBe(true);
+    const next = applyExerciseEdit(start, base, plank(base), 'program', catalog);
+    expect(targets(next, 'a2-bench')).toEqual([[30, 60, null], [30, 60, null], [30, 60, null]]);
+    expect(targets(next, 'b1-bench')).toHaveLength(4);
+  });
+
+  it('never carries seconds without the exercise, or the exercise without its seconds', () => {
+    const start = linked();
+    const base = find(start, 'a1-bench');
+    const edited = { ...plank(base), restSeconds: 30 };
+    const restOnly = applyExerciseEdit(start, base, edited, 'program', catalog, undefined, { carry: ['rest', 'sets'] });
+    expect(find(restOnly, 'a2-bench')).toMatchObject({ exerciseId: 'bench', restSeconds: 30 });
+    expect(targets(restOnly, 'a2-bench')).toEqual(targets(start, 'a2-bench'));
+    const swap = applyExerciseEdit(start, base, edited, 'program', catalog, undefined, { carry: ['library'] });
+    expect(find(swap, 'a2-bench').exerciseId).toBe('plank');
+    expect(targets(swap, 'a2-bench')[0]).toEqual([30, 60, null]);
+  });
+
+  it('carries a time typed after the swap', () => {
+    const start = linked();
+    const base = find(start, 'a1-bench');
+    const held = plank(base);
+    const edited = { ...held, sets: held.sets.map(item => ({ ...item, repMin: 45, repMax: 45 })) };
+    const next = applyExerciseEdit(start, base, edited, 'program', catalog);
+    expect(targets(next, 'a2-bench')).toEqual([[45, 45, null], [45, 45, null], [45, 45, null]]);
   });
 });

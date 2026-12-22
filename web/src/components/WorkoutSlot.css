@@ -422,7 +422,10 @@
   font-weight: 700;
 }
 
-/* The view-only program timeline inside an expanded library card. */
+/* The view-only program timeline inside an expanded library card. The card already pads it, so the
+   standalone timeline's phone inset is dropped. */
+
+.import-program-card.readonly-program-timeline { padding: 0; }
 
 .readonly-program-timeline {
   display: grid;
