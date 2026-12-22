@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './signIn';
 
+// A page may still be reading when its test ends; its handler would then fail on a response already gone.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 test('progress chart switches between empty and populated ranges without closing the exercise', async ({ page }) => {
   await signIn(page);
   const catalog = await (await page.request.get('/api/exercises')).json();
@@ -113,8 +116,7 @@ test('clearing exercise history waits for an open workout that uses it and asks 
   workoutOpen = false;
   await section.getByRole('button', { name: 'Check again', exact: true }).click();
   await section.getByRole('button', { name: 'Clear history', exact: true }).click();
-  // A clear re-reads the exercise's insight through the route above; the test must not end while
-  // that read is still in flight, or its response is disposed under the handler.
+  // A clear re-reads the exercise's insight.
   const refreshed = page.waitForResponse(response => response.url().includes(`/api/exercises/${exercise.id}/insight`));
   await confirmation.getByRole('button', { name: 'Clear history', exact: true }).click();
   await expect(confirmation).toBeHidden();

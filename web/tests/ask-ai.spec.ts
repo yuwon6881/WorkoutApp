@@ -7,6 +7,8 @@ const snapshot = { conversationId, conversationVersion: 1, state: null,
   messages: [{ role: 'user', content: 'My previous question' }, { role: 'assistant', content: 'Your saved answer.' }],
   pendingActionBatches: [] };
 
+// A page may still be reading when its test ends; its handler would then fail on a response already gone.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
 for (const width of [320, 390, 640, 768, 1024, 1440, 1920]) {
   for (const theme of ['light', 'dark']) {
