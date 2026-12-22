@@ -174,8 +174,8 @@ export function createEmptyProgramDraft(): ImportDraft {
   return { programName: '', workouts: [day] };
 }
 
-export function blankExercise(): DraftExercise {
-  const set: DraftSet = {
+export function blankSet(): DraftSet {
+  return {
     repMin: 8,
     repMax: 12,
     targetRpe: 8,
@@ -191,7 +191,10 @@ export function blankExercise(): DraftExercise {
     rir: null,
     warmup: false
   };
-  return { lineId: crypto.randomUUID(), sourceName: 'New exercise', exerciseId: null, notes: null, sets: [set], sequenceGroup: '', substitutions: [], restSeconds: 90 };
+}
+
+export function blankExercise(): DraftExercise {
+  return { lineId: crypto.randomUUID(), sourceName: 'New exercise', exerciseId: null, notes: null, sets: [blankSet()], sequenceGroup: '', substitutions: [], restSeconds: 90 };
 }
 
 export function blockIndex(weeks: Week[], index: number): number {

@@ -34,10 +34,9 @@ describe('application-owned validation', () => {
   })) });
 
   it('validates program fields before a save is sent', () => {
-    expect(validateTemplateDraft('', '', [])).toBe('Workout name is required.');
-    expect(validateTemplateDraft('Upper body', '', [exercise()])).toBeUndefined();
-    expect(validateTemplateDraft('Upper body', 'x'.repeat(121), [exercise()])).toBe('Focus must be 120 characters or fewer.');
-    expect(validateTemplateDraft('Upper body', '', [{ ...exercise(), sets: [] }])).toBe('Each exercise needs at least one set.');
+    expect(validateTemplateDraft('', [])).toBe('Workout name is required.');
+    expect(validateTemplateDraft('Upper body', [exercise()])).toBeUndefined();
+    expect(validateTemplateDraft('Upper body', [{ ...exercise(), sets: [] }])).toBe('Each exercise needs at least one set.');
   });
 
   it('allows incomplete sets while rejecting invalid values and completed reps blanks', () => {

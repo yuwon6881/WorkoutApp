@@ -19,16 +19,6 @@
 .timer-modal-toggle-btn { min-height: 48px; font-size: 15px; font-weight: 680; border-radius: var(--radius-pill); }
 .timer-modal-actions { display: flex; gap: 8px; margin-top: 8px; }
 
-/* Workout builder modal */
-.workout-builder-body { display: flex; flex-direction: column; gap: 16px; }
-.workout-builder-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.workout-builder-exercises { display: flex; flex-direction: column; gap: 14px; }
-.workout-builder-exercise-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--surface); }
-
-@media (max-width: 639px) {
-  .workout-builder-meta { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Custom select dropdown sizing & theme obedience */
 .custom-select-dropdown {
   position: fixed !important;
@@ -78,79 +68,6 @@
   box-shadow: 0 0 8px var(--accent-border-strong);
   pointer-events: none;
   z-index: 5;
-}
-
-/* Interactive substitutions */
-.import-fields > .field { min-width: 0; }
-.substitution-chips-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  width: 100%;
-}
-.substitution-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-raised);
-  border: 1px solid var(--accent-border);
-  transition: all 0.15s ease;
-  min-width: 0;
-  max-width: 100%;
-}
-.substitution-chip:hover {
-  border-color: var(--accent);
-}
-.substitution-swap-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: 0;
-  padding: 4px 4px;
-  font-size: var(--font-secondary);
-  font-weight: 550;
-  color: var(--text);
-  cursor: pointer;
-  border-radius: 999px;
-  transition: color 0.15s ease;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.substitution-swap-btn span { min-width: 0; }
-.substitution-swap-btn:hover:not(:disabled) {
-  color: var(--accent);
-}
-.substitution-chip svg.swap-icon {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-.substitution-chip .chip-remove-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--muted);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  transition: color 0.14s ease, background 0.14s ease;
-}
-
-.substitution-chip .chip-remove-btn:hover:not(:disabled) {
-  color: var(--red);
-  background: var(--red-soft);
 }
 
 .workout-plan-detail-card { display: flex; flex-direction: column; gap: 12px; }

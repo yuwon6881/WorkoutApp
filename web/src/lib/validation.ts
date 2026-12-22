@@ -116,11 +116,9 @@ function validateExercise(exercise: TemplateExercise | {
   return exercise.sets.map(set => validatePrescription(set, requireWorkingRpe, timed, maxTarget)).find(Boolean);
 }
 
-export function validateTemplateDraft(name: string, focus: string, exercises: TemplateExercise[], catalog?: readonly Exercise[]): string | undefined {
+export function validateTemplateDraft(name: string, exercises: Parameters<typeof validateExercise>[0][], catalog?: readonly Exercise[]): string | undefined {
   const nameError = validateName(name, 'Workout name');
   if (nameError) return nameError;
-  const focusError = validateText(focus, 'Focus', 120);
-  if (focusError) return focusError;
   if (exercises.length === 0) return 'Add at least one exercise.';
   if (exercises.length > 40) return 'A workout can have at most 40 exercises.';
   return exercises.map(exercise => validateExercise(exercise, true, catalog)).find(Boolean);

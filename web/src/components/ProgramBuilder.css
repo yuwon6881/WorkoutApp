@@ -267,7 +267,6 @@
 }
 .draft-day-summary-static>.day-exercise-preview{grid-column:1}
 .day-exercise-preview-compact{display:none}
-.program-day-entry .day-muscles-row{padding:0 14px 10px}
 .program-day-entry .day-editor{padding-top:0}
 
 /* Keep the day editor's chrome in place while its full exercise list scrolls in one area. */

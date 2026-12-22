@@ -14,6 +14,7 @@
 }
 .iex-prescription-toolbar .rep-mode-toggle {
   min-width: 160px;
+  margin-left: auto;
 }
 :root .import-exercise.iex-card .iex-set-grid {
   --iex-type-width: clamp(96px, 34cqi, 160px);
@@ -154,6 +155,33 @@
   height: 44px !important;
   min-height: 44px !important;
 }
+/* A tempo is written under its own set, starting where that set's reps do. */
+:root .import-exercise.iex-card .iex-set-tempo {
+  display: grid;
+  grid-template-columns: var(--iex-type-width) minmax(0, 224px);
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 10px 8px;
+}
+:root .import-exercise.iex-card .iex-set-tempo > span:first-child {
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 500;
+  text-align: right;
+}
+:root .import-exercise.iex-card .iex-set-tempo input {
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+@container set-grid (max-width: 439px) {
+  :root .import-exercise.iex-card .iex-set-tempo { padding-inline: 0; }
+}
 :root .import-exercise.iex-card .import-set-swipe-row {
   border: 0;
   border-radius: var(--radius-control);
@@ -193,6 +221,26 @@
   :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-trigger { gap: 6px; padding: 0 8px; }
   :root .import-exercise.iex-card .iex-set-row .rep-single-input-wrap,
   :root .import-exercise.iex-card .iex-set-row .rep-open-value { margin-inline: auto; }
+}
+/* A 320 px phone closes the gap around the dash, so each bound keeps its 44 px target. */
+@container set-grid (max-width: 279px) {
+  :root .import-exercise.iex-card .iex-set-row .rep-range-inputs {
+    grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr);
+    gap: 2px !important;
+  }
+  :root .import-exercise.iex-card .iex-set-row .rep-single-input-wrap,
+  :root .import-exercise.iex-card .iex-set-row .rep-open-value { width: calc((100% - 12px) / 2); }
+}
+/* The narrowest cards (a superset on a small phone) give the reps a line of their own, under the type. */
+@container set-grid (max-width: 259px) {
+  :root .import-exercise.iex-card .iex-set-head,
+  :root .import-exercise.iex-card .iex-set-row {
+    grid-template-columns: minmax(0, 1fr) 44px !important;
+    grid-template-areas: "meta rir" "reps reps" !important;
+  }
+  :root .import-exercise.iex-card .iex-set-head { grid-template-areas: "type rir" !important; }
+  :root .import-exercise.iex-card .iex-set-head .set-grid-head-reps { display: none !important; }
+  :root .import-exercise.iex-card .iex-set-tempo { grid-template-columns: auto minmax(0, 1fr); }
 }
 
 :root .import-exercise.iex-card .iex-set-footer {
@@ -270,26 +318,6 @@
   :root:root:root:root .import-exercise.iex-card .iex-set-row .rep-single-input-wrap input,
   :root:root:root:root .import-exercise.iex-card .iex-add-set {
     height: 44px !important;
-  }
-}
-
-/* The substitution chip stays compact; its remove button keeps a full-size hit area by
-   overlapping the chip's padding instead of growing the chip. */
-:root:root:root:root .import-exercise.iex-card .substitution-chip .chip-remove-btn {
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
-  min-height: 36px !important;
-  margin: -8px -8px -8px 0 !important;
-}
-
-@media (max-width: 1023px) {
-  :root:root:root:root .import-exercise.iex-card .substitution-chip .chip-remove-btn {
-    width: 44px !important;
-    height: 44px !important;
-    min-width: 44px !important;
-    min-height: 44px !important;
-    margin: -12px -12px -12px 0 !important;
   }
 }
 

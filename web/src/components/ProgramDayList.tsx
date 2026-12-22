@@ -10,6 +10,7 @@ import { DayEditor } from './ImportDayEditor';
 import { ReadOnlyDay } from './ReadOnlyDay';
 import { useEdgeAutoScroll } from './useEdgeAutoScroll';
 import { useDayBatchSave } from './useDayBatchSave';
+import { useRepRangeMemory } from './useRepRangeMemory';
 import { ExerciseBatchScopeModal } from './ExerciseBatchScopeModal';
 import { dayTitle, isGenericDayTitle } from '../lib/dayTitle';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
@@ -48,17 +49,9 @@ export function ProgramDayList({
   const dragRef = useRef<DragState | null>(null);
   const pointer = useRef<{ id: number; startY: number; lineId: string; index: number; active: boolean } | null>(null);
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
-  const repRangeMemories = useRef(new Map<string, Map<number, number>>());
   const [discardPrompt, setDiscardPrompt] = useState<string | null>(null);
 
-  const getRepRangeMemory = useCallback((exerciseLineId: string) => {
-    let memory = repRangeMemories.current.get(exerciseLineId);
-    if (!memory) {
-      memory = new Map<number, number>();
-      repRangeMemories.current.set(exerciseLineId, memory);
-    }
-    return memory;
-  }, []);
+  const getRepRangeMemory = useRepRangeMemory();
 
   const days = week?.days ?? [];
   const openDayData = openDay ? days.find(d => d.lineId === openDay) : null;

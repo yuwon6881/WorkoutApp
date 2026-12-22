@@ -68,49 +68,6 @@
   line-height: 1.3;
 }
 
-/* Builder card field trigger: quiet secondary pill */
-.superset-trigger {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 16px;
-  justify-content: flex-start;
-  gap: 8px;
-  text-align: left;
-  font-size: var(--font-secondary, 14px);
-  font-weight: 600;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  transition: background-color var(--motion-control) ease,
-              border-color var(--motion-control) ease,
-              color var(--motion-control) ease;
-}
-
-/* The smallest phones have room for the words or the icon beside the rest field, not both. */
-@media (max-width: 359px) {
-  .button.superset-trigger { padding-inline: 12px; }
-  .button.superset-trigger > svg { display: none; }
-}
-
-.superset-trigger:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-hover);
-  color: var(--text);
-}
-
-.superset-trigger.paired {
-  color: var(--accent);
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  font-weight: 650;
-}
-
-.superset-trigger.paired:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--accent-border-strong);
-}
-
 /* Class kept for tests and DOM contract; group rail is drawn by .superset-block */
 .exercise-card-superset-active {
   border-left: 1px solid var(--border);
@@ -176,8 +133,4 @@
   justify-self: end;
   min-height: 44px;
   font-size: var(--font-secondary);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .superset-trigger { transition: none; }
 }

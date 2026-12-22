@@ -1365,6 +1365,89 @@ test('the exercise library starts with the exercises being trained, latest first
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+test('a saved workout edits in the program day layout, with every control on its own line', async ({ page }) => {
+  await signIn(page);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const catalog = await (await page.request.get('/api/exercises')).json() as { id: string; name: string }[];
+  const name = `Editor layout ${Date.now()}`;
+  const sets = [1, 2].map(() => ({ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }));
+  const created = await page.request.post('/api/templates', { headers, data: { name, focus: 'Push', exercises: [
+    { exerciseId: catalog[0].id, sourceName: catalog[0].name, sets, restSeconds: 90 },
+    { exerciseId: catalog[1].id, sourceName: catalog[1].name, sets, restSeconds: 90, sequenceGroup: 'A1' },
+    { exerciseId: catalog[2].id, sourceName: catalog[2].name, sets, restSeconds: 90, sequenceGroup: 'A2' }] } });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const templateId = (await created.json()).id as string;
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  const middle = (rect: { y: number; height: number }) => rect.y + rect.height / 2;
+  try {
+    await page.goto('/workouts');
+    const card = page.locator('.routine-card').filter({ hasText: name });
+    await card.scrollIntoViewIfNeeded();
+    // The menu shares the title's line and Start closes the card on its trailing edge.
+    const [frame, title, menu, start, plan] = [await box(card), await box(card.getByRole('heading', { name, exact: true })),
+      await box(card.getByRole('button', { name: `Actions for ${name}`, exact: true })), await box(card.getByRole('button', { name: 'Start workout', exact: true })),
+      await box(card.locator('.routine-card-exercises'))];
+    expect(menu.y, 'the menu is beside the title').toBeLessThan(title.y + title.height);
+    expect(start.y, 'Start sits under the exercises').toBeGreaterThanOrEqual(plan.y + plan.height);
+    expect(Math.abs(start.x + start.width - (plan.x + plan.width)), 'Start ends where the rows do').toBeLessThanOrEqual(1);
+    expect(menu.x + menu.width).toBeLessThanOrEqual(frame.x + frame.width);
+    const width = page.viewportSize()!.width;
+    // The page's scroll handle owns the last 44 px of a narrow screen while it shows.
+    if (width < 1024) expect(menu.x + menu.width / 2, 'the menu is clear of the scroll handle').toBeLessThan(width - 44);
+    // The old label for a workout's emphasis is neither shown nor asked for.
+    await expect(card.getByText('Push', { exact: true })).toHaveCount(0);
+
+    await card.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit workout', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit workout', exact: true });
+    await expect(editor.locator('.exercise-fold')).toHaveCount(3);
+    await expect(editor.getByText('Focus', { exact: true })).toHaveCount(0);
+    await editor.locator('.exercise-fold').nth(1).click();
+    await expect(editor.locator('.exercise-fold').nth(1)).toHaveAttribute('aria-expanded', 'true');
+    for (const size of width < 640 ? [width, 320] : [width]) {
+      await page.setViewportSize({ width: size, height: page.viewportSize()!.height });
+      const rows = editor.locator('.iex-set-row').filter({ visible: true });
+      await expect(rows).toHaveCount(2);
+      const lefts: number[] = [];
+      for (const row of await rows.all()) {
+        await row.scrollIntoViewIfNeeded();
+        const reps = row.getByRole('spinbutton');
+        await expect(reps).toHaveCount(2);
+        for (const input of await reps.all()) expect((await box(input)).width, `reps can be read at ${size}px`).toBeGreaterThanOrEqual(44);
+        lefts.push((await box(reps.first())).x);
+        const remove = row.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " import-set ")][1]')
+          .locator('.import-set-remove').filter({ visible: true });
+        // A phone removes a set with a swipe; wider rows show the button, centred on the row.
+        if (size >= 640) expect(Math.abs(middle(await box(remove)) - middle(await box(reps.first()))), 'Remove lines up with its set').toBeLessThanOrEqual(1);
+      }
+      expect(Math.abs(lefts[0] - lefts[1])).toBeLessThanOrEqual(1);
+      expect(await editor.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `nothing overflows at ${size}px`).toBeTruthy();
+    }
+
+    // Closing with changes asks first; keeping them and saving leaves the hidden label as it was.
+    await editor.getByLabel('Workout name').fill(`${name} edited`);
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Keep editing', exact: true }).click();
+    await editor.getByRole('button', { name: 'Save workout', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(page.getByRole('heading', { name: `${name} edited`, exact: true })).toBeVisible();
+    const boot = await (await page.request.get('/api/bootstrap')).json() as { templates: { id: string; focus: string; exercises: { sequenceGroup?: string }[] }[] };
+    const stored = boot.templates.find(template => template.id === templateId)!;
+    expect(stored.focus).toBe('Push');
+    expect(stored.exercises.map(exercise => exercise.sequenceGroup ?? '')).toEqual(['', 'A1', 'A2']);
+
+    // Deleting is in the editor's own menu, behind a confirmation.
+    await page.getByRole('button', { name: `Actions for ${name} edited`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit workout', exact: true }).click();
+    await editor.getByRole('button', { name: `Actions for ${name} edited`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Delete workout', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete workout', exact: true }).click();
+    await expect(page.locator('.routine-card').filter({ hasText: name })).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/templates/${templateId}`, { headers }).catch(() => {});
+  }
+});
+
 test('Settings opens one section at a time, keeps it through a reload, and Back returns to the menu', async ({ page }, testInfo) => {
   await signIn(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).first().click();

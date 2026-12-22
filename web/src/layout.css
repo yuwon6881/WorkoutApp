@@ -368,23 +368,11 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 @media (max-width: 639px) {
   .day-editor { padding: 14px 12px; gap: 12px; }
   .import-program-card { padding: 14px 10px; }
-  .import-fields { padding: 10px; margin-bottom: 12px; }
   .import-exercise { padding: 10px; }
   .set-grid-wrap .rep-mode-btn { font-size: 14px; }
 }
 
 .rep-range-sep { font-size: var(--font-secondary); }
-
-.substitution-chip .substitution-swap-btn { min-height: 36px; }
-@media (max-width: 1023px) {
-  .substitution-chip .substitution-swap-btn { min-height: 44px; }
-}
-
-@media (max-width: 639px) {
-  .import-fields .import-library-field,
-  .import-fields .import-substitutions-field { flex: 1 1 100%; min-width: 0; }
-  .import-fields .import-exercise-muscles { flex: 0 0 auto; width: 100%; }
-}
 
 /* A control focused by a pointer keeps its pointer look until a real key is pressed, even when a
    lone modifier (a screenshot or window shortcut) makes the browser report it as keyboard focus.

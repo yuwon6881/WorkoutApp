@@ -47,7 +47,7 @@ export function SetTypeSelect({
   ariaLabel: string;
   name?: string;
   onChange: (type: SetType) => void;
-  /** The types this editor offers; the workout builder offers only normal and warm-up sets. */
+  /** The types offered; every one of them unless the caller has fewer. */
   types?: SetType[];
   /** A short "W1"/"M3" trigger for a set row; the menu still names each type in full. */
   compact?: boolean;

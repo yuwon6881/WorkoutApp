@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSupersetGroup, isSuperset, getSupersetPartners, pairExercises, supersetLayout, unlinkExercise } from './supersets';
+import { adjacentSupersets, getSupersetGroup, isSuperset, getSupersetPartners, pairExercises, pairLines, removeLine, supersetLayout, unlinkExercise } from './supersets';
 
 describe('supersets logic', () => {
   it('extracts superset group correctly', () => {
@@ -15,6 +15,19 @@ describe('supersets logic', () => {
     expect(isSuperset('A1')).toBe(true);
     expect(isSuperset('')).toBe(false);
     expect(isSuperset(null)).toBe(false);
+  });
+
+  it("edits an editor's rows by line and leaves no partner paired with nothing", () => {
+    const rows = ['1', '2', '3'].map(lineId => ({ lineId, sequenceGroup: '', notes: lineId }));
+    const paired = pairLines(rows, '1', '2');
+    expect(paired).toEqual([{ lineId: '1', sequenceGroup: 'A1', notes: '1' }, { lineId: '2', sequenceGroup: 'A2', notes: '2' }, rows[2]]);
+    expect(adjacentSupersets(paired).map(run => run.map(row => row.lineId))).toEqual([['1', '2'], ['3']]);
+    expect(removeLine(paired, '1')).toEqual([{ lineId: '2', sequenceGroup: '', notes: '2' }, rows[2]]);
+  });
+
+  it('keeps neighbours of different supersets, and partners that are apart, in their own runs', () => {
+    const rows = ['A1', 'A2', 'B1', '', 'B2'].map(sequenceGroup => ({ sequenceGroup }));
+    expect(adjacentSupersets(rows).map(run => run.length)).toEqual([2, 1, 1, 1]);
   });
 
   it('pairs two unlinked exercises into group A', () => {

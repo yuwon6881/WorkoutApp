@@ -738,12 +738,12 @@ for (const theme of ['dark', 'light']) {
     // The picker stays open for more picks until Done.
     await builderPicker.getByRole('button', { name: 'Done', exact: true }).click();
     // The picker collapsing changes the dialog's height; let it settle before aiming at Save.
-    await expect(editor.getByRole('textbox', { name: 'Name for exercise 1' })).toHaveValue('Barbell back squat');
+    await expect(editor.getByRole('button', { name: 'Library exercise for Barbell back squat', exact: true })).toBeVisible();
     await expect(builderPicker).toBeHidden();
     await screenshot('populated-workout-editor');
     // A list of one exercise opens it; there is nothing else to look through.
     await expect(editor.locator('.exercise-fold')).toHaveAttribute('aria-expanded', 'true');
-    await cardScreenshot(editor.locator('.workout-builder-exercise-card').first(), 'builder-card');
+    await cardScreenshot(editor.locator('.iex-card').first(), 'builder-card');
     await editor.getByRole('button', { name: 'Range', exact: true }).click();
     await screenshot('builder-range-prescriptions');
     await editor.getByRole('button', { name: 'Exact', exact: true }).click();

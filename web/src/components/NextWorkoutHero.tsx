@@ -230,7 +230,8 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
 
     // Planned workout day
     const exerciseCount = 'exerciseCount' in next ? next.exerciseCount : ('exercises' in next ? next.exercises.length : 0);
-    const focus = 'focus' in next && next.focus ? next.focus : null;
+    // Only a program labels its days, as its author wrote them.
+    const focus = program && 'focus' in next && next.focus ? next.focus : null;
     const week = 'week' in next ? next.week : (program?.progress?.currentWeek ?? 1);
 
     // Muscle crops and working sets if template exercises are known
@@ -267,8 +268,6 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
             <span className="hero-program-pill" title={`${program.name} · Week ${week}`}>
               {capProgramName(program.name)} · Week {week}
             </span>
-          ) : focus ? (
-            <span className="hero-program-pill">{focus}</span>
           ) : null}
         </>}
         counts={<>

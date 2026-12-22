@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Moon, Plus } from 'lucide-react';
-import type { DraftExercise, DraftWorkout, Exercise } from '../types';
+import type { DraftWorkout, Exercise } from '../types';
 import { exerciseCredits } from '../lib/programMuscles';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
-import { pairExercises, unlinkExercise } from '../lib/supersets';
-import { ExerciseEditor, blankExercise } from './ImportExerciseEditor';
+import { blankExercise } from '../lib/importDraftWeeks';
+import { pairLines, removeLine, unlinkLine } from '../lib/supersets';
+import { ExerciseEditor } from './ImportExerciseEditor';
+import { ExerciseGroupList } from './ExerciseGroupList';
 import { useOpenExercise } from './useOpenExercise';
-import { SupersetGroupHeader } from './SupersetTag';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
 import './ImportDaySheet.css';
 import {InlineError} from './ui/InlineError';
@@ -46,40 +47,10 @@ export function DayEditor({
     );
   };
 
-  const groups: DraftExercise[][] = [];
-  for (const exercise of draft.exercises) {
-    const prefix = exercise.sequenceGroup.trim().match(/^[A-Za-z]+/)?.[0] ?? '';
-    const previous = groups.at(-1)?.[0]?.sequenceGroup.match(/^[A-Za-z]+/)?.[0] ?? '';
-    if (prefix && prefix === previous) groups.at(-1)!.push(exercise);
-    else groups.push([exercise]);
-  }
-
-  const handlePairExercises = (idA: string, idB: string) => {
-    const updated = pairExercises(
-      draft.exercises.map(e => ({ ...e, id: e.lineId })),
-      idA,
-      idB
-    ).map(e => ({ ...e, lineId: e.id }));
-    save({ ...draft, exercises: updated });
-  };
-
-  const handleUnlinkExercise = (id: string) => {
-    const updated = unlinkExercise(
-      draft.exercises.map(e => ({ ...e, id: e.lineId })),
-      id
-    ).map(e => ({ ...e, lineId: e.id }));
-    save({ ...draft, exercises: updated });
-  };
-
   const handleRemoveExercise = (lineId: string) => {
     if (draft.exercises.length <= 1) return;
     editing.unsaved.delete(lineId);
-    const unlinked = unlinkExercise(
-      draft.exercises.map(e => ({ ...e, id: e.lineId })),
-      lineId
-    ).map(e => ({ ...e, lineId: e.id }));
-    const remaining = unlinked.filter(e => e.lineId !== lineId);
-    save({ ...draft, exercises: remaining });
+    save({ ...draft, exercises: removeLine(draft.exercises, lineId) });
   };
 
   const handleAddExercise = () => {
@@ -127,38 +98,29 @@ export function DayEditor({
           </div>
         </div>
       ) : (
-        <div className="ids-exercise-groups">
-          {groups.map((group, groupIndex) => (
-            <div className={group.length > 1 ? 'ids-superset-block superset-block' : 'ids-single-block'} key={groupIndex}>
-              {group.length > 1 && <SupersetGroupHeader sequenceGroup={group[0].sequenceGroup} count={group.length} />}
-              <div className="ids-group-exercises">
-                {group.map(exercise => (
-                  <div
-                    key={exercise.lineId}
-                    data-exercise-line={exercise.lineId}
-                    className={dimSet?.has(exercise.lineId) ? 'import-exercise-dim-wrap exercise-dimmed' : 'import-exercise-dim-wrap'}
-                  >
-                    <ExerciseEditor
-                      exercise={exercise}
-                      open={openId === exercise.lineId}
-                      onToggle={heading => toggle(exercise.lineId, heading)}
-                      exercises={exercises}
-                      allDayExercises={draft.exercises}
-                      rememberedRepWidths={getRepRangeMemory(exercise.lineId)}
-                      editing={editing}
-                      onRemove={() => handleRemoveExercise(exercise.lineId)}
-                      onPairExercises={targetLineId => handlePairExercises(exercise.lineId, targetLineId)}
-                      onUnlinkExercise={() => handleUnlinkExercise(exercise.lineId)}
-                      onCustomExerciseCreated={onCustomExerciseCreated}
-                      canRestore={restorableExerciseLineIds?.includes(exercise.lineId)}
-                      onRestore={onRestoreExercise ? () => onRestoreExercise(exercise.lineId) : undefined}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <ExerciseGroupList exercises={draft.exercises}>{exercise => (
+          <div
+            key={exercise.lineId}
+            data-exercise-line={exercise.lineId}
+            className={dimSet?.has(exercise.lineId) ? 'import-exercise-dim-wrap exercise-dimmed' : 'import-exercise-dim-wrap'}
+          >
+            <ExerciseEditor
+              exercise={exercise}
+              open={openId === exercise.lineId}
+              onToggle={heading => toggle(exercise.lineId, heading)}
+              exercises={exercises}
+              allDayExercises={draft.exercises}
+              rememberedRepWidths={getRepRangeMemory(exercise.lineId)}
+              editing={editing}
+              onRemove={() => handleRemoveExercise(exercise.lineId)}
+              onPairExercises={targetLineId => save({ ...draft, exercises: pairLines(draft.exercises, exercise.lineId, targetLineId) })}
+              onUnlinkExercise={() => save({ ...draft, exercises: unlinkLine(draft.exercises, exercise.lineId) })}
+              onCustomExerciseCreated={onCustomExerciseCreated}
+              canRestore={restorableExerciseLineIds?.includes(exercise.lineId)}
+              onRestore={onRestoreExercise ? () => onRestoreExercise(exercise.lineId) : undefined}
+            />
+          </div>
+        )}</ExerciseGroupList>
       )}
       {!draft.isRestDay && (
         <div className="ids-add-exercise-row">

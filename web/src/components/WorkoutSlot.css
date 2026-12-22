@@ -118,12 +118,16 @@
   padding: 14px 16px;
 }
 
+/* The menu's dots line up with the card's edge, as its rows and Start do; the target reaches past it.
+   Narrower screens keep it in, clear of the page's scroll handle. */
+@media (min-width: 1024px) {
+  .slot-library-zone .slot-card-controls { margin-right: -14px; }
+}
+
 /* The active plan is the page's subject, so its name is set larger than a library card's. */
 .active-slot-zone .slot-card-title h3 {
   font-size: 22px !important;
   line-height: 1.2;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
 }
 @media (max-width: 479px) {
   .active-slot-zone .slot-card-title h3 { font-size: 20px !important; }
@@ -230,12 +234,12 @@
   font-size: 16px;
   font-weight: 680;
   letter-spacing: -0.025em;
-  /* Two lines before clamping: a phone header shares its row with two 44px controls, so one
-     line cut ordinary program names short. */
+  /* Three lines before clamping: a phone header shares its row with two 44px controls, so fewer
+     cut ordinary names short on the narrowest screens. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
 }

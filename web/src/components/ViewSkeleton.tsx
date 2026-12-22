@@ -81,7 +81,10 @@ export function ViewSkeleton({ label, view = 'overview' }: { label: string; view
           <div className="view-skeleton-program-section" aria-hidden="true">
             <Skeleton className="view-skeleton-section-title" />
             <div className="view-skeleton-cards">
-              {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="skeleton-panel view-skeleton-library-card" />)}
+              <Skeleton className="skeleton-panel view-skeleton-library-card" />
+            </div>
+            <div className="view-skeleton-cards view-skeleton-workouts">
+              {Array.from({ length: 2 }, (_, index) => <Skeleton key={index} className="skeleton-panel view-skeleton-library-card" />)}
             </div>
           </div>
         </>

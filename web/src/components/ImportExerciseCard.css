@@ -94,3 +94,13 @@
   :root .iex-library-trigger.button { width: 100%; }
   .iex-card .exercise-demo-pill span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* In a superset on a phone the card is too narrow for the whole phrase; the button keeps its full name. */
+@container import-exercise (max-width: 319px) {
+  .iex-library-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Narrower still, the button takes its own line and the whole phrase fits again. */
+@container import-exercise (max-width: 279px) {
+  .iex-setup { flex-wrap: wrap; justify-content: flex-end; }
+  .iex-library-field { flex-basis: 100%; }
+  .iex-library-long { position: static; width: auto; height: auto; clip-path: none; }
+}

@@ -69,8 +69,7 @@
 
 /* Column labels are printed once in the head; each control keeps its own accessible name. */
 .set-grid-row .rep-prescription-label,
-.set-grid-row .rpe-field > span:first-child,
-.set-grid-row .set-tempo-field > span:first-child {
+.set-grid-row .rpe-field > span:first-child{
   position: absolute;
   width: 1px;
   height: 1px;
@@ -103,12 +102,6 @@
   min-width: 0;
   margin: 0;
   justify-self: center;
-}
-
-.set-grid-row .set-tempo-field {
-  grid-area: tempo;
-  margin: 0;
-  min-width: 0;
 }
 
 .set-grid-row input {
@@ -198,8 +191,6 @@
 }
 
 .set-grid-head-rir { grid-area: rir; text-align: center; text-transform: none; letter-spacing: -0.005em; }
-.set-grid-head-tempo { grid-area: tempo; text-align: center; text-transform: none; letter-spacing: -0.005em; }
-
 
 /* The mode switch belongs to the exercise, separate from the numeric column labels. */
 .set-grid-wrap .set-grid-head {
@@ -215,7 +206,6 @@
   .set-grid-wrap .set-grid-head { justify-content: flex-end; }
   .set-grid-head-reps { margin-left: auto; }
 }
-.set-grid-head-tempo { display: none; }
 .set-grid-wrap .set-grid-row {
   grid-template-columns: 144px minmax(0, 1fr) 44px;
   grid-template-areas: "meta reps rir" "tempo tempo tempo";
@@ -243,14 +233,6 @@
   letter-spacing: -0.005em;
 }
 .set-grid-row .rpe-field { justify-self: end; }
-.set-grid-row .set-tempo-field { max-width: 160px; }
-.set-grid-row .set-tempo-field > span:first-child {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  clip: auto;
-}
 .set-grid-list.import-sets { gap: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .set-grid-wrap .import-set-swipe-row,
 .set-grid-wrap .import-set.warmup-row .import-set-swipe-row {
@@ -304,7 +286,6 @@
   }
   .set-grid-typed.set-grid-wrap .set-grid-row { grid-template-columns: 144px minmax(0, 1fr) 44px; grid-template-areas: "meta reps rir"; }
 }
-
 
 @container set-grid (min-width: 250px) and (max-width: 599px) {
   .set-grid-wrap:not(.set-grid-typed) .set-grid-row {

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Dumbbell, FileText, Play, Plus, Trash2, Zap } from 'lucide-react';
+import { ArrowRight, Dumbbell, FileText, Play, Plus } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
 import { api } from '../lib/api';
 import { createEmptyProgramDraft } from '../lib/importDraftWeeks';
 import { slotItemId, slotItemName, type SlotItem } from '../lib/activeSlot';
 import { resumableImport } from '../lib/importSelection';
+import { editWorkoutDraft, newWorkoutDraft, workoutDraftInput, type WorkoutDraft } from '../lib/workoutEditorDraft';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { MenuButton, MenuItem } from './ui/MenuButton';
-import { WorkoutEditorModal, type WorkoutDraft } from './WorkoutEditorModal';
+import { WorkoutEditorModal } from './WorkoutEditorModal';
 import { ProgramBuilderPage } from './ProgramBuilderPage';
 import { ProgramEditPage } from './ProgramEditPage';
 import { RoutineCard } from './RoutineCard';
@@ -76,20 +77,12 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
 
   const open = (template?: Template) => {
     createAttempt.current = null;
-    setDraft(template
-      ? { id: template.id, name: template.name, focus: template.focus, revision: template.revision, exercises: structuredClone(template.exercises), canRestore: template.canRestore, isLegacyBaseline: template.isLegacyBaseline }
-      : { id: null, name: '', focus: '', revision: null, exercises: [] });
+    setDraft(template ? editWorkoutDraft(template) : newWorkoutDraft());
   };
 
   async function save(savedDraft: WorkoutDraft) {
     setBusy(true);
-    const input = {
-      name: savedDraft.name.trim(), focus: savedDraft.focus.trim(), note: null, revision: savedDraft.revision,
-      exercises: savedDraft.exercises.map(e => ({ exerciseId: e.exerciseId, sourceName: e.sourceName || e.name, note: e.note || null, sets: e.sets,
-        sequenceGroup: e.sequenceGroup || null, substitutions: e.substitutions ?? [], sourcePage: e.sourcePage ?? null,
-        slotKey: e.slotKey ?? null, restSeconds: e.restSeconds ?? null, demoUrl: e.demoUrl ?? null,
-        demoLinks: e.demoLinks ?? null }))
-    };
+    const input = workoutDraftInput(savedDraft);
     try {
       let saved: Template;
       if (savedDraft.id) {
@@ -271,13 +264,9 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
         </div>}
         {libraryTemplates.length ? <div className="routine-library-list">{libraryTemplates.map(template => {
           const item: SlotItem = { kind: 'template', template };
-          return <RoutineCard key={template.id} template={template} exercises={exercises} onEdit={() => open(template)}
-            hasActiveWorkout={hasActiveWorkout} activeTemplateId={activeTemplateId}
-            onStart={() => onPreview(template.id)} dragProps={dragProps(item, 'library')}
-            menu={<MenuButton label={`Actions for ${template.name}`} triggerClassName="slot-card-menu-trigger" portal>
-              <MenuItem disabled={slot.busy} onClick={() => slot.activate(item)}><Zap size={14} />Make active</MenuItem>
-              <MenuItem destructive disabled={slot.busy} onClick={() => slot.remove(item)}><Trash2 size={14} />Delete workout</MenuItem>
-            </MenuButton>} />;
+          return <RoutineCard key={template.id} template={template} exercises={exercises} busy={slot.busy}
+            hasActiveWorkout={hasActiveWorkout} activeTemplateId={activeTemplateId} onStart={() => onPreview(template.id)}
+            onActivate={() => slot.activate(item)} onEdit={() => open(template)} onDelete={() => slot.remove(item)} dragProps={dragProps(item, 'library')} />;
         })}</div>
           : libraryPrograms.length === 0 && (
             <section className="panel pp-library-empty-card" aria-label="Workout library empty">
@@ -304,6 +293,7 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
 
     {drag && <SlotDragGhost drag={drag} />}
     {slot.confirmation && <SlotConfirmDialog confirmation={slot.confirmation} onCancel={slot.cancel} onConfirm={slot.confirm} />}
-    {draft && <WorkoutEditorModal initialDraft={draft} exercises={exercises} busy={busy} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
+    {draft && <WorkoutEditorModal initialDraft={draft} exercises={exercises} busy={busy} onSave={save} onDelete={remove} onClose={() => setDraft(null)}
+      onCustomExerciseCreated={onChanged} />}
   </>;
 }

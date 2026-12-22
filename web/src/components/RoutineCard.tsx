@@ -1,60 +1,56 @@
-import { Fragment, useMemo, type HTMLAttributes, type ReactNode } from 'react';
-import { ArrowRight, GripVertical, Pencil } from 'lucide-react';
+import type { HTMLAttributes } from 'react';
+import { Pencil, Play, Trash2, Zap } from 'lucide-react';
 import type { Exercise, Template } from '../types';
-import { getWorkoutMuscles } from '../lib/muscles';
+import { lineThumbMuscle } from '../lib/muscleThumbTarget';
+import { showTimedTarget } from '../lib/setDuration';
 import { showReps, showSetCount } from '../lib/training';
 import { Button } from './ui/Button';
+import { MenuItem } from './ui/MenuButton';
+import { MuscleThumb } from './MuscleThumb';
+import { SlotCardHeader } from './SlotCardHeader';
 import './RoutineCard.css';
-import { showTimedTarget } from '../lib/setDuration';
 
-const LISTED_EXERCISES = 2;
+const LISTED_EXERCISES = 3;
 
-/// A saved workout in the library: what it trains, what is in it, and one action to start it.
-export function RoutineCard({ template, exercises, onEdit, onStart, hasActiveWorkout = false, activeTemplateId = null, dragProps, menu }: {
-  template: Template; exercises: Exercise[]; onEdit: () => void; onStart: () => void;
+/// A saved workout in the library, built like the saved programs above it: the same heading with
+/// everything rarer behind its menu, then what is in it, and one action to start it.
+export function RoutineCard({ template, exercises, busy, onStart, onActivate, onEdit, onDelete, hasActiveWorkout = false, activeTemplateId = null, dragProps }: {
+  template: Template; exercises: Exercise[]; busy: boolean;
+  onStart: () => void; onActivate: () => void; onEdit: () => void; onDelete: () => void;
   hasActiveWorkout?: boolean; activeTemplateId?: string | null;
-  dragProps?: HTMLAttributes<HTMLElement>; menu?: ReactNode;
+  dragProps?: HTMLAttributes<HTMLElement>;
 }) {
-  const muscles = useMemo(() => getWorkoutMuscles(template.exercises, exercises), [template.exercises, exercises]);
   const setCount = template.exercises.reduce((total, exercise) => total + exercise.sets.filter(set => !set.warmup).length, 0);
   const exerciseCount = template.exercises.length;
-  const meta = [
-    template.focus.trim(),
-    `${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'}`,
-    showSetCount(setCount)
-  ].filter(Boolean);
   const hidden = exerciseCount - LISTED_EXERCISES;
+  const inProgress = hasActiveWorkout && activeTemplateId === template.id;
 
-  // The body lays itself out by the card's own width: a library grid can hold a narrow card on a wide screen.
-  return <section {...dragProps} className="panel routine-card"><div className="routine-card-body">
-    <div className="routine-card-head">
-      {dragProps && <span className="slot-card-grip" data-slot-grip aria-hidden="true"><GripVertical size={16} /></span>}
-      <div className="routine-card-title">
-        <h2>{template.name}</h2>
-        <p className="routine-card-meta">{meta.map((part, i) => <Fragment key={part}>{i > 0 && ' · '}<span>{part}</span></Fragment>)}</p>
-      </div>
-    </div>
-    <div className="routine-card-controls">
-      <Button variant="tertiary" className="routine-card-edit" aria-label={`Edit ${template.name}`} onClick={onEdit}><Pencil size={17} /></Button>
-      {menu}
-    </div>
-    {muscles.length > 0 && <div className="day-muscles-row" aria-label="Targeted muscles">
-      {muscles.slice(0, 5).map(m => <span key={m} className="muscle-chip">{m}</span>)}
-      {muscles.length > 5 && <span className="muscle-chip muscle-chip-overflow" title={muscles.slice(5).join(', ')}>+{muscles.length - 5}</span>}
-    </div>}
+  return <section {...dragProps} className="panel slot-card routine-card">
+    <SlotCardHeader title={template.name}
+      meta={`${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} · ${showSetCount(setCount)}`}
+      menuLabel={`Actions for ${template.name}`}
+      menu={<>
+        <MenuItem disabled={busy} onClick={onActivate}><Zap size={14} />Make active</MenuItem>
+        <MenuItem disabled={busy} onClick={onEdit}><Pencil size={14} />Edit workout</MenuItem>
+        <MenuItem destructive disabled={busy} onClick={onDelete}><Trash2 size={14} />Delete workout</MenuItem>
+      </>} />
     <ol className="routine-card-exercises">
       {template.exercises.slice(0, LISTED_EXERCISES).map(e => {
         const working = e.sets.filter(set => !set.warmup);
-        const timed = exercises.find(exercise => exercise.id === e.exerciseId)?.trackingMode === 'duration';
+        const library = exercises.find(exercise => exercise.id === e.exerciseId);
+        const target = !working[0] ? '—' : library?.trackingMode === 'duration' ? showTimedTarget(working[0]) : showReps(working[0]);
         return <li key={e.id}>
-        <span>{e.name}</span>
-        <small>{working.length} × {working[0] ? timed ? showTimedTarget(working[0]) : showReps(working[0]) : '—'}</small>
-      </li>;
+          <MuscleThumb muscle={lineThumbMuscle(e.name, library) ?? ''} shade={1} aspect={1} className="routine-card-thumb" />
+          <span className="routine-card-exercise">{e.name}</span>
+          <small>{working.length} × {target}</small>
+        </li>;
       })}
-      {hidden > 0 && <li className="routine-card-more"><span>+{hidden} more</span></li>}
     </ol>
-    <Button className="routine-card-start" disabled={hasActiveWorkout && activeTemplateId !== template.id} onClick={onStart}>
-      {hasActiveWorkout && activeTemplateId === template.id ? 'Continue workout' : 'Start workout'}<ArrowRight size={17} />
-    </Button>
-  </div></section>;
+    <div className="routine-card-foot">
+      {hidden > 0 && <span className="routine-card-more">+{hidden} more</span>}
+      <Button className="routine-card-start" disabled={hasActiveWorkout && !inProgress} onClick={onStart}>
+        <Play size={14} fill="currentColor" />{inProgress ? 'Continue workout' : 'Start workout'}
+      </Button>
+    </div>
+  </section>;
 }

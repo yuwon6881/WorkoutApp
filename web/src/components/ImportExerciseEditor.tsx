@@ -1,61 +1,13 @@
-import { useState } from 'react';
-import { AlertTriangle, ArrowLeftRight, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
-import type { CustomExerciseCreated, DraftExercise, DraftSet, Exercise } from '../types';
-import { targetReserve } from '../lib/liveAdjustment';
-import { restOptions, targetRirLabel } from '../lib/training';
-import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
-import { Button } from './ui/Button';
-import { CardFeedback } from './ui/CardFeedback';
-import { DemoLink } from './ui/DemoLink';
-import { Select } from './ui/Select';
-import { RpeControl } from './ui/RpeControl';
-import { WarmupRirNote } from './ui/WarmupRirNote';
-import { SetTypeSelect } from './ui/SetTypeSelect';
-import { RepModeToggle, RepPrescriptionControl } from './ui/RepPrescriptionControl';
-import { TextAreaField } from './ui/Field';
-import { Modal } from './ui/Modal';
-import { ExerciseLibrary } from './Exercises';
-import { GymAvailabilityBadge } from './GymAvailabilityBadge';
-import { CustomExerciseModal } from './CustomExerciseModal';
-import { ExerciseFold } from './ExerciseFold';
-import { SwipeableRow } from './ui/SwipeableRow';
-import { toggleRepMode, usesRepRange } from '../lib/repMode';
-import { lineThumbMuscle } from '../lib/muscleThumbTarget';
-import { plannedRestSeconds } from '../lib/setSummary';
-import { ImportSetNotes } from './ImportSetNotes';
-import './SetPrescriptionGrid.css';
-import './ProgramBuilder.css';
-import './PrescriptionCardLayout.css';
-import './ImportExerciseCard.css';
-import './ImportExerciseSets.css';
-import { MenuButton, MenuItem } from './ui/MenuButton';
-import { getSupersetGroup, isSuperset } from '../lib/supersets';
-import { SupersetModal } from './SupersetModal';
-import { SupersetPosition } from './SupersetTag';
-import { useTrackRir } from '../lib/trackRir';
+import type { DraftExercise, Exercise } from '../types';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
+import { ExercisePrescriptionCard } from './ExercisePrescriptionCard';
 import { useExerciseDraft } from './useExerciseDraft';
-import { exercisesForWrittenName } from '../lib/machineVariants';
-import {
-  type SetType,
-  getSetType,
-  cleanTechniqueNotes,
-  applySetType,
-  hasOpenReps
-} from '../lib/importSetTypes';
 
-export function blankSet(): DraftSet {
-  return { repMin: 8, repMax: 12, targetRpe: 8, restSeconds: null, tempo: null, loadText: null, notes: null, repsSource: 'userEdited', rpeSource: 'userEdited', restSource: 'userEdited', repsText: null, restText: null, rir: null, warmup: false };
-}
-
-export function blankExercise(): DraftExercise {
-  return { lineId: crypto.randomUUID(), sourceName: 'New exercise', exerciseId: null, restSeconds: 90, notes: null, sequenceGroup: '', substitutions: [], sets: [blankSet()] };
-}
-
+/// An exercise of a program day. Its edits are held here, marked Edited, until the day's one Save,
+/// then committed with a scope.
 export function ExerciseEditor({ exercise: saved, open, onToggle, exercises, allDayExercises, rememberedRepWidths, editing, onRemove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, canRestore, onRestore }: {
-  /// The exercise as last saved. Edits are held here until Save, then committed with a scope.
+  /// The exercise as last saved.
   exercise: DraftExercise;
-  /// Folded, the exercise is one line saying what it plans; its held edits stay with it.
   open: boolean;
   onToggle: (heading: HTMLElement) => void;
   exercises: Exercise[];
@@ -69,330 +21,30 @@ export function ExerciseEditor({ exercise: saved, open, onToggle, exercises, all
   canRestore?: boolean;
   onRestore?: () => Promise<void>;
 }) {
-  const trackRir = useTrackRir();
-  const { exercise, setExercise: onChange, dirty, discard } = useExerciseDraft(saved, editing.unsaved);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [createdExercise, setCreatedExercise] = useState<Exercise | null>(null);
-  const [supersetModalOpen, setSupersetModalOpen] = useState(false);
-  const [isRestoring, setIsRestoring] = useState(false);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
-  const editSet = (index: number, patch: Partial<DraftSet>) =>
-    onChange({ ...exercise, sets: exercise.sets.map((set, current) => current === index ? { ...set, ...patch } : set) });
-
-  const removeSet = (index: number) => {
-    const shiftedWidths = [...rememberedRepWidths.entries()]
-      .filter(([setIndex]) => setIndex !== index)
-      .map(([setIndex, width]) => [setIndex > index ? setIndex - 1 : setIndex, width] as const);
-    rememberedRepWidths.clear();
-    for (const [setIndex, width] of shiftedWidths) rememberedRepWidths.set(setIndex, width);
-    onChange({ ...exercise, sets: exercise.sets.filter((_, current) => current !== index) });
+  const { exercise, setExercise, dirty, discard } = useExerciseDraft(saved, editing.unsaved);
+  // The default is reached by restoring the saved row (when it differs) and dropping the held edits;
+  // otherwise they would keep masking the restore.
+  const restoreSaved = canRestore ? onRestore : undefined;
+  const restore = async () => {
+    await restoreSaved?.();
+    discard();
   };
 
-  const changeSetType = (index: number, newType: SetType) => {
-    const patch = applySetType(exercise.sets[index], newType);
-    let newSets = exercise.sets.map((s, i) => i === index ? { ...s, ...patch } : s);
-    if (newType === 'warmup') {
-      newSets = newSets.map((s, i) => i < index && !s.warmup ? { ...s, warmup: true, targetRpe: null, rir: null, rpeSource: 'userEdited', notes: cleanTechniqueNotes(s.notes) } : s);
-    } else {
-      newSets = newSets.map((s, i) => i > index && s.warmup ? { ...s, warmup: false, targetRpe: s.targetRpe ?? 8, notes: cleanTechniqueNotes(s.notes), rpeSource: 'userEdited' } : s);
-    }
-    onChange({ ...exercise, sets: newSets });
-  };
-
-  const selected = exercises.find(option => option.id === exercise.exerciseId)
-    || (createdExercise?.id === exercise.exerciseId ? createdExercise : null)
-    || (exercise.sourceName ? exercises.find(option => option.name.toLowerCase() === exercise.sourceName.toLowerCase() || option.aliases.some(a => a.toLowerCase() === exercise.sourceName.toLowerCase())) : undefined);
-  const unspecifiedMachine = editing.keepWrittenName && !!exercise.exerciseId && exercisesForWrittenName(exercise.sourceName, exercises).length > 1;
-  const repRange = usesRepRange(exercise.sets.filter(set => !hasOpenReps(set)));
-  // A hold or hang is prescribed in seconds, as it is in the builder and the workout.
-  const timed = selected?.trackingMode === 'duration';
-  const selectExercise = (selectedExercise: Exercise | undefined) => {
-    if (selectedExercise) onChange(selectDraftExercise(exercise, selectedExercise, exercises, editing.keepWrittenName));
-    setPickerOpen(false);
-  };
-  const select = (exerciseId: string | null) =>
-    selectExercise(exerciseId ? exercises.find(item => item.id === exerciseId) : undefined);
-
-  // Edits are held in this card until Save, so the default is reached by restoring the saved row
-  // (when it differs) and dropping the held edits; otherwise they would keep masking the restore.
-  const savedRestorable = Boolean(canRestore && onRestore);
-  const restoreAvailable = savedRestorable || dirty;
-  const handleRestore = async () => {
-    if (isRestoring) return;
-    if (!savedRestorable || !onRestore) {
-      discard();
-      return;
-    }
-    setIsRestoring(true);
-    setRestoreError(null);
-    try {
-      await onRestore();
-      discard();
-    } catch (err) {
-      setRestoreError(err instanceof Error ? err.message : 'Could not restore exercise.');
-    } finally {
-      setIsRestoring(false);
-    }
-  };
-
-  const currentGroup = getSupersetGroup(exercise.sequenceGroup);
-  const isPaired = isSuperset(exercise.sequenceGroup);
-  const partners = isPaired ? allDayExercises.filter(e => e.lineId !== exercise.lineId && getSupersetGroup(e.sequenceGroup) === currentGroup) : [];
-  const partnerNames = partners.map(p => draftExerciseName(p, exercises)).join(', ');
-  const title = draftExerciseName(exercise, exercises);
-  const groupExercises = allDayExercises.filter(e => getSupersetGroup(e.sequenceGroup) === currentGroup);
-  const exercisePos = groupExercises.findIndex(e => e.lineId === exercise.lineId) + 1;
-
-  const rest = plannedRestSeconds(exercise);
-
-  return <div className={`import-exercise iex-card ${open ? 'iex-open' : ''} ${isPaired ? 'exercise-card-superset-active' : ''}`}
-    data-exercise-card data-import-exercise={exercise.lineId}>
-    <ExerciseFold
-      name={title}
-      muscle={lineThumbMuscle(title, selected)}
-      sets={exercise.sets}
-      restSeconds={rest}
-      timed={timed}
-      badge={partners.length > 0
-        ? <SupersetPosition group={currentGroup} position={exercisePos || 1} partnerNames={partnerNames} />
-        : undefined}
-      status={exercise.exerciseId ? undefined : <span className="exercise-fold-status"><AlertTriangle size={13} aria-hidden="true" />Not linked</span>}
-      edited={dirty}
-      open={open}
-      onToggle={onToggle}
-    />
-    {open && <>
-      {restoreError && (
-        <CardFeedback className="restore-error" message={restoreError} action={{ label: 'Retry', onClick: () => void handleRestore() }} />
-      )}
-      <div className="iex-setup">
-        <div className="iex-library-field">
-          <Button variant="secondary" className="iex-library-trigger" aria-haspopup="dialog" data-import-field="library"
-            disabled={isRestoring}
-            aria-label={`Library exercise for ${title}`} onClick={() => setPickerOpen(true)}>
-            <ArrowLeftRight size={15} aria-hidden="true" />
-            <span className="import-library-name">
-              {!exercise.exerciseId ? 'Link to library' : !selected || selected.name === title ? 'Swap exercise' : selected.name}
-            </span>
-          </Button>
-        </div>
-        <div className="iex-rest-field" data-import-field="rest">
-          <Select
-            name={`exercise-rest-${exercise.lineId}`}
-            ariaLabel={`Rest timer for ${title}`}
-            title="Rest timer"
-            icon={<Timer size={14} className="rest-timer-icon" />}
-            value={rest ?? 90}
-            options={restOptions(rest)}
-            onChange={val => onChange({ ...exercise, restSeconds: Number(val) })}
-          />
-        </div>
-        <DemoLink url={exercise.demoUrl} exerciseName={exercise.sourceName} />
-        <MenuButton
-          label={`Actions for ${title}`}
-          triggerClassName="iex-menu-trigger"
-          icon={isRestoring ? <Loader2 size={16} className="spin" /> : undefined}
-        >
-          <MenuItem onClick={() => setSupersetModalOpen(true)}>
-            <Link2 size={14} />
-            <span>{isPaired ? `Superset options (Group ${currentGroup})` : 'Pair into superset'}</span>
-          </MenuItem>
-          {isPaired && (
-            <MenuItem onClick={onUnlinkExercise}>
-              <Unlink2 size={14} />
-              <span>Unlink from superset</span>
-            </MenuItem>
-          )}
-          {restoreAvailable && (
-            <MenuItem disabled={isRestoring} onClick={() => void handleRestore()}>
-              <RotateCcw size={14} />
-              <span>Restore default</span>
-            </MenuItem>
-          )}
-          {onRemove && (
-            <MenuItem destructive disabled={allDayExercises.length <= 1 || isRestoring} onClick={onRemove}>
-              <Trash2 size={14} />
-              <span>Delete exercise</span>
-            </MenuItem>
-          )}
-        </MenuButton>
-      </div>
-      <div className="iex-meta">
-        {unspecifiedMachine && <span className="muted">The program does not specify the machine type. Check the linked exercise.</span>}
-        <GymAvailabilityBadge exerciseId={exercise.exerciseId} />
-        {selected && (
-          <div className="import-exercise-muscles iex-muscle-badges" aria-label={`Target muscles: ${[selected.muscle, ...(selected.secondaryMuscles ?? [])].filter(Boolean).join(', ')}`}>
-            <span className="pill pill-accent">{selected.muscle || 'Full body'}</span>
-            {selected.secondaryMuscles && selected.secondaryMuscles.length > 0 && (
-              <span className="pill pill-muted">{selected.secondaryMuscles[0]}</span>
-            )}
-            {selected.secondaryMuscles && selected.secondaryMuscles.length > 1 && (
-              <span className="pill pill-muted pill-overflow" title={selected.secondaryMuscles.slice(1).join(', ')}>
-                +{selected.secondaryMuscles.length - 1}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="iex-sets-col">
-        <div className="iex-prescription-toolbar">
-          <span>{timed ? 'Time targets' : 'Rep targets'}</span>
-          <RepModeToggle
-              range={repRange}
-              label={`${timed ? 'Time' : 'Rep'} target for ${title}`}
-              onChange={range => onChange({
-                ...exercise,
-                sets: toggleRepMode(exercise.sets, range, rememberedRepWidths)
-                  .map(set => hasOpenReps(set)
-                    ? set
-                    : { ...set, repsText: null, repsSource: 'userEdited' })
-              })}
-            />
-        </div>
-        <div className={`set-grid-wrap set-grid-typed iex-set-grid ${repRange ? 'set-grid-range' : 'set-grid-exact'} ${!trackRir ? 'iex-no-rir' : ''}`}>
-        <div className="set-grid-head iex-set-head">
-          <span className="set-grid-head-type" aria-hidden="true">Set type</span>
-          <span className="set-grid-head-reps">
-            <span aria-hidden="true">{timed ? 'Seconds' : 'Reps'}</span>
-
-          </span>
-          {trackRir && <span className="set-grid-head-rir" aria-hidden="true">RIR</span>}
-        </div>
-        <ol className="import-sets set-grid-list iex-set-list" aria-label={`Set prescriptions for ${title}`} data-import-field="sets">
-          {exercise.sets.map((set, index) => {
-            const effortLabel = targetRirLabel(set);
-            const setDisplayNumber = exercise.sets
-              .slice(0, index + 1)
-              .filter(s => !!s.warmup === !!set.warmup).length;
-            const remove = <Button variant="destructive" className="import-set-remove" aria-label={`Remove ${set.warmup ? 'warm-up' : 'set'} ${setDisplayNumber}`} onClick={() => removeSet(index)}>
-              <Trash2 size={15} /><span className="sr-only">Delete</span>
-            </Button>;
-            return <li className={`import-set ${set.warmup ? 'warmup-row' : ''}`} key={index}>
-              <SwipeableRow className="import-set-swipe-row" actions={remove} desktopActions={remove} actionsWidth={72} actionsLabel={`Actions for ${set.warmup ? 'warm-up' : 'set'} ${setDisplayNumber}`}>
-                <div className="import-set-content set-grid-row iex-set-row" data-import-set-index={index}>
-                  <div className="import-set-heading">
-                    <SetTypeSelect
-                      name={`set-type-${exercise.lineId}-${index}`}
-                      ariaLabel={`Set ${setDisplayNumber} type for ${title}`}
-                      type={getSetType(set)}
-                      number={setDisplayNumber}
-                      onChange={type => changeSetType(index, type)}
-                    />
-                  </div>
-                  <div className="import-set-fields">
-                    <RepPrescriptionControl
-                      repMin={set.repMin}
-                      repMax={set.repMax}
-                      range={repRange}
-                      nameMin={`rep-min-${exercise.lineId}-${index}`}
-                      nameMax={`rep-max-${exercise.lineId}-${index}`}
-                      nameSingle={`rep-${exercise.lineId}-${index}`}
-                      dataImportIndex={index}
-                      labelPrefix={`${title} ${set.warmup ? 'warm-up' : 'set'} ${setDisplayNumber}`}
-                      openReps={!timed && hasOpenReps(set)}
-                      seconds={timed}
-                      onChange={({ repMin, repMax }) =>
-                        editSet(index, { repMin, repMax, repsText: null, repsSource: 'userEdited' })
-                      }
-                    />
-                    {!trackRir || timed ? null : set.warmup ? <WarmupRirNote dataImportIndex={index} /> : <div className="field rpe-field" data-import-field="targetRpe" data-import-set-index={index}>
-                      <span>RIR</span>
-                      <RpeControl
-                        name={`target-rir-${exercise.lineId}-${index}`}
-                        ariaLabel={`Target RIR for ${title} set ${setDisplayNumber}`}
-                        value={effortLabel ? Math.round(targetReserve(set)) : null}
-                        printedTarget={effortLabel?.replace(/ RIR$/, '')}
-                        onChange={value => editSet(index, {
-                          targetRpe: value !== null && value < 5 ? 10 - value : null,
-                          rir: value !== null ? (value >= 5 ? '5+' : String(value)) : null,
-                          rpeSource: 'userEdited'
-                        })}
-                      />
-                    </div>}
-                  </div>
-                </div>
-              </SwipeableRow>
-            </li>;
-          })}
-        </ol>
-        <ImportSetNotes sets={exercise.sets} />
-        </div>
-        <div className="import-set-footer iex-set-footer">
-          <Button variant="secondary" className="import-add-set iex-add-set" disabled={exercise.sets.length >= 24} onClick={() => {
-            const previous = exercise.sets.at(-1) ?? blankSet();
-            const previousWidth = rememberedRepWidths.get(exercise.sets.length - 1);
-            if (previousWidth !== undefined && previousWidth > 0) rememberedRepWidths.set(exercise.sets.length, previousWidth);
-            onChange({ ...exercise, sets: [...exercise.sets, { ...previous, warmup: false,
-              targetRpe: timed || (!previous.warmup && previous.rir?.trim()) ? null : previous.targetRpe ?? 8,
-              rir: timed || previous.warmup ? null : previous.rir,
-              repsSource: 'userEdited', rpeSource: 'userEdited', restSource: 'userEdited' }] });
-          }}>
-            <Plus size={15} />Add another set
-          </Button>
-        </div>
-      </div>
-      <TextAreaField name={`exercise-notes-${exercise.lineId}`} className="iex-notes" label="Description"
-        value={exercise.notes ?? ''} placeholder="Cues, tempo or coaching notes"
-        autoGrow maxLength={1000}
-        onChange={event => onChange({ ...exercise, notes: event.target.value })} />
-    </>}
-
-    {pickerOpen && <Modal title={`Choose exercise for ${title.length > 32 ? `${title.slice(0, 30)}…` : title}`} wide onClose={() => setPickerOpen(false)}>
-      <div className="modal-body import-library-picker">
-        <p>Search the catalog by exercise, equipment, muscle, movement pattern, or alias.</p>
-        <ExerciseLibrary
-          exercises={exercises}
-          action={exercise.exerciseId ? 'swap' : 'map'}
-          currentExerciseId={exercise.exerciseId}
-          preferredNames={exercise.substitutions ?? []}
-          onSelect={id => select(id)}
-        />
-      </div>
-      <div className="modal-actions">
-        <Button variant="secondary" onClick={() => setCustomOpen(true)}>
-          <Plus size={15} />Create custom exercise
-        </Button>
-        <Button variant="primary" onClick={() => setPickerOpen(false)}>Done</Button>
-      </div>
-    </Modal>}
-
-    {customOpen && (
-      <CustomExerciseModal
-        initialName={/\b(?:weak\s+point|your\s+choice|pick\s+one|choose\s+one)\b|^N\/?A$/i.test(exercise.sourceName) || isPlaceholderName(exercise.sourceName) ? '' : exercise.sourceName}
-        onClose={() => setCustomOpen(false)}
-        onExerciseCreated={async (newExercise: CustomExerciseCreated) => {
-          // Reload the account-owned library before mapping so the exercise picker and mapping
-          // endpoint both observe the server-created row. A failed map is retried by the modal
-          // with the same ID; it never submits a second create request. The row is linked from
-          // the created exercise itself: this handler still holds the library as it was before
-          // the reload, where the new exercise does not exist yet.
-          await onCustomExerciseCreated?.();
-          const created = customAsExercise(newExercise);
-          setCreatedExercise(created);
-          selectExercise(created);
-          setCustomOpen(false);
-          setPickerOpen(false);
-        }}
-      />
-    )}
-
-    {supersetModalOpen && (
-      <SupersetModal
-        open={supersetModalOpen}
-        onClose={() => setSupersetModalOpen(false)}
-        currentExerciseId={exercise.lineId}
-        currentExerciseName={exercise.sourceName}
-        currentSequenceGroup={exercise.sequenceGroup}
-        candidates={allDayExercises.map(e => ({
-          id: e.lineId,
-          name: e.sourceName,
-          sequenceGroup: e.sequenceGroup
-        }))}
-        onPair={targetId => onPairExercises(targetId)}
-        onUnlink={onUnlinkExercise}
-      />
-    )}
-  </div>;
+  return <ExercisePrescriptionCard
+    exercise={exercise}
+    onChange={setExercise}
+    edited={dirty}
+    keepWrittenName={editing.keepWrittenName}
+    open={open}
+    onToggle={onToggle}
+    exercises={exercises}
+    allExercises={allDayExercises}
+    rememberedRepWidths={rememberedRepWidths}
+    onRemove={onRemove}
+    canRemove={allDayExercises.length > 1}
+    onPairExercises={onPairExercises}
+    onUnlinkExercise={onUnlinkExercise}
+    onCustomExerciseCreated={onCustomExerciseCreated}
+    onRestore={restoreSaved || dirty ? restore : undefined}
+  />;
 }

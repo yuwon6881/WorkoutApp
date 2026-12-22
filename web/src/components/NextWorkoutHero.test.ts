@@ -104,8 +104,20 @@ describe('NextWorkoutHero', () => {
 
     expect(html).toContain('Upper Body Hypertrophy');
     expect(html).toContain('6</strong> exercises');
-    expect(html).toContain('Target: <strong>Chest &amp; Back</strong>');
+    // Only a program's author labels a day; a workout saved on its own is known by its name.
+    expect(html).not.toContain('Target:');
+    expect(html).not.toContain('Chest &amp; Back');
     expect(html).not.toContain('working sets');
+  });
+
+  it('keeps the label a program gave its day', () => {
+    const data = mockBootstrap({
+      activeProgram: mockProgram(),
+      nextWorkout: { id: 'day-1', name: 'Upper Body Hypertrophy', focus: 'Chest & Back', week: 3, position: 0, exerciseCount: 6 },
+      templates: []
+    });
+    const html = renderToStaticMarkup(React.createElement(NextWorkoutHero, { data, onStart: () => {}, onResume: () => {}, onProgram: () => {} }));
+    expect(html).toContain('Target: <strong>Chest &amp; Back</strong>');
   });
 
   it('renders authoritative planned working sets when full template is available', () => {

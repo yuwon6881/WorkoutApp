@@ -3,6 +3,8 @@ export interface ExerciseWithGroup {
   sequenceGroup?: string | null;
 }
 
+type ExerciseLine = { lineId: string; sequenceGroup: string };
+
 const GROUP_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const;
 
 export function getSupersetGroup(sequenceGroup?: string | null): string {
@@ -92,6 +94,34 @@ export function unlinkExercise<T extends ExerciseWithGroup>(
     }
     return e;
   });
+}
+
+/// Pairing for an editor's exercises, which are known by their line rather than an id.
+const byLine = <T extends ExerciseLine>(exercises: T[], change: (rows: (T & { id: string })[]) => (T & { id: string })[]): T[] => {
+  const groups = new Map(change(exercises.map(exercise => ({ ...exercise, id: exercise.lineId }))).map(row => [row.id, row.sequenceGroup]));
+  return exercises.map(exercise => ({ ...exercise, sequenceGroup: groups.get(exercise.lineId) ?? '' }));
+};
+
+export const pairLines = <T extends ExerciseLine>(exercises: T[], lineA: string, lineB: string): T[] =>
+  byLine(exercises, rows => pairExercises(rows, lineA, lineB));
+
+export const unlinkLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
+  byLine(exercises, rows => unlinkExercise(rows, line));
+
+/// Takes an exercise out, leaving no partner behind paired with nothing.
+export const removeLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
+  unlinkLine(exercises, line).filter(exercise => exercise.lineId !== line);
+
+/// Exercises in order, with neighbours of one superset gathered into one run.
+export function adjacentSupersets<T extends { sequenceGroup?: string | null }>(exercises: T[]): T[][] {
+  const runs: T[][] = [];
+  for (const exercise of exercises) {
+    const group = getSupersetGroup(exercise.sequenceGroup);
+    const last = runs.at(-1);
+    if (group && last && getSupersetGroup(last[0].sequenceGroup) === group) last.push(exercise);
+    else runs.push([exercise]);
+  }
+  return runs;
 }
 
 export interface SupersetSlot {

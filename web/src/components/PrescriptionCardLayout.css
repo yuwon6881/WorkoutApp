@@ -1,96 +1,15 @@
-/* The whole card shares one header and clearly separated coaching and prescription areas. */
-.import-exercise .import-fields {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  gap: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
-}
-
-.import-exercise .import-exercise-notes {
-  margin-top: 12px !important;
-  padding: 0 0 0 12px;
-  border: 0;
-  border-left: 2px solid var(--accent-border);
-  border-radius: 0;
-  background: transparent;
-  gap: 8px;
-}
-.import-exercise .import-exercise-notes > span:first-child {
-  color: var(--muted);
-  font-weight: 650;
-}
+/* What every exercise card of an editor shares, whichever shell it sits in. */
 .import-exercise .set-grid-wrap {
   padding-top: 14px;
   border-top: 1px solid var(--section-border);
-}
-/* Outrank the shared dark secondary-button surface, which deliberately removes its border. */
-:root .import-exercise .button.secondary.import-library-trigger,
-.import-exercise .import-rest-field .custom-select-trigger {
-  background: var(--control-surface);
-  border: 1px solid var(--control-border);
-}
-:root .import-exercise .button.secondary.import-library-trigger:hover:not(:disabled),
-.import-exercise .import-rest-field .custom-select-trigger:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-hover);
-}
-:root .import-exercise .button.secondary.import-library-trigger:focus-visible,
-.import-exercise .import-rest-field .custom-select-trigger:focus-visible,
-.import-exercise .import-rest-field .custom-select-trigger.active {
-  border-color: var(--accent);
 }
 .import-exercise .import-exercise-muscles .pill-muted {
   background: var(--control-surface);
   border-color: var(--control-border);
   color: var(--muted);
 }
-.import-exercise .import-substitutions-field {
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-}
-.import-exercise .substitution-chips-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  width: 100%;
-}
-.import-exercise .import-exercise-notes textarea {
-  min-height: 54px;
-  background: var(--control-surface);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  padding: 10px 12px;
-  line-height: 1.5;
-  color: var(--text);
-  transition: border-color var(--motion-control) ease,
-              background-color var(--motion-control) ease,
-              box-shadow var(--motion-control) ease;
-}
-.import-exercise .import-exercise-notes textarea:focus {
-  background: var(--surface);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft-glow);
-}
-.import-exercise .import-exercise-notes textarea.auto-grow-textarea { max-height: none; overflow-y: hidden; resize: none; }
 .import-exercise .set-grid-wrap { margin-top: 14px; }
 .import-exercise .import-set-footer { max-width: none; margin-top: 10px; }
-.import-exercise .import-library-trigger { min-height: 44px; border-radius: var(--radius-control); }
-.import-exercise .substitution-chip {
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  transition: border-color var(--motion-control) ease,
-              background-color var(--motion-control) ease;
-}
-.import-exercise .substitution-chip:hover {
-  border-color: var(--border-hover);
-  background: var(--surface-hover);
-}
 .import-exercise-muscles {
   display: inline-flex;
   align-items: center;
@@ -99,11 +18,7 @@
   align-self: center;
 }
 @media (max-width: 639px) {
-  .import-exercise .builder-exercise-heading { grid-template-columns: minmax(0, 1fr) auto; }
-  .builder-exercise-heading .topbar-actions { justify-content: flex-end; }
-  .import-exercise .builder-exercise-heading:has(.exercise-demo-pill) { grid-template-columns: minmax(0, 1fr); }
   .import-exercise .import-add-set { background: transparent; border-style: dashed; }
-  .import-exercise .import-fields { margin-bottom: 12px; }
 
   .set-grid-wrap .set-grid-head {
     justify-content: flex-end;
@@ -112,15 +27,5 @@
     margin-left: auto;
   }
 }
-/* Notes and settings sit beside the prescriptions only when the exercise card itself is wide
-   enough for both: the day dialog stops at 750 px on any screen, so a window-width rule squeezed
-   the sets into a third of it and gave large screens taller set rows than a tablet. */
-.import-exercise:not(.workout-builder-exercise-card) { container: import-exercise / inline-size; }
-@media (min-width: 1200px) {
-  .workout-builder-exercise-card > .set-grid-wrap { margin-top: 14px; }
-  .workout-builder-exercise-card > .import-set-footer { margin-top: 10px; }
-  .workout-builder-exercise-card > .import-exercise-notes { margin-top: 14px; }
-  .import-exercise.workout-builder-exercise-card .import-exercise-notes textarea { min-height: 76px; }
-}
-
-.import-exercise .import-library-trigger.issue-focus { outline: none; border-color: var(--accent) !important; background: var(--accent-soft) !important; box-shadow: none; animation: none; }
+/* The card answers to its own width: a superset or the day dialog can hold a narrow one on a wide screen. */
+.import-exercise { container: import-exercise / inline-size; }
