@@ -5,10 +5,12 @@ import { ApiError, api } from '../lib/api';
 import { canEnterPerSide } from '../lib/equipmentGroups';
 import { loadAdjustable } from '../lib/exerciseLoads';
 import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
-import { chartMetricLabel, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric } from '../lib/exerciseMetrics';
+import { chartMetricLabel, chartMetricsFor, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric } from '../lib/exerciseMetrics';
+import { showSetDuration } from '../lib/setDuration';
 import { useTrackRir } from '../lib/trackRir';
 import { showSetCount, showVolume } from '../lib/training';
 import { showExerciseWeight, weightBasisDescription, type WithWeightBasis } from '../lib/weightBasis';
+import { loadSummary } from '../lib/workoutLogging';
 import { ExerciseFacts } from './ExerciseFacts';
 import { ExerciseGymAvailability } from './ExerciseGymAvailability';
 import { ExerciseHistoryEmpty, ExerciseProgressEmpty } from './ExerciseEmptyState';
@@ -30,13 +32,6 @@ import { ExerciseHistorySkeleton, ExerciseProgressSkeleton } from './ExerciseDet
 import './ExerciseDetail.css';
 
 type DetailTab = 'progress' | 'history' | 'setup';
-
-const metricOptions: { value: ChartMetric; label: string }[] = [
-  { value: 'estimated1rm', label: 'Estimated 1RM' },
-  { value: 'load', label: 'Heaviest load' },
-  { value: 'volume', label: 'Session volume' },
-  { value: 'reps', label: 'Reps' }
-];
 
 const rangeOptions = [
   { value: '1m', label: 'Last month' },
@@ -192,21 +187,27 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
 }) {
   const [selectedMetric, setSelectedMetric] = useState<ChartMetric | null>(null);
   const trackRir = useTrackRir();
-  const metric = selectedMetric ?? defaultChartMetric(insight.points);
   const load = (kg: number | null | undefined) => showExerciseWeight(kg, unit, basis);
   const volume = (kg: number | null | undefined) => showVolume(kg ?? null, unit);
   const otherResistanceRecords = insight.addedLoadPrKg != null || insight.assistanceReductionPrKg != null || insight.systemLoadPrKg != null;
   const showExternalRecord = insight.externalLoadPrKg != null && !(insight.loadModel === 'external'
     && !otherResistanceRecords && insight.heaviestKg === insight.externalLoadPrKg);
+  // Older rep records stay when an exercise becomes a timed one, and holds when it goes back.
+  const hasRepRecords = insight.estimated1RmKg != null || insight.heaviestKg != null || insight.repPr != null
+    || insight.largestSessionVolumeKg != null || otherResistanceRecords || insight.externalLoadPrKg != null;
+  const hasHolds = insight.longestHoldSeconds != null;
+  const metrics = chartMetricsFor(insight, hasRepRecords);
+  const metric = selectedMetric && metrics.includes(selectedMetric) ? selectedMetric : defaultChartMetric(insight.points, metrics);
+  const holdLoad = insight.longestHoldWeightKg == null ? null
+    : loadSummary({ name: insight.name, loadModel: insight.loadModel, weightBasis: basis.weightBasis }, insight.longestHoldWeightKg, unit);
+  const note = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
 
   const chartPoints = useMemo(() => insight.points.map(point => ({
     key: `${point.sessionId}-${point.date}`, day: point.date, date: dateLabel(point.date), value: metricValue(point, metric),
     missingDetail: metric === 'estimated1rm' && point.estimated1RmKg == null ? missingEstimateDetail(point, unit, basis, trackRir) : undefined
   })), [insight.points, metric, unit, basis, trackRir]);
 
-  // Preserve older rep records if the exercise changed tracking mode.
-  if (insight.trackingMode === 'duration' && insight.estimated1RmKg == null && insight.heaviestKg == null
-    && insight.repPr == null && insight.largestSessionVolumeKg == null && !otherResistanceRecords && insight.externalLoadPrKg == null) {
+  if (insight.trackingMode === 'duration' && !hasRepRecords && !hasHolds) {
     return <>
       <h3>Timed progress</h3>
       <p>{insight.sessions} {insight.sessions === 1 ? 'workout' : 'workouts'} · {insight.setCount} working {insight.setCount === 1 ? 'set' : 'sets'}</p>
@@ -218,10 +219,11 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
     <div className="section-heading">
       <h3>Progress</h3>
       <div className="detail-selectors">
-        <label className="field"><span>Metric</span>
+        {metrics.length > 1 && <label className="field"><span>Metric</span>
           <Select name="progress-metric-select" label="Progress metric" value={metric}
-            onChange={value => setSelectedMetric(value as ChartMetric)} options={metricOptions} />
-        </label>
+            onChange={value => setSelectedMetric(value as ChartMetric)}
+            options={metrics.map(value => ({ value, label: chartMetricLabel(value) }))} />
+        </label>}
         {insight.totalHistoryRows > 1 && <label className="field"><span>Range</span>
           <Select name="progress-range-select" label="Progress range" value={range}
             onChange={value => onRange(value as string)} options={rangeOptions} />
@@ -234,10 +236,15 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
       onViewVolume={() => setSelectedMetric('volume')}
       onShowAll={range === 'all' ? undefined : () => onRange('all')}
       format={value => formatMetricValue(value, metric, unit, basis)}
+      formatTick={metric === 'hold' ? showSetDuration : undefined}
       points={chartPoints} />
     {insight.partialVolume && insight.points.some(point => point.volumeKg != null)
       && <p className="muted detail-note">* Volume is partial because one or more logged loads were unknown.</p>}
     <div className="detail-record-grid">
+      {insight.longestHoldSeconds != null && <Record label="Longest hold" value={showSetDuration(insight.longestHoldSeconds)}
+        note={note(holdLoad === 'BW' ? null : holdLoad, dateLabel(insight.longestHoldDate))} />}
+      {insight.heaviestHoldKg != null && <Record label="Heaviest hold" value={`${insight.loadModel === 'full_bodyweight' ? '+' : ''}${load(insight.heaviestHoldKg)}`}
+        note={note(showSetDuration(insight.heaviestHoldSeconds), dateLabel(insight.heaviestHoldDate))} />}
       {/* A record with no logged load behind it (a rep-only movement) is left out, not shown as a dash. */}
       {insight.estimated1RmKg != null && <Record label="Estimated 1RM" value={showEstimate(insight.estimated1RmKg, unit, basis)}
         note={dateLabel(insight.estimated1RmDate)} />}
@@ -247,7 +254,7 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
         note={dateLabel(insight.largestSetVolumeDate)} />}
       {insight.largestSessionVolumeKg != null && <Record label="Session volume PR" value={volume(insight.largestSessionVolumeKg)}
         note={dateLabel(insight.largestSessionVolumeDate)} />}
-      <Record label="Most reps" value={insight.repPr ?? '—'} note={insight.repPr != null ? dateLabel(insight.repPrDate) : undefined} />
+      {(insight.repPr != null || !hasHolds) && <Record label="Most reps" value={insight.repPr ?? '—'} note={insight.repPr != null ? dateLabel(insight.repPrDate) : undefined} />}
       <Record label="Sessions" value={insight.sessions > 0 ? insight.sessions : '—'} note={insight.sessions > 0 ? 'completed workouts' : undefined} />
       <Record label="Last performed" value={dateLabel(insight.lastPerformedDate)}
         note={insight.setCount > 0 ? `${insight.setCount} working sets` : undefined} />

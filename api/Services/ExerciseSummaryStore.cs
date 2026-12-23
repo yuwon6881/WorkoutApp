@@ -72,7 +72,7 @@ internal static class ExerciseSummaryStore
         var finishedIds = finished.Keys.ToList();
         var rows = await db.SessionExercises.AsNoTracking()
             .Where(x => finishedIds.Contains(x.SessionId) && x.ExerciseId != null)
-            .Select(x => new ExerciseSessionSummaryBuilder.Row(x.Id, x.SessionId, x.ExerciseId!.Value, x.LoadModel, x.PrescriptionJson))
+            .Select(x => new ExerciseSessionSummaryBuilder.Row(x.Id, x.SessionId, x.ExerciseId!.Value, x.NameSnapshot, x.LoadModel, x.PrescriptionJson))
             .ToListAsync(ct);
         var sets = new List<ExerciseSessionSummaryBuilder.Set>();
         foreach (var chunk in rows.Select(x => x.Id).Chunk(1000))

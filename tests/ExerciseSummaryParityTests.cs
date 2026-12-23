@@ -152,7 +152,7 @@ public sealed class ExerciseSummaryParityTests
         {
             var load = random.Next(20) == 0 ? (double?)null : 40 + 2.5 * random.Next(0, 40);
             var done = !skipped && random.Next(8) != 0;
-            int? duration = random.Next(40) == 0 ? 30 : null;
+            int? duration = random.Next(40) == 0 ? 15 * random.Next(1, 5) : null;
             // A logged set needs reps or a time; an unlogged or timed one may have neither.
             int? reps = (duration is not null || !done) && random.Next(3) == 0 ? null : random.Next(1, 15);
             h.Db.Sets.Add(new CompletedSet

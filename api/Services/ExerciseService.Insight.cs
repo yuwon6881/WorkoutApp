@@ -42,6 +42,10 @@ public sealed partial class ExerciseService
         var mostReps = repsOnly
             ? await Earliest(logged.Where(x => x.MaxReps != null).OrderByDescending(x => x.MaxReps), ct)
             : await Earliest(logged.Where(x => x.MaxLoadedReps != null).OrderByDescending(x => x.MaxLoadedReps), ct);
+        var longestHold = await Earliest(logged.Where(x => x.LongestHoldSeconds != null)
+            .OrderByDescending(x => x.LongestHoldSeconds).ThenByDescending(x => x.LongestHoldHardnessKg ?? double.MinValue), ct);
+        var heaviestHold = await Earliest(logged.Where(x => x.HeaviestHoldKg != null)
+            .OrderByDescending(x => x.HeaviestHoldKg).ThenByDescending(x => x.HeaviestHoldSeconds), ct);
         var last = await logged.OrderByDescending(x => x.FinishedAt).ThenByDescending(x => x.SessionId)
             .Select(x => (DateTime?)x.FinishedAt).FirstOrDefaultAsync(ct);
         // Rep maxes name a load, so they read only movements whose entered load is the load moved.
@@ -59,7 +63,9 @@ public sealed partial class ExerciseService
             repsOnly ? mostReps?.MaxReps : mostReps?.MaxLoadedReps, Day(mostReps),
             last is { } lastAt ? LocalDay(lastAt, zone) : null, (totals?.Partial ?? 0) > 0, [], [], 0, sessions, sessions,
             totals?.External, totals?.Added, totals?.Assistance, totals?.System, clears,
-            meta.Category, meta.WeightBasis, meta.TrackingMode, meta.SecondaryMuscles, repMaxes);
+            meta.Category, meta.WeightBasis, meta.TrackingMode, meta.SecondaryMuscles, repMaxes, null,
+            longestHold?.LongestHoldSeconds, longestHold?.LongestHoldWeightKg, Day(longestHold),
+            heaviestHold?.HeaviestHoldKg, heaviestHold?.HeaviestHoldSeconds, Day(heaviestHold));
     }
 
     /// The highest value first, then the workout that reached it first.
@@ -107,10 +113,10 @@ public sealed partial class ExerciseService
         }
         var named = inRangeRows.Join(db.Workouts.AsNoTracking(), s => s.SessionId, w => w.Id, (s, w) => new { s, w.Name });
         var rows = await named.OrderBy(x => x.s.FinishedAt).ThenBy(x => x.s.SessionId)
-            .Select(x => new { x.s.SessionId, x.s.FinishedAt, x.Name, x.s.Estimated1RmKg, x.s.BestLoadKg, x.s.VolumeKg, x.s.RowReps, x.s.Partial, x.s.RowRir })
+            .Select(x => new { x.s.SessionId, x.s.FinishedAt, x.Name, x.s.Estimated1RmKg, x.s.BestLoadKg, x.s.VolumeKg, x.s.RowReps, x.s.Partial, x.s.RowRir, x.s.LongestHoldSeconds })
             .ToListAsync(ct);
         var inRange = rows.Select(x => new ExerciseMetricPoint(LocalDay(x.FinishedAt, zone), x.SessionId, x.Name,
-                x.Estimated1RmKg, x.BestLoadKg, x.VolumeKg, x.RowReps, x.Partial, x.RowRir))
+                x.Estimated1RmKg, x.BestLoadKg, x.VolumeKg, x.RowReps, x.Partial, x.RowRir, x.LongestHoldSeconds))
             .Where(x => x.Date >= cutoff).ToList();
         return lifetime with
         {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultChartMetric, formatMetricValue, missingEstimateDetail, showEstimate } from './exerciseMetrics';
+import { chartMetricsFor, defaultChartMetric, formatMetricValue, missingEstimateDetail, showEstimate } from './exerciseMetrics';
 
 describe('exercise metric formatting', () => {
   it('keeps the half kilogram of a logged load at and above 100 kg', () => {
@@ -27,6 +27,16 @@ describe('exercise metric formatting', () => {
     const point = { date: '2026-10-06', sessionId: 'w-1', sessionName: 'Full Body', estimated1RmKg: null, loadKg: null, volumeKg: null, reps: 4, partial: true };
     expect(defaultChartMetric([point])).toBe('reps');
     expect(defaultChartMetric([])).toBe('estimated1rm');
+  });
+
+  it('charts holds for a timed exercise, and beside the rest where sets of reps were logged too', () => {
+    const reps = ['estimated1rm', 'load', 'volume', 'reps'];
+    expect(chartMetricsFor({ trackingMode: 'duration', longestHoldSeconds: 90 }, false)).toEqual(['hold']);
+    expect(chartMetricsFor({ trackingMode: 'duration', longestHoldSeconds: 90 }, true)).toEqual(['hold', ...reps]);
+    expect(chartMetricsFor({ trackingMode: 'reps', longestHoldSeconds: 90 }, true)).toEqual([...reps, 'hold']);
+    expect(chartMetricsFor({ trackingMode: 'reps' }, true)).toEqual(reps);
+    expect(defaultChartMetric([], ['hold'])).toBe('hold');
+    expect(formatMetricValue(90, 'hold', 'kg', {})).toBe('1:30');
   });
 
   it('explains the effective rep limit for the displayed set and offers volume when known', () => {

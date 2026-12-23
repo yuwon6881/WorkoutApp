@@ -17,7 +17,8 @@ public record CustomExerciseView(Guid Id, string Name, string Muscle, string Equ
     string WeightBasis = WeightBases.Total);
 
 public record ExerciseMetricPoint(DateOnly Date, Guid SessionId, string SessionName,
-    double? Estimated1RmKg, double? LoadKg, double? VolumeKg, int? Reps, bool Partial, string? Rir = null);
+    double? Estimated1RmKg, double? LoadKg, double? VolumeKg, int? Reps, bool Partial, string? Rir = null,
+    int? HoldSeconds = null);
 
 public record ExerciseHistorySet(Guid Id, double? WeightKg, int? Reps, int? DurationSeconds,
     double? Rpe, string? Rir, bool Warmup, string ResistanceMode);
@@ -44,7 +45,9 @@ public record ExerciseInsight(Guid Id, string Name, string Muscle, string Equipm
     double? SystemLoadPrKg = null, List<ExerciseHistoryClearView>? HistoryClears = null,
     string Category = ExerciseCategories.FreeWeights, string WeightBasis = WeightBases.Total,
     string TrackingMode = TrackingModes.Reps, List<string>? SecondaryMuscles = null,
-    List<RepMaxRecord>? RepMaxes = null, int? PointsTotal = null);
+    List<RepMaxRecord>? RepMaxes = null, int? PointsTotal = null,
+    int? LongestHoldSeconds = null, double? LongestHoldWeightKg = null, DateOnly? LongestHoldDate = null,
+    double? HeaviestHoldKg = null, int? HeaviestHoldSeconds = null, DateOnly? HeaviestHoldDate = null);
 
 public record ExerciseClearPreview(Guid ExerciseId, string Name, int AffectedWorkouts, int AffectedSets,
     bool HasActiveWorkout, bool CanClear, string? ActiveWorkoutName = null, long HistoryRevision = 0);

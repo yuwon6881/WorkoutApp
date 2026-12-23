@@ -7,9 +7,12 @@ internal static class ExerciseRecordsSummary
     public sealed record Dated(double? Value, string? Date);
     public sealed record HeaviestSet(double? Weight, int? Reps, string? Date);
 
+    public sealed record Hold(int Seconds, double? Weight, string? Date);
+
     public sealed record Records(
         int Sessions, string? FirstLogged, string? LastPerformed, Dated? BestEstimated1rm, HeaviestSet? HeaviestSet,
-        Dated? MostReps, Dated? BestSessionVolume, bool PartialVolume);
+        Dated? MostReps, Dated? BestSessionVolume, bool PartialVolume,
+        Hold? LongestHold = null, Hold? HeaviestHold = null);
 
     public static async Task<Records?> Read(ExerciseService exercises, Guid exerciseId, string unit, CancellationToken ct)
     {
@@ -24,7 +27,11 @@ internal static class ExerciseRecordsSummary
             insight.RepPr is null ? null : new Dated(insight.RepPr, Date(insight.RepPrDate)),
             insight.LargestSessionVolumeKg is null ? null
                 : new Dated(AiToolUnits.Weight(insight.LargestSessionVolumeKg, unit), Date(insight.LargestSessionVolumeDate)),
-            insight.PartialVolume);
+            insight.PartialVolume,
+            insight.LongestHoldSeconds is not { } longest ? null
+                : new Hold(longest, AiToolUnits.Weight(insight.LongestHoldWeightKg, unit), Date(insight.LongestHoldDate)),
+            insight.HeaviestHoldSeconds is not { } heaviest ? null
+                : new Hold(heaviest, AiToolUnits.Weight(insight.HeaviestHoldKg, unit), Date(insight.HeaviestHoldDate)));
     }
 
     private static string? Date(DateOnly? date) => date?.ToString("yyyy-MM-dd");

@@ -27,7 +27,7 @@ public sealed class GetExerciseProgressTool : IAiTool
         "earlierSetsPastTargetBy is how many reps closer to failure than prescribed an earlier set of the same exercise went in that session; " +
         "a lower result on a later set after that is carried-over fatigue, not lost strength. " +
         "allTimeRecords cover every completed session of the exercise, not only those listed; a full-bodyweight movement's " +
-        "weight there is bodyweight plus added load, and technique sets and timed holds do not count toward records. " +
+        "weight there is bodyweight plus added load, and technique sets do not count toward records. A timed set counts only toward longestHold and heaviestHold, which last 'seconds'. " +
         "The next recommendation is calculated when the next workout starts.";
 
     public string Name => "get_exercise_progress";
@@ -35,7 +35,7 @@ public sealed class GetExerciseProgressTool : IAiTool
         "Get the progression of one exercise set by set: each working set's weight, reps, and RIR across recent sessions, " +
         "its target, the app's suggestion and reason, effort carried over from earlier sets, the live suggestion in a workout " +
         "in progress, the estimated 1RM trend, and all-time records (best estimated 1RM, heaviest set, most reps, " +
-        "best session volume, each dated). Pass setNumber to focus on one working set across more sessions.";
+        "best session volume, longest and heaviest timed hold, each dated). Pass setNumber to focus on one working set across more sessions.";
 
     public JsonObject ParametersSchema => new()
     {

@@ -21,9 +21,37 @@ function render(overrides: Partial<ExerciseInsight> = {}) {
 }
 
 describe('exercise detail records', () => {
+  const timed: Partial<ExerciseInsight> = { trackingMode: 'duration', estimated1RmKg: null, heaviestKg: null, repPr: null,
+    largestSetVolumeKg: null, largestSessionVolumeKg: null, externalLoadPrKg: null };
+
+  it('gives a timed exercise its longest and heaviest hold, and nothing about reps', () => {
+    const markup = render({ ...timed, longestHoldSeconds: 90, longestHoldWeightKg: 10, longestHoldDate: '2026-10-28',
+      heaviestHoldKg: 20, heaviestHoldSeconds: 45, heaviestHoldDate: '2026-10-27' });
+    expect(markup).toContain('<span class="stat-label">Longest hold</span><strong>1:30</strong><small>10 kg · Oct 28, 2026</small>');
+    expect(markup).toContain('<span class="stat-label">Heaviest hold</span><strong>20 kg</strong><small>0:45 · Oct 27, 2026</small>');
+    for (const absent of ['Most reps', '1RM', 'Open History', 'Metric']) expect(markup).not.toContain(absent);
+  });
+
+  it('leaves out a weight that was never entered', () => {
+    const markup = render({ ...timed, longestHoldSeconds: 60, longestHoldWeightKg: null, longestHoldDate: '2026-10-28' });
+    expect(markup).toContain('<strong>1:00</strong><small>Oct 28, 2026</small>');
+    expect(markup).not.toContain('Heaviest hold');
+  });
+
+  it('says what a weight did on a bodyweight hold', () => {
+    const markup = render({ ...timed, name: 'Dead hang', loadModel: 'full_bodyweight', longestHoldSeconds: 40, longestHoldWeightKg: 15,
+      longestHoldDate: '2026-10-28', heaviestHoldKg: 15, heaviestHoldSeconds: 40, heaviestHoldDate: '2026-10-28' });
+    expect(markup).toContain('<strong>+15 kg</strong>');
+    expect(markup).not.toContain('BW');
+  });
+
+  it('keeps rep records beside the holds of an exercise logged both ways', () => {
+    const markup = render({ longestHoldSeconds: 30, longestHoldDate: '2026-10-28' });
+    for (const label of ['Longest hold', 'Most reps', 'Estimated 1RM', 'Metric']) expect(markup).toContain(label);
+  });
+
   it('directs timed workouts to recorded durations without suggesting a strength estimate', () => {
-    const markup = render({ trackingMode: 'duration', estimated1RmKg: null, heaviestKg: null, repPr: null,
-      largestSessionVolumeKg: null, externalLoadPrKg: null });
+    const markup = render(timed);
     expect(markup).toContain('Open History');
     expect(markup).not.toContain('1RM');
     expect(markup).toContain('3 working sets');

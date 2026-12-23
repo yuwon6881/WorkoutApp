@@ -71,7 +71,15 @@ internal static class LegacyInsight
             ? strengthSets.Where(x => x.Reps is > 0).OrderByDescending(x => x.Reps).FirstOrDefault()
             : setRecords.OrderByDescending(x => x.Set.Reps).Select(x => x.Set).FirstOrDefault();
         var last = history.FirstOrDefault();
-        var points = chronological.Select(x => new ExerciseMetricPoint(x.Date, x.SessionId, x.Name, x.E1rm, x.Load, x.Volume, x.Reps, x.Partial, x.Rir)).ToList();
+        // Timed sets by date, so the first of equals is the one that got there first.
+        var holds = sets.Where(x => x.DurationSeconds is > 0 && SetTechniques.IsStrengthEvidence(techniques[x.SessionExerciseId], x.Position)).ToList();
+        double Harder(CompletedSet set) => byExercise[set.SessionExerciseId].LoadModel == LoadModels.RepsOnly ? 0
+            : set.WeightKg is not { } kg ? double.MinValue : set.ResistanceMode == ResistanceModes.Assistance ? -kg : kg;
+        var longestHold = holds.OrderByDescending(x => x.DurationSeconds).ThenByDescending(Harder).FirstOrDefault();
+        var heaviestHold = holds.Where(x => x.WeightKg > 0 && x.ResistanceMode != ResistanceModes.Assistance)
+            .OrderByDescending(x => x.WeightKg).ThenByDescending(x => x.DurationSeconds).FirstOrDefault();
+        var points = chronological.Select(x => new ExerciseMetricPoint(x.Date, x.SessionId, x.Name, x.E1rm, x.Load, x.Volume, x.Reps, x.Partial, x.Rir,
+            holds.Where(hold => byExercise[hold.SessionExerciseId].SessionId == x.SessionId).Max(hold => hold.DurationSeconds))).ToList();
         var repMaxes = exercise.LoadModel == LoadModels.External
             ? ExerciseRepMaxes.From(setRecords.Select(x => (x.Set.Id, x.Set.Reps, x.Set.Rir, x.Set.Rpe, x.Load!.Value, SetDay(x.Set))))
             : [];
@@ -95,7 +103,8 @@ internal static class LegacyInsight
             systemLoads.Count == 0 ? null : systemLoads.Max(), [],
             exercise.Category, exercise.WeightBasis, TrackingModes.Normalize(exercise.TrackingMode),
             CatalogService.NormalizeMuscles(exercise.Muscle, string.IsNullOrWhiteSpace(exercise.SecondaryMusclesJson) ? [] : Json.Read<List<string>>(exercise.SecondaryMusclesJson)),
-            repMaxes);
+            repMaxes, null, longestHold?.DurationSeconds, longestHold?.WeightKg, longestHold is null ? null : SetDay(longestHold),
+            heaviestHold?.WeightKg, heaviestHold?.DurationSeconds, heaviestHold is null ? null : SetDay(heaviestHold));
         return new Result(lifetime, points, historyRows);
     }
 }

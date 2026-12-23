@@ -903,7 +903,22 @@ namespace Workout.Api.Data.Migrations
                     b.Property<DateTime>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<double?>("HeaviestHoldKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("HeaviestHoldSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<double?>("LargestSetVolumeKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("LongestHoldHardnessKg")
+                        .HasColumnType("double precision");
+
+                    b.Property<int?>("LongestHoldSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("LongestHoldWeightKg")
                         .HasColumnType("double precision");
 
                     b.Property<int?>("MaxLoadedReps")

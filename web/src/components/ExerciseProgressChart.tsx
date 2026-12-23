@@ -19,11 +19,13 @@ const LABEL_SPACING = 62;
 /// A line progress chart for exercise tracking. It draws at the canvas's real pixel size so dots stay
 /// round, places workouts by date, and every workout is selectable by pressing or sliding along the
 /// plot (the nearest one to the pointer) or by arrow keys. Only measured values anchor the line.
-export function ExerciseProgressChart({ points, label, format, missingLabel = 'No value for this workout',
+export function ExerciseProgressChart({ points, label, format, formatTick = tickLabel, missingLabel = 'No value for this workout',
   missingMessage = 'No values are available for this metric in this range.', onViewVolume, onShowAll }: {
   points: ChartPoint[];
   label: string;
   format: (value: number | null) => string;
+  /** How the scale beside the line reads, where a plain number would not say it. */
+  formatTick?: (value: number) => string;
   missingLabel?: string;
   missingMessage?: string;
   onViewVolume?: () => void;
@@ -137,7 +139,7 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
           {scale.ticks.map(tick => (
             <g key={tick}>
               <line className="exercise-chart-grid" x1={padLeft} x2={width - padRight} y1={y(tick)} y2={y(tick)} />
-              <text className="exercise-chart-tick" x={padLeft - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle">{tickLabel(tick)}</text>
+              <text className="exercise-chart-tick" x={padLeft - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle">{formatTick(tick)}</text>
             </g>
           ))}
 

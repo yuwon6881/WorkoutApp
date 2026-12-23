@@ -9,10 +9,10 @@ namespace Workout.Api.Services;
 /// figure here is calculated differently, so stored summaries are rebuilt before they are read.
 internal static class ExerciseSessionSummaryBuilder
 {
-    // Version 2: records read the PR floor estimate (RecordEstimated1RmKg).
-    public const int Version = 2;
+    // Version 2: records read the PR floor estimate (RecordEstimated1RmKg). Version 3: longest and heaviest hold.
+    public const int Version = 3;
 
-    public sealed record Row(Guid Id, Guid SessionId, Guid ExerciseId, string LoadModel, string PrescriptionJson);
+    public sealed record Row(Guid Id, Guid SessionId, Guid ExerciseId, string Name, string LoadModel, string PrescriptionJson);
 
     public sealed record Set(
         Guid Id, Guid SessionExerciseId, bool Done, bool Warmup, int? DurationSeconds, int Position,
@@ -32,7 +32,12 @@ internal static class ExerciseSessionSummaryBuilder
         var sets = allSets.Where(x => x.Done && !x.Warmup).OrderBy(x => x.SessionExerciseId).ThenBy(x => x.Position).ToList();
         // Technique sets (partials, myo-reps, drop sets) count as work and volume, but their load
         // and reps are not straight-set strength, so estimates and records read straight sets only.
-        var strength = sets.Where(x => x.DurationSeconds is null && SetTechniques.IsStrengthEvidence(techniques[x.SessionExerciseId], x.Position)).ToList();
+        var straight = sets.Where(x => SetTechniques.IsStrengthEvidence(techniques[x.SessionExerciseId], x.Position)).ToList();
+        var strength = straight.Where(x => x.DurationSeconds is null).ToList();
+        var holds = straight.Where(x => x.DurationSeconds is not null).Select(x => new Hold(x.DurationSeconds!.Value, x.WeightKg,
+            byRow[x.SessionExerciseId].LoadModel, x.ResistanceMode, byRow[x.SessionExerciseId].Name)).ToList();
+        var longest = HoldRecords.Longest(holds);
+        var heaviest = HoldRecords.Heaviest(holds);
         var partial = sets.Any(x => x.DurationSeconds is null
             && byRow[x.SessionExerciseId].LoadModel is LoadModels.External or LoadModels.FullBodyweight && Load(x) is null);
         var volumes = sets.Where(x => x.DurationSeconds is null).Select(x => (Load: Load(x), x.Reps))
@@ -66,7 +71,12 @@ internal static class ExerciseSessionSummaryBuilder
                 .Select(x => x.WeightKg).OfType<double>()),
             AddedLoadMaxKg = Max(bodyweight.Where(x => x.ResistanceMode == ResistanceModes.Added).Select(x => x.WeightKg).OfType<double>()),
             AssistanceMinKg = Min(bodyweight.Where(x => x.ResistanceMode == ResistanceModes.Assistance).Select(x => x.WeightKg).OfType<double>()),
-            SystemLoadMaxKg = Max(bodyweight.Select(x => x.SystemLoadKg).OfType<double>())
+            SystemLoadMaxKg = Max(bodyweight.Select(x => x.SystemLoadKg).OfType<double>()),
+            LongestHoldSeconds = longest?.Seconds,
+            LongestHoldWeightKg = longest?.WeightKg,
+            LongestHoldHardnessKg = longest is { } hold ? HoldRecords.Hardness(hold) : null,
+            HeaviestHoldKg = heaviest?.WeightKg,
+            HeaviestHoldSeconds = heaviest?.Seconds
         };
         var repBests = new List<ExerciseSessionRepBest>();
         var candidates = loaded.Where(x => Load(x) > 0 && x.Reps > 0 && ExerciseRepMaxes.CloseToFailure(x.Rir, x.Rpe)).ToList();

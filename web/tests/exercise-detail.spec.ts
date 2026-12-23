@@ -76,6 +76,53 @@ test('four years of progress are drawn by date and stay readable', async ({ page
   await page.screenshot({ path: info.outputPath('progress-all-time.png') });
 });
 
+test('a timed exercise shows its longest and heaviest hold on the page itself', async ({ page }, info) => {
+  await signIn(page);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const send = async (method: 'POST' | 'PUT' | 'DELETE', path: string, data?: object) => {
+    const response = await page.request.fetch(path, { method, headers, data });
+    expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBeTruthy();
+    return response.json().catch(() => null);
+  };
+  const open = await (await page.request.get('/api/workouts/active')).json().catch(() => null);
+  if (open?.active) await send('POST', `/api/workouts/${open.id}/discard`);
+  const name = `Plate plank ${info.project.name} ${Date.now()}`;
+  const exercise = await send('POST', '/api/exercises/custom', { name, muscle: 'Core', equipment: 'Plate', loadModel: 'external', trackingMode: 'duration' });
+  const template = await send('POST', '/api/templates', { name: `Core ${info.project.name}`, exercises: [
+    { exerciseId: exercise.id, sourceName: name, sets: [1, 2].map(() => ({ repMin: 30, repMax: 60, restSeconds: 0, warmup: false })) }
+  ] });
+  let workoutId: string | undefined;
+  try {
+    const started = await send('POST', '/api/workouts', { templateId: template.id });
+    workoutId = started.id;
+    const holds = [[10, 95], [20, 35]];
+    const saved = await send('PUT', `/api/workouts/${started.id}`, { note: null, revision: started.revision,
+      exercises: started.exercises.map((row: { name: string; sets: { id: string }[] }) => ({ ...row, nameSnapshot: row.name, sets: row.sets.map((set, index) => ({
+        id: set.id, weightKg: holds[index][0], reps: null, durationSeconds: holds[index][1], done: true, warmup: false })) })) });
+    await send('POST', `/api/workouts/${started.id}/finish`, { revision: saved.revision, mutationId: crypto.randomUUID(), finishedAt: new Date().toISOString() });
+
+    await page.goto('/exercises');
+    await page.getByRole('textbox', { name: 'Search exercises', exact: true }).fill(name);
+    await page.getByRole('button', { name: `View ${name} details`, exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name, exact: true });
+    const record = (label: string) => dialog.locator('.stat-card').filter({ has: page.getByText(label, { exact: true }) });
+    await expect(record('Longest hold')).toContainText('1:35');
+    await expect(record('Longest hold')).toContainText('10 kg');
+    await expect(record('Heaviest hold')).toContainText('20 kg');
+    await expect(record('Heaviest hold')).toContainText('0:35');
+    await expect(dialog.locator('.exercise-chart-value')).toContainText('1:35');
+    await expect(dialog.getByText('Most reps', { exact: true })).toHaveCount(0);
+    expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    // The handle that says a phone's sheet can be pulled down stays when its content is longer than the screen.
+    if (page.viewportSize()!.width < 640) expect(await dialog.evaluate(node => getComputedStyle(node, '::before').height)).toBe('4px');
+  } finally {
+    if (workoutId) await page.request.post(`/api/workouts/${workoutId}/discard`, { headers });
+    if (workoutId) await page.request.delete(`/api/workouts/${workoutId}`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+    await page.request.delete(`/api/exercises/custom/${exercise.id}`, { headers });
+  }
+});
+
 test('a long history opens at a year, loads in growing pages and is kept between tabs', async ({ page }, info) => {
   const { dialog, reads } = await openBench(page, () => days.slice(0, 20));
   await dialog.getByRole('button', { name: 'History', exact: true }).click();

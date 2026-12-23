@@ -26,7 +26,7 @@ public sealed partial class ExerciseService
         // The whole-history figures are shared by every range and page, so switching either
         // reuses them; the range and page are read from the summaries. Dates are cut in the
         // reader's zone, so the zone is part of what is reused.
-        var source = $"exercise-insight:v7:{db.CurrentUser}:{id}:{zone.Id}:{revision.History}:{revision.Progress}:{revision.CustomExercises}:{revision.ExerciseLoads}:{revision.Programs}";
+        var source = $"exercise-insight:v8:{db.CurrentUser}:{id}:{zone.Id}:{revision.History}:{revision.Progress}:{revision.CustomExercises}:{revision.ExerciseLoads}:{revision.Programs}";
         var view = $"{source}:{LocalDay(DateTime.UtcNow, zone):yyyyMMdd}:{range}:{page}:{size}:{samplePoints}";
         return await Cached(view, async () => await Slice(await Cached(source, () => BuildInsight(id, zone, ct), ct), range, page, size, zone, samplePoints, ct), ct);
     }

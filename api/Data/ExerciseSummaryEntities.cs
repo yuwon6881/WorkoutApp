@@ -37,6 +37,14 @@ public sealed class ExerciseSessionSummary
     public double? AddedLoadMaxKg { get; set; }
     public double? AssistanceMinKg { get; set; }
     public double? SystemLoadMaxKg { get; set; }
+    /// The longest straight timed set, with the weight entered for it.
+    public int? LongestHoldSeconds { get; set; }
+    public double? LongestHoldWeightKg { get; set; }
+    /// How hard that weight makes the hold, which settles two of equal length; see HoldRecords.Hardness.
+    public double? LongestHoldHardnessKg { get; set; }
+    /// The most weight a timed set was done with, and how long it lasted.
+    public double? HeaviestHoldKg { get; set; }
+    public int? HeaviestHoldSeconds { get; set; }
 }
 
 /// The workout's best qualifying set for one rep-max target (at least `Target` reps, close to

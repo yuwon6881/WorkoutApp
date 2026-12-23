@@ -63,6 +63,11 @@ internal static class SqliteCompatibility
                 ("TemplateExercises", "RepeatRole", "TEXT"),
                 ("Programs", "AllowUnspecifiedEffort", "INTEGER NOT NULL DEFAULT 0"),
                 ("ExerciseSessionSummaries", "RecordEstimated1RmKg", "REAL"),
+                ("ExerciseSessionSummaries", "LongestHoldSeconds", "INTEGER"),
+                ("ExerciseSessionSummaries", "LongestHoldWeightKg", "REAL"),
+                ("ExerciseSessionSummaries", "LongestHoldHardnessKg", "REAL"),
+                ("ExerciseSessionSummaries", "HeaviestHoldKg", "REAL"),
+                ("ExerciseSessionSummaries", "HeaviestHoldSeconds", "INTEGER"),
                 ("PersonalApiTokens", "CanCreatePrograms", "INTEGER NOT NULL DEFAULT 0"),
                 ("Workouts", "ActiveExerciseId", "TEXT"),
                 ("Workouts", "ActiveExerciseUpdatedAt", "TEXT")

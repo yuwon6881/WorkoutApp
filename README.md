@@ -120,7 +120,8 @@ decision. Passive status rows are regular content; only rows with an available a
   the set that earned it, such as "62.5 kg × 10". A timed set follows the rep rule in seconds: a longest hold beats
   every earlier hold at its weight or a harder one, and seconds are never compared with reps. The heaviest weight is a
   record of its own whatever the reps ("Heaviest 100 kg"; "Lowest assist 15 kg" where the number is help), once an
-  earlier workout gave a weight to beat. Each belongs to one set of the workout, not to every step on the way up. The open workout applies the same rules (`web/src/lib/livePr.ts`). Live celebrations, set markers (`pr-set-tag`), and exercise history badges
+  earlier workout gave a weight to beat. Each belongs to one set of the workout, not to every step on the way up. A timed
+  exercise's own page charts its longest hold and lists the longest and heaviest one. The open workout applies the same rules (`web/src/lib/livePr.ts`). Live celebrations, set markers (`pr-set-tag`), and exercise history badges
   (`session-exercise-best`) name each kind of record, while counting
   each exercise once in session PR summaries. Technique sets (partials, lengthened and integrated partials,
   myo-reps, drop sets) count as sets and volume but never as strength: they set no records, raise no bar
