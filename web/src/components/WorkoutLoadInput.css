@@ -3,15 +3,15 @@
 .load-field-step.button { display: none; }
 @media (min-width: 1024px) and (pointer: fine) {
   /* The field keeps its width; the column grows by the two keys. */
-  .workout-set-table-container:has(.load-field-step) { --load-column: 196px; }
+  .workout-set-table-container:has(.load-field-step) { --load-column: 204px; }
   .workout-set-rows .load-cell { gap: 2px; }
   .load-field-step.button {
-    display: inline-flex; flex: none; width: 32px; min-width: 32px; height: 40px; min-height: 40px; padding: 0;
+    display: inline-flex; flex: none; width: 36px; min-width: 36px; height: 40px; min-height: 40px; padding: 0;
     border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); opacity: 0;
     transition: opacity var(--motion-control) ease, background-color var(--motion-control) ease, color var(--motion-control) ease;
   }
   .workout-set-row:is(.current, :hover, :focus-within) .load-field-step.button:not(:disabled) { opacity: 1; }
   .workout-set-row:is(.current, :hover, :focus-within) .load-field-step.button:disabled { opacity: .3; }
   .load-field-step.button:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
-  .load-cell:has(.load-field-step) .load-sign { left: 43px; }
+  .load-cell:has(.load-field-step) .load-sign { left: 47px; }
 }
