@@ -212,11 +212,12 @@ export function withServerFlags(draft: Session, saved: Session): Session {
     const row = rows.get(exercise.id);
     if (!row || row.exerciseId !== exercise.exerciseId) return exercise;
     const canRestore = Boolean(row.canRestore);
-    const { previousBestE1rmKg, previousRepRecords } = row;
+    const { previousBestE1rmKg, previousRepRecords, previousHoldRecords } = row;
     if (canRestore === Boolean(exercise.canRestore) && previousBestE1rmKg === exercise.previousBestE1rmKg &&
-        JSON.stringify(previousRepRecords) === JSON.stringify(exercise.previousRepRecords)) return exercise;
+        JSON.stringify(previousRepRecords) === JSON.stringify(exercise.previousRepRecords) &&
+        JSON.stringify(previousHoldRecords) === JSON.stringify(exercise.previousHoldRecords)) return exercise;
     changed = true;
-    return { ...exercise, canRestore, previousBestE1rmKg, previousRepRecords };
+    return { ...exercise, canRestore, previousBestE1rmKg, previousRepRecords, previousHoldRecords };
   });
   return changed ? { ...draft, exercises } : draft;
 }

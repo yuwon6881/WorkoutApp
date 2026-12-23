@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { ChevronRight, Clock3, Trophy } from 'lucide-react';
 import type { Exercise, SessionExercise, Unit } from '../types';
-import { formatExercisePr, prKindLabel } from '../lib/livePr';
+import { exerciseRecord, formatExercisePr, recordLabel } from '../lib/livePr';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { setSummary } from '../lib/workoutLogging';
 import { useTrackRir } from '../lib/trackRir';
@@ -31,7 +31,7 @@ function SessionExerciseRow({ exercise, muscle, unit, trackRir, onOpen }: {
       <div className="session-exercise-title">
         <h4>{exercise.name}</h4>
         <span className="session-exercise-subtitle">{working} working {working === 1 ? 'set' : 'sets'}</span>
-        {exercise.isPr && <span className="session-exercise-best" title={prKindLabel(exercise.prKind)}>
+        {exercise.isPr && <span className="session-exercise-best" title={recordLabel(exercise, exerciseRecord(exercise))}>
           <Trophy size={14} aria-hidden="true" />
           <span className="sr-only">Personal best:</span>
           <span>{formatExercisePr(exercise, unit)}</span>
@@ -48,9 +48,9 @@ function SessionExerciseRow({ exercise, muscle, unit, trackRir, onOpen }: {
               {isTimed && <Clock3 size={13} aria-hidden="true" className="session-set-timer-icon" />}
               <strong>{setSummary(exercise, set, unit)}</strong>
               {/* The exercise's own line gives the figures, so its set carries the trophy alone. */}
-              {set.isPr && <span className="pr-set-tag" title={prKindLabel(set.prKind)}>
+              {set.isPr && <span className="pr-set-tag" title={recordLabel(exercise, set)}>
                 <Trophy size={14} aria-hidden="true" />
-                <span className="sr-only">{prKindLabel(set.prKind)}</span>
+                <span className="sr-only">{recordLabel(exercise, set)}</span>
               </span>}
             </span>
             <div className="session-set-tags">

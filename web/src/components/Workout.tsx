@@ -309,7 +309,7 @@ export function Workout({
       if (replacesRest && saved && setGeneration.get(set.id) === generation) restTimer.skip();
     }
     if (logging && saved && setGeneration.get(set.id) === generation) {
-      if (afterLog(draft, ei, si) === null) selectExercise(ei);
+      if (afterLog(draft, ei, si, patch) === null) selectExercise(ei);
     }
     return saved;
   }

@@ -5,11 +5,22 @@ using Workout.Api.Domain;
 namespace Workout.Api.Services;
 
 public sealed record WorkoutStrengthBaseline(Guid ExerciseId, string Name, double Value);
-public sealed record WorkoutRepBaseline(Guid ExerciseId, string Name, List<PreviousRepRecord> Records);
+public sealed record WorkoutRepBaseline(Guid ExerciseId, string Name, List<PreviousRepRecord> Records, List<PreviousHoldRecord>? Holds = null);
 public sealed record WorkoutPrBaseline(List<WorkoutStrengthBaseline> Strength, List<WorkoutRepBaseline> Reps,
     DateTime? LastFinishedAt, DateTime? LastStartedAt, long RebuiltAt);
-public sealed record WorkoutPrMark(Guid Id, bool IsPr, double? Estimate, string? Kind, int? Reps);
+public sealed record WorkoutPrMark(Guid Id, bool IsPr, double? Estimate, string? Kind, int? Reps, bool Heaviest = false, bool Longest = false);
 public sealed record WorkoutSessionPrSummary(int Count, List<WorkoutPrMark> Exercises, List<WorkoutPrMark> Sets);
+
+public readonly record struct WorkoutExerciseRecord(bool IsPr, double? PrE1rmKg, string? PrKind, int? PrReps);
+public readonly record struct WorkoutSetRecord(bool IsPr, double? Estimated1RmKg, string? PrKind, int? PrReps, bool PrHeaviest, bool PrLongest);
+
+/// What the finished workouts earned, and the bests an open one has to beat.
+public sealed record WorkoutRecords(
+    Dictionary<Guid, WorkoutExerciseRecord> ExercisePrs,
+    Dictionary<Guid, WorkoutSetRecord> SetPrs,
+    Dictionary<Guid, int> SessionPrCounts,
+    Dictionary<(Guid, string), double> Bests,
+    WorkoutRepPrResult RepBests);
 
 public static class WorkoutPrReadService
 {
@@ -19,14 +30,12 @@ public static class WorkoutPrReadService
     // Version 8: a reserve past what the estimate reads (5+ RIR, RPE under 6) counts as its floor.
     // Version 9: rep records compare the weight as entered (so a bodyweight set needs no scale weight),
     // a heavier set with as many reps already beats a lighter one, and a renamed exercise keeps its records.
-    private const int Version = 9;
+    // Version 10: the heaviest weight and the longest hold are records too.
+    private const int Version = 10;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
 
-    public static async Task<(Dictionary<Guid, (bool IsPr, double? PrE1rmKg, string? PrKind, int? PrReps)> ExercisePrs,
-        Dictionary<Guid, (bool IsPr, double? Estimated1RmKg, string? PrKind, int? PrReps)> SetPrs,
-        Dictionary<Guid, int> SessionPrCounts, Dictionary<(Guid, string), double> Bests, WorkoutRepPrResult RepBests)>
-        Get(AppDb db, IReadOnlyList<WorkoutSession> sessions, CancellationToken ct)
+    public static async Task<WorkoutRecords> Get(AppDb db, IReadOnlyList<WorkoutSession> sessions, CancellationToken ct)
     {
         if (db.CurrentUser == null || sessions.Count == 0) return await WorkoutViewBuilder.ComputePrs(db, sessions, ct);
         var gate = Gates[(db.CurrentUser.Value.GetHashCode() & int.MaxValue) % Gates.Length];
@@ -53,19 +62,21 @@ public static class WorkoutPrReadService
             var ids = sessions.Where(x => x.FinishedAt != null).Select(x => x.Id).ToList();
             var rows = ids.Count == 0 ? [] : await db.TrainingReadModels.AsNoTracking().Where(x => x.Kind == "pr-session" && ids.Contains(x.SourceId)
                 && x.Version == Version && x.Generation >= baseline.RebuiltAt).ToListAsync(ct);
-            var exercisePrs = new Dictionary<Guid, (bool, double?, string?, int?)>();
-            var setPrs = new Dictionary<Guid, (bool, double?, string?, int?)>();
+            var exercisePrs = new Dictionary<Guid, WorkoutExerciseRecord>();
+            var setPrs = new Dictionary<Guid, WorkoutSetRecord>();
             var counts = new Dictionary<Guid, int>();
             foreach (var row in rows)
             {
                 var value = Json.Read<WorkoutSessionPrSummary>(row.Json);
                 counts[row.SourceId] = value.Count;
-                foreach (var mark in value.Exercises) exercisePrs[mark.Id] = (mark.IsPr, mark.Estimate, mark.Kind, mark.Reps);
-                foreach (var mark in value.Sets) setPrs[mark.Id] = (mark.IsPr, mark.Estimate, mark.Kind, mark.Reps);
+                foreach (var mark in value.Exercises) exercisePrs[mark.Id] = new(mark.IsPr, mark.Estimate, mark.Kind, mark.Reps);
+                foreach (var mark in value.Sets) setPrs[mark.Id] = new(mark.IsPr, mark.Estimate, mark.Kind, mark.Reps, mark.Heaviest, mark.Longest);
             }
             var bests = baseline.Strength.ToDictionary(x => (x.ExerciseId, x.Name), x => x.Value);
-            var reps = new WorkoutRepPrResult([], [], baseline.Reps.ToDictionary(x => (x.ExerciseId, x.Name), x => x.Records));
-            return (exercisePrs, setPrs, counts, bests, reps);
+            var reps = new WorkoutRepPrResult([], [],
+                baseline.Reps.Where(x => x.Records.Count > 0).ToDictionary(x => (x.ExerciseId, x.Name), x => x.Records),
+                baseline.Reps.Where(x => x.Holds is { Count: > 0 }).ToDictionary(x => (x.ExerciseId, x.Name), x => x.Holds!));
+            return new(exercisePrs, setPrs, counts, bests, reps);
         }
         finally { if (coordinated) gate.Release(); }
     }
@@ -107,16 +118,20 @@ public static class WorkoutPrReadService
             {
                 var sessionExercises = exercises.Where(x => x.SessionId == session.Id).Select(x => x.Id).ToHashSet();
                 var summary = new WorkoutSessionPrSummary(result.SessionPrCounts.GetValueOrDefault(session.Id),
-                    sessionExercises.Where(result.ExercisePrs.ContainsKey).Select(id => Mark(id, result.ExercisePrs[id])).ToList(),
+                    sessionExercises.Where(result.ExercisePrs.ContainsKey).Select(id => (Id: id, Record: result.ExercisePrs[id]))
+                        .Select(x => new WorkoutPrMark(x.Id, x.Record.IsPr, x.Record.PrE1rmKg, x.Record.PrKind, x.Record.PrReps)).ToList(),
                     sets.Where(x => sessionExercises.Contains(x.SessionExerciseId) && result.SetPrs.ContainsKey(x.Id))
-                        .Select(x => Mark(x.Id, result.SetPrs[x.Id])).ToList());
+                        .Select(x => (x.Id, Record: result.SetPrs[x.Id]))
+                        .Select(x => new WorkoutPrMark(x.Id, x.Record.IsPr, x.Record.Estimated1RmKg, x.Record.PrKind, x.Record.PrReps,
+                            x.Record.PrHeaviest, x.Record.PrLongest)).ToList());
                 db.TrainingReadModels.Add(new TrainingReadModel { UserId = db.CurrentUser!.Value, Kind = "pr-session", SourceId = session.Id,
                     Generation = generation.History, Version = Version, Json = Json.Write(summary) });
             }
             var last = batch[^1];
             afterFinished = last.FinishedAt; afterStarted = last.StartedAt; afterId = last.Id;
             baseline = new(result.Bests.Select(x => new WorkoutStrengthBaseline(x.Key.Item1, x.Key.Item2, x.Value)).ToList(),
-                result.RepBests.PreviousByExercise.Select(x => new WorkoutRepBaseline(x.Key.Item1, x.Key.Item2, x.Value)).ToList(),
+                result.RepBests.PreviousByExercise.Keys.Union(result.RepBests.HoldsByExercise.Keys).Select(key => new WorkoutRepBaseline(key.Item1, key.Item2,
+                    result.RepBests.PreviousByExercise.GetValueOrDefault(key) ?? [], result.RepBests.HoldsByExercise.GetValueOrDefault(key) ?? [])).ToList(),
                 last.FinishedAt, last.StartedAt, baseline.RebuiltAt);
             await db.SaveChangesAsync(ct);
             foreach (var entry in db.ChangeTracker.Entries<TrainingReadModel>().Where(x => x.Entity.Kind == "pr-session").ToList()) entry.State = EntityState.Detached;
@@ -128,7 +143,4 @@ public static class WorkoutPrReadService
         await db.SaveChangesAsync(ct);
         return baseline;
     }
-
-    private static WorkoutPrMark Mark(Guid id, (bool Pr, double? Estimate, string? Kind, int? Reps) value)
-        => new(id, value.Pr, value.Estimate, value.Kind, value.Reps);
 }

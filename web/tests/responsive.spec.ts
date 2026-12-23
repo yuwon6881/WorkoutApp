@@ -917,6 +917,18 @@ for (const theme of ['dark', 'light'] as const) {
           id: 'history-both-exercise', name: 'Combined strength and rep record exercise',
           exerciseId: null, isPr: true, prKind: 'both', prE1rmKg: 98, prReps: 20,
           note: '', sets: [{ id: 'combined-record', done: true, warmup: false, weightKg: 70, reps: 20, rir: '1', rpe: 9, isPr: true, prKind: 'both', prReps: 20, estimated1RmKg: 98 }]
+        },
+        {
+          id: 'history-weight-exercise', name: 'Heaviest weight, strength and rep record exercise', weightBasis: 'per_side',
+          exerciseId: null, isPr: true, prKind: 'both', prE1rmKg: 119.6, prReps: 14,
+          note: '', sets: [
+            { id: 'weight-record', done: true, warmup: false, weightKg: 102.5, reps: 5, rir: '1', rpe: 9, isPr: true, prKind: 'e1rm', prHeaviest: true, estimated1RmKg: 119.6 },
+            { id: 'weight-reps', done: true, warmup: false, weightKg: 77.5, reps: 14, rir: '1', rpe: 9, isPr: true, prKind: 'reps', prReps: 14 }]
+        },
+        {
+          id: 'history-hold-exercise', name: 'Loaded hold with the longest time', trackingMode: 'duration',
+          exerciseId: null, isPr: true, prKind: null,
+          note: '', sets: [{ id: 'hold-record', done: true, warmup: false, weightKg: 42.5, reps: null, durationSeconds: 95, rir: null, rpe: null, isPr: true, prLongest: true }]
         }
       ]
     });
@@ -946,12 +958,20 @@ for (const theme of ['dark', 'light'] as const) {
     const combinedBadge = bests.getByText('98 kg est. 1RM · 70 kg × 20', { exact: true });
     await expect(combinedBadge).toBeVisible();
     expect(await combinedBadge.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    // Several figures may take a second line, but none is cut off or split.
+    for (const text of ['Heaviest 102.5 kg/side · 119.6 kg/side est. 1RM · 77.5 kg/side × 14', 'Longest 1:35 at 42.5 kg']) {
+      const badge = bests.getByText(text, { exact: true });
+      await expect(badge).toBeVisible();
+      expect(await badge.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
     // A record set's tag is the trophy alone; its words stay in the tag for screen readers.
     const setTags = modal.locator('.pr-set-tag');
     await expect(setTags.first()).toBeVisible();
     await expect(setTags.first()).toContainText('Rep best');
     await expect(setTags.filter({ hasText: 'Strength best' })).toHaveCount(1);
     await expect(setTags.filter({ hasText: 'Strength and rep best' })).toHaveCount(1);
+    await expect(setTags.filter({ hasText: 'Strength and weight best' })).toHaveCount(1);
+    await expect(setTags.filter({ hasText: 'Longest hold' })).toHaveCount(1);
     await modal.getByRole('button', { name: 'Close dialog', exact: true }).click();
     // Overview lists only what the first page holds; the whole history pages in from its sheet.
     await expect(history.locator('.history-row')).toHaveCount(1);

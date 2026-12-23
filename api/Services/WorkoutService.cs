@@ -8,6 +8,7 @@ namespace Workout.Api.Services;
 public record SetInput(double? WeightKg, int? Reps, double? Rpe, bool Done, bool Warmup = false,
     string? ResistanceMode = null, Guid? Id = null, string? Rir = null, int? DurationSeconds = null);
 public record PreviousRepRecord(string LoadModel, string ResistanceMode, double? LoadKg, int Reps);
+public record PreviousHoldRecord(string LoadModel, string ResistanceMode, double? LoadKg, int Seconds);
 public record SessionExerciseInput(Guid? ExerciseId, string NameSnapshot, string? Note, List<SetPrescription> Prescription, List<SetInput> Sets,
     string? SequenceGroup = null, List<string>? Substitutions = null, string? LoadModel = null, Guid? Id = null,
     Guid? SourceTemplateExerciseId = null, Guid? SourceSlotKey = null, Guid? SourcePhaseId = null, int? SourcePage = null,
@@ -17,14 +18,16 @@ public record SessionInput(string? Note, List<SessionExerciseInput> Exercises, i
 public record SetView(Guid Id, int Position, double? WeightKg, int? Reps, double? Rpe, bool Done, bool Warmup = false,
     int? WorkingSetOrdinal = null, string ResistanceMode = ResistanceModes.External, double? SystemLoadKg = null,
     SetProgressionSuggestion? Suggestion = null, bool IsPr = false, double? Estimated1RmKg = null, string? Rir = null,
-    string? PrKind = null, int? PrReps = null, int? DurationSeconds = null);
+    // PrKind is "e1rm", "reps" or "both". The heaviest weight and the longest hold are marked beside it, so an
+    // installed app that predates them still reads the kinds it knows.
+    string? PrKind = null, int? PrReps = null, int? DurationSeconds = null, bool PrHeaviest = false, bool PrLongest = false);
 public record SessionExerciseView(Guid Id, Guid? ExerciseId, string Name, int Position, string Note, List<SetPrescription> Prescription, List<SetView> Sets,
     string SequenceGroup = "", List<string>? Substitutions = null, ProgressionView? Progression = null,
     string LoadModel = LoadModels.External, Guid? SourceTemplateExerciseId = null, Guid? SourceSlotKey = null, Guid? SourcePhaseId = null,
     Guid? SwapGroupKey = null, bool IsReplacement = false, Guid? OriginalExerciseId = null, string OriginalName = "", int? SourcePage = null,
     bool CanRestore = false, int? RestSeconds = null, string? DemoUrl = null, bool IsPr = false, double? PrE1rmKg = null,
     double? PreviousBestE1rmKg = null, string? PrKind = null, int? PrReps = null,
-    IReadOnlyList<PreviousRepRecord>? PreviousRepRecords = null,
+    IReadOnlyList<PreviousRepRecord>? PreviousRepRecords = null, IReadOnlyList<PreviousHoldRecord>? PreviousHoldRecords = null,
     string TrackingMode = TrackingModes.Reps, string WeightBasis = WeightBases.Total,
     double? LoadStepKg = null, IReadOnlyList<double>? AvailableLoadsKg = null,
     // The note this exercise started the workout with, so a changed note can go back to it. Active sessions only.

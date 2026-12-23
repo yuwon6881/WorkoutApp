@@ -32,7 +32,8 @@ public sealed class DuplicateExercisePrTests
         Assert.Equal(kind != null, result.ExercisePrs[second.Id].IsPr);
         Assert.Equal(kind, result.ExercisePrs[second.Id].PrKind);
         Assert.Equal(count, result.SessionPrCounts[current.Id]);
-        Assert.Equal(kind is "reps" or "both", result.RepBests.Exercises[second.Id].IsPr);
+        Assert.Equal(kind is "reps" or "both", result.RepBests.Exercises[second.Id].Kind is "reps");
+        Assert.Equal(weight > 50, result.RepBests.Sets.Values.Any(x => x.Heaviest));
         var cached = await WorkoutPrReadService.Get(h.Db, [current], default);
         Assert.Equal(kind, cached.ExercisePrs[second.Id].PrKind);
         // Simulate persisted summaries from the old calculator. A source-generation match

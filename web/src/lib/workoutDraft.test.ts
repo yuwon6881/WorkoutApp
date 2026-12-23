@@ -182,9 +182,12 @@ describe('withServerFlags', () => {
     const records = [{ loadModel: 'external', resistanceMode: 'external', loadKg: 60, reps: 8 }] as const;
     saved.exercises[0].previousBestE1rmKg = 76;
     saved.exercises[0].previousRepRecords = [...records];
+    const holds = [{ loadModel: 'external', resistanceMode: 'external', loadKg: 60, seconds: 45 }] as const;
+    saved.exercises[0].previousHoldRecords = [...holds];
     const merged = withServerFlags(draft, saved).exercises[0];
     expect(merged.previousBestE1rmKg).toBe(76);
     expect(merged.previousRepRecords).toEqual(records);
+    expect(merged.previousHoldRecords).toEqual(holds);
     expect(merged.sets[0].reps).toBe(10);
   });
 });

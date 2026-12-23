@@ -24,7 +24,7 @@ public static class WorkoutViewBuilder
         return sessions.ToDictionary(session => session.Id, session => BuildView(session,
             exercisesBySession.GetValueOrDefault(session.Id) ?? [], setsByExercise, exercisePrs, setPrs,
             sessionPrCounts.GetValueOrDefault(session.Id, 0), session.Active ? bests : null,
-            session.Active ? repBests.PreviousByExercise : null, trackingModes, weightBases));
+            session.Active ? repBests : null, trackingModes, weightBases));
     }
 
     private static async Task<(Dictionary<Guid, string> TrackingModes, Dictionary<Guid, string> WeightBases)> ReadExerciseMetadata(
@@ -60,31 +60,27 @@ public static class WorkoutViewBuilder
         return (trackingModes, weightBases);
     }
 
-    public static async Task<(Dictionary<Guid, (bool IsPr, double? PrE1rmKg, string? PrKind, int? PrReps)> ExercisePrs,
-        Dictionary<Guid, (bool IsPr, double? Estimated1RmKg, string? PrKind, int? PrReps)> SetPrs,
-        Dictionary<Guid, int> SessionPrCounts,
-        Dictionary<(Guid, string), double> Bests,
-        WorkoutRepPrResult RepBests)> ComputePrs(
+    public static async Task<WorkoutRecords> ComputePrs(
         AppDb db,
         IReadOnlyList<WorkoutSession> requestedSessions,
         CancellationToken ct, WorkoutPrBaseline? baseline = null)
     {
-        var exercisePrs = new Dictionary<Guid, (bool IsPr, double? PrE1rmKg, string? PrKind, int? PrReps)>();
-        var setPrs = new Dictionary<Guid, (bool IsPr, double? Estimated1RmKg, string? PrKind, int? PrReps)>();
+        var exercisePrs = new Dictionary<Guid, WorkoutExerciseRecord>();
+        var setPrs = new Dictionary<Guid, WorkoutSetRecord>();
         var sessionPrCounts = new Dictionary<Guid, int>();
 
         var user = db.CurrentUser;
         var runningBest = baseline?.Strength.ToDictionary(x => (x.ExerciseId, x.Name), x => x.Value) ?? new Dictionary<(Guid, string), double>();
         var emptyRepBests = WorkoutRepPrBuilder.Build([]);
         if (user == null || requestedSessions.Count == 0)
-            return (exercisePrs, setPrs, sessionPrCounts, runningBest, emptyRepBests);
+            return new(exercisePrs, setPrs, sessionPrCounts, runningBest, emptyRepBests);
 
         var requestedIds = requestedSessions.Select(x => x.Id).ToList();
         var useBatch = baseline != null;
         var allDoneSets = await (from s in db.Sets.AsNoTracking()
                                  join e in db.SessionExercises.AsNoTracking() on s.SessionExerciseId equals e.Id
                                  join w in db.Workouts.AsNoTracking() on e.SessionId equals w.Id
-                                 where w.UserId == user && w.FinishedAt != null && s.Done && !s.Warmup && s.DurationSeconds == null
+                                 where w.UserId == user && w.FinishedAt != null && s.Done && !s.Warmup
                                      && (!useBatch || requestedIds.Contains(w.Id))
                                  select new
                                  {
@@ -102,6 +98,7 @@ public static class WorkoutViewBuilder
                                      s.WeightKg,
                                      s.SystemLoadKg,
                                      s.Reps,
+                                     s.DurationSeconds,
                                      s.Rpe, s.Rir
                                  }).ToListAsync(ct);
         // Records are straight-set strength. A technique set (partials, myo-reps, drop sets) keeps
@@ -117,7 +114,7 @@ public static class WorkoutViewBuilder
         var repBests = WorkoutRepPrBuilder.Build(allDoneSets.Select(x => new WorkoutRepExposure(
             x.SessionId, x.FinishedAt!.Value, x.StartedAt, PrKey(x.ExerciseId, x.NameSnapshot), x.SessionExerciseId,
             x.SetId, x.Position, x.LoadModel, x.ResistanceMode, x.WeightKg, x.Reps, x.ExercisePosition,
-            ResistanceVariant.LoadIsHelp(x.LoadModel, x.ResistanceMode, x.NameSnapshot))), baseline?.Reps);
+            ResistanceVariant.LoadIsHelp(x.LoadModel, x.ResistanceMode, x.NameSnapshot), x.DurationSeconds)), baseline?.Reps);
         var sessionsChronological = allDoneSets
             .GroupBy(x => new { x.SessionId, x.FinishedAt, x.StartedAt })
             .OrderBy(g => g.Key.FinishedAt)
@@ -142,8 +139,10 @@ public static class WorkoutViewBuilder
 
                 foreach (var s in exGroup)
                 {
-                    // More help from a machine is not more strength, so help entered as a weight estimates nothing.
-                    var load = s.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(s.LoadModel, s.ResistanceMode, s.NameSnapshot)
+                    // More help from a machine is not more strength, so help entered as a weight estimates
+                    // nothing, and neither does a hold.
+                    var load = s.DurationSeconds is not null
+                        || s.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(s.LoadModel, s.ResistanceMode, s.NameSnapshot)
                         ? null : LoadModels.ComparableLoad(s.LoadModel, s.WeightKg, s.SystemLoadKg);
                     var estimate = Progression.PrEstimate1Rm(load, s.Reps, s.Rpe, s.Rir);
                     if (estimate is { } eVal)
@@ -174,33 +173,19 @@ public static class WorkoutViewBuilder
                 foreach (var block in exGroup.GroupBy(x => x.SessionExerciseId))
                 {
                     var blockE1rmPr = isE1rmPr && block.Any(x => x.SetId == bestSetId);
-                    var (blockRepPr, repPrKind, maxPrReps) = repBests.Exercises.GetValueOrDefault(block.Key, (false, null, null));
+                    var (blockLoadPr, repPrKind, maxPrReps) = repBests.Exercises.GetValueOrDefault(block.Key);
                     var blockMax = block.Max(x => setEstimates.GetValueOrDefault(x.SetId));
-                    string? kind = (blockE1rmPr, blockRepPr) switch
-                    {
-                        (true, true) => "both",
-                        (true, false) => "e1rm",
-                        (false, true) => repPrKind,
-                        _ => null
-                    };
-                    exercisePrs[block.Key] = (blockE1rmPr || blockRepPr, blockMax > 0 ? blockMax : null, kind, maxPrReps);
+                    var kind = Kind(blockE1rmPr, repPrKind);
+                    exercisePrs[block.Key] = new(blockE1rmPr || blockLoadPr, blockE1rmPr ? blockMax : null, kind, maxPrReps);
                 }
 
                 foreach (var s in exGroup)
                 {
                     var setE1rm = setEstimates.GetValueOrDefault(s.SetId);
                     var isSetE1rm = isE1rmPr && bestSetId == s.SetId;
-                    var (isSetRep, setRepKind, setRepsVal) = repBests.Sets.GetValueOrDefault(s.SetId, (false, null, null));
-                    var isSetPr = isSetE1rm || isSetRep;
-                    string? setPrKind = (isSetE1rm, isSetRep) switch
-                    {
-                        (true, true) => "both",
-                        (true, false) => "e1rm",
-                        (false, true) => setRepKind,
-                        _ => null
-                    };
-
-                    setPrs[s.SetId] = (isSetPr, setE1rm > 0 ? setE1rm : null, setPrKind, isSetRep ? setRepsVal : null);
+                    var held = repBests.Sets.GetValueOrDefault(s.SetId);
+                    setPrs[s.SetId] = new(isSetE1rm || held.IsPr, setE1rm > 0 ? setE1rm : null, Kind(isSetE1rm, held.Kind), held.Reps,
+                        held.Heaviest, held.Longest);
                 }
             }
             // An exercise counts once, whichever of its rows or kinds of record earned it.
@@ -208,8 +193,10 @@ public static class WorkoutViewBuilder
                 .Select(x => PrKey(x.ExerciseId, x.NameSnapshot)).Distinct().Count();
         }
 
-        return (exercisePrs, setPrs, sessionPrCounts, runningBest, repBests);
+        return new(exercisePrs, setPrs, sessionPrCounts, runningBest, repBests);
     }
+
+    private static string? Kind(bool strength, string? reps) => strength ? reps is null ? "e1rm" : "both" : reps;
 
     /// One exercise is its library id, as progression reads it, so a renamed exercise keeps its records.
     /// Only an exercise that never matched the library is known by the name it was logged under.
@@ -228,11 +215,11 @@ public static class WorkoutViewBuilder
         WorkoutSession session,
         IReadOnlyList<SessionExercise> exercises,
         IReadOnlyDictionary<Guid, List<CompletedSet>> setsByExercise,
-        IReadOnlyDictionary<Guid, (bool IsPr, double? PrE1rmKg, string? PrKind, int? PrReps)> exercisePrs,
-        IReadOnlyDictionary<Guid, (bool IsPr, double? Estimated1RmKg, string? PrKind, int? PrReps)> setPrs,
+        IReadOnlyDictionary<Guid, WorkoutExerciseRecord> exercisePrs,
+        IReadOnlyDictionary<Guid, WorkoutSetRecord> setPrs,
         int sessionPrCount = 0,
         IReadOnlyDictionary<(Guid, string), double>? previousBests = null,
-        IReadOnlyDictionary<(Guid, string), List<PreviousRepRecord>>? previousRepRecords = null,
+        WorkoutRepPrResult? previousRecords = null,
         IReadOnlyDictionary<Guid, string>? trackingModes = null,
         IReadOnlyDictionary<Guid, string>? weightBases = null)
     {
@@ -264,18 +251,17 @@ public static class WorkoutViewBuilder
             {
                 var exerciseSets = setsByExercise.GetValueOrDefault(e.Id) ?? [];
                 var canRestore = session.Active && WorkoutService.CanRestore(e, exerciseSets);
-                var (isExPr, prE1rmKg, exPrKind, exPrReps) = exercisePrs.GetValueOrDefault(e.Id, (false, null, null, null));
+                var (isExPr, prE1rmKg, exPrKind, exPrReps) = exercisePrs.GetValueOrDefault(e.Id);
                 var key = PrKey(e.ExerciseId, e.NameSnapshot);
-                var repRecords = previousRepRecords != null && previousRepRecords.TryGetValue(key, out var priorRecords)
-                    ? priorRecords : null;
                 return new SessionExerciseView(e.Id, e.ExerciseId, e.NameSnapshot, e.Position, e.Note,
                     CarryTargetUnits.Prescriptions(LoadBasis.ApplyPrescriptions(Json.Read<List<SetPrescription>>(e.PrescriptionJson), e.Note), e.NameSnapshot, e.Note),
                     exerciseSets.Select(s =>
                     {
-                        var (isSetPr, setE1rmKg, setPrKind, setPrReps) = setPrs.GetValueOrDefault(s.Id, (false, null, null, null));
+                        var record = setPrs.GetValueOrDefault(s.Id);
                         return new SetView(s.Id, s.Position, s.WeightKg, s.Reps, s.Rpe, s.Done, s.Warmup,
                             s.WorkingSetOrdinal, s.ResistanceMode, s.SystemLoadKg, ReadOptional<SetProgressionSuggestion>(s.SuggestionJson),
-                            isSetPr, setE1rmKg, s.Rir, setPrKind, setPrReps, s.DurationSeconds);
+                            record.IsPr, record.Estimated1RmKg, s.Rir, record.PrKind, record.PrReps, s.DurationSeconds,
+                            record.PrHeaviest, record.PrLongest);
                     }).ToList(),
                     e.SequenceGroup, Json.Read<List<string>>(e.SubstitutionsJson),
                     ReadOptional<ProgressionView>(e.ProgressionJson), e.LoadModel, e.SourceTemplateExerciseId, e.SourceSlotKey, e.SourcePhaseId,
@@ -284,7 +270,7 @@ public static class WorkoutViewBuilder
                     isExPr, prE1rmKg,
                     previousBests != null && previousBests.TryGetValue(StrengthKey(e.ExerciseId, e.NameSnapshot, e.LoadModel), out var previousBest) ? previousBest : null,
                     exPrKind, exPrReps,
-                    repRecords,
+                    previousRecords?.PreviousByExercise.GetValueOrDefault(key), previousRecords?.HoldsByExercise.GetValueOrDefault(key),
                     e.ExerciseId is { } trackedId && trackingModes?.GetValueOrDefault(trackedId) is { } mode ? mode : TrackingModes.Reps,
                     e.ExerciseId is { } weightedId ? weightBases?.GetValueOrDefault(weightedId) ?? WeightBases.Total : WeightBases.Total,
                     StartNote: session.Active ? StartNoteOf(e) : null);

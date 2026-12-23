@@ -153,7 +153,7 @@ describe('live personal bests', () => {
 
   it.each([85, 79.6, null])('compares bodyweight reps whatever the lifter weighs today (%s kg)', systemLoadKg => {
     const ex = exercise([set({ weightKg: null, systemLoadKg, reps: 10, rpe: 8 })], null, { reps_only: 8 }, 'full_bodyweight');
-    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 10 });
+    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 10, heaviest: false, longest: false });
   });
 
   it('does not compare rep records across assistance and added weight of the same size', () => {
@@ -186,7 +186,7 @@ describe('live personal bests', () => {
       'external',
       [{ loadModel: 'external', resistanceMode: 'external', loadKg: 20, reps: 29 }]
     );
-    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 30 });
+    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 30, heaviest: false, longest: false });
   });
 
   it('does not use a different load model as a rep baseline', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, PreviousRepRecord, SessionExercise } from '../types';
-import { checkLivePr, formatExercisePr, formatLivePr, isSameLift, prKindLabel } from './livePr';
+import { checkLivePr, formatExercisePr, formatLivePr, isSameLift, recordLabel } from './livePr';
 
 /// The open workout judges a record by the server's rules, so a set celebrated when it is logged
 /// keeps its trophy once the workout is saved. Mirrors tests/PersonalRecordRulesTests.cs.
@@ -81,7 +81,7 @@ describe('the record in figures', () => {
   ] as const)('gives a rep best as its weight and reps (%o)', (kind, kg, reps, text) => {
     const exercise = saved(kind, [set(kg, reps, best('reps'))], { prKind: 'reps', prReps: reps });
     expect(formatExercisePr(exercise, 'kg')).toBe(figure(text));
-    expect(formatLivePr(exercise, exercise.sets[0], { kind: 'reps', e1rm: null, reps }, 'kg'))
+    expect(formatLivePr(exercise, exercise.sets[0], { kind: 'reps', e1rm: null, reps, heaviest: false, longest: false }, 'kg'))
       .toEqual({ title: 'New rep best', detail: `${kind.name} · ${figure(text)}` });
   });
 
@@ -94,7 +94,7 @@ describe('the record in figures', () => {
   it('gives both figures, each per side where the weight is', () => {
     const exercise = saved(BENCH, [set(62.5, 10, best('both'))], { prKind: 'both', prE1rmKg: 250 / 3, prReps: 10, weightBasis: 'per_side' });
     expect(formatExercisePr(exercise, 'kg')).toBe(`${figure('83.3 kg/side est. 1RM')} · ${figure('62.5 kg/side × 10')}`);
-    expect(formatLivePr(exercise, exercise.sets[0], { kind: 'both', e1rm: 250 / 3, reps: 10 }, 'kg'))
+    expect(formatLivePr(exercise, exercise.sets[0], { kind: 'both', e1rm: 250 / 3, reps: 10, heaviest: false, longest: false }, 'kg'))
       .toEqual({ title: 'New strength and rep best', detail: `Bench press · ${figure('83.3 kg/side est. 1RM')} · ${figure('62.5 kg/side × 10')}` });
   });
 
@@ -112,7 +112,7 @@ describe('the record in figures', () => {
   });
 
   it('names the kind of best a set is', () => {
-    expect(['reps', 'e1rm', 'both', undefined].map(kind => prKindLabel(kind as LoggedSet['prKind'])))
+    expect((['reps', 'e1rm', 'both', undefined] as const).map(prKind => recordLabel(lift(BENCH, []), { prKind })))
       .toEqual(['Rep best', 'Strength best', 'Strength and rep best', 'Personal best']);
   });
 });

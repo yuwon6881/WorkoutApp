@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Session, Unit } from '../types';
+import type { LoggedSet, Session, Unit } from '../types';
 import { haptic } from '../lib/platform';
 import { checkLivePr, formatLivePr, isSameLift } from '../lib/livePr';
 import { advanceTarget, type AdvanceOptions } from '../lib/workoutLogging';
@@ -25,11 +25,12 @@ export function useAfterLog({ unit, advance, onAdvance }: {
     return () => clearTimeout(timer);
   }, [celebration]);
 
-  function afterLog(draft: Session, exerciseIndex: number, setIndex: number) {
+  /// `patch` is what the tick itself wrote: a running timer's time is not in the draft yet.
+  function afterLog(draft: Session, exerciseIndex: number, setIndex: number, patch: Partial<LoggedSet> = {}) {
     const logged = withSessionSystemLoads({
       ...draft,
       exercises: draft.exercises.map((item, i) => i !== exerciseIndex ? item : {
-        ...item, sets: item.sets.map((row, j) => j === setIndex ? { ...row, done: true } : row)
+        ...item, sets: item.sets.map((row, j) => j === setIndex ? { ...row, ...patch, done: true } : row)
       })
     });
     const exercise = logged.exercises[exerciseIndex];

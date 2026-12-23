@@ -6,17 +6,22 @@ import { nextPendingSet, setNumberLabel } from './workoutDraft';
 import { showSetDuration } from './setDuration';
 import { loadEntryFor } from './resistanceVariant';
 
+/// The weight of a set as it is said aloud: "60 kg", "+10 kg", "20 kg assist", "BW". Null when unknown.
+export function loadSummary(exercise: Pick<SessionExercise, 'name' | 'loadModel' | 'weightBasis'>, weightKg: number | null, unit: Unit): string | null {
+  const entry = loadEntryFor(exercise);
+  if (entry === 'bodyweight') return 'BW';
+  if (weightKg == null || entry === 'none') return null;
+  const weight = showExerciseWeight(weightKg, unit, exercise);
+  return entry === 'added' ? `+${weight}` : entry === 'assistance' ? `${weight} assist` : weight;
+}
+
 // "60 kg × 8", "+10 kg × 6", "20 kg assist × 8", "BW × 12", or just the reps when the load is still unknown.
 export function setSummary(
   exercise: Pick<SessionExercise, 'name' | 'loadModel' | 'weightBasis'>,
   set: Pick<LoggedSet, 'weightKg' | 'reps' | 'durationSeconds'>,
   unit: Unit
 ): string {
-  const entry = loadEntryFor(exercise);
-  const weight = set.weightKg == null || entry === 'bodyweight' || entry === 'none'
-    ? null : showExerciseWeight(set.weightKg, unit, exercise);
-  const load = weight !== null ? (entry === 'added' ? `+${weight}` : entry === 'assistance' ? `${weight} assist` : weight)
-    : entry === 'bodyweight' ? 'BW' : null;
+  const load = loadSummary(exercise, set.weightKg, unit);
   if (set.durationSeconds != null) return [load, showSetDuration(set.durationSeconds)].filter(Boolean).join(' · ');
   if (set.reps === null) return load ?? '';
   return load ? `${load} × ${set.reps}` : `${set.reps} reps`;
