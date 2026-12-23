@@ -29,11 +29,14 @@ test('the page scroll thumb stays visible between the top bar and the dock on ev
     expect(atTop.top, path).toBeGreaterThanOrEqual(atTop.topbarBottom);
     expect(atTop.height, path).toBeGreaterThanOrEqual(48);
 
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-    await expect.poll(async () => (await scrollThumbBox(page)).bottom, { message: path }).toBeGreaterThan(atTop.bottom);
-    const atEnd = await scrollThumbBox(page);
-    expect(atEnd.bottom, path).toBeLessThanOrEqual(atEnd.dockTop);
-    expect(atEnd.dockTop - atEnd.bottom, path).toBeLessThan(12);
+    // A page still loading grows under the thumb, so the end is scrolled to again until it holds.
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await expect.poll(async () => (await scrollThumbBox(page)).bottom, { message: path, timeout: 2000 }).toBeGreaterThan(atTop.bottom);
+      const atEnd = await scrollThumbBox(page);
+      expect(atEnd.bottom, path).toBeLessThanOrEqual(atEnd.dockTop);
+      expect(atEnd.dockTop - atEnd.bottom, path).toBeLessThan(12);
+    }).toPass({ timeout: 10000 });
   }
 });
 

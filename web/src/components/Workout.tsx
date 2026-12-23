@@ -26,6 +26,7 @@ import {
   isStorageFailure, persistDraftOnly
 } from '../lib/workoutRecovery';
 import { startRestAfterSetIsDurable } from '../lib/workoutRecoveryActions';
+import { newestDraft, whileSaving } from '../lib/savingDraft';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { sessionPayload } from '../lib/workoutOutbox';
 import { Modal } from './ui/Modal';
@@ -84,7 +85,7 @@ export function Workout({
   const online = connected && !recovery?.pendingStart;
   const { onSaved, onFinish, onDiscard, onRecoveryChange, onFinishReview, onConflict } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
     { onSaved: savedWorkout, onFinish: finishedWorkout, onDiscard: discardedWorkout, onRecoveryChange: recoveryChanged, onFinishReview: finishReviewCallback, onConflict: conflictCallback });
-  const [storedDraft, setDraft] = useState(recovery?.sessionId === session.id ? recovery.draft : session);
+  const [storedDraft, setDraft] = useState(() => newestDraft(recovery?.sessionId === session.id ? recovery.draft : session));
   const draft = useMemo(() => withSessionSystemLoads(storedDraft), [storedDraft]);
   const restMode = useRestMode(draft.exercises, preferences.restSeconds ?? 90);
   const loadBand = useLoadBand(draft, next => change(next));
@@ -166,15 +167,15 @@ export function Workout({
     setDraft(next);
     if (validationError) {
       setError(validationError);
-      try { reportRecovery(await persistDraftOnly(accountId, next, { activeIndex })); }
+      try { reportRecovery(await whileSaving(next, () => persistDraftOnly(accountId, next, { activeIndex }))); }
       catch { setLocalStatus('This unfinished edit could not be saved on the device.'); }
       return false;
     }
     setError('');
     setLocalStatus('Saving on this device…');
-    const persist = changedSet
+    const persist = whileSaving(next, () => changedSet
       ? enqueueSetEdits(accountId, next, { activeIndex }, restMutation, restState, changedSet.setId, expectedDraft)
-      : enqueueSave(accountId, next, { activeIndex });
+      : enqueueSave(accountId, next, { activeIndex }));
     try {
       const record = await persist;
       reportRecovery(record);

@@ -1,6 +1,9 @@
 import { ApiError } from './api';
 import type { SaveState } from '../types';
 
+/// Sends what the workout copy on this device still holds, so leaving the page loses nothing.
+const KEPT_ON_DEVICE = 'workout';
+
 type Task = { key: string; run: () => Promise<void> };
 export type QueueStatus = { state: SaveState; message: string; pending: number; status?: number };
 
@@ -27,6 +30,10 @@ export class SaveQueue {
   get current() { return this.status; }
   /// True while work the user can see has not reached the server yet.
   get unsaved() { return this.running || this.queue.length > 0 || this.failedWrites.size > 0; }
+  /// True while leaving the page would lose a write: one that exists only in this queue.
+  get losesOnLeave() {
+    return [this.activeKey, ...this.queue.map(task => task.key), ...this.failedWrites.keys()].some(key => key !== null && key !== KEPT_ON_DEVICE);
+  }
   /// True while a write with this key is waiting or on its way to the server.
   pending(key: string) { return this.activeKey === key || this.queue.some(task => task.key === key); }
 

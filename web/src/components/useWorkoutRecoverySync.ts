@@ -1,6 +1,7 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Preferences, Session } from '../types';
 import { isNewerFocus, resolveSessionFocus } from '../lib/workoutFocus';
+import { newestDraft } from '../lib/savingDraft';
 import { draftWithStoredChanges, withAdoptedChanges } from '../lib/workoutLiveMerge';
 import { getRecovery, startRecovery, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
@@ -48,7 +49,7 @@ export function useWorkoutRecoverySync(args: {
       setRecoveryConflict(recovery.conflict);
       const pendingFinish = recovery.operations.find(operation => operation.type === 'finish');
       setFinishIntentAt(pendingFinish?.type === 'finish' ? pendingFinish.finishedAt : null);
-      setDraft(recovery.draft);
+      setDraft(newestDraft(recovery.draft));
       setActiveIndex(recovery.activeIndex);
       return;
     }

@@ -3,6 +3,7 @@ import type { WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery'
 import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { getRecoveryStorage } from './recoveryStorage';
 import { canRebaseRestOperation, findSetInSession, sameSetContent, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
+import { newestDraft } from './savingDraft';
 import { applyFocusToRecord, settleSentFocusOnRecord } from './workoutFocus';
 import { writeRecoveryMutation } from './workoutRecoveryLock';
 
@@ -36,7 +37,9 @@ export function withAdoptedChanges(draft: Session): Session {
 /// the server copy the page was built on.
 export function draftWithStoredChanges(current: Session, shownServer: Session, record: WorkoutRecoveryRecord): Session {
   const merged = withAdoptedChanges(current);
-  if (record.operations.length > 0) return withUpdatedLoadGrids(merged, record.serverSession);
+  // An edit still being saved is not in the stored copy yet, nor counted among its operations.
+  const saving = newestDraft(record.draft) !== record.draft;
+  if (saving || record.operations.length > 0) return withUpdatedLoadGrids(merged, record.serverSession);
   if (merged === current) return record.draft;
   // A set or note added here a moment ago is not in the stored copy yet. When the other device left
   // the exercise list alone, that difference is this page's own and must survive the merge.

@@ -1,5 +1,6 @@
 import type { Session } from '../types';
 import { withAdjustedDuration, workoutEventIso } from '../lib/workoutDraft';
+import { whileSaving } from '../lib/savingDraft';
 import { enqueueDuration, enqueueTiming, isStorageFailure, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { pauseStopwatches, resumeStopwatches } from '../lib/setStopwatch';
 import { restTimer } from '../lib/restTimer';
@@ -42,7 +43,7 @@ export function useWorkoutTiming(args: {
         await onlineFallback.sendTiming(kind, occurredAt);
         return;
       }
-      const record = await enqueueTiming(accountId, kind, occurredAt, next);
+      const record = await whileSaving(next, () => enqueueTiming(accountId, kind, occurredAt, next));
       if (kind === 'pause') pauseStopwatches(toDeviceTime(Date.parse(occurredAt))); else resumeStopwatches(toDeviceTime(Date.parse(occurredAt)));
       setDraft(next);
       if (kind === 'pause') restTimer.pause(); else restTimer.resume();
@@ -69,7 +70,7 @@ export function useWorkoutTiming(args: {
         await onlineFallback.adjustDuration(durationSeconds, occurredAt);
         return true;
       }
-      const record = await enqueueDuration(accountId, durationSeconds, occurredAt, next);
+      const record = await whileSaving(next, () => enqueueDuration(accountId, durationSeconds, occurredAt, next));
       setDraft(next);
       reportRecovery(record);
       setLocalStatus(online ? 'Duration saved on this device. Syncing…' : 'Duration saved on this device. Waiting for a connection.');

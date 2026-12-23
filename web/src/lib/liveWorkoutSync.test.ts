@@ -19,6 +19,7 @@ vi.mock('./api', () => ({ api: server, ApiError: class ApiError extends Error {}
 const { clearSettledRecovery, enqueueSetEdits, getRecovery, persistDraftOnly, saveNavigation, startRecovery } = await import('./workoutRecovery');
 const { checkLiveWorkout } = await import('./liveWorkoutSync');
 const { draftWithStoredChanges, withAdoptedChanges } = await import('./workoutLiveMerge');
+const { whileSaving } = await import('./savingDraft');
 const { FOCUS_EPOCH } = await import('./workoutFocus');
 
 const preferences = { unit: 'kg' as const, theme: 'dark' as const, restAlerts: false };
@@ -172,6 +173,20 @@ describe('following an open workout on another device', () => {
     expect(sets(shown).map(set => [set.id, set.done])).toEqual([['set-1', true], ['set-2', false], ['added', false]]);
     // With nothing new from another device (a review just settled), the stored copy is the answer.
     expect(draftWithStoredChanges(shown, change.session, change.recovery)).toBe(change.recovery.draft);
+  });
+
+  it('keeps a weight still being saved when a refresh brings the copy from before it', async () => {
+    const page = session(2, [false, false]);
+    page.exercises[0].sets[0].weightKg = 55;
+    const stored = { ...(await getRecovery('account'))!, operations: [] };
+    let land!: () => void;
+    const saving = whileSaving(page, () => new Promise<void>(resolve => { land = resolve; }));
+
+    expect(sets(draftWithStoredChanges(page, session(2, [false, false]), stored))[0].weightKg).toBe(55);
+
+    land();
+    await saving;
+    expect(draftWithStoredChanges(page, session(2, [false, false]), stored)).toBe(stored.draft);
   });
 
   it('never un-logs the watch\'s set with an edit built before it was shown', async () => {

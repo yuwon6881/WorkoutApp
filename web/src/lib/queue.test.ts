@@ -27,6 +27,26 @@ describe('the save pipeline', () => {
     queue.clear();
     expect(queue.unsaved).toBe(false);
   });
+
+  it('asks before leaving only for writes that exist nowhere else', async () => {
+    const queue = new SaveQueue();
+    let finish!: () => void;
+    queue.push('workout', () => new Promise<void>(resolve => { finish = resolve; }));
+    expect([queue.unsaved, queue.losesOnLeave]).toEqual([true, false]);
+    queue.push('preferences', async () => {});
+    expect(queue.losesOnLeave).toBe(true);
+    finish();
+    await queue.whenIdle();
+    expect(queue.losesOnLeave).toBe(false);
+
+    queue.push('workout', async () => { throw new ApiError('Offline.', 0); });
+    await settle();
+    expect([queue.unsaved, queue.losesOnLeave]).toEqual([true, false]);
+    queue.push('preferences', async () => { throw new ApiError('Offline.', 0); });
+    await settle();
+    expect(queue.losesOnLeave).toBe(true);
+  });
+
   it('sends writes one at a time, in the order they were made', async () => {
     const queue = new SaveQueue();
     const order: string[] = [];
