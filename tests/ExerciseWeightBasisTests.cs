@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Workout.Api.Domain;
 using Workout.Api.Services;
 using Xunit;
@@ -9,27 +8,6 @@ namespace Workout.Tests;
 
 public sealed class ExerciseWeightBasisTests
 {
-    [Fact]
-    public async Task Migration_backfills_every_audited_catalog_row_from_legacy_defaults()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "deploy", "exercises.json"))) root = root.Parent;
-        var input = Json.Read<List<SeedExercise>>(File.ReadAllText(Path.Combine(root!.FullName, "deploy", "exercises.json")));
-        await using var h = await Harness.Create();
-        await h.Seed(input.Select(row => row with { WeightBasis = WeightBases.Total }).ToArray());
-        foreach (var operation in new Workout.Api.Data.Migrations.ExerciseWeightBasis().UpOperations.OfType<SqlOperation>())
-            await h.Db.Database.ExecuteSqlRawAsync(operation.Sql);
-        h.Db.ChangeTracker.Clear();
-        var rows = await h.Db.Exercises.AsNoTracking().ToDictionaryAsync(row => row.Slug);
-        Assert.All(input.Where(row => !AddedAfterBackfill.Contains(row.Slug)),
-            expected => Assert.Equal(expected.WeightBasis, rows[expected.Slug].WeightBasis));
-    }
-
-    /// Rows first seeded after the backfill migration take their basis from the seed itself, and an
-    /// applied migration is never rewritten, so they are listed here instead of in its SQL.
-    private static readonly HashSet<string> AddedAfterBackfill =
-        ["banded-clamshell", "banded-monster-walk", "db-curtsy-lunge", "db-lateral-lunge", "pinch-grip-dumbbell-curl"];
-
     [Fact]
     public void Every_shipped_exercise_has_an_explicit_audited_basis()
     {

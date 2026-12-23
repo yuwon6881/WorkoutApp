@@ -109,6 +109,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         // CI logs are often all there is to read, so a failure prints its message and cause.
         unitTests.all { test ->
+            val allWatches = providers.gradleProperty("allWatches").isPresent || providers.environmentVariable("CI").isPresent
+            test.systemProperty("wear.allWatches", allWatches)
             test.testLogging {
                 events("failed")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

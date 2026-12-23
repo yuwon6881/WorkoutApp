@@ -6,13 +6,8 @@ import static org.junit.Assert.assertNull;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
 
 /// The phone's notification names the set the watch is on, not the first set anywhere left unlogged.
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
 public class RemoteNextUpTest {
     private static String set(String id, boolean done, int reps) {
         return "{\"id\":\"" + id + "\",\"done\":" + done + ",\"warmup\":false,\"weightKg\":60,\"reps\":" + reps + "}";

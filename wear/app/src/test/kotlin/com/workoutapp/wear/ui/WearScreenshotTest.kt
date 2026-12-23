@@ -24,14 +24,17 @@ import org.robolectric.annotation.GraphicsMode
 class WearScreenshotTest {
     private val MIDWAY = snapshot(session = FakeWorkouts.midway, activeExerciseId = "incline").copy(lastLoggedSetId = FakeWorkouts.midway.exercises[1].sets[0].id)
 
+    /** Every watch in CI, where the PNGs are reviewed; one locally unless Gradle is given -PallWatches. */
+    private val devices = if (System.getProperty("wear.allWatches") == "false") WATCH_DEVICES.take(1) else WATCH_DEVICES
+
     // One test for every device: Compose binds its frame clock to the first test's Choreographer, so
     // later Robolectric tests in the same JVM would never run entrance animations to completion.
     @Test
     fun rendersEveryScreenStateOnEveryWatch() {
         assertCountdownMoves()
         assertCrownTicksOncePerChange { Active(snapshot()) }
-        WATCH_DEVICES.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
-        WATCH_DEVICES.forEach { device ->
+        devices.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
+        devices.forEach { device ->
             screens().forEach { (name, content) ->
                 val file = renderScreen(device, name, content = content)
                 assertTrue("$name was not written for ${device.id}", file.length() > 0)
