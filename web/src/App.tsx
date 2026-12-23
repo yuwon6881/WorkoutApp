@@ -13,6 +13,7 @@ import { useKeyboardInset } from './app/useKeyboardInset';
 import { useWorkoutLinkRequest } from './app/useWorkoutLinkRequest';
 import { usePreparedWorkout } from './app/usePreparedWorkout';
 import { useStartupWait } from './app/useStartupWait';
+import { useSavedCopyHold } from './app/useSavedCopyHold';
 import { clearPreparedWorkout } from './lib/preparedWorkout';
 import { nextWorkout, planName } from './lib/nextWorkout';
 import { emptyWorkoutName } from './lib/emptyWorkoutName';
@@ -173,13 +174,16 @@ export default function App() {
     else setToast('No workout is queued yet. Choose one from Workouts.');
   }, [data?.account.id, loading]);
 
+  const showSavedCopy = useSavedCopyHold(Boolean((!data || app.unconfirmed) && recovery),
+    Boolean(training && recoverySession && workoutSession === recoverySession));
+
   const connectingWorkout = waitingForNext && <Suspense fallback={null}><StartupWorkoutDialog loading={loading} onRetry={app.reload} onClose={() => setWaitingForNext(false)} onUseSavedCopy={openSavedCopy} /></Suspense>;
 
   if (signedOut) return <>{restTimerDriver}<Suspense fallback={<AuthLoading />}><Auth /></Suspense></>;
 
   if (loading && !data && !recovery) return <>{restTimerDriver}<AppFirstFrame onWorkout={() => setWaitingForNext(true)} />{connectingWorkout}</>;
 
-  if ((!data || app.unconfirmed) && recovery) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><OfflineRecoveryShell
+  if (showSavedCopy && recovery) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><OfflineRecoveryShell
     recovery={recovery}
     loading={loading}
     training={Boolean(training && workoutSession)}

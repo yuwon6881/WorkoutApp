@@ -24,7 +24,16 @@ function getRecoveryLockManager(): RecoveryLockManager | undefined {
   return (navigator as Navigator & { locks?: RecoveryLockManager }).locks;
 }
 
-export const writeRecoveryMutation = createRecoveryMutationSerializer(getRecoveryLockManager());
+const serializeRecoveryMutation = createRecoveryMutationSerializer(getRecoveryLockManager());
+let pendingWrites = 0;
+
+export function writeRecoveryMutation<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  pendingWrites++;
+  return serializeRecoveryMutation(key, operation).finally(() => { pendingWrites--; });
+}
+
+/// Whether an edit is still on its way to this device's storage.
+export const recoveryWritePending = (): boolean => pendingWrites > 0;
 
 export function hasPendingTimingOperations(record: WorkoutRecoveryRecord): boolean {
   return record.operations.some(operation => operation.type === 'pause' || operation.type === 'resume' || operation.type === 'duration');
