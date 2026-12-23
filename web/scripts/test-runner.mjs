@@ -14,7 +14,9 @@ if (args.includes('visual') || args.includes('test:visual')) {
 }
 
 const vitestEntry = resolve(import.meta.dirname, '..', 'node_modules', 'vitest', 'vitest.mjs');
-const result = spawnSync(process.execPath, [vitestEntry, 'run', '--maxWorkers=1', ...args], {
+// Kept low on a developer's machine, which is usually running other things; a CI runner has nothing else to do.
+const workers = process.env.CI ? 4 : 2;
+const result = spawnSync(process.execPath, [vitestEntry, 'run', `--maxWorkers=${workers}`, ...args], {
   stdio: 'inherit'
 });
 process.exit(result.status ?? 0);
