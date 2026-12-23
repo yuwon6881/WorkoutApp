@@ -276,10 +276,10 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
                 <div className="pp-library-empty-text">
                   <h3>{holder ? 'No other workouts' : 'Library empty'}</h3>
                   <p>
-                    {!holder ? 'Workouts and programs you build or import are kept here until you activate them.'
+                    {!holder ? 'What you build or import waits here until you activate it.'
                       : exercises.length
-                      ? 'Create a workout or program, or import one. Saved routines and multi-week programs wait here until you activate them.'
-                      : 'Import a program to start. Your saved programs and routines will wait here until you activate them.'}
+                      ? 'Create or import a workout or program. It waits here until you activate it.'
+                      : 'Import a program to start. It waits here until you activate it.'}
                   </p>
                 </div>
               </div>

@@ -155,9 +155,9 @@ export function Workout({
     expectedDraft?: Session
   ): Promise<boolean> {
     if (finishIntentAt) { setError('This workout is finished on this device and is waiting to sync.'); return false; }
-    if (onlineFallback.hasPendingFinish()) { setError('A finish request needs confirmation. Retry the same finish before making more changes.'); return false; }
+    if (onlineFallback.hasPendingFinish()) { setError('Your finish was not confirmed. Finish again before changing anything.'); return false; }
     if (!online && exerciseListChanged(draft, next)) {
-      setError('Adding, removing, or replacing exercises needs a connection. Sets and notes are saved on this device.');
+      setError('Changing the exercise list needs a connection. Sets and notes still save on this device.');
       return false;
     }
     next = withSessionSystemLoads(next);

@@ -29,10 +29,10 @@ export function ImportRestoreDraftModal({ onClose, onRestore }: {
     <Modal title="Restore default draft" onClose={() => !restoring && onClose()}>
       <div className="modal-body irev-modal-body" aria-busy={restoring}>
         <p className="irev-modal-consequence">
-          Reset all exercises, mappings, notes, sets, and rep ranges across this entire program to the initial imported version?
+          Put the whole program back to how it was first imported?
         </p>
         <p className="muted irev-modal-secondary">
-          All manual adjustments made since extraction will be replaced with the default baseline.
+          Every change you made since then will be lost.
         </p>
         {error && <InlineError className="irev-modal-error">{error}</InlineError>}
       </div>

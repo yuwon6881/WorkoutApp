@@ -19,7 +19,7 @@ export function AiEmptyState({ disabled, onPick, strengthLift }: {
   return <div className="ai-chat-empty">
     <div className="ai-chat-empty-intro">
       <h3>Ask about your training</h3>
-      <p>Answers come from your logged workouts, exercise history, and programs. Nothing changes without your confirmation.</p>
+      <p>Answers come from your own workouts and programs. Nothing changes until you confirm.</p>
     </div>
     <div>
       <p className="ai-chat-prompts-label" id="ai-chat-prompts-label">Try asking</p>

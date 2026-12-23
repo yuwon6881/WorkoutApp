@@ -28,8 +28,8 @@ export function ImportAlternatives({ view, choice, busy, onChoose, onContinue }:
           </h3>
           <p className="ialt-description">
             {isWeekVersion
-              ? 'This program prints a week in versions and asks you to run only one. Choose the version to import; the program is kept in order around it.'
-              : 'This document contains several programs. Choose one to import; its consecutive phases stay together.'}
+              ? 'This program has a week in several versions and you run only one. Choose which to import.'
+              : 'This document has several programs. Choose one to import, with all its phases.'}
           </p>
         </div>
       </header>

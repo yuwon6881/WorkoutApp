@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { ChevronRight, Clock3, Trophy } from 'lucide-react';
 import type { Exercise, SessionExercise, Unit } from '../types';
-import { formatExercisePrBadge, formatSetPrTag } from '../lib/livePr';
+import { formatExercisePr, prKindLabel } from '../lib/livePr';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { setSummary } from '../lib/workoutLogging';
 import { useTrackRir } from '../lib/trackRir';
@@ -31,12 +31,10 @@ function SessionExerciseRow({ exercise, muscle, unit, trackRir, onOpen }: {
       <div className="session-exercise-title">
         <h4>{exercise.name}</h4>
         <span className="session-exercise-subtitle">{working} working {working === 1 ? 'set' : 'sets'}</span>
-        {exercise.isPr && <span className="session-exercise-best"
-          title={exercise.prKind === 'reps' ? 'Same-load rep personal record'
-            : exercise.prKind === 'both' ? 'Estimated 1-rep max and rep personal record'
-              : 'Estimated 1-rep max personal record'}>
+        {exercise.isPr && <span className="session-exercise-best" title={prKindLabel(exercise.prKind)}>
           <Trophy size={14} aria-hidden="true" />
-          <span>{formatExercisePrBadge(exercise, unit)}</span>
+          <span className="sr-only">Personal best:</span>
+          <span>{formatExercisePr(exercise, unit)}</span>
         </span>}
       </div>
       {onOpen && <ChevronRight size={18} className="session-exercise-chevron" aria-hidden="true" />}
@@ -49,9 +47,10 @@ function SessionExerciseRow({ exercise, muscle, unit, trackRir, onOpen }: {
             <span className="session-set-target">
               {isTimed && <Clock3 size={13} aria-hidden="true" className="session-set-timer-icon" />}
               <strong>{setSummary(exercise, set, unit)}</strong>
-              {set.isPr && <span className="pr-set-tag" title={set.prKind === 'e1rm' ? 'Estimated 1-rep max personal record' : undefined}>
-                <Trophy size={13} aria-hidden="true" />
-                <span className="pr-set-tag-text">{formatSetPrTag(set)}</span>
+              {/* The exercise's own line gives the figures, so its set carries the trophy alone. */}
+              {set.isPr && <span className="pr-set-tag" title={prKindLabel(set.prKind)}>
+                <Trophy size={14} aria-hidden="true" />
+                <span className="sr-only">{prKindLabel(set.prKind)}</span>
               </span>}
             </span>
             <div className="session-set-tags">

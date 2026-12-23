@@ -142,8 +142,8 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
     {draft && original && locks && <>
       {hasLocks(locks) && <p className="ptl-lock-note">
         <Lock size={14} aria-hidden="true" /> {locks.currentWeek > 1 ? `Weeks before Week ${locks.currentWeek} and days` : 'Days'} already passed are read-only.
-        <InfoTooltip label="What can still be changed" align="end" content={`Weeks and blocks with passed days cannot be moved or deleted, but pending days in them are still editable.${
-          locks.pinnedDayIds.size > 0 ? ' A day with a workout in progress can still be edited, but cannot be deleted or moved to another week.' : ''}`} />
+        <InfoTooltip label="What can still be changed" align="end" content={`Weeks and blocks with passed days cannot be moved or deleted. Their remaining days can still be edited.${
+          locks.pinnedDayIds.size > 0 ? ' A day with a workout in progress can be edited, but not deleted or moved to another week.' : ''}`} />
       </p>}
       <DraftOutline draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
         exercises={exercises} onDayChange={changeDay} onDraftChange={apply}

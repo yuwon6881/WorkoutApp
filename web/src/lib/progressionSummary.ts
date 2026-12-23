@@ -33,17 +33,6 @@ function storedMode(exercise: SessionExercise): ProgressionMode | null {
   return modes[0] ?? null;
 }
 
-function storedReason(session: Session, mode: ProgressionMode): string | null {
-  for (const exercise of session.exercises) {
-    if (knownMode(exercise.progression?.mode ?? exercise.progression?.progressionMode) === mode && exercise.progression?.reason) {
-      return exercise.progression.reason;
-    }
-    const setReason = exercise.sets.find(set => knownMode(set.suggestion?.progressionMode) === mode && set.suggestion?.reason)?.suggestion?.reason;
-    if (setReason) return setReason;
-  }
-  return null;
-}
-
 function nutritionFreshAtWorkoutStart(session: Session): boolean {
   const context = session.nutritionContext;
   if (!context?.confirmed || !context.retrievedAt) return false;
@@ -96,55 +85,28 @@ function displayGoal(goal: string | null | undefined): string | null {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
-function makeReason(
-  mode: ProgressionMode,
-  goal: string | null,
-  status: ProgressionSummary['nutritionStatus'],
-  rate: number | null,
-  phaseComplete: boolean,
-  appliedReason: string | null,
-  hasStoredMode: boolean
-): string {
-  const stored = hasStoredMode
-    ? `${appliedReason ? `${appliedReason} ` : ''}Stored workout suggestions use ${mode} progression.`
-    : '';
-  if (status === 'stale' || status === 'unconfirmed') {
-    if (hasStoredMode)
-      return `${stored} Nutrition data was stale or unconfirmed at workout start; the stored session decision is retained.`;
-    return status === 'stale'
-      ? 'The frozen Nutrition snapshot was not confirmed and fresh at workout start; standard progression applied.'
-      : 'Nutrition did not confirm a usable context at workout start; standard progression applied.';
-  }
-  if (status === 'absent') {
-    return hasStoredMode
-      ? stored
-      : 'Standard progression follows the recorded reps and effort.';
-  }
+/// What each mode does to the targets, in the lifter's words. Both slower modes ask for the top of
+/// the range twice before the load goes up (README, "calorie deficit").
+const MODE_EFFECT: Record<ProgressionMode, string> = {
+  normal: 'Targets follow your recorded reps and effort.',
+  conservative: 'Weight goes up after you reach the top of the range twice.',
+  preservation: 'You repeat each new rep once before adding another, and weight goes up after you reach the top of the range twice.'
+};
 
-  const source = status === 'cached' ? 'The saved Nutrition snapshot' : 'Nutrition';
-  let contextReason: string;
-  if (goal !== 'Loss' && mode === 'conservative' && rate != null) {
-    contextReason = `${source} reports a ${goal?.toLowerCase() ?? 'non-cutting'} goal, but recorded weigh-ins show a loss of ${rate.toFixed(2)}% per week; conservative progression applies.`;
-  } else if (goal === 'Gain') {
-    contextReason = `${source} reports a gain goal. The goal alone does not verify a calorie surplus.`;
-  } else if (goal === 'Maintenance') {
-    contextReason = `${source} reports a maintenance goal.`;
-  } else if (goal === 'Loss' && phaseComplete) {
-    contextReason = `${source} reports a completed loss phase.`;
-  } else if (goal === 'Loss' && rate == null) {
-    contextReason = `${source} reports a loss goal, but no qualifying recorded loss-rate evidence was available.`;
-  } else if (goal === 'Loss' && rate != null && rate <= 0) {
-    contextReason = `${source} reports a loss goal, but recorded weigh-ins show no weekly loss, so there is no deficit to protect; normal progression applies.`;
-  } else if (goal === 'Loss' && mode === 'preservation' && rate != null) {
-    contextReason = `${source} reports a loss goal and a recorded rate of ${rate.toFixed(2)}% per week; this selects preservation progression, which keeps adding reps and load but repeats each new rep once at the target effort before the next.`;
-  } else if (goal === 'Loss' && mode === 'conservative') {
-    contextReason = `${source} reports a loss goal and a recorded rate below 0.75% per week; this selects conservative progression, which requires 2 qualifying exposures before load advances.`;
-  } else if (goal === 'Loss') {
-    contextReason = `${source} reports a loss goal without a recorded rate that selects an adaptive tier; normal progression applies.`;
-  } else {
-    contextReason = `${source} has no recognized training goal; ${mode} progression follows recorded reps and effort.`;
+/// The bodyweight evidence behind the mode. The label already names the goal, and where that goal
+/// came from is told separately, so this speaks only when a trend decided or changed something.
+function bodyweightEvidence(mode: ProgressionMode, goal: string | null, rate: number | null, phaseComplete: boolean): string | null {
+  if (goal !== 'Loss') {
+    return goal !== null && mode === 'conservative' && rate != null ? `Your weigh-ins show a loss of ${rate.toFixed(2)}% a week.` : null;
   }
-  return hasStoredMode ? `${contextReason} ${stored}` : `${contextReason} ${mode} progression follows recorded reps and effort.`;
+  if (phaseComplete) {
+    return mode === 'conservative' && rate != null
+      ? `Your loss phase is complete, but your weigh-ins still show a loss of ${rate.toFixed(2)}% a week.`
+      : 'Your loss phase is complete.';
+  }
+  if (rate == null) return 'No weekly loss rate is available yet.';
+  if (rate <= 0) return 'Your weigh-ins show no weekly loss.';
+  return `Your loss rate is ${rate.toFixed(2)}% a week.`;
 }
 
 export function getProgressionSummary(session: Session): ProgressionSummary | null {
@@ -170,13 +132,13 @@ export function getProgressionSummary(session: Session): ProgressionSummary | nu
     : mode === 'conservative'
       ? 'Conservative progression'
       : 'Normal progression';
-  const appliedReason = hasStoredMode ? storedReason(session, mode) : null;
+  const evidence = bodyweightEvidence(mode, goal, rate, nutrition?.phaseComplete ?? false);
 
   return {
     mode,
     goal,
     label: goal ? `${goal} goal · ${modeName}` : modeName,
-    reason: makeReason(mode, goal, status, rate, nutrition?.phaseComplete ?? false, appliedReason, hasStoredMode),
+    reason: [evidence, MODE_EFFECT[mode]].filter(Boolean).join(' '),
     nutritionStatus: status
   };
 }

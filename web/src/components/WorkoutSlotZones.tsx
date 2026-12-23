@@ -33,7 +33,7 @@ export function ActiveSlotDropZone({ over, occupied, hasLibrary, onNewWorkout, o
         </div>
         <div className="active-slot-empty-copy pp-slot-copy">
           <h3>Ready for your first workout</h3>
-          <p className="pp-slot-help-text">Build one by hand, or import one from a document. It will wait in your library until you drag it here.</p>
+          <p className="pp-slot-help-text">Build or import one, then drag it here from your library.</p>
         </div>
       </div>
       <div className="slot-card-actions pp-first-run-actions">

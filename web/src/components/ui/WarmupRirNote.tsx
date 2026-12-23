@@ -121,7 +121,7 @@ export function WarmupRirNote({ compact = false, dataImportIndex }: WarmupRirNot
         >
           <strong className="warmup-rir-popover-title">No target for warm-ups</strong>
           <span className="warmup-rir-popover-desc">
-            Warm-up sets are submaximal and do not track RIR. Switch set type to Normal set to assign a target.
+            Warm-ups do not track RIR. Switch to Normal set to add a target.
           </span>
         </div>,
         portalTarget

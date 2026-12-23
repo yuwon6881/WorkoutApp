@@ -55,7 +55,7 @@ describe('getProgressionSummary', () => {
     expect(summary).not.toBeNull();
     expect(summary?.label).toBe('Gain goal · Normal progression');
     expect(summary?.mode).toBe('normal');
-    expect(summary?.reason).toContain('does not verify a calorie surplus');
+    expect(summary?.reason).toBe('Targets follow your recorded reps and effort.');
   });
 
   it('formats maintenance goal with normal progression', () => {
@@ -65,7 +65,7 @@ describe('getProgressionSummary', () => {
     const summary = getProgressionSummary(session);
     expect(summary?.label).toBe('Maintenance goal · Normal progression');
     expect(summary?.mode).toBe('normal');
-    expect(summary?.reason).toContain('maintenance goal');
+    expect(summary?.reason).toBe('Targets follow your recorded reps and effort.');
   });
 
   it.each([
@@ -81,8 +81,7 @@ describe('getProgressionSummary', () => {
     }));
     expect(summary?.mode).toBe(mode);
     if (mode === 'conservative') {
-      expect(summary?.reason).toContain('recorded weigh-ins show a loss');
-      expect(summary?.reason).toContain('conservative progression');
+      expect(summary?.reason).toBe(`Your weigh-ins show a loss of ${rate!.toFixed(2)}% a week. Weight goes up after you reach the top of the range twice.`);
     }
   });
 
@@ -102,14 +101,25 @@ describe('getProgressionSummary', () => {
     expect(summary?.mode).toBe(mode);
   });
 
+  it.each([
+    [0.6, 'Your loss phase is complete, but your weigh-ins still show a loss of 0.60% a week. Weight goes up after you reach the top of the range twice.'],
+    [0.2, 'Your loss phase is complete. Targets follow your recorded reps and effort.']
+  ] as const)('says a finished loss phase is still losing only when it is (%s%%/wk)', (rate, reason) => {
+    const summary = getProgressionSummary(makeSession({
+      nutritionContext: makeNutrition({
+        effectiveGoal: 'lose', phaseComplete: true, observedLossRatePercent: rate, observedWindowDays: 21
+      })
+    }));
+    expect(summary?.reason).toBe(reason);
+  });
+
   it('explains a loss goal whose weigh-ins show no loss', () => {
     const summary = getProgressionSummary(makeSession({
       nutritionContext: makeNutrition({
         effectiveGoal: 'lose', targetRatePercent: 1, observedLossRatePercent: -0.3, observedWindowDays: 21
       })
     }));
-    expect(summary?.reason).toContain('recorded weigh-ins show no weekly loss');
-    expect(summary?.reason).toContain('normal progression');
+    expect(summary?.reason).toBe('Your weigh-ins show no weekly loss. Targets follow your recorded reps and effort.');
   });
 
   it('formats loss goal with conservative progression for a moderate recorded rate', () => {
@@ -122,8 +132,7 @@ describe('getProgressionSummary', () => {
     const summary = getProgressionSummary(session);
     expect(summary?.label).toBe('Loss goal · Conservative progression');
     expect(summary?.mode).toBe('conservative');
-    expect(summary?.reason).toContain('recorded rate below 0.75% per week');
-    expect(summary?.reason).toContain('requires 2 qualifying exposures');
+    expect(summary?.reason).toBe('Your loss rate is 0.50% a week. Weight goes up after you reach the top of the range twice.');
   });
 
   it('formats loss goal with preservation progression for a higher recorded rate', () => {
@@ -136,7 +145,8 @@ describe('getProgressionSummary', () => {
     const summary = getProgressionSummary(session);
     expect(summary?.label).toBe('Loss goal · Preservation progression');
     expect(summary?.mode).toBe('preservation');
-    expect(summary?.reason).toContain('0.80% per week');
+    expect(summary?.reason).toContain('Your loss rate is 0.80% a week.');
+    expect(summary?.reason).toContain('repeat each new rep once');
   });
 
   it('derives preservation mode from exercise progression suggestions even without nutrition context', () => {
@@ -179,7 +189,9 @@ describe('getProgressionSummary', () => {
     const summary = getProgressionSummary(session);
     expect(summary?.label).toBe('Preservation progression');
     expect(summary?.mode).toBe('preservation');
-    expect(summary?.reason).toContain('Held load');
+    // One exercise's own reason belongs to its sets in Targets, not to the whole workout.
+    expect(summary?.reason).not.toContain('Held load');
+    expect(summary?.reason).toContain('repeat each new rep once');
   });
 
   it('combines nutrition goal with stored suggestion mode', () => {
@@ -224,10 +236,10 @@ describe('getProgressionSummary', () => {
     };
     const summary = getProgressionSummary(makeSession({ exercises: [exercise] }));
     expect(summary?.mode).toBe('preservation');
-    expect(summary?.reason).toContain('Stored workout suggestions');
+    expect(summary?.reason).toContain('repeat each new rep once');
   });
 
-  it('explains both the frozen Nutrition evidence and stored suggestion when the mode is available', () => {
+  it('gives the loss rate and what the stored mode does when both are known', () => {
     const exercise: SessionExercise = {
       id: 'ex-1', exerciseId: 'bench', name: 'Bench Press', position: 0, note: '',
       prescription: [], sets: [], sequenceGroup: '', substitutions: [],
@@ -240,9 +252,8 @@ describe('getProgressionSummary', () => {
       exercises: [exercise], nutritionContext: makeNutrition({ effectiveGoal: 'lose', targetRatePercent: 0.9 })
     }));
 
-    expect(summary?.reason).toContain('recorded rate of 0.90% per week');
-    expect(summary?.reason).toContain('Hold reps until recovery improves');
-    expect(summary?.reason).toContain('Stored workout suggestions use preservation progression');
+    expect(summary?.reason).toContain('Your loss rate is 0.90% a week.');
+    expect(summary?.reason).toContain('repeat each new rep once');
   });
 
   it('retains a stored historical mode while labeling its Nutrition snapshot stale', () => {
@@ -262,7 +273,7 @@ describe('getProgressionSummary', () => {
     expect(summary?.mode).toBe('preservation');
     expect(summary?.goal).toBeNull();
     expect(summary?.nutritionStatus).toBe('stale');
-    expect(summary?.reason).toContain('stored session decision is retained');
+    expect(summary?.reason).toMatch(/^You repeat each new rep once/);
   });
 
   it('does not show a stale frozen loss snapshot as preservation mode', () => {
@@ -276,7 +287,7 @@ describe('getProgressionSummary', () => {
     expect(summary?.mode).toBe('normal');
     expect(summary?.goal).toBeNull();
     expect(summary?.nutritionStatus).toBe('stale');
-    expect(summary?.reason).toContain('standard progression applied');
+    expect(summary?.reason).toBe('Targets follow your recorded reps and effort.');
   });
 
   it('marks fresh cached Nutrition distinctly while using its frozen mode', () => {
@@ -285,6 +296,5 @@ describe('getProgressionSummary', () => {
     }));
     expect(summary?.nutritionStatus).toBe('cached');
     expect(summary?.mode).toBe('conservative');
-    expect(summary?.reason).toContain('saved Nutrition snapshot');
   });
 });

@@ -45,7 +45,7 @@ export function WorkoutConfirmModal({
     <Modal title="Restore program defaults?" onClose={onClose}>
       <div className="modal-body">
         <p>Exercises, sets and set types go back to the program. Sets you have logged are kept.</p>
-        {restoreIncludesRemovedExercises === false && <p className="muted">This workout started before complete default snapshots were available. Removed exercises cannot be recovered; remaining exercises return to their saved defaults.</p>}
+        {restoreIncludesRemovedExercises === false && <p className="muted">This is an older workout, so exercises you removed cannot come back. The others return to their saved defaults.</p>}
       </div>
       <div className="modal-actions">
         <Button onClick={onClose}>Keep changes</Button>

@@ -145,23 +145,22 @@ function showEstimate(kg: number, unit: Unit): number {
   return Math.round((toDisplay(kg, unit) ?? 0) * 10) / 10;
 }
 
-export function formatExercisePrBadge(exercise: SessionExercise, unit: Unit): string {
-  const loadUnit = exercise.weightBasis === 'per_side' ? `${unit}/side` : unit;
-  if (exercise.prKind === 'reps') {
-    return `Rep best${exercise.prReps != null ? ` · ${exercise.prReps} reps` : ''}`;
-  }
-  if (exercise.prKind === 'e1rm') {
-    return `Estimated strength best${exercise.prE1rmKg != null ? ` · ${showEstimate(exercise.prE1rmKg, unit)} ${loadUnit} est. 1RM` : ''}`;
-  }
-  if (exercise.prKind === 'both') {
-    return `Strength & rep best${exercise.prE1rmKg != null ? ` · ${showEstimate(exercise.prE1rmKg, unit)} ${loadUnit} est. 1RM` : ''}${exercise.prReps != null ? ` · ${exercise.prReps} reps` : ''}`;
-  }
-  return `PR${exercise.prE1rmKg != null ? ` · ${showEstimate(exercise.prE1rmKg, unit)} ${loadUnit} est. 1RM` : ''}`;
+/// What kind of record it is, in the fewest words: for a record whose figures are shown elsewhere.
+export function prKindLabel(kind: LoggedSet['prKind']): string {
+  if (kind === 'reps') return 'Rep best';
+  if (kind === 'e1rm') return 'Strength best';
+  if (kind === 'both') return 'Strength and rep best';
+  return 'Personal best';
 }
 
-export function formatSetPrTag(set: LoggedSet): string {
-  if (set.prKind === 'reps') return 'Rep best';
-  if (set.prKind === 'e1rm') return 'Estimated strength best';
-  if (set.prKind === 'both') return 'Strength & rep best';
-  return 'PR';
+/// The record itself: "116.7 kg est. 1RM", "15 reps", or both. The trophy beside it says it is a
+/// best, so the words do not; a record saved without its figures falls back to its kind.
+export function formatExercisePr(exercise: SessionExercise, unit: Unit): string {
+  const { prKind: kind, prE1rmKg: e1rm, prReps: reps } = exercise;
+  const loadUnit = exercise.weightBasis === 'per_side' ? `${unit}/side` : unit;
+  const figures = [
+    ...(kind !== 'reps' && e1rm != null ? [`${showEstimate(e1rm, unit)} ${loadUnit} est. 1RM`] : []),
+    ...((kind === 'reps' || kind === 'both') && reps != null ? [`${reps} ${reps === 1 ? 'rep' : 'reps'}`] : [])
+  ];
+  return figures.join(' · ') || prKindLabel(kind);
 }

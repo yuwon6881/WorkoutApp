@@ -149,7 +149,7 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
             />
           </div>
           {draft.canRestore && draft.isLegacyBaseline && <p className="muted small-copy">
-            Restore default brings back the oldest version kept. Earlier changes were not recorded.
+            Restore default goes back to the oldest version kept.
           </p>}
           {draft.exercises.length > 0 && <div className="draft-day-muscles"><ProgramMusclePreview summary={muscleSummary} /></div>}
           {draft.exercises.length === 0 && <div className="empty-message">

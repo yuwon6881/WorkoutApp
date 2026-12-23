@@ -113,7 +113,7 @@ decision. Passive status rows are regular content; only rows with an available a
   records require the workout's frozen system load, loadless movements compare reps without weight, and unknown
   weighted loads are ineligible. Strength baselines also separate stored load models, so a corrected catalog entry cannot compare old entered kilograms with total bodyweight resistance. A first exposure establishes a baseline, ties do not win, and high-rep sets can earn
   rep PRs without an e1RM. Live celebrations, set markers (`pr-set-tag`), and exercise history badges
-  (`session-exercise-best`) distinguish "Rep best", "Estimated strength best", and combined records, while counting
+  (`session-exercise-best`) distinguish rep, strength, and combined records, while counting
   each exercise once in session PR summaries. Technique sets (partials, lengthened and integrated partials,
   myo-reps, drop sets) count as sets and volume but never as strength: they set no records, raise no bar
   a later set must beat, and leave the strength trend alone. Their progression learns only from the

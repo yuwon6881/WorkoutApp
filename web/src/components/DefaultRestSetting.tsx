@@ -27,7 +27,7 @@ export function DefaultRestSetting({ preferences, onPreferences }: {
       description="Fallback when no rest is set."
       descriptionId="default-rest-description"
       info={{
-        content: 'Used when the exercise and its plan set no rest, such as in an empty workout. Program rests still apply.',
+        content: 'Used when the exercise and its plan set no rest. Program rests still apply.',
         label: 'Default rest info'
       }}
     >

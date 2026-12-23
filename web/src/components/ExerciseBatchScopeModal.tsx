@@ -56,7 +56,7 @@ export function ExerciseBatchScopeModal({ pending, busy, error, onConfirm, onCan
 
   return <Modal title={`Save changes to ${pending.length} ${pending.length === 1 ? 'exercise' : 'exercises'}`} onClose={onCancel}>
     <div className="modal-body exercise-scope-body">
-      <p>Only what you changed is carried over, and only to the workouts listed. Everything else keeps its own sets, rest and notes.</p>
+      <p>Only your changes carry over, and only to the workouts listed.</p>
       <ul className="exercise-batch-list" aria-label="Exercises being saved">
         {pending.map(item => {
           const row = rows[item.base.lineId];

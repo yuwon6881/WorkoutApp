@@ -158,7 +158,7 @@ export function SettingsView(props: SettingsViewProps) {
               description="Hides RIR everywhere when off."
               descriptionId="track-rir-description"
               info={{
-                content: 'When off, RIR is hidden in programs, imports, and workouts on every device. Existing targets and logged values are kept.',
+                content: 'When off, RIR is hidden on every device. Saved targets and logged values are kept.',
                 label: 'Track reps in reserve info'
               }}
             >

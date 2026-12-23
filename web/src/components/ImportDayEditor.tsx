@@ -140,7 +140,7 @@ export function DayEditor({
       )}
       {!draft.isRestDay && <details className="ids-repeats" data-import-field="repeats">
         <summary>Future repeats <span>{draft.repeatGroup || 'Unlinked'}<ChevronDown size={18} aria-hidden="true" /></span></summary>
-        <p>Use the same group on matching days, even in alternating weeks. Give the same exercise the same link on those days, never two exercises one link on a day. Leave a link blank when unsure: that exercise then changes only on workouts you pick.</p>
+        <p>Days in the same group repeat each other. Give an exercise the same link on each of them, and never two exercises one link on a day. Unsure? Leave it blank.</p>
         <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={saveTyped} />
         {draft.exercises.map((row, i) => <Field key={row.lineId} name={'role-' + row.lineId} label={i + 1 + '. ' + row.sourceName + ' link'} value={row.repeatRole ?? ''}
           onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={saveTyped} />)}

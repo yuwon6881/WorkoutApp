@@ -401,9 +401,9 @@ for (const theme of ['dark', 'light']) {
     const widths = [320, 390, 640, 768, 1024, 1440, 1920];
     const width = Number(info.project.name.match(/\d+/)?.[0] ?? 320);
     const summaries = [
-      { mode: 'normal', goal: 'gain', rate: null, label: 'Gain goal · Normal progression', reason: 'does not verify a calorie surplus' },
-      { mode: 'conservative', goal: 'lose', rate: 0.5, label: 'Loss goal · Conservative progression', reason: 'recorded rate below 0.75% per week' },
-      { mode: 'preservation', goal: 'lose', rate: 0.9, label: 'Loss goal · Preservation progression', reason: 'recorded rate of 0.90% per week' }
+      { mode: 'normal', goal: 'gain', rate: null, label: 'Gain goal · Normal progression', reason: 'Targets follow your recorded reps and effort.' },
+      { mode: 'conservative', goal: 'lose', rate: 0.5, label: 'Loss goal · Conservative progression', reason: 'Your loss rate is 0.50% a week. Weight goes up after you reach the top of the range twice.' },
+      { mode: 'preservation', goal: 'lose', rate: 0.9, label: 'Loss goal · Preservation progression', reason: 'Your loss rate is 0.90% a week. You repeat each new rep once before adding another' }
     ] as const;
     const summary = summaries[(Math.max(0, widths.indexOf(width)) + (theme === 'light' ? 1 : 0)) % summaries.length];
     const applySummaryFixture = (session: Record<string, unknown>) => {
@@ -936,17 +936,17 @@ for (const theme of ['dark', 'light'] as const) {
     await history.locator('.history-row').first().click();
     const modal = page.getByRole('dialog');
     await expect(modal).toBeVisible();
-    await expect(modal.getByText('Rep best · 15 reps', { exact: true })).toBeVisible();
-    await expect(modal.getByText('Estimated strength best · 75 kg est. 1RM', { exact: true })).toBeVisible();
-    const combinedBadge = modal.getByText('Strength & rep best · 80 kg est. 1RM · 20 reps', { exact: true });
+    await expect(modal.getByText('15 reps', { exact: true })).toBeVisible();
+    await expect(modal.getByText('75 kg est. 1RM', { exact: true })).toBeVisible();
+    const combinedBadge = modal.getByText('80 kg est. 1RM · 20 reps', { exact: true });
     await expect(combinedBadge).toBeVisible();
     expect(await combinedBadge.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
-    // Phones show a record set's tag as the trophy alone; its words stay in the tag for screen readers.
+    // A record set's tag is the trophy alone; its words stay in the tag for screen readers.
     const setTags = modal.locator('.pr-set-tag');
     await expect(setTags.first()).toBeVisible();
     await expect(setTags.first()).toContainText('Rep best');
-    await expect(setTags.filter({ hasText: 'Estimated strength best' })).toHaveCount(1);
-    await expect(setTags.filter({ hasText: 'Strength & rep best' })).toHaveCount(1);
+    await expect(setTags.filter({ hasText: 'Strength best' })).toHaveCount(1);
+    await expect(setTags.filter({ hasText: 'Strength and rep best' })).toHaveCount(1);
     await modal.getByRole('button', { name: 'Close dialog', exact: true }).click();
     // Overview lists only what the first page holds; the whole history pages in from its sheet.
     await expect(history.locator('.history-row')).toHaveCount(1);

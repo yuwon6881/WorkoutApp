@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, SessionExercise } from '../types';
-import { checkLivePr, formatExercisePrBadge, formatSetPrTag, setEstimate } from './livePr';
+import { checkLivePr, formatExercisePr, prKindLabel, setEstimate } from './livePr';
 
 describe('bodyweight strength eligibility', () => {
   it('requires a frozen total load even when added weight was entered', () => {
@@ -250,34 +250,34 @@ describe('live personal bests', () => {
 });
 
 describe('PR badge and tag formatting', () => {
-  it('formats exercise badge for rep best', () => {
+  it('gives a rep best as its reps', () => {
     const ex: SessionExercise = {
       ...exercise([]),
       isPr: true,
       prKind: 'reps',
       prReps: 15
     };
-    expect(formatExercisePrBadge(ex, 'kg')).toBe('Rep best · 15 reps');
+    expect(formatExercisePr(ex, 'kg')).toBe('15 reps');
   });
 
-  it('formats exercise badge for estimated strength best', () => {
+  it('gives a strength best as its estimate', () => {
     const ex: SessionExercise = {
       ...exercise([]),
       isPr: true,
       prKind: 'e1rm',
       prE1rmKg: 100
     };
-    expect(formatExercisePrBadge(ex, 'kg')).toBe('Estimated strength best · 100 kg est. 1RM');
+    expect(formatExercisePr(ex, 'kg')).toBe('100 kg est. 1RM');
   });
 
   it('rounds an estimated strength best to one decimal place in either unit', () => {
-    // 40 kg × 8 at RPE 10 estimates 53.333… kg; the badge shows the estimate, not its float noise.
+    // 40 kg × 8 at RPE 10 estimates 53.333… kg; the record shows the estimate, not its float noise.
     const ex: SessionExercise = { ...exercise([]), isPr: true, prKind: 'e1rm', prE1rmKg: 40 * (1 + 10 / 30) };
-    expect(formatExercisePrBadge(ex, 'kg')).toBe('Estimated strength best · 53.3 kg est. 1RM');
-    expect(formatExercisePrBadge(ex, 'lb')).toBe('Estimated strength best · 117.6 lb est. 1RM');
+    expect(formatExercisePr(ex, 'kg')).toBe('53.3 kg est. 1RM');
+    expect(formatExercisePr(ex, 'lb')).toBe('117.6 lb est. 1RM');
   });
 
-  it('formats exercise badge for both', () => {
+  it('gives both figures when one exercise set both bests', () => {
     const ex: SessionExercise = {
       ...exercise([]),
       isPr: true,
@@ -285,14 +285,19 @@ describe('PR badge and tag formatting', () => {
       prE1rmKg: 100,
       prReps: 12
     };
-    expect(formatExercisePrBadge(ex, 'kg')).toBe('Strength & rep best · 100 kg est. 1RM · 12 reps');
+    expect(formatExercisePr(ex, 'kg')).toBe('100 kg est. 1RM · 12 reps');
   });
 
-  it('formats set PR tag', () => {
-    expect(formatSetPrTag(set({ prKind: 'reps' }))).toBe('Rep best');
-    expect(formatSetPrTag(set({ prKind: 'e1rm' }))).toBe('Estimated strength best');
-    expect(formatSetPrTag(set({ prKind: 'both' }))).toBe('Strength & rep best');
-    expect(formatSetPrTag(set({ isPr: true }))).toBe('PR');
+  it('falls back to the kind of best when the record was saved without its figures', () => {
+    expect(formatExercisePr({ ...exercise([]), isPr: true, prKind: 'both' }, 'kg')).toBe('Strength and rep best');
+    expect(formatExercisePr({ ...exercise([]), isPr: true }, 'kg')).toBe('Personal best');
+  });
+
+  it('names the kind of best a set is', () => {
+    expect(prKindLabel('reps')).toBe('Rep best');
+    expect(prKindLabel('e1rm')).toBe('Strength best');
+    expect(prKindLabel('both')).toBe('Strength and rep best');
+    expect(prKindLabel(undefined)).toBe('Personal best');
   });
 });
 

@@ -97,7 +97,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
       // permission, not a registered push device.
       if (isNative()) {
         if (!preferences.restAlerts) await onPreferences({ ...preferences, restAlerts: true });
-        notify('Rest notifications are enabled. Delivery depends on Android notification settings.');
+        notify('Rest notifications are on. Android settings can still block them.');
         return;
       }
       const registration = await registerWorkoutPushDevice();
@@ -105,7 +105,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
       setPushStatus(status);
       window.dispatchEvent(new Event('workout-rest-push-changed'));
       if (!preferences.restAlerts) await onPreferences({ ...preferences, restAlerts: true });
-      notify('This device is set up for private rest alerts. Delivery depends on browser and phone notification settings.');
+      notify('Rest alerts are on for this device. Browser and phone settings can still block them.');
     } catch (failure) {
       notify(failure instanceof Error ? failure.message : 'Could not enable notifications on this device.');
     } finally {
@@ -134,7 +134,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
             onChange={async wanted => {
               const allowed = !wanted || (await requestRestAlerts()) === 'granted';
               if (!allowed) {
-                notify('Workout notifications are not enabled. You can still use the on-screen timer and sound.');
+                notify('Notifications are off. The on-screen timer and sound still work.');
               }
               try { await onPreferences({ ...preferences, restAlerts: wanted && allowed }); }
               catch (failure) { notify(failure instanceof Error ? failure.message : 'Rest alert preferences were not saved.'); }
@@ -148,7 +148,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
           description="Tap notification to log next set."
           descriptionId="notification-set-logging-description"
           info={{
-            content: 'Shows the next set on the workout notification so a tap logs it. Also used by the rear display.',
+            content: 'Shows the next set in the notification, so a tap logs it. The rear display uses it too.',
             label: 'Log set from notification info'
           }}
         >
@@ -164,7 +164,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
           className="setting-row-stacked"
           label={<strong>Workout alerts on this phone</strong>}
           info={{
-            content: 'Alerts need notifications and precise timing. Scheduling an alert does not prove it arrives: use Test alert with the screen locked. The chime plays at media volume over music, even on vibrate; Force stop and Do Not Disturb can still silence it.',
+            content: 'Use Test alert with the screen locked to check that alerts arrive. The chime plays at media volume, even on vibrate. Force stop and Do Not Disturb can silence it.',
             label: 'Workout alerts info'
           }}
         >
@@ -260,7 +260,7 @@ export function RestAlertSettings({ accountId, preferences, devicePreferences, o
           checked={preferences.restAlerts}
           onChange={async wanted => {
             if (wanted && (await requestRestAlerts()) !== 'granted') {
-              notify('Workout notifications are not enabled. You can still use the on-screen timer and sound.');
+              notify('Notifications are off. The on-screen timer and sound still work.');
             }
             try { await onPreferences({ ...preferences, restAlerts: wanted }); }
             catch (failure) { notify(failure instanceof Error ? failure.message : 'Rest alert preferences were not saved.'); }

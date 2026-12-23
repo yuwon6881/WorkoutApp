@@ -61,7 +61,7 @@ describe('SessionDetail', () => {
       onClose: () => undefined
     }));
 
-    expect(markup).toContain('Finished on this device. The server did not answer; trying again.');
+    expect(markup).toContain('Finished on this device. Trying to sync again.');
   });
 
   it('names a refused finish and offers to open the workout to review it', () => {

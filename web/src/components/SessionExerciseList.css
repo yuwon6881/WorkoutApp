@@ -86,15 +86,7 @@
 .session-set-tags:empty { display: none; }
 .session-set-effort { font-size: var(--font-secondary); }
 
-.pr-set-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-  white-space: nowrap;
-}
+.pr-set-tag { display: inline-flex; align-items: center; color: var(--accent); }
 
 .session-summary-note {
   margin: 0;
@@ -108,12 +100,6 @@
 
 /* Placeholders stand in the line box of the set they are for. */
 .session-set-skeleton { height: 14px; margin-block: 9px; border-radius: 6px; }
-
-@media (max-width: 639px) {
-  /* The exercise's own line names the record, so its set keeps only the trophy; the words stay for
-     screen readers. */
-  .pr-set-tag .pr-set-tag-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
 
 /* The narrowest phones: the sets start at the edge so load and effort keep their full width. */
 @media (max-width: 360px) {

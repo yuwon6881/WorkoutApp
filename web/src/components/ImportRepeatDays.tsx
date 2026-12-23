@@ -33,7 +33,7 @@ export function ImportRepeatDays({ draft, onFocusIssue }: { draft: ImportDraft; 
         <span className="muted ird-summary">{summary}<ChevronDown size={16} aria-hidden="true" /></span>
       </summary>
       <p className="muted ird-desc">
-        These workouts are treated as the same day each time they come round. When you finish one, changes to its linked exercises can carry over to the others.
+        When you finish one of these days, changes to its linked exercises can carry over to the others.
       </p>
       <ul className="ird-list">
         {[...groups.entries()].map(([group, days]) => {

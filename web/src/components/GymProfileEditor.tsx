@@ -75,7 +75,7 @@ export function GymProfileEditor({ profile, equipment, busy, error, onClose, onS
       {error && <CardFeedback message={error} />}
       <Field label="Name" name="gym-name" value={name} maxLength={NAME_LIMIT} autoComplete="off" error={nameError}
         onChange={event => { setName(event.target.value); setNameError(''); }} />
-      <p className="muted small-copy">Turn off what this gym does not have. Exercises that need it are flagged wherever they appear.</p>
+      <p className="muted small-copy">Turn off what this gym does not have. Exercises that need it are flagged.</p>
       {GROUPS.map(({ group, title }) => {
         const items = equipment.filter(item => item.group === group);
         const keys = items.map(item => item.key);
@@ -104,7 +104,7 @@ export function GymProfileEditor({ profile, equipment, busy, error, onClose, onS
       <section className="gym-overrides" aria-labelledby="gym-overrides-title">
         <h4 id="gym-overrides-title">Exercises set by hand</h4>
         {overrideEntries.length === 0
-          ? <p className="muted small-copy">None. Set an exercise from its details in Exercises when the equipment list does not tell the whole story.</p>
+          ? <p className="muted small-copy">None. You can set one yourself from its details in Exercises.</p>
           : <ul className="gym-equipment-list">
             {overrideEntries.map(([id, value]) => <li key={id} className="gym-equipment-row">
               <span className="gym-equipment-name">{exerciseLabel(exerciseNames, id)}

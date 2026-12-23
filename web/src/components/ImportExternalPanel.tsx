@@ -101,7 +101,7 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
       <div className="iep-head">
         <h2 id="iep-title" className="iep-title">Import with an AI assistant</h2>
         <p className="muted small-copy">
-          An AI assistant reads your PDF, Excel file or other program document and returns a JSON file to add here.
+          An AI assistant turns your PDF, Excel file or other document into a JSON file to add here.
         </p>
       </div>
 
@@ -133,7 +133,7 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
           <div className="iep-step-body">
             <span className="iep-step-text">Give your AI assistant the prompt and your document</span>
             <span className="muted small-copy">
-              Attach the document in its chat, paste the prompt, answer its questions, and download the JSON it produces.
+              Attach the document, paste the prompt, answer its questions, then download the JSON.
             </span>
           </div>
         </li>
@@ -142,8 +142,7 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
           <div className="iep-step-body">
             <span className="iep-step-text">Add the JSON</span>
             <span className="muted small-copy">
-              WorkoutApp checks the JSON&apos;s structure, not your original document. You review every day and
-              exercise before the program is created.
+              Only its structure is checked, not your document, so you review every day before creating the program.
             </span>
             <SegmentedControl<Mode> label="How to add the JSON" value={mode} options={MODES} onChange={setMode}
               className="iep-mode" disabled={busy} />

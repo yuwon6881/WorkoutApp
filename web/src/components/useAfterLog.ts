@@ -42,7 +42,7 @@ export function useAfterLog({ unit, advance, onAdvance }: {
       const strength = `est. 1RM ${showWeight(pr.e1rm, unit)}`;
       const reps = `${pr.reps} reps${loadStr}`;
       const [title, numbers] = pr.kind === 'both' ? ['New strength and rep best', `${strength} · ${reps}`]
-        : pr.kind === 'e1rm' ? ['New estimated strength best', strength]
+        : pr.kind === 'e1rm' ? ['New strength best', strength]
           : ['New rep best', reps];
       setCelebration({ id: Date.now(), title, detail: `${exercise.name} · ${numbers}` });
     }

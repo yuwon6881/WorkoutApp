@@ -114,7 +114,7 @@ function PersonalApiTokenManager() {
             <CheckCircle2 size={20} aria-hidden="true" />
             <div>
               <h4 id="created-token-title">“{created.name}” is ready</h4>
-              <p>Copy the token now. It is shown only once; if you lose it, revoke it and create another.</p>
+              <p>Copy it now. It is shown only once.</p>
             </div>
           </div>
           <CopyField label="Token" value={created.secret} />

@@ -456,7 +456,7 @@ export function WorkoutActiveExercise({
           <div className="modal-body">
             {catalogError && <CardFeedback message={catalogError} action={{ label: 'Retry exercises', onClick: loadCatalog }} />}
             <p className="source">
-              Prescribed sets, reps, and targets stay with the slot. Swapping is only available before any sets are completed.
+              The sets, reps and targets stay. You can swap only before logging a set.
             </p>
             <ExerciseLibrary
               exercises={exercises}

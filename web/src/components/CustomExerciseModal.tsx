@@ -137,7 +137,7 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
             <SegmentedControl<WeightBasis> label="Weight entered" value={loadModel === 'external' ? weightBasis : 'total'}
               onChange={setWeightBasis} disabled={!!createdExercise || loadModel !== 'external'}
               options={[{ value: 'total', label: 'Total weight' }, { value: 'per_side', label: 'Per side' }]} />
-            <p className="muted">Per side: enter one dumbbell or independently loaded side. Total: enter the full implement or selected machine load.</p>
+            <p className="muted">Per side: one dumbbell or one loaded side. Total: the whole load.</p>
           </div>
           <div className="field">
             <span>Measured by</span>
@@ -146,7 +146,7 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
           </div>
         </div>
       </details>
-      <p className="muted">Weights follow the default for its equipment. Give it its own from the exercise details or Settings.</p>
+      <p className="muted">Weights follow its equipment. You can change them later in its details.</p>
       {error && <InlineError>{error}</InlineError>}
     </form>
     {/* A direct child of the dialog, so the shared sticky footer keeps it in view on long forms. */}

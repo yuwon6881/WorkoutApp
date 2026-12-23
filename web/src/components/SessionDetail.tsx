@@ -102,7 +102,7 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
       </section>}
     </div>
     <div className={`modal-actions${onRepeat ? '' : ' dismiss-only'}`}>
-      {onRepeat && <Button variant="secondary" onClick={onRepeat}><RotateCcw size={15} aria-hidden="true" />Do this workout again</Button>}
+      {onRepeat && <Button variant="secondary" onClick={onRepeat}><RotateCcw size={15} aria-hidden="true" />Repeat workout</Button>}
       <Button variant="primary" onClick={onClose}>Done</Button>
     </div>
   </Modal>;
@@ -116,7 +116,7 @@ function SyncNote({ sync, onReview }: { sync: FinishSync; onReview?: () => void 
   return <p className={`session-summary-sync is-${sync.kind}`} role="status">
     {sync.kind === 'retrying' ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : <WifiOff size={15} aria-hidden="true" />}
     <span>{sync.kind === 'retrying'
-      ? 'Finished on this device. The server did not answer; trying again.'
+      ? 'Finished on this device. Trying to sync again.'
       : 'Finished on this device. Waiting to sync.'}</span>
   </p>;
 }

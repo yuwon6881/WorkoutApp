@@ -222,7 +222,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
               <div className="section-heading muscle-breakdown-heading">
                 <div>
                   <h2 id="muscle-breakdown-heading">Muscle breakdown</h2>
-                  <p className="muscle-breakdown-subtitle">Sets: a muscle earns 1 per set it leads and ½ per set it assists, so these can add up to more than your total sets.</p>
+                  <p className="muscle-breakdown-subtitle">1 per set a muscle leads, ½ per set it assists. These can add up to more than your sets.</p>
                 </div>
               </div>
 
