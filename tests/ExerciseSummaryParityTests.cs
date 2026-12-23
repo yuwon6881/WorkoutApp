@@ -37,6 +37,10 @@ public sealed class ExerciseSummaryParityTests
         oldSet.WeightKg = 300;
         oldSet.Reps = 3;
         oldSet.Rir = "0";
+        // A timed one too: the heaviest hold of an exercise that takes a weight, and nothing to one that does not.
+        var oldHold = await h.Db.Sets.Where(set => set.Done && !set.Warmup && set.DurationSeconds != null && set.Id != oldSet.Id
+            && h.Db.SessionExercises.Any(row => row.Id == set.SessionExerciseId && row.ExerciseId == id)).OrderBy(set => set.Id).FirstAsync();
+        oldHold.WeightKg = 310;
         await h.Db.SaveChangesAsync();
         await h.Workouts.DeleteFromHistory(sessions[17], default);
         History(h, id, loadModel, new Random(seed + 1), 3, Start.AddDays(900));

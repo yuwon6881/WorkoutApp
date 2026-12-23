@@ -76,7 +76,7 @@ internal static class LegacyInsight
         double Harder(CompletedSet set) => byExercise[set.SessionExerciseId].LoadModel == LoadModels.RepsOnly ? 0
             : set.WeightKg is not { } kg ? double.MinValue : set.ResistanceMode == ResistanceModes.Assistance ? -kg : kg;
         var longestHold = holds.OrderByDescending(x => x.DurationSeconds).ThenByDescending(Harder).FirstOrDefault();
-        var heaviestHold = holds.Where(x => x.WeightKg > 0 && x.ResistanceMode != ResistanceModes.Assistance)
+        var heaviestHold = holds.Where(x => x.WeightKg > 0 && x.ResistanceMode != ResistanceModes.Assistance && byExercise[x.SessionExerciseId].LoadModel != LoadModels.RepsOnly)
             .OrderByDescending(x => x.WeightKg).ThenByDescending(x => x.DurationSeconds).FirstOrDefault();
         var points = chronological.Select(x => new ExerciseMetricPoint(x.Date, x.SessionId, x.Name, x.E1rm, x.Load, x.Volume, x.Reps, x.Partial, x.Rir,
             holds.Where(hold => byExercise[hold.SessionExerciseId].SessionId == x.SessionId).Max(hold => hold.DurationSeconds))).ToList();
