@@ -25,4 +25,10 @@ public static partial class ResistanceVariant
         if (loadModel is LoadModels.BodyweightContextOnly or LoadModels.RepsOnly) return ResistanceModes.RepsOnly;
         return ResistanceModes.External;
     }
+
+    /// Whether the number entered is help taken off the lift, so a bigger one is an easier set. An
+    /// assisted machine can also be a custom exercise logged as a plain weight; its name still says so.
+    public static bool LoadIsHelp(string loadModel, string resistanceMode, string? exerciseName)
+        => resistanceMode == ResistanceModes.Assistance
+            || loadModel == LoadModels.External && Assisted().IsMatch(exerciseName ?? "");
 }

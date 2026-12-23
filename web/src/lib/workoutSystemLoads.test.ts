@@ -14,7 +14,7 @@ function workout(name = 'Weighted Pull-Up', weightKg: number | null = 10): Sessi
     exercises: [{ id: 'exercise', exerciseId: 'pull-up', name, position: 0, note: '',
       loadModel: 'full_bodyweight', prescription: [], sequenceGroup: '', substitutions: [], progression: null,
       previousBestE1rmKg: 105,
-      previousRepRecords: [{ loadModel: 'full_bodyweight', resistanceMode: 'added', loadKg: 90, reps: 4 }],
+      previousRepRecords: [{ loadModel: 'full_bodyweight', resistanceMode: 'added', loadKg: 10, reps: 4 }],
       sets: [{ id: 'set', position: 0, weightKg, reps: 5, rpe: 8, done: true, warmup: false,
         resistanceMode: 'added', systemLoadKg: 85 }] }]
   };
@@ -25,7 +25,7 @@ describe('active workout system loads', () => {
     const original = workout();
     const updated = withSessionSystemLoads(original);
     expect(updated.exercises[0].sets[0].systemLoadKg).toBe(90);
-    expect(checkLivePr(updated.exercises[0], 0)).toMatchObject({ kind: 'both', loadKg: 90, reps: 5 });
+    expect(checkLivePr(updated.exercises[0], 0)).toEqual({ kind: 'both', e1rm: expect.closeTo(111, 6), reps: 5 });
     expect(original.exercises[0].sets[0].systemLoadKg).toBe(85);
   });
 
@@ -50,7 +50,8 @@ describe('active workout system loads', () => {
     session.bodyWeight = null;
     const exercise = withSessionSystemLoads(session).exercises[0];
     expect(exercise.sets[0].systemLoadKg).toBeNull();
-    expect(checkLivePr(exercise, 0)).toBeNull();
+    // Strength needs the lifter's own weight; one more rep at the same added weight does not.
+    expect(checkLivePr(exercise, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 5 });
   });
 
   it('keeps external exercises untouched and reuses an already correct session', () => {

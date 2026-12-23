@@ -190,6 +190,11 @@ public static class Progression
         return weight * (1 + Math.Min(total, MaxEstimatedReps) / 30.0);
     }
 
+    /// A strength record must beat the last one by more than this. One weight can be stored a fraction
+    /// of a gram apart (ProgressionEvidence.LoadToleranceKg), which an estimate scales up by at most
+    /// 1.4, while the smallest real gain, one rep with a 1 kg dumbbell, is worth over 0.03 kg.
+    public const double RecordToleranceKg = .01;
+
     /// The most reserve an estimate reads: the reserve at the lowest RPE it accepts.
     private const double MaxEstimatedReserve = 10 - MinEstimatedRpe;
 

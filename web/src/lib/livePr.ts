@@ -1,13 +1,15 @@
 import type { LoggedSet, PreviousRepRecord, SessionExercise, Unit } from '../types';
-import { sameLoadKg, toDisplay } from './training';
+import { normalizeSearchText } from './exerciseSearch';
+import { loadEntryFor, resistanceModeFor } from './resistanceVariant';
 import { isStrengthSet } from './setTechnique';
+import { sameLoadKg, toDisplay } from './training';
+import { weightUnit } from './weightBasis';
+import { setSummary } from './workoutLogging';
 
 export type LivePrResult = {
   kind: 'e1rm' | 'reps' | 'both';
   e1rm: number | null;
   reps: number | null;
-  loadKg: number | null;
-  isRepsOnly: boolean;
 };
 
 // The same rule the server uses when the workout is saved (WorkoutViewBuilder.ComputePrs): a
@@ -49,42 +51,41 @@ function loggedReserve(rpe: number | null | undefined, rir: string | null | unde
   return Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 }
 
-export function getLoadKey(exercise: SessionExercise, set: LoggedSet): {
-  loadKey: string; comparableLoad: number | null; isRepsOnly: boolean; loadModel: string; resistanceMode: string;
-} | null {
+/// A strength record must beat the last one by more than one weight stored two ways can differ
+/// (rounded to a gram, or exactly). Mirrors Progression.RecordToleranceKg on the server.
+const RECORD_TOLERANCE_KG = 0.01;
+
+type RecordLoad = Pick<PreviousRepRecord, 'loadModel' | 'resistanceMode' | 'loadKg'>;
+
+/// The weight a rep record is held at, as the lifter entered it; no weight for a movement that has
+/// none to enter. A bodyweight set compares by what was added or taken off, never by the lifter's own
+/// weight, which moves a little every day and is not always known. Null when the weight is unknown.
+function recordLoad(exercise: SessionExercise, set: LoggedSet): RecordLoad | null {
   const loadModel = exercise.loadModel ?? 'external';
-  const resistanceMode = set.resistanceMode ?? (loadModel === 'full_bodyweight' ? 'bodyweight'
-    : loadModel === 'reps_only' || loadModel === 'bodyweight_context_only' ? 'reps_only' : 'external');
-  if (exercise.loadModel === 'full_bodyweight') {
-    if (set.systemLoadKg == null) return null;
-    const rounded = Number(set.systemLoadKg.toFixed(4));
-    return { loadKey: JSON.stringify([loadModel, resistanceMode, rounded]), comparableLoad: set.systemLoadKg, isRepsOnly: false, loadModel, resistanceMode };
-  }
-  if (exercise.loadModel === 'reps_only' || exercise.loadModel === 'bodyweight_context_only') {
-    return { loadKey: JSON.stringify([loadModel, resistanceMode, null]), comparableLoad: null, isRepsOnly: true, loadModel, resistanceMode };
-  }
-  if (set.weightKg === null) return null;
-  const rounded = Number(set.weightKg.toFixed(4));
-  return { loadKey: JSON.stringify([loadModel, resistanceMode, rounded]), comparableLoad: set.weightKg, isRepsOnly: false, loadModel, resistanceMode };
+  const resistanceMode = set.resistanceMode ?? resistanceModeFor(loadModel, exercise.name);
+  if (loadModel === 'reps_only' || loadModel === 'bodyweight_context_only' ||
+    (loadModel === 'full_bodyweight' && resistanceMode === 'bodyweight')) return { loadModel, resistanceMode, loadKg: null };
+  return set.weightKg === null ? null : { loadModel, resistanceMode, loadKg: set.weightKg };
 }
 
-type LoadKey = NonNullable<ReturnType<typeof getLoadKey>>;
+const sameLoad = (left: RecordLoad, right: RecordLoad): boolean => left.loadModel === right.loadModel &&
+  left.resistanceMode === right.resistanceMode &&
+  (left.loadKg === null || right.loadKg === null ? left.loadKg === right.loadKg : sameLoadKg(left.loadKg, right.loadKg));
 
-const sameComparableLoad = (left: number | null, right: number | null): boolean =>
-  left === null || right === null ? left === right : sameLoadKg(left, right);
+/// Whether reps done at `other` also count against `load`: the same weight, or a harder one. Help
+/// from a machine is entered as a weight too, and there a smaller number is the harder set.
+function asHard(exercise: SessionExercise, other: RecordLoad, load: RecordLoad): boolean {
+  if (sameLoad(other, load)) return true;
+  if (other.loadModel !== load.loadModel || other.resistanceMode !== load.resistanceMode ||
+    other.loadKg === null || load.loadKg === null) return false;
+  return loadEntryFor(exercise) === 'assistance' ? other.loadKg < load.loadKg : other.loadKg > load.loadKg;
+}
 
-/// Whether two sets were done at the same load of the same kind, however that weight was stored.
-const sameRecordLoad = (left: LoadKey, right: LoadKey): boolean =>
-  left.loadModel === right.loadModel && left.resistanceMode === right.resistanceMode &&
-  sameComparableLoad(left.comparableLoad, right.comparableLoad);
-
-/// The most reps on record at this load. Older stored records can hold one weight twice, so the
-/// highest match counts rather than the first.
-function previousRepBest(exercise: SessionExercise, current: LoadKey): number | undefined {
-  const matches = (exercise.previousRepRecords ?? []).filter((record: PreviousRepRecord) =>
-    record.loadModel === current.loadModel && record.resistanceMode === current.resistanceMode &&
-    sameComparableLoad(record.loadKg, current.comparableLoad));
-  return matches.length ? Math.max(...matches.map(record => record.reps)) : undefined;
+/// Whether two rows of a workout are one exercise to its records: the same library exercise, or the
+/// same name when neither matched the library.
+export function isSameLift(left: SessionExercise, right: SessionExercise): boolean {
+  if (left.exerciseId || right.exerciseId) return left.exerciseId === right.exerciseId;
+  return normalizeSearchText(left.name) === normalizeSearchText(right.name);
 }
 
 /// `sameLiftElsewhere` holds the session's other rows of the same exercise: a set logged there
@@ -95,49 +96,29 @@ export function checkLivePr(exercise: SessionExercise, setIndex: number, sameLif
   const others = [
     ...exercise.sets.filter((_, idx) => idx !== setIndex).map(other => ({ row: exercise, set: other })),
     ...sameLiftElsewhere.flatMap(row => row.sets.map(other => ({ row, set: other })))
-  ].filter(({ set: other }) => other.done);
+  ].filter(({ row, set: other }) => other.done && isStrengthSet(row, other));
 
-  // 1. Check e1RM PR
-  let isE1rmPr = false;
+  // Strength: a higher estimated 1RM than any earlier workout, and than today's other sets.
   const estimate = setEstimate(exercise, set);
-  if (exercise.previousBestE1rmKg != null && estimate !== null && estimate > exercise.previousBestE1rmKg + 1e-4) {
-    const earlierEstimates = others
-      .filter(({ set: other }) => !other.warmup)
-      .map(({ row, set: other }) => setEstimate(row, other) ?? 0);
-    if (!earlierEstimates.some(val => val >= estimate - 1e-4)) {
-      isE1rmPr = true;
-    }
-  }
+  const strength = exercise.previousBestE1rmKg != null && estimate !== null
+    && estimate > exercise.previousBestE1rmKg + RECORD_TOLERANCE_KG
+    && !others.some(({ row, set: other }) => (row.loadModel ?? 'external') === (exercise.loadModel ?? 'external')
+      && (setEstimate(row, other) ?? 0) >= estimate - RECORD_TOLERANCE_KG);
 
-  // 2. Check Rep PR at same comparable load
-  let isRepPr = false;
-  const loadInfo = getLoadKey(exercise, set);
-  if (loadInfo !== null && set.reps != null && set.reps > 0) {
-    const prevRepBest = previousRepBest(exercise, loadInfo);
-    if (prevRepBest !== undefined && set.reps > prevRepBest) {
-      const earlierRepsAtLoad = others
-        .filter(({ row, set: other }) => isStrengthSet(row, other))
-        .filter(({ row, set: other }) => {
-          const otherInfo = getLoadKey(row, other);
-          return otherInfo !== null && sameRecordLoad(otherInfo, loadInfo);
-        })
-        .map(({ set: other }) => other.reps ?? 0);
-      if (!earlierRepsAtLoad.some(val => val >= set.reps!)) {
-        isRepPr = true;
-      }
-    }
-  }
+  // Reps: more than ever at a weight used before, counting every set at a harder weight too, so
+  // 50 kg × 10 is no best after 60 kg × 12.
+  const load = recordLoad(exercise, set);
+  const earlier = exercise.previousRepRecords ?? [];
+  const reps = load !== null && set.reps !== null && set.reps > 0
+    && earlier.some(record => sameLoad(record, load))
+    && !earlier.some(record => asHard(exercise, record, load) && record.reps >= set.reps!)
+    && !others.some(({ row, set: other }) => {
+      const otherLoad = recordLoad(row, other);
+      return otherLoad !== null && asHard(exercise, otherLoad, load) && (other.reps ?? 0) >= set.reps!;
+    });
 
-  if (isE1rmPr && isRepPr) {
-    return { kind: 'both', e1rm: estimate, reps: set.reps, loadKg: loadInfo?.comparableLoad ?? null, isRepsOnly: loadInfo?.isRepsOnly ?? false };
-  }
-  if (isE1rmPr) {
-    return { kind: 'e1rm', e1rm: estimate, reps: null, loadKg: null, isRepsOnly: false };
-  }
-  if (isRepPr) {
-    return { kind: 'reps', e1rm: null, reps: set.reps, loadKg: loadInfo?.comparableLoad ?? null, isRepsOnly: loadInfo?.isRepsOnly ?? false };
-  }
-  return null;
+  if (!strength && !reps) return null;
+  return { kind: strength && reps ? 'both' : strength ? 'e1rm' : 'reps', e1rm: strength ? estimate : null, reps: reps ? set.reps : null };
 }
 
 /// An estimate, so one decimal place is all it carries; the stored value keeps full precision.
@@ -153,14 +134,41 @@ export function prKindLabel(kind: LoggedSet['prKind']): string {
   return 'Personal best';
 }
 
-/// The record itself: "116.7 kg est. 1RM", "15 reps", or both. The trophy beside it says it is a
-/// best, so the words do not; a record saved without its figures falls back to its kind.
+/// A strength record as its figure: "116.7 kg est. 1RM", or per side where the weight is.
+const strengthFigure = (exercise: SessionExercise, kg: number, unit: Unit): string =>
+  `${showEstimate(kg, unit)} ${weightUnit(unit, exercise)} est. 1RM`;
+
+/// Each figure keeps to one line, so a narrow screen breaks between them and never inside a weight.
+const joinFigures = (figures: string[]): string => figures.map(figure => figure.replaceAll(' ', '\u00a0')).join(' · ');
+
+/// The set a rep record is shown as. Several weights can each have one in a workout, and the hardest
+/// says the most; between sets at one weight it is the one with the most reps.
+function repRecordSet(exercise: SessionExercise): LoggedSet | undefined {
+  const harder = loadEntryFor(exercise) === 'assistance' ? -1 : 1;
+  return exercise.sets.filter(set => set.isPr && (set.prKind === 'reps' || set.prKind === 'both') && set.reps !== null)
+    .sort((left, right) => harder * ((right.weightKg ?? 0) - (left.weightKg ?? 0)) || right.reps! - left.reps!)[0];
+}
+
+/// The record itself: "116.7 kg est. 1RM", "62.5 kg × 10", or both. The trophy beside it says it is
+/// a best, so the words do not; a record saved without its figures falls back to its kind.
 export function formatExercisePr(exercise: SessionExercise, unit: Unit): string {
   const { prKind: kind, prE1rmKg: e1rm, prReps: reps } = exercise;
-  const loadUnit = exercise.weightBasis === 'per_side' ? `${unit}/side` : unit;
+  const figures: string[] = [];
+  if (kind !== 'reps' && e1rm != null) figures.push(strengthFigure(exercise, e1rm, unit));
+  if (kind === 'reps' || kind === 'both') {
+    const best = repRecordSet(exercise);
+    if (best) figures.push(setSummary(exercise, best, unit));
+    else if (reps != null) figures.push(`${reps} ${reps === 1 ? 'rep' : 'reps'}`);
+  }
+  return joinFigures(figures) || prKindLabel(kind);
+}
+
+/// The note shown the moment a set beats a record, in the same figures the finished workout uses.
+export function formatLivePr(exercise: SessionExercise, set: LoggedSet, record: LivePrResult, unit: Unit): { title: string; detail: string } {
   const figures = [
-    ...(kind !== 'reps' && e1rm != null ? [`${showEstimate(e1rm, unit)} ${loadUnit} est. 1RM`] : []),
-    ...((kind === 'reps' || kind === 'both') && reps != null ? [`${reps} ${reps === 1 ? 'rep' : 'reps'}`] : [])
+    ...(record.e1rm !== null ? [strengthFigure(exercise, record.e1rm, unit)] : []),
+    ...(record.reps !== null ? [setSummary(exercise, set, unit)] : [])
   ];
-  return figures.join(' · ') || prKindLabel(kind);
+  const label = prKindLabel(record.kind);
+  return { title: `New ${label[0].toLowerCase()}${label.slice(1)}`, detail: `${exercise.name} · ${joinFigures(figures)}` };
 }

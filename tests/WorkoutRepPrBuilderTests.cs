@@ -9,7 +9,7 @@ public class WorkoutRepPrBuilderTests
     [Theory]
     [InlineData(12, false)]
     [InlineData(13, true)]
-    public void Repeated_blocks_follow_exercise_order_and_count_the_canonical_exercise_once(int lastReps, bool lastPr)
+    public void Repeated_blocks_follow_exercise_order(int lastReps, bool lastPr)
     {
         var prior = Guid.NewGuid();
         var current = Guid.NewGuid();
@@ -20,7 +20,6 @@ public class WorkoutRepPrBuilderTests
         Assert.True(result.Exercises[first.SessionExerciseId].IsPr);
         Assert.Equal(lastPr, result.Exercises[second.SessionExerciseId].IsPr);
         Assert.Equal(lastPr, result.Sets[second.SetId].IsPr);
-        Assert.Equal(1, result.SessionCounts[current]);
     }
 
     // 225 lb typed on the web before pounds stopped being rounded to a gram, then the same 225 lb
@@ -82,25 +81,25 @@ public class WorkoutRepPrBuilderTests
         Assert.True(result.Exercises[Exercise(secondSession)].IsPr);
         Assert.Equal("reps", result.Exercises[Exercise(secondSession)].Kind);
         Assert.Equal(16, result.Exercises[Exercise(secondSession)].Reps);
-        Assert.Equal(1, result.SessionCounts[secondSession]);
         Assert.True(result.Sets[Set(secondSession, 0)].IsPr);
         Assert.True(result.Sets[Set(secondSession, 1)].IsPr);
         Assert.False(result.Sets[Set(secondSession, 2)].IsPr);
     }
 
     [Fact]
-    public void Full_bodyweight_records_need_frozen_system_load_and_keep_resistance_modes_separate()
+    public void Bodyweight_records_are_held_at_the_weight_entered_and_keep_resistance_modes_separate()
     {
-        Assert.Null(WorkoutRepPrBuilder.LoadKey(LoadModels.FullBodyweight, ResistanceModes.Bodyweight, null, null));
-        var bodyweight = WorkoutRepPrBuilder.LoadKey(LoadModels.FullBodyweight, ResistanceModes.Bodyweight, null, 82.34567);
-        var added = WorkoutRepPrBuilder.LoadKey(LoadModels.FullBodyweight, ResistanceModes.Added, 10, 82.34567);
-        var assisted = WorkoutRepPrBuilder.LoadKey(LoadModels.FullBodyweight, ResistanceModes.Assistance, 10, 82.34567);
+        var bodyweight = WorkoutRepPrBuilder.Load(LoadModels.FullBodyweight, ResistanceModes.Bodyweight, null);
+        var added = WorkoutRepPrBuilder.Load(LoadModels.FullBodyweight, ResistanceModes.Added, 10.00004);
+        var assisted = WorkoutRepPrBuilder.Load(LoadModels.FullBodyweight, ResistanceModes.Assistance, 10);
 
-        Assert.Equal(82.3457, bodyweight!.LoadKg);
-        Assert.Equal(82.3457, added!.LoadKg);
+        Assert.Null(bodyweight!.LoadKg);
+        Assert.Equal(10, added!.LoadKg);
         Assert.NotEqual(bodyweight, added);
         Assert.NotEqual(added, assisted);
-        Assert.Null(WorkoutRepPrBuilder.LoadKey(LoadModels.External, ResistanceModes.External, null, 82));
+        // A weight left blank is unknown, never bodyweight.
+        Assert.Null(WorkoutRepPrBuilder.Load(LoadModels.FullBodyweight, ResistanceModes.Added, null));
+        Assert.Null(WorkoutRepPrBuilder.Load(LoadModels.External, ResistanceModes.External, null));
     }
 
     [Fact]
@@ -111,23 +110,22 @@ public class WorkoutRepPrBuilderTests
         var improvedAddedSession = Guid.NewGuid();
         var exposures = new[]
         {
-            Exposure(bodyweightSession, FirstFinish, 0, null, 10, ResistanceModes.Bodyweight, LoadModels.FullBodyweight, 85),
-            Exposure(addedSession, FirstFinish.AddDays(1), 0, 10, 15, ResistanceModes.Added, LoadModels.FullBodyweight, 85),
-            Exposure(improvedAddedSession, FirstFinish.AddDays(2), 0, 10, 16, ResistanceModes.Added, LoadModels.FullBodyweight, 85)
+            Exposure(bodyweightSession, FirstFinish, 0, null, 10, ResistanceModes.Bodyweight, LoadModels.FullBodyweight),
+            Exposure(addedSession, FirstFinish.AddDays(1), 0, 10, 15, ResistanceModes.Added, LoadModels.FullBodyweight),
+            Exposure(improvedAddedSession, FirstFinish.AddDays(2), 0, 10, 16, ResistanceModes.Added, LoadModels.FullBodyweight)
         };
 
         var result = WorkoutRepPrBuilder.Build(exposures);
 
         Assert.False(result.Exercises[Exercise(addedSession)].IsPr);
         Assert.True(result.Exercises[Exercise(improvedAddedSession)].IsPr);
-        Assert.Equal(1, result.SessionCounts[improvedAddedSession]);
     }
 
     [Fact]
     public void Reps_only_records_are_independent_of_weight_and_other_load_models()
     {
-        var repsOnly = WorkoutRepPrBuilder.LoadKey(LoadModels.RepsOnly, ResistanceModes.RepsOnly, null, null);
-        var bodyweightContext = WorkoutRepPrBuilder.LoadKey(LoadModels.BodyweightContextOnly, ResistanceModes.RepsOnly, null, null);
+        var repsOnly = WorkoutRepPrBuilder.Load(LoadModels.RepsOnly, ResistanceModes.RepsOnly, null);
+        var bodyweightContext = WorkoutRepPrBuilder.Load(LoadModels.BodyweightContextOnly, ResistanceModes.RepsOnly, null);
         Assert.Null(repsOnly!.LoadKg);
         Assert.Null(bodyweightContext!.LoadKg);
         Assert.NotEqual(repsOnly, bodyweightContext);
@@ -135,12 +133,12 @@ public class WorkoutRepPrBuilderTests
 
     private static WorkoutRepExposure Exposure(
         Guid sessionId, DateTime finishedAt, int position, double? weightKg, int reps,
-        string resistanceMode = ResistanceModes.External, string loadModel = LoadModels.External, double? systemLoadKg = null)
+        string resistanceMode = ResistanceModes.External, string loadModel = LoadModels.External)
     {
         var sessionExerciseId = Exercise(sessionId);
         return new WorkoutRepExposure(sessionId, finishedAt, finishedAt.AddMinutes(-30),
             WorkoutViewBuilder.PrKey(ExerciseId, "Bench press"), sessionExerciseId,
-            Set(sessionId, position), position, loadModel, resistanceMode, weightKg, systemLoadKg, reps);
+            Set(sessionId, position), position, loadModel, resistanceMode, weightKg, reps);
     }
 
     private static Guid Exercise(Guid sessionId) => Derived(sessionId, 254);

@@ -907,13 +907,13 @@ for (const theme of ['dark', 'light'] as const) {
         },
         {
           id: 'history-strength-exercise', name: 'Estimated strength best exercise',
-          exerciseId: null, isPr: true, prKind: 'e1rm', prE1rmKg: 75,
-          note: '', sets: [{ id: 'strength-record', done: true, warmup: false, weightKg: 60, reps: 10, rir: '1', rpe: 9, isPr: true, prKind: 'e1rm', estimated1RmKg: 75 }]
+          exerciseId: null, isPr: true, prKind: 'e1rm', prE1rmKg: 82,
+          note: '', sets: [{ id: 'strength-record', done: true, warmup: false, weightKg: 60, reps: 10, rir: '1', rpe: 9, isPr: true, prKind: 'e1rm', estimated1RmKg: 82 }]
         },
         {
           id: 'history-both-exercise', name: 'Combined strength and rep record exercise',
-          exerciseId: null, isPr: true, prKind: 'both', prE1rmKg: 80, prReps: 20,
-          note: '', sets: [{ id: 'combined-record', done: true, warmup: false, weightKg: 70, reps: 20, rir: '1', rpe: 9, isPr: true, prKind: 'both', prReps: 20, estimated1RmKg: 80 }]
+          exerciseId: null, isPr: true, prKind: 'both', prE1rmKg: 98, prReps: 20,
+          note: '', sets: [{ id: 'combined-record', done: true, warmup: false, weightKg: 70, reps: 20, rir: '1', rpe: 9, isPr: true, prKind: 'both', prReps: 20, estimated1RmKg: 98 }]
         }
       ]
     });
@@ -936,9 +936,11 @@ for (const theme of ['dark', 'light'] as const) {
     await history.locator('.history-row').first().click();
     const modal = page.getByRole('dialog');
     await expect(modal).toBeVisible();
-    await expect(modal.getByText('15 reps', { exact: true })).toBeVisible();
-    await expect(modal.getByText('75 kg est. 1RM', { exact: true })).toBeVisible();
-    const combinedBadge = modal.getByText('80 kg est. 1RM · 20 reps', { exact: true });
+    // A record reads as the set that earned it, weight and reps, never a bare rep count.
+    const bests = modal.locator('.session-exercise-best');
+    await expect(bests.getByText('60 kg × 15', { exact: true })).toBeVisible();
+    await expect(bests.getByText('82 kg est. 1RM', { exact: true })).toBeVisible();
+    const combinedBadge = bests.getByText('98 kg est. 1RM · 70 kg × 20', { exact: true });
     await expect(combinedBadge).toBeVisible();
     expect(await combinedBadge.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     // A record set's tag is the trophy alone; its words stay in the tag for screen readers.

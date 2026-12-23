@@ -116,7 +116,8 @@ public static class WorkoutViewBuilder
 
         var repBests = WorkoutRepPrBuilder.Build(allDoneSets.Select(x => new WorkoutRepExposure(
             x.SessionId, x.FinishedAt!.Value, x.StartedAt, PrKey(x.ExerciseId, x.NameSnapshot), x.SessionExerciseId,
-            x.SetId, x.Position, x.LoadModel, x.ResistanceMode, x.WeightKg, x.SystemLoadKg, x.Reps, x.ExercisePosition)), baseline?.Reps);
+            x.SetId, x.Position, x.LoadModel, x.ResistanceMode, x.WeightKg, x.Reps, x.ExercisePosition,
+            ResistanceVariant.LoadIsHelp(x.LoadModel, x.ResistanceMode, x.NameSnapshot))), baseline?.Reps);
         var sessionsChronological = allDoneSets
             .GroupBy(x => new { x.SessionId, x.FinishedAt, x.StartedAt })
             .OrderBy(g => g.Key.FinishedAt)
@@ -127,8 +128,6 @@ public static class WorkoutViewBuilder
         foreach (var sessionGroup in sessionsChronological)
         {
             var sId = sessionGroup.Key.SessionId;
-            var prCount = repBests.SessionCounts.GetValueOrDefault(sId);
-
             var exerciseGroups = sessionGroup.OrderBy(x => x.ExercisePosition).ThenBy(x => x.Position).ThenBy(x => x.SetId)
                 .GroupBy(x => StrengthKey(x.ExerciseId, x.NameSnapshot, x.LoadModel));
             foreach (var exGroup in exerciseGroups)
@@ -143,12 +142,14 @@ public static class WorkoutViewBuilder
 
                 foreach (var s in exGroup)
                 {
-                    var load = LoadModels.ComparableLoad(s.LoadModel, s.WeightKg, s.SystemLoadKg);
+                    // More help from a machine is not more strength, so help entered as a weight estimates nothing.
+                    var load = s.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(s.LoadModel, s.ResistanceMode, s.NameSnapshot)
+                        ? null : LoadModels.ComparableLoad(s.LoadModel, s.WeightKg, s.SystemLoadKg);
                     var estimate = Progression.PrEstimate1Rm(load, s.Reps, s.Rpe, s.Rir);
                     if (estimate is { } eVal)
                     {
                         setEstimates[s.SetId] = eVal;
-                        if (eVal > sessionMax)
+                        if (bestSetId is null || eVal > sessionMax + Progression.RecordToleranceKg)
                         {
                             sessionMax = eVal;
                             bestSetId = s.SetId;
@@ -159,7 +160,7 @@ public static class WorkoutViewBuilder
                 var isE1rmPr = false;
                 if (sessionMax > 0)
                 {
-                    if (hadPrevious && sessionMax > previousBest + 1e-4)
+                    if (hadPrevious && sessionMax > previousBest + Progression.RecordToleranceKg)
                     {
                         isE1rmPr = true;
                         runningBest[key] = sessionMax;
@@ -169,9 +170,6 @@ public static class WorkoutViewBuilder
                         runningBest[key] = sessionMax;
                     }
                 }
-
-                var isRepPr = exGroup.Any(x => repBests.Sets.GetValueOrDefault(x.SetId).IsPr);
-                if (isE1rmPr && !isRepPr) prCount++;
 
                 foreach (var block in exGroup.GroupBy(x => x.SessionExerciseId))
                 {
@@ -205,18 +203,26 @@ public static class WorkoutViewBuilder
                     setPrs[s.SetId] = (isSetPr, setE1rm > 0 ? setE1rm : null, setPrKind, isSetRep ? setRepsVal : null);
                 }
             }
-            sessionPrCounts[sId] = prCount;
+            // An exercise counts once, whichever of its rows or kinds of record earned it.
+            sessionPrCounts[sId] = sessionGroup.Where(x => setPrs[x.SetId].IsPr)
+                .Select(x => PrKey(x.ExerciseId, x.NameSnapshot)).Distinct().Count();
         }
 
         return (exercisePrs, setPrs, sessionPrCounts, runningBest, repBests);
     }
 
-    public static (Guid, string) PrKey(Guid? exerciseId, string nameSnapshot) => (exerciseId ?? Guid.Empty, CatalogService.Normalize(nameSnapshot));
+    /// One exercise is its library id, as progression reads it, so a renamed exercise keeps its records.
+    /// Only an exercise that never matched the library is known by the name it was logged under.
+    public static (Guid, string) PrKey(Guid? exerciseId, string nameSnapshot)
+        => exerciseId is { } id ? (id, "") : (Guid.Empty, CatalogService.Normalize(nameSnapshot));
 
     // A corrected catalog model must establish a fresh strength baseline: kilograms entered
     // as assistance or added load cannot be compared with kilograms of total resistance.
     private static (Guid, string) StrengthKey(Guid? exerciseId, string name, string loadModel)
-        => (exerciseId ?? Guid.Empty, $"{loadModel}:{CatalogService.Normalize(name)}");
+    {
+        var (id, unmatched) = PrKey(exerciseId, name);
+        return (id, $"{loadModel}:{unmatched}");
+    }
 
     public static SessionView BuildView(
         WorkoutSession session,

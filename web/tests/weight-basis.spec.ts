@@ -77,7 +77,7 @@ test('weighted bodyweight live records use the edited load offline', async ({ pa
       calculationVersion: 'v1', nutritionRevision: 1, capturedAt: session.startedAt };
     session.exercises[0].previousBestE1rmKg = 105;
     session.exercises[0].previousRepRecords = [
-      { loadModel: 'full_bodyweight', resistanceMode: 'added', loadKg: 90, reps: 4 }
+      { loadModel: 'full_bodyweight', resistanceMode: 'added', loadKg: 10, reps: 4 }
     ];
     const reason = 'Bodyweight adjustment: the entered load accounts for your current Nutrition bodyweight. Same load, one more rep.';
     session.exercises[0].progression = { suggestedKg: 10, targetReps: 5, reason, lastE1rmKg: null, trendE1rmKg: null, stepKg: 2.5 };
@@ -119,7 +119,7 @@ test('weighted bodyweight live records use the edited load offline', async ({ pa
     await load.blur();
     await workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
     await expect(workout.getByRole('status').filter({ hasText: 'New strength and rep best' })).toContainText('111 kg');
-    await expect(workout.getByRole('status').filter({ hasText: 'New strength and rep best' })).toContainText('5 reps at 90 kg');
+    await expect(workout.getByRole('status').filter({ hasText: 'New strength and rep best' })).toContainText('+10 kg × 5');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   } finally {
     await context.setOffline(false);

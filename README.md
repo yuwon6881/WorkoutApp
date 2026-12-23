@@ -108,11 +108,16 @@ decision. Passive status rows are regular content; only rows with an available a
   RPE decides the pace, a hard or missed session holds, and a lift that has not moved for two
   sessions is offered a lighter week. Strength is estimated with Epley extended by reps in
   reserve (up to 12 effective reps) — a set is rated as if it had been carried to failure — and a set outside the range
-  that equation holds produces no estimate rather than a misleading one. Separate rep PRs compare
-  completed working sets by exercise, load model, resistance mode, and canonical comparable load; full-bodyweight
-  records require the workout's frozen system load, loadless movements compare reps without weight, and unknown
-  weighted loads are ineligible. Strength baselines also separate stored load models, so a corrected catalog entry cannot compare old entered kilograms with total bodyweight resistance. A first exposure establishes a baseline, ties do not win, and high-rep sets can earn
-  rep PRs without an e1RM. Live celebrations, set markers (`pr-set-tag`), and exercise history badges
+  that equation holds produces no estimate rather than a misleading one. Separate rep PRs are
+  more reps than ever at a weight used in an earlier workout, compared by exercise, load model, resistance mode, and
+  the weight as entered. The reps must also beat every set at a harder weight (50 kg × 10 is no best after 60 kg × 12;
+  for assistance, less help is harder). Bodyweight sets compare by what was added or taken off, so a day's scale weight
+  neither blocks nor makes a rep record; a weighted set with its weight left blank is unknown and ineligible. Strength
+  baselines also separate stored load models, so a corrected catalog entry cannot compare old entered kilograms with
+  total bodyweight resistance, and help entered as a plain weight never estimates strength. An exercise is its library
+  id, so a renamed one keeps its records. A first exposure establishes a baseline, ties do not win (including one
+  weight stored rounded and unrounded), and high-rep sets can earn rep PRs without an e1RM. A rep record is shown as
+  the set that earned it, such as "62.5 kg × 10". The open workout applies the same rules (`web/src/lib/livePr.ts`). Live celebrations, set markers (`pr-set-tag`), and exercise history badges
   (`session-exercise-best`) distinguish rep, strength, and combined records, while counting
   each exercise once in session PR summaries. Technique sets (partials, lengthened and integrated partials,
   myo-reps, drop sets) count as sets and volume but never as strength: they set no records, raise no bar

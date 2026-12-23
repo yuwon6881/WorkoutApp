@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, SessionExercise } from '../types';
-import { checkLivePr, formatExercisePr, prKindLabel, setEstimate } from './livePr';
+import { checkLivePr, setEstimate } from './livePr';
 
 describe('bodyweight strength eligibility', () => {
   it('requires a frozen total load even when added weight was entered', () => {
@@ -94,7 +94,6 @@ describe('live personal bests', () => {
     expect(pr).not.toBeNull();
     expect(pr?.kind).toBe('reps');
     expect(pr?.reps).toBe(8);
-    expect(pr?.loadKg).toBe(60);
   });
 
   it('reports rep PR when reps exceed 12-effective-rep boundary (where e1RM is null)', () => {
@@ -137,8 +136,8 @@ describe('live personal bests', () => {
 
   it('counts sets already logged in another slot of the same exercise today', () => {
     // A heavier top set earlier in the session, then the same lift again later as a second row.
-    const first = exercise([set({ weightKg: 70, reps: 8, rpe: 9 })], 80, { '65': 6 });
-    const second = { ...exercise([set({ weightKg: 65, reps: 7, rpe: 9 })], 80, { '65': 6 }), id: 'e2' };
+    const first = exercise([set({ weightKg: 70, reps: 6, rpe: 10 })], 80, { '65': 6 });
+    const second = { ...exercise([set({ weightKg: 65, reps: 7, rpe: 10 })], 80, { '65': 6 }), id: 'e2' };
     expect(checkLivePr(second, 0)?.kind).toBe('both');
     expect(checkLivePr(second, 0, [first])?.kind).toBe('reps');
     // A rep best at the same load in the earlier row is the one to beat too.
@@ -152,39 +151,29 @@ describe('live personal bests', () => {
     expect(pr).toBeNull();
   });
 
-  it('supports full bodyweight exercises using systemLoadKg', () => {
-    // Bodyweight exercise: systemLoadKg is 85kg
-    const ex = exercise(
-      [set({ weightKg: 0, systemLoadKg: 85, reps: 10, rpe: 8 })],
-      null,
-      { '85': 8 },
-      'full_bodyweight'
-    );
-    const pr = checkLivePr(ex, 0);
-    expect(pr).not.toBeNull();
-    expect(pr?.kind).toBe('reps');
-    expect(pr?.reps).toBe(10);
-    expect(pr?.loadKg).toBe(85);
+  it.each([85, 79.6, null])('compares bodyweight reps whatever the lifter weighs today (%s kg)', systemLoadKg => {
+    const ex = exercise([set({ weightKg: null, systemLoadKg, reps: 10, rpe: 8 })], null, { reps_only: 8 }, 'full_bodyweight');
+    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 10 });
   });
 
-  it('does not compare rep records across assistance and added-load conventions at the same system load', () => {
+  it('does not compare rep records across assistance and added weight of the same size', () => {
     const ex = exercise(
       [set({ weightKg: 15, systemLoadKg: 85, reps: 12, resistanceMode: 'added' })],
       null,
       null,
       'full_bodyweight',
-      [{ loadModel: 'full_bodyweight', resistanceMode: 'assistance', loadKg: 85, reps: 8 }]
+      [{ loadModel: 'full_bodyweight', resistanceMode: 'assistance', loadKg: 15, reps: 8 }]
     );
     expect(checkLivePr(ex, 0)).toBeNull();
   });
 
-  it('requires frozen system load for a full-bodyweight rep record', () => {
+  it('treats added weight left blank as unknown, not as bodyweight', () => {
     const ex = exercise(
-      [set({ weightKg: null, systemLoadKg: null, reps: 15, rpe: null, resistanceMode: 'bodyweight' })],
+      [set({ weightKg: null, systemLoadKg: null, reps: 15, rpe: null, resistanceMode: 'added' })],
       null,
       null,
       'full_bodyweight',
-      [{ loadModel: 'full_bodyweight', resistanceMode: 'bodyweight', loadKg: 85, reps: 12 }]
+      [{ loadModel: 'full_bodyweight', resistanceMode: 'added', loadKg: 10, reps: 12 }]
     );
     expect(checkLivePr(ex, 0)).toBeNull();
   });
@@ -197,7 +186,7 @@ describe('live personal bests', () => {
       'external',
       [{ loadModel: 'external', resistanceMode: 'external', loadKg: 20, reps: 29 }]
     );
-    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 30, loadKg: 20, isRepsOnly: false });
+    expect(checkLivePr(ex, 0)).toEqual({ kind: 'reps', e1rm: null, reps: 30 });
   });
 
   it('does not use a different load model as a rep baseline', () => {
@@ -208,7 +197,7 @@ describe('live personal bests', () => {
     expect(checkLivePr(ex, 0)).toBeNull();
   });
 
-  it('supports reps_only exercises using reps_only loadKey', () => {
+  it('compares a movement with no weight by its reps alone', () => {
     const ex = exercise(
       [set({ weightKg: null, reps: 25, rpe: 8 })],
       null,
@@ -219,7 +208,6 @@ describe('live personal bests', () => {
     expect(pr).not.toBeNull();
     expect(pr?.kind).toBe('reps');
     expect(pr?.reps).toBe(25);
-    expect(pr?.isRepsOnly).toBe(true);
   });
 
   it('reports each improvement once intra-session', () => {
@@ -246,58 +234,6 @@ describe('live personal bests', () => {
       set({ weightKg: 70, reps: 9, done: true })
     ], 74, { '70': 6 });
     expect(checkLivePr(ex3, 2)).not.toBeNull();
-  });
-});
-
-describe('PR badge and tag formatting', () => {
-  it('gives a rep best as its reps', () => {
-    const ex: SessionExercise = {
-      ...exercise([]),
-      isPr: true,
-      prKind: 'reps',
-      prReps: 15
-    };
-    expect(formatExercisePr(ex, 'kg')).toBe('15 reps');
-  });
-
-  it('gives a strength best as its estimate', () => {
-    const ex: SessionExercise = {
-      ...exercise([]),
-      isPr: true,
-      prKind: 'e1rm',
-      prE1rmKg: 100
-    };
-    expect(formatExercisePr(ex, 'kg')).toBe('100 kg est. 1RM');
-  });
-
-  it('rounds an estimated strength best to one decimal place in either unit', () => {
-    // 40 kg × 8 at RPE 10 estimates 53.333… kg; the record shows the estimate, not its float noise.
-    const ex: SessionExercise = { ...exercise([]), isPr: true, prKind: 'e1rm', prE1rmKg: 40 * (1 + 10 / 30) };
-    expect(formatExercisePr(ex, 'kg')).toBe('53.3 kg est. 1RM');
-    expect(formatExercisePr(ex, 'lb')).toBe('117.6 lb est. 1RM');
-  });
-
-  it('gives both figures when one exercise set both bests', () => {
-    const ex: SessionExercise = {
-      ...exercise([]),
-      isPr: true,
-      prKind: 'both',
-      prE1rmKg: 100,
-      prReps: 12
-    };
-    expect(formatExercisePr(ex, 'kg')).toBe('100 kg est. 1RM · 12 reps');
-  });
-
-  it('falls back to the kind of best when the record was saved without its figures', () => {
-    expect(formatExercisePr({ ...exercise([]), isPr: true, prKind: 'both' }, 'kg')).toBe('Strength and rep best');
-    expect(formatExercisePr({ ...exercise([]), isPr: true }, 'kg')).toBe('Personal best');
-  });
-
-  it('names the kind of best a set is', () => {
-    expect(prKindLabel('reps')).toBe('Rep best');
-    expect(prKindLabel('e1rm')).toBe('Strength best');
-    expect(prKindLabel('both')).toBe('Strength and rep best');
-    expect(prKindLabel(undefined)).toBe('Personal best');
   });
 });
 

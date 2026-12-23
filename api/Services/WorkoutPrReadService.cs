@@ -17,7 +17,9 @@ public static class WorkoutPrReadService
     // Version 7: records are judged on the capped floor estimate (PrEstimate1Rm), so
     // baselines stored under the old null-past-the-cap rule must rebuild, not append.
     // Version 8: a reserve past what the estimate reads (5+ RIR, RPE under 6) counts as its floor.
-    private const int Version = 8;
+    // Version 9: rep records compare the weight as entered (so a bodyweight set needs no scale weight),
+    // a heavier set with as many reps already beats a lighter one, and a renamed exercise keeps its records.
+    private const int Version = 9;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
 
@@ -62,7 +64,7 @@ public static class WorkoutPrReadService
                 foreach (var mark in value.Sets) setPrs[mark.Id] = (mark.IsPr, mark.Estimate, mark.Kind, mark.Reps);
             }
             var bests = baseline.Strength.ToDictionary(x => (x.ExerciseId, x.Name), x => x.Value);
-            var reps = new WorkoutRepPrResult([], [], [], baseline.Reps.ToDictionary(x => (x.ExerciseId, x.Name), x => x.Records));
+            var reps = new WorkoutRepPrResult([], [], baseline.Reps.ToDictionary(x => (x.ExerciseId, x.Name), x => x.Records));
             return (exercisePrs, setPrs, counts, bests, reps);
         }
         finally { if (coordinated) gate.Release(); }
