@@ -3,7 +3,7 @@ import { SkeletonText } from './ui/SkeletonText';
 import './ExerciseDetailSkeleton.css';
 
 /// The Progress tab while its history is read: the two selects, the chart card with its value, and the
-/// record tiles, with the rep maxes beside the chart where the dialog is wide enough. It takes the room
+/// records, with the rep maxes beside the chart where the dialog is wide enough. It takes the room
 /// the tab will, so the dialog opens at its size: `empty` is an exercise known to have nothing logged.
 export function ExerciseProgressSkeleton({ empty = false }: { empty?: boolean }) {
   if (empty) return <div role="status" aria-label="Loading exercise details"><Skeleton className="detail-loading-empty" /></div>;
@@ -18,7 +18,7 @@ export function ExerciseProgressSkeleton({ empty = false }: { empty?: boolean })
       <div className="detail-loading-aside" aria-hidden="true">
         {[0, 1, 2, 3, 4].map(row => <SkeletonText key={row} name="64%" note={null} />)}
       </div>
-      <div className="detail-loading-records" aria-hidden="true">{Array.from({ length: 7 }, (_, tile) => <Skeleton key={tile} />)}</div>
+      <div className="detail-loading-records" aria-hidden="true">{Array.from({ length: 7 }, (_, tile) => <div key={tile}><SkeletonText name="62%" note="48%" /></div>)}</div>
     </div>
   );
 }
@@ -30,10 +30,8 @@ export function ExerciseHistorySkeleton() {
       {[3, 2].map((sets, day) => (
         <div key={day} className="exercise-history-day" aria-hidden="true">
           <div className="exercise-history-day-head"><SkeletonText name="42%" note={null} /></div>
-          <div className="exercise-history-loading-card">
-            {Array.from({ length: sets }, (_, index) => (
-              <span key={index}><Skeleton className="skeleton-circle" /><SkeletonText name={index % 2 ? '34%' : '40%'} note={null} /></span>
-            ))}
+          <div className="exercise-history-loading-sets">
+            {Array.from({ length: sets }, (_, index) => <Skeleton key={index} style={{ width: index % 2 ? '48%' : '54%' }} />)}
           </div>
         </div>
       ))}

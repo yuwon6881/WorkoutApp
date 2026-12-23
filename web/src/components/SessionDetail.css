@@ -1,357 +1,66 @@
-/* Finished-workout summary. Phone first: the result reads at a glance, the muscles it trained
-   scroll sideways beneath it, then each exercise lists its sets. */
+/* Finished-workout summary (SessionDetail.tsx). It reads top to bottom as one result: when, the
+   three figures that sum it up, the muscles filled in, then each exercise with its sets. */
+.session-summary { display: grid; gap: 28px; }
 
-.session-summary {
-  display: grid;
-  gap: 22px;
-}
-
-/* Result card: when it happened, then the four figures that sum it up. */
 .session-summary-hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
+.session-summary-hero > :is(.figure-row, .session-summary-sync, .session-summary-sync-failed) { grid-column: 1 / -1; }
 
-.session-summary-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
-
-.session-summary-icon {
-  display: grid;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.session-summary-heading {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.session-summary-kicker {
-  margin: 0;
-  color: var(--accent);
-  font-size: 18px !important;
-  font-weight: 720;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
+.session-summary-heading { display: grid; gap: 3px; min-width: 0; }
+.session-summary-kicker { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.4; }
 .session-summary-when {
   margin: 0;
-  color: var(--muted);
-  font-size: var(--font-secondary);
+  color: var(--text);
+  font-size: 20px !important;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+/* Straight after Finish the result is the headline and the time of day steps back. */
+.session-summary.celebrate .session-summary-kicker {
+  color: var(--text);
+  font-size: 30px !important;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.session-summary.celebrate .session-summary-when { color: var(--muted); font-size: var(--font-body) !important; font-weight: 450; letter-spacing: -0.006em; }
+
+.session-summary-bests {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--font-body);
+  font-weight: 620;
   line-height: 1.4;
+  white-space: nowrap;
 }
 
 .session-summary-sync {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--blue-border);
-  border-radius: var(--radius-control);
-  background: var(--blue-soft);
   color: var(--text);
   font-size: var(--font-secondary);
-  font-weight: 560;
   line-height: 1.45;
 }
-
-.session-summary-sync svg { flex: 0 0 auto; color: var(--blue); }
-
-.session-summary-sync.is-retrying {
-  border-color: var(--amber-border);
-  background: var(--amber-soft);
-}
-
+.session-summary-sync svg { flex: none; margin-top: 3px; color: var(--blue); }
 .session-summary-sync.is-retrying svg { color: var(--amber); }
-
 .session-summary-hero .session-summary-sync-failed { margin: 0; }
 
-
-.session-summary-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.session-summary-stats.no-records {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.session-summary-stats > div {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-}
-
-.session-summary-stats dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-.session-summary-stats dt svg { flex: 0 0 auto; }
-
-.session-summary-stats dd {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin: 0;
-  color: var(--text);
-  font-size: 22px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.session-summary-stats dd small {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.session-summary-stats > .has-records {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-
-.session-summary-stats > .has-records dt,
-.session-summary-stats > .has-records dd { color: var(--accent); }
-
-/* Section headings shared by the muscles and exercises. */
-.session-section {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
-.session-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 36px;
-}
-
-.session-section-heading h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.session-section-count {
-  display: inline-grid;
-  min-width: 28px;
-  height: 24px;
-  place-items: center;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.session-section-empty,
-.session-section-note,
-.session-summary-skipped {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  line-height: 1.5;
-}
-
-.session-section-empty {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-}
-
-/* Muscles worked: a sideways row of body-map crops, busiest first. The edges fade only while more
-   tiles wait beyond them. */
-.session-muscles-arrows {
-  display: none;
-  gap: 4px;
-}
-
-.session-muscles-arrow {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0;
-  border-radius: var(--radius-pill);
-  color: var(--muted);
-}
-
-.session-muscle-scroller {
-  position: relative;
-  min-width: 0;
-}
-
-.session-muscle-scroller::before,
-.session-muscle-scroller::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 8px;
-  z-index: 1;
-  width: 28px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--motion-control) var(--motion-ease);
-}
-
-.session-muscle-scroller::before {
-  left: 0;
-  background: linear-gradient(90deg, var(--surface), transparent);
-}
-
-.session-muscle-scroller::after {
-  right: 0;
-  background: linear-gradient(270deg, var(--surface), transparent);
-}
-
-.session-muscle-scroller.fade-start::before,
-.session-muscle-scroller.fade-end::after { opacity: 1; }
-
-.session-muscle-rail {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-  margin: 0;
-  padding: 0 0 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 2px;
-  list-style: none;
-  scrollbar-width: none;
-}
-.session-muscle-rail::-webkit-scrollbar { display: none; }
-
-.session-muscle-rail:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-control);
-}
-
-.session-muscle-tile {
-  --muscle-thumb-gap: var(--surface-raised);
-  display: grid;
-  flex: 0 0 132px;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 10px 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  scroll-snap-align: start;
-  text-align: center;
-}
-
-.session-muscle-figure {
-  width: 104px;
-  height: 96px;
-  margin-bottom: 4px;
-}
-
-.session-muscle-tile > strong {
-  max-width: 100%;
-  color: var(--text);
-  font-size: var(--font-secondary);
-  font-weight: 680;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.session-muscle-tile > span {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.session-muscle-rail.is-loading { overflow: hidden; }
-.session-muscle-tile > .skeleton-text { width: 100%; justify-items: center; gap: 4px; }
-.is-loading > .session-muscle-tile .skeleton { background: color-mix(in srgb, var(--text) 8%, transparent); }
-
-/* Straight after Finish, the result lands with one small flourish. Reduced motion removes it. */
-@keyframes session-trophy {
-  0% { transform: scale(.6) rotate(-12deg); opacity: 0; }
-  60% { transform: scale(1.12) rotate(4deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0); }
-}
-
-@keyframes session-glow {
-  0% { box-shadow: 0 0 0 0 var(--accent-soft-glow); }
-  50% { box-shadow: 0 0 0 10px var(--accent-soft-glow); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
-.session-summary-hero.celebrate .session-summary-icon {
-  animation: session-trophy 520ms var(--motion-ease) both, session-glow 900ms 240ms var(--motion-ease);
-}
-
-/* Pointer-and-keyboard layouts page the strip with arrows; touch layouts swipe it. */
-@media (min-width: 1024px) {
-  .session-muscles-arrows { display: inline-flex; }
-}
+.session-section { display: grid; gap: 12px; min-width: 0; }
+.session-section > h3 { margin: 0; color: var(--text); font-weight: 650; letter-spacing: -0.02em; }
+.session-section-note { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
 
 @media (max-width: 639px) {
-  .session-summary { gap: 18px; }
-  .session-summary-hero { padding: 16px 14px; gap: 14px; }
-  .session-summary-stats:not(.no-records) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .session-summary-stats.no-records > div { padding-inline: 8px; }
-  .session-summary-stats.no-records dt { flex-wrap: wrap; white-space: normal; }
-  .session-summary-stats.no-records dd { font-size: clamp(16px, 4.6vw, 20px); }
-  .session-summary-stats > div { padding: 10px 12px; }
-  .session-summary-stats dd { font-size: 20px; }
-  .session-muscle-tile { flex-basis: 116px; }
-  .session-muscle-figure { width: 92px; height: 85px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .session-muscle-scroller::before,
-  .session-muscle-scroller::after { transition: none; }
-  .session-summary-hero.celebrate .session-summary-icon { animation: none; }
+  .session-summary { gap: 26px; }
+  .session-summary-hero { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .session-summary-stats { margin-top: 4px; }
 }

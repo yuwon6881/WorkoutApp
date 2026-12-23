@@ -6,8 +6,8 @@ import { Button } from './Button';
 export function BackButton({ to, onClick, disabled }: { to: string; onClick: () => void; disabled?: boolean }) {
   return <div className="back-nav-row">
     <Button presentation="plain" className="back-button" onClick={onClick} disabled={disabled}>
-      <span className="back-button-icon" aria-hidden="true"><ArrowLeft size={15} /></span>
-      <span className="back-button-label">Back to {to}</span>
+      <ArrowLeft size={18} aria-hidden="true" />
+      <span>Back to {to}</span>
     </Button>
   </div>;
 }

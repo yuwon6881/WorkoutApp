@@ -1,7 +1,7 @@
-import { Dumbbell, TrendingUp } from 'lucide-react';
 import type { Session, Unit } from '../types';
 import { showVolume, showWeight } from '../lib/training';
-import { getProgressionSummary } from '../lib/progressionSummary';
+import { getProgressionSummary, type ProgressionSummary } from '../lib/progressionSummary';
+import { FigureRow } from './ui/Figure';
 import { Modal } from './ui/Modal';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import './WorkoutDetails.css';
@@ -14,29 +14,44 @@ export function hasWorkoutDetails(draft: Session): boolean {
   return draft.exercises.length > 0 || (draft.volumeKg ?? 0) > 0 || Boolean(draft.bodyWeight) || getProgressionSummary(draft) !== null;
 }
 
+/// Where the targets' view of the diet came from, in the words Settings uses for the connection.
+const NUTRITION_SOURCE: Record<ProgressionSummary['nutritionStatus'], string> = {
+  fresh: 'Using your current Nutrition goal.',
+  cached: 'Using the Nutrition goal saved when this workout started.',
+  stale: 'Your saved Nutrition goal was out of date, so it was not used.',
+  unconfirmed: 'Nutrition could not confirm a goal, so none was used.',
+  absent: 'No Nutrition goal was used.'
+};
+
 export function WorkoutDetailsModal({ draft, unit, onClose }: { draft: Session; unit: Unit; onClose: () => void }) {
   const liftedKg = draft.volumeKg ?? 0;
   const withBodyweightKg = draft.systemVolumeKg ?? null;
   const progression = getProgressionSummary(draft);
-  const loggedWorkingSets = draft.exercises.flatMap(exercise => exercise.sets).filter(set => set.done && !set.warmup).length;
+  const working = draft.exercises.flatMap(exercise => exercise.sets).filter(set => !set.warmup);
+  const logged = working.filter(set => set.done).length;
 
   return <Modal title="Workout details" onClose={onClose}>
     <div className="modal-body workout-details">
-      <div className="workout-details-summary">
-        <strong>{draft.name}</strong>
-        <span><WorkoutElapsed session={draft} finishedAt={null} />{draft.pausedAt && ' / Paused'}</span>
-        <span>{loggedWorkingSets} working {loggedWorkingSets === 1 ? 'set' : 'sets'} logged / {draft.exercises.length} {draft.exercises.length === 1 ? 'exercise' : 'exercises'}</span>
-      </div>
-      {liftedKg > 0 && <p><Dumbbell size={16} aria-hidden="true" /><span><strong>{showVolume(liftedKg, unit)} lifted</strong>
-        <small>Load lifted in completed working sets.</small></span></p>}
-      {withBodyweightKg !== null && withBodyweightKg > liftedKg && <p><Dumbbell size={16} aria-hidden="true" /><span><strong>{showVolume(withBodyweightKg, unit)} with bodyweight</strong>
-        <small>Including your bodyweight on bodyweight movements.</small></span></p>}
-      {draft.bodyWeight && <p><Dumbbell size={16} aria-hidden="true" /><span><strong>Bodyweight {showWeight(draft.bodyWeight.referenceKg, unit)}</strong>
-        <small>Recorded when this workout started.</small></span></p>}
-      {progression && <p className="workout-details-progression"><TrendingUp size={16} aria-hidden="true" /><span><strong>{progression.label}</strong>
-        <small className="workout-context-source">Nutrition context: {progression.nutritionStatus}</small>
-        <small>{progression.reason}</small>
-        {progression.nutritionStatus === 'cached' && <small>This decision used the saved Nutrition snapshot available when the workout started.</small>}</span></p>}
+      <FigureRow items={[
+        { label: draft.pausedAt ? 'Time, paused' : 'Time', value: <WorkoutElapsed session={draft} finishedAt={null} /> },
+        { label: `of ${working.length} ${working.length === 1 ? 'set' : 'sets'}`, value: String(logged) },
+        ...(liftedKg > 0 ? [{ label: 'Lifted', value: showVolume(liftedKg, unit) }] : [])
+      ]} />
+      <dl className="workout-details-list">
+        <div><dt>Workout</dt><dd>{draft.name}</dd></div>
+        <div><dt>Exercises</dt><dd>{draft.exercises.length}</dd></div>
+        {withBodyweightKg !== null && withBodyweightKg > liftedKg && <div>
+          <dt>Lifted with bodyweight<small>Counts your own weight on bodyweight movements</small></dt><dd>{showVolume(withBodyweightKg, unit)}</dd>
+        </div>}
+        {draft.bodyWeight && <div>
+          <dt>Bodyweight<small>Recorded when this workout started</small></dt><dd>{showWeight(draft.bodyWeight.referenceKg, unit)}</dd>
+        </div>}
+      </dl>
+      {progression && <section className="workout-details-progression" aria-label="How targets were set">
+        <h3>{progression.label}</h3>
+        <p>{progression.reason}</p>
+        <p>{NUTRITION_SOURCE[progression.nutritionStatus]}</p>
+      </section>}
     </div>
   </Modal>;
 }

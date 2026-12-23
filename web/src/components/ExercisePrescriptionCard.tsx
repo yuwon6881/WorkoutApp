@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Link2, Loader2, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Link2, Loader2, NotebookPen, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
 import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
 import { restOptions } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
@@ -201,7 +201,8 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
       </div>
 
       <ExerciseSetGrid key={targetsRun} exercise={exercise} title={title} timed={timed} rememberedRepWidths={rememberedRepWidths} onChange={onChange} />
-      <TextAreaField name={`exercise-notes-${exercise.lineId}`} className="iex-notes" label="Description"
+      <TextAreaField variant="note" name={`exercise-notes-${exercise.lineId}`} className="iex-notes" label="Description"
+        labelIcon={<NotebookPen size={14} />}
         value={exercise.notes ?? ''} placeholder="Cues, tempo or coaching notes"
         autoGrow maxLength={1000}
         onChange={event => onChange({ ...exercise, notes: event.target.value })} />
@@ -253,11 +254,11 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
         currentExerciseId={exercise.lineId}
         currentExerciseName={title}
         currentSequenceGroup={exercise.sequenceGroup}
-        candidates={allExercises.map(e => ({
-          id: e.lineId,
-          name: draftExerciseName(e, exercises),
-          sequenceGroup: e.sequenceGroup
-        }))}
+        candidates={allExercises.map(e => {
+          const name = draftExerciseName(e, exercises);
+          return { id: e.lineId, name, sequenceGroup: e.sequenceGroup,
+            muscle: lineThumbMuscle(name, exercises.find(item => item.id === e.exerciseId)) };
+        })}
         onPair={targetId => onPairExercises(targetId)}
         onUnlink={onUnlinkExercise}
       />

@@ -67,41 +67,43 @@ export function WorkoutDurationModal({
 
   return (
     <Modal title="Adjust duration" onClose={onClose} className="workout-duration-dialog">
-      <form className="modal-body workout-duration-form" noValidate onSubmit={event => void submit(event)}>
-        <p className="workout-duration-current">
-          Current active time: <strong>{showDuration(initialSeconds)}</strong>
-        </p>
-        <div className="workout-duration-fields">
-          <Field
-            ref={hoursRef}
-            label="Hours"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={24}
-            step={1}
-            value={hours}
-            disabled={busy}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            onChange={event => { setHours(event.target.value); if (error) setError(''); }}
-          />
-          <Field
-            ref={minutesRef}
-            label="Minutes"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={59}
-            step={1}
-            value={minutes}
-            disabled={busy}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            onChange={event => { setMinutes(event.target.value); if (error) setError(''); }}
-          />
+      <form className="dialog-form" noValidate onSubmit={event => void submit(event)}>
+        <div className="modal-body workout-duration-form">
+          <div className="workout-duration-fields">
+            <Field
+              ref={hoursRef}
+              label="Hours"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={24}
+              step={1}
+              value={hours}
+              disabled={busy}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+              onChange={event => { setHours(event.target.value); if (error) setError(''); }}
+            />
+            <Field
+              ref={minutesRef}
+              label="Minutes"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={59}
+              step={1}
+              value={minutes}
+              disabled={busy}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+              onChange={event => { setMinutes(event.target.value); if (error) setError(''); }}
+            />
+          </div>
+          {error && <InlineError id={errorId}>{error}</InlineError>}
+          <p className="workout-duration-current">
+            The clock reads <strong>{showDuration(initialSeconds)}</strong> now, without pauses.
+          </p>
         </div>
-        {error && <InlineError id={errorId}>{error}</InlineError>}
         <div className="modal-actions">
           <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" disabled={busy}>Save</Button>

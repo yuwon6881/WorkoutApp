@@ -174,17 +174,19 @@ export function ActiveProgramCard({ program, exercises, unit, onStart, onPreview
     }} />}
 
     {resetOpen && <Modal title="Reset this week?" onClose={() => { setResetOpen(false); setResetPhrase(''); }}>
-      <form className="modal-body program-week-reset-form" noValidate onSubmit={event => void handleResetWeek(event)}>
-        <p>This clears the checkmarks for Week {progress?.currentWeek}. Completed workout history stays saved.</p>
-        <label className="field" htmlFor={`reset-program-week-${program.id}`}>
-          Type <strong>RESET</strong> to confirm
-          <input id={`reset-program-week-${program.id}`} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={resetPhrase}
-            // Phone keyboards capitalise only the first letter and may add a space after a suggestion.
-            onChange={event => setResetPhrase(event.target.value.trim().toUpperCase())} aria-describedby={`reset-program-week-hint-${program.id}`} />
-        </label>
-        <small id={`reset-program-week-hint-${program.id}`}>This cannot be undone. The current week will start again at day one.</small>
-        {hasActiveWorkout && <InlineError>Finish or discard the active workout first.</InlineError>}
-        {resetError && <InlineError>{resetError}</InlineError>}
+      <form className="dialog-form" noValidate onSubmit={event => void handleResetWeek(event)}>
+        <div className="modal-body program-week-reset-form">
+          <p>This clears the checkmarks for Week {progress?.currentWeek}. Completed workout history stays saved.</p>
+          <label className="field" htmlFor={`reset-program-week-${program.id}`}>
+            Type <strong>RESET</strong> to confirm
+            <input id={`reset-program-week-${program.id}`} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={resetPhrase}
+              // Phone keyboards capitalise only the first letter and may add a space after a suggestion.
+              onChange={event => setResetPhrase(event.target.value.trim().toUpperCase())} aria-describedby={`reset-program-week-hint-${program.id}`} />
+          </label>
+          <small id={`reset-program-week-hint-${program.id}`}>This cannot be undone. The current week will start again at day one.</small>
+          {hasActiveWorkout && <InlineError>Finish or discard the active workout first.</InlineError>}
+          {resetError && <InlineError>{resetError}</InlineError>}
+        </div>
         <div className="modal-actions">
           <Button type="button" disabled={resetBusy} onClick={() => { setResetOpen(false); setResetPhrase(''); }}>Cancel</Button>
           <Button type="submit" variant="destructive" disabled={resetPhrase !== 'RESET' || resetBusy || hasActiveWorkout}>

@@ -58,9 +58,6 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
   return (
     <div className="watch-pairing">
       <form className="watch-pairing-form" onSubmit={event => void approve(event)}>
-        <p id="watch-pairing-help" className="watch-pairing-help">
-          8-character watch code (expires in 5 min).
-        </p>
         <div className="watch-pairing-inputs">
           <Field label="Watch pairing code" name="watch-pairing-code" value={code} autoComplete="off"
             autoCapitalize="characters" spellCheck={false} placeholder="ABCD-EFGH" aria-describedby="watch-pairing-help"
@@ -69,6 +66,9 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
             {busy ? 'Connecting…' : 'Connect watch'}
           </Button>
         </div>
+        <p id="watch-pairing-help" className="watch-pairing-help">
+          Open Workout on your watch to see its 8-character code. Each code lasts 5 minutes.
+        </p>
       </form>
       {error && <CardFeedback className="watch-pairing-error" message={error} />}
       {devices.length > 0 && <ul className="watch-device-list" aria-label="Connected Wear OS devices">
@@ -84,7 +84,7 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
         ))}
       </ul>}
       {devices.length === 0 && !error && (
-        <p className="watch-device-empty"><Watch size={16} aria-hidden="true" /> No Wear OS watches connected.</p>
+        <p className="watch-device-empty"><Watch size={16} aria-hidden="true" /> No watches connected yet.</p>
       )}
     </div>
   );

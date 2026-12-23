@@ -63,22 +63,7 @@
 :root .iex-muscle-badges .pill-accent { border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent); }
 :root .iex-muscle-badges .pill-muted { border: 1px solid var(--control-border); background: var(--control-surface); color: var(--muted); }
 
-:root .import-exercise.iex-card .iex-notes { gap: 6px; margin: 16px 0 0; }
-.iex-notes > span:first-child { color: var(--muted); font-size: var(--font-secondary); font-weight: 600; }
-:root .iex-notes textarea {
-  min-height: 48px;
-  max-height: none;
-  padding: 10px 12px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  background: var(--control-surface);
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.45;
-  resize: none;
-}
-:root .iex-notes textarea:hover { border-color: var(--border-hover); background: var(--surface-hover); }
-:root .iex-notes textarea:focus { border-color: var(--accent); background: var(--surface); box-shadow: none; outline: none; }
+:root .import-exercise.iex-card .iex-notes { margin: 16px 0 0; border-radius: var(--radius-control); }
 
 @media (max-width: 1023px) {
   :root .iex-library-trigger.button,

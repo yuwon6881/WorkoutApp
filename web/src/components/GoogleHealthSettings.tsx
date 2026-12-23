@@ -136,13 +136,19 @@ export function GoogleHealthSettings() {
   const statusLabel = isConnected ? 'Connected' : isReconnectRequired ? 'Reconnect required' : loading ? 'Checking…' : syncError ? 'Unavailable' : 'Not connected';
   const statusTone = isConnected ? 'is-on' : isReconnectRequired ? 'is-warning' : '';
 
+  // The heading says what the connection is for; this line only appears when there is more to say.
+  const detail = isConnected
+    ? (state.connectedAt ? `Connected since ${new Date(state.connectedAt).toLocaleDateString()}.` : null)
+    : isReconnectRequired ? 'Your permission expired. Reconnect to resume syncing.'
+      : syncError ? 'Status unavailable. Retry to check.' : null;
+
   return (
     <article className="panel integration-card" aria-labelledby="google-health-title">
       <header className="integration-card-header">
         <span className="integration-logo" aria-hidden="true"><Activity size={20} /></span>
         <div className="integration-card-title">
           <h3 id="google-health-title">Google Health</h3>
-          <span>Exports completed workouts.</span>
+          <span>Saves your finished workouts to Google Health.</span>
         </div>
         <span className={`integration-status ${statusTone}`.trim()} aria-live="polite">
           <span className="status-dot" aria-hidden="true" />
@@ -154,13 +160,7 @@ export function GoogleHealthSettings() {
       {actionError && <CardFeedback title="Google Health action failed" message={actionError}/>}
       {syncError && <CardFeedback tone="warning" title="Google Health sync paused" message={syncError}
         action={{label:loading?'Updating…':'Retry sync',onClick:()=>void refresh(true),disabled:loading}}/>}
-      <div className="integration-description">
-        {isConnected
-          ? `Connected${state.connectedAt ? ` since ${new Date(state.connectedAt).toLocaleDateString()}` : ''}.`
-          : isReconnectRequired
-            ? 'Authorization expired. Reconnect to resume sync.'
-            : syncError ? 'Status unavailable. Retry to check.' : 'Export completed workouts to Google Health.'}
-      </div>
+      {detail && <div className="integration-description">{detail}</div>}
 
       {isConnected && (
         <div className="integration-stream">

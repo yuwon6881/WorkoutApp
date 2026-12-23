@@ -1,0 +1,84 @@
+/* An exercise's targets (WorkoutTargetsModal.tsx): one row a set, hairlines between them. The load
+   stands in the column a lifter scans, and last time's result ends on the same edge beneath it. */
+.workout-plan-detail-card > .workout-load-hint { margin: 0 0 4px; }
+
+.plan-detail-list { margin: 0; padding: 0; list-style: none; }
+.plan-detail-list > li {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.plan-detail-list > li:first-child { padding-top: 0; border-top: 0; }
+.plan-detail-list > li:last-child { padding-bottom: 4px; }
+
+.plan-target {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 2px 16px;
+}
+.plan-set-head {
+  display: flex;
+  grid-column: 1;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  line-height: 1.4;
+}
+.plan-set-label { font-variant-numeric: tabular-nums; }
+/* Why this target moved, in a few words; the whole reason is its title. */
+.plan-cue { color: var(--accent); font-weight: 550; overflow-wrap: anywhere; }
+
+.plan-reps {
+  display: flex;
+  grid-column: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.plan-reps > .effort-text { font-size: var(--font-body); letter-spacing: -0.005em; }
+.plan-details { grid-column: 1; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; }
+
+.plan-load {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  align-self: center;
+  max-width: 170px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  text-align: right;
+}
+.plan-load.is-words { font-size: 18px; letter-spacing: -0.02em; }
+
+.plan-prev-row,
+.plan-basis-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 21px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.plan-basis-row + .plan-prev-row { margin-top: -4px; }
+.plan-prev-head { display: inline-flex; gap: 8px; white-space: nowrap; }
+.plan-date-chip { color: var(--faint); }
+.plan-prev-value,
+.plan-prev-empty { min-width: 0; margin-inline-start: auto; text-align: right; overflow-wrap: anywhere; }
+.plan-prev-value { color: var(--text); font-weight: 550; }
+.plan-prev-skeleton { align-self: center; width: 118px; height: 14px; margin-inline-start: auto; border-radius: var(--radius-pill); }
+
+.plan-set-note { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; overflow-wrap: anywhere; }

@@ -1,25 +1,14 @@
-.workout-duration-form {
-  display: grid;
-  gap: 14px;
-}
-
-.workout-duration-current {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.workout-duration-current strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.workout-duration-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
+/* The workout's active time as the two figures it is made of, set at the size they are read. */
+.workout-duration-form { display: grid; gap: 14px; }
+.workout-duration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.workout-duration-fields .field { margin: 0; text-align: center; }
 .workout-duration-fields input {
+  height: 68px;
+  font-size: 32px !important;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  text-align: center;
 }
+.workout-duration-current { margin: 0; color: var(--muted); font-size: var(--font-secondary); text-align: center; }
+.workout-duration-current strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }

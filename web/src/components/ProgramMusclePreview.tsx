@@ -5,7 +5,7 @@ import './ProgramMusclePreview.css';
 import { MuscleThumb } from './MuscleThumb';
 import { Button } from './ui/Button';
 
-const THUMB_ASPECT = 76 / 64;
+const THUMB_ASPECT = 1;
 
 /**
  * Ranked muscle tiles for a program day. Clicking a tile notifies the parent via `onMuscleSelect`

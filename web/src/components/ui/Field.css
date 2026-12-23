@@ -1,0 +1,75 @@
+/* A field that grows with its text never needs a handle or a scrollbar of its own. */
+textarea.auto-grow-textarea {
+  resize: none;
+  overflow: hidden;
+}
+
+/* A note (Field.tsx, variant "note"): the label, the text and its actions share one flat well, so a
+   cue reads as part of the exercise rather than as a form. The edge turns accent while it is edited;
+   the cursor and the actions say the rest. */
+.field.field-note {
+  gap: 0;
+  margin-top: 0;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--surface-raised);
+  cursor: text;
+  transition: border-color var(--motion-control) var(--motion-ease),
+              background-color var(--motion-control) var(--motion-ease);
+}
+.field.field-note:hover { border-color: var(--control-border); }
+.field.field-note:has(> textarea:focus) { border-color: var(--accent); }
+.field.field-note.has-error,
+.field.field-note.has-error:has(> textarea:focus) { border-color: var(--red); }
+
+.field-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+.field-note-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: text;
+}
+.field-note-icon { display: inline-flex; color: var(--faint); }
+.field-note-head-action { flex: 0 0 auto; margin-left: auto; }
+
+/* Outrank surfaces.css field rules so the text sits directly in the well. */
+.field.field-note > textarea,
+.field.field-note > textarea:is(:hover, :focus, :focus-visible) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 0 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--font-body);
+  line-height: 1.5;
+}
+.field.field-note > textarea::placeholder { color: var(--faint); }
+.field.field-note > .field-error { margin-top: 6px; }
+
+/* A touch anywhere in the well edits the note, so the whole well is the target. */
+@media (max-width: 1023px) {
+  .field.field-note > textarea,
+  .field.field-note > textarea:is(:hover, :focus, :focus-visible) { min-height: 44px; font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field.field-note { transition: none; }
+}

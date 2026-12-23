@@ -19,3 +19,11 @@
   border-color: var(--tone-border);
   color: var(--tone);
 }
+
+/* Effort as text: a set's reps in reserve in the colour its tier has everywhere else, with no
+   surface behind it. The words say the tier too; the colour only makes a column quick to scan. */
+.effort-text { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.effort-text.rir-tier-0 { color: var(--effort-max); }
+.effort-text.rir-tier-1 { color: var(--effort-hard); }
+.effort-text.rir-tier-2 { color: var(--effort-moderate); }
+.effort-text.rir-tier-easy { color: var(--effort-easy); }

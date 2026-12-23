@@ -70,7 +70,7 @@ export function GymProfileEditor({ profile, equipment, busy, error, onClose, onS
   const overrideEntries = Object.entries(overrides);
 
   return <Modal title={`Edit ${profile.name}`} wide onClose={onClose}>
-    <form className="gym-dialog-form" noValidate onSubmit={event => { event.preventDefault(); save(); }}>
+    <form className="dialog-form" noValidate onSubmit={event => { event.preventDefault(); save(); }}>
       <div className="modal-body gym-editor">
       {error && <CardFeedback message={error} />}
       <Field label="Name" name="gym-name" value={name} maxLength={NAME_LIMIT} autoComplete="off" error={nameError}

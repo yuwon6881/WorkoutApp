@@ -328,44 +328,31 @@
 .workout-celebration-text strong { font-size: 15px; font-weight: 720; color: var(--text); letter-spacing: -0.01em; }
 .workout-celebration-text span { font-size: var(--font-secondary); color: var(--muted); overflow-wrap: anywhere; }
 
-/* Active workout exercise notes: a quiet field that grows with what is typed. */
-.workout-note-drawer { position: relative; margin-top: 18px; }
-/* Back to the note the workout started with: a small action on the label line, only once changed. */
-.workout-note-drawer .workout-note-reset.button {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 1;
-  min-height: 36px;
-  padding: 0 10px;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.workout-note-drawer .workout-note-reset.button:hover:not(:disabled) { color: var(--text); }
-@media (max-width: 1023px) {
-  .workout-note-drawer .workout-note-reset.button { top: -4px; min-height: 44px; }
-}
-.workout-note-drawer .field { gap: 6px; }
+/* Active workout exercise notes: the note well of ui/Field.css under the sets, with its two actions
+   on the trailing edge only while there is something to save. */
+.workout-note-drawer { margin-top: 18px; }
 .workout-note-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 4px 8px;
+  margin: 8px -4px -2px 0;
 }
-.workout-note-actions .button { min-height: 44px; }
-.workout-note-drawer textarea {
-  min-height: 48px;
-  resize: vertical;
-  field-sizing: content;
-  line-height: 1.45;
-  border-radius: var(--radius-control);
-  border-color: var(--control-border);
-  background: var(--surface-raised);
+.workout-note-actions .button { min-height: 36px; }
+/* Back to the note the workout started with, on the label's line once the two differ. */
+.workout-note-drawer .workout-note-reset.button {
+  min-height: 36px;
+  margin: -8px -10px -8px 0;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--muted);
 }
-.workout-note-drawer textarea:hover { border-color: var(--border-hover); }
-.workout-note-drawer textarea:focus { border-color: var(--accent); }
+.workout-note-drawer .workout-note-reset.button:hover:not(:disabled) { color: var(--text); }
+@media (max-width: 1023px) {
+  .workout-note-actions .button { min-height: 44px; }
+  .workout-note-drawer .workout-note-reset.button { min-height: 44px; margin-block: -12px; }
+}
 
 /* In-workout recovery conflict and pending-start banners sit inset inside the flex workout sheet
    so they never touch the dialog edges or crush the exercise area on small phone screens. */

@@ -28,8 +28,7 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
+  background: var(--surface-raised);
   color: var(--accent);
 }
 
@@ -57,10 +56,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
+  min-height: 24px;
   color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 600;
@@ -76,21 +72,13 @@
   flex-shrink: 0;
 }
 
-.integration-status.is-on {
-  color: var(--green);
-  border-color: color-mix(in srgb, var(--green) 35%, transparent);
-  background: color-mix(in srgb, var(--green) 12%, transparent);
-}
+.integration-status.is-on { color: var(--green); }
 
 .integration-status.is-on .status-dot {
   background: var(--green);
 }
 
-.integration-status.is-warning {
-  color: var(--amber);
-  border-color: color-mix(in srgb, var(--amber) 35%, transparent);
-  background: color-mix(in srgb, var(--amber) 12%, transparent);
-}
+.integration-status.is-warning { color: var(--amber); }
 
 .integration-status.is-warning .status-dot {
   background: var(--amber);
@@ -108,11 +96,8 @@
 }
 
 .integration-stream {
-  margin-top: 18px;
-  padding: 0 18px;
-  border-radius: 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
+  margin-top: 14px;
+  border-block: 1px solid var(--border);
 }
 
 .integration-stream .setting-row {
@@ -145,41 +130,24 @@
 
 @media (max-width: 639px) {
   .integration-card.panel {
-    padding: 18px 16px;
+    padding: 18px;
   }
 
   .integration-card-header {
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .integration-logo {
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
-  }
-
-  .integration-card-title h3 {
-    font-size: 15px;
+    gap: 0 14px;
   }
 
   .integration-card-header > .integration-status {
     grid-column: 2;
     justify-self: start;
-    margin-top: 10px;
-    padding: 5px 12px;
-    font-size: var(--font-secondary);
+    margin-top: 6px;
   }
 
   .integration-description {
     margin-top: 12px;
     font-size: var(--font-secondary);
     line-height: 1.5;
-  }
-
-  .integration-stream {
-    padding: 0 14px;
-    margin-top: 14px;
   }
 
   .integration-actions {

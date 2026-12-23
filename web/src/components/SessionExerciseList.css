@@ -1,206 +1,122 @@
-/* A finished workout's exercises and their logged sets (SessionExerciseList.tsx). */
-/* Exercises: each card names the movement and its working-set count, then lists the logged sets. */
-.session-exercises {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* A finished workout's exercises (SessionExerciseList.tsx): a muscle crop and the name, then its
+   sets under the name in one column. Hairlines separate the exercises; the sets need none. */
+.session-exercises { margin: 0; padding: 0; list-style: none; }
 
 .session-exercise {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 14px;
   min-width: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transition: border-color var(--motion-control) var(--motion-ease), background-color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease);
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
 }
+.session-exercises > .session-exercise:first-child { padding-top: 4px; border-top: 0; }
+.session-exercises > .session-exercise:last-child { padding-bottom: 0; }
 
-.session-exercise:hover { border-color: var(--border-hover); }
+.session-exercise-thumb {
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
 
 .session-exercise.session-exercise-action { cursor: pointer; outline: none; }
-/* The card keeps its own fill on hover: the sets table inside it is a raised surface, and a card
-   that took the row's hover colour made the two read as one. The card announces itself with its
-   border, a soft lift and the accent title instead. */
-.session-exercise.session-exercise-action:hover { border-color: var(--border-hover); box-shadow: var(--shadow-raised); }
-.session-exercise.session-exercise-action:hover .session-exercise-title h4 { color: var(--accent); }
-.session-exercise.session-exercise-action:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-glow); }
-.session-exercise.session-exercise-action:active { transform: scale(0.995); }
-
-/* The sets sit on the surface placeholders are drawn in, so these take a step of the text colour instead. */
-.session-order-skeleton { flex: none; width: 28px; height: 28px; }
-.session-sets-skeleton > .skeleton-text { height: 40px; padding-inline: 14px; }
-.session-sets-skeleton > .skeleton-text + .skeleton-text { border-top: 1px solid var(--border); }
-.session-sets-skeleton .skeleton { background: color-mix(in srgb, var(--text) 8%, transparent); }
-
-/* Exercise card header */
-.session-exercise-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+.session-exercise.session-exercise-action:focus-visible { border-radius: var(--radius-control); outline: 2px solid var(--accent); outline-offset: 2px; }
+.session-exercise-chevron { align-self: start; margin-top: 13px; color: var(--faint); transition: color var(--motion-control) var(--motion-ease); }
+.session-exercise-title h4 { transition: color var(--motion-control) var(--motion-ease); }
+@media (hover: hover) and (pointer: fine) {
+  .session-exercise.session-exercise-action:hover :is(.session-exercise-title h4, .session-exercise-chevron) { color: var(--accent); }
 }
 
-.session-exercise-order {
-  display: grid;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.session-exercise-title {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
+.session-exercise-title { display: grid; gap: 2px; min-width: 0; min-height: 44px; align-content: center; }
 .session-exercise-title h4 {
   margin: 0;
   color: var(--text);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 620;
   letter-spacing: -0.015em;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-
-.session-exercise-title .session-exercise-subtitle {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-}
-
-.session-exercise-header > .pr-exercise-badge { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-
-/* Inset sets table with clean row dividers */
-.session-summary-sets {
+.session-exercise-subtitle { color: var(--muted); font-size: var(--font-secondary); line-height: 1.35; }
+.session-exercise-best {
   display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 0;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--accent);
+  font-size: var(--font-secondary);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.session-exercise-best > svg { flex: none; margin-top: 3px; }
+.session-exercise-best > span { min-width: 0; overflow-wrap: anywhere; }
+
+.session-summary-sets {
+  grid-column: 2 / -1;
+  min-width: 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  overflow: hidden;
 }
-
 .session-summary-sets > li {
-  display: flex;
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--border);
+  gap: 4px 8px;
+  min-height: 32px;
   font-variant-numeric: tabular-nums;
-  box-shadow: inset 2px 0 0 transparent;
-  transition: background-color var(--motion-control) var(--motion-ease), box-shadow var(--motion-control) var(--motion-ease);
 }
-.session-summary-sets > li:last-child { border-bottom: none; }
-/* A hovered set row is marked by its own tint and an accent edge, so it stands apart from the card
-   around it; a record row deepens its tint rather than swapping to the plain hover colour. */
-.session-summary-sets > li:hover { background: var(--surface-hover); box-shadow: inset 2px 0 0 var(--accent); }
-.session-summary-sets > li:hover .session-set-label { color: var(--text); }
-.session-summary-sets > li.pr-set-row { background: var(--accent-soft); }
-.session-summary-sets > li.pr-set-row:hover { background: color-mix(in srgb, var(--accent) 16%, var(--accent-soft)); }
-.session-summary-sets > li.is-warmup .session-set-target strong { color: var(--muted); font-weight: 550; }
+.session-summary-sets > .is-warmup .session-set-target strong { color: var(--muted); font-weight: 500; }
+.session-summary-sets:has(> .is-warmup) > li { grid-template-columns: 82px minmax(0, 1fr) auto; }
 
-.session-set-label {
-  flex: 0 0 76px;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 500;
-}
-
+.session-set-label { color: var(--muted); font-size: var(--font-secondary); white-space: nowrap; }
 .session-set-target {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  align-items: center;
+  gap: 2px 8px;
   min-width: 0;
-  flex: 1 1 auto;
-  font-size: var(--font-secondary);
   color: var(--text);
 }
-.session-set-target strong { color: var(--text); font-weight: 680; white-space: nowrap; }
-.session-set-timer-icon { color: var(--accent); flex-shrink: 0; }
-.session-set-target > .pr-set-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
-.session-set-tags {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 52px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
+.session-set-target strong { font-size: 16px; font-weight: 620; letter-spacing: -0.02em; white-space: nowrap; }
+.session-set-timer-icon { flex: none; color: var(--muted); }
 .session-set-tags:empty { display: none; }
+.session-set-effort { font-size: var(--font-secondary); }
 
-.session-set-effort {
+.pr-set-tag {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 52px;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
+  gap: 5px;
+  color: var(--accent);
   font-size: var(--font-secondary);
-  font-weight: 550;
+  font-weight: 600;
   white-space: nowrap;
-  flex-shrink: 0;
 }
-
-.pr-set-tag, .pr-exercise-badge { white-space: nowrap; }
 
 .session-summary-note {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  margin: 0;
   color: var(--muted);
   font-size: var(--font-secondary);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.session-exercise > .session-summary-note { grid-column: 2 / -1; margin-top: 8px; }
+
+/* Placeholders stand in the line box of the set they are for. */
+.session-set-skeleton { height: 14px; margin-block: 9px; border-radius: 6px; }
 
 @media (max-width: 639px) {
-  .session-exercise { padding: 14px 12px; }
-  .session-summary-sets > li { padding: 8px 10px; gap: 8px; }
-  .session-set-label { flex: 0 0 auto; min-width: 48px; }
-  /* The exercise's record gets its own line under the title, so neither squeezes the other. */
-  .session-exercise-header { flex-wrap: wrap; row-gap: 8px; }
-  .session-exercise-title { flex-basis: calc(100% - 40px); }
-  .session-exercise-header > .pr-exercise-badge { margin-left: 40px; max-width: calc(100% - 40px); white-space: normal; }
-  .pr-exercise-badge > svg { flex-shrink: 0; }
-  /* A record set's row is already highlighted and its kind is named in the header, so the row keeps
-     only the trophy; the words stay for screen readers. */
-  .session-set-target > .pr-set-tag { padding: 4px 6px; }
+  /* The exercise's own line names the record, so its set keeps only the trophy; the words stay for
+     screen readers. */
   .pr-set-tag .pr-set-tag-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
-/* The narrowest phones: the set label takes its own line so load, effort and the PR tag keep
-   their full width instead of squeezing four columns into 320 px. */
+/* The narrowest phones: the sets start at the edge so load and effort keep their full width. */
 @media (max-width: 360px) {
-  .session-summary-sets > li {
-    flex-wrap: wrap;
-    gap: 4px 10px;
-  }
-  .session-set-label {
-    flex: 1 0 100%;
-  }
+  .session-summary-sets,
+  .session-exercise > .session-summary-note { grid-column: 1 / -1; }
 }

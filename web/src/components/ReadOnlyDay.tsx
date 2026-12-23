@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { DraftExercise, DraftWorkout, Exercise } from '../types';
 import { exerciseCredits, getPlannedMuscleCredits } from '../lib/programMuscles';
 import { draftExerciseName } from '../lib/draftExerciseSwap';
+import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { getSupersetGroup } from '../lib/supersets';
 import { plannedRestSeconds, summarizeSets } from '../lib/setSummary';
 import { exerciseRestLabel, formatRest } from '../lib/training';
@@ -11,6 +12,7 @@ import { ProgramMusclePreview } from './ProgramMusclePreview';
 import { SupersetGroupHeader } from './SupersetTag';
 import { ImportSetNotes } from './ImportSetNotes';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
+import { MuscleThumb } from './MuscleThumb';
 import './SetPrescriptionGrid.css';
 import './ReadOnlyDay.css';
 
@@ -71,6 +73,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
               key={exercise.lineId}
               exercise={exercise}
               name={draftExerciseName(exercise, exercises)}
+              muscle={lineThumbMuscle(draftExerciseName(exercise, exercises), catalogExercise)}
               trackRir={trackRir}
               dimmed={dimSet ? dimSet.has(exercise.lineId) : false}
               last={resolvedExerciseId ? lastLabels?.get(resolvedExerciseId) : undefined}
@@ -86,9 +89,10 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   </>;
 }
 
-function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resolvedExerciseId, timed, defaultRestSeconds }: {
+function ReadOnlyExercise({ exercise, name, muscle, trackRir, dimmed, last, loads, resolvedExerciseId, timed, defaultRestSeconds }: {
   exercise: DraftExercise;
   name: string;
+  muscle: string | null;
   trackRir: boolean;
   dimmed: boolean;
   last?: string;
@@ -106,18 +110,19 @@ function ReadOnlyExercise({ exercise, name, trackRir, dimmed, last, loads, resol
   else if (rest != null) restLabel = exerciseRestLabel(rest);
   else if (defaultRestSeconds !== undefined) restLabel = `${exerciseRestLabel(defaultRestSeconds)} (default)`;
   return <div className={`readonly-exercise ${dimmed ? 'exercise-dimmed' : ''}`}>
+    <MuscleThumb muscle={muscle ?? ''} shade={1} aspect={1} className="readonly-exercise-thumb" />
     <div className="readonly-exercise-head">
       <strong className="readonly-exercise-name">{name}</strong>
       <span className="readonly-exercise-rest">{restLabel}</span>
+      {last && <span className="readonly-exercise-last">{last}</span>}
+      <GymAvailabilityBadge exerciseId={resolvedExerciseId ?? exercise.exerciseId} />
     </div>
-    <GymAvailabilityBadge exerciseId={resolvedExerciseId ?? exercise.exerciseId} />
-    {last && <p className="readonly-exercise-last">{last}</p>}
     {lines.length > 0 && <ul className="readonly-exercise-sets">
       {lines.map((line, index) => <li key={index}>
         <span className="readonly-set-count">{line.count} ×</span>
         <span className="readonly-set-target">{line.target}</span>
         {line.load && <span className="readonly-set-load"><span className="sr-only">at </span>{line.load}</span>}
-        {line.warmup && <span className="tiny-label readonly-warmup-label">Warm-up</span>}
+        {line.warmup && <span className="readonly-warmup-label">Warm-up</span>}
       </li>)}
     </ul>}
     <ImportSetNotes sets={exercise.sets} />

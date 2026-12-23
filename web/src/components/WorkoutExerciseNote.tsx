@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { NotebookPen, RotateCcw } from 'lucide-react';
 import { validateText } from '../lib/validation';
 import { Button } from './ui/Button';
 import { TextAreaField } from './ui/Field';
@@ -42,21 +42,33 @@ export function WorkoutExerciseNote({ id, note, startNote, onSave }: {
   }
 
   return <div className="workout-note-drawer" ref={drawer}>
-    {changedSinceStart && !dirty && (
-      <Button variant="tertiary" className="workout-note-reset" disabled={saving}
-        aria-label={startNote ? 'Reset note to the one this workout started with' : 'Clear note, as this workout started'}
-        title="Reset to the note this workout started with" onClick={() => void resetToStart()}>
-        <RotateCcw size={14} aria-hidden="true" /> Reset
-      </Button>
-    )}
-    <TextAreaField ref={field} label="Exercise notes" autoGrow name={`note-${id}`}
-      placeholder="Form cues, machine pin setup, seat height..." value={text} error={error}
-      readOnly={saving} onChange={event => setEdit(event.target.value === note ? null : event.target.value)} />
-    {(dirty || saving) && <div className="workout-note-actions">
-      <Button disabled={saving} onClick={clearEdit}>Cancel note edit</Button>
-      <Button variant="primary" disabled={Boolean(error)} aria-disabled={saving || undefined} onClick={() => void save()}>
-        {saving ? 'Saving…' : 'Save changes'}
-      </Button>
-    </div>}
+    <TextAreaField
+      variant="note"
+      ref={field}
+      label="Exercise notes"
+      labelIcon={<NotebookPen size={14} />}
+      autoGrow
+      name={`note-${id}`}
+      placeholder="Add form cues, machine setup, or seat height…"
+      value={text}
+      error={error}
+      readOnly={saving}
+      onChange={event => setEdit(event.target.value === note ? null : event.target.value)}
+      headerAction={changedSinceStart && !dirty ? (
+        <Button variant="tertiary" className="workout-note-reset" disabled={saving}
+          aria-label={startNote ? 'Reset note to the one this workout started with' : 'Clear note, as this workout started'}
+          title="Reset to the note this workout started with" onClick={() => void resetToStart()}>
+          <RotateCcw size={14} aria-hidden="true" /> Reset
+        </Button>
+      ) : undefined}
+      footer={dirty || saving ? (
+        <div className="workout-note-actions">
+          <Button variant="tertiary" disabled={saving} aria-label="Cancel note edit" onClick={clearEdit}>Cancel</Button>
+          <Button variant="primary" disabled={Boolean(error)} aria-disabled={saving || undefined} onClick={() => void save()}>
+            {saving ? 'Saving…' : 'Save changes'}
+          </Button>
+        </div>
+      ) : undefined}
+    />
   </div>;
 }

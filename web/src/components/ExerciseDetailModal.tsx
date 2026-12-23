@@ -174,10 +174,10 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
     {deleteConfirm && <Modal title="Delete custom exercise?" onClose={() => setDeleteConfirm(false)}>
       <div className="modal-body">
         <p>This removes the exercise from future selections. Existing workout names, sets, records, and totals stay preserved; saved templates will mark the reference as deleted until you replace it.</p>
-        <div className="modal-actions">
-          <Button variant="tertiary" onClick={() => setDeleteConfirm(false)}>Cancel</Button>
-          <Button variant="destructive" onClick={() => void deleteExercise()} disabled={busy}>{busy ? 'Deleting…' : 'Delete exercise'}</Button>
-        </div>
+      </div>
+      <div className="modal-actions">
+        <Button variant="tertiary" onClick={() => setDeleteConfirm(false)}>Cancel</Button>
+        <Button variant="destructive" onClick={() => void deleteExercise()} disabled={busy}>{busy ? 'Deleting…' : 'Delete exercise'}</Button>
       </div>
     </Modal>}
   </>;

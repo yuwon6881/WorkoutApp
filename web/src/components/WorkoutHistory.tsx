@@ -223,16 +223,13 @@ export function WorkoutHistory({
                       <strong>{day.day}</strong>
                     </span>
                     <span className="row-title">
-                      {/* A recent card keeps the badge on its title line, so every card is the same two lines tall. */}
-                      {recent
-                        ? <span className="history-title-line"><strong>{session.name}</strong>{prPill}</span>
-                        : <strong>{session.name}</strong>}
+                      {/* Records sit on the title line, so every row is the same two lines tall. */}
+                      <span className="history-title-line"><strong>{session.name}</strong>{prPill}</span>
                       <span className="sr-only">{day.full}</span>
                       <span className="history-stats">
                         <span>{duration(session)} min</span>
                         <span>{showSetCount(session.completedSets)}</span>
                         {hasVolume && <span className="history-volume">{showVolume(session.volumeKg, unit)}</span>}
-                        {!recent && prPill}
                       </span>
                     </span>
                   </Button>
@@ -283,12 +280,12 @@ export function WorkoutHistory({
           <div className="modal-body">
             <p>Are you sure you want to delete &ldquo;{deleteSession.name}&rdquo; from your history? This action cannot be undone.</p>
             {deleteError && <InlineError>{deleteError}</InlineError>}
-            <div className="modal-actions">
-              <Button variant="tertiary" disabled={deleting} onClick={() => setDeleteSession(null)}>Cancel</Button>
-              <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
-                {deleting ? 'Deleting…' : 'Delete'}
-              </Button>
-            </div>
+          </div>
+          <div className="modal-actions">
+            <Button variant="tertiary" disabled={deleting} onClick={() => setDeleteSession(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
+              {deleting ? 'Deleting…' : 'Delete'}
+            </Button>
           </div>
         </Modal>
       )}

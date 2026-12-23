@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Pause, Play, RotateCcw } from 'lucide-react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import type { LoggedSet } from '../types';
 import { showSetDuration, stopwatchSeconds } from '../lib/setDuration';
 import {
@@ -193,7 +193,7 @@ export function WorkoutSetTimeCell({
                 </Button>
               )}
               <Button variant="primary" className="full-width" onClick={() => setModalOpen(false)}>
-                <Check size={18} /> Done
+                Done
               </Button>
             </div>
           </div>

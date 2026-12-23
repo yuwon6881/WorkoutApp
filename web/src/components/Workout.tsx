@@ -454,6 +454,8 @@ export function Workout({
       {confirm && (
         <WorkoutConfirmModal
           confirm={confirm}
+          session={draft}
+          unit={preferences.unit}
           done={done}
           unlogged={plannedSets(draft) - done}
           busy={busy}

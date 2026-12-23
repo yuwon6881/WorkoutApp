@@ -1,74 +1,13 @@
-/* Sizes for WorkoutDaySkeleton. The real muscle-tile and exercise-card classes carry the geometry;
-   these only size the placeholders to the text they stand in for. */
-.workout-day-skeleton {
-  display: grid;
-  gap: 12px;
-}
+/* Sizes for WorkoutDaySkeleton. The real figure row, muscle tile and exercise row classes carry the
+   geometry; these only size the placeholders to the text they stand in for. */
+.workout-day-skeleton { display: grid; gap: 20px; }
 
-/* The tiles and cards sit on the raised surface the default placeholder uses, so the shapes take a step of text colour instead. */
-.workout-day-skeleton .skeleton {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-}
+.workout-day-skeleton-tile { cursor: default; pointer-events: none; }
+.workout-day-skeleton-copy { display: grid; gap: 8px; min-width: 0; }
+.workout-day-skeleton-line { width: 70%; height: 14px; border-radius: 6px; }
+.workout-day-skeleton-line-short { width: 90%; height: 12px; margin-block: 3px; }
+.workout-day-skeleton-figure { height: 22px; border-radius: 6px; }
 
-.workout-day-skeleton-tile {
-  cursor: default;
-  pointer-events: none;
-}
-
-.workout-day-skeleton-copy {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-.workout-day-skeleton-summary-copy {
-  flex: 1 1 auto;
-  width: 100%;
-  gap: 6px;
-}
-
-.workout-day-skeleton-summary-value {
-  height: 18px;
-  width: 44%;
-}
-
-@media (max-width: 639px) {
-  .workout-day-skeleton-summary-copy {
-    justify-items: center;
-  }
-}
-
-.workout-day-skeleton-line {
-  height: 14px;
-  width: 70%;
-  border-radius: 6px;
-}
-
-.workout-day-skeleton-line-short {
-  height: 12px;
-  width: 90%;
-}
-
-.workout-day-skeleton-card .readonly-exercise-head {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-
-.workout-day-skeleton-name {
-  flex: 0 1 52%;
-  height: 20px;
-  border-radius: 6px;
-}
-
-.workout-day-skeleton-rest {
-  flex: 0 0 76px;
-  height: 14px;
-  border-radius: 6px;
-}
-
-.workout-day-skeleton-set {
-  height: 18px;
-  margin-block: 2px;
-  width: 36%;
-  border-radius: 6px;
-}
+.workout-day-skeleton-name { flex: 0 0 52%; height: 15px; margin-inline-end: 40%; border-radius: 6px; }
+.workout-day-skeleton-rest { flex: 0 0 76px; height: 12px; margin-top: 5px; border-radius: 6px; }
+.workout-day-skeleton-set { width: 46%; height: 14px; margin-block: 7px; border-radius: 6px; }

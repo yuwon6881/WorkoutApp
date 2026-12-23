@@ -262,110 +262,11 @@
   }
 }
 
-/* Start preview at a glance: three tiles in one hairline strip. Wide layouts place a crisp 2-line
-   value/label stack beside the icon; phones center the icon, figure and label in each column. */
-.workout-preview-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  background: var(--surface-card);
-  overflow: hidden;
-}
-.workout-preview-tile {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 68px;
-  padding: 14px 16px;
-}
-.workout-preview-tile + .workout-preview-tile {
-  border-left: 1px solid var(--border);
-}
-.workout-preview-tile-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-control);
-  background: var(--tone-soft);
-  color: var(--tone);
-}
-.workout-preview-tile-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-}
-.workout-preview-tile-text strong {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  font-size: 20px;
-  font-weight: 720;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.workout-preview-tile-text strong small {
-  font-size: var(--font-secondary);
-  font-weight: 550;
-  letter-spacing: 0;
-  color: var(--muted);
-}
-.workout-preview-tile-text > span {
-  font-size: var(--font-secondary);
-  line-height: 1.25;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (max-width: 639px) {
-  .workout-preview-tile {
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    min-height: 0;
-    padding: 14px 6px;
-    text-align: center;
-  }
-  .workout-preview-tile-icon {
-    flex-basis: 34px;
-    width: 34px;
-    height: 34px;
-  }
-  .workout-preview-tile-text {
-    align-items: center;
-    text-align: center;
-    gap: 2px;
-    width: 100%;
-  }
-  .workout-preview-tile-text strong {
-    justify-content: center;
-    font-size: 19px;
-  }
-  .workout-preview-tile-text > span {
-    white-space: normal;
-    text-wrap: balance;
-    overflow: visible;
-    text-overflow: clip;
-  }
-}
-
-/* Integrated gym selector row at the bottom of the start-preview summary card. */
+/* The gym selector as the last row of the start preview's figures, inside their hairlines. */
 .gym-switcher.gym-switcher-quiet {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  grid-column: 1 / -1;
   border-top: 1px solid var(--border);
 }
 .gym-switcher-quiet .custom-select-wrap.custom-select-wrap {
@@ -375,12 +276,12 @@
 }
 .gym-switcher-quiet .custom-select-trigger {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 14px;
+  min-height: 48px;
+  padding: 8px 0;
   gap: 8px;
   background: transparent;
   border: 0;
-  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+  border-radius: 0;
   color: var(--text);
   font-size: var(--font-secondary);
   font-weight: 600;
@@ -419,8 +320,8 @@
   text-align: right;
 }
 .gym-switcher-quiet .custom-select-trigger:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+  background: transparent;
+  color: var(--accent);
 }
 .gym-switcher-quiet .custom-select-trigger:focus-visible,
 .gym-switcher-quiet .custom-select-trigger.active {
@@ -430,15 +331,7 @@
 }
 .gym-switcher-quiet .inline-error {
   margin: 0;
-  padding: 0 14px 10px;
-}
-@media (max-width: 639px) {
-  .gym-switcher-quiet .custom-select-trigger {
-    padding: 8px 12px;
-  }
-  .gym-switcher-quiet .inline-error {
-    padding: 0 12px 10px;
-  }
+  padding: 0 0 10px;
 }
 
 .workout-preview-gym-note {

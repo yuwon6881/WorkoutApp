@@ -1,0 +1,56 @@
+/* Figures (Figure.tsx): a number set large with its unit small, alone or as a row that sums
+   something up. Hairlines and space hold the row together; it has no surface of its own. */
+.figure {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.figure small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.figure.is-words { letter-spacing: -0.015em; }
+
+.figure-row {
+  min-width: 0;
+  container-type: inline-size;
+  border-block: 1px solid var(--border);
+}
+.figure-row > dl {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 16px 0;
+}
+/* The label is written first for a screen reader and shown under its figure. */
+.figure-row > dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  padding-inline: 14px 8px;
+  border-inline-start: 1px solid var(--border);
+}
+.figure-row > dl > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.figure-row dt {
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 450;
+  line-height: 1.25;
+}
+.figure-row dd { margin: 0; line-height: 1.05; }
+.figure-row .figure { font-size: 24px; font-weight: 700; letter-spacing: -0.04em; }
+.figure-row > dl > .is-accent .figure { color: var(--accent); }
+@supports (width: 1cqi) {
+  .figure-row .figure { font-size: clamp(20px, 6.6cqi, 30px); }
+}
+/* Leading a dialog, the header's own rule is the one above it. */
+.modal-body > .figure-row:first-child { border-top: 0; }
+.modal-body > .figure-row:first-child > dl { padding-top: 0; }

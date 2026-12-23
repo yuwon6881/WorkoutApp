@@ -213,9 +213,6 @@
   border-radius: var(--radius-control);
 }
 
-.program-week-reset-form .modal-actions {
-  justify-content: flex-end;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .program-week-day,

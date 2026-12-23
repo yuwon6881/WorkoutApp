@@ -21,9 +21,11 @@ function footer(props: Partial<Parameters<typeof WorkoutFooter>[0]>) {
 afterEach(() => { tier = 'compact'; });
 
 describe('the bottom of the workout', () => {
-  it('offers the set to log on a phone, and nothing on wider layouts', () => {
-    expect(footer({})).toContain('Log set 2 · 60 kg × 8');
-    expect(footer({})).not.toContain('Finish');
+  it('offers the set to log on a phone without a tick icon, and nothing on wider layouts', () => {
+    const html = footer({});
+    expect(html).toContain('Log set 2 · 60 kg × 8');
+    expect(html).toMatch(/<button[^>]*class="[^"]*workout-log-btn[^"]*"[^>]*><span>Log set 2 · 60 kg × 8<\/span><\/button>/);
+    expect(html).not.toContain('Finish');
     tier = 'expanded';
     expect(footer({})).toBe('');
   });
@@ -41,7 +43,9 @@ describe('the bottom of the workout', () => {
   });
 
   it('points to the exercise that still has sets when this one is done', () => {
-    expect(footer({ exerciseId: 'row' })).toContain('Go to Bench press');
+    const html = footer({ exerciseId: 'row' });
+    expect(html).toContain('Go to Bench press');
+    expect(html).toMatch(/<button[^>]*class="[^"]*workout-log-btn[^"]*"[^>]*><span>Go to Bench press<\/span><svg/);
   });
 
   it('tells the full-screen clock how long it is, so ten minutes and more is drawn smaller', () => {

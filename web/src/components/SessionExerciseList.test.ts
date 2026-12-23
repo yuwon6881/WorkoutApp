@@ -73,11 +73,11 @@ describe('SessionExerciseList', () => {
     }));
 
     // Check PR row: pr-set-tag must be inside session-set-target directly after setResult strong element
-    expect(markup).toMatch(/<span class="session-set-target"><strong>80 kg × 10<\/strong><span class="pill pill-accent pr-set-tag"/);
+    expect(markup).toMatch(/<span class="session-set-target"><strong>80 kg × 10<\/strong><span class="pr-set-tag"/);
 
     // session-set-tags must contain only session-set-effort, NOT pr-set-tag
-    expect(markup).toContain('<div class="session-set-tags"><span class="session-set-effort">2 RIR</span></div>');
-    expect(markup).toContain('<div class="session-set-tags"><span class="session-set-effort">1 RIR</span></div>');
+    expect(markup).toContain('<div class="session-set-tags"><span class="session-set-effort effort-text rir-tier-2">2 RIR</span></div>');
+    expect(markup).toContain('<div class="session-set-tags"><span class="session-set-effort effort-text rir-tier-1">1 RIR</span></div>');
 
     // Confirm pr-set-tag is never rendered inside session-set-tags
     expect(markup).not.toMatch(/<div class="session-set-tags">[^<]*<span class="[^"]*pr-set-tag/);
@@ -107,11 +107,11 @@ describe('SessionExerciseList', () => {
     }));
 
     // PR tag is in session-set-target even when no effort is logged
-    expect(markup).toMatch(/<span class="session-set-target"><strong>20 kg × 5<\/strong><span class="pill pill-accent pr-set-tag"/);
+    expect(markup).toMatch(/<span class="session-set-target"><strong>20 kg × 5<\/strong><span class="pr-set-tag"/);
 
     // Timed PR set has timer icon and PR tag inline next to duration
     expect(markup).toContain('session-set-timer-icon');
-    expect(markup).toMatch(/<span class="session-set-target">.+session-set-timer-icon.+<strong>1:00<\/strong><span class="pill pill-accent pr-set-tag"/);
+    expect(markup).toMatch(/<span class="session-set-target">.+session-set-timer-icon.+<strong>1:00<\/strong><span class="pr-set-tag"/);
 
     // session-set-tags is empty when no effort is present
     expect(markup).toContain('<div class="session-set-tags"></div>');

@@ -2,6 +2,7 @@ import { ChevronRight, Link2 } from 'lucide-react';
 import type { Ref } from 'react';
 import type { Session, SessionExercise } from '../types';
 import { getSupersetGroup, getSupersetPartners, pairExercises, unlinkExercise } from '../lib/supersets';
+import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { Button } from './ui/Button';
 import { SupersetModal } from './SupersetModal';
 
@@ -47,7 +48,8 @@ export function WorkoutSupersetDialog({
       currentExerciseName={exercise.name}
       currentSequenceGroup={exercise.sequenceGroup}
       candidates={draft.exercises.map(candidate => ({
-        id: candidate.id, name: candidate.name, sequenceGroup: candidate.sequenceGroup
+        id: candidate.id, name: candidate.name, sequenceGroup: candidate.sequenceGroup,
+        muscle: lineThumbMuscle(candidate.name, undefined)
       }))}
       onPair={partnerId => change({ ...draft, exercises: pairExercises(draft.exercises, exercise.id, partnerId) })}
       onUnlink={() => change({ ...draft, exercises: unlinkExercise(draft.exercises, exercise.id) })}

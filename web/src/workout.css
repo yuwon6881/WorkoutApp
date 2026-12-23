@@ -4,8 +4,6 @@
 /* The active workout logger itself is styled in components/WorkoutLogger.css. */
 
 /* Targets dialog. The exercise note is a bare field: a tinted box around the textarea's own box buried it. */
-.plan-detail-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--font-secondary, 12px); }
-.plan-detail-list li { display: flex; gap: 6px; color: var(--muted); }
 
 .timer-modal-body { display: flex; flex-direction: column; gap: 16px; text-align: center; padding: 20px; }
 .timer-modal-clock { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 12px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -68,54 +66,4 @@
   box-shadow: 0 0 8px var(--accent-border-strong);
   pointer-events: none;
   z-index: 5;
-}
-
-.workout-plan-detail-card { display: flex; flex-direction: column; gap: 12px; }
-.plan-detail-list { display: flex; flex-direction: column; gap: 10px; list-style: none; padding: 0; margin: 0; }
-.plan-detail-list li { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-raised); transition: border-color 0.15s ease, background 0.15s ease; }
-.plan-detail-list li:hover { border-color: var(--border-hover); background: var(--surface-hover); }
-.plan-set-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.plan-set-badge { display: inline-flex; align-items: center; justify-content: center; font-size: var(--font-secondary); font-weight: 700; color: var(--text); padding: 3px 10px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-.plan-cue-tag { display: inline-flex; align-items: center; font-size: var(--font-secondary); font-weight: 600; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-border); padding: 2px 9px; border-radius: var(--radius-pill); line-height: 1.35; max-width: 100%; overflow-wrap: anywhere; }
-.plan-set-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.plan-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--radius-pill); font-size: var(--font-secondary); font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.plan-pill svg { flex-shrink: 0; }
-.plan-reps-pill { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent); }
-.plan-rir-pill.rir-tier-0 { border-color: color-mix(in srgb, var(--effort-max) 40%, transparent); background: color-mix(in srgb, var(--effort-max) 12%, var(--surface)); color: var(--effort-max); }
-.plan-rir-pill.rir-tier-1 { border-color: color-mix(in srgb, var(--effort-hard) 40%, transparent); background: color-mix(in srgb, var(--effort-hard) 12%, var(--surface)); color: var(--effort-hard); }
-.plan-rir-pill.rir-tier-2 { border-color: color-mix(in srgb, var(--effort-moderate) 40%, transparent); background: color-mix(in srgb, var(--effort-moderate) 12%, var(--surface)); color: var(--effort-moderate); }
-.plan-rir-pill.rir-tier-easy { border-color: color-mix(in srgb, var(--effort-easy) 40%, transparent); background: color-mix(in srgb, var(--effort-easy) 12%, var(--surface)); color: var(--effort-easy); }
-.plan-load-pill { border-color: var(--border-hover); background: var(--surface); color: var(--text); }
-.plan-tempo-pill { border-color: var(--border); background: var(--surface); color: var(--muted); font-size: var(--font-secondary); }
-.plan-meta-rows { display: flex; flex-direction: column; gap: 6px; }
-/* Last time and basis sit on fixed-minimum-height rows so loading, a result, and no record
-   hold the same place and nothing jumps when the history read arrives. */
-.plan-prev-row,
-.plan-basis-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; min-height: 36px; padding: 6px 11px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--muted); font-size: var(--font-secondary); }
-.plan-prev-head { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.plan-prev-row svg,
-.plan-basis-row svg { flex-shrink: 0; }
-.plan-prev-label { flex-shrink: 0; font-weight: 550; }
-.plan-date-chip { flex-shrink: 0; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-raised); border: 1px solid var(--border); color: var(--muted); font-size: var(--font-secondary); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.plan-prev-value, .plan-prev-empty { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: right; }
-.plan-prev-value { color: var(--text); font-weight: 650; }
-.plan-prev-skeleton { width: 112px; height: 14px; border-radius: var(--radius-pill); }
-.plan-set-note { margin: 0; font-size: var(--font-secondary); color: var(--muted); line-height: 1.45; padding-top: 6px; border-top: 1px dashed var(--border); }
-
-@media (max-width: 639px) {
-  .workout-plan-detail-card { gap: 10px; }
-  .plan-detail-list { gap: 8px; }
-  .plan-detail-list li { gap: 8px; padding: 11px 12px; }
-  .plan-set-badge { padding: 2px 9px; }
-  .plan-cue-tag { padding: 2px 8px; }
-  .plan-pill { padding: 3px 9px; gap: 4px; }
-  /* Stack cleanly on compact screens: header (icon, label, right-aligned date) on line 1,
-     full-width left-aligned value or skeleton on line 2 so long weights never orphan to the right
-     and the row height never jumps when history arrives. */
-  .plan-prev-row,
-  .plan-basis-row { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-height: 54px; padding: 8px 10px; }
-  .plan-prev-head { width: 100%; }
-  .plan-date-chip { margin-left: auto; padding: 1px 7px; }
-  .plan-prev-value, .plan-prev-empty { width: 100%; max-width: 100%; text-align: left; line-height: 1.35; }
-  .plan-prev-skeleton { width: 132px; height: 15px; margin: 2px 0; }
 }

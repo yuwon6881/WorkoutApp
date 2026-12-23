@@ -1,35 +1,17 @@
 /* Chained with .panel.settings-card, whose own padding would otherwise win on specificity. */
-.panel.settings-card.load-settings-group {
-  padding: 22px 24px 8px;
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
+.panel.settings-card.load-settings-group { padding-block: 18px 0; }
 
-.load-settings-group h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
+.load-settings-group h3 { margin: 0; color: var(--text); font-weight: 650; letter-spacing: -0.02em; }
 
 .load-settings-group > .muted {
-  margin: 6px 0 14px;
-  font-size: var(--font-secondary, 14px);
-  color: var(--muted);
-  line-height: 1.45;
+  margin: 2px 0 4px;
+  font-size: var(--font-secondary);
+  line-height: 1.5;
 }
 
 .load-settings-group .setting-row {
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
-}
-
-.load-settings-group .setting-row:last-child {
-  padding-bottom: 16px;
-  border-bottom: 0;
 }
 
 .load-settings-group .setting-row .button {

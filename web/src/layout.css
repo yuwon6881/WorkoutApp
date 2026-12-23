@@ -1,6 +1,11 @@
 /* Shared layout rules added after the base stylesheet. They override index.css by order, so keep
    this file imported directly after it. */
 
+/* A form that carries a dialog's body and footer has no box of its own, so the footer stays pinned
+   and keeps the edges every other dialog's has. */
+.dialog-form { display: contents; }
+.modal > .dialog-form > .modal-actions { position: sticky; bottom: 0; z-index: 2; }
+
 /* A form error pinned in a dialog footer, directly above the action that raised it, so it is
    never scrolled out of sight at the bottom of a long form. */
 .modal-actions-error.inline-error {

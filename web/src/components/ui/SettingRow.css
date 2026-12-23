@@ -32,6 +32,10 @@
   overflow-wrap: anywhere;
 }
 
+/* The help target keeps its full touch size but hangs outside the label's line, so a row with help
+   is spaced like one without. */
+.setting-label-wrap > .info-tooltip-wrap { margin: -12px 0 -12px -8px; }
+
 .setting-label-content {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -39,9 +43,9 @@
 
 .setting-label-content strong {
   display: block;
-  font-size: 15px;
-  font-weight: 680;
-  letter-spacing: -0.01em;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--text);
   overflow-wrap: anywhere;
 }

@@ -1,4 +1,4 @@
-import { Flame, Hash, History, Target, Timer, Weight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { Preferences, SessionExercise } from '../types';
 import { DEFAULT_EFFORT_TARGET, showReps, targetRirLabel } from '../lib/training';
 import { previousSetSummaries, summarize } from '../lib/previousSets';
@@ -8,10 +8,12 @@ import { setTarget } from '../lib/setTarget';
 import { percentagePrescription } from '../lib/oneRepMax';
 import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
 import { formatTargetDate, shortTargetReason } from '../lib/targetReason';
+import { Figure } from './ui/Figure';
 import { Modal } from './ui/Modal';
 import { Skeleton } from './ui/Skeleton';
 import { getRirColorClass } from './ui/RpeControl';
 import { useRecentExerciseSets, type RecentSetsStatus } from './useRecentExerciseSets';
+import './WorkoutTargets.css';
 
 type TargetsProps = {
   exercise: SessionExercise;
@@ -30,25 +32,31 @@ export function WorkoutTargetsModal(props: TargetsProps) {
   return <WorkoutTargetsView {...props} previousSets={previousSets} previousStatus={recent.status} />;
 }
 
-function LastTimeRow({ value, status, date }: { value: string | null | undefined; status: RecentSetsStatus; date?: string | null }) {
+/// A result from history under the target it is compared with: what it is and when, then the figures.
+function ResultRow({ className, label, date, children }: { className: string; label: string; date?: string | null; children?: ReactNode }) {
   return (
-    <div className="plan-prev-row">
-      <div className="plan-prev-head">
-        <History size={13} aria-hidden="true" />
-        <span className="plan-prev-label">Last time</span>
-        {date && <span className="plan-date-chip">{date}</span>}
-      </div>
-      {status === 'loading'
-        ? <Skeleton className="plan-prev-skeleton" aria-hidden="true" />
-        : value
-          ? <span className="plan-prev-value">{value}</span>
-          : <span className="plan-prev-empty">{status === 'failed' ? 'Unavailable' : 'No record'}</span>}
+    <div className={className}>
+      <span className="plan-prev-head">
+        {label}{date && <span className="plan-date-chip">{date}</span>}
+      </span>
+      {children}
     </div>
   );
 }
 
-/// An exercise's planned sets in full: reps, effort, the progression's target load, tempo, what the
-/// same set read last time, and each set's own note, with short cues instead of long prose.
+function LastTimeRow({ value, status, date }: { value: string | null | undefined; status: RecentSetsStatus; date?: string | null }) {
+  return <ResultRow className="plan-prev-row" label="Last time" date={date}>
+    {status === 'loading'
+      ? <Skeleton className="plan-prev-skeleton" aria-hidden="true" />
+      : value
+        ? <span className="plan-prev-value">{value}</span>
+        : <span className="plan-prev-empty">{status === 'failed' ? 'Unavailable' : 'No record'}</span>}
+  </ResultRow>;
+}
+
+/// An exercise's planned sets in full. Each set leads with its reps and effort against the load to
+/// use, and what the same set read last time sits right under them, so the two compare at a glance.
+/// Tempo, the reason for a change and the set's own note follow as short text.
 export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, previousStatus = 'ready', onClose }: TargetsProps & {
   previousSets: Array<string | null | undefined>;
   previousStatus?: RecentSetsStatus;
@@ -91,7 +99,7 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
             const previousValue = previousSets[setIndex];
             const basisMatchesLast = Boolean(basisResult && previousStatus === 'ready' && previousValue === basisResult);
             // Wait until last time arrives before mounting a separate Target basis row; in the common
-            // case where they match, speculatively mounting and removing it causes every card to jump.
+            // case where they match, speculatively mounting and removing it makes every row below jump.
             const showBasisRow = Boolean(!previousLoading && (basisResult || shortDate) && !basisMatchesLast);
             const lastTimeDate = previousLoading
               ? (basisResult ? shortDate : null)
@@ -100,59 +108,29 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
               ? shortTargetReason(suggestion?.reason)
               : null;
 
+            const percentage = percentagePrescription(p.loadText, p.notes);
+            const printedLoad = p.loadText && (!suggestedWeight || percentage) ? percentage ?? p.loadText : null;
+            const load = suggestedWeight ?? printedLoad;
+            const details = [suggestedWeight && printedLoad, p.tempo && `Tempo ${p.tempo}`].filter(Boolean).join(' · ');
+
             return (
               <li key={setIndex}>
-                <div className="plan-set-header">
-                  <span className="plan-set-badge">{warmupSet ? 'Warmup' : `Set ${pi + 1}`}</span>
-                  {cue && (
-                    <span className="plan-cue-tag" title={suggestion?.reason ?? undefined}>
-                      {cue}
-                    </span>
-                  )}
-                </div>
-                <div className="plan-set-badges">
-                  <span className="plan-pill plan-reps-pill">
-                    <Hash size={12} aria-hidden="true" />
-                    <span>{repsLabel}</span>
+                <div className="plan-target">
+                  <span className="plan-set-head">
+                    <span className="plan-set-label">{warmupSet ? 'Warmup' : `Set ${pi + 1}`}</span>
+                    {cue && <span className="plan-cue" title={suggestion?.reason ?? undefined}>{cue}</span>}
                   </span>
-                  {trackRir && rirLabel && (
-                    <span className={`plan-pill plan-rir-pill ${getRirColorClass(rirVal)}`}>
-                      <Flame size={12} aria-hidden="true" />
-                      <span>{rirLabel}</span>
-                    </span>
-                  )}
-                  {suggestedWeight && (
-                    <span className="plan-pill plan-load-pill">
-                      <Weight size={12} aria-hidden="true" />
-                      <span>{suggestedWeight}</span>
-                    </span>
-                  )}
-                  {p.loadText && (!suggestedWeight || percentagePrescription(p.loadText, p.notes)) && (
-                    <span className="plan-pill plan-load-pill">
-                      <Weight size={12} aria-hidden="true" />
-                      <span>{percentagePrescription(p.loadText, p.notes) ?? p.loadText}</span>
-                    </span>
-                  )}
-                  {p.tempo && (
-                    <span className="plan-pill plan-tempo-pill">
-                      <Timer size={12} aria-hidden="true" />
-                      <span>Tempo {p.tempo}</span>
-                    </span>
-                  )}
+                  <span className="plan-reps">
+                    {repsLabel}
+                    {trackRir && rirLabel && <span className={`effort-text ${getRirColorClass(rirVal)}`}>{rirLabel}</span>}
+                  </span>
+                  {details && <span className="plan-details">{details}</span>}
+                  {load && <Figure value={load} className="plan-load" />}
                 </div>
-                <div className="plan-meta-rows">
-                  {showBasisRow && (
-                    <div className="plan-basis-row">
-                      <div className="plan-prev-head">
-                        <Target size={13} aria-hidden="true" />
-                        <span className="plan-prev-label">Target basis</span>
-                        {shortDate && <span className="plan-date-chip">{shortDate}</span>}
-                      </div>
-                      {basisResult && <span className="plan-prev-value">{basisResult}</span>}
-                    </div>
-                  )}
-                  <LastTimeRow value={previousValue} status={previousStatus} date={lastTimeDate} />
-                </div>
+                {showBasisRow && <ResultRow className="plan-basis-row" label="Target basis" date={shortDate}>
+                  {basisResult && <span className="plan-prev-value">{basisResult}</span>}
+                </ResultRow>}
+                <LastTimeRow value={previousValue} status={previousStatus} date={lastTimeDate} />
                 {p.notes && <p className="plan-set-note">{p.notes}</p>}
               </li>
             );

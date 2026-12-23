@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Delete, Flame } from 'lucide-react';
+import { Delete, Flame } from 'lucide-react';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import { getRirColorClass, RirChips } from './RpeControl';
@@ -120,7 +120,7 @@ export function RepsRirControl({ name, label, hint = null, targetRir = [], reps,
           <Button variant="tertiary" className="reps-key reps-key-zero" onClick={() => digit('0')}>0</Button>
           <Button variant="tertiary" className="reps-key reps-keypad-delete" aria-label="Delete last rep digit" onClick={backspace}><Delete size={22} /></Button>
           <Button variant="tertiary" className="reps-key reps-keypad-clear" onClick={() => setEntry(current => current ? { ...current, text: '' } : current)}>Clear</Button>
-          <Button variant="primary" className="reps-key reps-keypad-done" onClick={save}><Check size={20} />Done</Button>
+          <Button variant="primary" className="reps-key reps-keypad-done" onClick={save}>Done</Button>
         </div>
       </div>
     </Modal>}

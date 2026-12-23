@@ -1,10 +1,15 @@
+import type { Session, Unit } from '../types';
+import { duration, showVolume } from '../lib/training';
 import { Button } from './ui/Button';
+import { FigureRow, type FigureItem } from './ui/Figure';
 import { Modal } from './ui/Modal';
 import { FinishPlanChoice } from './FinishPlanChoice';
 import type { FinishPlanUpdate } from './useFinishPlanUpdate';
 
 export function WorkoutConfirmModal({
   confirm,
+  session,
+  unit,
   done,
   unlogged,
   busy,
@@ -19,6 +24,8 @@ export function WorkoutConfirmModal({
   onRestore
 }: {
   confirm: 'finish' | 'discard' | 'restore';
+  session: Session;
+  unit: Unit;
   done: number;
   /** Working sets planned but not logged; they are left out of the saved workout. */
   unlogged: number;
@@ -46,17 +53,24 @@ export function WorkoutConfirmModal({
       </div>
     </Modal>
   );
+  const sets = (count: number) => count === 1 ? 'set' : 'sets';
+  // What has been done so far, in the figures the finished workout will show. A volume the server has
+  // not worked out yet is left out rather than shown as nothing lifted.
+  const figures: FigureItem[] = [
+    { label: 'Duration', value: `${duration(session)} min` },
+    { label: done === 1 ? 'Working set' : 'Working sets', value: String(done) },
+    ...(session.volumeKg ? [{ label: 'Volume', value: showVolume(session.volumeKg, unit) }] : [])
+  ];
   return (
     <Modal
       title={confirm === 'finish' ? (unplanned ? 'Save this workout?' : 'Finish your workout?') : 'Discard this workout?'}
       onClose={onClose}
     >
-      <div className="modal-body">
-        <p>
-          {confirm === 'finish'
-            ? `${done} completed working ${done === 1 ? 'set' : 'sets'} will be saved.${unlogged > 0 ? ` ${unlogged} unlogged ${unlogged === 1 ? 'set' : 'sets'} will be left out.` : ''}`
-            : 'This removes the session in progress. Your completed history stays as it is.'}
-        </p>
+      <div className="modal-body workout-confirm-body">
+        {(confirm === 'finish' || done > 0) && <FigureRow items={figures} />}
+        <p>{confirm === 'finish'
+          ? unlogged > 0 ? `${unlogged} unlogged ${sets(unlogged)} will be left out.` : 'Every planned set is logged.'
+          : `${done > 0 ? `Your ${done} logged ${sets(done)} will be removed.` : 'Nothing is logged yet.'} Your completed history stays as it is.`}</p>
         {confirm === 'finish' && (unplanned
           ? <p>Logged sets go into your exercise history. Your programs stay unchanged.</p>
           : <FinishPlanChoice update={planUpdate} disabled={busy} />)}

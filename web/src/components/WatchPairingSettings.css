@@ -4,7 +4,7 @@
 }
 
 .watch-pairing-help {
-  margin: 0 0 12px;
+  margin: 12px 0 0;
   color: var(--muted);
   font-size: var(--font-secondary);
   line-height: 1.55;
@@ -40,9 +40,9 @@
 
 .watch-device-list {
   display: grid;
-  gap: 10px;
   margin: 18px 0 0;
   padding: 0;
+  border-top: 1px solid var(--border);
   list-style: none;
 }
 
@@ -51,20 +51,18 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
+  padding: 14px 0;
 }
+.watch-device-row + .watch-device-row { border-top: 1px solid var(--border); }
+.watch-device-list:last-child > .watch-device-row:last-child { padding-bottom: 0; }
 
 .watch-device-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-raised);
   color: var(--accent);
 }
 
@@ -75,8 +73,8 @@
 }
 
 .watch-device-row strong {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 620;
   color: var(--text);
 }
 
@@ -90,9 +88,8 @@
   align-items: center;
   gap: 8px;
   margin: 16px 0 0;
-  padding: 14px 16px;
-  border-radius: 10px;
-  border: 1px dashed var(--border-hover);
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--font-secondary);
 }
@@ -100,10 +97,6 @@
 @media (max-width: 639px) {
   .watch-pairing {
     padding: 16px 0;
-  }
-
-  .watch-pairing-help {
-    margin-bottom: 10px;
   }
 
   .watch-pairing-inputs {
@@ -130,9 +123,5 @@
   .watch-device-row > .button {
     grid-column: 1 / -1;
     justify-self: end;
-  }
-
-  .watch-device-empty {
-    display: none;
   }
 }

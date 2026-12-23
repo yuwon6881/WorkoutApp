@@ -27,19 +27,16 @@
 
 .program-muscle-heading {
   margin: 0;
-  font-size: var(--font-secondary);
-  font-weight: 700;
-  color: var(--muted);
+  font-weight: 650;
+  color: var(--text);
   line-height: 1.3;
 }
 
-/* Grid on medium and expanded (>= 640px): auto-fill grid with equal tile heights */
+/* Grid on medium and expanded (>= 640px): as many equal columns as fit */
 .program-muscle-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  grid-auto-rows: 1fr;
-  align-items: stretch;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 4px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -50,83 +47,54 @@
 .program-muscle-grid > li,
 .program-muscle-item {
   min-width: 0;
-  height: 100%;
   display: flex;
 }
 
-/* Base tile styling */
+/* A muscle is its crop, its name and its sets on the sheet itself. Choosing one tints it. */
 .program-muscle-tile {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  min-height: 68px;
-  height: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 10px);
-  background: var(--surface-raised);
+  min-height: 60px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
-  transition: border-color var(--motion-control) ease,
-              background-color var(--motion-control) ease,
-              box-shadow var(--motion-control) ease;
+  transition: background-color var(--motion-control) ease;
 }
+.program-muscle-tile:hover { background: var(--surface-raised); }
+.program-muscle-tile.is-selected { background: var(--accent-soft); }
+.program-muscle-tile.is-selected .program-muscle-title-row > strong { color: var(--accent); }
+.program-muscle-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.program-muscle-tile:hover {
-  border-color: var(--border-hover);
-  background: var(--surface-hover);
-}
-
-/* Selected state: accent border + accent-soft background, box shadow, and visible text badge */
-.program-muscle-tile.is-selected {
-  border-color: var(--accent-border-strong);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent-border);
-}
-
-.program-muscle-tile.is-selected:hover {
-  border-color: var(--accent);
-}
-
-.program-muscle-tile:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-/* Figure */
 .program-muscle-figure {
   width: 52px;
-  height: 44px;
+  height: 52px;
   flex-shrink: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
 }
 
-/* Copy text */
 .program-muscle-copy {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
   justify-content: center;
 }
-
-.program-muscle-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  width: 100%;
-}
-
+.program-muscle-title-row { display: flex; align-items: center; min-width: 0; width: 100%; }
 .program-muscle-title-row > strong {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--font-body);
+  font-weight: 600;
   letter-spacing: -0.015em;
-  line-height: 1.25;
+  line-height: 1.3;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -134,15 +102,12 @@
   min-width: 0;
   flex: 1 1 auto;
 }
-
 /* Set counts wrap by word and are never clipped. */
 .program-muscle-set-text {
   color: var(--muted);
   font-size: var(--font-secondary);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  word-break: normal;
-  overflow-wrap: break-word;
 }
 
 /* Empty & Unattributed states */
@@ -152,13 +117,6 @@
   line-height: 1.5;
   color: var(--muted);
   margin: 0;
-}
-
-.program-muscle-empty {
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 10px);
-  background: var(--surface-raised);
 }
 
 /* Exercise highlight state: when a muscle tile is selected, exercises that don't contribute are dimmed. */
@@ -173,15 +131,15 @@
   transition: opacity var(--motion-panel) ease;
 }
 
-/* Phones: one horizontally scrollable row so a long muscle list never pushes the exercises down.
-   Tiles keep a fixed width, the next one peeks in as the cue to swipe, and the figure is large. */
+/* Phones: one row that scrolls sideways so a long muscle list never pushes the exercises down. Every
+   tile has the same width, and the next one peeks in as the cue to swipe. */
 @media (max-width: 639px) {
   .program-muscle-grid {
     display: flex;
     flex-wrap: nowrap;
-    gap: 8px;
-    padding: 0 0 4px;
-    margin: 0;
+    gap: 4px;
+    margin: 0 0 0 -4px;
+    width: calc(100% + 4px);
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -189,61 +147,16 @@
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
-
-  .program-muscle-grid::-webkit-scrollbar {
-    display: none;
-  }
-
+  .program-muscle-grid::-webkit-scrollbar { display: none; }
   .program-muscle-grid > li,
   .program-muscle-item {
-    flex: 0 0 auto;
-    width: 212px;
-    min-width: 212px;
-    height: auto;
+    flex: 0 0 164px;
+    width: 164px;
     scroll-snap-align: start;
   }
-
-  .program-muscle-tile {
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 10px;
-    min-height: 84px;
-    height: 100%;
-    padding: 8px 10px;
-    border-radius: 12px;
-  }
-
-  .program-muscle-figure {
-    width: 72px;
-    height: 62px;
-  }
-
-  .program-muscle-title-row > strong {
-    font-size: var(--font-secondary);
-  }
-
-  .program-muscle-set-text {
-    font-size: var(--font-secondary);
-    line-height: 1.25;
-  }
-}
-
-/* Very narrow viewports (< 360px): tight padding and scaled thumb to prevent overflow */
-@media (max-width: 359px) {
-  .program-muscle-grid > li,
-  .program-muscle-item {
-    width: 188px;
-    min-width: 188px;
-  }
-
-  .program-muscle-tile {
-    grid-template-columns: 60px minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .program-muscle-figure {
-    width: 60px;
-    height: 52px;
-  }
+  /* The crop is the list's 44 px here, which leaves the longest muscle name its full width. */
+  .program-muscle-tile { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; min-height: 52px; }
+  .program-muscle-figure { width: 44px; height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

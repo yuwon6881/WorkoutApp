@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -11,6 +10,7 @@ import {
 } from 'react';
 import { AlertCircle } from 'lucide-react';
 import './InlineError.css';
+import './Field.css';
 
 type FieldChrome = {
   label: ReactNode;
@@ -52,6 +52,10 @@ export function TextAreaField({
   id,
   name,
   autoGrow = false,
+  variant = 'default',
+  labelIcon,
+  headerAction,
+  footer,
   ref: forwardedRef,
   onInput,
   style,
@@ -59,15 +63,14 @@ export function TextAreaField({
 }: FieldChrome & TextareaHTMLAttributes<HTMLTextAreaElement> & {
   ref?: Ref<HTMLTextAreaElement>;
   autoGrow?: boolean;
+  variant?: 'default' | 'note';
+  labelIcon?: ReactNode;
+  headerAction?: ReactNode;
+  footer?: ReactNode;
 }) {
   const generated = useId();
   const { controlId, controlName, errorId } = fieldIds(id, generated, error, name, label);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const userHeightRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    userHeightRef.current = null;
-  }, [controlId]);
 
   const resize = useCallback(() => {
     const textarea = textareaRef.current;
@@ -76,23 +79,8 @@ export function TextAreaField({
     const computed = window.getComputedStyle(textarea);
     const borders = (Number.parseFloat(computed.borderTopWidth) || 0) + (Number.parseFloat(computed.borderBottomWidth) || 0);
     const contentHeight = textarea.scrollHeight + (Number.isFinite(borders) ? borders : 0);
-    const targetHeight = userHeightRef.current != null
-      ? Math.max(contentHeight, userHeightRef.current)
-      : contentHeight;
-    const heightStr = `${targetHeight}px`;
+    const heightStr = `${contentHeight}px`;
     if (textarea.style.height !== heightStr) textarea.style.height = heightStr;
-  }, [autoGrow]);
-
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea || !autoGrow) return;
-    const onPointerUp = () => {
-      if (textarea.offsetHeight > 0 && getComputedStyle(textarea).resize !== 'none') {
-        userHeightRef.current = textarea.offsetHeight;
-      }
-    };
-    textarea.addEventListener('pointerup', onPointerUp);
-    return () => textarea.removeEventListener('pointerup', onPointerUp);
   }, [autoGrow]);
 
   useLayoutEffect(() => {
@@ -133,6 +121,29 @@ export function TextAreaField({
     onInput?.(event);
     resize();
   };
+
+  if (variant === 'note') {
+    return <div
+      className={`field field-note ${error ? 'has-error' : ''} ${className}`.trim()}
+      onClick={event => {
+        if (event.target === event.currentTarget) textareaRef.current?.focus();
+      }}
+    >
+      <div className="field-note-head">
+        <label className="field-note-label" htmlFor={controlId}>
+          {labelIcon && <span className="field-note-icon" aria-hidden="true">{labelIcon}</span>}
+          <span>{label}</span>
+        </label>
+        {headerAction && <div className="field-note-head-action">{headerAction}</div>}
+      </div>
+      <textarea id={controlId} name={controlName} ref={setRef} rows={1}
+        className={autoGrow ? 'auto-grow-textarea' : undefined}
+        aria-invalid={error ? true : undefined} aria-describedby={errorId} onInput={handleInput}
+        style={style} {...props} />
+      {error && <span id={errorId} className="field-error" role="alert"><AlertCircle size={13} aria-hidden="true" />{error}</span>}
+      {footer}
+    </div>;
+  }
 
   return <label className={`field ${className}`.trim()} htmlFor={controlId}>
     <span>{label}</span>

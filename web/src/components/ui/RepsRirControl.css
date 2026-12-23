@@ -79,12 +79,11 @@
 .reps-entry-keypad .reps-key.reps-keypad-clear { grid-area: clear; color: var(--muted); font-size: 15px !important; }
 .reps-entry-keypad .reps-key.reps-keypad-done.button {
   grid-area: done;
-  flex-direction: column;
-  gap: 4px;
+  padding-inline: 8px;
   border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 15px !important;
+  font-size: 16px !important;
   font-weight: 700;
 }
 .reps-entry-keypad .reps-key.reps-keypad-done.button:hover:not(:disabled),

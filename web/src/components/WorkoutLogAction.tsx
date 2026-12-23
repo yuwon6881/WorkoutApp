@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { NextUp } from '../lib/workoutLogging';
 import { Button } from './ui/Button';
 
@@ -26,7 +26,6 @@ export function WorkoutLogAction({ next, onOpenExercise }: {
   };
   return (
     <Button variant="primary" className="workout-log-btn" onClick={log}>
-      <Check size={20} strokeWidth={2.6} aria-hidden="true" />
       <span>Log {next.detail}</span>
     </Button>
   );

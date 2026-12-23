@@ -1,0 +1,53 @@
+/* A finished workout's muscles (SessionMuscles.tsx): both sides of the body filled in where it was
+   trained, beside the ranked list that names them. */
+.session-muscles { container-type: inline-size; }
+.session-muscle-map {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.session-muscle-map > .workout-figure { gap: 4px; }
+.session-muscle-map > .workout-figure > * { display: block; flex: none; width: 78px; height: 176px; }
+.session-figure-skeleton { border-radius: var(--radius-control); }
+
+.session-muscle-list { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.session-muscle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 5px 10px;
+  min-height: 36px;
+  padding: 6px 0;
+}
+.session-muscle-name {
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.session-muscle-sets { color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-muscle-sets strong { color: var(--text); font-size: var(--font-body); font-weight: 650; }
+.session-muscle-share { grid-column: 1 / -1; height: 3px; border-radius: var(--radius-pill); background: var(--surface-raised); overflow: hidden; }
+.session-muscle-share > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.session-muscle-rest { padding-top: 8px; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; line-height: 1.45; }
+.session-muscle-skeleton { grid-column: 1 / -1; height: 14px; border-radius: 6px; }
+
+@container (min-width: 520px) {
+  .session-muscle-map { gap: 40px; }
+  .session-muscle-map > .workout-figure { gap: 16px; }
+  .session-muscle-map > .workout-figure > * { width: 104px; height: 210px; }
+  .session-muscle-row { min-height: 40px; }
+}
+
+/* Straight after Finish the figure fills in and the shares run out to their length, once. */
+@keyframes session-muscle-fill { from { fill: color-mix(in srgb, var(--muted) 42%, var(--surface)); } }
+@keyframes session-share-grow { from { transform: scaleX(0); } }
+.session-summary.celebrate .muscle-thumb-region.is-highlighted { animation: session-muscle-fill 900ms 180ms var(--motion-ease) backwards; }
+.session-summary.celebrate .session-muscle-share > span { transform-origin: left center; animation: session-share-grow 700ms 180ms var(--motion-ease) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .session-summary.celebrate .muscle-thumb-region.is-highlighted,
+  .session-summary.celebrate .session-muscle-share > span { animation: none; }
+}

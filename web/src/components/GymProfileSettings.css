@@ -1,3 +1,6 @@
+/* The page heading already names this card; without a note above them, the rows start at its edge. */
+.panel.settings-card.gym-settings:not(:has(> .muted)) { padding-top: 4px; }
+
 .gym-settings-name {
   display: inline-flex;
   flex-wrap: wrap;
@@ -19,23 +22,12 @@
 
 .gym-settings-footer {
   align-items: center;
-  padding: 14px 0 16px;
+  padding: 16px 0;
 }
 
 .gym-settings-footer > p {
-  flex: 1 1 200px;
+  flex: 1 1 160px;
   margin: 0;
-}
-
-/* The form wraps body and footer without a box of its own, so the footer stays pinned like any dialog's. */
-.gym-dialog-form {
-  display: contents;
-}
-
-.modal > .gym-dialog-form > .modal-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
 }
 
 .gym-create-form {

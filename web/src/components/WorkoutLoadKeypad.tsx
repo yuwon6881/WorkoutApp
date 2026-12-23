@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Delete, SlidersHorizontal } from 'lucide-react';
+import { Delete, SlidersHorizontal } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { InlineError } from './ui/InlineError';
@@ -119,7 +119,7 @@ export function WorkoutLoadKeypad({ label, unit, entry, value, next, rule, onRul
           <Button variant="tertiary" className="reps-key reps-key-zero" onClick={() => type('0')}>0</Button>
           <Button variant="tertiary" className="reps-key reps-keypad-delete" aria-label="Delete last digit" onClick={backspace}><Delete size={22} /></Button>
           <Button variant="tertiary" className="reps-key reps-keypad-clear" onClick={() => { setText(''); setReplace(false); setUntouched(false); }}>Clear</Button>
-          <Button variant="primary" className="reps-key reps-keypad-done" disabled={!!error} onClick={save}><Check size={20} />Done</Button>
+          <Button variant="primary" className="reps-key reps-keypad-done" disabled={!!error} onClick={save}>Done</Button>
         </div>
       </div>
     </Modal>

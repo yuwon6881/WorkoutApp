@@ -1,6 +1,5 @@
 .program-exercise-changes {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -9,11 +8,11 @@
 .program-exercise-changes > li {
   display: grid;
   gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+.program-exercise-changes > li:first-child { border-top: 0; }
 
 .program-exercise-changes ul {
   margin: 0;

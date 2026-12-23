@@ -1,0 +1,30 @@
+/* One exercise's rest (WorkoutExerciseRestDialog.tsx): the time is the control. It fills the line
+   between a step either side, in the same raised well the duration figures use, and opens every
+   duration when pressed. */
+.rest-stepper {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.rest-stepper > .button { width: 56px; min-width: 56px; height: 56px; padding: 0; border-radius: var(--radius-pill); }
+.rest-stepper .custom-select-trigger {
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+}
+/* Every button's own text size is fixed, so the figure is set on the words inside it. */
+.rest-stepper .custom-select-text {
+  font-size: 36px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+/* "1m 30s" still fits whole beside its two steps on the narrowest phones. */
+@media (max-width: 359px) {
+  .rest-stepper { gap: 8px; }
+  .rest-stepper .custom-select-trigger { padding-inline: 8px; }
+  .rest-stepper .custom-select-text { font-size: 28px; }
+}

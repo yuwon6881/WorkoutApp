@@ -89,10 +89,20 @@ export function ConnectedApps() {
   };
   const actions = connectedAppActions(connectionState, canRevoke, syncWarning);
 
-  // The pill reports the connection, as Google Health's does; a failed data refresh is the
+  // The status reports the connection, as Google Health's does; a failed data refresh is the
   // description's and Try again's to report, so "Connected" never appears in a warning color.
   const statusTone = connectionState === 'connected' ? 'is-on'
     : connectionState === 'loading' || connectionState === 'disconnected' ? '' : 'is-warning';
+
+  const detail = connectionState === 'connected' ? (syncWarning
+      ? 'Connected, but Workout could not refresh Nutrition data recently. Try again.'
+      : 'Workout only reads this; it never changes anything in Nutrition.')
+    : connectionState === 'temporary_unavailable' ? (syncWarning
+      ? 'Could not refresh Nutrition data. The connection itself is still in place.'
+      : 'Could not confirm this connection. Try checking again.')
+    : connectionState === 'reconnect_required' ? 'The connection expired. Reconnect to resume sharing.'
+    : connectionState === 'upgrade_required' ? 'Reconnect once so the connection stays signed in.'
+    : null;
 
   return (
     <article className="panel integration-card" aria-labelledby="connected-apps-title">
@@ -100,7 +110,7 @@ export function ConnectedApps() {
         <span className="integration-logo" aria-hidden="true"><Salad size={20} /></span>
         <div className="integration-card-title">
           <h3 id="connected-apps-title">Nutrition</h3>
-          <span>Goal and weight context.</span>
+          <span>Tunes suggestions to your goal and weight trend.</span>
         </div>
         <span className={`integration-status ${statusTone}`.trim()} aria-live="polite">
           <span className="status-dot" aria-hidden="true" />
@@ -110,18 +120,8 @@ export function ConnectedApps() {
       {bannerNotice && (
         <CardFeedback message={bannerNotice.message} />
       )}
-      <div className="integration-description">
-        {connectionState === 'loading' && 'Checking Fitness Account…'}
-        {connectionState === 'connected' && (syncWarning
-          ? 'Connected, but Workout could not refresh Nutrition data recently. Try again.'
-          : 'Tunes workout suggestions. Never modifies Nutrition.')}
-        {connectionState === 'temporary_unavailable' && (syncWarning
-          ? 'Could not refresh Nutrition data. Connection remains.'
-          : 'Could not confirm this connection. Try checking again.')}
-        {connectionState === 'reconnect_required' && 'Connection expired. Reconnect to resume sharing.'}
-        {connectionState === 'upgrade_required' && 'Reconnect once to upgrade to durable consent.'}
-        {connectionState === 'disconnected' && 'Link your account to share weight trends and goals.'}
-      </div>
+      {/* The heading says what the connection is for; this line only appears when there is more to say. */}
+      {detail && <div className="integration-description">{detail}</div>}
       {/* The card's own actions below already offer the retry, so the feedback carries none. */}
       {error && <CardFeedback title="Nutrition connection" message={error} />}
       <div className="integration-actions">

@@ -84,11 +84,8 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
     {/* An open dialog shows its own failure; the page banner would sit behind it. */}
     {error && !adding && !editing && <CardFeedback message={error} />}
     <article className="panel settings-card load-settings-group gym-settings" aria-labelledby="gym-settings-title">
-      <h3 id="gym-settings-title">Your gyms</h3>
-      <p className="muted">
-        Flags unavailable exercises in plans and workouts.
-        {hasActiveWorkout && ' Finish your workout to switch gyms.'}
-      </p>
+      <h3 id="gym-settings-title" className="sr-only">Your gyms</h3>
+      {hasActiveWorkout && <p className="muted">Finish your workout to switch gyms.</p>}
       {view.profiles.map(profile => <SettingRow key={profile.id} className={profile.active ? 'setting-row-inline' : ''} descriptionId={`gym-${profile.id}-summary`} description={summary(profile)}
         label={<span className="gym-settings-name"><strong>{profile.name}</strong>{profile.active && <span className="tiny-label gym-active-label">In use</span>}</span>}>
         <div className="gym-settings-row-actions">
@@ -101,7 +98,9 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
         </div>
       </SettingRow>)}
       <div className="gym-settings-footer" ref={footer}>
-        {atLimit && <p className="muted small-copy">You can keep up to {MAX_GYMS} gyms. Delete one to add another.</p>}
+        <p className="muted small-copy">{atLimit
+          ? `You can keep up to ${MAX_GYMS} gyms. Delete one to add another.`
+          : 'Plans and workouts flag exercises your gym can’t do.'}</p>
         <Button variant="secondary" disabled={busy || atLimit} onClick={event => {
           trigger.current = event.currentTarget;
           setName(''); setNameError(''); setCopyFrom(FRESH); setError(''); setAdding(true);
@@ -110,7 +109,7 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
     </article>
 
     {adding && <Modal title="Add a gym" onClose={() => !busy && setAdding(false)}>
-      <form className="gym-dialog-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
+      <form className="dialog-form" noValidate onSubmit={event => { event.preventDefault(); void create(); }}>
         <div className="modal-body gym-create-form">
         {error && <CardFeedback message={error} />}
         <Field label="Name" name="gym-name" value={name} maxLength={NAME_LIMIT} autoComplete="off" error={nameError}

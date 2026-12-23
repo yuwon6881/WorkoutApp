@@ -5,15 +5,13 @@
   flex-direction: column;
   gap: 12px;
   margin-bottom: 20px;
-  padding: 14px 16px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  border: 1px solid var(--section-border);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--section-border);
 }
 
 @media (max-width: 639px) {
   .ptl-structure-bar {
-    padding: 12px 10px;
+    padding-bottom: 12px;
     gap: 10px;
     margin-bottom: 16px;
   }

@@ -1,34 +1,32 @@
 import { Skeleton } from './ui/Skeleton';
+import './ui/Figure.css';
 import './ProgramMusclePreview.css';
 import './ReadOnlyDay.css';
 import './WorkoutDaySkeleton.css';
 
 const MUSCLE_TILES = 6;
-/// Set lines per exercise card: a day is mostly cards of one to three lines.
-const EXERCISE_CARDS = [2, 1, 2];
+/// Set lines per exercise: a day is mostly exercises of one to three lines.
+const EXERCISE_ROWS = [2, 1, 2];
 
 /// The placeholder for a workout day whose details are still arriving: the "Muscles worked" tiles
-/// and the exercise cards with their set lines, built from the real classes so the sheet keeps its
+/// and the exercise rows with their set lines, built from the real classes so the sheet keeps its
 /// height and the content lands where its outline was. One polite status line names what loads;
 /// the shapes are hidden from assistive technology.
 export function WorkoutDaySkeleton({ label, summary = false }: {
   label: string;
-  /** The start preview leads with its time, exercise and set tiles; reserve that strip too. */
+  /** The start preview leads with its time, exercise and set figures; reserve that row too. */
   summary?: boolean;
 }) {
   return (
     <div className="workout-day-skeleton" role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
-      {summary && <div className="workout-preview-summary" aria-hidden="true">
-        {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="workout-preview-tile">
-            <Skeleton className="workout-preview-tile-icon" />
-            <span className="workout-day-skeleton-copy workout-day-skeleton-summary-copy">
-              <Skeleton className="workout-day-skeleton-line workout-day-skeleton-summary-value" />
-              <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
-            </span>
-          </div>
-        ))}
+      {summary && <div className="figure-row workout-preview-summary" aria-hidden="true">
+        <dl>
+          {['62%', '34%', '42%'].map(width => <div key={width}>
+            <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
+            <Skeleton className="workout-day-skeleton-figure" style={{ width }} />
+          </div>)}
+        </dl>
       </div>}
       <div className="draft-day-muscles" aria-hidden="true">
         <div className="program-muscle-preview">
@@ -51,8 +49,9 @@ export function WorkoutDaySkeleton({ label, summary = false }: {
         </div>
       </div>
       <div className="readonly-day-exercises" aria-hidden="true">
-        {EXERCISE_CARDS.map((lines, index) => (
+        {EXERCISE_ROWS.map((lines, index) => (
           <div key={index} className="readonly-exercise workout-day-skeleton-card">
+            <Skeleton className="readonly-exercise-thumb" />
             <div className="readonly-exercise-head">
               <Skeleton className="workout-day-skeleton-name" />
               <Skeleton className="workout-day-skeleton-rest" />

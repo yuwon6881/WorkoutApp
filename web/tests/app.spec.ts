@@ -1158,7 +1158,7 @@ test('overview calendar opens matching completed and active sessions and leaves 
   const completed = page.getByRole('dialog', { name: 'Evening Bench & Arms', exact: true });
   await expect(completed).toBeVisible();
   await expect(completed.getByText('Completed workout', { exact: true })).toBeVisible();
-  const stats = completed.locator('.session-summary-stats > div');
+  const stats = completed.locator('.session-summary-stats dl > div');
   await expect(stats).toHaveCount(3);
   const [durationTile, setsTile, volumeTile] = await Promise.all((await stats.all()).map(tile => tile.boundingBox()));
   expect(volumeTile?.y).toBe(setsTile?.y);

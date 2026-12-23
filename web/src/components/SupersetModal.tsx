@@ -1,15 +1,17 @@
 import { useId } from 'react';
-import { Link2, Plus, Unlink } from 'lucide-react';
+import { Plus, Unlink } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { getSupersetGroup } from '../lib/supersets';
+import { MuscleThumb } from './MuscleThumb';
 import './Superset.css';
 
 export interface SupersetCandidate {
   id: string;
   name: string;
   sequenceGroup?: string | null;
-  targetMuscle?: string;
+  /** The muscle drawn beside the name; absent until one is known. */
+  muscle?: string | null;
 }
 
 export interface SupersetModalProps {
@@ -52,7 +54,7 @@ export function SupersetModal({
             <h3 id={currentHeading}>Current partners</h3>
             <ul className="superset-picker-list" role="list" aria-labelledby={currentHeading}>
               {partners.map(partner => <li key={partner.id} className="superset-partner-row">
-                <Link2 size={17} aria-hidden="true" />
+                <MuscleThumb muscle={partner.muscle ?? ''} shade={1} aspect={1} className="superset-picker-thumb" />
                 <strong>{partner.name}</strong>
               </li>)}
             </ul>
@@ -76,15 +78,15 @@ export function SupersetModal({
             {hasPartners && <h3 id={pickerHeading}>Add a partner</h3>}
             <ul className="superset-picker-list" role="list" aria-label="Add a partner">
               {available.map(candidate => {
-                const detail = [candidate.targetMuscle, candidate.group && `Superset ${candidate.group}`].filter(Boolean).join(' · ');
                 return <li key={candidate.id}>
                   <Button variant="tertiary" className="superset-picker-item" onClick={() => {
                     onPair(candidate.id);
                     onClose();
                   }}>
+                    <MuscleThumb muscle={candidate.muscle ?? ''} shade={1} aspect={1} className="superset-picker-thumb" />
                     <span className="superset-picker-text">
                       <strong>{candidate.name}</strong>
-                      {detail && <span>{detail}</span>}
+                      {candidate.group && <span>Superset {candidate.group}</span>}
                     </span>
                     <span className="superset-picker-add" aria-hidden="true"><Plus size={17} /></span>
                   </Button>

@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
-import { Clock3, Dumbbell, Layers, RefreshCw, RotateCcw, Trophy, WifiOff } from 'lucide-react';
+import { RefreshCw, RotateCcw, Trophy, WifiOff } from 'lucide-react';
 import type { Exercise, Preferences, Session, SessionExercise } from '../types';
 import type { FinishSync } from '../lib/backgroundSyncRetry';
 import { getSessionMuscleCredits } from '../lib/sessionMuscles';
 import { duration, showVolume } from '../lib/training';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { FigureRow } from './ui/Figure';
 import { Modal } from './ui/Modal';
 import { ProgramExerciseChanges } from './ProgramExerciseChanges';
 import { SessionExerciseList } from './SessionExerciseList';
-import { SessionMuscleStrip } from './SessionMuscleStrip';
+import { SessionMuscles } from './SessionMuscles';
 import { useSessionDetail } from './useSessionDetail';
 import './SessionDetail.css';
 
@@ -62,25 +63,22 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
   };
 
   return <Modal title={session.name} onClose={onClose} wide>
-    <div className="modal-body session-summary">
-      <header className={`session-summary-hero${justFinished ? ' celebrate' : ''}`}>
-        <div className="session-summary-top">
-          <span className="session-summary-icon" aria-hidden="true"><Trophy size={22} /></span>
-          <div className="session-summary-heading">
-            <p className="session-summary-kicker">{session.active ? 'Workout in progress' : justFinished ? 'Workout complete' : 'Completed workout'}</p>
-            <p className="session-summary-when">{when}</p>
-          </div>
+    <div className={`modal-body session-summary${justFinished ? ' celebrate' : ''}`}>
+      <header className="session-summary-hero">
+        <div className="session-summary-heading">
+          <p className="session-summary-kicker">{session.active ? 'Workout in progress' : justFinished ? 'Workout complete' : 'Completed workout'}</p>
+          <p className="session-summary-when">{when}</p>
         </div>
+        {/* No records is not news: the line appears only when the workout set one. */}
+        {prCount > 0 && <p className="session-summary-bests">
+          <Trophy size={16} aria-hidden="true" />{prCount} personal {prCount === 1 ? 'best' : 'bests'}
+        </p>}
         {sync && <SyncNote sync={sync} onReview={onReviewSync} />}
-        {/* No records is not news: the tile appears only when the workout set one. */}
-        <dl className={`session-summary-stats${prCount > 0 ? '' : ' no-records'}`}>
-          <div><dt><Clock3 size={14} aria-hidden="true" />Duration</dt><dd>{duration(session)}<small>min</small></dd></div>
-          <div><dt><Layers size={14} aria-hidden="true" />Sets</dt><dd>{session.completedSets}</dd></div>
-          <div><dt><Dumbbell size={14} aria-hidden="true" />Volume</dt><dd>{showVolume(session.volumeKg, unit)}</dd></div>
-          {prCount > 0 && <div className="has-records">
-            <dt><Trophy size={14} aria-hidden="true" />Personal bests</dt><dd>{prCount}</dd>
-          </div>}
-        </dl>
+        <FigureRow className="session-summary-stats" items={[
+          { label: 'Duration', value: `${duration(session)} min` },
+          { label: session.completedSets === 1 ? 'Set' : 'Sets', value: String(session.completedSets) },
+          { label: 'Volume', value: showVolume(session.volumeKg, unit) }
+        ]} />
       </header>
 
       {!!session.programUpdates?.length && <section className="session-section" aria-label="Program updated">
@@ -91,14 +89,17 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
       {error ? (
         <CardFeedback title="Exercises unavailable" message={error} action={{ label: 'Retry', onClick: retry }} />
       ) : <>
-        <SessionMuscleStrip summary={muscles} loading={loading || catalogLoading} />
-        <SessionExerciseList exercises={session.exercises} unit={unit} loading={loading} onExercise={onExercise ? handleOpenExercise : undefined} />
+        <SessionMuscles summary={muscles} loading={loading || catalogLoading} />
+        <SessionExerciseList exercises={session.exercises} library={exercises} unit={unit} loading={loading} onExercise={onExercise ? handleOpenExercise : undefined} />
       </>}
 
-      {skipped.length > 0 && <p className="session-summary-skipped">
+      {skipped.length > 0 && <p className="session-section-note">
         Not logged: {skipped.map(exercise => exercise.name).join(', ')}
       </p>}
-      {session.note && <p className="note-block">{session.note}</p>}
+      {session.note && <section className="session-section" aria-label="Workout note">
+        <h3>Note</h3>
+        <p className="session-summary-note">{session.note}</p>
+      </section>}
     </div>
     <div className={`modal-actions${onRepeat ? '' : ' dismiss-only'}`}>
       {onRepeat && <Button variant="secondary" onClick={onRepeat}><RotateCcw size={15} aria-hidden="true" />Do this workout again</Button>}

@@ -1,74 +1,31 @@
-/* The workout's details sheet: one icon-led line per figure, each with the plain reason beneath. */
-.workout-details {
-  display: grid;
-  gap: 14px;
-}
+/* The workout's details sheet (WorkoutDetails.tsx): the figures so far, the facts behind them as
+   hairline rows, then why the targets are what they are. */
+.workout-details { display: grid; gap: 0; }
+.workout-details .workout-elapsed-clock { color: inherit; font: inherit; letter-spacing: inherit; }
+.workout-details .workout-elapsed-clock svg { display: none; }
 
-.workout-details-summary {
-  display: grid;
-  gap: 8px;
-  padding: 18px 20px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-soft);
+.workout-details-list { margin: 0; }
+.workout-details-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
 }
-
-.workout-details-summary > strong {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+.workout-details-list dt { display: grid; gap: 1px; min-width: 0; color: var(--muted); }
+.workout-details-list small { color: var(--faint); font-size: var(--font-secondary); line-height: 1.4; }
+.workout-details-list dd {
+  min-width: 0;
+  margin: 0;
   color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
-.workout-details-summary > span {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--font-secondary);
-  color: var(--muted);
-}
-
-.workout-details > p {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-}
-
-.workout-details > p > svg {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--accent);
-}
-
-.workout-details > p > span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.workout-details strong {
-  font-size: 15px;
-  font-weight: 680;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
-.workout-details small {
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  line-height: 1.5;
-}
-
-.workout-details .workout-context-source {
-  margin: 4px 0 2px;
-  color: var(--accent);
-  font-weight: 600;
-  text-transform: none;
-}
+.workout-details-progression { display: grid; gap: 4px; padding-top: 18px; }
+.workout-details-progression > h3 { font-weight: 650; }
+.workout-details-progression > p { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
