@@ -106,7 +106,7 @@ test('an activated program can be edited while its passed days stay locked, and 
     await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reorder Lower A', exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Reorder Upper A/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Delete week 1' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Actions for week 1' })).toHaveCount(0);
     await expect(page.locator('.pdl-day-card').filter({ hasText: 'Upper A' }).locator('.pdl-lock-tag')).toHaveText('Done');
     await page.screenshot({ path: join(screenshotsDirectory, `${info.project.name}-program-edit-locked.png`), fullPage: true });
 

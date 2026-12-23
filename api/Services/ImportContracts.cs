@@ -43,6 +43,9 @@ public record ImportDraft(string ProgramName, List<DraftWorkout> Workouts, int? 
 {
     public List<ImportAlternativeGroup>? AlternativeGroups { get; init; }
     public List<ImportAlternativeUncertainty>? AlternativeUncertainties { get; init; }
+    /// Contradictions in the source the reviewer looked at and chose to keep as written
+    /// (`ImportReviewIssue.KeepKey`). Part of the draft, so restoring it asks again.
+    public List<string>? KeptIssues { get; init; }
 }
 public record ImportMetadata(string ProgramName);
 /// Days replaced together by one exercise edit; every day not named keeps its stored content.
@@ -62,7 +65,9 @@ public record ImportReviewIssue(
     int? ExpectedTrainingDays = null,
     int? SourcePageTo = null,
     int? WeekFrom = null,
-    int? WeekTo = null);
+    int? WeekTo = null,
+    /// Set when keeping the source as written is a valid answer to this item.
+    string? KeepKey = null);
 /// One version the import offers to choose between; it names the draft days that belong to it.
 public record ImportAlternative(
     string Id, string Name, int DayCount, string Kind = ImportAlternativeKinds.Program,

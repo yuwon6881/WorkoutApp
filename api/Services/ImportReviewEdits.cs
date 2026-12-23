@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Workout.Api.Services;
@@ -22,17 +23,45 @@ internal sealed class ImportReviewEdits
         "phase_week_gap"
     };
 
-    public static readonly ImportReviewEdits None = new([], [], []);
+    /// Items that say the source contradicts itself. Both readings are usable, so keeping them as
+    /// written settles the item just as an edit does.
+    private static readonly HashSet<string> KeepableCodes = new(StringComparer.Ordinal)
+    {
+        "effort_instruction_conflict",
+        "working_set_instruction_conflict",
+        "rep_technique_conflict"
+    };
+
+    public static readonly ImportReviewEdits None = new([], [], [], []);
 
     private readonly HashSet<Guid> exercises;
     private readonly HashSet<Guid> days;
     private readonly HashSet<int> pages;
+    private readonly HashSet<string> kept;
 
-    private ImportReviewEdits(HashSet<Guid> exercises, HashSet<Guid> days, HashSet<int> pages)
+    private ImportReviewEdits(HashSet<Guid> exercises, HashSet<Guid> days, HashSet<int> pages, HashSet<string> kept)
     {
         this.exercises = exercises;
         this.days = days;
         this.pages = pages;
+        this.kept = kept;
+    }
+
+    /// Names one item on one exercise, or null for an item that needs a change to the draft.
+    public static string? KeepKey(ImportReviewIssue issue)
+        => issue.ExerciseLineId is { } line && KeepableCodes.Contains(issue.Code)
+            && !issue.Severity.Equals("info", StringComparison.OrdinalIgnoreCase)
+            ? $"{issue.Code}:{line}:{issue.SetIndex?.ToString(CultureInfo.InvariantCulture) ?? "-"}"
+            : null;
+
+    /// The kept items that still name an exercise of the draft, so the list never outgrows it.
+    public static ImportDraft PruneKept(ImportDraft draft)
+    {
+        if (draft.KeptIssues is null) return draft;
+        var lines = draft.Workouts.SelectMany(day => day.Exercises).Select(exercise => exercise.LineId).ToHashSet();
+        var current = draft.KeptIssues.Where(key => key?.Split(':') is [var code, var line, { Length: > 0 and <= 4 }]
+            && KeepableCodes.Contains(code) && Guid.TryParse(line, out var id) && lines.Contains(id)).Distinct().ToList();
+        return draft with { KeptIssues = current.Count > 0 ? current : null };
     }
 
     public bool ExerciseEdited(Guid lineId) => exercises.Contains(lineId);
@@ -42,6 +71,7 @@ internal sealed class ImportReviewEdits
     {
         if (issue.Severity.Equals("info", StringComparison.OrdinalIgnoreCase)) return false;
         if (StructuralCodes.Contains(issue.Code)) return false;
+        if (kept.Count > 0 && KeepKey(issue) is { } key && kept.Contains(key)) return true;
         if (issue.ExerciseLineId is { } exercise) return exercises.Contains(exercise);
         if (issue.WorkoutLineId is { } day) return days.Contains(day);
         if (issue.SourcePage is not { } from) return false;
@@ -90,7 +120,7 @@ internal sealed class ImportReviewEdits
         foreach (var removed in baseline.Workouts.Where(day => !currentDays.Contains(day.LineId)))
             AddPage(editedPages, removed.SourcePage);
 
-        return new ImportReviewEdits(editedExercises, editedDays, editedPages);
+        return new ImportReviewEdits(editedExercises, editedDays, editedPages, [.. current.KeptIssues ?? []]);
     }
 
     private static void AddPage(HashSet<int> pages, int? page)

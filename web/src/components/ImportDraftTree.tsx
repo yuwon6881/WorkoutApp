@@ -4,13 +4,14 @@ import type { DraftWorkout, Exercise, ImportDraft } from '../types';
 import { previewReach, type ExerciseEditing } from '../lib/exerciseEditScope';
 import { applyExerciseEdits } from '../lib/exerciseBatchEdit';
 import { hasFinePointer } from '../lib/inputModality';
+import { scrollBehavior } from '../lib/motion';
 import { revealInScroller } from '../lib/revealInList';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { ProgramStructureBar } from './ProgramStructureBar';
 import { ProgramStructureModals } from './ProgramStructureModals';
-import { ProgramDayList } from './ProgramDayList';
+import { ProgramDayList, type SaveProblem } from './ProgramDayList';
 import { useProgramStructureEditor } from './useProgramStructureEditor';
 import './ProgramBuilder.css';
 import './ProgramTimeline.css';
@@ -48,6 +49,8 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
   onRestoreDraft?: () => void;
   onDiscardDraft?: () => void;
   onAcceptProgram?: () => void;
+  /// An edit that did not save, shown in the open day as well: the page's own message is behind it.
+  saveProblem?: SaveProblem;
   readOnly?: boolean;
   /// Past weeks and days of an activated program: shown, but never changed.
   locks?: ProgramEditLocks;
@@ -74,6 +77,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
   onRestoreDraft,
   onDiscardDraft,
   onAcceptProgram,
+  saveProblem,
   readOnly = false,
   locks
 }, ref) {
@@ -91,7 +95,9 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
     if (!day) return;
     const displayWeek = weeks.find(entry => entry.sourceWeek === day.week)?.week ?? day.week;
     setSelectedWeek(displayWeek);
-    setExpandedDay(day.isRestDay ? null : day.lineId);
+    // Its week or its place in the week is changed on the day's row, not inside the day.
+    const onRow = target.targetField === 'week' || target.targetField === 'day';
+    setExpandedDay(onRow || day.isRestDay ? null : day.lineId);
 
     const reveal = () => {
       let attempts = 0;
@@ -127,7 +133,11 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
         let highlight: HTMLElement;
         let control: HTMLElement | null = null;
 
-        if (target.targetField === 'week') {
+        if (target.targetField === 'day') {
+          destination = dayNode;
+          highlight = dayNode;
+          control = dayNode.querySelector<HTMLElement>('.pdl-day-menu-trigger');
+        } else if (target.targetField === 'week') {
           destination = weekNode ?? scope;
           highlight = weekNode ?? dayNode;
           control = weekNode ?? null;
@@ -146,6 +156,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
             highlight = exerciseNode ?? dayNode;
             control = exerciseNode ?? dayNode;
           } else {
+            if (field instanceof HTMLDetailsElement) field.open = true;
             control = field.matches('input,button,textarea,[tabindex]')
               ? field
               : field.querySelector<HTMLElement>('input,button,textarea,[tabindex]');
@@ -178,8 +189,7 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
 
         if (!scrolled) {
           const scrollTarget = exerciseNode ?? destination;
-          revealInScroller(scrollTarget, exerciseNode ? 'start' : 'center',
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+          revealInScroller(scrollTarget, exerciseNode ? 'start' : 'center', scrollBehavior());
           scrolled = true;
         }
         // On a phone a focused text field raises the keyboard over the issue being shown; the
@@ -300,6 +310,8 @@ export const DraftOutline = forwardRef<DraftOutlineHandle, {
         onCustomExerciseCreated={onCustomExerciseCreated}
         restorableExerciseLineIds={restorableExerciseLineIds}
         onRestoreExercise={onRestoreExercise}
+        saveProblem={saveProblem}
+        fullDayMenu={editorMode === 'import'}
       />
     </section>
     <ProgramStructureModals structure={structure} />

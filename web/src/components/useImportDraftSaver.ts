@@ -3,6 +3,7 @@ import type { Exercise, DraftWorkout, ImportDraft, ImportView } from '../types';
 import { ApiError, api } from '../lib/api';
 import { validateDraftWorkout, validateName } from '../lib/validation';
 import { changedDraftDays, shareUnchangedDays } from '../lib/importDraftDiff';
+import { ImportGoneError, newerImport, saveCombined, type AskConflict } from '../lib/importConflict';
 
 type Options = {
   catalog?: readonly Exercise[];
@@ -12,163 +13,202 @@ type Options = {
   setDraft: (draft: ImportDraft | null | ((current: ImportDraft | null) => ImportDraft | null)) => void;
   onChanged: () => Promise<void>;
   setSaveError: (message: string) => void;
+  /// Asks which version wins where this device and another changed the same thing.
+  askConflict: AskConflict;
+  /// Another device's changes were combined with this one's.
+  onCombined: () => void;
+  /// The import was finished or discarded elsewhere, so nothing more can be saved to it.
+  onGone: () => void;
 };
+
+type Send = (view: ImportView) => Promise<ImportView>;
 
 /// Import review has two editors which can both write the same JSON document. Every write is
 /// serialized here and carries the revision returned by the previous write, so a slower response
-/// can never replace a newer local substitution or week reorder.
-export function useImportDraftSaver({ catalog, selected, setSelected, draft, setDraft, onChanged, setSaveError }: Options) {
-  const selectedRef = useRef(selected);
+/// can never replace a newer local substitution or week reorder. A write refused because another
+/// device saved first is combined with that save rather than retried into the same refusal.
+export function useImportDraftSaver({ catalog, selected, setSelected, draft, setDraft, onChanged, setSaveError, askConflict, onCombined, onGone }: Options) {
+  /// The import exactly as the server last returned it; `draftRef` is what is on screen.
+  const serverRef = useRef(selected);
   const draftRef = useRef(draft);
   const queueRef = useRef(Promise.resolve());
   const pendingRef = useRef(0);
   const [pending, setPending] = useState(0);
   const [localDirty, setLocalDirty] = useState(false);
   const dirtyRef = useRef(false);
-  const failureRef = useRef('');
+  /// Why the draft on screen is not saved, and the edit it was found on. Only a write that carried
+  /// that edit settles it.
+  const failureRef = useRef<{ message: string; version: number } | null>(null);
   const editVersion = useRef(0);
+  /// Moves on whenever the server's draft gains something the edits still waiting do not have.
+  const generation = useRef(0);
 
   useEffect(() => {
-    if (selectedRef.current?.id !== selected?.id) {
-      editVersion.current++; dirtyRef.current = false; failureRef.current = '';
+    const server = serverRef.current;
+    if (server?.id !== selected?.id) {
+      editVersion.current++; dirtyRef.current = false; failureRef.current = null;
       setLocalDirty(false); setSaveError(''); draftRef.current = selected?.draft ?? null;
+      serverRef.current = selected;
+    } else if (selected && server && (selected.revision > server.revision || !server.draft)) {
+      serverRef.current = selected;
     }
-    selectedRef.current = selected;
   }, [selected, setSaveError]);
   useEffect(() => { if (draft !== null) draftRef.current = draft; }, [draft]);
 
-  const applyView = useCallback((view: ImportView) => {
-    selectedRef.current = view;
-    draftRef.current = view.draft;
-    setSelected(view);
-    setDraft(view.draft);
-    setLocalDirty(false);
-    dirtyRef.current = false;
-    failureRef.current = '';
+  const markDirty = useCallback((dirty: boolean) => { dirtyRef.current = dirty; setLocalDirty(dirty); }, []);
+  const fail = useCallback((message: string, version: number) => { failureRef.current = { message, version }; setSaveError(message); }, [setSaveError]);
+  const settleFailure = useCallback((version: number) => {
+    if (failureRef.current && failureRef.current.version > version) return;
+    failureRef.current = null;
     setSaveError('');
-  }, [setDraft, setSelected, setSaveError]);
+  }, [setSaveError]);
 
-  const enqueue = useCallback((next: ImportDraft, request: (view: ImportView, revision: number) => Promise<ImportView>, failureMessage: string, full = false) => {
-    const version = ++editVersion.current;
-    const importId = selectedRef.current?.id;
-    draftRef.current = next;
-    setDraft(next);
-    setLocalDirty(true);
-    dirtyRef.current = true;
+  const applyView = useCallback((view: ImportView) => {
+    serverRef.current = view;
+    // Days the save did not change keep their identity, so only the edited day re-renders.
+    const shown = view.draft ? shareUnchangedDays(draftRef.current, view.draft) : view.draft;
+    draftRef.current = shown;
+    setDraft(shown);
+    setSelected(shown === view.draft ? view : { ...view, draft: shown });
+    markDirty(false);
+    settleFailure(editVersion.current);
+  }, [markDirty, setDraft, setSelected, settleFailure]);
+
+  /// Shows a saved view. A newer local edit stays on screen while its own write waits its turn; the
+  /// response still advances the server revision that write will carry.
+  const settle = useCallback((saved: ImportView, version: number) => {
+    settleFailure(version);
+    if (editVersion.current === version) { applyView(saved); return; }
+    serverRef.current = saved;
+    setSelected({ ...saved, draft: draftRef.current });
+  }, [applyView, setSelected, settleFailure]);
+
+  /// Runs one write at a time, counted as pending from now until it ends.
+  const queue = useCallback((run: () => Promise<void>) => {
     pendingRef.current += 1;
     setPending(pendingRef.current);
+    const counted = () => run().finally(() => {
+      pendingRef.current = Math.max(0, pendingRef.current - 1);
+      setPending(pendingRef.current);
+    });
+    const result = queueRef.current.then(counted, counted);
+    queueRef.current = result.then(() => undefined, () => undefined);
+    return result;
+  }, []);
 
-    const run = async () => {
+  /// Writes `next`, a draft edited from what the server held when it was made. `send` is the small
+  /// request that says only what changed; the whole draft goes instead once an earlier write failed
+  /// (it carries that edit too) or the server has moved on from the draft it was edited from.
+  const write = useCallback(async (next: ImportDraft, base: ImportDraft, startedAt: number, send: Send): Promise<ImportView> => {
+    const server = serverRef.current!;
+    const combine = async (latest: ImportView) => {
+      const result = await saveCombined({ base, mine: next, latest, ask: askConflict });
+      generation.current++;
+      if (result.combined && latest !== server) onCombined();
+      return result.view;
+    };
+    if (generation.current !== startedAt) return combine(server);
+    try {
+      return await (failureRef.current ? api.editImport(server.id, next, server.revision) : send(server));
+    } catch (failure) {
+      return combine(await newerImport(server, failure));
+    }
+  }, [askConflict, onCombined]);
+
+  const enqueue = useCallback((next: ImportDraft, send: Send, failureMessage: string) => {
+    const version = ++editVersion.current;
+    const startedAt = generation.current;
+    const importId = serverRef.current?.id;
+    const base = serverRef.current?.draft ?? next;
+    draftRef.current = next;
+    setDraft(next);
+    markDirty(true);
+    if (!failureRef.current) setSaveError('');
+    return queue(async () => {
+      if (serverRef.current?.id !== importId) return;
       try {
-        if (failureRef.current && !full) throw new Error(failureRef.current);
-        const view = selectedRef.current;
-        if (!view || view.id !== importId) return;
-        const saved = await request(view, view.revision);
-        if (selectedRef.current?.id !== importId) return;
-        if (full) failureRef.current = '';
-        selectedRef.current = saved;
-        // Keep the newest optimistic draft visible while later writes are waiting. The response
-        // still advances the server revision used by the next queued request.
-        if (editVersion.current === version) {
-          // Days the save did not change keep their identity, so only the edited day re-renders.
-          const shown = saved.draft ? shareUnchangedDays(draftRef.current, saved.draft) : saved.draft;
-          draftRef.current = shown;
-          setDraft(shown);
-          setSelected(shown === saved.draft ? saved : { ...saved, draft: shown });
-          setLocalDirty(false);
-          dirtyRef.current = false;
-          setSaveError('');
-        } else {
-          setSelected({ ...saved, draft: draftRef.current });
-        }
+        const saved = await write(next, base, startedAt, send);
+        if (serverRef.current?.id !== importId) return;
+        settle(saved, version);
         // The app-wide refresh only updates the import list beside this screen; the saved view is
         // already applied, so the next queued save and the editor never wait on it.
         void onChanged();
       } catch (failure) {
-        if (selectedRef.current?.id !== importId) return;
-        failureRef.current = failure instanceof Error ? failure.message : failureMessage;
-        setSaveError(failureRef.current);
-      } finally {
-        pendingRef.current = Math.max(0, pendingRef.current - 1);
-        setPending(pendingRef.current);
+        if (serverRef.current?.id !== importId) return;
+        fail(failure instanceof Error ? failure.message : failureMessage, version);
+        if (failure instanceof ImportGoneError) onGone();
       }
-    };
+    });
+  }, [fail, markDirty, onChanged, onGone, queue, setDraft, setSaveError, settle, write]);
 
-    const result = queueRef.current.then(run, run);
-    queueRef.current = result.then(() => undefined, () => undefined);
-    return result;
-  }, [onChanged, setDraft, setSaveError, setSelected]);
+  /// Keeps an edit that is not valid yet on screen, unsaved, with the reason.
+  const hold = useCallback((next: ImportDraft, reason: string) => {
+    const version = ++editVersion.current;
+    draftRef.current = next;
+    setDraft(next);
+    markDirty(true);
+    fail(reason, version);
+    return Promise.resolve();
+  }, [fail, markDirty, setDraft]);
 
   const persist = useCallback((next: ImportDraft) => {
     const invalid = validateName(next.programName, 'Program name');
-    if (invalid) {
-      setDraft(next);
-      draftRef.current = next;
-      setSaveError(invalid);
-      setLocalDirty(true);
-      dirtyRef.current = true;
-      failureRef.current = invalid;
-      return Promise.resolve();
-    }
-    setSaveError('');
-    return enqueue(next, (view, revision) => api.editImport(view.id, next, revision), 'Could not save your changes.', true);
-  }, [enqueue, setDraft, setSaveError]);
+    if (invalid) return hold(next, invalid);
+    return enqueue(next, view => api.editImport(view.id, next, view.revision), 'Could not save your changes.');
+  }, [enqueue, hold]);
 
   const persistDay = useCallback((day: DraftWorkout) => {
-    const invalid = validateDraftWorkout(day, catalog);
     const current = draftRef.current;
-    const next = current
-      ? { ...current, workouts: current.workouts.map(item => item.lineId === day.lineId ? day : item) }
-      : null;
-    if (!next) return Promise.resolve();
-    setDraft(next);
-    draftRef.current = next;
-    setLocalDirty(true);
-    dirtyRef.current = true;
-    if (invalid) {
-      setSaveError(invalid);
-      failureRef.current = invalid;
-      return Promise.resolve();
-    }
-    setSaveError('');
-    return enqueue(next, (view, revision) => api.editImportDay(view.id, day, revision), 'Could not save this day.');
-  }, [catalog, enqueue, setDraft, setSaveError]);
+    if (!current) return Promise.resolve();
+    const next = { ...current, workouts: current.workouts.map(item => item.lineId === day.lineId ? day : item) };
+    const invalid = validateDraftWorkout(day, catalog) ?? (failureRef.current ? validateName(next.programName, 'Program name') : undefined);
+    if (invalid) return hold(next, invalid);
+    return enqueue(next, view => api.editImportDay(view.id, day, view.revision), 'Could not save this day.');
+  }, [catalog, enqueue, hold]);
 
   const flush = useCallback(async (requireClean = true) => {
     await queueRef.current;
     if (requireClean && (dirtyRef.current || failureRef.current))
-      throw new Error(failureRef.current || 'Save your draft changes before creating the program.');
+      throw new Error(failureRef.current?.message ?? 'Save your draft changes before creating the program.');
   }, []);
 
-  const mutate = useCallback((request: (view: ImportView, revision: number) => Promise<ImportView>, failureMessage: string) => {
-    setSaveError('');
-    pendingRef.current += 1;
-    setPending(pendingRef.current);
-    const run = async () => {
+  /// Runs a request that acts on the saved import itself (restore, accept). Nothing typed here is
+  /// at stake, so when another device saved first its version is simply shown.
+  const act = useCallback(async <T,>(request: (view: ImportView) => Promise<T>): Promise<T> => {
+    const view = serverRef.current!;
+    try {
+      return await request(view);
+    } catch (failure) {
+      let latest: ImportView;
       try {
-        if (failureRef.current || dirtyRef.current) throw new Error(failureRef.current || 'Save the draft changes first.');
-        const view = selectedRef.current;
-        if (!view) return;
-        const saved = await request(view, view.revision);
-        applyView(saved);
-        void onChanged();
-      } catch (failure) {
-        setSaveError(failure instanceof ApiError ? failure.message : failureMessage);
-        throw failure;
-      } finally {
-        pendingRef.current = Math.max(0, pendingRef.current - 1);
-        setPending(pendingRef.current);
+        latest = await newerImport(view, failure);
+      } catch (settled) {
+        if (settled instanceof ImportGoneError) onGone();
+        throw settled;
       }
-    };
-    const result = queueRef.current.then(run, run);
-    queueRef.current = result.then(() => undefined, () => undefined);
-    return result;
-  }, [applyView, onChanged, setSaveError]);
+      generation.current++;
+      applyView(latest);
+      throw new ApiError('This import was changed on another device. The newest version is shown now. Check it, then try again.', 409);
+    }
+  }, [applyView, onGone]);
 
-  const revision = useCallback(() => selectedRef.current?.revision, []);
+  /// The caller shows a failure: nothing in the draft is unsaved because of it.
+  const mutate = useCallback((request: (view: ImportView, revision: number) => Promise<ImportView>) => {
+    const version = editVersion.current;
+    return queue(async () => {
+      if (failureRef.current || dirtyRef.current) throw new Error(failureRef.current?.message ?? 'Save the draft changes first.');
+      if (!serverRef.current) return;
+      const saved = await act(view => request(view, view.revision));
+      generation.current++;
+      settle(saved, version);
+      void onChanged();
+    });
+  }, [act, onChanged, queue, settle]);
+
+  const revision = useCallback(() => serverRef.current?.revision, []);
   const editLocal = useCallback((next: ImportDraft) => {
-    editVersion.current++; draftRef.current = next; dirtyRef.current = true; setLocalDirty(true); setDraft(next);
-  }, [setDraft]);
+    editVersion.current++; draftRef.current = next; markDirty(true); setDraft(next);
+  }, [markDirty, setDraft]);
   const retry = useCallback(async () => {
     if (draftRef.current) await persist(draftRef.current);
     await flush();
@@ -180,11 +220,26 @@ export function useImportDraftSaver({ catalog, selected, setSelected, draft, set
   const persistExercise = useCallback((next: ImportDraft) => {
     const current = draftRef.current;
     const days = current ? changedDraftDays(current, next) : null;
-    if (days?.length === 0) return Promise.resolve();
-    return mutate((view, revision) => days
-      ? api.editImportDays(view.id, days, revision)
-      : api.editImport(view.id, next, revision), 'Could not save this exercise.');
-  }, [mutate]);
+    if (days?.length === 0 && !failureRef.current) return Promise.resolve();
+    const version = editVersion.current;
+    const startedAt = generation.current;
+    const base = serverRef.current?.draft ?? next;
+    return queue(async () => {
+      try {
+        const saved = await write(next, base, startedAt, view => days
+          ? api.editImportDays(view.id, days, view.revision)
+          : api.editImport(view.id, next, view.revision));
+        // Edits made while this one was on its way do not contain it, so they are combined with it.
+        generation.current++;
+        settle(saved, version);
+        void onChanged();
+      } catch (failure) {
+        // The held edits stay in the editor, which shows this; the draft itself lost nothing.
+        if (failure instanceof ImportGoneError) onGone();
+        throw failure instanceof Error ? failure : new Error('Could not save this exercise.');
+      }
+    });
+  }, [onChanged, onGone, queue, settle, write]);
 
-  return { persist, persistDay, persistExercise, flush, mutate, revision, applyView, editLocal, retry, pending: pending > 0, localDirty };
+  return { persist, persistDay, persistExercise, flush, mutate, act, revision, applyView, editLocal, retry, pending: pending > 0, localDirty };
 }

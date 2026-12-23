@@ -1,32 +1,23 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { ClipboardCopy, ClipboardPaste, FileJson, Trash2, UploadCloud, X } from 'lucide-react';
+import { ClipboardCopy, ClipboardPaste, FileJson, Trash2, UploadCloud } from 'lucide-react';
 import { ApiError, api } from '../lib/api';
-import { correctionRequest, describeFailure, type ExternalImportPrompt } from '../lib/externalImport';
+import { copyText } from '../lib/copyText';
+import type { ExternalImportPrompt } from '../lib/externalImport';
+import { ImportRejectedFile } from './ImportRejectedFile';
 import { Button } from './ui/Button';
-import { CardFeedback } from './ui/CardFeedback';
 import { LiftLoader } from './ui/LiftLoader';
 import { SegmentedControl } from './ui/SegmentedControl';
 import type { ExternalImportFailure, ImportProgress } from './useImportPipeline';
 import './ImportExternalPanel.css';
 import {InlineError} from './ui/InlineError';
 
-type CopyState = 'idle' | 'copied' | 'manual' | 'failed';
+type CopyState = 'idle' | 'copied' | 'manual';
 type Mode = 'file' | 'paste';
 
 const MODES = [
   { value: 'file', label: 'Upload a file' },
   { value: 'paste', label: 'Paste the JSON' }
 ] as const;
-
-/// Writes to the clipboard where the browser allows it; the caller falls back to showing the text.
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const formatSize = (text: string) => {
   const bytes = new TextEncoder().encode(text).length;
@@ -50,26 +41,12 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
   const [prompt, setPrompt] = useState<ExternalImportPrompt | null>(null);
   const [promptState, setPromptState] = useState<CopyState>('idle');
   const [promptError, setPromptError] = useState('');
-  const [errorsState, setErrorsState] = useState<CopyState>('idle');
   const [mode, setMode] = useState<Mode>('file');
   const [pasted, setPasted] = useState('');
   const [pasteHint, setPasteHint] = useState('');
   const [dropping, setDropping] = useState(false);
-  // One reset timer per button: sharing one let copying the errors cancel the prompt's reset.
   const promptTimer = useRef<number | undefined>(undefined);
-  const errorsTimer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => {
-    window.clearTimeout(promptTimer.current);
-    window.clearTimeout(errorsTimer.current);
-  }, []);
-  useEffect(() => { setErrorsState('idle'); }, [failure]);
-
-  const settle = (timer: { current: number | undefined }, set: (state: CopyState) => void, state: CopyState) => {
-    set(state);
-    window.clearTimeout(timer.current);
-    if (state === 'copied') timer.current = window.setTimeout(() => set('idle'), 2500);
-  };
+  useEffect(() => () => window.clearTimeout(promptTimer.current), []);
 
   async function copyPrompt() {
     setPromptError('');
@@ -81,15 +58,10 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
         return;
       }
     }
-    settle(promptTimer, setPromptState, await copyText(loaded.prompt) ? 'copied' : 'manual');
-  }
-
-  async function copyErrors() {
-    if (!failure) return;
-    const text = failure.errors.length > 0
-      ? correctionRequest(failure.errors, prompt?.version, failure.excerpt)
-      : failure.message;
-    settle(errorsTimer, setErrorsState, await copyText(text) ? 'copied' : 'failed');
+    const copied = await copyText(loaded.prompt);
+    setPromptState(copied ? 'copied' : 'manual');
+    window.clearTimeout(promptTimer.current);
+    if (copied) promptTimer.current = window.setTimeout(() => setPromptState('idle'), 2500);
   }
 
   async function pasteFromClipboard() {
@@ -123,7 +95,6 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
       if (dropped) onDropFile(dropped);
     }
   };
-  const shown = failure ? describeFailure(failure) : null;
 
   return (
     <section className={`panel iep-panel${dropping ? ' iep-dropping' : ''}`} aria-labelledby="iep-title" {...drop}>
@@ -220,42 +191,11 @@ export function ImportExternalPanel({ busy, failure, progress, onChooseFile, onD
         </li>
       </ol>
 
-      {failure && shown && (
-        <CardFeedback className="iep-failure" message={shown.headline}
-          actions={<Button variant="tertiary" className="iep-failure-dismiss" aria-label="Dismiss this message" onClick={onDismissFailure}>
-            <X size={16} aria-hidden="true" />
-          </Button>}>
-          {failure.excerpt && (
-            <div className="iep-excerpt">
-              <span className="small-copy">Line {failure.excerpt.line}, near column {failure.excerpt.column} of your file:</span>
-              <pre className="iep-excerpt-code"><code>{failure.excerpt.snippet}{'\n'}<span aria-hidden="true">{' '.repeat(failure.excerpt.caret)}^</span></code></pre>
-            </div>
-          )}
-          {shown.items.length > 0 && (
-            <ul className="iep-error-list">
-              {shown.items.map((error, index) => (
-                <li key={`${error.path}:${index}`}>
-                  <code className="iep-error-path">{error.path}</code>
-                  <span className="iep-error-message">{error.message}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="iep-actions iep-actions--end">
-            <Button variant="secondary" onClick={() => void copyErrors()}>
-              <ClipboardCopy size={15} aria-hidden="true" />
-              {errorsState === 'copied' ? 'Copied' : failure.errors.length > 0 ? 'Copy errors for your AI assistant' : 'Copy message'}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={mode === 'file' ? onChooseFile : () => setMode('file')}>
-              {mode === 'file' ? 'Choose another file' : 'Upload a file instead'}
-            </Button>
-          </div>
-          <span className="iep-status" role="status">
-            {errorsState === 'copied' ? 'Paste it into the same chat and ask for the corrected file.'
-              : errorsState === 'failed' ? 'Your browser blocked copying. Select the errors above and copy them.' : ''}
-          </span>
-        </CardFeedback>
-      )}
+      {failure && <ImportRejectedFile failure={failure} promptVersion={prompt?.version} onDismiss={onDismissFailure}>
+        <Button variant="secondary" disabled={busy} onClick={mode === 'file' ? onChooseFile : () => setMode('file')}>
+          {mode === 'file' ? 'Choose another file' : 'Upload a file instead'}
+        </Button>
+      </ImportRejectedFile>}
     </section>
   );
 }

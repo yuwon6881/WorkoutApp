@@ -381,8 +381,14 @@
   opacity: 0.35 !important;
 }
 
-.ptl-chip-group.ptl-chip-active .ptl-chip-delete-btn:hover:not(:disabled) {
-  background: transparent !important;
+/* A block's own name after its number; the full name is in the tooltip. */
+.ptl-block-name {
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  opacity: 0.8;
 }
 
 /* Drop position as a bar between chips: the shadow it replaces is dropped on the accent chip. */

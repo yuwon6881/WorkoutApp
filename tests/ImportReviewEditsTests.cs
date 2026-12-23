@@ -92,6 +92,52 @@ public sealed class ImportReviewEditsTests
     }
 
     [Fact]
+    public void Keeping_a_contradiction_as_written_settles_that_item_until_the_draft_is_restored()
+    {
+        var baseline = Draft(Exercise(TwentyOneRepInstructions, Set(10)), Exercise(TwentyOneRepInstructions, Set(10)));
+        var issues = Issues(baseline, baseline).Where(issue => issue.Code == "rep_technique_conflict").ToList();
+        Assert.Equal(2, issues.Count);
+        Assert.All(issues, issue => Assert.NotNull(issue.KeepKey));
+
+        var kept = baseline with { KeptIssues = [issues[0].KeepKey!] };
+        var remaining = Assert.Single(Issues(baseline, kept), issue => issue.Code == "rep_technique_conflict");
+        Assert.Equal(issues[1].KeepKey, remaining.KeepKey);
+        Assert.True(ImportService.DraftDiffers(kept, baseline));
+        Assert.Equal(2, Issues(baseline, baseline).Count(issue => issue.Code == "rep_technique_conflict"));
+    }
+
+    [Fact]
+    public void Only_a_contradiction_can_be_kept_and_a_removed_exercise_takes_its_answer_with_it()
+    {
+        var baseline = Draft(Exercise(TwentyOneRepInstructions, Set(10)), Exercise("", Unrested()));
+        var conflict = Assert.Single(Issues(baseline, baseline), issue => issue.Code == "rep_technique_conflict");
+        var unread = Assert.Single(Issues(baseline, baseline), issue => issue.Code == "rest_unread");
+        Assert.Null(unread.KeepKey);
+
+        var gap = new ImportReviewIssue("program_week_gap", "Week 3 is empty.", "warning", 57, baseline.Workouts[0].LineId);
+        var forged = $"program_week_gap:{baseline.Workouts[0].LineId}:-";
+        var kept = baseline with { KeptIssues = [conflict.KeepKey!, forged, "nonsense", conflict.KeepKey!] };
+        Assert.False(ImportReviewEdits.Compare(baseline, kept).Reviewed(gap));
+        Assert.Equal([conflict.KeepKey!], ImportReviewEdits.PruneKept(kept).KeptIssues);
+
+        var without = kept with { Workouts = [kept.Workouts[0] with { Exercises = [kept.Workouts[0].Exercises[1]] }] };
+        Assert.Null(ImportReviewEdits.PruneKept(without).KeptIssues);
+    }
+
+    [Fact]
+    public void A_changed_repeat_link_can_be_restored_but_does_not_answer_a_review_item()
+    {
+        var baseline = Draft(Exercise(TwentyOneRepInstructions, Set(10)));
+        var linked = WithExercise(baseline, exercise => exercise with { RepeatRole = "curl-main" });
+
+        Assert.True(ImportService.DraftDiffers(linked, baseline));
+        Assert.Contains(Issues(baseline, linked), issue => issue.Code == "rep_technique_conflict");
+
+        var grouped = baseline with { Workouts = [baseline.Workouts[0] with { RepeatGroup = "arms" }] };
+        Assert.True(ImportService.DraftDiffers(grouped, baseline));
+    }
+
+    [Fact]
     public void Deleting_a_day_answers_an_item_about_its_pages()
     {
         var baseline = Draft(Exercise("", Set(10)));

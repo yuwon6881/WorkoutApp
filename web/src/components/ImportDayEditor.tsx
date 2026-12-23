@@ -138,7 +138,7 @@ export function DayEditor({
           </Button>
         </div>
       )}
-      {!draft.isRestDay && <details className="ids-repeats">
+      {!draft.isRestDay && <details className="ids-repeats" data-import-field="repeats">
         <summary>Future repeats <span>{draft.repeatGroup || 'Unlinked'}<ChevronDown size={18} aria-hidden="true" /></span></summary>
         <p>Use the same group on matching days, even in alternating weeks. Give the same exercise the same link on those days, never two exercises one link on a day. Leave a link blank when unsure: that exercise then changes only on workouts you pick.</p>
         <Field name="repeatGroup" label="Day group" value={draft.repeatGroup ?? ''} onChange={e => setDraft({ ...draft, repeatGroup: e.target.value })} onBlur={saveTyped} />

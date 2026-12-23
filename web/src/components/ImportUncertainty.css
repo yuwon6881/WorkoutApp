@@ -316,3 +316,13 @@
   overflow-wrap: anywhere;
   text-align: left;
 }
+
+.irev-uncertainty-more {
+  align-self: flex-end;
+  min-height: 44px;
+  font-size: var(--font-secondary);
+}
+
+@media (min-width: 1024px) {
+  .irev-uncertainty-more { min-height: 36px; }
+}

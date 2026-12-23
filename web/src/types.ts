@@ -172,7 +172,9 @@ export type DraftWorkout = { repeatUncertain?: boolean; repeatGroup?: string | n
 export type ImportAlternativeMember = { id: string; name: string; dayCount: number; dayLineIds?: string[] | null; uncertainty?: ImportUncertainty | null };
 export type ImportDraft = { programName: string; workouts: DraftWorkout[]; sourceWeekDays?: number | null;
   alternativeGroups?: { id: string; members: ImportAlternativeMember[] }[] | null;
-  alternativeUncertainties?: { name: string; uncertainty: ImportUncertainty }[] | null };
+  alternativeUncertainties?: { name: string; uncertainty: ImportUncertainty }[] | null;
+  /// Contradictions in the source the lifter chose to keep as written (a review issue's `keepKey`).
+  keptIssues?: string[] | null };
 /// Custom program drafts use the same editable workout document as import review, with stable
 /// structural IDs where the editor has assigned them.
 export type ProgramEditorDocument = ImportDraft;
@@ -180,7 +182,7 @@ export type ImportView = {
   id: string; status: 'pending' | 'ready' | 'accepted' | 'discarded';
   fileName: string; pages: number; error: string; created: string; model: string; stage: 'select' | 'done'; unresolvedCount: number;
   draft: ImportDraft | null; unresolved: { lineId: string; sourceName: string; slotKey?: string | null; block?: string | null; occurrences?: number }[]; acceptable: boolean; programId: string | null;
-  reviewIssues?: { code: string; message: string; severity: string; sourcePage?: number | null; workoutLineId?: string | null; exerciseLineId?: string | null; setIndex?: number | null; targetField?: string | null }[]; alternatives?: { id: string; name: string; dayCount: number; kind?: 'program' | 'week'; description?: string | null; uncertainty?: ImportUncertainty | null }[]; selectedAlternativeId?: string | null;
+  reviewIssues?: { code: string; message: string; severity: string; sourcePage?: number | null; workoutLineId?: string | null; exerciseLineId?: string | null; setIndex?: number | null; targetField?: string | null; keepKey?: string | null }[]; alternatives?: { id: string; name: string; dayCount: number; kind?: 'program' | 'week'; description?: string | null; uncertainty?: ImportUncertainty | null }[]; selectedAlternativeId?: string | null;
   revision: number; canRestoreDraft?: boolean; restorableExerciseLineIds?: string[];
 };
 export type WorkoutHeroSummary = {

@@ -8,7 +8,6 @@ internal static class ExternalReviewWording
     public static readonly IReadOnlyList<(string From, string To)> Replacements =
     [
         ("The document asks for one of", "The import offers one of"),
-        ("this PDF prints", "specified by the import"),
         ("the PDF table does not show it as blank", "the supplied JSON leaves its status unclear"),
         ("against the PDF", "against the original source"),
         ("in the PDF", "in the supplied import")

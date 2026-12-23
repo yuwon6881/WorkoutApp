@@ -23,6 +23,8 @@ export type ImportPipeline = {
   uploadExternal: (source: File | string) => Promise<void>;
   chooseAlternative: (view: ImportView, alternativeId: string) => Promise<void>;
   run: (label: string, action: () => Promise<unknown>) => Promise<void>;
+  /// Shows a message about the import that no other step reported.
+  fail: (message: string) => void;
 };
 
 type Options = {
@@ -42,7 +44,7 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
   const pendingUpload = useRef<{ bytes: Uint8Array; id: string } | null>(null);
 
   const report = useCallback((error: unknown, fallback: string) => {
-    setFailure({ message: error instanceof ApiError ? error.message : fallback });
+    setFailure({ message: error instanceof Error && error.message ? error.message : fallback });
   }, []);
 
   const advance = useCallback(async (view: ImportView) => {
@@ -77,7 +79,6 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
       try { bytes = pasted ? new TextEncoder().encode(source) : new Uint8Array(await source.arrayBuffer()); }
       catch { setExternalFailure({ message: 'That file could not be read. Choose it again.', errors: [] }); return; }
       try {
-        setSelected(null); setDraft(null);
         const pending = pendingUpload.current;
         if (!pending || pending.bytes.length !== bytes.length || !bytes.every((byte, index) => byte === pending.bytes[index]))
           pendingUpload.current = { bytes, id: crypto.randomUUID() };
@@ -91,7 +92,7 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
           : { message: 'That file could not be imported. Try again.', errors: [] });
       }
     });
-  }, [advance, drive, setDraft, setSelected]);
+  }, [advance, drive]);
 
   const chooseAlternative = useCallback(async (view: ImportView, alternativeId: string) => {
     await drive(async () => {
@@ -107,14 +108,15 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
   const run = useCallback(async (label: string, action: () => Promise<unknown>) => {
     await drive(async () => {
       setProgress({ label, detail: '' });
-      try { await action(); await onChanged(); }
+      try { await action(); }
       catch (error) { report(error, 'That did not work. Try again.'); }
     });
-  }, [drive, onChanged, report]);
+  }, [drive, report]);
 
   return {
     progress, failure, externalFailure, busy: progress !== null,
     clearFailure: useCallback(() => { setFailure(null); setExternalFailure(null); }, []),
-    uploadExternal, chooseAlternative, run
+    uploadExternal, chooseAlternative, run,
+    fail: useCallback((message: string) => setFailure({ message }), [])
   };
 }

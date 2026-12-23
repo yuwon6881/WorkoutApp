@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Lock, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Lock } from 'lucide-react';
 import { Button } from './ui/Button';
 
 export interface SortableWeekChipProps {
@@ -13,7 +14,10 @@ export interface SortableWeekChipProps {
   onDragStart: () => void;
   onDragOver: (week: number, side: 'before' | 'after') => void;
   onDrop: (week?: number, side?: 'before' | 'after') => void;
-  onDelete?: () => void;
+  /// The drag ended without a drop, so nothing moves.
+  onDragCancel: () => void;
+  /// The week's actions, on the selected chip.
+  menu?: ReactNode;
   /// A protected week can be opened but not dragged or deleted.
   lockReason?: string;
 }
@@ -28,7 +32,8 @@ export function SortableWeekChip({
   onDragStart,
   onDragOver,
   onDrop,
-  onDelete,
+  onDragCancel,
+  menu,
   lockReason
 }: SortableWeekChipProps) {
   const locked = !!lockReason;
@@ -36,6 +41,8 @@ export function SortableWeekChip({
   const chipRef = useRef<HTMLButtonElement>(null);
   const groupRef = useRef<HTMLSpanElement>(null);
   const suppressClick = useRef(false);
+  // The browser's own drag cancels the pointer that started it, which is not the end of the drag.
+  const nativeDrag = useRef(false);
 
   const clearPointer = () => {
     const current = pointer.current;
@@ -56,7 +63,7 @@ export function SortableWeekChip({
       role="presentation"
       data-drop-blocked={dropBlocked || undefined}
       data-import-week-chip={week}
-      className={`chip-group import-week-chip-group ${selected ? 'active' : ''} ${!onDelete ? 'chip-group-lone' : ''} ${dragging ? 'dragging' : ''} ${dropClass} ptl-chip-group ptl-week-chip-group ${selected ? 'ptl-chip-active' : ''}`.trim()}
+      className={`chip-group import-week-chip-group ${selected ? 'active' : ''} ${!menu ? 'chip-group-lone' : ''} ${dragging ? 'dragging' : ''} ${dropClass} ptl-chip-group ptl-week-chip-group ${selected ? 'ptl-chip-active' : ''}`.trim()}
     >
       <Button
         ref={chipRef}
@@ -77,6 +84,7 @@ export function SortableWeekChip({
             event.preventDefault();
             return;
           }
+          nativeDrag.current = true;
           event.dataTransfer.effectAllowed = 'move';
           // Without this the ghost is the label alone, a half pill on the active week; drag the whole chip.
           const group = groupRef.current;
@@ -98,9 +106,11 @@ export function SortableWeekChip({
           onDrop(week, side);
         }}
         onDragEnd={() => {
+          // A drop has already been handled by the chip it landed on; this only tidies up.
           clearPointer();
+          nativeDrag.current = false;
           suppressClick.current = false;
-          onDrop();
+          onDragCancel();
         }}
         onPointerDown={event => {
           if (locked || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -159,8 +169,14 @@ export function SortableWeekChip({
           if (!current || current.id !== event.pointerId) return;
           if (current.scrolling) suppressClick.current = true;
           if (current.armed) {
-            suppressClick.current = true;
             const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-import-week-chip]');
+            // A slow press that never left its own chip is still a press, so the click selects it.
+            if (target?.dataset.importWeekChip === String(week)) {
+              clearPointer();
+              onDragCancel();
+              return;
+            }
+            suppressClick.current = true;
             if (target?.dataset.importWeekChip) {
               const side = calcSide(event.clientX, target);
               onDrop(Number(target.dataset.importWeekChip), side);
@@ -170,21 +186,16 @@ export function SortableWeekChip({
           }
           clearPointer();
         }}
-        onPointerCancel={clearPointer}
+        onPointerCancel={() => {
+          const armed = pointer.current?.armed;
+          clearPointer();
+          if (armed && !nativeDrag.current) onDragCancel();
+        }}
       >
         {locked && <Lock size={12} aria-hidden="true" />}
         Week {week}{lockReason && <span className="sr-only"> ({lockReason})</span>}
       </Button>
-      {onDelete && (
-        <Button
-          presentation="plain"
-          className="chip-icon-btn ptl-chip-action-btn ptl-chip-delete-btn"
-          aria-label={`Delete week ${week}`}
-          onClick={onDelete}
-        >
-          <X size={14} />
-        </Button>
-      )}
+      {menu}
     </span>
   );
 }

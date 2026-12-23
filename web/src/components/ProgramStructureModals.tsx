@@ -3,6 +3,7 @@ import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { AddWeekModal } from './AddWeekModal';
+import { MoveDayModal } from './MoveDayModal';
 import { isExerciseEmpty } from '../lib/importDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import {InlineError} from './ui/InlineError';
@@ -16,10 +17,12 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
     deleteConfirmBlock, setDeleteConfirmBlock, deleteBlock,
     deleteConfirmDay, setDeleteConfirmDay, deleteDay,
     restConfirmDay, setRestConfirmDay, confirmRestConversion,
-    deleteConfirmWeek, setDeleteConfirmWeek, deleteWeek, canAddWeekAfter
+    deleteConfirmWeek, setDeleteConfirmWeek, deleteWeek, canAddWeekAfter,
+    lastBlockWeek, weekFits, moveDay, setMoveDay, moveTargets, moveDayToWeek
   } = structure;
 
   if (!week) return null;
+  const deletedDays = weeks.find(entry => entry.week === deleteConfirmWeek)?.days.length ?? 0;
   const duplicateName = (name: string, id: string) => blocks.some(block =>
     block.id !== id && block.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase());
 
@@ -29,10 +32,18 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
       onClose={() => setWeekModalOpen(false)}
       onAddWeek={addWeek}
       currentWeekNumber={week.week}
+      lastWeekNumber={lastBlockWeek?.week ?? week.week}
       blockName={week.block || `Block ${selectedBlock}`}
-      phaseName={week.phases[0]}
-      duplicateDisabled={!canAddWeekAfter(week)}
+      duplicateBlocked={!canAddWeekAfter(week) ? 'past' : !weekFits(week.days.length) ? 'full' : undefined}
+      continueBlocked={!weekFits(lastBlockWeek?.days.length ?? 1)}
     />
+    {moveDay !== null && <MoveDayModal
+      dayName={week.days.find(entry => entry.lineId === moveDay)?.name || 'this day'}
+      weeks={moveTargets(moveDay)}
+      currentWeek={week.week}
+      onClose={() => setMoveDay(null)}
+      onMove={weekId => moveDayToWeek(moveDay, weekId)}
+    />}
     {renameBlock && (
       <Modal title="Rename block" onClose={() => setRenameBlock(null)}>
         <div className="modal-body">
@@ -68,7 +79,7 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
       const day = week.days.find(entry => entry.lineId === deleteConfirmDay);
       return <Modal title="Delete this day?" onClose={() => setDeleteConfirmDay(null)}>
         <div className="modal-body">
-          <p>Delete <strong>{day?.name ?? 'this day'}</strong> and its {day?.exercises.length ?? 0} {(day?.exercises.length ?? 0) === 1 ? 'exercise' : 'exercises'} from Week {week.week}?</p>
+          <p>Delete <strong>{day?.name || 'this day'}</strong>{day && day.exercises.length > 0 ? ` and its ${day.exercises.length} ${day.exercises.length === 1 ? 'exercise' : 'exercises'}` : ''} from Week {week.week}?</p>
         </div>
         <div className="modal-actions">
           <Button variant="tertiary" onClick={() => setDeleteConfirmDay(null)}>Keep day</Button>
@@ -89,7 +100,7 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
       <Modal title={`Delete Week ${deleteConfirmWeek}?`} onClose={() => setDeleteConfirmWeek(null)}>
         <div className="modal-body">
           <p>
-            Are you sure you want to delete <strong>Week {deleteConfirmWeek}</strong>? All {weeks.find(entry => entry.week === deleteConfirmWeek)?.days.length ?? 0} days and their exercises will be removed; subsequent weeks will be renumbered.
+            Its {deletedDays === 1 ? 'day and that day’s' : `${deletedDays} days and their`} exercises will be deleted.{deleteConfirmWeek < weeks.length ? ' The weeks after it move up by one.' : ''}
           </p>
         </div>
         <div className="modal-actions">

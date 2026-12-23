@@ -294,7 +294,8 @@ public sealed class ExternalImportReviewFollowUpTests
                + "\"exercises\":[{\"sourceName\":\"Bench press\",\"sets\":[{\"repMin\":8,\"repMax\":10}]}]}";
         var file = "{\"version\":1,\"program\":{\"name\":\"P\",\"days\":[" + string.Join(',', Day(1, 1), Day(2, 2), Day(4, 3)) + "]}}";
         var view = await (await Ready()).CreateExternalImport(file, "p.json", default);
-        Assert.Contains(view.ReviewIssues!, issue => issue.Code is "program_week_gap" or "phase_week_gap");
+        var gap = Assert.Single(view.ReviewIssues!, issue => issue.Code is "program_week_gap" or "phase_week_gap");
+        Assert.Equal(view.Draft!.Workouts[2].LineId, gap.WorkoutLineId);
     }
 
     [Theory]

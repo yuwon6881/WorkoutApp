@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Exercise, ImportDraft, ImportView } from '../types';
 import { ApiError, api } from '../lib/api';
+import { applyAttentionFix } from '../lib/importAttentionFixes';
 import { buildAttentionRows, type ImportIssueTarget } from '../lib/importAttentionRows';
+import { ImportGoneError } from '../lib/importConflict';
+import { scrollBehavior } from '../lib/motion';
 import { resumableImport } from '../lib/importSelection';
 import { importAcceptHint, importReviewActionLabel } from '../lib/importAcceptHint';
 import { CardFeedback } from './ui/CardFeedback';
@@ -13,6 +16,10 @@ import { useImportPipeline } from './useImportPipeline';
 import { useImportDraftSaver } from './useImportDraftSaver';
 import { ImportFailureBanner } from './ImportFailureBanner';
 import { ImportAlternatives } from './ImportAlternatives';
+import { useImportConflict } from './useImportConflict';
+import { ImportConflictModal } from './ImportConflictModal';
+import { ImportDiscardModal } from './ImportDiscardModal';
+import { ImportRejectedFile } from './ImportRejectedFile';
 import { ImportRestoreDraftModal } from './ImportRestoreDraftModal';
 import { ImportReviewPanel } from './ImportReviewPanel';
 import { ImportExternalPanel } from './ImportExternalPanel';
@@ -27,6 +34,9 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
   const [draft, setDraft] = useState<ImportDraft | null>(selected?.draft ?? null);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [saveError, setSaveError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRestoreDraft, setConfirmRestoreDraft] = useState(false);
   const [alternativeChoice, setAlternativeChoice] = useState<string | null>(null);
   const [acknowledgedUncertainty, setAcknowledgedUncertainty] = useState(false);
@@ -46,16 +56,31 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
       window.addEventListener('focus', onFocus);
     }
     window.setTimeout(() => {
-      reviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reviewRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }, 150);
   }, [notify]);
 
   const pipeline = useImportPipeline({ setSelected, setDraft, onChanged, onComplete: handleComplete });
-  const saver = useImportDraftSaver({ catalog: exercises, selected, setSelected, draft, setDraft, onChanged, setSaveError });
-  const busy = pipeline.busy || saver.pending;
-  /// Imports thrown away on this screen. The list prop is refreshed after a discard, so until it
-  /// lands it can still carry the row that was just removed.
+  /// Imports thrown away on this screen, or found finished elsewhere. The list prop is refreshed
+  /// after a discard, so until it lands it can still carry the row that was just removed.
   const discarded = useRef(new Set<string>());
+  const leaveImport = useCallback((id: string) => {
+    discarded.current.add(id);
+    setExpandedDay(null); setSelected(null); setDraft(null);
+    void onChanged();
+  }, [onChanged]);
+  const conflict = useImportConflict();
+  const { fail } = pipeline;
+  const selectedId = selected?.id;
+  const handleGone = useCallback(() => {
+    if (!selectedId) return;
+    leaveImport(selectedId);
+    fail(new ImportGoneError().message);
+  }, [fail, leaveImport, selectedId]);
+  const handleCombined = useCallback(() => notify?.('Combined with changes from another device.'), [notify]);
+  const saver = useImportDraftSaver({ catalog: exercises, selected, setSelected, draft, setDraft, onChanged, setSaveError,
+    askConflict: conflict.ask, onCombined: handleCombined, onGone: handleGone });
+  const busy = pipeline.busy || saver.pending;
 
   // Discarding one import must not hide another that is still waiting for review: once the
   // screen is idle with nothing selected, it returns to the next ready draft, the same one
@@ -84,26 +109,30 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
     if (saver.localDirty) return;
     if (selected.draft) { setDraft(selected.draft); return; }
     if (selected.status === 'ready') {
+      setLoadError('');
       api.getImport(selected.id).then(view => {
         if (!cancelled) { setSelected(view); setDraft(view.draft); }
-      }).catch(failure => { if (!cancelled) setSaveError(failure instanceof ApiError ? failure.message : 'Could not load this import.'); });
+      }).catch(failure => { if (!cancelled) setLoadError(failure instanceof ApiError ? failure.message : 'Could not load this import.'); });
     }
     return () => { cancelled = true; };
-  }, [selected?.id, selected?.status, selected?.draft]);
+  }, [selected?.id, selected?.status, selected?.draft, loadAttempt]);
 
   useEffect(() => {
     setAlternativeChoice(selected?.stage === 'select' ? selected.selectedAlternativeId ?? null : null);
   }, [selected?.id, selected?.stage, selected?.selectedAlternativeId]);
 
-  useEffect(() => { setAcknowledgedUncertainty(false); }, [selected?.id, selected?.revision]);
+  // Confirming holds until the details themselves change; an unrelated edit does not undo it.
+  const uncertainIssues = (selected?.reviewIssues ?? []).filter(issue => issue.code === 'external_uncertainty');
+  const uncertainCount = uncertainIssues.length;
+  const uncertainKey = JSON.stringify(uncertainIssues.map(issue => [issue.exerciseLineId, issue.setIndex, issue.message]));
+  useEffect(() => { setAcknowledgedUncertainty(false); }, [selected?.id, uncertainKey]);
 
   async function handleRestoreExercise(exerciseLineId: string) {
-    await saver.mutate((view, revision) => api.restoreImportExercise(view.id, exerciseLineId, revision), 'Could not restore exercise.');
+    await saver.mutate((view, revision) => api.restoreImportExercise(view.id, exerciseLineId, revision));
     notify?.('Exercise restored to default.');
   }
 
-  const attentionRows = selected ? buildAttentionRows(selected, draft) : [];
-  const uncertainCount = (selected?.reviewIssues ?? []).filter(issue => issue.code === 'external_uncertainty').length;
+  const attentionRows = useMemo(() => selected ? buildAttentionRows(selected, draft) : [], [draft, selected]);
   const blockers = {
     saving: saver.localDirty, saveFailed: Boolean(saveError), attention: attentionRows.length,
     uncertain: uncertainCount, uncertainConfirmed: acknowledgedUncertainty
@@ -113,6 +142,27 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
 
   function focusReviewIssue(target: ImportIssueTarget) {
     outlineRef.current?.focusIssue(target);
+  }
+
+  const retrySave = () => void saver.retry().catch(() => { /* the save error is already on screen */ });
+
+  async function discardImport(id: string) {
+    try {
+      await api.discardImport(id);
+    } catch (failure) {
+      // Already finished or discarded elsewhere, which is what was asked for.
+      if (!(failure instanceof ApiError && failure.status === 404)) throw failure;
+    }
+    setConfirmDiscard(false);
+    leaveImport(id);
+  }
+
+  async function acceptProgram() {
+    await saver.flush();
+    await saver.act(view => api.acceptImport(view.id, view.revision, acknowledgedUncertainty));
+    await onChanged();
+    setSelected(null); setDraft(null);
+    onBack();
   }
 
   // An open import replaces the entry panel with the slim source bar, so the screen shows one
@@ -136,7 +186,8 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
 
     {/* The entry panel is replaced by the slim source bar once a draft is open. */}
     {hasDraft
-      ? <ImportSourceBar fileName={selected?.fileName} busy={busy} onChooseFile={() => jsonFile.current?.click()} />
+      ? <ImportSourceBar fileName={selected?.fileName} busy={busy} saving={saver.pending} saved={!saver.localDirty && !saveError}
+        onChooseFile={() => jsonFile.current?.click()} />
       : <ImportExternalPanel busy={busy} failure={pipeline.externalFailure}
         progress={pipeline.progress}
         onChooseFile={() => jsonFile.current?.click()} onDismissFailure={pipeline.clearFailure}
@@ -144,16 +195,17 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
         onSubmitText={text => { setSaveError(''); void pipeline.uploadExternal(text); }} />}
 
     {hasDraft && pipeline.progress && <p className="muted import-progress-line" role="status"><LiftLoader size="sm" />{pipeline.progress.label}…</p>}
-    {saver.pending && <p className="muted" role="status">Saving your changes…</p>}
+    {hasDraft && pipeline.externalFailure && <ImportRejectedFile title="That file was not imported. The draft below is unchanged."
+      failure={pipeline.externalFailure} onDismiss={pipeline.clearFailure} />}
     {pipeline.failure && <ImportFailureBanner failure={pipeline.failure} onDismiss={pipeline.clearFailure} />}
-    {saveError && <CardFeedback message={saveError} action={{ label: 'Retry save', disabled: busy,
-      onClick: () => void saver.retry().catch(failure => setSaveError(failure instanceof Error ? failure.message : 'Could not save changes.')) }} />}
+    {saveError && <CardFeedback message={saveError} action={{ label: 'Retry save', disabled: busy, onClick: retrySave }} />}
+    {loadError && !draft && <CardFeedback message={loadError} action={{ label: 'Try again', onClick: () => setLoadAttempt(attempt => attempt + 1) }} />}
 
     {selected && selected.status === 'pending' && selected.stage === 'select' && selected.alternatives?.length
       ? <ImportAlternatives view={selected} choice={alternativeChoice} busy={busy} onChoose={setAlternativeChoice}
         onContinue={() => alternativeChoice && void pipeline.chooseAlternative(selected, alternativeChoice)} />
       : null}
-    {selected && !draft && selected.status === 'ready' && !selected.error && (
+    {selected && !draft && selected.status === 'ready' && !selected.error && !loadError && (
       <section className="panel" role="status">
         <div className="empty-message">
           <LiftLoader />
@@ -168,8 +220,10 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
         busy={busy}
         acknowledgedUncertainty={acknowledgedUncertainty} onAcknowledgeUncertainty={setAcknowledgedUncertainty}
         onNameChange={programName => saver.editLocal({ ...draft, programName })}
-        onNameCommit={() => void saver.persist(draft)} onFocusIssue={focusReviewIssue}
-        exercises={exercises} onApplyOption={next => { void saver.persistExercise(next).catch(() => {}); }} />
+        onNameCommit={() => { if (saver.localDirty) void saver.persist(draft); }} onFocusIssue={focusReviewIssue}
+        onFix={fix => void saver.persist(applyAttentionFix(draft, fix))}
+        exercises={exercises} onApplyOption={next => { void saver.persistExercise(next)
+          .catch(failure => pipeline.fail(failure instanceof Error ? failure.message : 'Could not use that answer. Try again.')); }} />
       {draft.workouts.length > 0 ? (
         <DraftOutline
           ref={outlineRef}
@@ -184,15 +238,16 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
           restorableExerciseLineIds={selected.restorableExerciseLineIds}
           onRestoreExercise={handleRestoreExercise}
           canRestoreDraft={selected.canRestoreDraft || saver.localDirty}
-          acceptable={selected.acceptable && !saver.localDirty && !saveError &&
-            (!(selected.reviewIssues ?? []).some(issue => issue.code === 'external_uncertainty') || acknowledgedUncertainty)}
+          acceptable={selected.acceptable && !saver.localDirty && !saveError && attentionRows.length === 0 &&
+            (uncertainCount === 0 || acknowledgedUncertainty)}
           busy={busy}
+          saveProblem={saveError ? { message: saveError, busy, onRetry: retrySave } : undefined}
           actionHint={acceptHint}
-          blockedAction={reviewLabel ? { label: reviewLabel, onClick: () => reviewRef.current?.scrollIntoView({
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }) } : undefined}
+          blockedAction={reviewLabel ? { label: reviewLabel,
+            onClick: () => reviewRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }) } : undefined}
           onRestoreDraft={() => setConfirmRestoreDraft(true)}
-          onDiscardDraft={() => pipeline.run('Discarding this draft…', async () => { discarded.current.add(selected.id); await api.discardImport(selected.id); setSelected(null); setDraft(null); })}
-          onAcceptProgram={() => pipeline.run('Creating the program…', async () => { await saver.flush(); await api.acceptImport(selected.id, saver.revision(), acknowledgedUncertainty); await onChanged(); setSelected(null); setDraft(null); onBack(); })}
+          onDiscardDraft={() => setConfirmDiscard(true)}
+          onAcceptProgram={() => pipeline.run('Creating the program…', acceptProgram)}
         />
       )
         : <section className="panel"><div className="empty-message"><AlertTriangle size={30} /><h3>No extracted days</h3><p>The draft needs at least one training or rest day.</p></div></section>}
@@ -200,12 +255,14 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
         onClose={() => setConfirmRestoreDraft(false)}
         onRestore={async () => {
           await saver.flush(false);
-          const view = await api.restoreImport(selected.id, saver.revision());
-          saver.applyView(view);
+          saver.applyView(await saver.act(view => api.restoreImport(view.id, view.revision)));
           setConfirmRestoreDraft(false);
           notify?.('Draft restored to default extraction.');
         }} />}
+      {confirmDiscard && <ImportDiscardModal name={draft.programName} onClose={() => setConfirmDiscard(false)}
+        onDiscard={() => discardImport(selected.id)} />}
     </>}
-
+    {conflict.question && <ImportConflictModal collisions={conflict.question.collisions}
+      onChoose={conflict.question.answer} onClose={conflict.question.cancel} />}
   </div>;
 }

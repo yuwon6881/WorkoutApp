@@ -50,7 +50,8 @@ internal static partial class ImportValidation
         {
             var first = overflowRows[0];
             issues.Add(new ImportReviewIssue("week_day_overflow",
-                $"{Count(overflowRows.Count, "day exceeds", "days exceed")} the {weekLimit}-day limit for a week{(weekLimit > ProgramLimits.StandardDaysPerWeek ? " this PDF prints" : "")}. Delete {(overflowRows.Count == 1 ? "it" : "them")} or change {(overflowRows.Count == 1 ? "its" : "their")} week in the review. {Naming(overflowRows)}",
+                $"{Count(overflowRows.Count, "day is", "days are")} over the {weekLimit}-day limit for a week. "
+                + $"Delete {(overflowRows.Count == 1 ? "it" : "them")} or move {(overflowRows.Count == 1 ? "it" : "them")} to another week.",
                 "warning", first.SourcePage, WorkoutLineId: first.LineId, TargetField: "week"));
         }
 
@@ -114,16 +115,18 @@ internal static partial class ImportValidation
                 "warning", nextDay.SourcePage, WorkoutLineId: nextDay.LineId, TargetField: "week"));
         }
 
+        // A gap is reported on the first day after it, where the missing week would go.
         foreach (var phase in phases)
         {
             var phaseWeeks = phase.Select(day => day.Week).Distinct().OrderBy(week => week).ToList();
             for (var index = 1; index < phaseWeeks.Count; index++)
-                if (phaseWeeks[index] != phaseWeeks[index - 1] + 1)
+                if (phaseWeeks[index] != phaseWeeks[index - 1] + 1 && phase.First(day => day.Week == phaseWeeks[index]) is { } after)
                     issues.Add(new ImportReviewIssue("phase_week_gap",
                         $"{(string.IsNullOrWhiteSpace(phase[0].Phase) ? "This phase" : $"'{phase[0].Phase}'")} jumps from week {phaseWeeks[index - 1]} to week {phaseWeeks[index]}; check that nothing is missing.",
-                        "warning", phase[0].SourcePage, WorkoutLineId: phase[0].LineId, TargetField: "week"));
+                        "warning", after.SourcePage, WorkoutLineId: after.LineId, TargetField: "week"));
         }
-        return issues.Where(issue => !edits.Reviewed(issue)).ToList();
+        return issues.Where(issue => !edits.Reviewed(issue))
+            .Select(issue => issue with { KeepKey = ImportReviewEdits.KeepKey(issue) }).ToList();
     }
 
     /// The rep count of each range-of-motion segment an exercise note prescribes, in order

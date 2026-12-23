@@ -1,0 +1,28 @@
+/* Repeating days: a quiet disclosure under the review items. */
+.ird { border-top: 1px solid var(--border); font-size: var(--font-secondary); }
+
+.ird > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ird > summary::-webkit-details-marker { display: none; }
+.ird > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.ird-title { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+.ird-summary { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.ird[open] .ird-summary svg { transform: rotate(180deg); }
+.ird-desc { margin: 0 0 4px; max-width: 72ch; line-height: 1.5; }
+.ird-list { list-style: none; margin: 0; padding: 0; }
+.ird-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; min-width: 0; }
+.ird-row + .ird-row { border-top: 1px solid var(--border); }
+.ird-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.ird-action { flex: 0 0 auto; min-height: 44px; font-size: var(--font-secondary); }
+
+@media (min-width: 1024px) {
+  .ird-action { min-height: 36px; }
+}

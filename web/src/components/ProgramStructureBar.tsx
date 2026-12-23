@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { ArrowDown, ArrowUp, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from './ui/Button';
 import { ChipScroller } from './ui/ChipScroller';
 import { useReducedMotion } from './ui/Motion';
@@ -8,8 +8,11 @@ import { SortableWeekChip } from './SortableWeekChip';
 import { isBlockEmpty } from '../lib/importDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 
-function blockLabel(index: number): string {
-  return `Block ${index + 1}`;
+/// Blocks are numbered by position. A name that says more ("Accumulation") follows the number, so a
+/// renamed block shows it, while "Block 2" or a placeholder is not repeated.
+function blockName(name: string): string {
+  const trimmed = name.trim();
+  return /^(block|program)?\s*\d*$/i.test(trimmed) ? '' : trimmed;
 }
 
 /// Block and week navigation. Every structural action for a block or a week lives on the chip it
@@ -20,7 +23,7 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
     totalDayCount, setWeekModalOpen, setDeleteConfirmWeek, setDeleteConfirmBlock, deleteBlock,
     setRenameBlock, setRenameValue, draggedWeek, setDraggedWeek, dropTarget, setDropTarget, movedWeek,
     reorderWeeks, reorderBlocks, addBlock, weekLockReason, blockHasHistory, canAddWeekAfter,
-    canDeleteWeek, canDeleteBlock, canMoveBlock, canMoveWeek
+    canDeleteWeek, canDeleteBlock, canMoveBlock, canMoveWeek, cancelWeekDrag, addWeek, weekFits
   } = structure;
 
   const reducedMotion = useReducedMotion();
@@ -65,7 +68,8 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
         <div className="import-block-selector ptl-block-selector" role="tablist" aria-labelledby="ptl-blocks-caption">
           {blocks.map((block, index) => {
             const isSelected = block.id === week.blockId;
-            const label = blockLabel(index);
+            const label = `Block ${index + 1}`;
+            const name = blockName(block.name);
             const sealed = !readOnly && blockHasHistory(block);
             const canRemove = canDeleteBlock(index);
             const canMoveEarlier = canMoveBlock(index, index - 1);
@@ -73,11 +77,12 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
             return <span key={block.id} role="presentation"
               className={`chip-group import-block-chip-group ${isSelected ? 'active' : 'chip-group-lone'} ptl-chip-group ptl-block-chip-group ${isSelected ? 'ptl-chip-active' : ''}`}>
               <Button presentation="plain" role="tab" aria-selected={isSelected}
-                aria-label={sealed ? `${label} (has passed days)` : undefined}
+                aria-label={sealed ? `${label} (has passed days)` : name ? `${label}, ${name}` : undefined}
+                title={name ? block.name : undefined}
                 className={`filter-chip ${isSelected ? 'active' : ''} ptl-chip ${isSelected ? 'ptl-chip-active' : ''}`}
                 onClick={() => setSelectedWeek(block.weeks[0]?.week ?? week.week)}>
                 {sealed && <Lock size={12} aria-hidden="true" />}
-                {label}
+                {label}{name && <span className="ptl-block-name">{name}</span>}
               </Button>
               {isSelected && !readOnly && !sealed && <MenuButton label={`Actions for ${label}`} triggerClassName="chip-icon-btn ptl-chip-action-btn ptl-chip-menu-btn" align="start" portal>
                 <MenuItem onClick={() => { setRenameValue(block.name); setRenameBlock({ id: block.id, name: block.name }); }}>
@@ -131,9 +136,22 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
             dropSide={dropTarget?.week === entry.week && draggedWeek !== entry.week ? dropTarget.side : null}
             onSelect={() => setSelectedWeek(entry.week)}
             lockReason={weekLockReason(entry)}
-            onDelete={entry.week === week.week && canDeleteWeek(index)
-              ? () => setDeleteConfirmWeek(entry.week)
-              : undefined}
+            onDragCancel={cancelWeekDrag}
+            menu={entry.week === week.week && !weekLockReason(entry) ? <MenuButton label={`Actions for week ${entry.week}`}
+              triggerClassName="chip-icon-btn ptl-chip-action-btn ptl-chip-menu-btn" align="start" portal>
+              <MenuItem disabled={!weekFits(entry.days.length) || !canAddWeekAfter(entry)} onClick={() => addWeek('duplicate-current')}>
+                <Copy size={14} />Duplicate week
+              </MenuItem>
+              <MenuItem disabled={!canMoveWeek(index, index - 1)} onClick={() => reorderWeeks(entry.week, entry.week - 1, 'before')}>
+                <ArrowUp size={14} />Move week earlier
+              </MenuItem>
+              <MenuItem disabled={!canMoveWeek(index, index + 1)} onClick={() => reorderWeeks(entry.week, entry.week + 1, 'after')}>
+                <ArrowDown size={14} />Move week later
+              </MenuItem>
+              <MenuItem destructive disabled={!canDeleteWeek(index)} onClick={() => setDeleteConfirmWeek(entry.week)}>
+                <Trash2 size={14} />Delete week {entry.week}
+              </MenuItem>
+            </MenuButton> : undefined}
             onDragStart={() => { setDraggedWeek(entry.week); setDropTarget(null); }}
             onDragOver={(weekNumber, side) => setDropTarget(blockedDrop(weeks.findIndex(candidate => candidate.week === weekNumber)) ? null : { week: weekNumber, side })}
             onDrop={(weekNumber, side) => {

@@ -87,7 +87,8 @@ public sealed partial class ImportService
         var baselineExercises = baselineDraft.Workouts.SelectMany(w => w.Exercises).ToDictionary(e => e.LineId);
         foreach (var exercise in currentDraft.Workouts.SelectMany(w => w.Exercises))
         {
-            if (baselineExercises.TryGetValue(exercise.LineId, out var baseline) && ExerciseDiffers(exercise, baseline))
+            if (baselineExercises.TryGetValue(exercise.LineId, out var baseline)
+                && (ExerciseDiffers(exercise, baseline) || TextDiffers(exercise.RepeatRole, baseline.RepeatRole)))
             {
                 restorableIds.Add(exercise.LineId);
             }
@@ -99,13 +100,22 @@ public sealed partial class ImportService
     public static bool DraftDiffers(ImportDraft current, ImportDraft baseline)
     {
         if ((current.ProgramName?.Trim() ?? "") != (baseline.ProgramName?.Trim() ?? "")) return true;
+        if (current.KeptIssues is { Count: > 0 } || current.SourceWeekDays != baseline.SourceWeekDays) return true;
         if (current.Workouts.Count != baseline.Workouts.Count) return true;
         for (var i = 0; i < current.Workouts.Count; i++)
         {
-            if (WorkoutDiffers(current.Workouts[i], baseline.Workouts[i])) return true;
+            if (WorkoutDiffers(current.Workouts[i], baseline.Workouts[i]) || LinksDiffer(current.Workouts[i], baseline.Workouts[i])) return true;
         }
         return false;
     }
+
+    /// Repeat links can be restored like any other edit, but changing one says nothing about the
+    /// values a review item asks about, so `WorkoutDiffers` and `ExerciseDiffers` leave them out.
+    private static bool LinksDiffer(DraftWorkout current, DraftWorkout baseline)
+        => TextDiffers(current.RepeatGroup, baseline.RepeatGroup)
+            || current.Exercises.Zip(baseline.Exercises).Any(pair => TextDiffers(pair.First.RepeatRole, pair.Second.RepeatRole));
+
+    private static bool TextDiffers(string? current, string? baseline) => (current?.Trim() ?? "") != (baseline?.Trim() ?? "");
 
     public static bool WorkoutDiffers(DraftWorkout current, DraftWorkout baseline)
     {

@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ImportDraft, ImportView } from '../types';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
-import { ImportReviewPanel, resolveUncertaintyTargetField } from './ImportReviewPanel';
+import { ImportReviewPanel } from './ImportReviewPanel';
+import { resolveUncertaintyTargetField } from './ImportUncertainDetails';
 
 describe('import gym review', () => {
   it('keeps source references and the unchecked-file notice out of the review', () => {

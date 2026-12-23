@@ -1,21 +1,17 @@
-/// Plain-language names for import review codes, and what the lifter can do about each. The
-/// server's message stays the detailed explanation; this is the headline and the next step.
-
-export type ImportIssueCopy = { title: string; hint: string };
-
-const COPY: Record<string, ImportIssueCopy> = {
-  program_week_gap: { title: 'Weeks are missing', hint: 'Some weeks the source document describes have no days in the draft.' },
-  phase_week_gap: { title: 'Weeks are missing from a phase', hint: 'A phase skips weeks the source document describes.' },
-  week_day_overflow: { title: 'A week has too many days', hint: 'Days from two weeks may have been placed in one.' },
-  day_without_exercises: { title: 'A workout has no exercises', hint: 'Add its exercises, or delete the day.' },
-  exercise_without_sets: { title: 'An exercise has no sets', hint: 'Add its sets, or delete the exercise.' },
-  working_set_instruction_conflict: { title: 'The note and the set count disagree', hint: 'Edit the note or the number of sets so they match.' },
-  effort_instruction_conflict: { title: 'The effort instructions disagree', hint: 'Choose the effort you will train at and edit the note or target.' },
-  rep_technique_conflict: { title: 'The rep target and technique disagree', hint: 'Check the reps against the technique described in the note.' }
+/// Plain-language headlines for import review codes. The server's message stays the explanation.
+const TITLES: Record<string, string> = {
+  program_week_gap: 'Weeks are missing',
+  phase_week_gap: 'Weeks are missing from a phase',
+  week_day_overflow: 'A week has too many days',
+  day_without_exercises: 'A workout has no exercises',
+  exercise_without_sets: 'An exercise has no sets',
+  working_set_instruction_conflict: 'The note and the set count disagree',
+  effort_instruction_conflict: 'The effort instructions disagree',
+  rep_technique_conflict: 'The rep target and technique disagree'
 };
 
-export function importIssueCopy(code: string, message: string): ImportIssueCopy {
-  return COPY[code] ?? { title: fallbackTitle(message), hint: 'Open the related field and check it against your source document.' };
+export function importIssueTitle(code: string, message: string): string {
+  return TITLES[code] ?? fallbackTitle(message);
 }
 
 /// The first sentence of an unknown issue's message is its best headline.

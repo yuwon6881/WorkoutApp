@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
-import { Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Copy, Dumbbell, GripVertical, Moon, Plus, Trash2 } from 'lucide-react';
 import type { DraftWorkout, Exercise } from '../types';
 import { Button } from './ui/Button';
 import { MenuButton, MenuItem } from './ui/MenuButton';
@@ -17,6 +17,8 @@ import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import './ProgramDayList.css';
 import {InlineError} from './ui/InlineError';
 
+export type SaveProblem = { message: string; busy: boolean; onRetry: () => void };
+
 type DragState = { lineId: string; overIndex: number; side: 'before' | 'after' };
 
 export function ProgramDayList({
@@ -29,6 +31,8 @@ export function ProgramDayList({
   onCustomExerciseCreated,
   restorableExerciseLineIds,
   onRestoreExercise,
+  saveProblem,
+  fullDayMenu = false,
   readOnly = false
 }: {
   structure: ProgramStructureEditor;
@@ -40,10 +44,15 @@ export function ProgramDayList({
   onCustomExerciseCreated?: () => Promise<void>;
   restorableExerciseLineIds?: string[];
   onRestoreExercise?: (exerciseLineId: string) => Promise<void>;
+  saveProblem?: SaveProblem;
+  /// A review also corrects how the document was read: a day in the wrong week, or a rest day taken
+  /// for a workout. Building a program needs neither.
+  fullDayMenu?: boolean;
   readOnly?: boolean;
 }) {
   const {
-    week, canAddDay, duplicateDay, reorderDay, moveDayTo, setDeleteConfirmDay, addDay, isDayLocked, locks, weekSealed
+    week, canAddDay, duplicateDay, reorderDay, moveDayTo, setDeleteConfirmDay, addDay, isDayLocked, locks, weekSealed,
+    weeks, setMoveDay, changeDayKind
   } = structure;
   const [drag, setDragState] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -196,6 +205,12 @@ export function ProgramDayList({
               <MenuItem disabled={!canAddDay} onClick={() => duplicateDay(day.lineId)}>
                 <Copy size={14} />Duplicate day
               </MenuItem>
+              {fullDayMenu && weeks.length > 1 && <MenuItem disabled={days.length <= 1 || pinned} onClick={() => setMoveDay(day.lineId)}>
+                <ArrowRightLeft size={14} />Move to another week
+              </MenuItem>}
+              {fullDayMenu && <MenuItem disabled={pinned} onClick={() => changeDayKind(day)}>
+                {day.isRestDay ? <><Dumbbell size={14} />Make it a workout</> : <><Moon size={14} />Make it a rest day</>}
+              </MenuItem>}
               <MenuItem destructive disabled={days.length <= 1 || pinned} onClick={() => setDeleteConfirmDay(day.lineId)}>
                 <Trash2 size={14} />{pinned ? 'Delete day (workout open)' : 'Delete day'}
               </MenuItem>
@@ -252,8 +267,10 @@ export function ProgramDayList({
             onMuscleSelect={setSelectedMuscle}
           />}
         </div>
-        <div className={`modal-actions ${daySave.unsavedCount > 0 ? '' : 'dismiss-only'}`.trim()}>
+        <div className={`modal-actions ${daySave.unsavedCount > 0 || saveProblem ? '' : 'dismiss-only'}`.trim()}>
           {daySave.error && !daySave.review && <InlineError>{daySave.error}</InlineError>}
+          {saveProblem && !daySave.error && <InlineError className="pdl-save-problem">{saveProblem.message}</InlineError>}
+          {saveProblem && !daySave.error && daySave.unsavedCount === 0 && <Button variant="secondary" disabled={saveProblem.busy} onClick={saveProblem.onRetry}>Retry save</Button>}
           {/* Edits are held until this one save, so it leads while anything is unsaved. */}
           <Button variant={daySave.unsavedCount > 0 ? 'secondary' : 'primary'} onClick={closeModal}>Done</Button>
           {daySave.unsavedCount > 0 && <Button variant="primary" disabled={daySave.saving} onClick={daySave.requestSave}>

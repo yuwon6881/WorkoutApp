@@ -1,42 +1,20 @@
 import { forwardRef } from 'react';
-import { recurrenceIssues } from '../lib/recurrenceIssues';
-import { AlertTriangle, Check, ChevronRight, HelpCircle, Info } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Info } from 'lucide-react';
 import type { Exercise, ImportDraft, ImportView } from '../types';
-import { applyImportOption, optionsAt } from '../lib/importOptions';
-import { ImportUncertaintyOptions } from './ImportUncertaintyOptions';
+import type { AttentionFix } from '../lib/importAttentionFixes';
 import type { AttentionRow, ImportIssueTarget } from '../lib/importAttentionRows';
 import { Field } from './ui/Field';
 import { Button } from './ui/Button';
 import { ImportReviewIssues } from './ImportReviewIssues';
+import { ImportRepeatDays } from './ImportRepeatDays';
+import { ImportUncertainDetails } from './ImportUncertainDetails';
 import { GymSwitcher } from './GymSwitcher';
 import { useGymAvailabilityCheck } from '../lib/gymAvailability';
 import { writtenMovementKey } from '../lib/draftExerciseSwap';
 import './ImportReview.css';
-import './ImportUncertainty.css';
-import {InlineError} from './ui/InlineError';
 
-/// Decides which field or surface within an exercise to highlight when inspecting an uncertainty issue.
-export function resolveUncertaintyTargetField(issue: {
-  message: string;
-  setIndex?: number | null;
-  targetField?: string | null;
-}): string | undefined {
-  if (issue.targetField) return issue.targetField;
-  if (issue.setIndex != null) {
-    if (/\b(rpe|rir)\b/i.test(issue.message)) return 'targetRpe';
-    if (/\breps?\b/i.test(issue.message)) return 'repMin';
-    if (/\brest\b/i.test(issue.message)) return 'rest';
-    return undefined;
-  }
-  if (/\brest\b/i.test(issue.message)) return 'rest';
-  if (/\b(set count|working sets?|sets? prescription|sets?)\b/i.test(issue.message)) {
-    return 'sets';
-  }
-  return undefined;
-}
-
-/// The head of the review step: the program name, what could not be linked to the catalog, and
-/// the items that block creating the program.
+/// The head of the review step: the program name and everything to settle or check before the
+/// program can be created.
 export const ImportReviewPanel = forwardRef<HTMLElement, {
   view: ImportView;
   draft: ImportDraft;
@@ -50,9 +28,12 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
   /// The library, to name the movements the assistant offered, and what to do with the draft once one is chosen.
   exercises?: Exercise[];
   onApplyOption?: (next: ImportDraft) => void;
-}>(function ImportReviewPanel({ view, draft, attentionRows, onNameChange, onNameCommit, onFocusIssue, acknowledgedUncertainty, onAcknowledgeUncertainty, busy, exercises = [], onApplyOption }, ref) {
+  /// Settles a review item without opening the draft.
+  onFix?: (fix: AttentionFix) => void;
+}>(function ImportReviewPanel({ view, draft, attentionRows, onNameChange, onNameCommit, onFocusIssue, acknowledgedUncertainty, onAcknowledgeUncertainty, busy, exercises = [], onApplyOption, onFix }, ref) {
   const checkGym = useGymAvailabilityCheck();
-  const hasUncertainty = (view.reviewIssues ?? []).some(issue => issue.code === 'external_uncertainty');
+  const uncertain = (view.reviewIssues ?? []).filter(issue => issue.code === 'external_uncertainty');
+  const hasUncertainty = uncertain.length > 0;
   // Names linked from an earlier review's choice are announced, so a reused link is never silent.
   const rememberedLinks = (view.reviewIssues ?? []).filter(issue => issue.code === 'remembered_exercise_link');
   // Match the editor’s occurrence groups so each replacement can reach its repeats.
@@ -65,23 +46,12 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
       }
     }
   }
-  const repeatIssues = recurrenceIssues(draft);
   const unavailable = [...linked.values()].flatMap(exercise => {
     const availability = checkGym(exercise.exerciseId);
     return availability.available ? [] : [{ ...exercise, availability }];
   });
   return (
     <section className="panel irev-panel" ref={ref}>
-      <details open={repeatIssues.length > 0}>
-        <summary>Review repeating days{repeatIssues.length ? ` · ${repeatIssues.length} to fix` : ''}</summary>
-        <p>Days in one group are the same workout day, even in alternating weeks. Exercises with the same link on those days receive each other's changes when you finish a workout. Open a day to edit its group and links. Unlinked exercises change only when you pick each workout.</p>
-        {repeatIssues.map(issue => <InlineError key={issue}>{issue}</InlineError>)}
-        {[...new Set(draft.workouts.filter(d => !d.isRestDay).map(d => d.repeatGroup || ''))].map(group =>
-          <section key={group}><strong>{group || 'Unlinked'}</strong>
-            {draft.workouts.filter(d => !d.isRestDay && (d.repeatGroup || '') === group).map(d =>
-              <p key={d.lineId}>Week {d.week} · {d.name}{d.repeatUncertain && !d.repeatGroup ? " (confirm repeat)" : ""} · {d.exercises.map(e => e.sourceName + ' (' + (e.repeatRole || 'not linked') + ')').join(', ')}</p>)}
-          </section>)}
-      </details>
       <div className="irev-header">
         <div className="irev-header-title-row">
           <h2>Review</h2>
@@ -96,11 +66,6 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
             </span>
           )}
         </div>
-        {!view.acceptable && (
-          <p className="muted irev-notice-copy" role="status">
-            The program can be created after every review item is resolved.
-          </p>
-        )}
       </div>
 
       <Field
@@ -112,21 +77,17 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
         className="irev-name-field"
       />
 
-      {view.unresolved.length > 0 && (
+      {rememberedLinks.length > 0 && (
         <div className="irev-unresolved-banner" role="status">
           <Info size={16} className="irev-unresolved-icon" />
-          <span className="irev-unresolved-text">
-            {view.unresolved.length} exercise slot{view.unresolved.length === 1 ? ' is' : 's are'} not linked to the catalog. Link each one to a library exercise, or create a custom one, before creating the program.
-          </span>
+          {rememberedLinks.length === 1
+            ? <span className="irev-unresolved-text">{rememberedLinks[0].message}</span>
+            : <details className="irev-unresolved-text">
+              <summary>{rememberedLinks.length} exercises are linked the way you linked them before</summary>
+              <ul className="irev-remembered">{rememberedLinks.map(issue => <li key={issue.message}>{issue.message}</li>)}</ul>
+            </details>}
         </div>
       )}
-
-      {rememberedLinks.map(issue => (
-        <div className="irev-unresolved-banner" role="status" key={issue.message}>
-          <Info size={16} className="irev-unresolved-icon" />
-          <span className="irev-unresolved-text">{issue.message}</span>
-        </div>
-      ))}
 
       <GymSwitcher />
       {unavailable[0] && (
@@ -151,113 +112,11 @@ export const ImportReviewPanel = forwardRef<HTMLElement, {
         </section>
       )}
 
-      <ImportReviewIssues rows={attentionRows} onFocusIssue={onFocusIssue} />
-      {hasUncertainty && (() => {
-        const uncertaintyIssues = (view.reviewIssues ?? []).filter(issue => issue.code === 'external_uncertainty');
-        return (
-          <section className="irev-uncertainty" aria-label="Uncertain import details">
-            <div className="irev-uncertainty-header">
-              <div className="irev-uncertainty-title-group">
-                <div className="irev-uncertainty-title-row">
-                  <span className="irev-uncertainty-icon-badge" aria-hidden="true">
-                    <HelpCircle size={16} />
-                  </span>
-                  <h3 className="irev-uncertainty-title">Uncertain details</h3>
-                  <span className="pill irev-count-pill">
-                    {uncertaintyIssues.length} {uncertaintyIssues.length === 1 ? 'item' : 'items'}
-                  </span>
-                </div>
-                <p className="muted irev-uncertainty-desc">
-                  Values flagged for your review. Confirm them below before creating the program.
-                </p>
-              </div>
-            </div>
-            <ul className="irev-uncertainty-list">
-              {uncertaintyIssues.map((issue, index) => {
-                const colonIndex = issue.message.indexOf(': ');
-                const hasColon = colonIndex > -1;
-                const subject = hasColon ? issue.message.slice(0, colonIndex) : null;
-                const reason = hasColon ? issue.message.slice(colonIndex + 2) : issue.message;
-                const options = onApplyOption ? optionsAt(draft, issue) : [];
-                return (
-                  <li key={`${issue.exerciseLineId}-${issue.setIndex}-${index}`} className="irev-uncertainty-row" role="listitem">
-                    <div className="irev-uncertainty-row-main">
-                      <span className="irev-uncertainty-row-icon" aria-hidden="true">
-                        <HelpCircle size={15} />
-                      </span>
-                      <div className="irev-uncertainty-row-body">
-                        {subject ? (
-                          <>
-                            <div className="irev-uncertainty-row-title-line">
-                              <strong className="irev-uncertainty-row-title">{subject}</strong>
-                              {issue.sourcePage && (
-                                <span className="pill irev-source-pill" aria-label={`Source page ${issue.sourcePage}`}>p.{issue.sourcePage}</span>
-                              )}
-                            </div>
-                            <span className="irev-uncertainty-row-reason">{reason}</span>
-                          </>
-                        ) : (
-                          <div className="irev-uncertainty-row-title-line">
-                            <span className="irev-uncertainty-row-message">{issue.message}</span>
-                            {issue.sourcePage && (
-                              <span className="pill irev-source-pill" aria-label={`Source page ${issue.sourcePage}`}>p.{issue.sourcePage}</span>
-                            )}
-                          </div>
-                        )}
-                        {options.length > 0 && (
-                          <ImportUncertaintyOptions options={options} library={exercises} busy={busy}
-                            onChoose={option => { const next = applyImportOption(draft, issue, option, exercises); if (next) onApplyOption?.(next); }} />
-                        )}
-                      </div>
-                    </div>
-                    {issue.workoutLineId && issue.exerciseLineId && (
-                      <div className="irev-uncertainty-row-action">
-                        <Button
-                          variant="secondary"
-                          className="irev-action-btn irev-uncertainty-inspect-btn"
-                          aria-label={`Inspect ${issue.message}`}
-                          onClick={() => onFocusIssue({
-                            workoutLineId: issue.workoutLineId,
-                            exerciseLineId: issue.exerciseLineId,
-                            setIndex: issue.setIndex,
-                            sourcePage: issue.sourcePage,
-                            targetField: resolveUncertaintyTargetField(issue)
-                          })}
-                        >
-                          Inspect <ChevronRight size={14} />
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <div className={`irev-uncertainty-confirm-card ${acknowledgedUncertainty ? 'is-confirmed' : ''}`}>
-              <label className="irev-uncertainty-confirm">
-                <input
-                  type="checkbox"
-                  disabled={busy}
-                  checked={Boolean(acknowledgedUncertainty)}
-                  onChange={event => onAcknowledgeUncertainty?.(event.target.checked)}
-                  className="irev-uncertainty-checkbox"
-                />
-                <span className="irev-uncertainty-confirm-text">I reviewed these uncertain details.</span>
-              </label>
-              <div className="irev-uncertainty-confirm-status" aria-hidden="true">
-                {acknowledgedUncertainty ? (
-                  <span className="irev-uncertainty-chip irev-uncertainty-chip--confirmed">
-                    <Check size={13} /> Reviewed
-                  </span>
-                ) : (
-                  <span className="irev-uncertainty-chip irev-uncertainty-chip--pending">
-                    Confirmation required
-                  </span>
-                )}
-              </div>
-            </div>
-          </section>
-        );
-      })()}
+      <ImportReviewIssues rows={attentionRows} onFocusIssue={onFocusIssue} onFix={onFix} busy={busy} />
+      {hasUncertainty && <ImportUncertainDetails issues={uncertain} draft={draft} onFocusIssue={onFocusIssue} busy={busy}
+        acknowledgedUncertainty={acknowledgedUncertainty} onAcknowledgeUncertainty={onAcknowledgeUncertainty}
+        exercises={exercises} onApplyOption={onApplyOption} />}
+      <ImportRepeatDays draft={draft} onFocusIssue={onFocusIssue} />
     </section>
   );
 });

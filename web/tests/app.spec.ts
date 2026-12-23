@@ -1255,7 +1255,8 @@ test('create a custom multi-block program and cap each week at fourteen schedule
     await page.getByRole('button', { name: 'Add week', exact: true }).click();
     await addWeek.getByRole('button', { name: /Start empty/ }).click();
     await expect(page.getByRole('tab', { name: 'Week 4', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Delete week 4', exact: true }).click();
+    await page.getByRole('button', { name: 'Actions for week 4', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Delete week 4', exact: true }).click();
     const deleteWeek = page.getByRole('dialog', { name: 'Delete Week 4?', exact: true });
     await deleteWeek.getByRole('button', { name: 'Delete week', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Week 4', exact: true })).toHaveCount(0);

@@ -16,6 +16,7 @@ import {
 import type { AddWeekMode } from './AddWeekModal';
 import { MAX_DAYS_PER_WEEK } from '../lib/programLimits';
 import { NO_LOCKS, hasLocks, type ProgramEditLocks } from '../lib/programEditLocks';
+import { scrollBehavior } from '../lib/motion';
 
 type Options = {
   draft: ImportDraft;
@@ -40,6 +41,7 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
   const [deleteConfirmBlock, setDeleteConfirmBlock] = useState<string | null>(null);
   const [deleteConfirmDay, setDeleteConfirmDay] = useState<string | null>(null);
   const [restConfirmDay, setRestConfirmDay] = useState<string | null>(null);
+  const [moveDay, setMoveDay] = useState<string | null>(null);
   const [renameBlock, setRenameBlock] = useState<{ id: string; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [draggedWeek, setDraggedWeek] = useState<number | null>(null);
@@ -79,7 +81,7 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
       const group = document.querySelector<HTMLElement>(`[data-import-week-chip="${target}"]`);
       const chip = group?.querySelector<HTMLButtonElement>('.import-week-chip') ?? null;
       chip?.focus();
-      group?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      group?.scrollIntoView({ behavior: scrollBehavior(), inline: 'center', block: 'nearest' });
     });
   }, [weeks]);
 
@@ -118,17 +120,17 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
   const canAddWeekAfter = useCallback((entry: Week | undefined) => !locked || !entry || entry.sourceWeek >= locks.currentWeek,
     [locked, locks.currentWeek]);
 
+  /// Ends a drag without moving anything: Escape, a drop outside the strip, or an interrupted touch.
+  const cancelWeekDrag = useCallback(() => {
+    setDraggedWeek(null);
+    setDropTarget(null);
+  }, []);
+
   const reorderWeeks = useCallback((from: number, to: number, side: 'before' | 'after' = 'before') => {
-    if (from === to && side === 'before') {
-      setDraggedWeek(null);
-      setDropTarget(null);
-      return;
-    }
     const fromIndex = weeks.findIndex(entry => entry.week === from);
     const toIndex = weeks.findIndex(entry => entry.week === to);
-    if (!canMoveWeek(fromIndex, toIndex)) {
-      setDraggedWeek(null);
-      setDropTarget(null);
+    if (from === to || !canMoveWeek(fromIndex, toIndex)) {
+      cancelWeekDrag();
       return;
     }
     const insertionIndex = side === 'before' ? toIndex : toIndex + 1;
@@ -138,11 +140,11 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     if (fromIndex < toIndex && side === 'before' && toIndex === fromIndex + 1) targetIndex = toIndex;
     ordered.splice(targetIndex, 0, moved);
     setSelectedWeek(targetIndex + 1);
-    setMovedWeek(targetIndex === fromIndex ? null : { from: fromIndex + 1, to: targetIndex + 1 });
-    setDraggedWeek(null);
-    setDropTarget(null);
+    cancelWeekDrag();
+    if (targetIndex === fromIndex) return;
+    setMovedWeek({ from: fromIndex + 1, to: targetIndex + 1 });
     void onDraftChange(renumberDraft(normalizedDraft, ordered));
-  }, [canMoveWeek, normalizedDraft, onDraftChange, weeks]);
+  }, [canMoveWeek, cancelWeekDrag, normalizedDraft, onDraftChange, weeks]);
 
   const reorderBlocks = useCallback((from: number, to: number) => {
     if (!canMoveBlock(from, to)) return;
@@ -190,14 +192,15 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     void onDraftChange(renumberDraft(normalizedDraft, remaining));
   }, [blocks, canDeleteBlock, normalizedDraft, onDraftChange, weeks]);
 
+  const lastBlockWeek = selectedBlockWeeks.at(-1) ?? week;
+  /// Whether a week holding that many days still fits the program.
+  const weekFits = useCallback((days: number) => weeks.length < 104 && totalDayCount + days <= 400, [totalDayCount, weeks.length]);
+
   const addWeek = useCallback((mode: AddWeekMode) => {
     setWeekModalOpen(false);
-    if (!week) return;
-    const addedDays = mode === 'duplicate-current' ? week.days.length : 1;
-    if (weeks.length >= 104 || totalDayCount + addedDays > 400) return;
-    const targetBlockWeeks = weeks.filter(entry => entry.blockId === week.blockId);
-    const sourceWeek = mode === 'duplicate-current' ? week : (targetBlockWeeks.at(-1) ?? week);
-    if (!canAddWeekAfter(sourceWeek)) return;
+    if (!week || !lastBlockWeek) return;
+    const sourceWeek = mode === 'duplicate-current' ? week : lastBlockWeek;
+    if (!weekFits(mode === 'empty' ? 1 : sourceWeek.days.length) || !canAddWeekAfter(sourceWeek)) return;
     const sourceIndex = weeks.findIndex(entry => entry.week === sourceWeek.week);
     const insertIndex = sourceIndex >= 0 ? sourceIndex + 1 : weeks.length;
     const nextNumber = insertIndex + 1;
@@ -221,7 +224,7 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     pendingFocusWeek.current = nextNumber;
     setSelectedWeek(nextNumber);
     void onDraftChange(renumberDraft(normalizedDraft, ordered));
-  }, [canAddWeekAfter, normalizedDraft, onDraftChange, totalDayCount, week, weeks]);
+  }, [canAddWeekAfter, lastBlockWeek, normalizedDraft, onDraftChange, week, weekFits, weeks]);
 
   const deleteWeek = useCallback((weekToDelete: number) => {
     const targetIndex = weeks.findIndex(entry => entry.week === weekToDelete);
@@ -291,9 +294,10 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
   }, [isDayLocked, locks.pinnedDayIds, normalizedDraft, onDraftChange, week, weeks]);
 
   const changeDayKind = useCallback((day: DraftWorkout) => {
+    if (isDayLocked(day.lineId) || locks.pinnedDayIds.has(day.lineId)) return;
     if (day.isRestDay) void onDayChange({ ...day, isRestDay: false, name: 'New day', exercises: [blankExercise()] });
     else setRestConfirmDay(day.lineId);
-  }, [onDayChange]);
+  }, [isDayLocked, locks.pinnedDayIds, onDayChange]);
 
   const confirmRestConversion = useCallback(() => {
     const day = week?.days.find(entry => entry.lineId === restConfirmDay);
@@ -301,12 +305,17 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     setRestConfirmDay(null);
   }, [onDayChange, restConfirmDay, week?.days]);
 
+  /// The other weeks a day could go to: not a passed one, and not one that is already full.
+  const moveTargets = useCallback((lineId: string) => weeks.filter(entry => !weekSealed(entry)
+    && entry.days.length < MAX_DAYS_PER_WEEK && !entry.days.some(day => day.lineId === lineId)), [weekSealed, weeks]);
+
   const moveDayToWeek = useCallback((lineId: string, targetWeekId: string) => {
+    setMoveDay(null);
+    if (isDayLocked(lineId) || locks.pinnedDayIds.has(lineId) || !moveTargets(lineId).some(entry => entry.weekId === targetWeekId)) return;
     const sourceWeek = weeks.find(entry => entry.days.some(day => day.lineId === lineId));
     const targetWeek = weeks.find(entry => entry.weekId === targetWeekId);
     const day = sourceWeek?.days.find(entry => entry.lineId === lineId);
-    if (!sourceWeek || !targetWeek || !day || sourceWeek.weekId === targetWeek.weekId
-      || sourceWeek.days.length <= 1 || targetWeek.days.length >= MAX_DAYS_PER_WEEK) return;
+    if (!sourceWeek || !targetWeek || !day || weekSealed(sourceWeek) || sourceWeek.days.length <= 1) return;
     const moved: DraftWorkout = {
       ...day,
       week: targetWeek.week,
@@ -323,7 +332,7 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
         : entry).filter(entry => entry.days.length > 0);
     setSelectedWeek(ordered.findIndex(entry => entry.weekId === targetWeek.weekId) + 1);
     void onDraftChange(renumberDraft(normalizedDraft, ordered));
-  }, [normalizedDraft, onDraftChange, weeks]);
+  }, [isDayLocked, locks.pinnedDayIds, moveTargets, normalizedDraft, onDraftChange, weekSealed, weeks]);
 
   return {
     locks, weekSealed, weekLockReason, blockHasHistory, isDayLocked, canAddWeekAfter,
@@ -334,6 +343,6 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     restConfirmDay, setRestConfirmDay, renameBlock, setRenameBlock, renameValue, setRenameValue,
     draggedWeek, setDraggedWeek, dropTarget, setDropTarget, movedWeek, reorderWeeks, reorderBlocks, addBlock,
     commitBlockName, deleteBlock, addWeek, deleteWeek, addDay, duplicateDay, reorderDay, moveDayTo, deleteDay,
-    changeDayKind, confirmRestConversion, moveDayToWeek
+    changeDayKind, confirmRestConversion, moveDay, setMoveDay, moveTargets, moveDayToWeek, cancelWeekDrag, lastBlockWeek, weekFits
   };
 }

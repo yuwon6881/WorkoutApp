@@ -24,7 +24,7 @@ describe('DraftOutline over an activated program', () => {
     expect(markup).not.toContain('has passed days');
     expect(markup).toContain('aria-label="Add workout day"');
     expect(markup).toContain('Reorder W1A');
-    expect(markup).toContain('Delete week 1');
+    expect(markup).toContain('Actions for week 1');
   });
 
   it('marks passed days, hides their handles and menus, and keeps pending days movable', () => {
@@ -69,13 +69,13 @@ describe('DraftOutline over an activated program', () => {
   });
 
   it('removes the delete action from the week that holds history', () => {
-    expect(render(2, { w2a: 'completed' })).not.toContain('Delete week');
+    expect(render(2, { w2a: 'completed' })).not.toContain('Actions for week');
   });
 
   it('protects the week of an open workout without making its day read-only', () => {
     const markup = render(1, {}, 'w1a');
     expect(markup).toContain('has a workout in progress');
-    expect(markup).not.toContain('Delete week 1');
+    expect(markup).not.toContain('Actions for week 1');
     expect(markup).toContain('Reorder W1A');
     expect(markup).toContain('aria-label="Add workout day"');
   });

@@ -12,3 +12,12 @@ it('names the JSON file the draft came from and offers a replacement', () => {
   expect(html).toContain('Choose a JSON file');
   expect(html).not.toContain('PDF');
 });
+
+it('says whether the edits on screen are stored', () => {
+  const render = (state: { saving?: boolean; saved?: boolean }) => renderToStaticMarkup(createElement(ImportSourceBar, {
+    fileName: 'plan.json', busy: false, onChooseFile: () => {}, ...state
+  }));
+  expect(render({ saving: true })).toContain('Saving…');
+  expect(render({ saved: true })).toContain('All changes saved');
+  expect(render({})).toContain('Not saved yet');
+});

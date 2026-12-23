@@ -1,0 +1,108 @@
+/* What an import still needs: one flat list between hairlines, with the actions at its edge. */
+.iri {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.iri-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.iri-heading > div { min-width: 0; flex: 1 1 260px; }
+
+.iri-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.iri-desc {
+  margin: 4px 0 0;
+  font-size: var(--font-secondary);
+  line-height: 1.5;
+}
+
+.iri-keep-all { margin-left: auto; }
+
+.iri-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--border);
+}
+
+.iri-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  min-width: 0;
+}
+
+.iri-row + .iri-row { border-top: 1px solid var(--border); }
+
+.iri-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: 72ch;
+  font-size: var(--font-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.iri-row-title {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.iri-place { color: var(--text); font-variant-numeric: tabular-nums; }
+.iri-message { color: var(--muted); }
+
+.iri-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.iri-action {
+  min-height: 44px;
+  font-size: var(--font-secondary);
+}
+
+.iri-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 640px) {
+  .iri-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .iri-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+}
+
+@media (min-width: 1024px) {
+  .iri-action { min-height: 36px; }
+}

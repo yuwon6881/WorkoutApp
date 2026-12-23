@@ -4,73 +4,52 @@ import { Button } from './ui/Button';
 
 export type AddWeekMode = 'duplicate-current' | 'copy-block' | 'empty';
 
-export function AddWeekModal({
-  open,
-  onClose,
-  onAddWeek,
-  currentWeekNumber,
-  blockName,
-  phaseName,
-  duplicateDisabled = false
-}: {
+export function AddWeekModal({ open, onClose, onAddWeek, currentWeekNumber, lastWeekNumber, blockName, duplicateBlocked, continueBlocked = false }: {
   open: boolean;
   onClose: () => void;
   onAddWeek: (mode: AddWeekMode) => void;
   currentWeekNumber: number;
+  /// The last week of the shown block, which a new week continues from.
+  lastWeekNumber: number;
   blockName: string;
-  phaseName?: string | null;
-  /// The shown week is already past, so a copy of it would land before the week in progress.
-  duplicateDisabled?: boolean;
+  /// Why the shown week cannot be copied: it is already past, or its days would not fit the program.
+  duplicateBlocked?: 'past' | 'full';
+  continueBlocked?: boolean;
 }) {
   if (!open) return null;
+  const full = 'There is no room for that many more days. A program holds up to 400.';
 
   return (
     <Modal title="Add a week" onClose={onClose}>
       <div className="modal-body week-create-options">
-        <p>Choose how the new week should start. You can customize its days and prescriptions after it is added.</p>
+        <p>The new week goes in <strong>{blockName || 'this block'}</strong>. You can change its days afterwards.</p>
 
-        <div className="tiny-label week-create-targeting">
-          <span>Targeting:</span>
-          <span className="pill pill-accent">{blockName || 'Current Block'}</span>
-          {phaseName && <span className="pill">{phaseName}</span>}
-        </div>
-
-        <Button
-          variant="secondary"
-          className="week-create-option"
-          disabled={duplicateDisabled}
-          onClick={() => onAddWeek('duplicate-current')}
-        >
+        <Button variant="secondary" className="week-create-option" disabled={!!duplicateBlocked} onClick={() => onAddWeek('duplicate-current')}>
           <Copy size={18} />
           <span>
             <strong>Duplicate Week {currentWeekNumber}</strong>
-            <small>{duplicateDisabled
-              ? `Week ${currentWeekNumber} is already past. Open a later week to copy it.`
-              : `Copy all training days, mapped exercises, and set prescriptions from Week ${currentWeekNumber}.`}</small>
+            <small>{duplicateBlocked === 'past' ? `Week ${currentWeekNumber} is already past. Open a later week to copy it.`
+              : duplicateBlocked === 'full' ? full
+                : `Same days, exercises and sets, placed right after Week ${currentWeekNumber}.`}</small>
           </span>
         </Button>
 
-        <Button
-          variant="secondary"
-          className="week-create-option"
-          onClick={() => onAddWeek('copy-block')}
-        >
-          <Layers size={18} />
-          <span>
-            <strong>Add structured week to {blockName || 'Block'}</strong>
-            <small>Continue this block with the structure from its most recent week.</small>
-          </span>
-        </Button>
+        {/* On the block's last week this would be the same as duplicating it. */}
+        {lastWeekNumber !== currentWeekNumber && (
+          <Button variant="secondary" className="week-create-option" disabled={continueBlocked} onClick={() => onAddWeek('copy-block')}>
+            <Layers size={18} />
+            <span>
+              <strong>Copy Week {lastWeekNumber} to the end</strong>
+              <small>{continueBlocked ? full : `Continues the block from its last week, Week ${lastWeekNumber}.`}</small>
+            </span>
+          </Button>
+        )}
 
-        <Button
-          variant="secondary"
-          className="week-create-option"
-          onClick={() => onAddWeek('empty')}
-        >
+        <Button variant="secondary" className="week-create-option" onClick={() => onAddWeek('empty')}>
           <Plus size={18} />
           <span>
             <strong>Start empty</strong>
-            <small>Add a blank training day in this block that you can name, map, and prescribe from scratch.</small>
+            <small>One new day at the end of the block, for you to fill in.</small>
           </span>
         </Button>
       </div>

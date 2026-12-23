@@ -29,13 +29,20 @@ function keptLinks(draft: Pick<ImportDraft, 'workouts'>, saved: Pick<ImportDraft
 /// names them before saving refuses them: a link used twice on one day, or one day group and link
 /// naming different exercises. Of a saved program only the links an edit introduces are held to that.
 export function recurrenceIssues(draft: Pick<ImportDraft, 'workouts'>, saved?: Pick<ImportDraft, 'workouts'>): string[] {
+  return recurrenceProblems(draft, saved).map(problem => problem.message);
+}
+
+/// One ambiguous link and the days that hold it, so a review can point at them.
+export type RecurrenceProblem = { message: string; role: string; dayIds: string[] };
+
+export function recurrenceProblems(draft: Pick<ImportDraft, 'workouts'>, saved?: Pick<ImportDraft, 'workouts'>): RecurrenceProblem[] {
   const kept = saved ? keptLinks(draft, saved) : () => false;
-  const issues: string[] = [];
+  const issues: RecurrenceProblem[] = [];
   const holders = new Map<string, Map<string, DraftWorkout>>();
   for (const day of draft.workouts.filter(workout => !workout.isRestDay)) {
     const roles = day.exercises.map(exercise => clean(exercise.repeatRole)).filter((role): role is string => !!role);
     for (const role of new Set(roles.filter((role, index) => roles.indexOf(role) !== index)))
-      issues.push(`${workoutLabel(day)} uses the exercise link "${role}" more than once. Give each exercise its own link.`);
+      issues.push({ message: `${workoutLabel(day)} uses the exercise link "${role}" more than once. Give each exercise its own link.`, role, dayIds: [day.lineId] });
     const group = clean(day.repeatGroup);
     if (!group) continue;
     for (const exercise of day.exercises) {
@@ -50,7 +57,12 @@ export function recurrenceIssues(draft: Pick<ImportDraft, 'workouts'>, saved?: P
   for (const [key, byMovement] of holders) {
     if (byMovement.size < 2 || [...byMovement.keys()].every(movement => kept(key, movement))) continue;
     const [group, role] = key.split('\u001f');
-    issues.push(`Day group "${group}" links "${role}" to different exercises (${[...byMovement.values()].map(workoutLabel).join(', ')}). Use a different link for a different exercise.`);
+    issues.push({
+      message: `Day group "${group}" links "${role}" to different exercises (${[...byMovement.values()].map(workoutLabel).join(', ')}). Use a different link for a different exercise.`,
+      role,
+      dayIds: draft.workouts.filter(day => !day.isRestDay && clean(day.repeatGroup) === group
+        && day.exercises.some(exercise => clean(exercise.repeatRole) === role)).map(day => day.lineId)
+    });
   }
   return issues;
 }

@@ -4,9 +4,13 @@ import './ImportSourceBar.css';
 
 /// The slim bar above an open import: which JSON file the draft came from, and the way to replace
 /// it. The entry panel is hidden while a draft is open, so this is the only upload control left.
-export function ImportSourceBar({ fileName, busy, onChooseFile }: {
+export function ImportSourceBar({ fileName, busy, saving, saved, onChooseFile }: {
   fileName?: string;
   busy: boolean;
+  /// An edit is on its way to the server.
+  saving?: boolean;
+  /// Everything on screen is stored.
+  saved?: boolean;
   onChooseFile: () => void;
 }) {
   return (
@@ -21,6 +25,8 @@ export function ImportSourceBar({ fileName, busy, onChooseFile }: {
             <span className="isb-filename" title={fileName}>
               {fileName || 'Program JSON'}
             </span>
+            {/* Always takes its line, so a save never moves the page under the lifter. */}
+            <span className="muted isb-status" role="status">{saving ? 'Saving…' : saved ? 'All changes saved' : 'Not saved yet'}</span>
           </div>
         </div>
         <div className="isb-action">
