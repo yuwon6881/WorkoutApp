@@ -8,7 +8,7 @@ namespace Workout.Tests;
 /// each. A grip qualifier must resolve to its specific catalog movement when available, while a
 /// genuinely unlisted movement stays available for review. What is matched here is a different
 /// spelling of the same movement, never a judgement that two movements are near enough.
-public sealed class CatalogMatchingTests
+public sealed class CatalogMatchingTests(CatalogMatchingTests.SmallLibrary library) : IClassFixture<CatalogMatchingTests.SmallLibrary>
 {
     [Fact]
     public async Task Printed_pinch_curl_and_machine_row_resolve_to_their_own_catalog_movements()
@@ -23,29 +23,6 @@ public sealed class CatalogMatchingTests
         Assert.Equal(await h.ExerciseId("barbell-pin-press"), await h.Catalog.Match("BARBELL PIN BENCH PRESS", default));
         Assert.Equal(await h.ExerciseId("barbell-pin-press"), await h.Catalog.Match("PIN BENCH PRESS", default));
         Assert.NotEqual(await h.ExerciseId("barbell-pin-press"), await h.Catalog.Match("BARBELL BENCH PRESS", default));
-    }
-    private static async Task<(Harness h, CatalogService catalog)> Library()
-    {
-        var h = await Harness.Create();
-        await h.SignIn();
-        await h.Seed(
-            new SeedExercise("pull-up", "Pull Up", "Back", "Bodyweight", null),
-            new SeedExercise("wide-grip-pull-up", "Wide-Grip Pull-Up", "Back", "Bodyweight", ["Pull-Up (Wide Grip)"]),
-            new SeedExercise("incline-press", "Dumbbell Incline Press", "Chest", "Dumbbell", null),
-            new SeedExercise("lat-pulldown", "Lat Pulldown", "Back", "Cable", null),
-            new SeedExercise("preacher-curl", "Preacher Curl", "Biceps", "Barbell", null),
-            new SeedExercise("squat", "Squat", "Legs", "Barbell", null),
-            new SeedExercise("cable-kickback", "Cable Triceps Kickback", "Triceps", "Cable", null),
-            new SeedExercise("close-grip-lat-pulldown", "Close-Grip Lat Pulldown", "Back", "Cable", null),
-            new SeedExercise("chest-supported-t-bar-row", "Chest-Supported T-Bar Row", "Back", "Barbell", null),
-            new SeedExercise("machine-chest-press", "Machine Chest Press", "Chest", "Machine", null),
-            new SeedExercise("standing-calf-raise", "Standing Calf Raise", "Calves", "Machine", null),
-            new SeedExercise("dumbbell-wrist-curl", "DB Wrist Curl", "Forearms", "Dumbbell", null),
-            new SeedExercise("dumbbell-wrist-extension", "DB Wrist Extension", "Forearms", "Dumbbell", ["Dumbbell Wrist Extension"]),
-            new SeedExercise("modified-zottman-curl", "Modified Zottman Curl", "Biceps", "Dumbbell", null),
-            new SeedExercise("dead-hang", "Dead Hang", "Back", "Bodyweight", ["Dead Hangs", "Bar Hang"]),
-            new SeedExercise("alternating-db-curl", "Alternating DB Curl", "Biceps", "Dumbbell", null));
-        return (h, h.Catalog);
     }
 
     [Theory]
@@ -67,13 +44,10 @@ public sealed class CatalogMatchingTests
     [InlineData("Alternating DB Curl", "Alternating DB Curl")]
     public async Task A_written_name_finds_the_movement_it_spells(string written, string expected)
     {
-        var (h, catalog) = await Library();
-        await using var _h = h;
-
-        var matched = await catalog.Match(written, default);
+        var matched = await library.Harness.Catalog.Match(written, default);
 
         Assert.NotNull(matched);
-        Assert.Equal(await h.ExerciseId(Slug(expected)), matched);
+        Assert.Equal(await library.Harness.ExerciseId(Slug(expected)), matched);
     }
 
     [Theory]
@@ -84,10 +58,7 @@ public sealed class CatalogMatchingTests
     [InlineData("Copenhagen Plank")]
     public async Task A_name_the_library_does_not_hold_stays_unresolved(string written)
     {
-        var (h, catalog) = await Library();
-        await using var _h = h;
-
-        Assert.Null(await catalog.Match(written, default));
+        Assert.Null(await library.Harness.Catalog.Match(written, default));
     }
 
     [Fact]
@@ -145,13 +116,10 @@ public sealed class CatalogMatchingTests
     [InlineData("Squat Full ROM", "Squat")]
     public async Task A_set_technique_does_not_hide_the_movement(string written, string expected)
     {
-        var (h, catalog) = await Library();
-        await using var _h = h;
-
-        var matched = await catalog.Match(written, default);
+        var matched = await library.Harness.Catalog.Match(written, default);
 
         Assert.NotNull(matched);
-        Assert.Equal(await h.ExerciseId(Slug(expected)), matched);
+        Assert.Equal(await library.Harness.ExerciseId(Slug(expected)), matched);
     }
 
     [Theory]
@@ -160,10 +128,7 @@ public sealed class CatalogMatchingTests
     [InlineData("Modified Zottman Curl", "modified-zottman-curl")]
     public async Task Newly_catalogued_pdf_movements_match_without_an_unsafe_neighbour(string written, string slug)
     {
-        var (h, catalog) = await Library();
-        await using var _h = h;
-
-        Assert.Equal(await h.ExerciseId(slug), await catalog.Match(written, default));
+        Assert.Equal(await library.Harness.ExerciseId(slug), await library.Harness.Catalog.Match(written, default));
     }
 
     [Theory]
@@ -173,10 +138,7 @@ public sealed class CatalogMatchingTests
     [InlineData("Squat (Choose one)")]
     public async Task A_choice_or_option_selector_stays_unresolved(string written)
     {
-        var (h, catalog) = await Library();
-        await using var _h = h;
-
-        Assert.Null(await catalog.Match(written, default));
+        Assert.Null(await library.Harness.Catalog.Match(written, default));
     }
 
     private static string Slug(string name) => name switch
@@ -196,4 +158,35 @@ public sealed class CatalogMatchingTests
         "Dead Hang" => "dead-hang",
         _ => "squat"
     };
+
+    /// A few movements seeded once, for the tests that only look names up in them.
+    public sealed class SmallLibrary : IAsyncLifetime
+    {
+        public Harness Harness { get; private set; } = null!;
+
+        public async Task InitializeAsync()
+        {
+            Harness = await Harness.Create();
+            await Harness.SignIn();
+            await Harness.Seed(
+                new SeedExercise("pull-up", "Pull Up", "Back", "Bodyweight", null),
+                new SeedExercise("wide-grip-pull-up", "Wide-Grip Pull-Up", "Back", "Bodyweight", ["Pull-Up (Wide Grip)"]),
+                new SeedExercise("incline-press", "Dumbbell Incline Press", "Chest", "Dumbbell", null),
+                new SeedExercise("lat-pulldown", "Lat Pulldown", "Back", "Cable", null),
+                new SeedExercise("preacher-curl", "Preacher Curl", "Biceps", "Barbell", null),
+                new SeedExercise("squat", "Squat", "Legs", "Barbell", null),
+                new SeedExercise("cable-kickback", "Cable Triceps Kickback", "Triceps", "Cable", null),
+                new SeedExercise("close-grip-lat-pulldown", "Close-Grip Lat Pulldown", "Back", "Cable", null),
+                new SeedExercise("chest-supported-t-bar-row", "Chest-Supported T-Bar Row", "Back", "Barbell", null),
+                new SeedExercise("machine-chest-press", "Machine Chest Press", "Chest", "Machine", null),
+                new SeedExercise("standing-calf-raise", "Standing Calf Raise", "Calves", "Machine", null),
+                new SeedExercise("dumbbell-wrist-curl", "DB Wrist Curl", "Forearms", "Dumbbell", null),
+                new SeedExercise("dumbbell-wrist-extension", "DB Wrist Extension", "Forearms", "Dumbbell", ["Dumbbell Wrist Extension"]),
+                new SeedExercise("modified-zottman-curl", "Modified Zottman Curl", "Biceps", "Dumbbell", null),
+                new SeedExercise("dead-hang", "Dead Hang", "Back", "Bodyweight", ["Dead Hangs", "Bar Hang"]),
+                new SeedExercise("alternating-db-curl", "Alternating DB Curl", "Biceps", "Dumbbell", null));
+        }
+
+        public async Task DisposeAsync() => await Harness.DisposeAsync();
+    }
 }

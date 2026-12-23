@@ -55,9 +55,11 @@ public sealed partial class WorkoutService
     /// Answers as soon as the open workout differs in revision or has a newer focused exercise, or
     /// with the same version once the wait is over. No connection or lock is held while waiting.
     public async Task<ActiveWorkoutVersion> ActiveVersionAfter(Guid? sessionId, int? sinceRevision, TimeSpan wait,
-        CancellationToken stopping, CancellationToken ct, bool openOnly = false, DateTimeOffset? sinceFocusAt = null)
+        CancellationToken stopping, CancellationToken ct, bool openOnly = false, DateTimeOffset? sinceFocusAt = null,
+        TimeSpan? recheckEvery = null)
     {
         var until = DateTime.UtcNow + wait;
+        var recheck = recheckEvery ?? VersionRecheck;
         while (true)
         {
             var changed = db.CurrentUser is { } user ? WorkoutChangeSignal.Next(user) : Task.CompletedTask;
@@ -65,7 +67,7 @@ public sealed partial class WorkoutService
             var left = until - DateTime.UtcNow;
             if (!SameWorkout(current, sessionId, sinceRevision, sinceFocusAt) || left <= TimeSpan.Zero || stopping.IsCancellationRequested) return current;
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct, stopping);
-            await Task.WhenAny(changed, Task.Delay(left < VersionRecheck ? left : VersionRecheck, waiting.Token));
+            await Task.WhenAny(changed, Task.Delay(left < recheck ? left : recheck, waiting.Token));
             await waiting.CancelAsync();
             ct.ThrowIfCancellationRequested();
         }

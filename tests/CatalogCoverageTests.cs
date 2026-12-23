@@ -9,7 +9,7 @@ namespace Workout.Tests;
 /// through to the manual mapping queue in bulk. These are the movements Jeff Nippard's
 /// Upper/Lower writes: they are checked against `deploy/exercises.json` itself, because a
 /// synthetic library would prove nothing about what a real import resolves.
-public sealed class CatalogCoverageTests
+public sealed class CatalogCoverageTests(ShippedCatalog shipped) : IClassFixture<ShippedCatalog>
 {
     /// Written name → the catalog entry it must reach. Some were absent and are now seeded;
     /// the rest already existed under another spelling and needed an alias.
@@ -170,15 +170,10 @@ public sealed class CatalogCoverageTests
     [Theory, MemberData(nameof(WrittenNames))]
     public async Task A_written_name_reaches_the_movement_the_shipped_catalog_holds(string written, string expected)
     {
-        await using var harness = await Harness.Create();
-        await harness.SignIn();
-        await harness.Seed(SeedRows());
-        var library = await harness.Catalog.MatchIndex(default);
-
-        var id = CatalogMatching.Find(library, written);
+        var id = CatalogMatching.Find(shipped.Library, written);
 
         Assert.NotNull(id);
-        Assert.Equal(expected, await harness.Catalog.NameFor(id!.Value, default));
+        Assert.Equal(expected, await shipped.Harness.Catalog.NameFor(id!.Value, default));
     }
 
     /// A placeholder must keep reaching the reviewer rather than being answered by the catalog.
@@ -186,15 +181,8 @@ public sealed class CatalogCoverageTests
     [InlineData("UPPER BODY WEAK POINT 1")]
     [InlineData("Squat (Your Choice)")]
     [InlineData("Weak Point Exercise 2 (optional)")]
-    public async Task A_placeholder_still_stays_unresolved(string written)
-    {
-        await using var harness = await Harness.Create();
-        await harness.SignIn();
-        await harness.Seed(SeedRows());
-        var library = await harness.Catalog.MatchIndex(default);
-
-        Assert.Null(CatalogMatching.Find(library, written));
-    }
+    public void A_placeholder_still_stays_unresolved(string written)
+        => Assert.Null(CatalogMatching.Find(shipped.Library, written));
 
     /// An alias may only ever be claimed by one exercise, so a collision silently drops the
     /// second claim rather than failing the seed. Catch it here instead.
@@ -213,8 +201,7 @@ public sealed class CatalogCoverageTests
         Assert.Empty(rows.GroupBy(row => row.Slug, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key));
     }
 
-    private static SeedExercise[] SeedRows()
-        => [.. Json.Read<List<SeedExercise>>(File.ReadAllText(CatalogPath()))];
+    private static SeedExercise[] SeedRows() => ShippedCatalog.Rows;
 
     [Theory]
     [InlineData("heavy-barbell-hold")]
@@ -256,6 +243,23 @@ public sealed class CatalogCoverageTests
     [Fact]
     public void No_unweighted_bodyweight_catalog_entry_defaults_to_external_load()
         => Assert.DoesNotContain(SeedRows(), x => x.Equipment == "Bodyweight" && x.Slug != "weighted-crunch" && x.LoadModel == LoadModels.External);
+}
 
-    private static string CatalogPath() => CatalogLocation.Path();
+/// `deploy/exercises.json` seeded once for a class that only reads it.
+public sealed class ShippedCatalog : IAsyncLifetime
+{
+    public static readonly SeedExercise[] Rows = [.. Json.Read<List<SeedExercise>>(File.ReadAllText(CatalogLocation.Path()))];
+
+    public Harness Harness { get; private set; } = null!;
+    public Dictionary<string, Guid> Library { get; private set; } = null!;
+
+    public async Task InitializeAsync()
+    {
+        Harness = await Harness.Create();
+        await Harness.SignIn();
+        await Harness.Seed(Rows);
+        Library = await Harness.Catalog.MatchIndex(default);
+    }
+
+    public async Task DisposeAsync() => await Harness.DisposeAsync();
 }

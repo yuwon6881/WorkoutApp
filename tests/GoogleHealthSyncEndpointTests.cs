@@ -59,6 +59,7 @@ public sealed class GoogleHealthSyncEndpointTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
+            builder.UseFixedIdentityProvider();
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Database:SqlitePath"] = dbPath,

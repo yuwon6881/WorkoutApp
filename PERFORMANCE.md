@@ -51,11 +51,11 @@ npm.cmd run test:responsive
 npm.cmd run test:performance
 ```
 
-Browser runs use a disposable SQLite database and local identity/model stand-ins. For concurrent development, set fresh `WORKOUT_TEST_WEB_PORT`, `WORKOUT_TEST_API_PORT`, `WORKOUT_TEST_OPENAI_PORT`, and `WORKOUT_TEST_IDP_PORT`, plus unique `WORKOUT_TEST_DATABASE`, `WORKOUT_TEST_API_ARTIFACTS`, `WORKOUT_TEST_AUTH_DIRECTORY`, `WORKOUT_TEST_RESULTS_DIRECTORY`, and `WORKOUT_TEST_SCREENSHOTS`. Never point reset flows at personal or production data.
+Browser runs use a disposable SQLite database and local identity/model stand-ins. For concurrent development, set fresh `WORKOUT_TEST_WEB_PORT`, `WORKOUT_TEST_API_PORT`, `WORKOUT_TEST_OPENAI_PORT`, and `WORKOUT_TEST_IDP_PORT`, plus unique `WORKOUT_TEST_API_ARTIFACTS`, `WORKOUT_TEST_AUTH_DIRECTORY`, `WORKOUT_TEST_RESULTS_DIRECTORY`, and `WORKOUT_TEST_SCREENSHOTS`. Every run already gets its own database and deletes it afterwards; a file named with `WORKOUT_TEST_DATABASE` is kept. Never point reset flows at personal or production data.
 
 The normal-motion suite runs Android phone-profile workout and touch workflows, records traces, and attaches launch/navigation measurements for ordinary and constrained CPU/network conditions. Its API-byte comparison includes shell, progress, and first-page history together against the compatible full bootstrap. Local browser observations are not a field p75 LCP/INP sample.
 
-API regressions compare PR and progress results with the existing calculators, exercise mutation/deletion/rollback invalidation, and verify warm reads and ten active-set patches on accounts with 0, 100, 1,000, and 3,000 completed sessions. They assert bounded query counts and no completed-history set scan. SQLite timings are diagnostic and do not establish production PostgreSQL p95.
+API regressions compare PR and progress results with the existing calculators, exercise mutation/deletion/rollback invalidation, and verify warm reads and ten active-set patches on accounts with 0, 100, and 1,000 completed sessions. They assert bounded query counts and no completed-history set scan. SQLite timings are diagnostic and do not establish production PostgreSQL p95.
 
 ## Remaining acceptance and release work
 

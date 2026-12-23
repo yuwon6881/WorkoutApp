@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Workout.Tests;
 
-[Collection("Performance")]
 public sealed class ProgressReadParityTests
 {
     [Fact]

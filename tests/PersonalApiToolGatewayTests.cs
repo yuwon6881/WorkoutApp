@@ -1,5 +1,5 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Workout.Api.Data;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -76,9 +76,9 @@ public sealed class PersonalApiToolGatewayTests
     public async Task Run_waits_for_a_mutation_in_flight_like_any_other_read()
     {
         using var app = await PersonalApiGatewayApp.Create();
-        // The SQLite gate is process-wide, so holding it on any context stands in for a mutation in flight.
-        await using var holder = new AppDb(new DbContextOptionsBuilder<AppDb>()
-            .UseSqlite("Data Source=:memory:").Options);
+        // Holding the database's gate from another request stands in for a mutation in flight.
+        using var scope = app.Factory.Services.CreateScope();
+        var holder = scope.ServiceProvider.GetRequiredService<AppDb>();
         var gate = await MutationLock.AcquireRead(holder, default);
         var run = app.Run("get_exercise_catalog");
         Assert.NotSame(run, await Task.WhenAny(run, Task.Delay(750)));

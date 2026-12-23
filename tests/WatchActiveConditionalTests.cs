@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -232,20 +231,36 @@ public sealed class WatchActiveConditionalTests : IAsyncDisposable
         Assert.False(waiting.IsCompleted);
 
         // The wait must not hold up the change it is waiting for.
-        var sent = Stopwatch.GetTimestamp();
         using var rest = new StringContent(
             $$"""{"revision":{{revision}},"mutationId":"{{Guid.NewGuid()}}","action":"start","seconds":60,"generation":"rest-1","originDeviceId":"phone"}""",
             Encoding.UTF8, "application/json");
         var restRes = await clientForUser.PostAsync($"/api/watch/workouts/{workoutId}/rest", rest);
         Assert.Equal(HttpStatusCode.OK, restRes.StatusCode);
 
-        using var answer = await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+        using var answer = await waiting.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        // Told, rather than finding it on the three-second look of its own.
-        Assert.True(Stopwatch.GetElapsedTime(sent) < TimeSpan.FromSeconds(2));
         using var body = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
         Assert.Equal(workoutId, body.RootElement.GetProperty("id").GetGuid());
         Assert.True(body.RootElement.GetProperty("revision").GetInt32() > revision);
+    }
+
+    [Fact]
+    public async Task A_waiting_request_is_told_of_a_change_without_looking_again_itself()
+    {
+        var (user, _) = await CreateUserAndPairedDeviceToken("user_watch_told");
+        var (workoutId, setId, revision) = await StartWorkoutWithSet(user.Id);
+        await using var waiter = factory.Services.CreateAsyncScope();
+        await using var writer = factory.Services.CreateAsyncScope();
+        foreach (var scope in new[] { waiter, writer }) scope.ServiceProvider.GetRequiredService<AppDb>().CurrentUser = user.Id;
+
+        // Its own next look is an hour away, so only the signal can answer it.
+        var hour = TimeSpan.FromHours(1);
+        var waiting = waiter.ServiceProvider.GetRequiredService<WorkoutService>()
+            .ActiveVersionAfter(workoutId, revision, hour, default, default, recheckEvery: hour);
+        using var log = JsonDocument.Parse($$"""{"revision":{{revision}},"mutationId":"{{Guid.NewGuid()}}","weightKg":60,"reps":8,"done":true}""");
+        var logged = await writer.ServiceProvider.GetRequiredService<WorkoutService>().PatchSet(workoutId, setId, log.RootElement.Clone(), default);
+
+        Assert.Equal(logged.Revision, (await waiting.WaitAsync(TimeSpan.FromSeconds(30))).Revision);
     }
 
     [Fact]

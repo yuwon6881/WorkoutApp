@@ -5,10 +5,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using OpenIddict.Abstractions;
 using Workout.Api.Data;
 using Workout.Api.Domain;
 using Workout.Api.Services;
@@ -21,7 +19,6 @@ namespace Workout.Tests;
 /// shared by the tool gateway and token boundary tests.
 public sealed class PersonalApiGatewayApp : IDisposable
 {
-    private const string Issuer = "https://fitness-account.test/";
     private PersonalApiGatewayApp(WebApplicationFactory<Program> factory)
     {
         Factory = factory;
@@ -46,9 +43,7 @@ public sealed class PersonalApiGatewayApp : IDisposable
                 ["Database:SqlitePath"] = path,
                 ["PublicOrigin"] = "https://localhost"
             }));
-            // The session and personal-token paths have no live identity provider in these tests.
-            builder.ConfigureTestServices(services => services.AddOpenIddict().AddValidation(validation =>
-                validation.SetIssuer(new Uri(Issuer)).SetConfiguration(new OpenIddictConfiguration { Issuer = new Uri(Issuer) })));
+            builder.UseFixedIdentityProvider();
         });
         var app = new PersonalApiGatewayApp(factory);
         app.DatabasePath = path;

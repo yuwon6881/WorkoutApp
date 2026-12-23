@@ -4,11 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using OpenIddict.Abstractions;
 using Workout.Api.Data;
 using Workout.Api.Domain;
 using Workout.Api.Services;
@@ -21,7 +19,6 @@ public sealed class PersonalApiTokensTests
     [Fact]
     public async Task TokenIsReadOnly_IsolatedFromOtherAccounts_AndRevocable()
     {
-        const string issuer = "https://fitness-account.test/";
         var file = Path.Combine(Path.GetTempPath(), $"personal-token-{Guid.NewGuid():N}.db");
         try
         {
@@ -33,9 +30,7 @@ public sealed class PersonalApiTokensTests
                     ["Database:SqlitePath"] = file,
                     ["PublicOrigin"] = "https://localhost"
                 }));
-                // The session and personal-token paths have no live identity provider in this test.
-                builder.ConfigureTestServices(services => services.AddOpenIddict().AddValidation(validation =>
-                    validation.SetIssuer(new Uri(issuer)).SetConfiguration(new OpenIddictConfiguration { Issuer = new Uri(issuer) })));
+                builder.UseFixedIdentityProvider();
             });
             var session = await SeedSession(factory, "alice");
             var otherSession = await SeedSession(factory, "bob");

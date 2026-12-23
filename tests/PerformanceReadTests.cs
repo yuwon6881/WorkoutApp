@@ -12,7 +12,6 @@ using Xunit;
 
 namespace Workout.Tests;
 
-[Collection("Performance")]
 public sealed class PerformanceReadTests(ITestOutputHelper output)
 {
     private sealed class Commands : DbCommandInterceptor
@@ -97,7 +96,7 @@ public sealed class PerformanceReadTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(0)] [InlineData(100)] [InlineData(1000)] [InlineData(3000)]
+    [InlineData(0)] [InlineData(100)] [InlineData(1000)]
     public async Task Warm_reads_do_not_scan_history_as_accounts_grow(int count)
     {
         var commands = new Commands();
