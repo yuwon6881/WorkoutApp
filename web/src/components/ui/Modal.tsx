@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { useSheetDrag } from './useSheetDrag';
+import { leaveWithMotion } from './modalExit';
 import { backStack } from '../../lib/backStack';
 import { ModalHostContext } from './ModalHost';
 
@@ -42,7 +43,8 @@ export function Modal({ title, children, onClose, wide = false, headless = false
   headless?: boolean;
   className?: string;
   headerActions?: ReactNode;
-  /** Plays the stylesheet's `[data-leaving]` animation before the owner is asked to close. */
+  /** Plays the stylesheet's own `[data-leaving]` animation before the owner is asked to close. Every
+      other dialog leaves with the shared motion once its owner unmounts it. */
   animateExit?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -102,6 +104,11 @@ export function Modal({ title, children, onClose, wide = false, headless = false
     // Back (the Android gesture, or the browser button) closes the top dialog first.
     const leaveBackStack = backStack()?.openOverlay(() => latestClose.current());
     return () => { leaveBackStack?.(); unlock(); el?.close(); };
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => leaveWithMotion(el);
   }, []);
 
   // Sticky content (such as a picker's group headings) sits just below the sticky dialog header,

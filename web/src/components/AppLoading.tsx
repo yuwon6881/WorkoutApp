@@ -1,4 +1,5 @@
 import { Skeleton } from './ui/Skeleton';
+import { useSkeletonHandoff } from '../lib/skeletonHandoff';
 import { OverviewLoadingContent } from './OverviewLoadingContent';
 import { Play } from 'lucide-react';
 import { Button } from './ui/Button';
@@ -8,6 +9,7 @@ const NAV_ITEMS = 4;
 /// The first load draws the real shell (navigation, top bar) around the shape of the Overview it
 /// is about to show, reserving its columns and controls before the account state is known.
 export function AppLoading({ onWorkout }: { onWorkout?: () => void }) {
+  useSkeletonHandoff();
   return (
     <div className="app-shell app-loading-shell">
       <aside className="sidebar" aria-hidden={onWorkout ? undefined : true}>

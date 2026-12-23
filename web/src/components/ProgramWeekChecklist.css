@@ -71,8 +71,9 @@
   stroke: var(--on-accent);
 }
 
-/* The row's state is plain text on the trailing edge; only what is up next or open takes the accent. */
-.program-week-status-col > :is(.program-day-status, .rest-badge) {
+/* The row's state is plain text ending on one line, a rest day's included; only what is up next or open
+   takes the accent. */
+.program-day-status {
   color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 550;
@@ -82,7 +83,7 @@
   white-space: nowrap;
 }
 
-.program-week-status-col > .program-day-status:is(.next, .in-progress) {
+.program-day-status:is(.next, .in-progress) {
   color: var(--accent);
   font-weight: 650;
 }
@@ -181,10 +182,6 @@
 .program-week-day.exercise-day:hover .program-week-chevron {
   transform: translateX(2px);
   color: var(--text);
-}
-
-.program-week-day.next .rest-badge {
-  color: var(--accent);
 }
 
 .program-week-note {

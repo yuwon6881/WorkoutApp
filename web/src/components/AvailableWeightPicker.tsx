@@ -2,13 +2,16 @@ import { useRef, useState } from 'react';
 import type { Unit } from '../types';
 import { displayLoadSetting, loadSettingToKg } from '../lib/exerciseLoads';
 import { parseTypedNumber } from '../lib/numberInput';
+import { MAX_LISTED_WEIGHTS } from '../lib/weightRange';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { MultiSelect } from './ui/Select';
+import { WeightRangeFill } from './WeightRangeFill';
 
 type Weight = { key: string; label: string; kg: number };
 
 const canonicalKey = (kg: number) => String(kg);
+const TOO_MANY = `You can select at most ${MAX_LISTED_WEIGHTS} weights.`;
 const weightOf = (kg: number, unit: Unit): Weight => ({ key: canonicalKey(kg), label: displayLoadSetting(kg, unit), kg });
 
 export function AvailableWeightPicker({ unit, initial, busy, onChange }: {
@@ -44,31 +47,40 @@ export function AvailableWeightPicker({ unit, initial, busy, onChange }: {
     setError('');
   }
   function select(keys: string[]) {
-    if (keys.length > 200) { setError('You can select at most 200 weights.'); return; }
+    if (keys.length > MAX_LISTED_WEIGHTS) { setError(TOO_MANY); return; }
     update(keys.map(key => byKey.get(key) ?? weightOf(Number(key), unit)));
+  }
+  /// Adds typed weights to the list, leaving out any it already holds. Says why when it cannot.
+  function add(values: number[]): string | undefined {
+    const next = [...selected];
+    const known = [...knownWeights];
+    for (const value of values) {
+      const kg = loadSettingToKg(value, unit);
+      if (value < 0 || kg > 1000 + 1e-9) return 'Enter a weight between 0 and 1,000 kg (2,200 lb).';
+      const same = (weight: Weight) => Math.abs(weight.kg - kg) <= 0.00051;
+      if (next.some(same)) continue;
+      const weight = byKey.get(canonicalKey(kg)) ?? known.find(same) ?? weightOf(kg, unit);
+      if (!known.some(item => item.key === weight.key)) known.push(weight);
+      next.push(weight);
+    }
+    if (next.length > MAX_LISTED_WEIGHTS) return TOO_MANY;
+    setKnownWeights(known);
+    update(next);
+    return undefined;
   }
   function addCustom() {
     const parsed = parseTypedNumber(custom, { decimals: 3 });
     const value = parsed?.value ?? NaN;
-    if (!custom.trim() || !parsed || !Number.isFinite(value) || value < 0 || loadSettingToKg(value, unit) > 1000 + 1e-9) {
-      setError('Enter a weight between 0 and 1,000 kg (2,200 lb).');
-      input.current?.focus();
-      return;
-    }
-    const kg = loadSettingToKg(value, unit);
-    const key = canonicalKey(kg);
-    const duplicate = selected.some(weight => Math.abs(weight.kg - kg) <= 0.00051);
-    if (!duplicate) {
-      if (selected.length >= 200) { setError('You can select at most 200 weights.'); return; }
-      const existing = byKey.get(key) ?? knownWeights.find(item => Math.abs(item.kg - kg) <= 0.00051);
-      const weight = existing ?? { key, label: displayLoadSetting(kg, unit), kg };
-      if (!knownWeights.some(item => item.key === weight.key)) setKnownWeights([...knownWeights, weight]);
-      update([...selected, weight]);
-    }
+    const refused = add([Number.isFinite(value) ? value : -1]);
+    if (refused) { setError(refused); input.current?.focus(); return; }
     setCustom('');
   }
   return <div className="load-weight-picker">
-    <span className="load-weight-label">Available weights ({unit})</span>
+    <WeightRangeFill unit={unit} busy={busy} onAdd={add} />
+    <div className="load-weight-heading">
+      <span className="load-weight-label">Available weights ({unit})</span>
+      {selected.length > 0 && <Button variant="tertiary" disabled={busy} aria-label="Clear available weights" onClick={() => update([])}>Clear</Button>}
+    </div>
     <MultiSelect ariaLabel={`Available weights (${unit})`} values={selected.map(weight => weight.key)}
       onChange={select} options={options} disabled={busy} placeholder="Select available weights"
       displayLabel={selected.length > 4 ? `${selected.slice(0, 3).map(weight => weight.label).join(', ')} ${unit} +${selected.length - 3} more` : undefined}

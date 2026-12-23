@@ -5,6 +5,8 @@ import type { PlannedMuscleSummary } from '../lib/programMuscles';
 import { MuscleThumb } from './MuscleThumb';
 import { Button } from './ui/Button';
 import { useReducedMotion } from './ui/Motion';
+import { Skeleton } from './ui/Skeleton';
+import { SkeletonText } from './ui/SkeletonText';
 
 const THUMB_ASPECT = 104 / 96;
 
@@ -59,7 +61,9 @@ export function SessionMuscleStrip({ summary, loading }: { summary: PlannedMuscl
 
       {loading ? (
         <div className="session-muscle-rail is-loading" aria-busy="true" aria-label="Loading muscles worked">
-          {[0, 1, 2, 3].map(index => <div className="session-muscle-tile skeleton" key={index} aria-hidden="true" />)}
+          {[0, 1, 2, 3].map(index => <div className="session-muscle-tile" key={index} aria-hidden="true">
+            <Skeleton className="session-muscle-figure" /><SkeletonText name="72%" note="48%" />
+          </div>)}
         </div>
       ) : muscles.length > 0 ? (
         <div className={`session-muscle-scroller${edges.start ? ' fade-start' : ''}${edges.end ? ' fade-end' : ''}`}>

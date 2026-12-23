@@ -1,31 +1,33 @@
 import { useEffect, useState } from 'react';
-import { Check, Delete, Minus, Plus } from 'lucide-react';
+import { Check, Delete, SlidersHorizontal } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { InlineError } from './ui/InlineError';
 import { haptic } from '../lib/platform';
 import { formatTypedNumber, parseTypedNumber } from '../lib/numberInput';
+import type { LoadDirection, LoadStepper } from '../lib/loadStepper';
+import type { LoadEntry } from '../lib/resistanceVariant';
+import { LOAD_DECIMALS, LoadStepKey } from './LoadStepKey';
 import './ui/RepsRirControl.css';
 import './WorkoutLoadKeypad.css';
 
-const LOAD_DECIMALS = 3;
-
 /// The weight entry sheet on touch screens, the twin of the reps keypad (ui/RepsRirControl.tsx):
 /// the same large readout and thumb-sized keys, a decimal point instead of a locale's comma, and
-/// the exercise's own weight steps either side of the number so the next plate is one tap. The
-/// first digit replaces the prefilled load, as selecting the field's text did. Done saves; closing
-/// the sheet any other way leaves the set as it was.
-export function WorkoutLoadKeypad({ label, unit, value, stepLabel, stepDisabled = false, onStep, validate, onSave, onClose }: {
+/// either side of the number the weight one step away, so the next plate is one tap. Under the
+/// number sits the rule those steps follow, which opens the exercise's weight settings. The first
+/// digit replaces the prefilled load, as selecting the field's text did. Done saves; closing the
+/// sheet any other way leaves the set as it was.
+export function WorkoutLoadKeypad({ label, unit, entry, value, next, rule, onRule, validate, onSave, onClose }: {
   label: string;
   unit: string;
+  entry: LoadEntry;
   /** The load in the display unit, or null when unknown. */
   value: number | null;
-  /** The step written on the ± keys ("2.5"), or null when the exercise lists its own weights. */
-  stepLabel: string | null;
-  /** True when the exercise has a fixed load (step 0) and stepping is disabled. */
-  stepDisabled?: boolean;
-  /** The next allowed load from the one shown, in the display unit. */
-  onStep: (from: number | null, direction: 1 | -1) => number | null;
+  next: LoadStepper['next'];
+  /** How this exercise's weight moves, in words ("2.5 kg steps"). */
+  rule: string;
+  /** Opens the exercise's weight settings in place of this sheet. */
+  onRule?: () => void;
   validate: (value: number | null) => string | undefined;
   onSave: (value: number | null) => void;
   onClose: () => void;
@@ -34,6 +36,8 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, stepDisabled 
   const [replace, setReplace] = useState(true);
   const [untouched, setUntouched] = useState(true);
   const [shownUnit, setShownUnit] = useState(unit);
+  // Counts the steps taken so each one restarts the readout's roll, in the direction it went.
+  const [roll, setRoll] = useState<{ count: number; direction: LoadDirection } | null>(null);
   useEffect(() => {
     if (unit !== shownUnit) {
       setShownUnit(unit);
@@ -45,30 +49,27 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, stepDisabled 
     }
   }, [unit, value, shownUnit, untouched]);
   const parsed = parseTypedNumber(text, { decimals: LOAD_DECIMALS });
-  const error = untouched ? undefined : validate(parsed?.value ?? null);
+  const shown = parsed?.value ?? null;
+  const error = untouched ? undefined : validate(shown);
   const type = (key: string) => {
-    const next = `${replace ? '' : text}${key}`.replace(/^0+(?=\d)/, '');
-    const candidate = key === '.' && (replace || text === '') ? '0.' : next;
-    const parsed = parseTypedNumber(candidate, { decimals: LOAD_DECIMALS });
-    if (!parsed) return;
+    const typed = `${replace ? '' : text}${key}`.replace(/^0+(?=\d)/, '');
+    const candidate = key === '.' && (replace || text === '') ? '0.' : typed;
+    if (!parseTypedNumber(candidate, { decimals: LOAD_DECIMALS })) return;
     setText(candidate);
     setReplace(false);
     setUntouched(false);
   };
   const backspace = () => { setText(current => current.slice(0, -1)); setReplace(false); setUntouched(false); };
-  const step = (direction: 1 | -1) => {
-    if (stepDisabled) return;
-    const current = parseTypedNumber(text, { decimals: LOAD_DECIMALS })?.value ?? null;
-    const next = onStep(current, direction);
-    haptic('tick');
-    setText(formatTypedNumber(next, LOAD_DECIMALS));
+  const stepTo = (to: number | null, direction: LoadDirection) => {
+    setText(formatTypedNumber(to, LOAD_DECIMALS));
+    setRoll(last => ({ count: (last?.count ?? 0) + 1, direction }));
     setReplace(true);
     setUntouched(false);
   };
   const save = () => {
     if (error) return;
     haptic('tick');
-    onSave(untouched ? value : parsed?.value ?? null);
+    onSave(untouched ? value : shown);
     onClose();
   };
 
@@ -78,29 +79,37 @@ export function WorkoutLoadKeypad({ label, unit, value, stepLabel, stepDisabled 
       if (/^\d$/.test(event.key)) { event.preventDefault(); type(event.key); }
       else if (event.key === '.' || event.key === ',') { event.preventDefault(); type('.'); }
       else if (event.key === 'Backspace') { event.preventDefault(); backspace(); }
-      else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); step(event.key === 'ArrowUp' ? 1 : -1); }
+      else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const direction = event.key === 'ArrowUp' ? 1 : -1;
+        const to = next(shown, direction);
+        if (to !== shown) stepTo(to, direction);
+      }
       else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); save(); }
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   });
 
+  const stepKey = (direction: LoadDirection) => <LoadStepKey direction={direction} from={shown} next={next} unit={unit}
+    entry={entry} onStep={stepTo} className="load-step-key" showTarget />;
+
   return (
     <Modal title="Weight" onClose={onClose} className="reps-rir-modal load-keypad-modal">
       <div className="modal-body reps-rir-entry">
         <p>{label}</p>
         <div className="load-entry-row">
-          <Button variant="secondary" className="load-step-key" disabled={stepDisabled}
-            aria-label={stepLabel ? `${stepLabel} ${unit} lighter` : 'Next lighter weight'}
-            onClick={() => step(-1)}>
-            <Minus size={18} aria-hidden="true" />{stepLabel && <span>{stepLabel}</span>}
-          </Button>
-          <div className="reps-entry-value" aria-live="polite"><strong>{text || '—'}</strong><span>{unit}</span></div>
-          <Button variant="secondary" className="load-step-key" disabled={stepDisabled}
-            aria-label={stepLabel ? `${stepLabel} ${unit} heavier` : 'Next heavier weight'}
-            onClick={() => step(1)}>
-            <Plus size={18} aria-hidden="true" />{stepLabel && <span>{stepLabel}</span>}
-          </Button>
+          {stepKey(-1)}
+          <div className="load-entry-readout">
+            <div className="reps-entry-value" aria-live="polite">
+              <strong key={roll?.count ?? 0} data-roll={roll ? roll.direction === 1 ? 'up' : 'down' : undefined}>{text || '—'}</strong><span>{unit}</span>
+            </div>
+            {onRule
+              ? <Button variant="tertiary" className="load-entry-rule" aria-label={`${rule}. Change weight settings`}
+                onClick={() => { onClose(); onRule(); }}>{rule}<SlidersHorizontal size={14} aria-hidden="true" /></Button>
+              : <span className="load-entry-rule">{rule}</span>}
+          </div>
+          {stepKey(1)}
         </div>
         {error && <InlineError className="load-entry-error">{error}</InlineError>}
         <div className="reps-entry-keypad load-entry-keypad" role="group" aria-label="Numeric keypad">

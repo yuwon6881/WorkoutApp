@@ -15,6 +15,7 @@ import { BackButton } from './ui/BackButton';
 import { CardFeedback } from './ui/CardFeedback';
 import { InfoTooltip } from './ui/InfoTooltip';
 import { Modal } from './ui/Modal';
+import { ProgramOutlineSkeleton } from './ProgramOutlineSkeleton';
 import './ProgramTimeline.css';
 import './ProgramStructureBar.css';
 import './ProgramEditPage.css';
@@ -136,7 +137,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
     </div>
 
     {loadError && <CardFeedback message={loadError} action={{ label: 'Retry', onClick: () => void load() }} />}
-    {!loadError && !draft && <p className="muted small-copy" role="status">Loading program…</p>}
+    {!loadError && !draft && <ProgramOutlineSkeleton weeks={2} />}
 
     {draft && original && locks && <>
       {hasLocks(locks) && <p className="ptl-lock-note">

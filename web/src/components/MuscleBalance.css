@@ -56,7 +56,8 @@
   }
 }
 
-.muscle-balance-map-panel,.muscle-balance-loading{
+.muscle-balance-loading{display:grid;gap:20px;min-width:0}
+.muscle-balance-map-panel{
   display:flex;
   flex-direction:column;
   gap:14px;
@@ -107,22 +108,20 @@
 .legend-swatch.peak{background:var(--accent)}
 
 .muscle-balance-unattributed{padding-top:12px;border-top:1px solid var(--border);font-size:14px}
-.muscle-balance-loading-title{width:min(280px,70%);height:24px;border-radius:7px}
-.muscle-balance-loading-map{height:270px;border-radius:10px}
 
 
 @media(max-width:639px){
   .muscle-balance-page{gap:18px}
   .muscle-balance-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:16px 20px}
   .muscle-balance-stat-value{font-size:24px}
-  .muscle-balance-map-panel,.muscle-balance-loading{gap:12px}
+  .muscle-balance-map-panel{gap:12px}
+  .muscle-balance-loading{gap:18px}
   /* The title keeps the size every page has, so the period gets a line of its own under it. */
   .muscle-balance-page .page-heading{flex-wrap:wrap}
   .muscle-balance-page .page-heading .heading-actions,.muscle-balance-page .muscle-balance-range-control{width:100%}
   .muscle-balance-range-control .custom-select-trigger{padding:9px 12px}
   .muscle-balance-range-control .custom-select-wrap{flex:1 1 auto;width:100%;max-width:none}
   .muscle-balance-unattributed{font-size:14px}
-  .muscle-balance-loading-map{height:220px}
 }
 
 @media(prefers-reduced-motion:reduce){

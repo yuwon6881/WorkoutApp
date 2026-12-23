@@ -8,6 +8,7 @@ import { CardFeedback } from './ui/CardFeedback';
 import { Modal } from './ui/Modal';
 import { SettingRow } from './ui/SettingRow';
 import { LoadRuleEditor } from './LoadRuleEditor';
+import { LoadRuleEditorSkeleton } from './LoadRuleEditorSkeleton';
 import './ExerciseLoadSettings.css';
 
 /// A compact summary in exercise details, or the focused editor inside a workout's weight dialog.
@@ -83,7 +84,7 @@ export function ExerciseLoadSettings({ exerciseId, exerciseName, unit, perSide =
     action={{label: 'Reload settings', onClick: () => setReload(current => current + 1), disabled: busy}} />;
   const weightEditor = <>
     {failure}
-    {!settings && !error && <p className="muted" role="status">Loading weight settings…</p>}
+    {!settings && !error && <LoadRuleEditorSkeleton />}
     {settings && <p className="muted">Weight settings for {gymName}.</p>}
     {settings && <LoadRuleEditor key={`${unit}-${settings.gymProfileId}-${settings.revision}`} unit={unit} name="exercise-load" busy={busy} perSide={perSide}
       rule={{ loadStepKg: settings.ownStepKg ?? null, availableLoadsKg: settings.ownAvailableLoadsKg ?? null }}
@@ -97,11 +98,11 @@ export function ExerciseLoadSettings({ exerciseId, exerciseName, unit, perSide =
   if (editor) return weightEditor;
   return <section className="exercise-load-settings" aria-label="Exercise weight settings">
     {!editing && failure}
-    {/* The description line holds "Loading…" until the rule arrives, so the row keeps its height
-        and nothing under it moves. */}
+    {/* The description line is held until the rule arrives, so the row keeps its height and nothing
+        under it moves. */}
     <SettingRow label={<strong>Weight settings</strong>}
       description={settings ? `${describeLoad(settings.loadStepKg, settings.availableLoadsKg, unit)} · ${describeSource(settings.source, group)} · ${gymName}`
-        : error ? undefined : 'Loading…'}>
+        : error ? undefined : <span className="skeleton skeleton-text-note exercise-load-loading" role="status" aria-label="Loading weight settings" />}>
       <Button variant="secondary" disabled={busy || !settings} onClick={event => {
         editTrigger.current = event.currentTarget;
         setEditing(true);

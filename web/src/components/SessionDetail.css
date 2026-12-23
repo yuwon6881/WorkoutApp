@@ -312,7 +312,8 @@
 }
 
 .session-muscle-rail.is-loading { overflow: hidden; }
-.session-muscle-tile.skeleton { height: 166px; border-color: transparent; }
+.session-muscle-tile > .skeleton-text { width: 100%; justify-items: center; gap: 4px; }
+.is-loading > .session-muscle-tile .skeleton { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 /* Straight after Finish, the result lands with one small flourish. Reduced motion removes it. */
 @keyframes session-trophy {

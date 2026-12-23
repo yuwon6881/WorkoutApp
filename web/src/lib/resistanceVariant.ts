@@ -30,6 +30,12 @@ export function loadEntryFor(exercise: Named): LoadEntry {
 /// The sign in front of a load: added weight is "+", assistance subtracts from bodyweight.
 export const loadSign = (entry: LoadEntry): string => entry === 'added' ? '+' : entry === 'assistance' ? '−' : '';
 
+/// What − and + do to a load. More assistance is an easier set, so it is never called heavier.
+export function loadStepName(entry: LoadEntry, direction: 1 | -1): string {
+  if (entry === 'assistance') return direction === 1 ? 'More assistance' : 'Less assistance';
+  return direction === 1 ? 'Heavier' : 'Lighter';
+}
+
 export function fixedLoadNote(entry: LoadEntry): string | null {
   if (entry === 'bodyweight') return 'Bodyweight only. No weight to enter.';
   if (entry === 'none') return 'This exercise has no weight entry.';

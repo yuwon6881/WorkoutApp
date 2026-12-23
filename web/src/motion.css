@@ -80,22 +80,41 @@
    not depend on aria-busy: a real card toggles it while it fetches or saves, and a selector that flips
    with it would restart the rise each time the card finishes. */
 @keyframes card-settle {
-  from { opacity: .35; transform: translateY(14px) scale(.992); }
+  from { opacity: .35; transform: translateY(10px); }
 }
 
 .motion-scene .panel:not(.skeleton):not(.is-placeholder) {
-  animation: card-settle 420ms var(--motion-ease) backwards;
+  animation: card-settle 360ms var(--motion-ease) backwards;
 }
 
 .motion-scene .panel:not(.skeleton):not(.is-placeholder):nth-of-type(2) { animation-delay: 45ms; }
 .motion-scene .panel:not(.skeleton):not(.is-placeholder):nth-of-type(3) { animation-delay: 90ms; }
 .motion-scene .panel:not(.skeleton):not(.is-placeholder):nth-of-type(n+4) { animation-delay: 135ms; }
 
-/* A card inside a card (and anything in a dialog) belongs to its parent's movement. */
+/* A card inside a card (and anything in a dialog) belongs to its parent's movement, and a long list
+   moves with its page: hundreds of cards each on their own animation is what made it stutter. */
 .motion-scene .panel .panel,
+.motion-scene .render-windowed > .panel.exercise-card,
 .modal .panel {
   animation: none;
 }
+
+/* Content taking over from a page placeholder (lib/skeletonHandoff.ts) finds its card already drawn,
+   so the card stays and what is written on it fades in. The rule carries no weight, so anything on a
+   card with an animation of its own keeps it. */
+@keyframes content-arrive {
+  from { opacity: 0; }
+}
+
+:root[data-from-skeleton] .motion-scene .panel:not(.skeleton):not(.is-placeholder) { animation: none; }
+:where(:root[data-from-skeleton]) :where(.motion-scene .panel:not(.exercise-card, .is-placeholder) > *, .arrives) {
+  animation: content-arrive 260ms ease backwards;
+}
+
+/* A closed dialog leaving (components/ui/modalExit.ts). Only the layer and the copy in it move. */
+.modal-exit { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: hidden; pointer-events: none; }
+.modal-exit-scrim { position: fixed; inset: 0; }
+.modal-exit :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
 
 /* Cards that open something lift toward the pointer; the shadow deepens with the rise. */
 @media (hover: hover) and (pointer: fine) {

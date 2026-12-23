@@ -136,7 +136,8 @@ test('a delayed sign-in bundle uses its own placeholder after cancellation', asy
   try {
     await page.goto('/?central_error=access_denied');
     await expect(page.locator('.auth-loading')).toBeVisible();
-    await expect(page.getByRole('heading', {name: 'Opening sign-in…'})).toBeVisible();
+    await expect(page.locator('.auth-loading').getByRole('heading', {name: 'Sign in to Workout'})).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Opening sign-in…');
     await expect(page.locator('.app-loading-shell, .app-shell')).toHaveCount(0);
     release();
     await expect(page.getByRole('status')).toContainText('Sign-in cancelled');

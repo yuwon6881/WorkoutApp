@@ -12,7 +12,7 @@ test('the library loading skeleton follows its responsive layout in both themes'
     await page.goto('/exercises', { waitUntil: 'domcontentloaded' });
     const skeleton = page.getByRole('status', { name: 'Loading Exercises', exact: true });
     await expect(skeleton).toBeVisible();
-    await expect(skeleton.locator('.view-skeleton-exercise')).toHaveCount(6);
+    await expect(skeleton.locator('.exercise-card-skeleton')).toHaveCount(9);
     for (const theme of ['dark', 'light']) {
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       const geometry = await page.evaluate(() => ({ width: document.documentElement.scrollWidth,

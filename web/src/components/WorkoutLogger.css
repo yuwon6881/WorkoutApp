@@ -469,8 +469,8 @@
 /* Wide layouts: the fields keep a natural width and the target column takes the slack, reading
    from its leading edge, so a row reads as one line instead of four islands. */
 @media (min-width: 1024px) {
-  .workout-set-table-container { --set-columns: 52px minmax(0, 1fr) 128px 148px 48px 40px; }
-  .workout-set-table-container.no-rir { --set-columns: 52px minmax(0, 1fr) 128px 120px 48px 40px; }
+  .workout-set-table-container { --load-column: 128px; --set-columns: 52px minmax(0, 1fr) var(--load-column) 148px 48px 40px; }
+  .workout-set-table-container.no-rir { --set-columns: 52px minmax(0, 1fr) var(--load-column) 120px 48px 40px; }
   .workout-set-table-container .workout-set-table-head .col-target { text-align: left; padding-left: 4px; }
   .workout-set-rows .workout-set-row > .set-type-select.custom-select-wrap { justify-self: center; }
   .workout-set-rows .workout-set-row .set-target-cell { align-items: flex-start; padding-left: 4px; text-align: left; }

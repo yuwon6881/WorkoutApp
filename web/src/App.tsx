@@ -419,10 +419,10 @@ export default function App() {
           action={{label:'Retry',onClick:()=>void app.ensureResources(neededResources),disabled:loading}}/>}
         <MotionScene sceneKey={tab}>
         {!resourcesReady ? (
-          <ViewSkeleton view={tab} label={viewLabel} />
+          <ViewSkeleton view={tab} label={viewLabel} section={Boolean(settingsSection)} />
         ) : (
           <ErrorBoundary key={tab} inlineView onRetryView={retryFailedTabs} preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}>
-          <Suspense fallback={<ViewSkeleton view={tab} label={viewLabel} />}>
+          <Suspense fallback={<ViewSkeleton view={tab} label={viewLabel} section={Boolean(settingsSection)} />}>
             {tab === 'overview' && <Dashboard data={data} unconfirmed={app.unconfirmed} onProgram={() => setTab('program')}
                 onImport={openImport} onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
                 onExercise={id => { void openExercise(id); }} onStart={previewWorkout} />}

@@ -4,8 +4,10 @@ import type { Unit } from '../types';
 import { displayLoadSetting, loadSettingToKg, type LoadRule } from '../lib/exerciseLoads';
 import { parseTypedNumber } from '../lib/numberInput';
 import { validateExerciseLoads } from '../lib/validation';
+import { stepLoad } from '../lib/loadStepper';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
+import { MotionPanel } from './ui/Motion';
 import { SegmentedControl, type SegmentOption } from './ui/SegmentedControl';
 import { AvailableWeightPicker } from './AvailableWeightPicker';
 import './LoadRuleEditor.css';
@@ -18,6 +20,15 @@ const MODES: readonly SegmentOption<Mode>[] = [
   { value: 'weights', label: 'Set weights' },
   { value: 'reps', label: 'Reps only' }
 ];
+
+/// The next few weights a step gives, from a load most lifters recognise, so the number typed is seen
+/// at work before it is saved.
+function stepExample(step: number | null, unit: Unit): string | null {
+  if (step === null || step <= 0) return null;
+  const weights = [stepLoad((unit === 'kg' ? 20 : 45) - 0.05, 1, { step })];
+  while (weights.length < 4) weights.push(stepLoad(weights[weights.length - 1], 1, { step }));
+  return `${weights.map(weight => Number(weight!.toFixed(3))).join(' → ')} ${unit}`;
+}
 
 export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg, inheritedLoadsKg, perSide = false, busy, onSubmit, onCancel }: {
   unit: Unit; rule: LoadRule; name: string; inheritText?: string; inheritedStepKg?: number | null; inheritedLoadsKg?: number[] | null; perSide?: boolean;
@@ -61,6 +72,7 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
     if (invalid) { setFieldError(invalid); if (mode === 'increment') stepField.current?.focus(); return; }
     onSubmit(mode === 'weights' ? { loadStepKg: null, availableLoadsKg: values } : { loadStepKg: values[0], availableLoadsKg: null });
   }
+  const example = stepExample(parsedStep, unit);
   const perSideText = perSide && parsedStep !== null && parsedStep > 0 ? ` ${Number((parsedStep / 2).toFixed(3))}\u00a0${unit} per side.` : '';
   return <form className="load-rule-editor" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
     {!hasOwnRule && inheritText && <p className="load-rule-source">{inheritText}</p>}
@@ -68,6 +80,7 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
       <span className="load-rule-heading" aria-hidden="true">How weight goes up</span>
       <SegmentedControl<Mode> className="load-rule-modes" label="How weight goes up" value={mode} options={MODES} disabled={busy} onChange={choose} />
     </div>
+    <MotionPanel motionKey={mode}>
     {mode === 'increment' && <div className="load-rule-body">
       <div className="load-stepper">
         <Button className="load-stepper-minus" aria-label="Decrease increment" disabled={busy || parsedStep === null || parsedStep <= presets[0]} onClick={() => move(-1)}>
@@ -80,12 +93,14 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
         </Button>
         <p className="load-stepper-hint">Total weight added in one step.{perSideText}</p>
       </div>
+      {example && <p className="load-step-example"><span>For example</span><strong>{example}</strong></p>}
     </div>}
     {mode === 'weights' && <div className="load-rule-body">
       <AvailableWeightPicker unit={unit} initial={weights} busy={busy} onChange={next => { setWeights(next); setFieldError(''); }} />
       {fieldError ? <InlineError className="load-rule-error">{fieldError}</InlineError> : <p>Suggested weights come only from this list.</p>}
     </div>}
     {mode === 'reps' && <div className="load-rule-body"><p>Keep the same weight and progress by reps.</p></div>}
+    </MotionPanel>
     <div className="modal-actions load-rule-actions">
       {hasOwnRule && <Button variant="tertiary" disabled={busy} className="load-rule-reset" onClick={() => onSubmit({ loadStepKg: null, availableLoadsKg: null })}>Use default</Button>}
       <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>

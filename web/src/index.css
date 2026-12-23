@@ -118,8 +118,9 @@ input:disabled,select:disabled,textarea:disabled{opacity:.55;cursor:not-allowed}
 
 /* Skeleton loading */
 .skeleton{background:var(--surface-raised);border-radius:var(--radius-control);position:relative;overflow:hidden}
-.skeleton::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--surface-hover),transparent);animation:skeleton-shimmer 1.5s ease-in-out infinite}
-@keyframes skeleton-shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+/* One slow breath shared by every block (lib/skeletonShimmer.ts keeps them in step), whatever its size. */
+.skeleton::after{content:'';position:absolute;inset:0;background:var(--surface-hover);opacity:.4;animation:skeleton-shimmer 1.8s ease-in-out infinite}
+@keyframes skeleton-shimmer{0%,100%{opacity:0}50%{opacity:1}}
 .skeleton-round{border-radius:var(--radius)}
 .skeleton-circle{border-radius:50%}
 @media(prefers-reduced-motion:reduce){.skeleton::after{animation:none}}
@@ -271,7 +272,6 @@ details>p{font-size:14px!important;line-height:1.5;color:var(--muted);margin-top
 .detail-resistance-records strong{color:var(--text);font-weight:600;margin-left:4px}
 .exercise-history-cleared{padding:10px 12px;border:1px dashed var(--border);border-radius:7px;color:var(--muted);font-size:var(--font-secondary)}
 .detail-note{font-size:var(--font-secondary)}
-.detail-loading{height:120px;border-radius:8px}
 .history-loading-list{display:grid;gap:1px}
 .week-strip{display:grid;grid-template-columns:minmax(140px,auto) minmax(0,1fr);align-items:center;gap:18px}
 .week-caption{width:auto;display:flex;flex-direction:column;gap:8px;flex-shrink:0}

@@ -5,6 +5,8 @@ import { formatExercisePrBadge, formatSetPrTag } from '../lib/livePr';
 import { setSummary } from '../lib/workoutLogging';
 import { showActualRir } from '../lib/training';
 import { useTrackRir } from '../lib/trackRir';
+import { Skeleton } from './ui/Skeleton';
+import { SkeletonText } from './ui/SkeletonText';
 import './SessionExerciseList.css';
 
 function SessionExerciseCard({ exercise, order, unit, trackRir, onOpen }: {
@@ -84,7 +86,10 @@ export function SessionExerciseList({ exercises, unit, loading, heading = 'Exerc
       </div>
       {loading ? (
         <div className="session-exercises" aria-busy="true" aria-label="Loading exercises">
-          {[0, 1].map(index => <div className="session-exercise skeleton session-exercise-skeleton" key={index} aria-hidden="true" />)}
+          {[0, 1].map(index => <div className="session-exercise" key={index} aria-hidden="true">
+            <div className="session-exercise-header"><Skeleton className="skeleton-circle session-order-skeleton" /><SkeletonText name="46%" note="24%" /></div>
+            <div className="session-summary-sets session-sets-skeleton">{[0, 1, 2].map(row => <SkeletonText key={row} name="38%" note={null} />)}</div>
+          </div>)}
         </div>
       ) : (
         <ol className="session-exercises">

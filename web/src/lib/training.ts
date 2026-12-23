@@ -2,6 +2,9 @@ import type { LoggedSet, Session, SetPrescription, Unit } from '../types';
 
 const PER_KG = 2.2046226218;
 
+/// How many of the shown unit make a kilogram, for a step or limit that must not be rounded.
+export const displayFactor = (unit: Unit): number => unit === 'lb' ? PER_KG : 1;
+
 /// Storage is kilograms. Display converts, and an unknown load stays unknown rather than
 /// becoming a zero the user never entered.
 export const toDisplay = (kg: number | null, unit: Unit): number | null =>

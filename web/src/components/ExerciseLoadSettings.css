@@ -7,6 +7,7 @@
   border: 1px solid transparent;
 }
 
+.exercise-load-loading { width: 220px; max-width: 80%; }
 .exercise-load-settings .setting-row {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

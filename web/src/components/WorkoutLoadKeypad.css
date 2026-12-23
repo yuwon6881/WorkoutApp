@@ -1,5 +1,5 @@
 /* The weight keypad (WorkoutLoadKeypad.tsx) shares the reps keypad's keys; the bottom row gains a
-   decimal point, and the exercise's weight steps sit either side of the readout. */
+   decimal point, and the weights one step away sit either side of the readout. */
 .reps-entry-keypad.load-entry-keypad {
   grid-template-areas:
     "k1 k2 k3 del"
@@ -8,5 +8,36 @@
     "point zero zero done";
 }
 .reps-entry-keypad.load-entry-keypad .load-key-point { grid-area: point; }
-.load-entry-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; align-items: center; gap: 8px; }
-.load-entry-row .load-step-key.button { min-height: 52px; padding: 0 8px; gap: 2px; border-radius: var(--radius-control); font-weight: 700; font-variant-numeric: tabular-nums; }
+.load-entry-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px; align-items: stretch; gap: 8px; }
+.load-entry-readout { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+.load-entry-readout .reps-entry-value { padding: 8px 0 0; }
+.load-entry-readout .reps-entry-value strong { display: inline-block; }
+
+/* The weight it lands on is the key's own label, so it reads before it is pressed. */
+.load-entry-row .load-step-key.button {
+  flex-direction: column;
+  min-height: 84px;
+  padding: 0 4px;
+  gap: 4px;
+  border-radius: var(--radius-control);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.load-entry-row .load-step-key.button > span { min-height: 1lh; color: var(--muted); font-size: 15px; }
+.load-entry-row .load-step-key.button:active:not(:disabled) { background: var(--surface-hover); }
+
+.load-entry-rule { color: var(--muted); font-size: var(--font-secondary); font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+span.load-entry-rule { padding: 12px 0; }
+.load-entry-readout .load-entry-rule.button { color: var(--muted); }
+.load-entry-rule.button { min-height: 44px; max-width: 100%; padding: 0 10px; gap: 6px; line-height: 1.3; white-space: normal; }
+.load-entry-rule.button svg { flex: none; color: var(--faint); }
+
+/* A step rolls the number the way it went; typing just changes it. */
+@keyframes load-roll-up { from { opacity: .3; transform: translateY(9px); } }
+@keyframes load-roll-down { from { opacity: .3; transform: translateY(-9px); } }
+.load-entry-readout strong[data-roll="up"] { animation: load-roll-up var(--motion-control) var(--motion-ease); }
+.load-entry-readout strong[data-roll="down"] { animation: load-roll-down var(--motion-control) var(--motion-ease); }
+@media (prefers-reduced-motion: reduce) { .load-entry-readout strong[data-roll] { animation: none; } }

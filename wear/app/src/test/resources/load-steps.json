@@ -1,0 +1,25 @@
+{
+  "about": "What one press of - or + does to a weight. Read by web/src/lib/loadStepper.test.ts and wear LoadStepParityTest.kt, so the phone, the browser and the watch always land on the same weight. Every number is in the shown unit; null is a weight not recorded yet. A list already holds 0 where the exercise can be done with bodyweight alone.",
+  "cases": [
+    { "name": "whole steps go up", "step": 2.5, "from": 60, "down": 57.5, "up": 62.5 },
+    { "name": "a fine step", "step": 0.1, "from": 0.2, "down": 0.1, "up": 0.3 },
+    { "name": "a three-decimal step", "step": 1.125, "from": 2.25, "down": 1.125, "up": 3.375 },
+    { "name": "between steps lands on the next real weight", "step": 5, "from": 17.5, "down": 15, "up": 20 },
+    { "name": "kilograms read in pounds land on real plates", "step": 5, "from": 132.28, "down": 130, "up": 135 },
+    { "name": "a rounded reading of a whole step still moves one step", "step": 5.5116, "from": 60.63, "down": 55.116, "up": 66.1392 },
+    { "name": "below one step goes to zero", "step": 2.5, "from": 1, "down": 0, "up": 2.5 },
+    { "name": "zero goes back to not recorded", "step": 2.5, "from": 0, "down": null, "up": 2.5 },
+    { "name": "not recorded starts at zero", "step": 2.5, "from": null, "down": null, "up": 0 },
+    { "name": "the heaviest weight stays put", "step": 2.5, "from": 1000, "down": 997.5, "up": 1000, "max": 1000 },
+    { "name": "a step past the heaviest weight stays put", "step": 5, "from": 2200, "down": 2195, "up": 2200, "max": 2204.62 },
+    { "name": "reps only never moves", "step": 0, "from": 50, "down": 50, "up": 50 },
+    { "name": "reps only stays not recorded", "step": 0, "from": null, "down": null, "up": null },
+    { "name": "a list moves between its own weights", "step": 0, "list": [20, 10, 15], "from": 15, "down": 10, "up": 20 },
+    { "name": "between listed weights lands on a neighbour", "step": 0, "list": [10, 15, 20], "from": 11, "down": 10, "up": 15 },
+    { "name": "a list holds at its lightest", "step": 0, "list": [10, 15, 20], "from": 10, "down": 10, "up": 15 },
+    { "name": "a list holds at its heaviest", "step": 0, "list": [10, 15, 20], "from": 20, "down": 15, "up": 20 },
+    { "name": "not recorded starts at the lightest listed weight", "step": 0, "list": [20, 10, 15], "from": null, "down": null, "up": 10 },
+    { "name": "bodyweight alone is reachable on a list", "step": 0, "list": [0, 5, 10], "from": 5, "down": 0, "up": 10 },
+    { "name": "a list ignores the step", "step": 2.5, "list": [10, 20], "from": 10, "down": 10, "up": 20 }
+  ]
+}

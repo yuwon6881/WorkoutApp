@@ -6,7 +6,7 @@ import { useLastPerformedRead } from './useLastPerformed';
 import { ExerciseCard } from './ExerciseCard';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
-import { Skeleton } from './ui/Skeleton';
+import { ExerciseCardsSkeleton } from './ExerciseCardsSkeleton';
 import { CustomExerciseModal } from './CustomExerciseModal';
 import { EXERCISE_CATEGORIES, getExerciseCategory } from '../lib/exerciseCategory';
 import { buildExerciseSearchIndex, searchExerciseScores } from '../lib/exerciseSearch';
@@ -334,9 +334,7 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
     )}
 
     {awaitingTrained
-      ? <div className="exercise-grid" role="status" aria-label="Loading your exercises">
-        {Array.from({ length: RECENT_LIMIT }, (_, index) => <Skeleton key={index} className="exercise-card-placeholder" />)}
-      </div>
+      ? <div role="status" aria-label="Loading your exercises"><ExerciseCardsSkeleton count={RECENT_LIMIT} /></div>
       : renderCategoryGroups(relevantList)}
 
     {showBoundary && otherList.length > 0 && !showAllMuscles && (

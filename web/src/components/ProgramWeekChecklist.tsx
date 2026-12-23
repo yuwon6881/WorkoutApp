@@ -172,7 +172,7 @@ export function ProgramWeekChecklist({
                 </div>
               </label>
               <div className="program-week-status-col">
-                <span className="tiny-label rest-badge">Rest</span>
+                <span className={`program-day-status ${!passed && day.templateId === nextDayId ? 'next' : ''}`.trim()}>Rest</span>
                 <span className="program-week-chevron-slot" aria-hidden="true" />
               </div>
             </div>;

@@ -4,9 +4,31 @@
 .load-rule-editor p { margin: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .load-rule-editor .load-rule-source { padding: 10px 12px; border-radius: var(--radius-control); background: var(--surface-raised); color: var(--muted); }
 .load-rule-mode, .load-rule-body, .load-weight-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+/* The editor before its rule is known (LoadRuleEditorSkeleton.tsx). */
+.load-rule-skeleton { display: grid; gap: 20px; }
+.load-rule-skeleton-modes { height: 44px; }
+.load-rule-skeleton-stepper { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; padding-block: 14px; }
+.load-rule-skeleton-stepper > .skeleton, .load-rule-skeleton-actions > .skeleton { height: 44px; }
+.load-rule-skeleton-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); justify-content: end; gap: 8px; }
 .load-rule-heading, .load-weight-label, .load-stepper-field > span:first-child { color: var(--muted); font-size: 14px; font-weight: 500; }
 .load-rule-modes.segmented { display: grid; width: 100%; min-width: 0; }
 .load-rule-modes.segmented > .button { padding-inline: 8px; }
+
+/* A rack in three numbers: the fields share a row, and the button that adds them says how many. */
+.weight-range { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; margin-bottom: 8px; }
+.weight-range > .button, .weight-range > .weight-range-error { grid-column: 1 / -1; }
+.weight-range .field { margin: 0; min-width: 0; }
+.weight-range .field input { width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
+.weight-range > .button { min-height: 44px; font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) {
+  .weight-range { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(136px, auto); }
+  .weight-range > .button { grid-column: auto; }
+}
+.load-weight-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.load-weight-heading > .button { min-height: 44px; margin-block: -6px; padding-inline: 10px; }
+
+.load-rule-editor .load-step-example { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 4px; }
+.load-step-example strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Phones stack the label, a full-width −/+ field, then the explanation. Wider dialogs read it as a
    settings row: label and explanation on the left, a compact stepper on the trailing edge, so the

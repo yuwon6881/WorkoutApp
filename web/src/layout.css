@@ -306,12 +306,6 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 .pull-refresh.ready { color: var(--accent); }
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: contain; } }
 
-/* components/ViewSkeleton.tsx, the fallback while a view's code loads for the first time. */
-.view-skeleton { display: grid; gap: 16px; }
-.view-skeleton .skeleton-title { width: 200px; max-width: 60%; height: 32px; }
-.view-skeleton .skeleton-panel { height: 120px; border-radius: var(--radius, 12px); }
-.view-skeleton .skeleton-panel.tall { height: 200px; }
-
 /* Menus portaled out of their trigger (MenuButton portal) keep the 44 px item target on compact
    and medium layouts, like menus rendered in place. */
 @media (max-width: 1023px) {

@@ -53,6 +53,7 @@ import { fixedLoadNote, loadColumnLabel, loadEntryFor } from '../lib/resistanceV
 import { exerciseRestSeconds, withExerciseRestSeconds } from '../lib/restRules';
 import type { RestMode } from '../lib/restRange';
 import { loadsPlates } from '../lib/plateMath';
+import { LoadRuleEditorSkeleton } from './LoadRuleEditorSkeleton';
 import './WorkoutLogger.css';
 
 const PlateCalculator = lazy(() => import('./PlateCalculator').then(module => ({ default: module.PlateCalculator })));
@@ -178,9 +179,12 @@ export function WorkoutActiveExercise({
   const rowExercise = useMemo(() => ({ id: exercise.id, name: exercise.name, loadModel: exercise.loadModel,
     trackingMode: exercise.trackingMode, weightBasis: exercise.weightBasis }),
   [exercise.id, exercise.name, exercise.loadModel, exercise.trackingMode, exercise.weightBasis]);
-  const liveActions = useRef({ editSet, toggle, removeSet, change, draft, index });
-  liveActions.current = { editSet, toggle, removeSet, change, draft, index };
+  const openWeights = () => { setWeightsOpen(true); loadCatalog(); };
+  const canSetWeights = Boolean(exercise.exerciseId) && loadAdjustable(exercise);
+  const liveActions = useRef({ editSet, toggle, removeSet, change, draft, index, openWeights });
+  liveActions.current = { editSet, toggle, removeSet, change, draft, index, openWeights };
   const rowActions = useMemo(() => ({
+    openWeights: () => liveActions.current.openWeights(),
     editSet: (...args: Parameters<typeof editSet>) => liveActions.current.editSet(...args),
     toggle: (ei: number, si: number) => {
       const current = liveActions.current;
@@ -298,7 +302,7 @@ export function WorkoutActiveExercise({
           {loadsPlates(libraryExercise?.equipment, exercise.name) && <MenuItem onClick={() => setPlatesOpen(true)}>
             <Disc3 size={15} /> Plate calculator
           </MenuItem>}
-          {exercise.exerciseId && loadAdjustable(exercise) && <MenuItem onClick={() => { setWeightsOpen(true); loadCatalog(); }}>
+          {canSetWeights && <MenuItem onClick={openWeights}>
             <Weight size={15} /> Weight settings
           </MenuItem>}
           {exercise.sourceTemplateExerciseId && !exercise.canRestore && <MenuItem onClick={() => void onRestore?.(exercise.id)}>
@@ -357,6 +361,7 @@ export function WorkoutActiveExercise({
                 unit={unit}
                 loadStepKg={resolvedLoads?.loadStepKg}
                 availableLoadsKg={resolvedLoads?.availableLoadsKg}
+                onWeightSettings={canSetWeights ? rowActions.openWeights : undefined}
                 editSet={rowActions.editSet}
                 toggle={rowActions.toggle}
                 paused={Boolean(draft.pausedAt)}
@@ -422,11 +427,8 @@ export function WorkoutActiveExercise({
                 return onWeightSettingsSaved?.(libraryExercise.id, settings);
               }} /> : catalogError
               ? <CardFeedback message={catalogError} action={{ label: 'Retry', onClick: loadCatalog }} />
-              : <div role="status">
-                <p>{catalogAnswered
-                  ? 'This exercise is no longer in your library, so its weights cannot be changed here.'
-                  : 'Loading weight settings…'}</p>
-              </div>}
+              : catalogAnswered ? <p role="status">This exercise is no longer in your library, so its weights cannot be changed here.</p>
+                : <LoadRuleEditorSkeleton />}
           </div>
         </Modal>
       )}

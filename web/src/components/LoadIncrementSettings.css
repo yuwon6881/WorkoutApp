@@ -64,23 +64,3 @@
   overflow-wrap: anywhere;
   background: color-mix(in srgb, var(--surface) 72%, transparent);
 }
-
-.load-settings-group .load-settings-placeholder {
-  min-height: 76px;
-}
-
-.load-settings-label-placeholder,
-.load-settings-value-placeholder {
-  display: block;
-  width: min(100%, 94px);
-  height: 14px;
-}
-
-.load-settings-value-placeholder {
-  width: min(100%, 152px);
-}
-
-.load-settings-button-placeholder {
-  width: 72px;
-  height: 40px;
-}

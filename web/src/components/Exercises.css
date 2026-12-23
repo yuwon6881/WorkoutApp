@@ -138,7 +138,6 @@
 .exercise-trained .category-group { margin-bottom: 0; }
 .exercise-trained-more { justify-self: center; min-height: 44px; }
 .exercise-card-last { margin: 0; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; line-height: 1.4; }
-.exercise-card-placeholder { height: 82px; border-radius: var(--radius-control); }
 
 /* The library leads each row with a body-map crop of the muscle the movement trains, so the list can
    be scanned by shape before it is read. Compact cards where there are columns; on a phone the same

@@ -7,6 +7,8 @@ import com.workoutapp.wear.data.WorkoutRepository
 import com.workoutapp.wear.data.WorkoutSession
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 fun formatPairingCode(code: String): String = if (code.length == 8) "${code.take(4)}-${code.drop(4)}" else code
@@ -59,10 +61,21 @@ fun targetRirText(prescription: SetPrescription?): String? = prescription?.let {
 fun stepReps(current: Int, increase: Boolean): Int = (current + if (increase) 1 else -1).coerceIn(MIN_REPS, MAX_REPS)
 
 /**
+ * The weight one press of − or + (or one turn of the crown) lands on. It is always a weight the
+ * equipment has: the next whole step, not the current number plus a step, so 132.28 lb goes to 135
+ * rather than 137.28. The web app has the same rule in `web/src/lib/loadStepper.ts`; both are held
+ * to `src/test/resources/load-steps.json`, so change them together.
+ *
  * Unknown load must stay unknown until the lifter sets one, so stepping up from unknown starts at a
  * real zero and stepping down past zero returns to "not recorded" rather than inventing a value.
  */
-fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<Double> = emptyList()): Double? {
+fun stepLoad(
+    current: Double?,
+    step: Double,
+    increase: Boolean,
+    available: List<Double> = emptyList(),
+    max: Double = Double.POSITIVE_INFINITY
+): Double? {
     if (available.isNotEmpty()) {
         if (current == null) return if (increase) available.min() else null
         // Display-unit tolerance (0.005) prevents kg↔lb rounding drift from repeating the same visible load.
@@ -70,17 +83,22 @@ fun stepLoad(current: Double?, step: Double, increase: Boolean, available: List<
         else available.filter { it < current - AVAILABLE_STEP_TOLERANCE }.maxOrNull() ?: current
     }
     if (step <= 0.0) return current
-    return when {
-        current == null -> if (increase) 0.0 else null
-        increase -> roundLoadStep(current + step)
-        current <= 0.0 -> null
-        else -> roundLoadStep((current - step).coerceAtLeast(0.0))
+    if (current == null) return if (increase) 0.0 else null
+    val tolerance = minOf(FIXED_STEP_TOLERANCE, step / 4)
+    if (increase) {
+        val above = roundLoadStep((floor((current + tolerance) / step) + 1) * step)
+        return if (above > max) current else above
     }
+    if (current <= 0.0) return null
+    return roundLoadStep((ceil((current - tolerance) / step) - 1).coerceAtLeast(0.0) * step)
 }
 
 private fun roundLoadStep(value: Double): Double = kotlin.math.round(value * 1_000_000.0) / 1_000_000.0
 
 private const val AVAILABLE_STEP_TOLERANCE = 0.005
+
+/** A weight converted between units is shown to two decimals, so it can sit just off its own step. */
+private const val FIXED_STEP_TOLERANCE = 0.02
 
 /**
  * Steps through [RirPolicy.choices]. On an unrated set with no exact prescribed choice, pressing +

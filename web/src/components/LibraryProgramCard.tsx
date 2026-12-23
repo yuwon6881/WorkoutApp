@@ -8,6 +8,7 @@ import { DraftOutline } from './ImportDraftTree';
 import { SlotCardHeader } from './SlotCardHeader';
 import { useCachedViewRead } from './useCachedViewRead';
 import {InlineError} from './ui/InlineError';
+import { ProgramOutlineSkeleton } from './ProgramOutlineSkeleton';
 
 /// A saved program waiting in the library: one line until expanded, then the same block and
 /// week timeline the builder uses, view-only; Edit program opens it in the editor. It carries no
@@ -50,7 +51,7 @@ export function LibraryProgramCard({ program, exercises, busy, onActivate, onEdi
         <MenuItem disabled={busy} onClick={onEdit}><Pencil size={14} />Edit program</MenuItem>
         <MenuItem destructive disabled={busy} onClick={onDelete}><Trash2 size={14} />Delete program</MenuItem>
       </>} />
-    {loading && !draft && <p className="muted small-copy" role="status">Loading program…</p>}
+    {loading && !draft && <ProgramOutlineSkeleton weeks={1} />}
     {expanded && draft && <DraftOutline draft={draft} expandedDay={openDay} setExpandedDay={setOpenDay} exercises={exercises}
       onDayChange={async () => {}} onDraftChange={async () => {}} readOnly />}
     {error && <InlineError>{error}</InlineError>}

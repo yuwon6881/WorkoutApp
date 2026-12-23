@@ -13,24 +13,41 @@
 .workout-starting-icon { width: 44px; height: 44px; border-radius: var(--radius-pill); }
 .workout-starting-part .workout-exercise-strip { gap: 8px; overflow: hidden; }
 /* Placeholders shrink to share a narrow phone rather than run past its edge. */
-.workout-starting-strip { flex: 0 1 172px; min-width: 0; height: 48px; border-radius: var(--radius-control); }
+.workout-starting-strip { display: flex; flex: 0 1 172px; align-items: center; gap: 10px; min-width: 0; height: 48px; padding-inline: 4px; box-sizing: border-box; }
+.workout-starting-strip-thumb { flex: none; width: 40px; height: 40px; }
 
 .workout-starting-body {
   display: grid;
   align-content: start;
   gap: 10px;
 }
-.workout-starting-heading { width: 62%; height: 34px; border-radius: 8px; }
-.workout-starting-subtitle { width: 28%; height: 16px; border-radius: 6px; }
-.workout-starting-pills { display: flex; gap: 8px; margin: 6px 0 8px; }
-.workout-starting-pill { width: 104px; height: 40px; border-radius: var(--radius-pill); }
-.workout-starting-row { height: 54px; border-radius: 16px; }
+.workout-starting-exercise { display: flex; justify-content: space-between; gap: 16px; min-height: 123px; }
+.workout-starting-exercise > div:first-child { flex: 1; display: grid; gap: 8px; align-content: start; }
+.workout-starting-heading { width: min(82%, 320px); height: 24px; border-radius: 8px; }
+.workout-starting-heading.second { width: min(58%, 220px); }
+.workout-starting-subtitle { width: min(64%, 180px); height: 14px; margin-top: 6px; border-radius: 6px; }
+.workout-starting-muscle { flex: none; align-self: center; width: 88px; height: 88px; border-radius: 20px; }
+.workout-starting-pills { display: flex; gap: 20px; margin: 16px 0 44px; }
+.workout-starting-pill { width: 78px; height: 18px; border-radius: 6px; }
+.workout-starting-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 72px 84px 44px; align-items: center; justify-items: center; gap: 10px; height: 50px; }
+.workout-starting-row > .skeleton-text { width: 100%; }
+.workout-starting-number { width: 12px; height: 16px; border-radius: 4px; }
+.workout-starting-value { width: 34px; height: 18px; border-radius: 6px; }
+.workout-starting-row.current > .workout-starting-value { width: 100%; height: 48px; border-radius: var(--radius-control); }
+.workout-starting-tick { width: 28px; height: 28px; }
+.workout-starting-row.current > .workout-starting-tick { width: 40px; height: 40px; }
 
 @media (max-width: 639px) {
   .workout-starting-strip { flex-basis: 150px; }
 }
 @media (min-width: 1024px) {
   .workout-starting-icon { width: 40px; height: 40px; border-radius: var(--radius-pill); }
+  .workout-starting-part .workout-exercise-strip { gap: 4px; }
+  .workout-starting-strip { flex-basis: 220px; height: 67px; }
+  .workout-starting-heading.second { display: none; }
+  .workout-starting-exercise { min-height: 104px; }
+  .workout-starting-muscle { width: 104px; height: 104px; }
+  .workout-starting-row { grid-template-columns: 28px minmax(0, 1fr) 128px 128px 84px; gap: 16px; }
 }
 
 /* When the real workout replaces the stand-in inside the open sheet, its strip, page and actions

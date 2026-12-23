@@ -3,7 +3,7 @@ import type { GymsView } from '../types';
 import { api } from '../lib/api';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { CardFeedback } from './ui/CardFeedback';
-import { Skeleton } from './ui/Skeleton';
+import { SettingRowsSkeleton } from './ui/SkeletonText';
 
 /// The account's gyms, read by each settings page that lists them.
 export function useGymsView() {
@@ -31,5 +31,5 @@ export function useGymsView() {
 export function GymsLoading({ error, onRetry }: { error: string; onRetry: () => void }) {
   return error
     ? <CardFeedback title="Could not load your gyms" message={error} action={{ label: 'Retry', onClick: onRetry }} />
-    : <div className="panel settings-card" role="status" aria-label="Loading your gyms"><Skeleton className="load-settings-skeleton" /></div>;
+    : <div className="panel settings-card"><SettingRowsSkeleton rows={3} label="Loading your gyms" /></div>;
 }

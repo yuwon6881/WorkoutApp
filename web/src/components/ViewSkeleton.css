@@ -1,73 +1,124 @@
-.view-skeleton-action { width: 148px; height: 40px; border-radius: var(--radius-control); }
-.view-skeleton-action.compact { width: 88px; }
-/* On phones a row of heading actions shares the width, as .heading-actions .button does in index.css. */
-@media (max-width: 639px) { .heading-actions > .view-skeleton-action { flex: 1 1 140px; width: auto; height: 44px; } }
-.view-skeleton-import-head { display: grid; gap: 10px; }
-.view-skeleton-back { width: 96px; height: 32px; border-radius: var(--radius-control); }
-.view-skeleton-section-title { width: 136px; height: 22px; }
+/* components/ViewSkeleton.tsx. Sizes are the real pages' own, so content takes over in place;
+   tests/loading-layout.spec.ts holds the two together. */
+.view-skeleton { display: grid; gap: 16px; }
+.view-skeleton > .page-heading { margin-bottom: 13px; }
+/* A page that arrives at once shows no placeholder: only its name, then itself. */
+@keyframes skeleton-in { from { opacity: 0; } }
+:root:not([data-from-skeleton]) .view-skeleton > :not(.page-heading) { animation: skeleton-in 200ms ease 100ms backwards; }
 
+.view-skeleton-card { min-width: 0; padding: 24px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.view-skeleton-section-title { width: 136px; height: 18px; margin-block: 4px; border-radius: 6px; }
+.view-skeleton-tick { flex: none; width: 24px; height: 24px; border-radius: 50%; }
+.view-skeleton-action { width: 160px; height: 40px; border-radius: var(--radius-control); }
+.view-skeleton-action.compact { width: 104px; }
+.view-skeleton-back { width: 150px; height: 36px; border-radius: var(--radius-pill); }
+
+/* Exercises, and the picker that lists them (ExerciseCardsSkeleton.tsx). */
 .view-skeleton-filters { display: flex; gap: 12px; align-items: center; }
-.view-skeleton-search { height: 44px; flex: 1; min-width: 0; border-radius: var(--radius-control); }
+.view-skeleton-search { height: 46px; flex: 1; min-width: 0; border-radius: var(--radius-control); }
 .view-skeleton-minor-filters { display: flex; gap: 8px; flex-shrink: 0; }
 .view-skeleton-filter { height: 44px; width: 138px; border-radius: var(--radius-control); }
 .view-skeleton-chips { display: flex; gap: 8px; overflow: hidden; }
-.view-skeleton-chip { height: 36px; flex: 0 0 84px; border-radius: var(--radius-pill); }
+.view-skeleton-chip { height: 40px; flex: none; border-radius: var(--radius-pill); }
+.exercise-cards-skeleton { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.exercise-card-skeleton { display: flex; align-items: center; gap: 14px; min-width: 0; height: 82px; padding: 0 14px 0 12px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius); }
+.exercise-card-skeleton-thumb { flex: none; width: 56px; height: 56px; border-radius: 14px; }
 
-.view-skeleton-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.view-skeleton-exercises .view-skeleton-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.view-skeleton .view-skeleton-exercise { height: 82px; }
-
-.view-skeleton-program-section { display: grid; gap: 12px; }
-.view-skeleton .view-skeleton-slot { height: 240px; }
-.view-skeleton .view-skeleton-library-card { height: 74px; }
-.view-skeleton-workouts { gap: 10px; }
-.view-skeleton .view-skeleton-workouts .view-skeleton-library-card { height: 236px; }
+/* Workouts. */
+.view-skeleton-program-section > .view-skeleton-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.view-skeleton-program-section { display: grid; gap: 12px; margin-bottom: 8px; }
+.view-skeleton-slot { padding-bottom: 8px; }
+.view-skeleton-slot-head { display: grid; gap: 14px; padding-bottom: 18px; }
+.view-skeleton-track { height: 4px; border-radius: 2px; }
+.view-skeleton-day { display: flex; align-items: center; gap: 14px; height: 68px; border-top: 1px solid var(--border); }
+.view-skeleton-library-card { display: grid; gap: 14px; padding: 16px 20px; }
+.view-skeleton-workouts .view-skeleton-library-card { padding-block: 20px; }
 @media (min-width: 640px) {
-  .view-skeleton-workouts { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+  .view-skeleton-program-section > .view-skeleton-workouts { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
 }
 
-.view-skeleton .view-skeleton-upload { height: 240px; }
-.view-skeleton .view-skeleton-external { height: 320px; }
+/* Import: its three numbered steps, then the drop zone. */
+.view-skeleton-import-head { display: grid; gap: 12px; }
+.view-skeleton-import { display: grid; gap: 22px; padding: 28px 32px; }
+.view-skeleton-step { display: flex; align-items: flex-start; gap: 14px; }
+.view-skeleton-upload { height: 180px; margin-left: 38px; border-radius: var(--radius-control); }
 
-.view-skeleton .view-skeleton-account { height: 96px; margin-bottom: 12px; }
+/* Settings: the account, the menu, and the open section beside it. */
+.view-skeleton-account { display: flex; align-items: center; gap: 18px; min-height: 126px; margin-bottom: 6px; }
+.view-skeleton-account > .skeleton { flex: none; width: 52px; height: 52px; }
+.view-skeleton-account > span { display: grid; flex: 1; gap: 10px; }
+.view-skeleton-account > span > .skeleton { width: 104px; height: 12px; border-radius: 6px; }
+.view-skeleton-account > span > .skeleton:nth-child(2) { width: 150px; height: 18px; }
+.view-skeleton-account > span > .skeleton:nth-child(3) { width: 190px; max-width: 80%; }
 .view-skeleton-settings-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; }
-.view-skeleton-settings-nav { display: grid; gap: 1px; min-width: 0; overflow: hidden; border-radius: var(--radius); }
-.view-skeleton-settings-pill { height: 60px; width: 100%; border-radius: 0; }
-.view-skeleton-settings-group { display: grid; gap: 12px; }
-.view-skeleton .view-skeleton-settings-card { height: 160px; }
-
+.view-skeleton-settings-nav { display: grid; min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius); }
+.view-skeleton-settings-item { display: flex; align-items: center; gap: 14px; height: 63px; padding: 0 16px; }
+.view-skeleton-settings-item + .view-skeleton-settings-item { border-top: 1px solid var(--border); }
+.view-skeleton-settings-icon { flex: none; width: 20px; height: 20px; border-radius: 6px; }
 .view-skeleton-sections { display: grid; gap: 16px; min-width: 0; }
-/* The period select and the window's four totals, as MuscleBalance.css sets them. */
+.view-skeleton-settings-card { padding-block: 0; }
+.view-skeleton-settings-row { display: flex; align-items: center; gap: 16px; height: 84px; }
+.view-skeleton-settings-row + .view-skeleton-settings-row { border-top: 1px solid var(--border); }
+.view-skeleton-section-back { display: none; }
+
+/* Muscles: the period select, the window's four totals, the body map and the list beside it. */
 .view-skeleton-period { width: 144px; height: 44px; border-radius: var(--radius-control); }
-.view-skeleton-figures { display: grid; grid-template-columns: repeat(4, 88px); gap: 16px 48px; }
-.view-skeleton-figure { height: 52px; border-radius: var(--radius-control); }
-.view-skeleton-muscle-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
-.view-skeleton-muscle-grid > div { display: grid; gap: 16px; align-content: start; }
-.view-skeleton-map { height: 520px; border-radius: var(--radius); }
+.view-skeleton-figures { display: grid; grid-template-columns: repeat(4, 80px); gap: 16px 40px; }
+.view-skeleton-figure { display: grid; gap: 10px; height: 55px; align-content: center; }
+.view-skeleton-figure > .skeleton { width: 44px; height: 22px; border-radius: 6px; }
+.view-skeleton-figure > .skeleton + .skeleton { width: 72px; height: 12px; }
+.view-skeleton-muscle-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.view-skeleton-map { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 32px; height: 667px; }
+/* The front and the back of a figure: the block is cut to a head, trunk, arms and legs. */
+.view-skeleton-bodies { display: grid; grid-template-columns: repeat(2, minmax(0, 174px)); justify-content: space-evenly; align-items: center; padding-bottom: 72px; }
+.view-skeleton-bodies > .skeleton { aspect-ratio: 100 / 266; border-radius: 0; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 266'%3E%3Cellipse cx='50' cy='19' rx='13' ry='17'/%3E%3Cpath d='M42 34h16v10h-16z'/%3E%3Crect x='24' y='42' width='52' height='84' rx='18'/%3E%3Crect x='6' y='48' width='16' height='86' rx='8'/%3E%3Crect x='78' y='48' width='16' height='86' rx='8'/%3E%3Crect x='25' y='118' width='23' height='144' rx='11'/%3E%3Crect x='52' y='118' width='23' height='144' rx='11'/%3E%3C/svg%3E") center / contain no-repeat; }
+.view-skeleton-breakdown { display: grid; gap: 14px; }
+.view-skeleton-muscle { display: flex; align-items: center; gap: 14px; height: 52px; }
+.view-skeleton-muscle > span { display: grid; flex: 1; gap: 10px; }
+.view-skeleton-muscle-thumb { flex: none; width: 44px; height: 44px; }
+.view-skeleton-muscle-name { height: 14px; border-radius: 6px; }
+.view-skeleton-muscle-bar { height: 4px; border-radius: 2px; }
 
 @media (max-width: 1190px) {
-  .view-skeleton-exercises .view-skeleton-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exercise-cards-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1023px) {
+  .view-skeleton-action { height: 44px; }
   .view-skeleton-muscle-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .view-skeleton-settings-shell { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .view-skeleton-settings-pill { height: 56px; }
+  .view-skeleton-settings-item { height: 56px; }
+  .view-skeleton-settings-item .skeleton-text { display: flex; justify-content: space-between; align-items: center; }
   /* The menu is the whole page here; a section opens as a page of its own. */
   .view-skeleton-settings-shell > .view-skeleton-sections { display: none; }
+  .view-skeleton-settings.on-section > :is(.page-heading, .view-skeleton-account),
+  .on-section .view-skeleton-settings-nav { display: none; }
+  .view-skeleton-settings.on-section > .view-skeleton-section-back { display: block; height: 44px; }
+  .view-skeleton-settings.on-section .view-skeleton-sections { display: grid; }
 }
 @media (max-width: 767px) {
   .view-skeleton-filters { flex-direction: column; align-items: stretch; gap: 10px; }
+  /* A column stretches its items the other way, so the search keeps its own height. */
+  .view-skeleton-search { flex: none; }
   .view-skeleton-minor-filters { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .view-skeleton-filter { width: 100%; }
 }
 @media (max-width: 639px) {
-  .view-skeleton-exercises .view-skeleton-cards { grid-template-columns: minmax(0, 1fr); gap: 1px; }
-  .view-skeleton .view-skeleton-exercise { height: 78px; border-radius: 0; }
-  .view-skeleton .view-skeleton-account { height: 86px; }
+  .view-skeleton > .page-heading { margin-bottom: 7px; }
+  .view-skeleton-chips { margin-top: 4px; }
+  .view-skeleton-exercises > .view-skeleton-section-title { margin-block: 16px 2px; }
+  .view-skeleton-card { padding: 22px 20px; }
+  .view-skeleton-library-card { padding: 16px; }
+  .exercise-cards-skeleton { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .exercise-card-skeleton { height: 79px; padding: 0; background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+  .view-skeleton-upload { margin-left: 0; }
+  .view-skeleton-account { min-height: 121px; gap: 14px; margin-bottom: 2px; }
+  .view-skeleton-account > .skeleton { width: 48px; height: 48px; }
+  .view-skeleton-settings-card { padding-block: 0; }
   .view-skeleton-body .page-heading { flex-wrap: wrap; gap: 12px; }
   .view-skeleton-period { width: 100%; }
   .view-skeleton-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
-  .view-skeleton-map { height: 380px; }
+  .view-skeleton-map { height: 562px; gap: 24px; }
+  .view-skeleton-bodies { grid-template-columns: repeat(2, minmax(0, 126px)); padding-bottom: 88px; }
 }
 @media (max-width: 339px) {
   .view-skeleton-minor-filters { grid-template-columns: 1fr; }

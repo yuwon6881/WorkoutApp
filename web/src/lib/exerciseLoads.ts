@@ -1,5 +1,5 @@
 import type { Exercise, Unit } from '../types';
-import { toDisplay } from './training';
+import { displayFactor, toDisplay } from './training';
 import { equipmentGroupInfo } from './equipmentGroups';
 
 export type LoadSource = 'exercise' | 'equipment' | 'app';
@@ -39,7 +39,13 @@ export type LoadSettingsOverview = { equipment: EquipmentLoad[]; gymProfileId?: 
 // not change which loads exist on the machine.
 export const loadSettingToKg = (value: number, unit: Unit) => unit === 'lb' ? value / 2.2046226218 : value;
 
-export const displayLoadSetting = (value: number, unit: Unit): string => String(Number((toDisplay(value, unit) ?? 0).toFixed(2)));
+/// A step or weight as it was typed, up to the three decimals its field accepts. One converted from
+/// the other unit (2.5 kg is 5.5116 lb) reads at two instead.
+export function displayLoadSetting(value: number, unit: Unit): string {
+  const shown = value * displayFactor(unit);
+  const typed = Number(shown.toFixed(3));
+  return String(Math.abs(shown - typed) < 1e-5 ? typed : Number(shown.toFixed(2)));
+}
 
 export function formatAvailableLoads(values: number[], unit: Unit): string {
   return values.map(value => displayLoadSetting(value, unit)).join(', ');
@@ -70,11 +76,6 @@ export function nextAvailableLoad(value: number | null, weights: readonly number
   }
   const below = weights.filter(weight => weight < value - 0.00051);
   return below.length ? Math.max(...below) : value;
-}
-
-/// Step between distinct display values so rounding a listed load cannot make the next press repeat it.
-export function nextAvailableDisplayLoad(value: number | null, weights: readonly number[], direction: 1 | -1, unit: Unit): number | null {
-  return nextAvailableLoad(value, weights.map(weight => toDisplay(weight, unit)!), direction);
 }
 
 /// Match a visible gym load back to its canonical value before saving (tolerating 3-decimal kg or

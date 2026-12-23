@@ -10,6 +10,15 @@
   width: min(100%, 640px);
 }
 
+/* The frame arrives once: the brand settles first, then its card. A card that takes over from its own
+   placeholder (AuthLoading.tsx) is already in place. */
+@keyframes startup-arrive {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+:root:not([data-from-skeleton]) .startup-shell > * { animation: startup-arrive 380ms var(--motion-ease) backwards; }
+:root:not([data-from-skeleton]) .startup-shell > .startup-card { animation-delay: 60ms; }
+
 .startup-brand {
   display: flex;
   align-items: center;
@@ -119,6 +128,9 @@
   box-shadow: none;
 }
 
+.startup-feature-skeleton { height: 112px; border-radius: 12px; }
+.startup-submit-skeleton { height: 52px; }
+
 .startup-features svg {
   color: var(--accent);
 }
@@ -192,6 +204,14 @@
 
   .startup-features span {
     margin-top: 2px;
+  }
+
+  .startup-feature-skeleton {
+    height: 70px;
+  }
+
+  .startup-submit-skeleton {
+    height: 44px;
   }
 }
 

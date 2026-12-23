@@ -4,6 +4,7 @@ import { Button } from './ui/Button'
 import { CardFeedback } from './ui/CardFeedback'
 import { Field } from './ui/Field'
 import { Select } from './ui/Select'
+import { SettingRowsSkeleton } from './ui/SkeletonText'
 import { call } from '../lib/api'
 
 interface TokenSummary {
@@ -106,7 +107,7 @@ function PersonalApiTokenManager() {
   return (
     <div className="personal-token-content">
       {error && <CardFeedback title="Personal API tokens" message={error} action={tokens === null ? { label: 'Try again', onClick: () => { setError(''); setLoadAttempt(value => value + 1) } } : undefined} />}
-      {tokens === null && !error && <p className="personal-token-note" role="status">Loading tokens…</p>}
+      {tokens === null && !error && <SettingRowsSkeleton rows={1} label="Loading tokens" />}
       {created && (
         <section className="personal-token-created" aria-labelledby="created-token-title">
           <div className="personal-token-created-head">

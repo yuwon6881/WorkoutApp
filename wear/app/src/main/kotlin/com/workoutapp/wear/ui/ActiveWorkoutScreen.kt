@@ -386,13 +386,7 @@ fun ActiveWorkoutScreen(
 @Composable
 private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetDraft, unit: String, onDone: () -> Unit) {
     var typing by rememberSaveable(field) { mutableStateOf(false) }
-    /** The load one step on; clamps to the API's heaviest load in fixed-step mode. */
-    fun steppedLoad(up: Boolean): Double? {
-        val next = stepLoad(draft.load, model.loadStep, up, model.availableLoads)
-        val maxLoad = LoadEntry.maxLoad(unit)
-        if (!up || next == null || next <= maxLoad) return next
-        return if (model.availableLoads.isEmpty() && draft.load != null && draft.load!! < maxLoad) maxLoad else draft.load
-    }
+    fun steppedLoad(up: Boolean) = stepLoad(draft.load, model.loadStep, up, model.availableLoads, LoadEntry.maxLoad(unit))
     when (field) {
         SetField.Reps -> ValueAdjuster(
             title = "Reps",
@@ -421,8 +415,9 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             title = model.loadLabel,
             value = draft.load?.let(::formatLoad) ?: "—",
             caption = loadCaption(model, draft.load, unit),
-            canDecrease = draft.load != null && steppedLoad(false) != draft.load,
+            canDecrease = steppedLoad(false) != draft.load,
             canIncrease = steppedLoad(true) != draft.load,
+            destination = { up -> steppedLoad(up).takeIf { it != draft.load }?.let(::formatLoad) },
             onStep = { up -> steppedLoad(up).let { next -> (next != draft.load).also { draft.load = next } } },
             onDone = onDone,
             onType = { typing = true }

@@ -3,6 +3,7 @@ import { ArrowRight, ChartNoAxesCombined, Dumbbell, ListChecks, Loader2 } from '
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { StartupScreen } from './ui/StartupScreen';
+import { SignInIntro } from './AuthLoading';
 import { centralAuthError } from '../lib/centralAuthError';
 import { initialTheme } from '../lib/theme';
 
@@ -19,10 +20,8 @@ export function Auth() {
 
   return (
     <StartupScreen className="startup-login">
-      <p className="eyebrow">Your training space</p>
-      <h1 id="startup-heading">Sign in to Workout</h1>
-      <p className="startup-description">Use your Fitness Account to access your programs, record your workouts, and follow your progress across devices.</p>
-      <ul className="startup-features" aria-label="Workout features">
+      <SignInIntro />
+      <ul className="startup-features arrives" aria-label="Workout features">
         <li><Dumbbell size={22} aria-hidden="true" /><div><strong>Programs</strong><span>Plan your training</span></div></li>
         <li><ListChecks size={22} aria-hidden="true" /><div><strong>Training log</strong><span>Record every set</span></div></li>
         <li><ChartNoAxesCombined size={22} aria-hidden="true" /><div><strong>Progress</strong><span>Review your history</span></div></li>
@@ -32,7 +31,7 @@ export function Auth() {
         title={errorCode === 'access_denied' ? 'Sign-in cancelled' : 'Sign-in could not be completed'}
         message={errorCode === 'access_denied' ? 'You’re still signed out. Sign in again when you’re ready to allow access to Workout.' : centralAuthError(errorCode)}
       />}
-      <Button className="startup-submit" variant="primary" type="button" disabled={starting} aria-busy={starting} onClick={() => {
+      <Button className="startup-submit arrives" variant="primary" type="button" disabled={starting} aria-busy={starting} onClick={() => {
         if (navigationStarted.current) return;
         navigationStarted.current = true;
         setStarting(true);

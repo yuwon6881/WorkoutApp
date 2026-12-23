@@ -10,7 +10,7 @@ import { LiftLoader } from './ui/LiftLoader';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
 import { SettingRow } from './ui/SettingRow';
-import { Skeleton } from './ui/Skeleton';
+import { SettingRowsSkeleton } from './ui/SkeletonText';
 import { LoadRuleEditor } from './LoadRuleEditor';
 import './LoadIncrementSettings.css';
 
@@ -97,12 +97,7 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
 
   if (error && (!loaded || loaded.gymId !== gym.id)) return <CardFeedback title="Could not load weight settings" message={error}
     action={{label: 'Retry', onClick: () => setReload(value => value + 1)}} />;
-  if (!loaded) return <div role="status" aria-label="Loading weight settings">
-    {[0, 1, 2, 3].map(row => <SettingRow key={row} className="setting-row-inline load-settings-placeholder"
-      label={<span className="skeleton load-settings-label-placeholder" />} description={<span className="skeleton load-settings-value-placeholder" />}>
-      <Skeleton className="load-settings-button-placeholder" />
-    </SettingRow>)}
-  </div>;
+  if (!loaded) return <SettingRowsSkeleton rows={4} label="Loading weight settings" />;
 
   const { overview, unit: shown } = loaded;
   const saveEquipment = (item: EquipmentLoad, rule: LoadRule) =>

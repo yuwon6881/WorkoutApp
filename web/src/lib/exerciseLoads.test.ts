@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableLoadAtDisplay, describeLoad, describeSource, formatAvailableLoads, loadSettingToKg, nextAvailableDisplayLoad, nextAvailableLoad } from './exerciseLoads';
+import { availableLoadAtDisplay, describeLoad, describeSource, formatAvailableLoads, loadSettingToKg, nextAvailableLoad } from './exerciseLoads';
 import { validateExerciseLoads } from './validation';
 
 describe('personal exercise weights', () => {
@@ -17,11 +17,10 @@ describe('personal exercise weights', () => {
     const weights = [20, 40, 60].map(value => loadSettingToKg(value, 'lb'));
     expect(nextAvailableLoad(Number(weights[1].toFixed(3)), weights, 1)).toBe(weights[2]);
   });
-  it('steps past rounded pound labels and saves the selected gym weight exactly', () => {
-    const weights = [2.5, 2.501, 5, 12.5];
-    expect(nextAvailableDisplayLoad(5.51, weights, 1, 'lb')).toBe(11.02);
-    expect(nextAvailableDisplayLoad(27.56, weights, -1, 'lb')).toBe(11.02);
-    expect(availableLoadAtDisplay(27.56, weights, 'lb')).toBe(12.5);
+  it('shows a step with every decimal it was typed with, and a converted one at two', () => {
+    expect(describeLoad(1.125, null, 'kg')).toBe('1.125 kg steps');
+    expect(describeLoad(loadSettingToKg(1.125, 'lb'), null, 'lb')).toBe('1.125 lb steps');
+    expect(describeLoad(2.5, null, 'lb')).toBe('5.51 lb steps');
   });
   it('matches converted 3-decimal kg display values back to canonical pound list entries', () => {
     const fiveLb = loadSettingToKg(5, 'lb');

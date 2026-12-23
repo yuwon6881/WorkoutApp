@@ -29,10 +29,11 @@
 .session-exercise.session-exercise-action:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-glow); }
 .session-exercise.session-exercise-action:active { transform: scale(0.995); }
 
-.session-exercise-skeleton {
-  height: 132px;
-  border-color: transparent;
-}
+/* The sets sit on the surface placeholders are drawn in, so these take a step of the text colour instead. */
+.session-order-skeleton { flex: none; width: 28px; height: 28px; }
+.session-sets-skeleton > .skeleton-text { height: 40px; padding-inline: 14px; }
+.session-sets-skeleton > .skeleton-text + .skeleton-text { border-top: 1px solid var(--border); }
+.session-sets-skeleton .skeleton { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 /* Exercise card header */
 .session-exercise-header {

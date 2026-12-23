@@ -7,6 +7,8 @@ import {
   type ReactNode
 } from 'react';
 
+import { endSkeletonHandoff } from '../../lib/skeletonHandoff';
+
 const fallbackEase = 'cubic-bezier(.2,.8,.2,1)';
 
 function motionTiming(variable: string, fallback: number) {
@@ -115,6 +117,7 @@ export function MotionScene({
     previousSceneKey.current = sceneKey;
 
     if (!transitioned) return;
+    endSkeletonHandoff();
 
     let clearOrigin: () => void = () => {};
 
@@ -138,7 +141,7 @@ export function MotionScene({
     // Keep the destination visible while the scene settles. Fading the whole page to opacity
     // zero made ready server content look like it was still loading during tab navigation.
     const animation = node.animate(
-      [{ transform: 'translateY(16px)' }, { transform: 'translateY(0)' }],
+      [{ transform: 'translateY(10px)' }, { transform: 'translateY(0)' }],
       motionTiming('--motion-panel', 240)
     );
 

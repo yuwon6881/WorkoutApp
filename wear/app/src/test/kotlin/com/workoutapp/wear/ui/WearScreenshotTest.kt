@@ -63,7 +63,7 @@ class WearScreenshotTest {
         "07-active-set-unknown-load-pending" to { Active(snapshot(activeExerciseId = "lateral"), queued = 3) },
         "08-active-set-bodyweight" to { Active(snapshot(activeExerciseId = "dips"), unit = "lb") },
         "09-adjust-load" to {
-            ValueAdjuster("Load", "82.5", "kg · suggested", canDecrease = true, onStep = { true }, onDone = {}, onType = {})
+            ValueAdjuster("Load", "82.5", "kg · suggested", canDecrease = true, onStep = { true }, onDone = {}, destination = { up -> if (up) "85" else "80" }, onType = {})
         },
         "09c-type-load" to { LoadKeypad("Load", 82.5, "kg", {}, {}) },
         "09d-type-load-unknown" to { LoadKeypad("Load", null, "lb", {}, {}) },
@@ -144,7 +144,7 @@ class WearScreenshotTest {
         "34d-active-set-assisted-quarter-load" to { Active(snapshot(activeExerciseId = "assisted-quarter")) },
         "34e-active-set-pounds-four-figures" to { Active(snapshot(activeExerciseId = "heavy-quarter").let { s -> s.copy(session = s.session.copy(exercises = s.session.exercises.map { e -> if (e.id == "heavy-quarter") e.copy(sets = e.sets.map { it.copy(weightKg = 465.0) }) else e })) }, unit = "lb") },
         "35-adjust-quarter-load" to {
-            ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = { true }, onDone = {}, onType = {})
+            ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = { true }, onDone = {}, destination = { up -> if (up) "102.5" else "102" }, onType = {})
         },
         "35b-type-quarter-load" to { LoadKeypad("Load", 102.25, "kg", {}, {}) },
         "35c-type-widest-load" to { LoadKeypad("Load", 2204.25, "lb", {}, {}) },

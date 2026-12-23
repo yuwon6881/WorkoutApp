@@ -1,8 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Check, Pause, Trash2 } from 'lucide-react';
 import type { LoggedSet, Preferences, SessionExercise, SetPrescription } from '../types';
-import { defaultLoadStepKg, toDisplay, toKg } from '../lib/training';
-import { formatTypedNumber } from '../lib/numberInput';
+import { defaultLoadStepKg, toDisplay } from '../lib/training';
 import { plannedRirChoices } from '../lib/rirTarget';
 import { setTarget } from '../lib/setTarget';
 import { percentagePrescription } from '../lib/oneRepMax';
@@ -14,7 +13,8 @@ import { SwipeableRow } from './ui/SwipeableRow';
 import { useWindowTier } from '../lib/breakpoints';
 import type { SetType } from '../lib/importSetTypes';
 import { sessionSetType } from '../lib/workoutSetTypes';
-import { availableLoadAtDisplay, nextAvailableDisplayLoad, nextAvailableLoad } from '../lib/exerciseLoads';
+import { describeLoad } from '../lib/exerciseLoads';
+import { loadStepper } from '../lib/loadStepper';
 import { partialTechniqueLabel } from '../lib/importSetTypes';
 import { isTimedExercise, timedTargetSeconds } from '../lib/setDuration';
 import { discardStopwatch } from '../lib/setStopwatch';
@@ -39,6 +39,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   unit,
   loadStepKg: resolvedStepKg,
   availableLoadsKg,
+  onWeightSettings,
   editSet,
   toggle,
   paused,
@@ -61,6 +62,8 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   unit: Preferences['unit'];
   loadStepKg?: number;
   availableLoadsKg?: number[] | null;
+  /** Opens the exercise's weight settings; absent when it has none to change. */
+  onWeightSettings?: () => void;
   editSet: (ei: number, si: number, patch: Partial<LoggedSet>) => void;
   toggle: (ei: number, si: number) => void | boolean | Promise<void | boolean>;
   /** While the workout clock is stopped a set can be edited but not newly logged. */
@@ -81,7 +84,6 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
     const timer = window.setTimeout(() => { setJustLogged(false); setNudging(false); }, 800);
     return () => window.clearTimeout(timer);
   }, [justLogged, nudging]);
-  const shown = toDisplay(set.weightKg, unit);
   const stepKg = resolvedStepKg ?? defaultLoadStepKg(unit);
   const loadEntry = loadEntryFor(exercise);
   const sign = loadSign(loadEntry);
@@ -100,18 +102,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const targetDescription = `set-target-reason-${set.id}`;
   // The target load only speaks up while the entered one differs from it.
   const offTarget = target.load !== null && set.weightKg !== set.suggestion?.suggestedLoadKg;
-  // The next load the exercise allows: its own weight list when it has one, else its increment.
-  const hasList = Boolean(availableLoadsKg?.length);
-  const fixedLoad = !hasList && stepKg <= 0;
-  const roundLoad = (value: number) => Number(value.toFixed(6));
-  const steppedLoadKg = (fromKg: number | null, direction: 1 | -1): number | null => {
-    if (hasList) return nextAvailableLoad(fromKg, availableLoadsKg!, direction);
-    if (stepKg <= 0) return fromKg;
-    if (fromKg === null) return direction === 1 ? 0 : null;
-    if (direction === 1) return fromKg >= 1000 ? fromKg : Math.min(1000, roundLoad(fromKg + stepKg));
-    return fromKg <= 0 ? null : Math.max(0, roundLoad(fromKg - stepKg));
-  };
-  const canonicalLoad = (value: number | null) => availableLoadAtDisplay(value, availableLoadsKg ?? [], unit) ?? toKg(value, unit);
+  const loads = loadStepper({ stepKg, availableLoadsKg, unit, entry: loadEntry });
   const remove = () => {
     discardStopwatch(set.id);
     onRemoveSet(si);
@@ -156,25 +147,18 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
         {sign && <span className="load-sign" aria-hidden="true">{sign}</span>}
         {loadEditable ? <WorkoutLoadInput
           name={`weight-${exercise.id}-${si}`}
-          ariaLabel={`${exercise.name} set ${si + 1} ${loadFieldName(loadEntry, exercise)}`}
-          value={shown}
-          validate={value => validateLoggedWeight(canonicalLoad(value))}
-          onStep={(direction, typed) => {
-            if (fixedLoad) return;
-            const next = steppedLoadKg(typed === undefined ? set.weightKg : canonicalLoad(typed), direction);
-            if (!validateLoggedWeight(next)) editSet(ei, si, { weightKg: next });
-          }}
-          keypad={{
-            label: `${exercise.name} set ${si + 1}${exercise.weightBasis === 'per_side' ? ' (per side)' : ''}`,
-            unit,
-            stepLabel: hasList || fixedLoad ? null : formatTypedNumber(toDisplay(stepKg, unit), 3),
-            stepDisabled: fixedLoad,
-            stepFrom: (from, direction) => hasList
-              ? nextAvailableDisplayLoad(from, availableLoadsKg!, direction, unit)
-              : toDisplay(steppedLoadKg(toKg(from, unit), direction), unit)
-          }}
+          setName={setName}
+          ariaLabel={`${setName} ${loadFieldName(loadEntry, exercise)}`}
+          keypadLabel={`${setName}${exercise.weightBasis === 'per_side' ? ' (per side)' : ''}`}
+          unit={unit}
+          entry={loadEntry}
+          value={toDisplay(set.weightKg, unit)}
+          next={loads.next}
+          rule={describeLoad(stepKg, availableLoadsKg ?? null, unit)}
+          onRule={onWeightSettings}
+          validate={value => validateLoggedWeight(loads.toKg(value))}
           // Correcting a logged set keeps it logged; only the log button unlogs a set.
-          onChange={value => editSet(ei, si, { weightKg: canonicalLoad(value) })}
+          onChange={value => editSet(ei, si, { weightKg: loads.toKg(value) })}
         /> : <span className="set-fixed-load">
           {loadEntry === 'bodyweight' ? <><span aria-hidden="true">BW</span><span className="sr-only">Bodyweight</span></> : 'No load'}
         </span>}

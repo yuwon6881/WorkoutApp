@@ -10,6 +10,7 @@ import { Select } from './ui/Select';
 import { MotionPanel, useReducedMotion } from './ui/Motion';
 import { BodyMap, MuscleDetail } from './BodyMap';
 import { MuscleBreakdownGroup } from './MuscleBreakdownGroup';
+import { MuscleCoverageSkeleton } from './MuscleCoverageSkeleton';
 import './MuscleBalance.css';
 
 type BalanceRange = typeof RANGES[number]['value'];
@@ -146,10 +147,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
       )}
 
       {!view && loading && (
-        <section className="panel muscle-balance-loading is-placeholder" aria-label="Loading muscle coverage" aria-busy="true">
-          <div className="skeleton muscle-balance-loading-title" />
-          <div className="skeleton muscle-balance-loading-map" />
-        </section>
+        <section className="muscle-balance-loading" aria-label="Loading muscle coverage" aria-busy="true"><MuscleCoverageSkeleton /></section>
       )}
 
       {!view && !loading && !error && (
@@ -164,7 +162,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
 
       {view && (
         <>
-          <div className="muscle-balance-stats-strip" role="region" aria-label="Coverage summary">
+          <div className="muscle-balance-stats-strip arrives" role="region" aria-label="Coverage summary">
             <div className="muscle-balance-stat-card">
               <span className="muscle-balance-stat-label">Workouts</span>
               <strong className="muscle-balance-stat-value">{view.sessions ? view.sessions : '—'}</strong>
