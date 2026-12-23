@@ -4,7 +4,7 @@ using Workout.Api.Domain;
 
 namespace Workout.Api.Services;
 
-public sealed record ProgramEditorCreateInput(ImportDraft Draft, Guid? IdempotencyId = null);
+public sealed record ProgramEditorCreateInput(ProgramDraft Draft, Guid? IdempotencyId = null);
 
 /// Validation and one-shot materialization for a program authored in the builder. The document is
 /// held in the browser until the lifter asks for the program, so nothing half-built is stored.
@@ -23,7 +23,7 @@ public sealed partial class ProgramEditorService(ProgramService programs, AppDb 
                 workout.Focus, workout.Notes,
                 workout.Exercises.Select(exercise => new TemplateExerciseInput(exercise.ExerciseId,
                     exercise.SourceName, exercise.Notes,
-                    exercise.Sets.Select(ToPrescription).ToList(), exercise.SequenceGroup,
+                    exercise.Sets.Select(set => set.ToPrescription()).ToList(), exercise.SequenceGroup,
                     exercise.Substitutions, exercise.SourcePage, exercise.SlotKey, exercise.RestSeconds,
                     exercise.DemoUrl, exercise.DemoLinks, exercise.RepeatRole)).ToList(),
                 workout.Block, workout.Phase, workout.PhaseWeek, workout.IsRestDay, workout.SourcePage, workout.RepeatGroup)).ToList(),
@@ -34,12 +34,7 @@ public sealed partial class ProgramEditorService(ProgramService programs, AppDb 
         return await programs.Create(programInput, activate: false, sourceImportId: null, ct);
     }
 
-    private static SetPrescription ToPrescription(DraftSet set)
-        => new(set.RepMin, set.RepMax, set.TargetRpe, set.RestSeconds, set.Tempo, set.LoadText,
-            set.Notes, set.RepsText, set.RestText, set.Rir, set.Warmup, set.RepsSource,
-            set.RpeSource, set.RestSource, ResistanceModes.External, set.SourcePage);
-
-    private static string SerializeAndValidate(ImportDraft? draft)
+    private static string SerializeAndValidate(ProgramDraft? draft)
     {
         Validation.Require(draft is not null, "A program draft is required.");
         Validation.Text(draft!.ProgramName, 120, "Program name");
@@ -130,7 +125,7 @@ public sealed partial class ProgramEditorService(ProgramService programs, AppDb 
         return json;
     }
 
-    private static void ValidateCreationReadiness(ImportDraft draft)
+    private static void ValidateCreationReadiness(ProgramDraft draft)
     {
         var weeks = draft.Workouts.Select(workout => workout.Week).Distinct().Order().ToList();
         Validation.Require(weeks.Count > 0 && weeks.SequenceEqual(Enumerable.Range(1, weeks[^1])),

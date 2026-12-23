@@ -5,7 +5,7 @@ import type { Bootstrap, ShellBootstrap } from '../types';
 // database to wake. The live launch read always follows and replaces it.
 //
 // It holds only the compact launch summary: account, preferences, the active slot's summary and the
-// next workout. No session, history, program days or import drafts are kept. While a workout is open
+// next workout. No session, history or program days are kept. While a workout is open
 // nothing is kept: the recovery store owns that session, and an Overview from before it started
 // would offer Start instead of Resume. One account at a time; sign-out removes it.
 const storageKey = 'workout-launch-snapshot';
@@ -20,7 +20,8 @@ type StoredSnapshot = {
   // change must bump `schemaVersion` instead.
   appVersion: string;
   savedAt: number;
-  shell: ShellBootstrap;
+  // An earlier build that reads this copy after a rollback still expects the import list.
+  shell: ShellBootstrap & { imports: [] };
 };
 
 function currentAppVersion(): string {
@@ -85,7 +86,6 @@ export function saveLaunchSnapshotFromBootstrap(
     preferences: data.preferences,
     activeWorkout: null,
     activeProgram: data.activeProgram,
-    imports: [],
     resourceVersions: data.resourceVersions,
     gym: data.gym,
     workoutHero: data.workoutHero,

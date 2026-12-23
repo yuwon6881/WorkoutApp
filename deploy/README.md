@@ -13,7 +13,7 @@ Singapore. The FinancialApp and NutritionApp services and databases are independ
 | Secret (OpenAI key) | `financialapp-openai-api-key` — shared with the sibling apps, not duplicated |
 | GCP project | `project-7eb1aec8-8636-4c86-b2a` |
 | Cloud Run service | `workout-api`, `asia-southeast1` |
-| Maintenance scheduler | `workout-import-maintenance` (daily, OIDC as `workout-internal@<project>`, audience = the API origin) |
+| Maintenance scheduler | `workout-import-maintenance` (daily; the name and address outlived the import, and it runs every retention sweep; OIDC as `workout-internal@<project>`, audience = the API origin) |
 | Secret (Google Health OAuth) | `google-health-client-secret` (Google Secret Manager; shared OAuth client with NutritionApp) |
 | Service account | `workout-api@project-7eb1aec8-8636-4c86-b2a.iam.gserviceaccount.com` |
 | Rest-alert task caller | `workout-rest-task@project-7eb1aec8-8636-4c86-b2a.iam.gserviceaccount.com` (must be provisioned before enabling push) |
@@ -62,11 +62,6 @@ the clock for a one-account app. Register
 `https://workout-one-mocha.vercel.app/api/integrations/google-health/callback` as an authorized
 redirect URI on the Google OAuth client before users connect; repository deployment cannot do that.
 
-Each import pass claims a five-minute database lease with a fencing token before calling OpenAI.
-Successful section responses are committed independently, and a stale process cannot commit after
-another lease takes over. The runner is still in-process; move dispatch to the retired Cloud Tasks
-worker only after the durable claim path has been staged and measured.
-
 The API emits low-cardinality OpenTelemetry-compatible meters for route requests, database command
 kind/duration, and outbound OpenAI, Nutrition, Fitness Account, and other provider calls. SQL text,
 URLs, account IDs, and tokens are excluded. The progress response is a bounded 30-second
@@ -83,11 +78,11 @@ The application database is `workout` in the `WorkoutApp` Neon project. Neon’s
 `neondb` and `postgres` databases are not application targets. The unused provider-created
 `neondb` database was removed on 2026-09-17; `workout` remains the sole application database.
 
-An import's source is the page text the browser extracted, stored on the import row and cleared
-as soon as the import reaches a terminal state. An unfinished import expires 24 hours after its
-text was stored, which remains the user-visible retention contract. No document, page image, or
-object-store copy exists on the server, so there is no import bucket, task queue, or worker
-service to provision.
+The file import was removed. The `Imports` table stays for one release, because the server revision
+that is still serving while a deployment rolls out reads it; drop it with a migration in a later
+release, once no older revision can be rolled back to. Until then its rows leave by age
+(`Retention:ImportDays`, 30). Finish or discard unfinished import drafts in the app before deploying
+the removal, because no screen shows them afterwards.
 
 The former `workout-import-worker` Cloud Run service and `workout-imports` Cloud Tasks queue were
 retired after the client-side extraction cutover and removed from the project on 2026-09-18. A
@@ -186,9 +181,9 @@ dotnet run --project api\Workout.Api.csproj -- --seed-exercises=$seed
 ```
 
 Each entry is `{ "slug", "name", "muscle", "equipment", "aliases": [] }`. Aliases are
-matched case- and punctuation-insensitively. Imports also expand common equipment abbreviations,
+matched case- and punctuation-insensitively. Matching a written name also expands common equipment abbreviations,
 ignore bracketed grip qualifiers, and remove recognized set-technique phrases before trying a
-conservative movement match; ambiguous choices stay unresolved for review. Equipment labels are only
+conservative movement match; ambiguous names stay unresolved for the user to choose. Equipment labels are only
 filled when the name makes them unambiguous.
 `web/tests/fixtures/exercises.json` remains a three-row test example.
 
@@ -237,7 +232,7 @@ cd android; .gradlew.bat assembleDebug # or bundleRelease with a signing config 
 - **Rest alert**: a deadline alarm tied to the stored rest generation (exact when the user allows precise timing, otherwise inexact) posts a silent heads-up on the `workout_rest_done` channel and plays the bundled two-note chime itself as a navigation-guidance cue: at media volume, briefly ducking music, heard with the ringer on vibrate or silent, and held back by the app's Sound switch or Do Not Disturb (unless the rest channel may bypass it). Vibration follows the app's preference and silent mode. The chime and vibration need no notification permission. The service callback and the alarm claim each rest once, so it sounds once per device; the page never plays its own chime in the app. Timestamps cross the plugin as whole milliseconds read from any JSON number (Capacitor's `getDouble` drops values parsed as `Long`, which every epoch timestamp is). After a reboot or app update only a rest whose deadline is still ahead is re-armed; one that ended meanwhile is never replayed. Force stop cancels alarms until the app is reopened.
 - **Recovery**: workout recovery lives in native SQLite under `noBackupFilesDir`. A bundled screen shows the saved sets, pending sync count, workout time, and rest countdown when the app's pages cannot load offline; it never changes or discards saved work.
 - **Not yet released**: the service, alarms, notification buttons, and Live Updates have JVM unit tests and build checks only: physical Pixel, Xiaomi, and Wear OS acceptance (the plan's lifecycle, permission, audio, and 30-cycle short-rest matrix) has not been run. Do not publish an APK built from this as release-ready until it has.
-- **Links**: verified App Links open `/open`, `/open/workouts`, `/open/muscles`, `/open/exercises`, `/open/import` and `/open/settings` in the app; Vercel redirects them to the tab for browsers. The tab paths themselves stay unclaimed because sign-in and Google Health consent return there in the browser. `web/public/.well-known/assetlinks.json` lists the stable device-test certificate (`ANDROID_DEBUG_SIGNING_CERT_SHA256`, the APK installed today); when the release job starts producing installed APKs, add `ANDROID_RELEASE_SIGNING_CERT_SHA256` to the same array and deploy before installing it. Check verification on a device with `adb shell pm get-app-links com.workoutapp.phone`.
+- **Links**: verified App Links open `/open`, `/open/workouts`, `/open/muscles`, `/open/exercises` and `/open/settings` in the app (`/open/import`, from before the import was removed, opens Workouts); Vercel redirects them to the tab for browsers. The tab paths themselves stay unclaimed because sign-in and Google Health consent return there in the browser. `web/public/.well-known/assetlinks.json` lists the stable device-test certificate (`ANDROID_DEBUG_SIGNING_CERT_SHA256`, the APK installed today); when the release job starts producing installed APKs, add `ANDROID_RELEASE_SIGNING_CERT_SHA256` to the same array and deploy before installing it. Check verification on a device with `adb shell pm get-app-links com.workoutapp.phone`.
 
 ## Wear OS companion and Play Store deployment
 
@@ -303,5 +298,5 @@ It visits accounts in batches of 20 and processes PR/progress sources in batches
 Only a complete account generation is published. Stop/restart is safe; source training records are
 unchanged. This command acquires the same account mutation lock while rebuilding, so schedule
 migration/backfill separately from interactive peak use. Do not add a keep-alive scheduler or
-always-on instance for caches. Hosting tiers, instance limits, request-time billing, model selection,
-and active-import polling cadence are unchanged by this performance implementation.
+always-on instance for caches. Hosting tiers, instance limits, request-time billing and model selection
+are unchanged by this performance implementation.

@@ -36,7 +36,7 @@ import { ShellToast } from './components/ShellToast';
 import { loggedWorkingShare } from './lib/workoutShare';
 import { AuthLoading } from './components/AuthLoading';
 import { ViewSkeleton } from './components/ViewSkeleton';
-import { Auth, BackgroundWorkoutSync, Dashboard, ExerciseDetailModal, ExerciseLibrary, ImportReview, MuscleBalanceView, Programs, SessionDetail, SettingsView, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, prefetchView, retryFailedTabs } from './app/lazyViews';
+import { Auth, BackgroundWorkoutSync, Dashboard, ExerciseDetailModal, ExerciseLibrary, MuscleBalanceView, Programs, SessionDetail, SettingsView, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, prefetchView, retryFailedTabs } from './app/lazyViews';
 import { AppContexts } from './app/AppContexts';
 import { useAppTheme } from './app/useAppTheme';
 import { useWorkoutCompletion } from './app/useWorkoutCompletion';
@@ -49,9 +49,6 @@ const StartupWorkoutDialog = lazy(() => import('./components/StartupWorkoutDialo
 import type { AiUiAction } from './lib/api/ai';
 import type { RestState } from './lib/restTimer';
 import type { AiInvocationRequest } from './components/useAiConversation';
-
-/// Matches the server's refusal in ImportService.Create, so both sides say the same thing.
-const IMPORT_BLOCKED_MESSAGE = 'Finish or discard the active workout before importing a program.';
 
 export default function App() {
   const app = useApp();
@@ -73,9 +70,9 @@ export default function App() {
   const showSaveStatus = online && saveIndicator !== 'hidden';
   const [training, setTraining] = useState(false);
   const neededResources: AppResource[] = tab === 'program' ? ['catalog', 'programs', 'templates']
-    : tab === 'exercises' || tab === 'import' ? ['catalog'] : [];
+    : tab === 'exercises' ? ['catalog'] : [];
   const resourcesReady = neededResources.every(resource => (data?.resources?.[resource] || data?.loadedResources?.[resource]));
-  const viewLabel = NAV.find(item => item.id === tab)?.label ?? (tab === 'import' ? 'Import' : 'Settings');
+  const viewLabel = NAV.find(item => item.id === tab)?.label ?? 'Settings';
   useEffect(() => {
     if (data && !app.unconfirmed && neededResources.some(resource => !data.resources?.[resource])) void app.ensureResources(neededResources);
   }, [tab, data?.account.id, data?.resources, resourcesReady, training, app.unconfirmed]);
@@ -123,14 +120,14 @@ export default function App() {
   const workoutSession = recoverySession && (reviewRecovery || !hasServerWorkout || data?.activeWorkout?.id === recoverySession.id)
     ? recoverySession : data?.activeWorkout ?? null;
   useEffect(() => { if (training && workoutSession) setStartingName(null); }, [training, workoutSession]);
-  const importBlocked = Boolean(workoutSession?.active);
+  const workoutOpen = Boolean(workoutSession?.active);
   useEffect(() => {
-    if (importBlocked || training) {
+    if (workoutOpen || training) {
       prefetchView('resumeWorkout');
       prefetchView('sessionDetail');
       prefetchView('backgroundWorkoutSync');
     }
-  }, [importBlocked, training]);
+  }, [workoutOpen, training]);
 
   useAppTheme(data?.preferences.theme, signedOut);
   // A session summary credits muscles from the exercise library, which Overview does not load.
@@ -159,12 +156,6 @@ export default function App() {
     }
   }, [recovery?.sessionId, recovery?.conflict, data?.activeWorkout?.id, data?.account.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer); }, [toast]);
-  /// A workout can become active while the import screen is already open — restored from recovery
-  /// on this device, or started on another one. The screen closes rather than staying open around
-  /// an upload the server would now refuse, and says why instead of just moving.
-  useEffect(() => {
-    if (tab === 'import' && importBlocked) { setTab('program'); setToast(IMPORT_BLOCKED_MESSAGE); }
-  }, [tab, importBlocked]);
   useWorkoutLinkRequest({
     data, recovery, loading,
     openWorkout: () => setTraining(true), reviewRecovery: () => setReviewRecovery(true), notify: setToast
@@ -281,15 +272,6 @@ export default function App() {
       setStartingName(null);
     }
     finally { setStarting(false); }
-  }
-
-  /// Reading a program rewrites the account's programs and the days a session starts from, so it
-  /// may not begin while a workout is open. The server refuses it outright; this keeps the app from
-  /// offering a screen whose first action would be rejected. Guarding here as well as on the menu
-  /// item covers a tab restored from an earlier visit.
-  function openImport() {
-    if (importBlocked) { setToast(IMPORT_BLOCKED_MESSAGE); return; }
-    setTab('import');
   }
 
   async function openExercise(id: string) {
@@ -424,14 +406,12 @@ export default function App() {
           <ErrorBoundary key={tab} inlineView onRetryView={retryFailedTabs} preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}>
           <Suspense fallback={<ViewSkeleton view={tab} label={viewLabel} section={Boolean(settingsSection)} />}>
             {tab === 'overview' && <Dashboard data={data} unconfirmed={app.unconfirmed} onProgram={() => setTab('program')}
-                onImport={openImport} onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
+                onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
                 onExercise={id => { void openExercise(id); }} onStart={previewWorkout} />}
-            {tab === 'program' && <Programs data={data} exercises={data.exercises} onStart={start} onStartEmpty={() => { void start(null); }} onPreview={previewWorkout} onImport={openImport} onChanged={app.reload} onSession={setDetail}
+            {tab === 'program' && <Programs data={data} exercises={data.exercises} onStart={start} onStartEmpty={() => { void start(null); }} onPreview={previewWorkout} onAddFromPdf={() => setSettingsSection('connections')} onChanged={app.reload} onSession={setDetail}
               ensureResources={app.ensureResources}
               onTemplateSaved={saved => { app.setData(current => acknowledgeTemplate(current, saved.id, saved)); setToast(`${saved.name} saved.`); }}
               onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}
-            {tab === 'import' && <ImportReview exercises={data.exercises} imports={data.imports}
-              onBack={() => setTab('program')} onChanged={app.reload} notify={setToast} />}
             {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
             {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} unit={data.preferences.unit} onOpen={setExerciseDetail} onChanged={app.reload} />}
             {tab === 'settings' && <SettingsView section={settingsSection} onSection={setSettingsSection} account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}

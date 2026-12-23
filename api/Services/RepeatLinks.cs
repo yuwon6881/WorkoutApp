@@ -60,12 +60,12 @@ public static class RepeatLinks
             .Where(link => link.Group is not null && link.Role is not null)
             .Select(link => (link.Group!, link.Role!, link.MovementKey, link.Slot));
 
-    /// An imported draft whose links are ambiguous loses only the ambiguous exercise links, so
-    /// the review shows those exercises as unlinked instead of confirmed repeats. Within one
+    /// A program document whose links are ambiguous loses only the ambiguous exercise links, so
+    /// those exercises are unlinked instead of confirmed repeats. Within one
     /// group and label the movement most days use keeps it; a tie keeps none.
     public static List<DraftWorkout> Untangle(List<DraftWorkout> days)
     {
-        static string Key(DraftExercise e) => ImportValidation.MovementKey(e.SourceName, e.LineId);
+        static string Key(DraftExercise e) => ExerciseSlots.MovementKey(e.SourceName, e.LineId);
         var keep = new HashSet<(string, string, string)>();
         foreach (var group in days.Where(d => Clean(d.RepeatGroup) is not null).SelectMany(d => d.Exercises.Where(e => Clean(e.RepeatRole) is not null)
                      .Select(e => (Group: Clean(d.RepeatGroup)!, Role: Clean(e.RepeatRole)!, Movement: Key(e)))).GroupBy(x => (x.Group, x.Role)))
@@ -91,8 +91,8 @@ public static class RepeatLinks
 /// Saving a program, an edited program or a single program day refuses ambiguous links.
 internal static class RepeatLinkRules
 {
-    private static RepeatLinks.Row Row(TemplateExerciseInput e) => new(e.RepeatRole, ImportValidation.MovementKey(e.SourceName, Guid.NewGuid()), e.SlotKey);
-    private static RepeatLinks.Row Row(TemplateExercise e) => new(e.RepeatRole, ImportValidation.MovementKey(e.SourceName, e.Id), e.SlotKey);
+    private static RepeatLinks.Row Row(TemplateExerciseInput e) => new(e.RepeatRole, ExerciseSlots.MovementKey(e.SourceName, Guid.NewGuid()), e.SlotKey);
+    private static RepeatLinks.Row Row(TemplateExercise e) => new(e.RepeatRole, ExerciseSlots.MovementKey(e.SourceName, e.Id), e.SlotKey);
 
     public static RepeatLinks.Day Day(int week, string name, string? group, IEnumerable<TemplateExerciseInput> exercises)
         => new($"Week {week} · {name}", group, exercises.Select(Row).ToList());

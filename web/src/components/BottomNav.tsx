@@ -2,7 +2,7 @@ import { ChevronUp, Play, Plus } from 'lucide-react';
 import { Button } from './ui/Button';
 import { SelectionIndicator } from './ui/Motion';
 import { PageScrollThumb } from './ui/PageScrollThumb';
-import { NAV, navCurrent, navSection, navView } from '../app/navigation';
+import { NAV, navCurrent, navView } from '../app/navigation';
 import { prefetchView } from '../app/lazyViews';
 import type { Tab } from '../app/useTabNavigation';
 
@@ -35,7 +35,7 @@ export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProg
       onPointerEnter={() => prefetchView(navView(entry.id))}
       onFocus={() => prefetchView(navView(entry.id))}
       variant="tertiary"
-      className={`bottom-nav-item ${navSection(tab) === entry.id ? 'selected' : ''}`}
+      className={`bottom-nav-item ${tab === entry.id ? 'selected' : ''}`}
       aria-label={entry.label}
       aria-current={navCurrent(tab, entry.id)}
       onClick={() => onTab(entry.id)}
@@ -55,7 +55,7 @@ export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProg
   // wider touch layouts where the dock itself is hidden.
   return (<>
     <nav className="bottom-nav" aria-label="Mobile navigation">
-      <SelectionIndicator active={navSection(tab)} className="bottom-nav-track">
+      <SelectionIndicator active={tab} className="bottom-nav-track">
         {NAV.slice(0, half).map(item)}
         <Button
           variant="primary"

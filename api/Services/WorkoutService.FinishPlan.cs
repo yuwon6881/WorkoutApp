@@ -189,7 +189,7 @@ public sealed partial class WorkoutService
         {
             row.ExerciseId = edit.Exercise.ExerciseId;
             row.SourceName = edit.Exercise.NameSnapshot;
-            row.DemoUrl = ImportDemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), row.SourceName) ?? "";
+            row.DemoUrl = DemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), row.SourceName) ?? "";
             row.SubstitutionsJson = edit.Exercise.SubstitutionsJson;
         }
         if (note) row.Note = edit.Exercise.Note;

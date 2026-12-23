@@ -202,12 +202,12 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             row.SourcePage = inputExercise.SourcePage;
             var demoLinks = inputExercise.DemoLinks is null
                 ? Json.Read<Dictionary<string, string>>(row.DemoLinksJson)
-                : ImportDemoLinks.NormalizeMap(inputExercise.DemoLinks);
+                : DemoLinks.NormalizeMap(inputExercise.DemoLinks);
             row.RepeatRole = RepeatLinks.Clean(inputExercise.RepeatRole);
             row.DemoLinksJson = Json.Write(demoLinks);
-            row.DemoUrl = ImportDemoLinks.ForName(demoLinks, row.SourceName)
+            row.DemoUrl = DemoLinks.ForName(demoLinks, row.SourceName)
                 ?? (string.Equals(previousName, row.SourceName, StringComparison.OrdinalIgnoreCase)
-                    ? ImportDemoLinks.Video(inputExercise.DemoUrl) ?? row.DemoUrl
+                    ? DemoLinks.Video(inputExercise.DemoUrl) ?? row.DemoUrl
                     : "");
             used.Add(row.Id);
             if (!existing.Contains(row)) db.TemplateExercises.Add(row);
@@ -273,7 +273,7 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
             var row = slotRows[rowTemplate.Id].SingleOrDefault();
             if (row is null) continue;
             row.ExerciseId = input.ReplacementExerciseId; row.SourceName = replacement;
-            row.DemoUrl = ImportDemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), replacement) ?? "";
+            row.DemoUrl = DemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), replacement) ?? "";
             rowTemplate.Revision++;
             affected.Add(new SubstitutionAffectedSlot(rowTemplate.Id, row.Id, row.SlotKey, rowTemplate.Week, rowTemplate.Name));
         }
@@ -309,9 +309,9 @@ public sealed partial class TemplateService(AppDb db, CatalogService catalog)
                 RestSeconds = exercise.RestSeconds,
                 SubstitutionsJson = Json.Write((exercise.Substitutions ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Take(Validation.MaxSubstitutions).ToList()),
                 RepeatRole = RepeatLinks.Clean(exercise.RepeatRole), SourcePage = exercise.SourcePage, SlotKey = exercise.SlotKey ?? Guid.NewGuid(),
-                DemoLinksJson = Json.Write(ImportDemoLinks.NormalizeMap(exercise.DemoLinks)),
-                DemoUrl = ImportDemoLinks.ForName(exercise.DemoLinks, exercise.SourceName)
-                    ?? ImportDemoLinks.Video(exercise.DemoUrl) ?? ""
+                DemoLinksJson = Json.Write(DemoLinks.NormalizeMap(exercise.DemoLinks)),
+                DemoUrl = DemoLinks.ForName(exercise.DemoLinks, exercise.SourceName)
+                    ?? DemoLinks.Video(exercise.DemoUrl) ?? ""
             });
     }
 

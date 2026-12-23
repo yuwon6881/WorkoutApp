@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
-import type { DraftWorkout, Exercise, ImportDraft, Program } from '../types';
+import type { DraftWorkout, Exercise, ProgramDraft, Program } from '../types';
 import { ApiError, api } from '../lib/api';
 import { programToDraft } from '../lib/activeSlot';
-import { ensureStructureIds } from '../lib/importDraftWeeks';
+import { ensureStructureIds } from '../lib/programDraftWeeks';
 import {
   checkProgramEdit, daySignature, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
 } from '../lib/programEditLocks';
 import { recurrenceIssues } from '../lib/recurrenceIssues';
 import { validateProgramEditorDocument } from '../lib/validation';
-import { DraftOutline } from './ImportDraftTree';
+import { ProgramOutline } from './ProgramOutline';
 import { Button } from './ui/Button';
 import { BackButton } from './ui/BackButton';
 import { CardFeedback } from './ui/CardFeedback';
@@ -34,8 +34,8 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   onCustomExerciseCreated?: () => Promise<void>;
 }) {
   const [program, setProgram] = useState<Program | null>(null);
-  const [original, setOriginal] = useState<ImportDraft | null>(null);
-  const [draft, setDraft] = useState<ImportDraft | null>(null);
+  const [original, setOriginal] = useState<ProgramDraft | null>(null);
+  const [draft, setDraft] = useState<ProgramDraft | null>(null);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
@@ -77,7 +77,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
 
   /// Every change, from any control, passes through here: one that would alter a passed day or
   /// week is refused with the reason instead of being applied.
-  const apply = useCallback(async (next: ImportDraft) => {
+  const apply = useCallback(async (next: ProgramDraft) => {
     if (!original || !locks) return;
     const reason = checkProgramEdit(original, next, locks);
     if (reason) {
@@ -143,11 +143,11 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
       {hasLocks(locks) && <p className="ptl-lock-note">
         <Lock size={14} aria-hidden="true" /> {locks.currentWeek > 1 ? `Weeks before Week ${locks.currentWeek} and days` : 'Days'} already passed are read-only.
         <InfoTooltip label="What can still be changed" align="end" content={`Weeks and blocks with passed days cannot be moved or deleted. Their remaining days can still be edited.${
-          locks.pinnedDayIds.size > 0 ? ' A day with a workout in progress can be edited, but not deleted or moved to another week.' : ''}`} />
+          locks.pinnedDayIds.size > 0 ? ' A day with a workout in progress can be edited, but not deleted, moved to another week or made a rest day.' : ''}`} />
       </p>}
-      <DraftOutline draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
+      <ProgramOutline draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
         exercises={exercises} onDayChange={changeDay} onDraftChange={apply}
-        editorMode="custom" editableProgramName
+        editableProgramName
         onProgramNameChange={programName => void apply({ ...draft, programName })}
         onCustomExerciseCreated={onCustomExerciseCreated}
         busy={saving} locks={locks} />

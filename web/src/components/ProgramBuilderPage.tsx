@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DraftWorkout, Exercise, ImportDraft, ProgramEditorDocument } from '../types';
+import type { DraftWorkout, Exercise, ProgramDraft, ProgramEditorDocument } from '../types';
 import { validateProgramEditorDocument } from '../lib/validation';
 import { recurrenceIssues } from '../lib/recurrenceIssues';
 import { ApiError, api } from '../lib/api';
-import { DraftOutline, type DraftOutlineHandle } from './ImportDraftTree';
+import { ProgramOutline, type ProgramOutlineHandle } from './ProgramOutline';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { BackButton } from './ui/BackButton';
@@ -14,7 +14,7 @@ import './ProgramStructureBar.css';
 /// The whole program is built in the browser and reaches the server once, when the lifter asks for
 /// the program. Nothing half-built is stored, so leaving is a confirmed decision.
 export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated, onCustomExerciseCreated }: {
-  initialDraft: ImportDraft;
+  initialDraft: ProgramDraft;
   exercises: Exercise[];
   onBack: () => void;
   onCreated: () => Promise<void> | void;
@@ -25,7 +25,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated,
   const [validationError, setValidationError] = useState('');
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const outlineRef = useRef<DraftOutlineHandle>(null);
+  const outlineRef = useRef<ProgramOutlineHandle>(null);
   const requestId = useRef(crypto.randomUUID());
   // The same questions the server asks of a new program, so it is never refused only once it is sent.
   const issue = validateProgramEditorDocument(draft, true, true, exercises, () => true) ?? recurrenceIssues(draft)[0];
@@ -55,14 +55,14 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated,
       const unmappedExercise = unmappedDay?.exercises.find(exercise => !exercise.exerciseId);
       if (unmappedDay && unmappedExercise) {
         setExpandedDay(unmappedDay.lineId);
-        outlineRef.current?.focusIssue({ workoutLineId: unmappedDay.lineId, exerciseLineId: unmappedExercise.lineId, targetField: 'library' });
+        outlineRef.current?.focusField({ workoutLineId: unmappedDay.lineId, exerciseLineId: unmappedExercise.lineId, field: 'library' });
       } else if (!draft.programName.trim()) {
         document.querySelector<HTMLInputElement>('[name="program-name"]')?.focus();
       } else {
         const first = draft.workouts.find(day => !day.isRestDay) ?? draft.workouts[0];
         if (first) {
           setExpandedDay(first.lineId);
-          outlineRef.current?.focusIssue({ workoutLineId: first.lineId, targetField: 'name' });
+          outlineRef.current?.focusField({ workoutLineId: first.lineId, field: 'name' });
         }
       }
       return;
@@ -92,11 +92,11 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated,
 
     {validationError && <CardFeedback message={validationError} />}
 
-    <DraftOutline ref={outlineRef} draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
+    <ProgramOutline ref={outlineRef} draft={draft} expandedDay={expandedDay} setExpandedDay={setExpandedDay}
       exercises={exercises} onDayChange={changeDay} onDraftChange={async next => update(next)}
-      editorMode="custom" actionLabel="Create program" editableProgramName onProgramNameChange={setProgramName}
+      actionLabel="Create program" editableProgramName onProgramNameChange={setProgramName}
       onCustomExerciseCreated={onCustomExerciseCreated}
-      acceptable busy={creating}
+      busy={creating}
       onAcceptProgram={() => void create()} />
     {issue && !validationError && (draft.programName.trim() !== '' || issue !== 'Program name is required.') && (
       <p className="program-builder-hint ptl-builder-hint" role="status">{issue}</p>

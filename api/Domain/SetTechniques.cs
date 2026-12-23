@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Workout.Api.Domain;
 
 /// Techniques a program can prescribe for a working set. The technique is carried in
-/// the prescription's set notes (the builder and import write it there), so a completed set's
+/// the prescription's set notes (the builder and a program document write it there), so a completed set's
 /// technique is the one its session snapshot prescribed at the same position.
 ///
 /// A technique set is real training work, but its load and reps do not describe straight-set

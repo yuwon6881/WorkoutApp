@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Dumbbell, FileText, Play, Plus } from 'lucide-react';
+import { Dumbbell, FileText, Play, Plus } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
 import { api } from '../lib/api';
-import { createEmptyProgramDraft } from '../lib/importDraftWeeks';
+import { createEmptyProgramDraft } from '../lib/programDraftWeeks';
 import { slotItemId, slotItemName, type SlotItem } from '../lib/activeSlot';
-import { resumableImport } from '../lib/importSelection';
 import { editWorkoutDraft, newWorkoutDraft, workoutDraftInput, type WorkoutDraft } from '../lib/workoutEditorDraft';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
@@ -23,10 +22,12 @@ import './WorkoutSlot.css';
 import './Programs.css';
 import './ProgramsPolish.css';
 
-export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, onImport, onChanged, onSession, ensureResources, onTemplateSaved, onTemplateDeleted }: {
+export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, onAddFromPdf, onChanged, onSession, ensureResources, onTemplateSaved, onTemplateDeleted }: {
   data: Bootstrap; exercises: Exercise[]; onStart: (templateId: string) => void;
   /** Starts a workout with no plan; exercises are added in the workout sheet. */
-  onStartEmpty?: () => void; onPreview: (templateId: string) => void; onImport: () => void; onChanged: () => Promise<void>;
+  onStartEmpty?: () => void; onPreview: (templateId: string) => void; onChanged: () => Promise<void>;
+  /** Opens the steps for having an AI agent create a program from a file. */
+  onAddFromPdf: () => void;
   /** Opens a finished workout's review, for program days already completed. */
   onSession?: (session: Session) => void;
   ensureResources?: (resources: AppResource[], throwOnError?: boolean, force?: boolean) => Promise<void>;
@@ -167,7 +168,6 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
   // A lone saved workout or program can be made active with one tap instead of a drag.
   const soleItem: SlotItem | null = libraryCount !== 1 ? null
     : libraryPrograms[0] ? { kind: 'program', program: libraryPrograms[0] } : { kind: 'template', template: libraryTemplates[0] };
-  const activeImport = resumableImport(data.imports);
   const movingId = slot.confirmation?.movingId ?? null;
   const draggingId = drag ? slotItemId(drag.item) : null;
   const cardActions = (item: SlotItem): SlotCardActions => ({
@@ -201,46 +201,16 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
           <MenuButton label="Add a workout or program" text="New" variant="primary" icon={<Plus size={17} />}>
             <MenuItem onClick={() => open()}><Dumbbell size={14} />New workout</MenuItem>
             <MenuItem onClick={() => setBuilding(true)}><Plus size={14} />New program</MenuItem>
-            <MenuItem onClick={onImport}><FileText size={14} />Import a program</MenuItem>
+            <MenuItem onClick={onAddFromPdf}><FileText size={14} />Add from a PDF</MenuItem>
           </MenuButton>
         </div>
       </div>
-      {/* While a workout is open, Import answers with a toast saying why (App.tsx openImport) rather than a standing note. */}
-
-      {activeImport && !hasActiveWorkout && (
-        <section className="panel ready-import-card pp-import-banner" role="status">
-          <div className="pp-import-banner-content">
-            <div className="pp-import-icon-tile" aria-hidden="true">
-              <FileText size={22} />
-            </div>
-            <div className="ready-import-info pp-import-banner-info">
-              <div className="pp-import-chip-row">
-                <span className="ready-import-badge pp-import-status-chip">
-                  {activeImport.status === 'ready' ? 'Import ready' : 'Choose a version'}
-                </span>
-              </div>
-              <h3 className="pp-import-filename" title={activeImport.fileName || 'Imported program'}>
-                {activeImport.fileName || 'Imported program'}
-              </h3>
-              <p className="pp-import-desc">
-                {activeImport.status === 'ready'
-                  ? 'Review the schedule and exercises, then create the program.'
-                  : 'The file holds more than one version. Choose the one to import.'}
-              </p>
-            </div>
-          </div>
-          <Button variant="primary" onClick={onImport} className="pp-import-banner-action">
-            Review program <ArrowRight size={16} />
-          </Button>
-        </section>
-      )}
-
       {slot.error && <CardFeedback message={slot.error} />}
 
       <section className="program-section">
         <div className="section-heading"><h2>Active plan</h2></div>
         <ActiveSlotDropZone over={drag?.overZone === 'active' && drag.from === 'library'} occupied={Boolean(displayHolder)}
-          hasLibrary={libraryCount > 0} onNewWorkout={() => open()} onImport={onImport}
+          hasLibrary={libraryCount > 0} onNewWorkout={() => open()} onAddFromPdf={onAddFromPdf}
           sole={soleItem ? { name: slotItemName(soleItem), busy: slot.busy, onActivate: () => slot.activate(soleItem) } : null}>
           {displayHolder?.kind === 'program' && <ActiveProgramCard key={displayHolder.program.id} program={displayHolder.program} exercises={exercises} unit={data.preferences.unit} onStart={onStart} onPreview={onPreview} onChanged={handleChanged} onSession={onSession}
             onEdit={() => setEditingProgramId(displayHolder.program.id)}
@@ -276,17 +246,17 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
                 <div className="pp-library-empty-text">
                   <h3>{holder ? 'No other workouts' : 'Library empty'}</h3>
                   <p>
-                    {!holder ? 'What you build or import waits here until you activate it.'
+                    {!holder ? 'What you build or add from a PDF waits here until you activate it.'
                       : exercises.length
-                      ? 'Create or import a workout or program. It waits here until you activate it.'
-                      : 'Import a program to start. It waits here until you activate it.'}
+                      ? 'Build a workout, or add a program from a PDF. It waits here until you activate it.'
+                      : 'Add a program from a PDF to start. It waits here until you activate it.'}
                   </p>
                 </div>
               </div>
               {/* With nothing at all saved, the first-run card above already offers these two starts. */}
               {holder && <div className="pp-library-empty-actions">
                 {exercises.length > 0 && <Button variant="secondary" onClick={() => open()}><Dumbbell size={15} />New workout</Button>}
-                <Button variant="secondary" onClick={onImport}><FileText size={15} />Import a program</Button>
+                <Button variant="secondary" onClick={onAddFromPdf}><FileText size={15} />Add from a PDF</Button>
               </div>}
             </section>
           )}

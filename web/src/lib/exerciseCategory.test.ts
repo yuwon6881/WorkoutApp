@@ -45,7 +45,7 @@ describe('customAsExercise', () => {
     });
     const row = { lineId: 'line', exerciseId: null, sourceName: 'Y raise', sets: [] } as unknown as DraftExercise;
 
-    const linked = selectDraftExercise(row, created, [], true);
+    const linked = selectDraftExercise(row, created, []);
 
     expect(linked.exerciseId).toBe('new-id');
     expect(created.weightBasis).toBe('per_side');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftSet } from '../types';
-import { addTechniqueNote, applySetType, getSetType, hasOpenReps, setTypeOptions, type SetType } from './importSetTypes';
+import { addTechniqueNote, applySetType, getSetType, hasOpenReps, setTypeOptions, type SetType } from './setTypes';
 import { withSetAdded, withSetType } from './setEditing';
 
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({

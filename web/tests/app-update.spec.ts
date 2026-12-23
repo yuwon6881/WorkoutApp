@@ -36,9 +36,9 @@ test('Reload activates the waiting update and navigates the current tab', async 
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 });
 
-// A tab may remain open across a deployment. Its worker must retain the import view even
+// A tab may remain open across a deployment. Its worker must retain the optional views even
 // after the server has removed that version's hashed files.
-test('the installed shell retains the import view and primary tabs', async ({ page }) => {
+test('the installed shell retains the primary tabs', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   const cached = await page.evaluate(async () => {
@@ -46,7 +46,7 @@ test('the installed shell retains the import view and primary tabs', async ({ pa
     const requests = await Promise.all(keys.map(async key => (await caches.open(key)).keys()));
     return requests.flat().map(request => new URL(request.url).pathname);
   });
-  for (const chunk of ['Import', 'Settings', 'Programs', 'MuscleBalanceView']) {
+  for (const chunk of ['Settings', 'Programs', 'MuscleBalanceView']) {
     expect(cached.some(path => path.startsWith(`/assets/${chunk}-`) && path.endsWith('.js')), chunk).toBe(true);
   }
 });

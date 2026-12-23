@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TemplateExercise } from '../types';
-import type { ImportDraft } from '../types';
+import type { ProgramDraft } from '../types';
 import { validateLoggedSet, validatePrescription, validateProgramEditorDocument, validateTemplateDraft } from './validation';
 
 const exercise = (): TemplateExercise => ({
@@ -25,7 +25,7 @@ describe('application-owned validation', () => {
     expect(validatePrescription(set)).toContain((1000).toLocaleString());
   });
 
-  const programDraft = (): ImportDraft => ({ programName: 'Four day plan', workouts: Array.from({ length: 7 }, (_, index) => ({
+  const programDraft = (): ProgramDraft => ({ programName: 'Four day plan', workouts: Array.from({ length: 7 }, (_, index) => ({
     lineId: `day-${index}`, week: 1, weekId: 'week-1', blockId: 'block-1', name: index < 5 ? `Day ${index + 1}` : `Rest ${index - 4}`,
     focus: null, notes: null, exercises: index < 5 ? [{ lineId: `exercise-${index}`, sourceName: 'Bench press', exerciseId: null, notes: null,
       sets: [{ repMin: 8, repMax: 12, targetRpe: 8, restSeconds: 90, tempo: null, loadText: null, notes: null, repsSource: 'userEdited',

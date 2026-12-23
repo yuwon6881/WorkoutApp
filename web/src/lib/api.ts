@@ -3,15 +3,11 @@ import { integrationGeneration, signalIntegrationPending } from './integrationDi
 import type { ExerciseLoadSettings, LoadRule, LoadSettingsOverview } from './exerciseLoads';
 import { sharedReads } from './readCoordinator';
 import type { StartPreviewExercise } from './startPreviewLoads';
-import type { ExternalImportPrompt } from './externalImport';
-import { readFieldErrors, type ExternalImportFieldError } from './externalImportErrors';
 import type { Exercise, GymExerciseOverride, GymsView, HistorySummaryPage, ShellBootstrap, TrackingMode, Unit } from '../types';
-import type { CustomExerciseCreated, DraftWorkout, ExerciseClearPreview, ExerciseHistoryPage, ExerciseInsight, ImportDraft, ImportView, MuscleBalanceRange, MuscleBalanceView, Preferences, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
+import type { CustomExerciseCreated, ExerciseClearPreview, ExerciseHistoryPage, ExerciseInsight, MuscleBalanceRange, MuscleBalanceView, Preferences, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly retryAfterMs: number | null = null,
-    /// Per-field problems a rejected external import file reports, so they can be shown and copied.
-    readonly fieldErrors: ExternalImportFieldError[] = []) { super(message); }
+  constructor(message: string, readonly status: number, readonly retryAfterMs: number | null = null) { super(message); }
   /// A conflict means someone else's newer work is on the server; the caller must refresh
   /// rather than retry, so it is never swallowed into a generic failure.
   get conflict() { return this.status === 409; }
@@ -19,7 +15,7 @@ export class ApiError extends Error {
   get offline() { return this.status === 0; }
 }
 
-const requestTimeout = (path: string) => path.startsWith('/api/ai/') || path.startsWith('/api/imports') ? 120000 : path === '/api/integrations/google-health' ? 15000 : 20000;
+const requestTimeout = (path: string) => path.startsWith('/api/ai/') ? 120000 : path === '/api/integrations/google-health' ? 15000 : 20000;
 const readPriority = (path: string) => path.startsWith('/api/bootstrap') || path.startsWith('/api/auth/') ? 0
   : path.startsWith('/api/integrations/') || path.startsWith('/api/notifications/') ? 2 : 1;
 
@@ -65,7 +61,7 @@ async function requestWithMeta<T>(path: string, method: string, body?: unknown, 
     const date = raw !== null ? Date.parse(raw) : NaN;
     const retryAfterMs = response.status === 429 ? (seconds !== null ? seconds * 1000
       : Number.isFinite(date) ? Math.max(0, date - Date.now()) : 5000) : null;
-    throw new ApiError(payload?.message ?? 'Something went wrong. Try again.', response.status, retryAfterMs, readFieldErrors(payload));
+    throw new ApiError(payload?.message ?? 'Something went wrong. Try again.', response.status, retryAfterMs);
   }
   if (response.headers.get('X-Fitness-Integration-Pending') === '1') signalIntegrationPending(integrationEpoch);
   return { data: (response.status === 204 ? undefined : payload) as T, notModified: false, etag };
@@ -102,8 +98,7 @@ export const api = {
 
   launch: async (signal?: AbortSignal): Promise<ShellBootstrap> => {
     const launch = await call<ShellBootstrap>('/api/bootstrap/launch', 'GET', undefined, signal);
-    return { ...launch, activeProgram: launch.activeProgram ? { ...launch.activeProgram, days: [], completedTemplateIds: [] } : null,
-      imports: launch.imports.map(row => ({ ...row, draft: null, unresolved: [], acceptable: false })) };
+    return { ...launch, activeProgram: launch.activeProgram ? { ...launch.activeProgram, days: [], completedTemplateIds: [] } : null };
   },
   exercises: (signal?: AbortSignal) => call<Exercise[]>('/api/exercises', 'GET', undefined, signal),
   historySummaries: (beforeAt?: string | null, beforeId?: string | null, signal?: AbortSignal) =>
@@ -216,18 +211,4 @@ export const api = {
   disconnectGoogleHealth: () => call<import('./googleHealth').GoogleHealthSyncResult>('/api/integrations/google-health/disconnect', 'POST'),
   setGoogleHealthWorkoutSyncPreference: (input: { enabled: boolean; revision: number }) => call<import('./googleHealth').GoogleHealthWorkoutSyncStatus>('/api/integrations/google-health/workout-sync/preference', 'POST', input),
   recoverGoogleHealthWorkoutSync: (input: { workoutSessionId?: string }) => call<import('./googleHealth').GoogleHealthWorkoutSyncStatus>('/api/integrations/google-health/workout-sync/recover', 'POST', input),
-
-  getImport: (id: string) => call<ImportView>(`/api/imports/${id}`),
-  externalImportPrompt: () => call<ExternalImportPrompt>('/api/imports/external/prompt'),
-  /// Send the original bytes so invalid UTF-8 cannot be silently replaced before validation.
-  createExternalImport: (bytes: Uint8Array, requestId: string) => call<ImportView>('/api/imports/external', 'POST',
-    bytes, undefined, { 'Content-Type': 'application/json', 'Idempotency-Key': requestId }),
-  editImport: (id: string, draft: Pick<ImportDraft, 'programName'> | ImportDraft, revision?: number) => call<ImportView>(`/api/imports/${id}`, 'PUT', revision == null ? draft : { ...draft, revision }),
-  editImportDay: (id: string, day: DraftWorkout, revision?: number) => call<ImportView>(`/api/imports/${id}/days/${day.lineId}`, 'PUT', revision == null ? day : { ...day, revision }),
-  editImportDays: (id: string, days: DraftWorkout[], revision?: number) => call<ImportView>(`/api/imports/${id}/days`, 'PUT', { days, revision }),
-  restoreImport: (id: string, revision?: number) => call<ImportView>(`/api/imports/${id}/restore`, 'POST', { revision }),
-  restoreImportExercise: (id: string, exerciseLineId: string, revision?: number) => call<ImportView>(`/api/imports/${id}/exercises/${exerciseLineId}/restore`, 'POST', { revision }),
-  selectImportAlternative: (id: string, alternativeId: string, groupId?: string) => call<ImportView>(`/api/imports/${id}/alternative`, 'POST', { alternativeId, groupId }),
-  acceptImport: (id: string, revision?: number, acknowledgeUncertainty = false) => call<Program>(`/api/imports/${id}/accept`, 'POST', { revision, acknowledgeUncertainty }),
-  discardImport: (id: string) => call<void>(`/api/imports/${id}/discard`, 'POST')
 };

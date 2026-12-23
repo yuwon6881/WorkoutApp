@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DraftWorkout, ImportDraft } from '../types';
+import type { DraftWorkout, ProgramDraft } from '../types';
 import {
   blankExercise,
   cloneExercise,
@@ -12,15 +12,15 @@ import {
   renumberDraft,
   blockIndex,
   type Week
-} from '../lib/importDraftWeeks';
+} from '../lib/programDraftWeeks';
 import type { AddWeekMode } from './AddWeekModal';
 import { MAX_DAYS_PER_WEEK } from '../lib/programLimits';
 import { NO_LOCKS, hasLocks, type ProgramEditLocks } from '../lib/programEditLocks';
 import { scrollBehavior } from '../lib/motion';
 
 type Options = {
-  draft: ImportDraft;
-  onDraftChange: (draft: ImportDraft) => Promise<void>;
+  draft: ProgramDraft;
+  onDraftChange: (draft: ProgramDraft) => Promise<void>;
   onDayChange: (day: DraftWorkout) => Promise<void>;
   /// Past weeks and days of an activated program, which the editor shows but never changes.
   locks?: ProgramEditLocks;

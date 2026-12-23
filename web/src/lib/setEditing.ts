@@ -1,6 +1,6 @@
 import type { DraftSet } from '../types';
-import { applySetType, getSetType, type SetType } from './importSetTypes';
-import { blankSet } from './importDraftWeeks';
+import { applySetType, getSetType, type SetType } from './setTypes';
+import { blankSet } from './programDraftWeeks';
 import { targetReserve } from './liveAdjustment';
 
 type Effort = Pick<DraftSet, 'targetRpe' | 'rir'>;

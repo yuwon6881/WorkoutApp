@@ -14,133 +14,7 @@
 .pp-workouts-page .program-section > .section-heading { margin-bottom: 0; }
 
 /* =============================================================================
-   1. Import-ready and in-progress banner
-   ============================================================================= */
-
-.ready-import-card.pp-import-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 18px 24px;
-  margin-bottom: 24px;
-  transition: border-color var(--motion-control) var(--motion-ease);
-}
-
-.ready-import-card.pp-import-banner:hover {
-  border-color: var(--accent-border-strong);
-}
-
-.pp-import-banner-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  flex: 1;
-}
-
-.pp-import-icon-tile {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  box-shadow: var(--shadow);
-}
-
-.ready-import-info.pp-import-banner-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.pp-import-chip-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ready-import-badge.pp-import-status-chip {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--font-secondary);
-  font-weight: 650;
-  letter-spacing: -0.005em;
-  color: var(--accent);
-  background: var(--surface);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-pill);
-  padding: 2px 10px;
-  width: fit-content;
-  line-height: 1.4;
-}
-
-.pp-import-filename {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 680;
-  letter-spacing: -0.025em;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.pp-import-desc {
-  margin: 0;
-  font-size: var(--font-secondary);
-  color: var(--muted);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.pp-import-banner-action {
-  flex-shrink: 0;
-  min-height: 40px;
-}
-
-@media (max-width: 639px) {
-  .ready-import-card.pp-import-banner {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-    padding: 16px;
-    margin-bottom: 20px;
-  }
-
-  .pp-import-banner-content {
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .pp-import-icon-tile {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    margin-top: 2px;
-  }
-
-  .pp-import-banner-action {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
-  }
-}
-
-/* =============================================================================
-   2. Active plan empty state (first run and drop target)
+   1. Active plan empty state (first run and drop target)
    ============================================================================= */
 
 .active-slot-empty.pp-active-slot-card {
@@ -369,7 +243,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ready-import-card.pp-import-banner,
   .active-slot-empty.pp-active-slot-card {
     transition: none;
   }

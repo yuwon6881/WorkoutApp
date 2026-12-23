@@ -5,8 +5,8 @@ import type { DraftWorkout, Exercise } from '../types';
 import { Button } from './ui/Button';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { Modal } from './ui/Modal';
-import { DayRow, DayDetailContent } from './ImportDayRow';
-import { DayEditor } from './ImportDayEditor';
+import { DayRow, DayDetailContent } from './ProgramDayRow';
+import { DayEditor } from './ProgramDayEditor';
 import { ReadOnlyDay } from './ReadOnlyDay';
 import { useEdgeAutoScroll } from './useEdgeAutoScroll';
 import { useDayBatchSave } from './useDayBatchSave';
@@ -17,7 +17,6 @@ import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import './ProgramDayList.css';
 import {InlineError} from './ui/InlineError';
 
-export type SaveProblem = { message: string; busy: boolean; onRetry: () => void };
 
 type DragState = { lineId: string; overIndex: number; side: 'before' | 'after' };
 
@@ -29,10 +28,6 @@ export function ProgramDayList({
   onDayChange,
   editing,
   onCustomExerciseCreated,
-  restorableExerciseLineIds,
-  onRestoreExercise,
-  saveProblem,
-  fullDayMenu = false,
   readOnly = false
 }: {
   structure: ProgramStructureEditor;
@@ -42,12 +37,6 @@ export function ProgramDayList({
   onDayChange: (day: DraftWorkout) => Promise<void>;
   editing: Omit<ExerciseEditing, 'unsaved'>;
   onCustomExerciseCreated?: () => Promise<void>;
-  restorableExerciseLineIds?: string[];
-  onRestoreExercise?: (exerciseLineId: string) => Promise<void>;
-  saveProblem?: SaveProblem;
-  /// A review also corrects how the document was read: a day in the wrong week, or a rest day taken
-  /// for a workout. Building a program needs neither.
-  fullDayMenu?: boolean;
   readOnly?: boolean;
 }) {
   const {
@@ -205,12 +194,12 @@ export function ProgramDayList({
               <MenuItem disabled={!canAddDay} onClick={() => duplicateDay(day.lineId)}>
                 <Copy size={14} />Duplicate day
               </MenuItem>
-              {fullDayMenu && weeks.length > 1 && <MenuItem disabled={days.length <= 1 || pinned} onClick={() => setMoveDay(day.lineId)}>
+              {weeks.length > 1 && <MenuItem disabled={days.length <= 1 || pinned} onClick={() => setMoveDay(day.lineId)}>
                 <ArrowRightLeft size={14} />Move to another week
               </MenuItem>}
-              {fullDayMenu && <MenuItem disabled={pinned} onClick={() => changeDayKind(day)}>
+              <MenuItem disabled={pinned} onClick={() => changeDayKind(day)}>
                 {day.isRestDay ? <><Dumbbell size={14} />Make it a workout</> : <><Moon size={14} />Make it a rest day</>}
-              </MenuItem>}
+              </MenuItem>
               <MenuItem destructive disabled={days.length <= 1 || pinned} onClick={() => setDeleteConfirmDay(day.lineId)}>
                 <Trash2 size={14} />{pinned ? 'Delete day (workout open)' : 'Delete day'}
               </MenuItem>
@@ -259,18 +248,14 @@ export function ProgramDayList({
             onChange={onDayChange}
             editing={{ ...editing, unsaved }}
             onCustomExerciseCreated={onCustomExerciseCreated}
-            restorableExerciseLineIds={restorableExerciseLineIds}
-            onRestoreExercise={onRestoreExercise}
             DayEditorComponent={DayEditor}
             getRepRangeMemory={getRepRangeMemory}
             selectedMuscle={selectedMuscle}
             onMuscleSelect={setSelectedMuscle}
           />}
         </div>
-        <div className={`modal-actions ${daySave.unsavedCount > 0 || saveProblem ? '' : 'dismiss-only'}`.trim()}>
+        <div className={`modal-actions ${daySave.unsavedCount > 0 ? '' : 'dismiss-only'}`.trim()}>
           {daySave.error && !daySave.review && <InlineError>{daySave.error}</InlineError>}
-          {saveProblem && !daySave.error && <InlineError className="pdl-save-problem">{saveProblem.message}</InlineError>}
-          {saveProblem && !daySave.error && daySave.unsavedCount === 0 && <Button variant="secondary" disabled={saveProblem.busy} onClick={saveProblem.onRetry}>Retry save</Button>}
           {/* Edits are held until this one save, so it leads while anything is unsaved. */}
           <Button variant={daySave.unsavedCount > 0 ? 'secondary' : 'primary'} onClick={closeModal}>Done</Button>
           {daySave.unsavedCount > 0 && <Button variant="primary" disabled={daySave.saving} onClick={daySave.requestSave}>

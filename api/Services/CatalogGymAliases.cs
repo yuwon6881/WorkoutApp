@@ -10,7 +10,7 @@ namespace Workout.Api.Services;
 /// library's default so nothing is guessed from silence.
 internal static class CatalogGymAliases
 {
-    private const string StackPrefix = "weight-stack-";
+    public const string StackPrefix = "weight-stack-";
 
     public static Dictionary<string, Guid> Apply(Dictionary<string, Guid> index, IReadOnlyList<CatalogExercise> shared, GymProfileView gym)
     {

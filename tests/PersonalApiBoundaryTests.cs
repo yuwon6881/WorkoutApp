@@ -65,16 +65,19 @@ public sealed class PersonalApiBoundaryTests
         var endpoints = app.Factory.Services.GetServices<EndpointDataSource>().SelectMany(s => s.Endpoints)
             .OfType<RouteEndpoint>().ToList();
         var marked = endpoints
-            .Where(e => PersonalApiTokenEndpoints.IsPersonalReadRoute(e) || PersonalApiTokenEndpoints.IsToolRunRoute(e))
+            .Where(e => PersonalApiTokenEndpoints.IsPersonalReadRoute(e) || PersonalApiTokenEndpoints.IsToolRunRoute(e) || PersonalApiTokenEndpoints.IsProgramCreationRoute(e))
             .Select(e => Regex.Replace(e.RoutePattern.RawText!, @"\{(\w+):[^}]+\}", "{$1}"))
             .ToHashSet();
 
         Assert.Contains(GatewayRun, marked);
         Assert.Contains(Gateway, marked);
         Assert.Equal(marked.Order(), documented.Order());
-        // Only the run route is a POST; every other documented operation is a read.
+        // The tool run and the three program routes are the only POSTs; every other documented operation is a read.
+        string[] posts = [GatewayRun, "/api/exercises/custom", PersonalApiProgramEndpoints.Check, PersonalApiProgramEndpoints.Create];
+        Assert.Equal(posts.Order(), endpoints.Where(e => PersonalApiTokenEndpoints.IsToolRunRoute(e) || PersonalApiTokenEndpoints.IsProgramCreationRoute(e))
+            .Select(e => e.RoutePattern.RawText!).Order());
         foreach (var path in spec.GetProperty("paths").EnumerateObject())
-            Assert.Equal(new[] { path.Name == GatewayRun ? "post" : "get" }, path.Value.EnumerateObject().Select(o => o.Name));
+            Assert.Equal(new[] { posts.Contains(path.Name) ? "post" : "get" }, path.Value.EnumerateObject().Select(o => o.Name));
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-import type { DraftWorkout, ImportDraft } from '../types';
+import type { DraftWorkout, ProgramDraft } from '../types';
 import { writtenMovementKey } from './draftExerciseSwap';
 import { workoutLabel } from './draftRecurrence';
 
@@ -8,7 +8,7 @@ type LinkedRow = { key: string; movement: string; slot: string };
 
 const linkKey = (group: string, role: string) => `${group}\u001f${role}`;
 
-function linkedRows(draft: Pick<ImportDraft, 'workouts'>): LinkedRow[] {
+function linkedRows(draft: Pick<ProgramDraft, 'workouts'>): LinkedRow[] {
   return draft.workouts.filter(day => !day.isRestDay).flatMap(day => day.exercises.flatMap(exercise => {
     const [group, role] = [clean(day.repeatGroup), clean(exercise.repeatRole)];
     return group && role ? [{ key: linkKey(group, role), movement: writtenMovementKey(exercise), slot: exercise.slotKey ?? exercise.lineId }] : [];
@@ -18,7 +18,7 @@ function linkedRows(draft: Pick<ImportDraft, 'workouts'>): LinkedRow[] {
 /// The links a saved program may keep although they name different exercises: the ones it already
 /// has, and the ones an exercise kept while it was swapped. Neither is a mislabelled link, and a
 /// change never travels along them (`draftRecurrence.ts`).
-function keptLinks(draft: Pick<ImportDraft, 'workouts'>, saved: Pick<ImportDraft, 'workouts'>): (key: string, movement: string) => boolean {
+function keptLinks(draft: Pick<ProgramDraft, 'workouts'>, saved: Pick<ProgramDraft, 'workouts'>): (key: string, movement: string) => boolean {
   const stored = linkedRows(saved);
   const slots = new Set(stored.map(row => `${row.key}\u001f${row.slot}`));
   const kept = new Set([...stored, ...linkedRows(draft).filter(row => slots.has(`${row.key}\u001f${row.slot}`))].map(row => `${row.key}\u001f${row.movement}`));
@@ -28,14 +28,14 @@ function keptLinks(draft: Pick<ImportDraft, 'workouts'>, saved: Pick<ImportDraft
 /// Ambiguous recurrence links, in the server's words (`api/Services/RepeatLinks.cs`), so the editor
 /// names them before saving refuses them: a link used twice on one day, or one day group and link
 /// naming different exercises. Of a saved program only the links an edit introduces are held to that.
-export function recurrenceIssues(draft: Pick<ImportDraft, 'workouts'>, saved?: Pick<ImportDraft, 'workouts'>): string[] {
+export function recurrenceIssues(draft: Pick<ProgramDraft, 'workouts'>, saved?: Pick<ProgramDraft, 'workouts'>): string[] {
   return recurrenceProblems(draft, saved).map(problem => problem.message);
 }
 
 /// One ambiguous link and the days that hold it, so a review can point at them.
 export type RecurrenceProblem = { message: string; role: string; dayIds: string[] };
 
-export function recurrenceProblems(draft: Pick<ImportDraft, 'workouts'>, saved?: Pick<ImportDraft, 'workouts'>): RecurrenceProblem[] {
+export function recurrenceProblems(draft: Pick<ProgramDraft, 'workouts'>, saved?: Pick<ProgramDraft, 'workouts'>): RecurrenceProblem[] {
   const kept = saved ? keptLinks(draft, saved) : () => false;
   const issues: RecurrenceProblem[] = [];
   const holders = new Map<string, Map<string, DraftWorkout>>();

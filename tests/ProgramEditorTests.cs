@@ -58,7 +58,7 @@ public sealed class ProgramEditorTests
         var exercise = new DraftExercise(Guid.NewGuid(), "Barbell bench press", exerciseId, null,
             [new DraftSet(8, 10, 8, 90, null, null, null)]);
         var idempotencyId = Guid.NewGuid();
-        var input = new ProgramEditorCreateInput(new ImportDraft("Custom plan", [Day("Upper", [exercise])]), idempotencyId);
+        var input = new ProgramEditorCreateInput(new ProgramDraft("Custom plan", [Day("Upper", [exercise])]), idempotencyId);
 
         var program = await h.ProgramEditor.CreateProgram(input, default);
 
@@ -79,7 +79,7 @@ public sealed class ProgramEditorTests
             new DraftExercise(Guid.NewGuid(), "Exercise", null, new string('n', 1000), [])).ToList(), week)).ToList();
 
         var error = await Assert.ThrowsAsync<DomainException>(() => h.ProgramEditor.CreateProgram(
-            new ProgramEditorCreateInput(new ImportDraft("Plan", days)), default));
+            new ProgramEditorCreateInput(new ProgramDraft("Plan", days)), default));
 
         Assert.Equal(413, error.Status);
     }
@@ -89,11 +89,11 @@ public sealed class ProgramEditorTests
     {
         await using var h = await Harness.Create();
         await h.SignIn();
-        var gaps = new ImportDraft("Gapped plan", [Day("Day 1", [], 1), Day("Day 3", [], 3)]);
+        var gaps = new ProgramDraft("Gapped plan", [Day("Day 1", [], 1), Day("Day 3", [], 3)]);
         Assert.Equal(422, (await Assert.ThrowsAsync<DomainException>(() => h.ProgramEditor.CreateProgram(
             new ProgramEditorCreateInput(gaps), default))).Status);
 
-        var duplicateBlockName = new ImportDraft("Duplicate blocks", [
+        var duplicateBlockName = new ProgramDraft("Duplicate blocks", [
             Day("Day 1", [], 1),
             Day("Day 2", [], 2) with { BlockId = Guid.NewGuid() }
         ]);
@@ -103,7 +103,7 @@ public sealed class ProgramEditorTests
         var unmappedExercise = new DraftExercise(Guid.NewGuid(), "Not selected", null, null,
             [new DraftSet(8, 10, 8, 90, null, null, null)]);
         Assert.Equal(422, (await Assert.ThrowsAsync<DomainException>(() => h.ProgramEditor.CreateProgram(
-            new ProgramEditorCreateInput(new ImportDraft("Unmapped plan", [Day("Upper", [unmappedExercise])])), default))).Status);
+            new ProgramEditorCreateInput(new ProgramDraft("Unmapped plan", [Day("Upper", [unmappedExercise])])), default))).Status);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class ProgramEditorTests
     {
         await using var h = await Harness.Create();
         await h.SignIn();
-        var mismatchedWeek = new ImportDraft("Mixed identities", [
+        var mismatchedWeek = new ProgramDraft("Mixed identities", [
             Day("Day 1", [], 1),
             Day("Day 2", [], 1) with { WeekId = Guid.NewGuid() }
         ]);
@@ -131,7 +131,7 @@ public sealed class ProgramEditorTests
         var exerciseId = await h.ExerciseId("bench-press");
         var exercise = new DraftExercise(Guid.NewGuid(), "Barbell bench press", exerciseId, null,
             [new DraftSet(8, 10, 8, 90, null, null, null)], RestSeconds: 120);
-        var input = new ProgramEditorCreateInput(new ImportDraft("Rest plan", [Day("Upper", [exercise])]));
+        var input = new ProgramEditorCreateInput(new ProgramDraft("Rest plan", [Day("Upper", [exercise])]));
 
         var program = await h.ProgramEditor.CreateProgram(input, default);
         var template = Assert.Single(program.Workouts);

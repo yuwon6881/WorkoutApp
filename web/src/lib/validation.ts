@@ -1,4 +1,4 @@
-import type { Exercise, DraftWorkout, ImportDraft, LoggedSet, Session, SetPrescription, TemplateExercise } from '../types';
+import type { Exercise, DraftWorkout, ProgramDraft, LoggedSet, Session, SetPrescription, TemplateExercise } from '../types';
 import { MAX_DAYS_PER_WEEK } from './programLimits';
 import { MAX_SET_SECONDS } from './setDuration';
 
@@ -152,9 +152,9 @@ export function validateDraftWorkout(day: DraftWorkout, catalog?: readonly Exerc
 }
 
 export function validateProgramEditorDocument(
-  document: ImportDraft,
+  document: ProgramDraft,
   requireCatalogExercises = false,
-  /// An imported program may repeat a block name across separate blocks; only a new one is held to unique names.
+  /// A program from a document may repeat a block name across separate blocks; only a new one is held to unique names.
   requireUniqueBlockNames = true,
   catalog?: readonly Exercise[],
   /// Whether a day must state an effort for every working set. A program from a document may leave it

@@ -100,7 +100,21 @@ export function createBackStack(history: HistoryLike, target: Target, currentPat
     navigate(path) {
       whenSettled(() => {
         if (path === currentPath()) return;
-        history.pushState({ overlayDepth: 0, appDepth: appDepth() + 1 }, '', path);
+        const open = overlays.filter(overlay => overlay.pushed);
+        if (open.length === 0) {
+          history.pushState({ overlayDepth: 0, appDepth: appDepth() + 1 }, '', path);
+          return;
+        }
+        // An item in an open sheet navigated. The sheet closes right after, and giving back its entry
+        // then would undo this navigation, so the new address takes the entries over instead.
+        open.forEach(overlay => { overlay.pushed = false; });
+        for (let extra = open.length - 1; extra > 0; extra -= 1) {
+          pendingBacks += 1;
+          history.back();
+        }
+        whenSettled(() => history.replaceState({ overlayDepth: 0, appDepth: appDepth() }, '', path));
+        // One that stays open gets an entry of its own again, so Back still closes it first.
+        setTimeout(() => open.forEach(pushOverlayEntry), REFUSED_CLOSE_CHECK_MS);
       });
     },
     onNavigate(listener) {

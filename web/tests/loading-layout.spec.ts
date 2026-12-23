@@ -4,7 +4,7 @@ import { signIn } from './signIn';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-type SkeletonView = 'exercises' | 'body' | 'program' | 'import' | 'settings';
+type SkeletonView = 'exercises' | 'body' | 'program' | 'settings';
 
 const SCREENSHOT_WIDTHS = new Set([320, 768, 1024, 1440]);
 
@@ -27,7 +27,6 @@ async function checkSkeleton(page: Page, info: TestInfo, view: SkeletonView) {
           muscleColumns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
           settingsColumns: settingsShell ? getComputedStyle(settingsShell).gridTemplateColumns.split(' ').length : 0,
           settingsNavDisplay: settingsNav ? getComputedStyle(settingsNav).display : '',
-          uploadCount: element.querySelectorAll('.view-skeleton-upload, .view-skeleton-external').length,
           slotCount: element.querySelectorAll('.view-skeleton-slot, .view-skeleton-library-card').length,
           view: current
         };
@@ -36,7 +35,6 @@ async function checkSkeleton(page: Page, info: TestInfo, view: SkeletonView) {
       if (view === 'exercises') expect(geometry.cardsColumns).toBe(width < 640 ? 1 : width <= 1190 ? 2 : 3);
       if (view === 'body') expect(geometry.muscleColumns).toBe(width < 1024 ? 1 : 2);
       if (view === 'program') { expect(geometry.cardsColumns).toBe(1); expect(geometry.slotCount).toBe(4); }
-      if (view === 'import') expect(geometry.uploadCount).toBe(2);
       if (view === 'settings') {
         expect(geometry.settingsColumns).toBe(width < 1024 ? 1 : 2);
         expect(geometry.settingsNavDisplay).toBe('grid');
@@ -82,20 +80,6 @@ test('programs loading matches active slot and library card layout', async ({ pa
     await checkSkeleton(page, info, 'program');
   } finally { release(); }
   await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
-});
-
-test('import loading renders stacked source panels without overflow', async ({ page }, info) => {
-  await signIn(page);
-  const active = await (await page.request.get('/api/workouts/active')).json();
-  if (active) await page.request.post(`/api/workouts/${active.id}/discard`, { headers: { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin } });
-  let release!: () => void;
-  const ready = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/\/assets\/Import-[^/]+\.js$/, async route => { await ready; await route.continue(); });
-  try {
-    await page.goto('/import', { waitUntil: 'domcontentloaded' });
-    await checkSkeleton(page, info, 'import');
-  } finally { release(); }
-  await expect(page.getByRole('heading', { name: 'Import a program', exact: true })).toBeVisible();
 });
 
 test('settings loading mirrors account card, section nav, and panels across breakpoints', async ({ page }, info) => {

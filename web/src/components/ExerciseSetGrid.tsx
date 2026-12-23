@@ -5,7 +5,7 @@ import { targetReserve } from '../lib/liveAdjustment';
 import { targetRirLabel } from '../lib/training';
 import { toggleRepMode, usesRepRange } from '../lib/repMode';
 import { useTrackRir } from '../lib/trackRir';
-import { getSetType, hasOpenReps } from '../lib/importSetTypes';
+import { getSetType, hasOpenReps } from '../lib/setTypes';
 import { withSetAdded, withSetType } from '../lib/setEditing';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -14,9 +14,9 @@ import { RpeControl } from './ui/RpeControl';
 import { SetTypeSelect } from './ui/SetTypeSelect';
 import { SwipeableRow } from './ui/SwipeableRow';
 import { WarmupRirNote } from './ui/WarmupRirNote';
-import { ImportSetNotes } from './ImportSetNotes';
+import { SetNoteList } from './SetNoteList';
 import './SetPrescriptionGrid.css';
-import './ImportExerciseSets.css';
+import './ExerciseSetGrid.css';
 
 /// An exercise's planned sets: the column labels are printed once above rows of one height, so the
 /// type, the reps, the effort and the remove button line up from set to set.
@@ -147,7 +147,7 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
           </li>;
         })}
       </ol>
-      <ImportSetNotes sets={exercise.sets} />
+      <SetNoteList sets={exercise.sets} />
     </div>
     <div className="import-set-footer iex-set-footer">
       <Button variant="secondary" className="import-add-set iex-add-set" disabled={exercise.sets.length >= 24} onClick={addSet}>

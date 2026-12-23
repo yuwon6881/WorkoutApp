@@ -9,7 +9,7 @@ namespace Workout.Tests;
 public sealed class PercentageProgramStartTests
 {
     [Fact]
-    public async Task Imported_top_and_backoff_rows_keep_separate_prescriptions_when_started()
+    public async Task Printed_top_and_backoff_rows_keep_separate_prescriptions_when_started()
     {
         await using var h = await Harness.Create();
         await h.SignIn();
@@ -20,15 +20,14 @@ public sealed class PercentageProgramStartTests
         await Log(h, prior.Id, bench, "Barbell Bench Press", 90, 4);
 
         const string file = """
-            {"version":1,"program":{"name":"Powerbuilding sample","days":[{"key":"d1","week":1,"name":"Full Body","exercises":[
-              {"sourceName":"Barbell Bench Press","sets":[{"warmup":true},{"repMin":4,"repMax":4,"loadText":"80-85% 1RM","targetRpe":8.5,"restText":"3-4 MIN"}]},
+            {"version":2,"program":{"name":"Powerbuilding sample","days":[{"week":1,"name":"Full Body","exercises":[
+              {"sourceName":"Barbell Bench Press","sets":[{"type":"warmup"},{"repMin":4,"repMax":4,"loadText":"80-85% 1RM","targetRpe":8.5,"restText":"3-4 MIN"}]},
               {"sourceName":"Barbell Bench Press","sets":[{"repMin":6,"repMax":6,"loadText":"75-80% 1RM","targetRpe":7,"restText":"1-2 MIN"},
                 {"repMin":6,"repMax":6,"loadText":"75-80% 1RM","targetRpe":7,"restText":"1-2 MIN"}]}
             ]}]}}
             """;
-        var imports = h.Imports();
-        var draft = await imports.CreateExternalImport(file, "sample.json", default);
-        var program = await imports.Accept(draft.Id, default, draft.Revision);
+        var result = await h.Documents().Create(file, Guid.NewGuid(), default);
+        var program = await h.Programs.Get(result.Created!.ProgramId, default);
         await h.Programs.SetActive(program.Id, true, program.Revision, default);
         var session = await h.Workouts.Start(program.Workouts.Single().Id, null, default);
         Assert.Equal(2, session.Exercises.Count);

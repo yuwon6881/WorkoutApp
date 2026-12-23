@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftExercise, DraftSet, DraftWorkout, ImportDraft } from '../types';
+import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft } from '../types';
 import { editableSnapshot, findOccurrences, previewReach, type UnsavedExercise } from './exerciseEditScope';
 import { applyExerciseEdits, mergeEditedFields, needsReview, pendingEdits, reviewDefaultScope } from './exerciseBatchEdit';
 
@@ -20,7 +20,7 @@ const day = (lineId: string, blockId: string, exercises: DraftExercise[]): Draft
 });
 
 // Squat and bench each printed on day one and again on day two; deadlift only once.
-const draft = (): ImportDraft => ({
+const draft = (): ProgramDraft => ({
   programName: 'Program',
   workouts: [
     day('d1', 'A', [exercise('d1-squat', 'Squat'), exercise('d1-bench', 'Bench Press'), exercise('d1-dead', 'Deadlift')]),
@@ -28,11 +28,11 @@ const draft = (): ImportDraft => ({
   ]
 });
 
-const find = (value: ImportDraft, lineId: string) =>
+const find = (value: ProgramDraft, lineId: string) =>
   value.workouts.flatMap(workout => workout.exercises).find(item => item.lineId === lineId)!;
 const held = (saved: DraftExercise, patch: Partial<DraftExercise>): UnsavedExercise =>
   ({ base: editableSnapshot(saved), draft: { ...saved, ...patch } });
-const edits = (value: ImportDraft, entries: [string, Partial<DraftExercise>][]) => {
+const edits = (value: ProgramDraft, entries: [string, Partial<DraftExercise>][]) => {
   const unsaved = new Map(entries.map(([lineId, patch]) => [lineId, held(find(value, lineId), patch)]));
   return pendingEdits(value.workouts[0].exercises, unsaved, (base, edited) => previewReach(value, base, edited));
 };

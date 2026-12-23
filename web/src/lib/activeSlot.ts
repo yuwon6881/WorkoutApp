@@ -1,4 +1,4 @@
-import type { DraftExercise, DraftSet, DraftWorkout, ImportDraft, Program, ProgramProgress, ProgramSummary, SetPrescription, Template } from '../types';
+import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft, Program, ProgramProgress, ProgramSummary, SetPrescription, Template } from '../types';
 
 /// The active slot holds one program or one standalone workout. Library items carry no run
 /// state: leaving the slot forgets progress, so only the active holder is ever "in progress".
@@ -66,9 +66,9 @@ export function toDraftSet(set: SetPrescription): DraftSet {
 }
 
 /// A saved program read back into the editor's document shape so the library can show it in
-/// the same timeline the builder and import review use. Ids are stable so expanding a day and
+/// the same timeline the builder and the program editor use. Ids are stable so expanding a day and
 /// re-rendering keep the same rows.
-export function programToDraft(program: Program): ImportDraft {
+export function programToDraft(program: Program): ProgramDraft {
   const workouts: DraftWorkout[] = [...program.workouts]
     .sort((left, right) => left.week - right.week || left.position - right.position)
     .map(templateToDraft);

@@ -1,6 +1,6 @@
 import type { Exercise } from '../types';
 
-/// A program day, import-review day or editor draft exercise: only the catalog link, the written
+/// A program day or editor draft exercise: only the catalog link, the written
 /// name and which sets are warm-ups decide its credits.
 export type PlannedExercise = { exerciseId: string | null; sourceName: string; name?: string; sets: { warmup: boolean }[] };
 export type PlannedMuscleCredit = { muscle: string; sets: number };

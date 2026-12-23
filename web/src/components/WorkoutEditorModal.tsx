@@ -17,7 +17,7 @@ import { ExercisePrescriptionCard } from './ExercisePrescriptionCard';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
 import { useOpenExercise } from './useOpenExercise';
 import { useRepRangeMemory } from './useRepRangeMemory';
-import './ImportReviewSurface.css';
+import './ProgramDaySurface.css';
 
 const messageOf = (failure: unknown, fallback: string) => failure instanceof ApiError ? failure.message : fallback;
 
@@ -163,7 +163,6 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
               key={line}
               exercise={exercise}
               onChange={next => setExercises(current => current.map(item => item.lineId === line ? next : item))}
-              keepWrittenName={false}
               open={openId === line}
               onToggle={heading => toggle(line, heading)}
               exercises={exercises}

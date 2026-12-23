@@ -1,6 +1,6 @@
 import { Select } from './Select';
-import type { SetType } from '../../lib/importSetTypes';
-import { setTypeOptions } from '../../lib/importSetTypes';
+import type { SetType } from '../../lib/setTypes';
+import { setTypeOptions } from '../../lib/setTypes';
 import './SetTypeSelect.css';
 
 const SHORT_LABELS: Record<SetType, string> = {

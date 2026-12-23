@@ -11,11 +11,12 @@ public static class PersonalApiTokenEndpoints
 {
     private const string Prefix = "wkt_pat_";
     private const string TokenRequestKey = "personal-api-token-request";
-    private const string ToolRunKey = "personal-api-tool-run";
+    private const string ReadOnlyPostKey = "personal-api-read-only-post";
     private sealed class Allowed;
-    // A distinct marker, so the one POST a token may make cannot be granted by the read marker.
+    // Distinct markers, so a POST a token may make can never be granted by the read marker.
     private sealed class ToolRun;
-    public sealed record CreateToken(string? Name, int? ExpiresInDays);
+    private sealed record ProgramCreation(bool SavesNothing);
+    public sealed record CreateToken(string? Name, int? ExpiresInDays, bool CanCreatePrograms = false);
 
     public static RouteHandlerBuilder AllowPersonalToken(this RouteHandlerBuilder route)
         => route.WithMetadata(new Allowed());
@@ -23,14 +24,27 @@ public static class PersonalApiTokenEndpoints
     public static RouteHandlerBuilder AllowPersonalToolRun(this RouteHandlerBuilder route)
         => route.WithMetadata(new ToolRun());
 
+    /// A POST open only to a token created with "Allow creating programs". A route that saves nothing
+    /// (the program check) says so and reads under the read gate.
+    public static RouteHandlerBuilder AllowPersonalProgramCreation(this RouteHandlerBuilder route, bool savesNothing = false)
+        => route.WithMetadata(new ProgramCreation(savesNothing));
+
     public static bool IsPersonalReadRoute(Endpoint endpoint) => endpoint.Metadata.GetMetadata<Allowed>() is not null;
     public static bool IsToolRunRoute(Endpoint endpoint) => endpoint.Metadata.GetMetadata<ToolRun>() is not null;
+    public static bool IsProgramCreationRoute(Endpoint endpoint) => endpoint.Metadata.GetMetadata<ProgramCreation>() is not null;
 
     /// True once a personal bearer token has authenticated this request.
     public static bool IsTokenRequest(HttpContext http) => http.Items.ContainsKey(TokenRequestKey);
 
-    /// True for an authenticated token request to the tool run route, which reads under the read gate.
-    public static bool IsToolRunRequest(HttpContext http) => http.Items.ContainsKey(ToolRunKey);
+    /// The personal token behind this request, for the routes that only a token may use.
+    public static Guid RequireToken(HttpContext http, string message)
+    {
+        Validation.Require(http.Items.TryGetValue(TokenRequestKey, out var id) && id is Guid, message, 403);
+        return (Guid)http.Items[TokenRequestKey]!;
+    }
+
+    /// True for an authenticated token POST that only reads (a tool run or a program check), which takes the read gate.
+    public static bool IsReadOnlyPost(HttpContext http) => http.Items.ContainsKey(ReadOnlyPostKey);
 
     public static bool HasPersonalBearer(HttpRequest request)
         => request.Headers[HeaderNames.Authorization].ToString()
@@ -52,11 +66,17 @@ public static class PersonalApiTokenEndpoints
         var endpoint = http.GetEndpoint();
         var isRead = HttpMethods.IsGet(http.Request.Method) && endpoint is not null && IsPersonalReadRoute(endpoint);
         var isToolRun = HttpMethods.IsPost(http.Request.Method) && endpoint is not null && IsToolRunRoute(endpoint);
-        Validation.Require(isRead || isToolRun, "Personal API tokens cannot access this operation.", 403);
-        http.Items[TokenRequestKey] = true;
-        if (isToolRun) http.Items[ToolRunKey] = true;
-        Validation.Require(limits.AllowToken(http, token!.Id), "This personal API token is sending too many requests.", 429);
+        var creation = HttpMethods.IsPost(http.Request.Method) ? endpoint?.Metadata.GetMetadata<ProgramCreation>() : null;
+        Validation.Require(isRead || isToolRun || creation is not null, "Personal API tokens cannot access this operation.", 403);
+        Validation.Require(creation is null || token!.CanCreatePrograms,
+            "This token can only read. In WorkoutApp, create a token with \"Allow creating programs\" under Settings, Connected apps.", 403);
+        http.Items[TokenRequestKey] = token!.Id;
+        if (isToolRun || creation is { SavesNothing: true }) http.Items[ReadOnlyPostKey] = true;
+        Validation.Require(limits.AllowToken(http, token.Id), "This personal API token is sending too many requests.", 429);
         db.CurrentUser = token.UserId;
+        if (creation is not null)
+            http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PersonalApiTokenEndpoints))
+                .LogInformation("Personal API token {TokenId} is using {Route}.", token.Id, (endpoint as RouteEndpoint)?.RoutePattern.RawText);
         var cutoff = now.AddHours(-1);
         if (token.LastUsedAt is null || token.LastUsedAt < cutoff)
         {
@@ -73,7 +93,7 @@ public static class PersonalApiTokenEndpoints
             var now = DateTime.UtcNow;
             return await db.PersonalApiTokens.AsNoTracking().Where(x => x.ExpiresAt == null || x.ExpiresAt > now)
                 .OrderByDescending(x => x.CreatedAt)
-                .Select(x => new { x.Id, x.Name, x.CreatedAt, x.ExpiresAt, x.LastUsedAt }).ToListAsync(ct);
+                .Select(x => new { x.Id, x.Name, x.CreatedAt, x.ExpiresAt, x.LastUsedAt, x.CanCreatePrograms }).ToListAsync(ct);
         });
         group.MapPost("", async (CreateToken input, AppDb db, HttpContext http, PersonalApiAccessLimits limits, CancellationToken ct) =>
         {
@@ -98,12 +118,13 @@ public static class PersonalApiTokenEndpoints
                 Name = name!,
                 Hash = AuthService.Hash(secret),
                 CreatedAt = now,
-                ExpiresAt = input.ExpiresInDays is int days ? now.AddDays(days) : null
+                ExpiresAt = input.ExpiresInDays is int days ? now.AddDays(days) : null,
+                CanCreatePrograms = input.CanCreatePrograms
             };
             db.PersonalApiTokens.Add(token);
             await db.SaveChangesAsync(ct);
             await tokenLock.Commit(ct);
-            return Results.Json(new { token.Id, token.Name, token.CreatedAt, token.ExpiresAt, token.LastUsedAt, Secret = secret },
+            return Results.Json(new { token.Id, token.Name, token.CreatedAt, token.ExpiresAt, token.LastUsedAt, token.CanCreatePrograms, Secret = secret },
                 statusCode: StatusCodes.Status201Created);
         });
         group.MapDelete("/{id:guid}", async (Guid id, AppDb db, CancellationToken ct) =>

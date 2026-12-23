@@ -37,12 +37,6 @@
   .view-skeleton-program-section > .view-skeleton-workouts { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
 }
 
-/* Import: its three numbered steps, then the drop zone. */
-.view-skeleton-import-head { display: grid; gap: 12px; }
-.view-skeleton-import { display: grid; gap: 22px; padding: 28px 32px; }
-.view-skeleton-step { display: flex; align-items: flex-start; gap: 14px; }
-.view-skeleton-upload { height: 180px; margin-left: 38px; border-radius: var(--radius-control); }
-
 /* Settings: the account, the menu, and the open section beside it. */
 .view-skeleton-account { display: flex; align-items: center; gap: 18px; min-height: 126px; margin-bottom: 6px; }
 .view-skeleton-account > .skeleton { flex: none; width: 52px; height: 52px; }
@@ -110,7 +104,6 @@
   .view-skeleton-library-card { padding: 16px; }
   .exercise-cards-skeleton { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .exercise-card-skeleton { height: 79px; padding: 0; background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
-  .view-skeleton-upload { margin-left: 0; }
   .view-skeleton-account { min-height: 121px; gap: 14px; margin-bottom: 2px; }
   .view-skeleton-account > .skeleton { width: 48px; height: 48px; }
   .view-skeleton-settings-card { padding-block: 0; }

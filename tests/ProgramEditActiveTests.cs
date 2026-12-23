@@ -325,11 +325,31 @@ public class ProgramEditActiveTests
         var progress = moved.Progress!;
         Assert.DoesNotContain(progress.Days, entry => entry.TemplateId == wk1B.Id);
         Assert.Contains(progress.Days, entry => entry.TemplateId == wk2A.Id && entry.Status == ProgramDayStatus.Pending);
-        Assert.Equal(Day(moved, "W1 B").Week, 2);
-        Assert.Equal(Day(moved, "W2 A").Week, 1);
+        Assert.Equal(2, Day(moved, "W1 B").Week);
+        Assert.Equal(1, Day(moved, "W2 A").Week);
         Assert.Equal(3, progress.TotalDays);
         // No orphaned progress rows remain for the day that left the week.
         Assert.False(await rig.H.Db.ProgramDayProgresses.AnyAsync(row => row.TemplateId == wk1B.Id));
+    }
+
+    [Fact]
+    public async Task A_pending_day_turns_into_a_rest_day_and_back_while_the_run_goes_on()
+    {
+        await using var rig = await Ready();
+        var program = await Active(rig);
+        await Complete(rig.H, Day(program, "W1 A").Id);
+        program = await rig.H.Programs.Get(program.Id, default);
+        var pending = Day(program, "W1 B");
+
+        var rested = await rig.H.ProgramEditor.UpdateProgram(program.Id, With(program, days =>
+            Replace(days, pending.Id, day => day with { IsRestDay = true, Name = "Rest day", Focus = null, Exercises = [] })), default);
+        Assert.Contains(rested.Progress!.Days, day => day.TemplateId == pending.Id && day.IsRestDay && day.Status == ProgramDayStatus.Pending);
+        Assert.Equal(1, rested.Progress.PassedDays);
+
+        var trained = await rig.H.ProgramEditor.UpdateProgram(rested.Id, With(rested, days =>
+            Replace(days, pending.Id, day => day with { IsRestDay = false, Name = "W1 B", Exercises = [Harness.Exercise(rig.Squat, "Back squat", Harness.Set(5, 5))] })), default);
+        Assert.Equal("Back squat", Day(trained, "W1 B").Exercises.Single().SourceName);
+        await rig.H.Workouts.Start(pending.Id, null, default);
     }
 
     [Fact]
@@ -344,6 +364,8 @@ public class ProgramEditActiveTests
             With(program, days => days.Where(day => day.Id != open.Id).ToList()), default));
         await Refused(rig.H.ProgramEditor.UpdateProgram(program.Id,
             With(program, days => Replace(days, open.Id, day => day with { Week = 2, PhaseWeek = 2 })), default));
+        await Refused(rig.H.ProgramEditor.UpdateProgram(program.Id,
+            With(program, days => Replace(days, open.Id, day => day with { IsRestDay = true, Exercises = [] })), default));
 
         var saved = await rig.H.ProgramEditor.UpdateProgram(program.Id,
             With(program, days => Replace(days, open.Id, day => Rename(day, "A (adjusted)"))), default);

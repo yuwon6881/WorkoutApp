@@ -186,7 +186,6 @@ export function mockBootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
     programs: [],
     activeProgram: null,
     activeWorkout: null,
-    imports: [],
     history: mockHistory(),
     ...overrides
   };

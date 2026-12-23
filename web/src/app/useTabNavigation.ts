@@ -4,7 +4,7 @@ import { haptic } from '../lib/platform';
 import { APP_LINK_EVENT, appLinkTab } from '../lib/appLinks';
 import { initialSettingsSection, SETTINGS_PATH, settingsPath, settingsSectionFromPath, type SettingsSectionId } from '../lib/settingsSections';
 
-export type Tab = 'overview' | 'program' | 'body' | 'exercises' | 'import' | 'settings';
+export type Tab = 'overview' | 'program' | 'body' | 'exercises' | 'settings';
 
 type Place = { tab: Tab; section: SettingsSectionId | null };
 
@@ -14,13 +14,16 @@ export const TAB_PATHS: Record<Tab, string> = {
   program: '/workouts',
   body: '/muscles',
   exercises: '/exercises',
-  import: '/import',
   settings: SETTINGS_PATH
 };
+
+/// The import screen's address, still held by old links and bookmarks. Its programs are in Workouts.
+const RETIRED_IMPORT_PATH = '/import';
 
 export function tabFromPath(pathname: string): Tab {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (normalized.startsWith(`${SETTINGS_PATH}/`)) return 'settings';
+  if (normalized === RETIRED_IMPORT_PATH) return 'program';
   const match = (Object.entries(TAB_PATHS) as Array<[Tab, string]>).find(([, path]) => path === normalized);
   return match?.[0] ?? 'overview';
 }
@@ -74,7 +77,7 @@ export function useTabNavigation() {
   const setSettingsSection = useCallback((section: SettingsSectionId | null) => {
     if (current.current.section === section) return;
     if (section) {
-      openedFromMenu.current = current.current.section === null;
+      openedFromMenu.current = current.current.tab === 'settings' && current.current.section === null;
       go({ tab: 'settings', section });
     } else if (openedFromMenu.current) {
       window.history.back();

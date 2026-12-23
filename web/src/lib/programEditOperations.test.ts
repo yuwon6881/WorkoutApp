@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftExercise, Exercise, ImportDraft, Program, Template } from '../types';
+import type { DraftExercise, Exercise, ProgramDraft, Program, Template } from '../types';
 import { programToDraft } from './activeSlot';
 
 import { selectDraftExercise, withExerciseResistance } from './draftExerciseSwap';
 import { applyExerciseEdit, type EditScope } from './exerciseEditScope';
-import { blankExercise, blankSet, cloneWeekDays, createEmptyProgramDraft, ensureStructureIds, groupWeeks, renumberDraft } from './importDraftWeeks';
-import { setTypeOptions, type SetType } from './importSetTypes';
+import { blankExercise, blankSet, cloneWeekDays, createEmptyProgramDraft, ensureStructureIds, groupWeeks, renumberDraft } from './programDraftWeeks';
+import { setTypeOptions, type SetType } from './setTypes';
 import { draftToProgramEdit } from './programEditLocks';
 import { toggleRepMode, usesRepRange } from './repMode';
 import { withSetAdded, withSetType } from './setEditing';
@@ -32,10 +32,10 @@ type Random = ReturnType<typeof random>;
 
 const add = (dice: Random): DraftExercise => {
   const chosen = dice.pick(catalog);
-  return selectDraftExercise({ ...blankExercise(), sets: [blankSet(), blankSet()] }, chosen, catalog, false);
+  return selectDraftExercise({ ...blankExercise(), sets: [blankSet(), blankSet()] }, chosen, catalog);
 };
 
-function start(dice: Random): ImportDraft {
+function start(dice: Random): ProgramDraft {
   const draft = ensureStructureIds(createEmptyProgramDraft());
   return { programName: 'Plan', workouts: draft.workouts.map((day, index) => index % 2 && !day.isRestDay ? { ...day, exercises: [add(dice), add(dice), add(dice)] }
     : day.isRestDay ? day : { ...day, exercises: [add(dice)] }) };
@@ -54,10 +54,10 @@ function editSets(exercise: DraftExercise, dice: Random): DraftExercise {
 }
 
 /// One thing a lifter can do on the edit page, through the same helpers the page uses.
-function step(draft: ImportDraft, dice: Random): ImportDraft {
+function step(draft: ProgramDraft, dice: Random): ProgramDraft {
   const day = dice.pick(draft.workouts.filter(item => !item.isRestDay));
   const exercise = dice.pick(day.exercises);
-  const inDay = (change: (exercises: DraftExercise[]) => DraftExercise[]): ImportDraft =>
+  const inDay = (change: (exercises: DraftExercise[]) => DraftExercise[]): ProgramDraft =>
     ({ ...draft, workouts: draft.workouts.map(item => item === day ? { ...item, exercises: change(item.exercises) } : item) });
   const scope = dice.pick<EditScope>(['occurrence', 'block', 'program']);
   switch (dice.upTo(9)) {
@@ -66,7 +66,7 @@ function step(draft: ImportDraft, dice: Random): ImportDraft {
     case 2: return inDay(list => pairLines(list, exercise.lineId, dice.pick(list).lineId));
     case 3: return inDay(list => unlinkLine(list, exercise.lineId));
     case 4: return inDay(list => moveLine(list, exercise.lineId, dice.pick([-1, 1] as const)));
-    case 5: return applyExerciseEdit(draft, exercise, selectDraftExercise(exercise, dice.pick(catalog), catalog, false), scope, catalog);
+    case 5: return applyExerciseEdit(draft, exercise, selectDraftExercise(exercise, dice.pick(catalog), catalog), scope, catalog);
     case 6: {
       const weeks = groupWeeks(draft);
       if (weeks.length > 3) return draft;
@@ -78,7 +78,7 @@ function step(draft: ImportDraft, dice: Random): ImportDraft {
   }
 }
 
-function problems(draft: ImportDraft): string[] {
+function problems(draft: ProgramDraft): string[] {
   const found: string[] = [];
   const invalid = validateProgramEditorDocument(draft, true, true, catalog, () => true);
   if (invalid) found.push(invalid);

@@ -4,7 +4,9 @@ import { Button } from './ui/Button'
 import { CardFeedback } from './ui/CardFeedback'
 import { Field } from './ui/Field'
 import { Select } from './ui/Select'
+import { SettingRow } from './ui/SettingRow'
 import { SettingRowsSkeleton } from './ui/SkeletonText'
+import { Switch } from './ui/Switch'
 import { call } from '../lib/api'
 
 interface TokenSummary {
@@ -13,6 +15,7 @@ interface TokenSummary {
   createdAt: string
   expiresAt: string | null
   lastUsedAt: string | null
+  canCreatePrograms: boolean
 }
 interface CreatedToken extends TokenSummary {
   secret: string
@@ -35,9 +38,17 @@ export function PersonalApiTokens() {
         <span className="integration-logo" aria-hidden="true"><KeyRound size={20} /></span>
         <div className="integration-card-title">
           <h3 id="personal-api-tokens-title">Personal API tokens</h3>
-          <span>Read-only access for external AI tools.</span>
+          <span>Let your own AI agent read your training, and create programs if you allow it.</span>
         </div>
       </header>
+      <section className="personal-token-guide" aria-labelledby="add-from-pdf-title">
+        <h4 id="add-from-pdf-title">Add a program from a PDF</h4>
+        <ol>
+          <li>Create a token with <strong>Allow creating programs</strong> on.</li>
+          <li>Give your AI agent the token and the API specification link.</li>
+          <li>Send it the PDF, spreadsheet or photo. It asks about anything unclear, then adds the program to your library.</li>
+        </ol>
+      </section>
       {open ? <PersonalApiTokenManager /> : (
         <div className="integration-actions">
           <Button onClick={() => setOpen(true)}>Manage tokens</Button>
@@ -52,6 +63,7 @@ function PersonalApiTokenManager() {
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [name, setName] = useState('')
   const [expiry, setExpiry] = useState('90')
+  const [canCreatePrograms, setCanCreatePrograms] = useState(false)
   const [composing, setComposing] = useState(false)
   const [created, setCreated] = useState<CreatedToken | null>(null)
   const [busy, setBusy] = useState(false)
@@ -71,13 +83,14 @@ function PersonalApiTokenManager() {
     if (busy || !name.trim()) return
     setBusy(true)
     setError('')
-    const input = { name: name.trim(), expiresInDays: expiry === 'never' ? null : Number(expiry) }
+    const input = { name: name.trim(), expiresInDays: expiry === 'never' ? null : Number(expiry), canCreatePrograms }
     try {
       const token = await call<CreatedToken>(tokenPath, 'POST', input)
       const { secret, ...summary } = token
       setTokens(current => [summary, ...(current ?? [])])
       setCreated({ ...summary, secret })
       setName('')
+      setCanCreatePrograms(false)
       setComposing(false)
     } catch (ex) {
       setError(ex instanceof Error ? ex.message : 'Could not create the token.')
@@ -114,7 +127,7 @@ function PersonalApiTokenManager() {
             <CheckCircle2 size={20} aria-hidden="true" />
             <div>
               <h4 id="created-token-title">“{created.name}” is ready</h4>
-              <p>Copy it now. It is shown only once.</p>
+              <p>Copy it now. It is shown only once.{created.canCreatePrograms && ' Give your AI agent the token and the link, then send it your program.'}</p>
             </div>
           </div>
           <CopyField label="Token" value={created.secret} />
@@ -129,7 +142,7 @@ function PersonalApiTokenManager() {
           <div className="personal-token-meta">
             <div className="personal-token-name">
               <strong>{token.name}</strong>
-              <span className="personal-token-access">Read only</span>
+              <span className="personal-token-access">{token.canCreatePrograms ? 'Can create programs' : 'Read only'}</span>
             </div>
             <span>{token.expiresAt ? 'Expires ' + dateLabel(token.expiresAt) : 'Never expires'} · {token.lastUsedAt ? 'Last used ' + dateLabel(token.lastUsedAt) : 'Not used yet'}</span>
           </div>
@@ -149,8 +162,12 @@ function PersonalApiTokenManager() {
             <Field label="Token name" value={name} onChange={event => setName(event.target.value)} maxLength={80} placeholder="e.g. Muse" autoComplete="off" required />
             <Select label="Expires after" value={expiry} onChange={setExpiry} options={expiryOptions} />
           </div>
+          <SettingRow label="Allow creating programs" descriptionId="token-can-create"
+            description="The agent can add programs and custom exercises to your library. It can never start, change or delete anything.">
+            <Switch label="Allow creating programs" describedBy="token-can-create" checked={canCreatePrograms} onChange={setCanCreatePrograms} />
+          </SettingRow>
           <div className="personal-token-actions">
-            {tokens.length > 0 && <Button onClick={() => setComposing(false)}>Cancel</Button>}
+            {tokens.length > 0 && <Button onClick={() => { setComposing(false); setCanCreatePrograms(false) }}>Cancel</Button>}
             <Button type="submit" variant="primary" disabled={busy || !name.trim()}>Create token</Button>
           </div>
         </form>

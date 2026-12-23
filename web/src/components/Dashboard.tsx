@@ -15,7 +15,6 @@ interface DashboardProps {
   data: Bootstrap;
   unconfirmed?: boolean;
   onProgram: () => void;
-  onImport: () => void;
   onResume: () => void;
   onSession: (s: Session) => void;
   onChanged: () => Promise<void>;

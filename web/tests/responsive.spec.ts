@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { signIn as auth } from './signIn';
 import { chooseTheme, openSettings, openSettingsSection } from './settingsMenu';
-import type { Exercise, ExerciseInsight, ImportView, MuscleBalanceView, ShellBootstrap } from '../src/types';
+import type { Exercise, ExerciseInsight, MuscleBalanceView, ShellBootstrap } from '../src/types';
 
 // Geometry checks use reduced motion so the swipe discovery animation cannot shift controls.
 test.use({ reducedMotion: 'reduce' });
@@ -147,7 +147,7 @@ async function checkLayout(page: Page, label: string) {
   expect(passiveButtons, `${label}: passive workout rows are not controls`).toEqual([]);
 }
 
-/// Everything that starts a workout, a program or an import now lives behind one New menu.
+/// Everything that starts a workout or a program lives behind one New menu.
 async function openNewMenu(page: Page, item: string) {
   await page.getByRole('button', { name: 'New', exact: true }).filter({ visible: true }).first().click();
   await page.getByRole('menuitem', { name: item, exact: true }).click();
@@ -789,25 +789,25 @@ for (const theme of ['dark', 'light']) {
     await expect(detail).toBeHidden();
 
     await navigate(page, 'Workouts');
-    await openNewMenu(page, 'Import a program');
-    await screenshot('import-upload');
-    // Creating an import is rate limited per session, as it should be, and every viewport shares one
-    // account here. The review screen is what this suite checks, so the first run creates the
-    // draft and the rest open the one that already exists.
-    // The list resumes a ready draft before its detail request has finished. Checking the heading
-    // immediately races that request and mistakes a saved draft for a missing one.
-    const importsResponse = await page.request.get('/api/imports');
-    expect(importsResponse.ok()).toBe(true);
-    const savedImports: ImportView[] = await importsResponse.json();
-    const savedDraft = savedImports.some(view => view.fileName === 'external-responsive.json'
-      && view.status === 'ready' && !view.error);
-    if (!savedDraft)
-      await page.getByLabel('Program JSON file').setInputFiles(resolve('tests', 'fixtures', 'external-responsive.json'));
-    await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible({ timeout: 60000 });
-    await screenshot('import-review');
+    // The same day in two weeks, so saving an exercise has another workout to ask about.
+    const editorHeaders = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+    const catalog = await (await page.request.get('/api/exercises')).json() as Exercise[];
+    const bench = catalog.find(item => item.name === 'Barbell bench press')!;
+    const plannedSet = { repMin: 5, repMax: 5, targetRpe: 8, restSeconds: 120 };
+    const editedProgram = `Responsive program ${Date.now()}`;
+    const createdProgram = await page.request.post('/api/programs', { headers: editorHeaders, data: { name: editedProgram,
+      workouts: [1, 2].map(week => ({ week, name: 'Bench day', exercises: [{ exerciseId: bench.id, sourceName: bench.name, sets: [plannedSet, plannedSet] }] })) } });
+    expect(createdProgram.ok(), await createdProgram.text()).toBeTruthy();
+    const { id: editedProgramId } = await createdProgram.json() as { id: string };
+    await page.reload();
+    await page.locator('.program-card, .library-program-card').filter({ hasText: editedProgram })
+      .getByRole('button', { name: `Actions for ${editedProgram}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit program', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Edit program', exact: true })).toBeVisible();
+    await screenshot('program-editor');
     const dayToggle = page.locator('.draft-day-summary').first();
     await dayToggle.click();
-    await screenshot('expanded-import-day-folded');
+    await screenshot('program-editor-day-folded');
     const firstFold = page.locator('.draft-day .exercise-fold').first();
     if (await firstFold.getAttribute('aria-expanded') === 'false') await firstFold.click();
     const setRows = page.locator('.draft-day .set-grid-row:visible');
@@ -820,11 +820,11 @@ for (const theme of ['dark', 'light']) {
       });
     }));
     expect(fieldsFit, 'expanded prescription controls fit inside their rows').toBe(true);
-    await screenshot('expanded-import-day');
+    await screenshot('program-editor-day');
     await cardScreenshot(page.locator('.draft-day .import-exercise').first(), 'prescription-card');
     const prescriptionCard = page.locator('.draft-day .import-exercise').first();
     await prescriptionCard.getByRole('button', { name: 'Range', exact: true }).click();
-    await screenshot('expanded-import-range');
+    await screenshot('program-editor-range');
     await prescriptionCard.getByRole('button', { name: 'Exact', exact: true }).click();
     await prescriptionCard.getByRole('textbox', { name: 'Description', exact: true }).fill('Responsive exercise edit preview');
     await expect(page.locator('.day-detail-modal').getByRole('button', { name: 'Save changes', exact: true })).toBeVisible();
@@ -838,6 +838,9 @@ for (const theme of ['dark', 'light']) {
     await exerciseScope.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    expect((await page.request.delete(`/api/programs/${editedProgramId}`, { headers: editorHeaders })).ok()).toBe(true);
+    // The page still lists the program it was not told about, so the later screens would show a deleted card.
+    await page.reload();
 
     await navigate(page, 'Overview');
     await screenshot('progress');

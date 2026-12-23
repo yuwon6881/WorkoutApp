@@ -1,5 +1,5 @@
 import type { LoggedSet, Session, SessionExercise, SetPrescription } from '../types';
-import { applySetType, getSetType, setTypeOptions, type SetType } from './importSetTypes';
+import { applySetType, getSetType, setTypeOptions, type SetType } from './setTypes';
 import { blankPrescription } from './workoutDraft';
 
 const ALL_SET_TYPES = setTypeOptions.map(option => option.value as SetType);

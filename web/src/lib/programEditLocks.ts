@@ -1,4 +1,4 @@
-import type { DraftWorkout, ImportDraft, Program, ProgramEditInput } from '../types';
+import type { DraftWorkout, ProgramDraft, Program, ProgramEditInput } from '../types';
 import { templateExerciseInput } from './activeSlot';
 
 /// What the active run has already used up. Weeks before the current week and the days passed in
@@ -9,7 +9,7 @@ export type ProgramEditLocks = {
   currentWeek: number;
   /// Days that can no longer be edited, moved, or removed.
   lockedDayIds: ReadonlySet<string>;
-  /// Days with an open workout: editable, but they cannot be removed or moved to another week.
+  /// Days with an open workout: editable, but they cannot be removed, moved to another week, or made a rest day.
   pinnedDayIds: ReadonlySet<string>;
   /// Weeks that hold at least one locked day, so they cannot be deleted or moved.
   historyWeeks: ReadonlySet<number>;
@@ -82,7 +82,7 @@ const describe = (day: DraftWorkout) => `Week ${day.week} "${day.name}"`;
 
 /// Why an edited program would break what the run already did, or null when it respects it.
 /// Mirrors the server's rules so a refused change never leaves the editor in an unsavable state.
-export function checkProgramEdit(original: ImportDraft, next: ImportDraft, locks: ProgramEditLocks): string | null {
+export function checkProgramEdit(original: ProgramDraft, next: ProgramDraft, locks: ProgramEditLocks): string | null {
   if (!hasLocks(locks)) return null;
   const edited = new Map(next.workouts.map(day => [day.lineId, day]));
   const known = new Map(original.workouts.map(day => [day.lineId, day]));
@@ -93,7 +93,8 @@ export function checkProgramEdit(original: ImportDraft, next: ImportDraft, locks
       if (after.week !== day.week || daySignature(after) !== daySignature(day)) return `${describe(day)} is already past, so it can't be changed.`;
     } else if (locks.pinnedDayIds.has(day.lineId)) {
       if (!after) return `${describe(day)} has a workout in progress. Finish or discard it before removing the day.`;
-      if (after.week !== day.week) return `${describe(day)} has a workout in progress, so it can't move to another week.`;
+      if (after.week !== day.week || after.isRestDay !== day.isRestDay)
+        return `${describe(day)} has a workout in progress, so it can't move to another week or become a rest day.`;
     }
   }
   for (const day of next.workouts) {
@@ -101,7 +102,7 @@ export function checkProgramEdit(original: ImportDraft, next: ImportDraft, locks
       return `Weeks before Week ${locks.currentWeek} are already past, so days can't be added or moved into them.`;
     }
   }
-  const orderOf = (draft: ImportDraft, week: number) => draft.workouts
+  const orderOf = (draft: ProgramDraft, week: number) => draft.workouts
     .filter(day => day.week === week && locks.lockedDayIds.has(day.lineId)).map(day => day.lineId).join('|');
   for (const week of locks.historyWeeks) {
     if (orderOf(original, week) !== orderOf(next, week)) return `Days already past in Week ${week} can't be reordered.`;
@@ -115,7 +116,7 @@ export function checkProgramEdit(original: ImportDraft, next: ImportDraft, locks
 /// Everything the save needs, in the shape the server reads. Days the program already has keep
 /// their identity; anything else is sent without an id and becomes a new day.
 export function draftToProgramEdit(
-  draft: ImportDraft,
+  draft: ProgramDraft,
   revision: number,
   knownDayIds: ReadonlySet<string>,
   idempotencyId: string
@@ -143,7 +144,7 @@ export function draftToProgramEdit(
 
 /// Training exercises of a day the lifter changed or added must come from the library, exactly as
 /// when a program is first built. Untouched days are left alone so older data never blocks a save.
-export function unmappedExerciseIn(original: ImportDraft, next: ImportDraft): string | null {
+export function unmappedExerciseIn(original: ProgramDraft, next: ProgramDraft): string | null {
   const before = new Map(original.workouts.map(day => [day.lineId, daySignature(day)]));
   for (const day of next.workouts) {
     if (day.isRestDay || before.get(day.lineId) === daySignature(day)) continue;
@@ -154,6 +155,6 @@ export function unmappedExerciseIn(original: ImportDraft, next: ImportDraft): st
 }
 
 /// Whether the edited document differs from what was loaded.
-export function isEdited(original: ImportDraft, next: ImportDraft): boolean {
+export function isEdited(original: ProgramDraft, next: ProgramDraft): boolean {
   return JSON.stringify(original) !== JSON.stringify(next);
 }

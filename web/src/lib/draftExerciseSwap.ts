@@ -2,7 +2,6 @@ import type { CustomExerciseCreated, DraftExercise, DraftSet, Exercise } from '.
 import { demoUrlForName } from './demoLinks';
 import { MAX_SUBSTITUTIONS } from './validation';
 import { resistanceModeFor } from './resistanceVariant';
-import { settleMovementQuestion } from './importUncertaintySettle';
 
 const key = (name: string) => name.trim().toLocaleLowerCase();
 export function resolveExercise(name: string, library: Exercise[]): Exercise | undefined {
@@ -40,9 +39,9 @@ export function withCountedTargets(sets: DraftSet[], replacement: Counted): Draf
   }));
 }
 
-export function selectDraftExercise(exercise: DraftExercise, replacement: Exercise, library: Exercise[], keepWrittenName: boolean): DraftExercise {
+export function selectDraftExercise(exercise: DraftExercise, replacement: Exercise, library: Exercise[]): DraftExercise {
   const swapping = !!exercise.exerciseId && exercise.exerciseId !== replacement.id;
-  const sourceName = swapping || !keepWrittenName || isPlaceholderName(exercise.sourceName) ? replacement.name : exercise.sourceName;
+  const sourceName = replacement.name;
   // A row just added holds the usual rep target, which nobody wrote for this exercise.
   const added = !exercise.exerciseId && isPlaceholderName(exercise.sourceName);
   const current: Counted = added ? { trackingMode: 'reps' } : swapping ? library.find(item => item.id === exercise.exerciseId) : undefined;
@@ -50,7 +49,6 @@ export function selectDraftExercise(exercise: DraftExercise, replacement: Exerci
   const next = { ...exercise, exerciseId: replacement.id, sourceName, demoUrl: demoUrlForName(exercise.demoLinks, sourceName),
     sets: withExerciseResistance(sets, replacement) };
   if (!swapping) return next;
-  next.uncertainty = settleMovementQuestion(next).uncertainty;
   const previous = library.find(item => item.id === exercise.exerciseId)?.name ?? exercise.sourceName;
   const seen = new Set([replacement.id, key(replacement.name)]);
   next.substitutions = [previous, ...(exercise.substitutions ?? [])].filter(name => {
@@ -78,7 +76,7 @@ export function customAsExercise(created: CustomExerciseCreated): Exercise {
   };
 }
 
-/** Keep written names as import provenance, but show the linked catalog name in program views. */
+/** A program keeps the name its author wrote; every view shows the linked library name. */
 export function draftExerciseName(exercise: DraftExercise, library: Exercise[]): string {
   return library.find(item => item.id === exercise.exerciseId)?.name ?? exercise.sourceName;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftExercise, DraftSet, DraftWorkout, ImportDraft } from '../types';
+import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft } from '../types';
 import { applyExerciseEdit, previewReach } from './exerciseEditScope';
 import { recurrenceIssues } from './recurrenceIssues';
 
@@ -20,11 +20,11 @@ const deadlift = (week: number) => day(week, 'Monday', 'lower-c', [exercise(`d${
 const squatB = (week: number, reps: number) => day(week, 'Wednesday', 'lower-b', [exercise(`b${week}`, 'Squat', [set(reps), set(reps), set(reps)], 'squat-volume')]);
 
 // The six-week program from the review: Monday's heavy squat every other week, Wednesday's volume squat weekly.
-const program = (): ImportDraft => ({
+const program = (): ProgramDraft => ({
   programName: 'Six weeks',
   workouts: [squatA(1, 5), squatB(1, 10), deadlift(2), squatB(2, 10), squatA(3, 4), squatB(3, 9), deadlift(4), squatB(4, 9), squatA(5, 3), squatB(5, 8), deadlift(6), squatB(6, 8)]
 });
-const find = (draft: ImportDraft, lineId: string) => draft.workouts.flatMap(w => w.exercises).find(e => e.lineId === lineId)!;
+const find = (draft: ProgramDraft, lineId: string) => draft.workouts.flatMap(w => w.exercises).find(e => e.lineId === lineId)!;
 
 describe('recurrence-aware program editing', () => {
   it('reaches weeks 3 and 5 for Monday squat and leaves every Wednesday squat out, naming why', () => {
@@ -97,7 +97,7 @@ describe('recurrence-aware program editing', () => {
 });
 
 describe('links of a program that is already saved', () => {
-  const swapped = (draft: ImportDraft, lineId: string) => {
+  const swapped = (draft: ProgramDraft, lineId: string) => {
     const next = structuredClone(draft);
     Object.assign(find(next, lineId), { sourceName: 'Front squat', exerciseId: 'front' });
     return next;

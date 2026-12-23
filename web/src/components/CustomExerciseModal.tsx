@@ -73,8 +73,8 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
     } catch (failure) {
       const alreadyCreated = createdDuringAttempt || createdExercise !== null;
       if (alreadyCreated) {
-        const reason = failure instanceof ApiError ? failure.message : 'The mapping request did not finish.';
-        setError(`The exercise was created, but the import could not map it. ${reason} Retry mapping; the same exercise will be reused.`);
+        const reason = failure instanceof ApiError ? failure.message : 'The request did not finish.';
+        setError(`The exercise was created, but it could not be linked here. ${reason} Try again; the same exercise will be reused.`);
       } else {
         setError(failure instanceof ApiError ? failure.message : 'The exercise could not be created. Check your connection and try again.');
       }

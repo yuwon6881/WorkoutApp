@@ -85,7 +85,6 @@ function mockBootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
     activeWorkout: null,
     history: { total: 0, page: 0, size: 20, sessions: [] },
     resources: { programs: true, templates: true },
-    imports: [],
     ...overrides
   };
 }

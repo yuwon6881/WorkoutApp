@@ -85,7 +85,7 @@ public sealed partial class ProgramEditorService
         return await programs.Get(id, ct);
     }
 
-    // An imported program may leave a working set's effort unstated, exactly as when it was created.
+    // A program an agent created may leave a working set's effort unstated, exactly as when it was created.
     private async Task ValidateChangedDays(List<PlannedDay> plan, ILookup<Guid, TemplateExercise> rows,
         bool requireWorkingRpe, CancellationToken ct)
     {

@@ -102,29 +102,11 @@ public sealed class CatalogMatchingDroppedWordsTests
     }
 
     [Fact]
-    public async Task A_trailing_machine_that_is_set_aside_is_flagged_and_never_offered_as_an_option()
-    {
-        Assert.Equal("machine", CatalogMatching.FindWithDropped(WithSeatedRow(), "Seated Row Machine")!.Dropped);
-        var uncertainty = new ImportUncertainty(true, "Which?", [new ImportOption("Machine", "Seated Row Machine")]);
-        Assert.Null(ExternalImportOptions.ForExercise(uncertainty, WithSeatedRow(), Row)!.Options);
-
-        await using var h = await Harness.Create();
-        await h.SignIn();
-        await h.Seed(new SeedExercise("seated-row", "Seated Row", "Back", "Cable", null));
-        var view = await h.Imports().CreateExternalImport(
-            "{\"version\":1,\"program\":{\"name\":\"P\",\"days\":[{\"key\":\"a\",\"week\":1,\"name\":\"A\",\"exercises\":["
-            + "{\"sourceName\":\"Seated Row Machine\",\"sets\":[{\"repMin\":8,\"repMax\":10}]}]}]}}", "p.json", default);
-        var exercise = view.Draft!.Workouts[0].Exercises[0];
-        Assert.Equal(await h.ExerciseId("seated-row"), exercise.ExerciseId);
-        Assert.Contains("machine", exercise.Uncertainty!.Reason);
-    }
-
-    private static Dictionary<string, Guid> WithSeatedRow()
+    public void A_trailing_machine_is_a_word_set_aside()
     {
         var library = Library();
-        var name = CatalogService.Normalize("Seated Row");
-        library[name] = Guid.NewGuid();
-        return library;
+        library[CatalogService.Normalize("Seated Row")] = Guid.NewGuid();
+        Assert.Equal("machine", CatalogMatching.FindWithDropped(library, "Seated Row Machine")!.Dropped);
     }
 
     [Theory]
@@ -133,7 +115,7 @@ public sealed class CatalogMatchingDroppedWordsTests
     [InlineData("Incline Press (Back Off)", null)]
     [InlineData("Incline Press (Chest)", null)]
     [InlineData("Smith Incline Press", "smith")]
-    public void Labels_the_import_already_handles_are_not_dropped_qualifiers(string written, string? dropped)
+    public void Labels_a_program_already_carries_are_not_dropped_qualifiers(string written, string? dropped)
         => Assert.Equal(dropped, CatalogMatching.FindWithDropped(Library(), written)!.Dropped);
 
     [Fact]
@@ -147,37 +129,6 @@ public sealed class CatalogMatchingDroppedWordsTests
     }
 
     [Fact]
-    public async Task A_movement_repeated_across_weeks_is_flagged_once()
-    {
-        await using var h = await Harness.Create();
-        await h.SignIn();
-        await h.Seed(new SeedExercise("incline", "Incline Press", "Chest", "Machine", null));
-        string Week(int week) => $"{{\"key\":\"w{week}\",\"week\":{week},\"name\":\"A\",\"exercises\":["
-            + "{\"sourceName\":\"Smith Machine Incline Press\",\"sets\":[{\"repMin\":8,\"repMax\":10}]}]}";
-        var view = await h.Imports().CreateExternalImport(
-            "{\"version\":1,\"program\":{\"name\":\"P\",\"days\":[" + Week(1) + "," + Week(2) + "," + Week(3) + "]}}", "p.json", default);
-        Assert.Equal(1, view.ReviewIssues!.Count(issue => issue.Code == "external_uncertainty"));
-    }
-
-    [Fact]
-    public void An_offered_option_must_spell_the_movement_with_nothing_set_aside()
-    {
-        var library = Library();
-        var wide = Guid.NewGuid();
-        var uncertainty = new ImportUncertainty(true, "Which grip?", [
-            new ImportOption("Wide", "Pull-Up (Wide Grip)"),
-            new ImportOption("Smith", "Smith Machine Incline Press"),
-            new ImportOption("Plain", "Pull Up")]);
-        var kept = ExternalImportOptions.ForExercise(uncertainty, library, Row)!.Options!;
-        Assert.Equal(["Plain"], kept.Select(option => option.Label));
-
-        var wideName = CatalogService.Normalize("Wide Grip Pull Up");
-        foreach (var key in CatalogMatching.LibraryKeys(wideName).Append(wideName)) library[key] = wide;
-        kept = ExternalImportOptions.ForExercise(uncertainty, library, Row)!.Options!;
-        Assert.Equal(["Wide", "Plain"], kept.Select(option => option.Label));
-    }
-
-    [Fact]
     public void A_bracketed_qualifier_the_library_name_carries_is_not_dropped()
     {
         var library = Library();
@@ -187,41 +138,6 @@ public sealed class CatalogMatchingDroppedWordsTests
     }
 
     [Fact]
-    public async Task An_import_flags_a_link_that_set_words_aside_and_leaves_a_whole_name_unflagged()
-    {
-        await using var h = await Harness.Create();
-        await h.SignIn();
-        await h.Seed(new SeedExercise("incline", "Incline Press", "Chest", "Machine", null),
-            new SeedExercise("bench", "Bench Press", "Chest", "Barbell", null));
-        static string Day(params string[] names) => "{\"version\":1,\"program\":{\"name\":\"P\",\"days\":[{\"key\":\"a\",\"week\":1,\"name\":\"A\",\"exercises\":["
-            + string.Join(",", names.Select(name => $"{{\"sourceName\":\"{name}\",\"sets\":[{{\"repMin\":8,\"repMax\":10}}]}}"))
-            + "]}]}}";
-
-        var view = await h.Imports().CreateExternalImport(Day("Smith Machine Incline Press", "Bench Press"), "p.json", default);
-
-        var exercises = view.Draft!.Workouts[0].Exercises;
-        Assert.Equal(await h.ExerciseId("incline"), exercises[0].ExerciseId);
-        Assert.True(exercises[0].Uncertainty!.Flag);
-        Assert.Contains("smith machine", exercises[0].Uncertainty!.Reason);
-        Assert.Null(exercises[1].Uncertainty);
-        Assert.Contains(view.ReviewIssues!, issue => issue.Code == "external_uncertainty" && issue.ExerciseLineId == exercises[0].LineId);
-        Assert.DoesNotContain(view.ReviewIssues!, issue => issue.Code == "external_uncertainty" && issue.ExerciseLineId == exercises[1].LineId);
-    }
-
-    [Fact]
     public void A_name_nothing_matches_has_no_link()
         => Assert.Null(CatalogMatching.FindWithDropped(Library(), "Zercher Carry"));
-
-    [Fact]
-    public void Dropped_words_flag_an_exercise_unless_the_file_already_flagged_it()
-    {
-        var id = Guid.NewGuid();
-        var flagged = ExternalImportOptions.FlagDroppedWords(null, "smith machine", id)!;
-        Assert.True(flagged.Flag);
-        Assert.Contains("smith machine", flagged.Reason);
-        var own = new ImportUncertainty(true, "Name cut off");
-        Assert.Same(own, ExternalImportOptions.FlagDroppedWords(own, "smith machine", id));
-        Assert.Null(ExternalImportOptions.FlagDroppedWords(null, null, id));
-        Assert.Null(ExternalImportOptions.FlagDroppedWords(null, "smith machine", null));
-    }
 }

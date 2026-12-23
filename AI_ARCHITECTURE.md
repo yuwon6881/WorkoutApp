@@ -21,7 +21,7 @@ Workout history filters and labels completed sessions using the invocation's IAN
 - One turn permits four tool rounds plus a final answer, eight read-tool calls, 12,000 characters per result, and 40,000 tool-result characters overall. Prompt history is bounded independently.
 - Each successful provider response atomically increments UTC daily chat usage, including responses preceding a later failure. `Ai:ChatDailyTokenLimit` defaults to 100,000 input + output tokens and is checked before each provider call. In-flight responses/concurrent turns can cross the threshold; this is an admission guard, not a strict prepaid spending cap.
 - Responses requests use `store: false`; encrypted reasoning items remain within the current loop. Chat model selection uses `OpenAi:Models:Chat`, then existing model fallbacks. Credentials remain server-side.
-- Existing scheduled import maintenance prunes completed turns older than `Retention:AiTurnRetentionDays` (default 90) and abandoned pending turns after ten minutes. Usage retains its existing scheduled sweep. Conversations survive panel closure; historical turns are retained for a finite period. `AskAiReviewSafety` adds indexed cleanup dates and records concurrency metadata; migrations run through normal deployment.
+- The daily maintenance sweep prunes completed turns older than `Retention:AiTurnRetentionDays` (default 90) and abandoned pending turns after ten minutes. Usage retains its existing scheduled sweep. Conversations survive panel closure; historical turns are retained for a finite period. `AskAiReviewSafety` adds indexed cleanup dates and records concurrency metadata; migrations run through normal deployment.
 
 ## Verification
 

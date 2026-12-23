@@ -9,7 +9,7 @@ public static class PerformanceEndpoints
     public static void MapPerformanceReads(this WebApplication app)
     {
         app.MapGet("/api/bootstrap/launch", async (AppDb db, ProgramService programs, WorkoutService workouts,
-            ImportService imports, CancellationToken ct) =>
+            CancellationToken ct) =>
         {
             var user = await db.Users.AsNoTracking().SingleAsync(row => row.Id == db.CurrentUser, ct);
             var (program, next) = await programs.UpNext(ct);
@@ -21,7 +21,7 @@ public static class PerformanceEndpoints
                 preferences = new { user.Unit, user.Theme, user.RestSeconds, user.RestAlerts, user.TrackRir },
                 activeWorkout, activeProgram = program, nextWorkout = next,
                 workoutHero = await WorkoutHeroReadService.Get(db, next?.Id, activeWorkout, ct),
-                imports = await imports.LaunchSummaries(ct),
+                imports = RetiredImports.None,
                 gym = await GymProfiles.Launch(db, ct),
                 navigationCounts = new { programs = await db.Programs.CountAsync(ct), templates = await db.Templates.CountAsync(day => day.ProgramId == null, ct) }
             };
