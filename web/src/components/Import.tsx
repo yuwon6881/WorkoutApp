@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Exercise, ImportDraft, ImportView } from '../types';
 import { ApiError, api } from '../lib/api';
 import { applyAttentionFix } from '../lib/importAttentionFixes';
@@ -43,6 +43,7 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
   const jsonFile = useRef<HTMLInputElement>(null);
   const reviewRef = useRef<HTMLElement>(null);
   const outlineRef = useRef<DraftOutlineHandle>(null);
+  const arriving = useRef(false);
 
   const handleComplete = useCallback((count: number) => {
     notify?.(`Import complete! Read ${count} workout days. Review your program below.`);
@@ -55,10 +56,16 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
       };
       window.addEventListener('focus', onFocus);
     }
-    window.setTimeout(() => {
-      reviewRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-    }, 150);
+    arriving.current = true;
   }, [notify]);
+
+  // A finished import starts at the top of its review. It is put there before it is first drawn:
+  // a scroll that runs afterwards moves a day out from under a finger already on it.
+  useLayoutEffect(() => {
+    if (!arriving.current || !reviewRef.current) return;
+    arriving.current = false;
+    reviewRef.current.scrollIntoView({ behavior: 'instant', block: 'start' });
+  }, [draft]);
 
   const pipeline = useImportPipeline({ setSelected, setDraft, onChanged, onComplete: handleComplete });
   /// Imports thrown away on this screen, or found finished elsewhere. The list prop is refreshed
@@ -194,7 +201,7 @@ export function ImportReview({ exercises, imports, onBack, onChanged, notify }: 
         onDropFile={dropped => { setSaveError(''); void pipeline.uploadExternal(dropped); }}
         onSubmitText={text => { setSaveError(''); void pipeline.uploadExternal(text); }} />}
 
-    {hasDraft && pipeline.progress && <p className="muted import-progress-line" role="status"><LiftLoader size="sm" />{pipeline.progress.label}…</p>}
+    {hasDraft && pipeline.progress && !pipeline.progress.settling && <p className="muted import-progress-line" role="status"><LiftLoader size="sm" />{pipeline.progress.label}…</p>}
     {hasDraft && pipeline.externalFailure && <ImportRejectedFile title="That file was not imported. The draft below is unchanged."
       failure={pipeline.externalFailure} onDismiss={pipeline.clearFailure} />}
     {pipeline.failure && <ImportFailureBanner failure={pipeline.failure} onDismiss={pipeline.clearFailure} />}

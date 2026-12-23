@@ -83,6 +83,50 @@ test('opens an issue at the exercise and saves a manual resolution', async ({ pa
   await expect(page.getByRole('button', { name: 'Accept and create program' })).toBeEnabled();
 });
 
+test.describe('finishing an import', () => {
+  test.use({ reducedMotion: 'no-preference' });
+  test('a tap made while the lists refresh opens the day', async ({ page }) => {
+    await signIn(page, 'e2e-responsive');
+    const launch = await (await page.request.get('/api/bootstrap/launch')).json();
+    const view: ImportView = { id: '00000000-0000-4000-8000-000000000094', status: 'ready', stage: 'done',
+      fileName: 'Finished.json', pages: 0, error: '', created: '2026-10-14T00:00:00Z', model: 'external',
+      unresolvedCount: 0, draft, unresolved: [], acceptable: true, programId: null, revision: 1, reviewIssues: [] };
+    launch.exercises = catalog;
+    let uploaded = false;
+    let release = () => { /* set below */ };
+    const refreshed = new Promise<void>(done => { release = done; });
+    const list = () => uploaded ? [view] : [];
+    await page.route('**/api/bootstrap/launch', async route => {
+      if (uploaded) await refreshed;
+      await route.fulfill({ json: { ...launch, imports: list() } });
+    });
+    await page.route('**/api/exercises', route => route.fulfill({ json: catalog }));
+    await page.route('**/api/imports', async route => {
+      if (uploaded) await refreshed;
+      await route.fulfill({ json: list() });
+    });
+    await page.route(`**/api/imports/${view.id}`, route => route.fulfill({ json: view }));
+    await page.route('**/api/imports/external', route => { uploaded = true; return route.fulfill({ json: view }); });
+    await page.goto('/import');
+    await page.getByLabel('Program JSON file').setInputFiles({ name: view.fileName, mimeType: 'application/json', buffer: Buffer.from('{}') });
+    const day = page.locator('.draft-day-summary').first();
+    await expect(day).toBeVisible();
+    await day.scrollIntoViewIfNeeded();
+    // The review can be used before the lists behind it have refreshed, so a finger may be down
+    // when they finish. Nothing may move out from under it.
+    const box = (await day.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    release();
+    await expect(page.getByText('Import complete!')).toBeVisible();
+    await page.waitForTimeout(700);
+    const after = (await day.boundingBox())!;
+    await page.mouse.up();
+    expect(Math.abs(after.y - box.y), 'the row stays where it was pressed').toBeLessThan(1);
+    await expect(page.locator('.day-detail-modal-body')).toBeVisible();
+  });
+});
+
 for (const motion of ['reduce', 'no-preference'] as const) {
   test.describe(`issue on a later exercise with many sets (${motion} motion)`, () => {
     test.use({ reducedMotion: motion });

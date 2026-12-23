@@ -6,7 +6,8 @@ import {
 } from '../lib/externalImport';
 
 /// A short inline busy state: what is being done and, where useful, to which file.
-export type ImportProgress = { label: string; detail: string };
+/// `settling` means the result is already on screen and only the lists behind it are refreshing.
+export type ImportProgress = { label: string; detail: string; settling?: boolean };
 
 export type ImportFailure = { message: string };
 
@@ -49,11 +50,11 @@ export function useImportPipeline({ setSelected, setDraft, onChanged, onComplete
 
   const advance = useCallback(async (view: ImportView) => {
     setSelected(view); setDraft(view.draft);
+    // The draft can be used from the moment it shows, so everything that announces or places it
+    // happens now. Nothing may change around it when the lists behind it finish refreshing.
+    setProgress(current => current && { ...current, settling: true });
+    if (view.status === 'ready') onComplete?.(view.draft?.workouts.length ?? 0);
     await onChanged();
-    if (view.status === 'ready') {
-      const count = view.draft?.workouts.length ?? 0;
-      onComplete?.(count);
-    }
   }, [onChanged, onComplete, setDraft, setSelected]);
 
   const drive = useCallback(async (action: () => Promise<void>) => {
