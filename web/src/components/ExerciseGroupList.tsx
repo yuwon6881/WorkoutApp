@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { DraftExercise } from '../types';
 import { adjacentSupersets } from '../lib/supersets';
 import { SupersetGroupHeader } from './SupersetTag';
-import './ImportDaySheet.css';
+import './ProgramDaySheet.css';
 
 /// An editor's exercises in order, with paired neighbours held together under one superset heading.
 export function ExerciseGroupList({ exercises, children }: {

@@ -4,7 +4,7 @@ This change improves mobile startup, ordinary workout saves, and optional featur
 
 ## Implemented behavior
 
-- `/api/bootstrap/shell` is additive; the full `/api/bootstrap` remains available to older clients. The shell returns account preferences, active workout, next-workout context, navigation counts, and import summaries. Catalog, template, and program details load when needed. Overview reads progress and history independently, without refetching supplied data.
+- `/api/bootstrap/shell` is additive; the full `/api/bootstrap` remains available to older clients. The shell returns account preferences, active workout, next-workout context, and navigation counts. Catalog, template, and program details load when needed. Overview reads progress and history independently, without refetching supplied data.
 - Account-scoped memory-only reads share in-flight requests with a concurrency limit of three. Account changes reject old reads; obsolete consumers cancel their requests. Resource generations retain unchanged data and revalidate changed resources. Refreshes protect newer local preferences and workout edits; durable recovery writes and server confirmation remain authoritative.
 - Transactional resource generations replace maximum-revision cache signatures. Rebuildable server-side PR/progress records publish within account transactions. Chronological PR summaries append ordinary completions and rebuild after deletions or backdated completions. Exact finish/start timestamp ties use a stable session-ID tie-breaker, including across 64-session pages. Progress rebuilds process 64-session batches. Warm active-set saves reuse completed-history baselines rather than scanning completed sets.
 - History lists use deterministic timestamp/ID cursors and summary rows. Expanded sessions load exercises and sets separately. Full history and mutation contracts remain compatible.
@@ -12,8 +12,8 @@ This change improves mobile startup, ordinary workout saves, and optional featur
 - Optional Nutrition context has one cancellation deadline across token acquisition and provider access, outside the account mutation lock.
 - Elapsed and rest display ticks are isolated in small components and pause display work when hidden. Deadlines and rest alerts continue to govern recovery. Search normalization/filtering is memoized and result rendering is deferred.
 - Sheet pointer writes and navigation indicator measurement coalesce into animation frames. Existing blur, easing, colors, transitions, and reduced-motion behavior remain in place.
-- Optional feature CSS loads before a lazy view renders, in deterministic cascade order. Prefetching uses intent plus one idle workout view and respects constrained connections. The service-worker static cache excludes optional import/settings/program dependencies and never caches API data.
-- Active import polling has one owner, shared reads, unchanged successful cadence, bounded failure backoff, and queued pipeline actions. Resume, visibility, and network refreshes are coalesced.
+- Optional feature CSS loads before a lazy view renders, in deterministic cascade order. Prefetching uses intent plus one idle workout view and respects constrained connections. The service-worker static cache excludes optional settings/program dependencies and never caches API data.
+- Resume, visibility, and network refreshes are coalesced.
 - Existing database counters now measure completed SQL execution duration rather than the pre-execution interceptor callback.
 
 ## Rebuildable read models

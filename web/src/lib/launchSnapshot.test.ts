@@ -10,7 +10,7 @@ function shell(overrides: Partial<ShellBootstrap> = {}): ShellBootstrap {
   return {
     account: { id: 'owner', displayName: 'Owner' },
     preferences: { unit: 'kg', theme: 'dark', restAlerts: true },
-    activeWorkout: null, activeProgram: null, imports: [],
+    activeWorkout: null, activeProgram: null,
     nextWorkout: null, navigationCounts: { programs: 1, templates: 2 },
     ...overrides
   };
@@ -30,12 +30,12 @@ afterEach(() => vi.unstubAllGlobals());
 describe('launch snapshot', () => {
   it('returns the summary saved by the same build', () => {
     saveLaunchSnapshot(shell(), now, '1.0.0+abc');
-    expect(readLaunchSnapshot(now + day)).toEqual(shell());
+    expect(readLaunchSnapshot(now + day)).toMatchObject(shell());
   });
 
   it('reads a summary written by an earlier build, so the first launch after an update is not blank', () => {
     saveLaunchSnapshot(shell(), now, '1.0.0+abc');
-    expect(readLaunchSnapshot(now)).toEqual(shell());
+    expect(readLaunchSnapshot(now)).toMatchObject(shell());
   });
 
   it('never reads a summary of another schema or one missing the parts the Overview needs', () => {
@@ -60,9 +60,9 @@ describe('launch snapshot', () => {
     expect(readLaunchSnapshot(now)).toBeNull();
   });
 
-  it('leaves import drafts to the live read', () => {
-    saveLaunchSnapshot(shell({ imports: [{ id: 'import' }] as ShellBootstrap['imports'] }), now, 'v');
-    expect(readLaunchSnapshot(now)?.imports).toEqual([]);
+  it('keeps the empty import list an earlier build reads after a rollback', () => {
+    saveLaunchSnapshot(shell(), now, 'v');
+    expect(readLaunchSnapshot(now)).toHaveProperty('imports', []);
   });
 
   it('is removed at sign-out and tolerates unreadable values', () => {

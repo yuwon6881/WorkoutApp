@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type HTMLAttributes } from 'react';
 import { ArrowRight, Library, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import type { Exercise, ImportDraft, ProgramSummary, Session, Unit } from '../types';
+import type { Exercise, ProgramDraft, ProgramSummary, Session, Unit } from '../types';
 import { ApiError, api } from '../lib/api';
 import { isProgramFinished, optimisticRunProgress, programToDraft } from '../lib/activeSlot';
 import { canResetProgramWeek } from '../lib/programDayState';
@@ -45,7 +45,7 @@ export function ActiveProgramCard({ program, exercises, unit, onStart, onPreview
   dragging: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
-  const [draft, setDraft] = useState<ImportDraft | null>(null);
+  const [draft, setDraft] = useState<ProgramDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const writes = useMemo(() => new ProgramDayWrites(api.updateTemplate, () => {}), [program.id]);

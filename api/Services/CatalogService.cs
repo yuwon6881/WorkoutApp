@@ -131,9 +131,9 @@ public sealed class CatalogService(AppDb db)
     /// Returns the catalog id for a written name, or null when nothing matches.
     /// An unmatched name stays unresolved; it is never guessed into a neighbouring exercise.
     /// Every name the library answers to, against the exercise it names. A caller with many names
-    /// to place — an import draft is a hundred of them — builds this once and asks it directly,
+    /// to place — a program document is a hundred of them — builds this once and asks it directly,
     /// rather than reading the whole catalog again for each name. It is never held between calls:
-    /// A reviewer can choose an exercise explicitly when an import name was not matched.
+    /// an exercise added in between must be found by the next one.
     public async Task<Dictionary<string, Guid>> MatchIndex(CancellationToken ct)
     {
         var built = new Dictionary<string, Guid>(StringComparer.Ordinal);

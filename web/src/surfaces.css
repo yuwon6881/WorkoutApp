@@ -35,7 +35,7 @@ h2{font-weight:640;letter-spacing:-.022em}
 .button.primary:active:not(:disabled){transform:scale(.98);filter:brightness(.94)}
 .button.secondary{background:var(--surface);border-color:var(--border)}
 :root:not([data-theme=light]) .button.secondary{background:var(--surface-raised);border-color:transparent}
-:root:not([data-theme=light]) :is(.exercise-load-settings,.card-feedback,.integration-stream,.irev-uncertainty-row) .button.secondary{background:var(--control-surface);border-color:var(--control-border)}
+:root:not([data-theme=light]) :is(.exercise-load-settings,.card-feedback,.integration-stream) .button.secondary{background:var(--control-surface);border-color:var(--control-border)}
 @media (hover:hover) and (pointer:fine){.button.secondary:hover:not(:disabled){border-color:var(--border-hover)}}
 .button.destructive{border-color:var(--red-border)}
 .button.tertiary{border-color:transparent}

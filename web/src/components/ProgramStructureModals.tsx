@@ -4,7 +4,7 @@ import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { AddWeekModal } from './AddWeekModal';
 import { MoveDayModal } from './MoveDayModal';
-import { isExerciseEmpty } from '../lib/importDraftWeeks';
+import { isExerciseEmpty } from '../lib/programDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import {InlineError} from './ui/InlineError';
 

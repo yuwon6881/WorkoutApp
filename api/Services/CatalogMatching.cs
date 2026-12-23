@@ -6,12 +6,12 @@ namespace Workout.Api.Services;
 /// each: "Pull-Up (Wide Grip)" is a pull-up, "DB Incline Press" is a dumbbell incline press, "Lat
 /// Pulldown (Wide Grip)" is a lat pulldown. Exact spelling was the only thing that matched, so a
 /// real program arrived with almost every name unlinked and every one of them had to be mapped by
-/// hand in review.
+/// hand.
 ///
 /// The steps below are ordered by how much they assume, and stop at the first hit. Each is a
 /// rewriting of how the same movement is written down — an abbreviation, a grip noted in brackets,
 /// a plural — never a judgement that two movements are close enough. A name this cannot place
-/// stays unresolved and keeps its wording, because an unlinked name a reviewer can map is worth
+/// stays unresolved and keeps its wording, because an unlinked name somebody can still link is worth
 /// more than a confident wrong one they will not notice.
 internal static class CatalogMatching
 {
@@ -54,7 +54,7 @@ internal static class CatalogMatching
 
     /// A match together with what it set aside. A match that discards words the written name carried
     /// ("Smith Machine Incline Press" settled on "Incline Press", "Row (Dumbbell)" on "Row") is useful
-    /// but not certain, so the import review flags it instead of presenting it as a spelling of the name.
+    /// but not certain, so it is offered as a candidate to confirm instead of presented as a spelling of the name.
     internal sealed record Link(Guid Id, string? Dropped);
 
     /// Stored in the index for a derived spelling two exercises share. A lookup that lands on it ends the
@@ -62,7 +62,8 @@ internal static class CatalogMatching
     /// ones the written name could mean.
     internal static readonly Guid Ambiguous = Guid.Empty;
 
-    private static Link? Resolve(Guid id, string? dropped) => id == Ambiguous ? null : new Link(id, dropped);
+    /// Whether the name is a spelling two exercises share, which is why nothing was linked.
+    public static bool IsAmbiguous(Dictionary<string, Guid> library, string name) => Locate(library, name, allowTail: true)?.Id == Ambiguous;
 
     /// A library entry that spells the whole written name with nothing set aside, not even a bracketed
     /// qualifier. For choices applied without a second look.
@@ -85,7 +86,7 @@ internal static class CatalogMatching
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
-    /// Leading words the import already carries through another route: "Pause" becomes pause sets on the
+    /// Leading words a program already carries through another route: "Pause" becomes pause sets on the
     /// linked movement, so setting it aside from the name loses nothing.
     private static string WithoutHandledWords(string dropped)
         => string.Join(' ', dropped.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word => word is not ("pause" or "paused")));
@@ -114,39 +115,48 @@ internal static class CatalogMatching
     }
 
     private static Link? FindLink(Dictionary<string, Guid> library, string name, bool allowTail)
+        => Locate(library, name, allowTail) is { } link && link.Id != Ambiguous ? link : null;
+
+    /// A name that leaves the movement to the reader ("Your Choice", "Weak Point 1").
+    public static bool LeavesChoice(string name)
+    {
+        var norm = CatalogService.Normalize(name);
+        return norm.Contains("your choice", StringComparison.Ordinal) || norm.Contains("weak point", StringComparison.Ordinal) ||
+            norm.Contains("pick one", StringComparison.Ordinal) || norm.Contains("choose one", StringComparison.Ordinal);
+    }
+
+    /// Where the search ends: at an exercise, at a spelling two exercises share (`Ambiguous`), or nowhere.
+    private static Link? Locate(Dictionary<string, Guid> library, string name, bool allowTail)
     {
         var norm = CatalogService.Normalize(name);
         if (norm.Length == 0) return null;
         // "Your Choice" and option selectors explicitly mean the document leaves the movement to the person.
         // Even if a generic "Squat" happens to be in a tenant's library, selecting it would erase that
         // choice and could change the prescribed movement.
-        if (norm.Contains("your choice", StringComparison.Ordinal) ||
-            norm.Contains("weak point", StringComparison.Ordinal) ||
-            norm.Contains("pick one", StringComparison.Ordinal) ||
-            norm.Contains("choose one", StringComparison.Ordinal)) return null;
+        if (LeavesChoice(name)) return null;
         // An exact full name comes first, followed by the same complete words in another order.
         // Do this before removing bracketed qualifiers or techniques from the written name.
-        if (library.TryGetValue(norm, out var exact)) return Resolve(exact, null);
+        if (library.TryGetValue(norm, out var exact)) return new Link(exact, null);
         // An expansion is not the written name: if the same words are claimed by more than one entry,
         // "DBs Row" must not settle on whichever of "DB Row" and "Dumbbell Row" its expansion spells.
-        if (library.TryGetValue(WordSetKey(norm), out var claimed) && claimed == Ambiguous) return null;
-        if (library.TryGetValue(Expand(norm), out var expanded)) return Resolve(expanded, null);
-        if (library.TryGetValue(WordSetKey(norm), out var wholeWords)) return Resolve(wholeWords, null);
-        if (library.TryGetValue("=" + norm.Replace(" ", "", StringComparison.Ordinal), out var wholeJoined)) return Resolve(wholeJoined, null);
+        if (library.TryGetValue(WordSetKey(norm), out var claimed) && claimed == Ambiguous) return new Link(Ambiguous, null);
+        if (library.TryGetValue(Expand(norm), out var expanded)) return new Link(expanded, null);
+        if (library.TryGetValue(WordSetKey(norm), out var wholeWords)) return new Link(wholeWords, null);
+        if (library.TryGetValue("=" + norm.Replace(" ", "", StringComparison.Ordinal), out var wholeJoined)) return new Link(wholeJoined, null);
         foreach (var variant in Variants(name))
-            if (library.TryGetValue(variant, out var id)) return Resolve(id, DroppedBracket(name, variant));
+            if (library.TryGetValue(variant, out var id)) return new Link(id, DroppedBracket(name, variant));
         // The same words in another order, or spelled another way ("Bent Over Barbell Row" is
         // "Barbell Bent-Over Row"; "Tricep" is "Triceps"). Still a spelling of one name.
         foreach (var variant in Variants(name))
-            if (library.TryGetValue(WordSetKey(variant), out var id)) return Resolve(id, DroppedBracket(name, variant));
+            if (library.TryGetValue(WordSetKey(variant), out var id)) return new Link(id, DroppedBracket(name, variant));
         // A document whose text layer lost its spaces ("WIDEGRIPLATPULLDOWN") still spells one name letter for letter.
         foreach (var variant in Variants(name))
-            if (library.TryGetValue("=" + variant.Replace(" ", "", StringComparison.Ordinal), out var id)) return Resolve(id, DroppedBracket(name, variant));
+            if (library.TryGetValue("=" + variant.Replace(" ", "", StringComparison.Ordinal), out var id)) return new Link(id, DroppedBracket(name, variant));
         // Only discard leading words after every whole-name spelling has been considered.
         if (allowTail)
             foreach (var (tail, dropped) in HeadTails(name))
                 if (library.TryGetValue(tail, out var id))
-                    return Resolve(id, NullIfEmpty(string.Join(" ", new[] { WithoutHandledWords(dropped), DroppedBracket(name, tail) }.Where(part => part is { Length: > 0 }))));
+                    return new Link(id, NullIfEmpty(string.Join(" ", new[] { WithoutHandledWords(dropped), DroppedBracket(name, tail) }.Where(part => part is { Length: > 0 }))));
         return null;
     }
 
@@ -161,11 +171,15 @@ internal static class CatalogMatching
     /// never collide with a literal name key.
     internal static string WordSetKey(string normalized)
     {
-        var words = Singular(Expand(normalized)).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => WordSpellings.TryGetValue(word, out var spelled) ? spelled : word)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var words = Words(normalized);
         return words.Count < 2 ? "" : "~" + string.Join(' ', words);
     }
+
+    /// The distinct words of a normalised name in the library's spelling, sorted.
+    internal static List<string> Words(string normalized)
+        => [.. Singular(Expand(normalized)).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => WordSpellings.TryGetValue(word, out var spelled) ? spelled : word)
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// One name as several equally faithful spellings of itself, most literal first. Every one is
     /// looked up exactly, so a variant only ever finds an entry that genuinely carries that name.

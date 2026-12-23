@@ -26,7 +26,7 @@ public sealed partial class WorkoutService
         {
             var home = original.Home;
             var source = original.Day;
-            var homeKey = ImportValidation.MovementKey(home.SourceName, home.Id);
+            var homeKey = ExerciseSlots.MovementKey(home.SourceName, home.Id);
             foreach (var (field, edit, description) in Parts(original))
             {
                 var targets = new List<FinishTarget>();
@@ -45,7 +45,7 @@ public sealed partial class WorkoutService
                         targets.Add(new(day.Id, label + " · no matching exercise", false, true, Reason: "This day has no exercise linked to this one."));
                     foreach (var row in slots)
                     {
-                        var sameMovement = ImportValidation.MovementKey(row.SourceName, row.Id) == homeKey;
+                        var sameMovement = ExerciseSlots.MovementKey(row.SourceName, row.Id) == homeKey;
                         var rowLabel = $"{label} · {row.SourceName} (exercise {slots.IndexOf(row) + 1})";
                         if (linked && !same)
                         {

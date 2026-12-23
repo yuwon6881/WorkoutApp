@@ -22,22 +22,26 @@ describe('ProgramDayList', () => {
       sourcePage: 1
     };
 
+    const week = {
+      week: 1,
+      sourceWeek: 1,
+      weekId: 'w-1',
+      blockId: 'b-1',
+      days: [day],
+      block: 'Block 1',
+      phases: ['Phase 1'],
+      pages: [1]
+    };
     const mockStructure = {
-      week: {
-        week: 1,
-        sourceWeek: 1,
-        weekId: 'w-1',
-        blockId: 'b-1',
-        days: [day],
-        block: 'Block 1',
-        phases: ['Phase 1'],
-        pages: [1]
-      },
+      week,
+      weeks: [week],
       canAddDay: true,
       duplicateDay: vi.fn(),
       reorderDay: vi.fn(),
       moveDayTo: vi.fn(),
       setDeleteConfirmDay: vi.fn(),
+      setMoveDay: vi.fn(),
+      changeDayKind: vi.fn(),
       addDay: vi.fn(),
       locks: NO_LOCKS,
       isDayLocked: () => false,
@@ -50,8 +54,7 @@ describe('ProgramDayList', () => {
     const editing = {
       save: vi.fn(async () => {}),
       saveAll: vi.fn(async () => {}),
-      reach: () => ({ block: [], program: [], excluded: [] }),
-      keepWrittenName: true
+      reach: () => ({ block: [], program: [], excluded: [] })
     };
 
     const markup = renderToStaticMarkup(createElement(ProgramDayList, {

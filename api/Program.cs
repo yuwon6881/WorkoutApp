@@ -86,8 +86,9 @@ builder.Services.AddHttpClient<IWorkoutPushSender, WorkoutFcmPushSender>(c => c.
 builder.Services.AddHttpClient<IWorkoutRestTaskQueue, CloudTasksRestAlertQueue>(c => c.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddSingleton<ICloudTaskTokenValidator, GoogleCloudTaskTokenValidator>();
 builder.Services.AddScoped<WorkoutRestAlertService>();
-builder.Services.AddScoped<ImportService>();
-builder.Services.AddHostedService<ImportCleanupWorker>();
+builder.Services.AddScoped<ProgramDocumentService>();
+builder.Services.AddScoped<RetentionService>();
+builder.Services.AddHostedService<RetentionWorker>();
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
@@ -127,6 +128,9 @@ builder.Services.AddSingleton<CentralIdentityReadiness>();
 builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddRateLimiter(o=>
 {
+    static RateLimitPartition<string> AccountWindow(HttpContext http,int permits)=>RateLimitPartition.GetFixedWindowLimiter(
+        http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
+        _=>new FixedWindowRateLimiterOptions { PermitLimit=permits,Window=TimeSpan.FromMinutes(5),QueueLimit=0 });
     o.RejectionStatusCode=429;
     // Without this a rejected request is an empty 429 and the app can only say "something went
     // wrong", which reads like a bug rather than a limit the user can simply wait out.
@@ -152,10 +156,8 @@ builder.Services.AddRateLimiter(o=>
     o.AddPolicy("ai-chat",http=>RateLimitPartition.GetFixedWindowLimiter(
         http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
         _=>new FixedWindowRateLimiterOptions { PermitLimit=20,Window=TimeSpan.FromMinutes(1),QueueLimit=0 }));
-    o.AddPolicy("external-import",http=>RateLimitPartition.GetFixedWindowLimiter(
-        http.RequestServices.GetRequiredService<AppDb>().CurrentUser?.ToString() ?? "unauthenticated",
-        _=>new FixedWindowRateLimiterOptions { PermitLimit=10,Window=TimeSpan.FromSeconds(
-            builder.Environment.IsDevelopment() ? Math.Clamp(builder.Configuration.GetValue<int?>("RateLimits:ExternalImportWindowSeconds") ?? 300, 1, 300) : 300),QueueLimit=0 }));
+    o.AddPolicy(PersonalApiProgramEndpoints.CreateLimit,http=>AccountWindow(http,10));
+    o.AddPolicy(PersonalApiProgramEndpoints.CheckLimit,http=>AccountWindow(http,30));
     o.AddPolicy("watch-pair-start",http=>RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _=>new FixedWindowRateLimiterOptions { PermitLimit=5,Window=TimeSpan.FromMinutes(15),QueueLimit=0 }));
@@ -236,7 +238,7 @@ app.Use(async(http,next)=>
         }
         if(!HttpMethods.IsGet(http.Request.Method)&&!HttpMethods.IsHead(http.Request.Method)&&isApi)
         {
-            // A personal bearer is already confined to the marked reads and the tool run route; a bearer is not ambient, so it is not a CSRF vector.
+            // A personal bearer is already confined to its marked routes; a bearer is not ambient, so it is not a CSRF vector.
             if(isWatchAuthenticated || isAccountDeletionNotice || PersonalApiTokenEndpoints.IsTokenRequest(http)) { /* Device tokens, signed deletion notices and personal bearers do not use browser origin checks. */ }
             else if(isWatchPairingBootstrap)
             {
@@ -251,10 +253,10 @@ app.Use(async(http,next)=>
                 Validation.Require(origin==allowed&&http.Request.Headers["X-Workout-Request"]=="1","Request origin is not allowed.",403);
             }
         }
-        // The tool run is a POST that only reads, so it takes the read gate: a tool never sees a half-applied mutation.
+        // A tool run and a program check are POSTs that only read, so they take the read gate and never see a half-applied mutation.
         // The version check takes the gate itself around each read, because it may then wait for a change.
         var waitsForChange=http.Request.Path.Value is TrainingEndpoints.ActiveVersionPath or WatchAuthentication.ActiveVersionPath;
-        if((HttpMethods.IsGet(http.Request.Method)&&http.Request.Path.StartsWithSegments("/api")&&!waitsForChange)||PersonalApiTokenEndpoints.IsToolRunRequest(http))
+        if((HttpMethods.IsGet(http.Request.Method)&&http.Request.Path.StartsWithSegments("/api")&&!waitsForChange)||PersonalApiTokenEndpoints.IsReadOnlyPost(http))
             readGate=await MutationLock.AcquireRead(http.RequestServices.GetRequiredService<AppDb>(),http.RequestAborted);
         await next();
     }
@@ -275,7 +277,8 @@ app.MapGet(PersonalApiSpecification.Path, PersonalApiSpecification.Get);
 app.MapPersonalApiTokens();
 app.MapPersonalApiReads();
 app.MapPersonalApiTools();
-app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapImports();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
+app.MapPersonalApiPrograms();
+app.MapAuth();app.MapCentralAuth();app.MapBootstrap();app.MapPerformanceReads();app.MapCatalog();app.MapLoadSettings();app.MapGyms();app.MapTemplates();app.MapPrograms();app.MapProgramEditor();app.MapWorkouts();app.MapMaintenance();app.MapIntegrations();app.MapGoogleHealth();app.MapRestAlerts();app.MapWatch();app.MapAi();app.MapAccountDeletion();
 // `?db=1` is the page's early warm-up call; the plain probe stays database-free.
 app.MapGet("/health",async(HttpContext http,DatabaseWarmup warmup)=>
 {
@@ -296,8 +299,8 @@ await using(var scope=app.Services.CreateAsyncScope())
     if(db.Database.IsSqlite()&&app.Environment.IsDevelopment())
     {
         await db.Database.EnsureCreatedAsync();
-        await SqliteImportCompatibility.EnsureMissingTables(db, CancellationToken.None);
-        await SqliteImportCompatibility.EnsureEffortCapability(db, CancellationToken.None);
+        await SqliteCompatibility.EnsureMissingTables(db, CancellationToken.None);
+        await SqliteCompatibility.EnsureEffortCapability(db, CancellationToken.None);
     }
     else if(builder.Configuration.GetValue("Database:MigrateOnStartup",true)||args.Contains("--migrate-only")||args.Any(a=>a.StartsWith("--seed-exercises=",StringComparison.Ordinal)))
     {

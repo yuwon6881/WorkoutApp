@@ -9,12 +9,12 @@ import type { SlotConfirmation } from './useWorkoutSlotActions';
 /// The active slot. Empty, it is a dashed target inviting a library card to be dropped in; with
 /// nothing saved yet it offers the two ways to create a first workout instead. With exactly one
 /// workout or program in the library, dragging is not the only way in: one tap makes it active.
-export function ActiveSlotDropZone({ over, occupied, hasLibrary, onNewWorkout, onImport, sole = null, children }: {
+export function ActiveSlotDropZone({ over, occupied, hasLibrary, onNewWorkout, onAddFromPdf, sole = null, children }: {
   over: boolean;
   occupied: boolean;
   hasLibrary: boolean;
   onNewWorkout: () => void;
-  onImport: () => void;
+  onAddFromPdf: () => void;
   sole?: { name: string; busy: boolean; onActivate: () => void } | null;
   children: ReactNode;
 }) {
@@ -33,11 +33,11 @@ export function ActiveSlotDropZone({ over, occupied, hasLibrary, onNewWorkout, o
         </div>
         <div className="active-slot-empty-copy pp-slot-copy">
           <h3>Ready for your first workout</h3>
-          <p className="pp-slot-help-text">Build or import one, then drag it here from your library.</p>
+          <p className="pp-slot-help-text">Build one or add a program from a PDF, then drag it here from your library.</p>
         </div>
       </div>
       <div className="slot-card-actions pp-first-run-actions">
-        <Button variant="secondary" onClick={onImport} className="pp-first-run-btn"><FileText size={15} />Import a program</Button>
+        <Button variant="secondary" onClick={onAddFromPdf} className="pp-first-run-btn"><FileText size={15} />Add from a PDF</Button>
         <Button variant="primary" onClick={onNewWorkout} className="pp-first-run-btn"><Plus size={15} />Build a workout</Button>
       </div>
     </section>;

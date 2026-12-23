@@ -4,7 +4,7 @@ namespace Workout.Api.Services;
 /// numbers a phase by its label while the server splits it into runs of neighbouring days (a
 /// deload week that labels its training days but not its rest days is several runs), so the two
 /// rarely agree after a deletion or a move. The server settles it by counting each run from one
-/// before it validates, the same way an import draft is numbered.
+/// before it validates.
 internal static class ProgramPhaseNumbering
 {
     public static List<ProgramWorkoutInput> Number(IReadOnlyList<ProgramWorkoutInput> workouts)

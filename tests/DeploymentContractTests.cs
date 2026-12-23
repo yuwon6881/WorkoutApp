@@ -17,7 +17,7 @@ public sealed class DeploymentContractTests
         // Uploads ride on the user's own requests and the daily maintenance sweep; an hourly job would keep the API and database awake.
         Assert.False(File.Exists(Path.Combine(root, "deploy", "setup-google-health-workout-sync.ps1")));
         Assert.Contains("GoogleHealthWorkoutFlush.ForActiveUserAsync", endpoint);
-        Assert.Contains("workoutSync.ProcessDueAsync", File.ReadAllText(Path.Combine(root, "api", "Endpoints", "ImportEndpoints.cs")));
+        Assert.Contains("workoutSync.ProcessDueAsync", File.ReadAllText(Path.Combine(root, "api", "Endpoints", "MaintenanceEndpoints.cs")));
     }
 
     [Fact]
@@ -28,10 +28,10 @@ public sealed class DeploymentContractTests
         Assert.DoesNotContain("'--use-http2'", build);
     }
 
-    /// Importing is a short series of text-only model calls driven by the browser, so there is no
-    /// worker service, task queue, or source bucket to deploy or pay for.
+    /// Programs arrive as documents an agent has already read, so there is no worker service,
+    /// task queue, or source bucket to deploy or pay for.
     [Fact]
-    public void Importing_needs_no_worker_service_queue_or_bucket()
+    public void Creating_programs_needs_no_worker_service_queue_or_bucket()
     {
         var build = File.ReadAllText(Path.Combine(RepositoryRoot(), "cloudbuild.yaml"));
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftExercise, DraftSet, DraftWorkout, Exercise, ImportDraft } from '../types';
+import type { DraftExercise, DraftSet, DraftWorkout, Exercise, ProgramDraft } from '../types';
 import {
   applyExerciseEdit,
   changedFields,
@@ -30,7 +30,7 @@ const day = (lineId: string, blockId: string, exercises: DraftExercise[], patch:
 const library = (id: string, name: string): Exercise => ({ id, name, aliases: [] } as unknown as Exercise);
 
 // Two blocks, the bench press printed twice in block A and once in block B.
-const draft = (): ImportDraft => ({
+const draft = (): ProgramDraft => ({
   programName: 'Program',
   workouts: [
     day('a1', 'A', [exercise('a1-bench', 'Bench Press'), exercise('a1-row', 'Row')]),
@@ -40,7 +40,7 @@ const draft = (): ImportDraft => ({
 });
 
 const lineIds = (items: { exercise: DraftExercise }[]) => items.map(item => item.exercise.lineId);
-const find = (value: ImportDraft, lineId: string) =>
+const find = (value: ProgramDraft, lineId: string) =>
   value.workouts.flatMap(workout => workout.exercises).find(item => item.lineId === lineId)!;
 
 describe('findOccurrences', () => {
@@ -77,7 +77,7 @@ describe('findOccurrences with user-added rows', () => {
   it('never treats two added placeholder rows as the same movement', () => {
     const squat = exercise('add-1', 'New exercise', { exerciseId: 'squat', movementKey: null });
     const bench = exercise('add-2', 'New exercise', { exerciseId: 'bench', movementKey: null });
-    const added: ImportDraft = { programName: 'Program', workouts: [day('d1', 'A', [squat, bench])] };
+    const added: ProgramDraft = { programName: 'Program', workouts: [day('d1', 'A', [squat, bench])] };
     expect(findOccurrences(added, squat, 'block')).toEqual([]);
     expect(findOccurrences(added, squat, 'program')).toEqual([]);
   });
@@ -214,8 +214,8 @@ describe('a swap between reps and time across the program', () => {
     for (const workout of value.workouts) for (const item of workout.exercises) if (item.sourceName === 'Bench Press') item.exerciseId = 'bench';
     return value;
   };
-  const targets = (value: ImportDraft, lineId: string) => find(value, lineId).sets.map(item => [item.repMin, item.repMax, item.rir]);
-  const plank = (base: DraftExercise) => selectDraftExercise(base, catalog[1], catalog, false);
+  const targets = (value: ProgramDraft, lineId: string) => find(value, lineId).sets.map(item => [item.repMin, item.repMax, item.rir]);
+  const plank = (base: DraftExercise) => selectDraftExercise(base, catalog[1], catalog);
 
   it('brings its own targets to every day it reaches, each keeping how many sets it has', () => {
     const start = linked();

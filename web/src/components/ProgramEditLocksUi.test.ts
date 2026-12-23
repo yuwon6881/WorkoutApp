@@ -3,22 +3,22 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { programEditLocks } from '../lib/programEditLocks';
 import { activeProgram, baseDraft } from '../lib/programEditFixtures';
-import { DraftOutline } from './ImportDraftTree';
+import { ProgramOutline } from './ProgramOutline';
 
 const noop = async () => {};
 
 function render(currentWeek: number, passed: Parameters<typeof activeProgram>[1] = {}, openDayId: string | null = null, draft = baseDraft()) {
   const locks = programEditLocks(activeProgram(currentWeek, passed), openDayId);
-  return renderToStaticMarkup(createElement(DraftOutline, {
+  return renderToStaticMarkup(createElement(ProgramOutline, {
     draft, expandedDay: null, setExpandedDay: () => {}, exercises: [], onDayChange: noop, onDraftChange: noop,
-    editorMode: 'custom', actionLabel: 'Save changes', locks
+    actionLabel: 'Save changes', locks
   }));
 }
 
-describe('DraftOutline over an activated program', () => {
+describe('ProgramOutline over an activated program', () => {
   it('shows nothing locked when no lock is supplied', () => {
-    const markup = renderToStaticMarkup(createElement(DraftOutline, {
-      draft: baseDraft(), expandedDay: null, setExpandedDay: () => {}, exercises: [], onDayChange: noop, onDraftChange: noop, editorMode: 'custom'
+    const markup = renderToStaticMarkup(createElement(ProgramOutline, {
+      draft: baseDraft(), expandedDay: null, setExpandedDay: () => {}, exercises: [], onDayChange: noop, onDraftChange: noop
     }));
     expect(markup).not.toContain('pdl-lock-tag');
     expect(markup).not.toContain('has passed days');

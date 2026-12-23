@@ -154,7 +154,6 @@ input::file-selector-button{font-size:var(--font-secondary)!important}
 details summary{cursor:pointer;transition:color var(--motion-control) var(--motion-ease)}
 details summary:hover,details[open]>summary{color:var(--text)}
 details>p{font-size:14px!important;line-height:1.5;color:var(--muted);margin-top:6px}
-.import-reading-panel{padding:20px 24px}
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.custom-select-wrap>select.sr-only{display:none}
 .custom-select-wrap{position:relative;display:inline-block;min-width:180px;max-width:260px;width:auto}
@@ -301,7 +300,7 @@ details>p{font-size:14px!important;line-height:1.5;color:var(--muted);margin-top
   .filter-chips{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
   .filter-chips .filter-chip{flex:0 0 auto!important;white-space:nowrap!important}
 }
-/* Import review polish: the program timeline stays a single touch-scrollable row and the
+/* The program timeline stays a single touch-scrollable row and the
    expanded editor uses a clear visual hierarchy for source notes and set prescriptions. */
 .import-program-card{overflow:hidden;background:var(--surface)}
 .import-program-heading{align-items:center;margin-bottom:18px}.import-program-title{display:flex;align-items:center;gap:12px;min-width:0}
@@ -349,7 +348,6 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}input[type=num
 @media(max-width:639px){.day-editor-fields{grid-template-columns:minmax(0,1fr);padding:18px 14px 14px;gap:10px}.import-exercise{padding:12px;min-width:0;box-sizing:border-box}.import-set-swipe-row{max-width:100%}.picker-list{grid-template-columns:minmax(0,1fr)}.picker-card{padding:10px}.picker-add-btn{min-width:62px;padding-inline:8px}.picker-show-all-btn{width:100%;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.issue-focus{animation:none}}.import-program-actions .button.primary:not(:disabled),.import-program-actions .button.primary:not(:disabled) svg{color:var(--on-accent)}.import-set-swipe-row{border-left:1px solid var(--border)}.import-set.warmup-row .import-set-swipe-row{border-left-color:var(--border)}
 
-.irev-panel > details > summary,
 .ids-day-editor > details > summary,
 .finish-plan-choice details > summary {
   min-height: 44px;

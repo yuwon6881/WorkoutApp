@@ -173,6 +173,58 @@ test('an activated program can be edited while its passed days stay locked, and 
   }
 });
 
+test('a day still ahead moves to another week or becomes a rest day', async ({ page }, info) => {
+  await signIn(page, USER);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const open = await (await page.request.get('/api/workouts/active')).json();
+  if (open) await page.request.post(`/api/workouts/${open.id}/discard`, { headers });
+  const programName = `Moved day ${info.project.name} ${Date.now()}`;
+  let programId: string | null = null;
+  try {
+    const catalog = await (await page.request.get('/api/exercises')).json() as { id: string; name: string }[];
+    const bench = catalog.find(item => item.name === 'Barbell bench press') ?? catalog[0];
+    const exercises = [{ exerciseId: bench.id, sourceName: bench.name, sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }] }];
+    await vacate(page.request, headers);
+    const response = await page.request.post('/api/programs', { headers, data: { name: programName, workouts:
+      [[1, 'Done day'], [1, 'Moving day'], [1, 'Resting day'], [2, 'Later day']].map(([week, name]) => ({ week, name, exercises })) } });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const created = await response.json();
+    programId = created.id;
+    const dayId = (name: string) => created.workouts.find((day: { name: string }) => day.name === name).id as string;
+    await finishWorkout(page.request, headers, dayId('Done day'));
+
+    await page.goto('/workouts');
+    await page.locator('.program-card').filter({ hasText: programName }).getByRole('button', { name: `Actions for ${programName}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit program', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Actions for Done day', exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Actions for Moving day', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Move to another week', exact: true }).click();
+    const move = page.getByRole('dialog', { name: 'Move to another week' });
+    await expect(move).toContainText('Move Moving day from Week 1');
+    await move.getByRole('button', { name: 'Move day', exact: true }).click();
+    // The editor follows the day to the week it went to.
+    await expect(page.getByRole('button', { name: 'Moving day', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Later day', exact: true })).toBeVisible();
+
+    await page.getByRole('tab', { name: /^Week 1/ }).click();
+    await page.getByRole('button', { name: 'Actions for Resting day', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Make it a rest day', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Make this a rest day?' }).getByRole('button', { name: 'Clear workout and make rest day', exact: true }).click();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
+
+    const saved = await (await page.request.get(`/api/programs/${programId}`)).json();
+    const byId = (id: string) => saved.workouts.find((day: { id: string }) => day.id === id);
+    expect(byId(dayId('Moving day'))).toMatchObject({ week: 2, name: 'Moving day' });
+    expect(byId(dayId('Resting day'))).toMatchObject({ week: 1, isRestDay: true, exercises: [] });
+    expect(saved.completedTemplateIds).toEqual([dayId('Done day')]);
+    expect(saved.progress).toMatchObject({ currentWeek: 1, passedDays: 1, totalDays: 2 });
+  } finally {
+    if (programId) await page.request.delete(`/api/programs/${programId}`, { headers }).catch(() => {});
+  }
+});
+
 test('the program editor opens on the week being trained, one line per exercise', async ({ page }, info) => {
   await signIn(page, USER);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };

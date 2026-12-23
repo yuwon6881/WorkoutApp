@@ -1,4 +1,4 @@
-import type { DraftExercise, DraftSet, DraftWorkout, ImportDraft, Program, Template } from '../types';
+import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft, Program, Template } from '../types';
 
 /// A small program for the edit tests: three weeks, each with training days A and B, and a rest
 /// day in week one. Day ids read as `w1a`, `w2b`, `w1r`.
@@ -20,7 +20,7 @@ export const day = (id: string, week: number, over: Partial<DraftWorkout> = {}):
 export const rest = (id: string, week: number): DraftWorkout =>
   day(id, week, { name: 'Rest day', exercises: [], isRestDay: true, focus: null });
 
-export const baseDraft = (): ImportDraft => ({
+export const baseDraft = (): ProgramDraft => ({
   programName: 'Three weeks',
   workouts: [day('w1a', 1), day('w1b', 1), rest('w1r', 1), day('w2a', 2), day('w2b', 2), day('w3a', 3), day('w3b', 3)]
 });

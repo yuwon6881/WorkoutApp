@@ -103,24 +103,6 @@ function WorkoutsPage() {
   </>;
 }
 
-function ImportPage() {
-  return <>
-    <div className="page-heading" aria-hidden="true">
-      <div className="view-skeleton-import-head"><Skeleton className="view-skeleton-back" /><h1>Import a program</h1></div>
-    </div>
-    <div className="view-skeleton-card view-skeleton-import view-skeleton-external" aria-hidden="true">
-      <SkeletonText name="240px" note="72%" />
-      {times(3, index => (
-        <div key={index} className="view-skeleton-step">
-          <Skeleton className="view-skeleton-tick" />
-          <SkeletonText name={widths(['120px', '320px', '96px'])(index)} note={widths(['28%', '70%', '78%'])(index)} />
-        </div>
-      ))}
-      <Skeleton className="view-skeleton-upload" />
-    </div>
-  </>;
-}
-
 function SettingsPage() {
   const name = widths(['64px', '70px', '48px', '132px', '82px', '70px', '122px']);
   return <>
@@ -155,5 +137,5 @@ function SettingsPage() {
 }
 
 const PAGES: Record<Exclude<Tab, 'overview'>, () => ReactNode> = {
-  exercises: ExercisesPage, body: MusclesPage, program: WorkoutsPage, import: ImportPage, settings: SettingsPage
+  exercises: ExercisesPage, body: MusclesPage, program: WorkoutsPage, settings: SettingsPage
 };

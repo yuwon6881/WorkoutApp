@@ -9,7 +9,7 @@ public sealed partial class WorkoutService
     /// than a count the lifter typed. Read before a swap clears the suggestions it replaces.
     private static HashSet<Guid> SetsHoldingRepFill(SessionExercise exercise, IEnumerable<CompletedSet> sets)
     {
-        var prescriptions = ImportLoadBasis.ApplyPrescriptions(Json.Read<List<SetPrescription>>(exercise.PrescriptionJson), exercise.Note);
+        var prescriptions = LoadBasis.ApplyPrescriptions(Json.Read<List<SetPrescription>>(exercise.PrescriptionJson), exercise.Note);
         return sets.Where(set => !set.Done && !set.Warmup && prescriptions.ElementAtOrDefault(set.Position) is { } plan
                 && ReadOptional<SetProgressionSuggestion>(set.SuggestionJson) is { } suggestion
                 && set.Reps == Progression.PrefillReps(plan, suggestion))
@@ -57,7 +57,7 @@ public sealed partial class WorkoutService
             }
             return;
         }
-        var prescriptions = ImportLoadBasis.ApplyPrescriptions(Json.Read<List<SetPrescription>>(exercise.PrescriptionJson), exercise.Note);
+        var prescriptions = LoadBasis.ApplyPrescriptions(Json.Read<List<SetPrescription>>(exercise.PrescriptionJson), exercise.Note);
         var context = ReadOptional<NutritionTrainingContext>(session.NutritionContextJson);
         var result = new NutritionContextResult(context, NutritionContextService.Mode(context, session.StartedAt), context is not null, context?.Confirmed == true, null);
         var bodyWeight = ReadOptional<BodyWeightSnapshot>(session.BodyWeightSnapshotJson);

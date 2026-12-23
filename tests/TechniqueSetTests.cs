@@ -140,7 +140,7 @@ public sealed class TechniqueSetTests
     }
 }
 
-public sealed class ImportRomRepTotalsTests
+public sealed class SegmentedRepTotalsTests
 {
     private const string TwentyOnes = "FIRST 7 REPS BOTTOM HALF OF ROM, NEXT 7 REPS TOP HALF OF ROM, LAST 7 REPS FULL ROM";
 
@@ -156,9 +156,9 @@ public sealed class ImportRomRepTotalsTests
         var set = new DraftSet(7, 7, 7, 90, null, null, "Partial reps", RepsText: repsText);
         var exercise = new DraftExercise(Guid.NewGuid(), "EZ Bar Curl 21s", null, notes,
             [set with { Warmup = true, RepMin = null, RepMax = null, RepsText = null }, set]);
-        var draft = new ImportDraft("Program", [new DraftWorkout(Guid.NewGuid(), 5, "Day 5", null, null, [exercise])]);
+        var draft = new ProgramDraft("Program", [new DraftWorkout(Guid.NewGuid(), 5, "Day 5", null, null, [exercise])]);
 
-        var totalled = ImportRomRepTotals.Apply(draft).Workouts[0].Exercises[0];
+        var totalled = SegmentedRepTotals.Apply(draft).Workouts[0].Exercises[0];
 
         Assert.Equal(expected, totalled.Sets[1].RepMin);
         Assert.Equal(expected, totalled.Sets[1].RepMax);
@@ -172,18 +172,18 @@ public sealed class ImportRomRepTotalsTests
         var matching = new DraftExercise(Guid.NewGuid(), "EZ Bar Curl 21s", null, TwentyOnes,
             [new DraftSet(7, 7, 7, 90, null, null, "Partial reps", RepsText: "7/7/7")]);
         // Weeks 6-8 of the source print "10" under the same note: a defect in the PDF that the
-        // reviewer must see on every import, not one the reader quietly rewrites.
+        // user must hear about, not one the server quietly rewrites.
         var defective = matching with
         {
             LineId = Guid.NewGuid(),
             Sets = [new DraftSet(10, 10, 7, 90, null, null, "Partial reps", RepsText: "10")]
         };
-        var draft = ImportRomRepTotals.Apply(new ImportDraft("Program", [
+        var draft = SegmentedRepTotals.Apply(new ProgramDraft("Program", [
             new DraftWorkout(Guid.NewGuid(), 5, "Day 5", null, null, [matching]),
             new DraftWorkout(Guid.NewGuid(), 6, "Day 5", null, null, [defective])]));
 
-        var conflict = Assert.Single(ImportValidation.ReviewIssues(draft), issue => issue.Code == "rep_technique_conflict");
-        Assert.Equal(defective.LineId, conflict.ExerciseLineId);
+        var conflict = Assert.Single(SourceContradictions.Find(draft.Workouts), found => found.Code == "rep_technique_conflict");
+        Assert.Equal(defective.LineId, conflict.Exercise.LineId);
         Assert.Equal(10, draft.Workouts[1].Exercises[0].Sets[0].RepMin);
     }
 

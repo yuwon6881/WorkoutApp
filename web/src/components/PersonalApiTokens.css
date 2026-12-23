@@ -12,10 +12,38 @@
   margin-top: 16px;
 }
 
-.personal-token-note {
+.personal-token-guide {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.personal-token-guide h4 {
   margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.personal-token-guide ol {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 1.25rem;
   font-size: var(--font-secondary);
+  line-height: 1.55;
   color: var(--muted);
+}
+
+.personal-token-guide strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The form's own gaps already separate this row from the fields and the actions. */
+.personal-token-form .setting-row {
+  padding: 0;
+  border-bottom: 0;
 }
 
 .personal-token-list {

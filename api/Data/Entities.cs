@@ -361,6 +361,8 @@ public sealed class ExerciseHistoryClear : OwnedRecord
     public int AffectedWorkouts { get; set; }
 }
 
+/// A draft of the retired file import. Nothing writes this table any more; it stays while a server from before the removal may
+/// still read it, and its rows leave by age.
 public sealed class AiImport : OwnedRecord
 {
     public string Status { get; set; } = ImportStatus.Pending;

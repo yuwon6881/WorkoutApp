@@ -1,7 +1,7 @@
 import type { DraftExercise, Exercise, Template } from '../types';
 import { templateExerciseInput, templateToDraft } from './activeSlot';
 import { selectDraftExercise } from './draftExerciseSwap';
-import { blankExercise, blankSet } from './importDraftWeeks';
+import { blankExercise, blankSet } from './programDraftWeeks';
 
 /// One saved workout while it is being edited. Its exercises have the same shape a program day's do,
 /// so both editors use the same exercise card.
@@ -21,7 +21,7 @@ export type WorkoutDraft = {
 /// A movement picked from the library, ready to train as it is: three sets of 8 to 12, or of 30 to
 /// 60 seconds when it is held.
 export function libraryExercise(chosen: Exercise): DraftExercise {
-  return selectDraftExercise({ ...blankExercise(), sets: [blankSet(), blankSet(), blankSet()] }, chosen, [chosen], false);
+  return selectDraftExercise({ ...blankExercise(), sets: [blankSet(), blankSet(), blankSet()] }, chosen, [chosen]);
 }
 
 export const newWorkoutDraft = (): WorkoutDraft =>

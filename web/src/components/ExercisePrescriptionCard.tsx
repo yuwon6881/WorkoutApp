@@ -3,7 +3,6 @@ import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Link2, Loader2, Note
 import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
 import { restOptions } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
-import { exercisesForWrittenName } from '../lib/machineVariants';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { plannedRestSeconds } from '../lib/setSummary';
 import { getSupersetGroup, isSuperset } from '../lib/supersets';
@@ -23,7 +22,7 @@ import { SupersetModal } from './SupersetModal';
 import { SupersetPosition } from './SupersetTag';
 import './ProgramBuilder.css';
 import './PrescriptionCardLayout.css';
-import './ImportExerciseCard.css';
+import './ExercisePrescriptionCard.css';
 
 /// No rest is planned, so the workout uses the account's own; the menu says so instead of a time.
 const DEFAULT_REST = -1;
@@ -31,13 +30,11 @@ const DEFAULT_REST = -1;
 /// One planned exercise, the same in the workout editor and in a program day: a line saying what it
 /// plans, which opens to its movement and rest, its sets, and its note. Whoever shows it holds the
 /// edits and decides when they are saved.
-export function ExercisePrescriptionCard({ exercise, onChange, edited = false, keepWrittenName, open, onToggle, exercises, allExercises, rememberedRepWidths, onRemove, canRemove = true, onMove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, onRestore }: {
+export function ExercisePrescriptionCard({ exercise, onChange, edited = false, open, onToggle, exercises, allExercises, rememberedRepWidths, onRemove, canRemove = true, onMove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, onRestore }: {
   exercise: DraftExercise;
   onChange: (exercise: DraftExercise) => void;
   /** Marks an exercise holding edits its owner has not saved yet. */
   edited?: boolean;
-  /** An import keeps the page's own wording when a library exercise is linked to it. */
-  keepWrittenName: boolean;
   /** Folded, the exercise is one line saying what it plans. */
   open: boolean;
   onToggle: (heading: HTMLElement) => void;
@@ -72,12 +69,11 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
   const selected = exercises.find(option => option.id === exercise.exerciseId)
     || (createdExercise?.id === exercise.exerciseId ? createdExercise : null)
     || (exercise.sourceName ? exercises.find(option => option.name.toLowerCase() === exercise.sourceName.toLowerCase() || option.aliases.some(a => a.toLowerCase() === exercise.sourceName.toLowerCase())) : undefined);
-  const unspecifiedMachine = keepWrittenName && !!exercise.exerciseId && exercisesForWrittenName(exercise.sourceName, exercises).length > 1;
   const timed = selected?.trackingMode === 'duration';
   const selectExercise = (selectedExercise: Exercise | undefined) => {
     if (selectedExercise) {
       if ((selectedExercise.trackingMode === 'duration') !== timed) forgetTargets();
-      onChange(selectDraftExercise(exercise, selectedExercise, exercises, keepWrittenName));
+      onChange(selectDraftExercise(exercise, selectedExercise, exercises));
     }
     setPickerOpen(false);
   };
@@ -183,7 +179,6 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, k
         </MenuButton>
       </div>
       <div className="iex-meta">
-        {unspecifiedMachine && <span className="muted">The program does not specify the machine type. Check the linked exercise.</span>}
         <GymAvailabilityBadge exerciseId={exercise.exerciseId} />
         {selected && (
           <div className="import-exercise-muscles iex-muscle-badges" aria-label={`Target muscles: ${[selected.muscle, ...(selected.secondaryMuscles ?? [])].filter(Boolean).join(', ')}`}>

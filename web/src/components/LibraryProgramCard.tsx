@@ -4,7 +4,7 @@ import type { Exercise, ProgramSummary } from '../types';
 import { api } from '../lib/api';
 import { programToDraft } from '../lib/activeSlot';
 import { MenuItem } from './ui/MenuButton';
-import { DraftOutline } from './ImportDraftTree';
+import { ProgramOutline } from './ProgramOutline';
 import { SlotCardHeader } from './SlotCardHeader';
 import { useCachedViewRead } from './useCachedViewRead';
 import {InlineError} from './ui/InlineError';
@@ -52,7 +52,7 @@ export function LibraryProgramCard({ program, exercises, busy, onActivate, onEdi
         <MenuItem destructive disabled={busy} onClick={onDelete}><Trash2 size={14} />Delete program</MenuItem>
       </>} />
     {loading && !draft && <ProgramOutlineSkeleton weeks={1} />}
-    {expanded && draft && <DraftOutline draft={draft} expandedDay={openDay} setExpandedDay={setOpenDay} exercises={exercises}
+    {expanded && draft && <ProgramOutline draft={draft} expandedDay={openDay} setExpandedDay={setOpenDay} exercises={exercises}
       onDayChange={async () => {}} onDraftChange={async () => {}} readOnly />}
     {error && <InlineError>{error}</InlineError>}
   </section>;

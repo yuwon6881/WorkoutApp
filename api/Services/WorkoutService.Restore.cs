@@ -115,7 +115,7 @@ public sealed partial class WorkoutService
         sourceRow.ProgressionJson = baseline.ProgressionJson;
         sourceRow.SourcePage = baseline.SourcePage;
         sourceRow.RestSeconds = baseline.RestSeconds;
-        sourceRow.DemoUrl = baseline.DemoUrl ?? ImportDemoLinks.ForName(
+        sourceRow.DemoUrl = baseline.DemoUrl ?? DemoLinks.ForName(
             Json.Read<Dictionary<string, string>>(sourceRow.DemoLinksJson), baseline.NameSnapshot) ?? "";
         sourceRow.IsReplacement = false;
         sourceRow.OriginalExerciseId = null;

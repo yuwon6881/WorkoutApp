@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Week } from '../lib/importDraftWeeks';
+import type { Week } from '../lib/programDraftWeeks';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
@@ -12,7 +12,7 @@ export function MoveDayModal({ dayName, weeks, currentWeek, onMove, onClose }: {
   onMove: (weekId: string) => void;
   onClose: () => void;
 }) {
-  // A day read into the wrong week usually belongs in the next one.
+  // A day that does not fit its week usually goes to the next one.
   const [weekId, setWeekId] = useState(() => (weeks.find(week => week.week > currentWeek) ?? weeks.at(-1))?.weekId ?? '');
   return (
     <Modal title="Move to another week" onClose={onClose}>

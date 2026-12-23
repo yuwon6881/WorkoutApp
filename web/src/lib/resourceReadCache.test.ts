@@ -12,7 +12,6 @@ function bootstrap(overrides: Partial<Bootstrap> = {}): Bootstrap {
     programs: [],
     activeProgram: null,
     activeWorkout: null,
-    imports: [],
     history: { total: 0, page: 0, size: 20, sessions: [] },
     resources: {},
     loadedResources: {},

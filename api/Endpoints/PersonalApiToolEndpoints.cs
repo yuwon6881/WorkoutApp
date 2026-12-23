@@ -33,8 +33,7 @@ public static class PersonalApiToolEndpoints
     }
 
     private static void RequireToken(HttpContext http)
-        => Validation.Require(PersonalApiTokenEndpoints.IsTokenRequest(http),
-            "The tool gateway accepts a personal API token only.", 403);
+        => PersonalApiTokenEndpoints.RequireToken(http, "The tool gateway accepts a personal API token only.");
 
     private static void Stamp(HttpContext http)
     {

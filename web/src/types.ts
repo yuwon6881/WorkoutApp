@@ -106,7 +106,7 @@ export type HistoryPage = { total: number; page: number; size: number; sessions:
 export type HistorySummaryPage = { total: number | null; sessions: Session[]; nextBeforeAt: string | null; nextBeforeId: string | null; summaryOnly: boolean };
 export type AppResource = 'catalog' | 'programs' | 'templates';
 export type NextWorkoutSummary = Pick<ProgramDay, 'id' | 'name' | 'focus' | 'week' | 'position' | 'exerciseCount'>;
-export type ShellBootstrap = Pick<Bootstrap, 'account' | 'preferences' | 'activeWorkout' | 'activeProgram' | 'imports' | 'resourceVersions' | 'gym'> & {
+export type ShellBootstrap = Pick<Bootstrap, 'account' | 'preferences' | 'activeWorkout' | 'activeProgram' | 'resourceVersions' | 'gym'> & {
   workoutHero?: WorkoutHeroSummary;
   nextWorkout: NextWorkoutSummary | null; navigationCounts: { programs: number; templates: number };
 };
@@ -149,42 +149,21 @@ export type ExerciseHistoryClear = { clearedAt: string; removedSets: number; aff
 export type ExerciseInsight = { id: string; name: string; muscle: string; equipment: string; loadModel: LoadModel; loadStepKg: number; isCustom: boolean; archived: boolean; sessions: number; setCount: number; clearableSetCount: number; estimated1RmKg: number | null; estimated1RmDate: string | null; heaviestKg: number | null; heaviestReps: number | null; heaviestDate: string | null; largestSetVolumeKg: number | null; largestSetVolumeDate: string | null; largestSessionVolumeKg: number | null; largestSessionVolumeDate: string | null; repPr: number | null; repPrDate: string | null; lastPerformedDate: string | null; partialVolume: boolean; points: ExerciseMetricPoint[]; history: ExerciseHistoryRow[]; page: number; size: number; totalHistoryRows: number; externalLoadPrKg?: number | null; addedLoadPrKg?: number | null; assistanceReductionPrKg?: number | null; systemLoadPrKg?: number | null; historyClears?: ExerciseHistoryClear[]; category?: ExerciseCategory; weightBasis?: WeightBasis; trackingMode?: TrackingMode; secondaryMuscles?: string[]; repMaxes?: RepMaxRecord[]; pointsTotal?: number | null };
 export type ExerciseClearPreview = { exerciseId: string; name: string; affectedWorkouts: number; affectedSets: number; hasActiveWorkout: boolean; canClear: boolean; activeWorkoutName?: string | null; historyRevision?: number };
 
-export type ImportSourceReference =
-  | { kind: 'pdfPage'; page: number }
-  | { kind: 'sheetCell'; sheet: string; cell: string }
-  | { kind: 'text'; text: string }
-  | { kind: 'none' };
-/// An answer the assistant offered for a flagged detail: a library movement on an exercise, reps or effort on a set.
-export type ImportOption = { label: string; exerciseName?: string | null; exerciseId?: string | null; repMin?: number | null; repMax?: number | null; targetRpe?: number | null };
-export type ImportUncertainty = { flag: boolean; reason?: string | null; options?: ImportOption[] | null };
 export type DraftSet = {
   repMin: number | null; repMax: number | null; targetRpe: number | null; restSeconds: number | null; tempo: string | null; loadText: string | null; notes: string | null;
   repsSource: Provenance; rpeSource: Provenance; restSource: Provenance; repsText: string | null; restText: string | null;
-  rir: string | null; warmup: boolean; sourcePage?: number | null; sourceReference?: ImportSourceReference | null; uncertainty?: ImportUncertainty | null;
-  /** Kept from a saved program so a day saved back does not lose it; imports leave it out. */
+  rir: string | null; warmup: boolean; sourcePage?: number | null;
+  /** Kept from a saved program so a day saved back does not lose it; a new row leaves it out. */
   resistanceMode?: ResistanceMode;
 };
-export type DraftExercise = { repeatRole?: string | null; lineId: string; sourceName: string; exerciseId: string | null; notes: string | null; sets: DraftSet[]; sequenceGroup: string; substitutions: string[]; sourcePage?: number | null; sourceReference?: ImportSourceReference | null; uncertainty?: ImportUncertainty | null; slotKey?: string | null; restSeconds?: number | null; demoUrl?: string | null; demoLinks?: Record<string, string> | null; movementKey?: string | null;
+export type DraftExercise = { repeatRole?: string | null; lineId: string; sourceName: string; exerciseId: string | null; notes: string | null; sets: DraftSet[]; sequenceGroup: string; substitutions: string[]; sourcePage?: number | null; slotKey?: string | null; restSeconds?: number | null; demoUrl?: string | null; demoLinks?: Record<string, string> | null; movementKey?: string | null;
   /** A saved exercise's own wording where the editor shows the library's name for it. */
   writtenAs?: { name: string; shown: string; exerciseId: string | null } };
-export type DraftWorkout = { repeatUncertain?: boolean; repeatGroup?: string | null; lineId: string; week: number; name: string; focus: string | null; notes: string | null; exercises: DraftExercise[]; block: string | null; phase: string | null; phaseWeek: number; isRestDay: boolean; sourcePage?: number | null; sourceReference?: ImportSourceReference | null; blockId?: string | null; weekId?: string | null };
-/// sourceWeekDays is the longest week the source confirms (10 for a ten-day cycle); set by the server.
-export type ImportAlternativeMember = { id: string; name: string; dayCount: number; dayLineIds?: string[] | null; uncertainty?: ImportUncertainty | null };
-export type ImportDraft = { programName: string; workouts: DraftWorkout[]; sourceWeekDays?: number | null;
-  alternativeGroups?: { id: string; members: ImportAlternativeMember[] }[] | null;
-  alternativeUncertainties?: { name: string; uncertainty: ImportUncertainty }[] | null;
-  /// Contradictions in the source the lifter chose to keep as written (a review issue's `keepKey`).
-  keptIssues?: string[] | null };
-/// Custom program drafts use the same editable workout document as import review, with stable
-/// structural IDs where the editor has assigned them.
-export type ProgramEditorDocument = ImportDraft;
-export type ImportView = {
-  id: string; status: 'pending' | 'ready' | 'accepted' | 'discarded';
-  fileName: string; pages: number; error: string; created: string; model: string; stage: 'select' | 'done'; unresolvedCount: number;
-  draft: ImportDraft | null; unresolved: { lineId: string; sourceName: string; slotKey?: string | null; block?: string | null; occurrences?: number }[]; acceptable: boolean; programId: string | null;
-  reviewIssues?: { code: string; message: string; severity: string; sourcePage?: number | null; workoutLineId?: string | null; exerciseLineId?: string | null; setIndex?: number | null; targetField?: string | null; keepKey?: string | null }[]; alternatives?: { id: string; name: string; dayCount: number; kind?: 'program' | 'week'; description?: string | null; uncertainty?: ImportUncertainty | null }[]; selectedAlternativeId?: string | null;
-  revision: number; canRestoreDraft?: boolean; restorableExerciseLineIds?: string[];
-};
+export type DraftWorkout = { repeatGroup?: string | null; lineId: string; week: number; name: string; focus: string | null; notes: string | null; exercises: DraftExercise[]; block: string | null; phase: string | null; phaseWeek: number; isRestDay: boolean; sourcePage?: number | null; blockId?: string | null; weekId?: string | null };
+export type ProgramDraft = { programName: string; workouts: DraftWorkout[] };
+/// The builder and the program editor share one document, with stable structural IDs where the
+/// editor has assigned them.
+export type ProgramEditorDocument = ProgramDraft;
 export type WorkoutHeroSummary = {
   templateId: string | null; sessionId: string | null; sessionRevision: number | null;
   completedStandaloneName: string | null; workingSets: number | null; muscles: { muscle: string; sets: number }[];
@@ -195,7 +174,7 @@ export type Bootstrap = {
   /** Null before the account's first gym exists; nothing is missing then. */
   gym?: GymLaunch | null;
   programs: ProgramSummary[]; activeProgram: ProgramSummary | null; activeWorkout: Session | null;
-  imports: ImportView[]; history: HistoryPage; progress?: ProgressSummary;
+  history: HistoryPage; progress?: ProgressSummary;
   nextWorkout?: NextWorkoutSummary | null;
   navigationCounts?: { programs: number; templates: number };
   resources?: Partial<Record<AppResource, boolean>>;

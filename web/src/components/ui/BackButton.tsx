@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { Button } from './Button';
 
-/// The one way back out of a full-page flow (import, builder, program editor), named for where it
+/// The one way back out of a full-page flow (builder, program editor), named for where it
 /// leads so the destination is never a guess.
 export function BackButton({ to, onClick, disabled }: { to: string; onClick: () => void; disabled?: boolean }) {
   return <div className="back-nav-row">

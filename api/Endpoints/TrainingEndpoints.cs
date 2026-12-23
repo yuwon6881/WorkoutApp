@@ -31,7 +31,7 @@ public static class TrainingEndpoints
     /// One call gives the signed-in app everything it needs to render: preferences, the catalog,
     /// plans, the active program, any workout still in progress, and a short history summary.
     public static void MapBootstrap(this WebApplication app)
-        => app.MapGet("/api/bootstrap", async (AppDb db, CatalogService catalog, TemplateService templates, ProgramService programs, WorkoutService workouts, ImportService imports, IMemoryCache cache, CancellationToken ct) =>
+        => app.MapGet("/api/bootstrap", async (AppDb db, CatalogService catalog, TemplateService templates, ProgramService programs, WorkoutService workouts, IMemoryCache cache, CancellationToken ct) =>
         {
             var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == db.CurrentUser, ct);
             var programList = await programs.List(ct);
@@ -48,7 +48,7 @@ public static class TrainingEndpoints
                 activeProgram,
                 nextWorkout,
                 activeWorkout = await workouts.Active(ct),
-                imports = await imports.List(ct),
+                imports = RetiredImports.None,
                 history = await workouts.History(0, 20, ct),
                 progress = await ProgressReadService.Get(db, cache, ct)
             };
@@ -62,7 +62,7 @@ public static class TrainingEndpoints
         app.MapPut("/api/exercises/{exerciseId:guid}/load-settings", async (Guid exerciseId, ExerciseLoadSettingsInput input, ExerciseLoadSettingsService settings, CancellationToken ct)
             => await settings.Save(exerciseId, input, ct));
         app.MapPost("/api/exercises/custom", async (CustomExerciseInput input, ExerciseService exercises, CancellationToken ct)
-            => await exercises.Create(input, ct));
+            => await exercises.Create(input, ct)).AllowPersonalProgramCreation();
         app.MapDelete("/api/exercises/custom/{exerciseId:guid}", async (Guid exerciseId, ExerciseService exercises, CancellationToken ct)
             => { await exercises.ArchiveCustom(exerciseId, ct); return Results.NoContent(); });
         app.MapGet("/api/exercises/last-performed", async (ExerciseService exercises, CancellationToken ct)

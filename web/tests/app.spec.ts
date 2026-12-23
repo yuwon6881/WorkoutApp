@@ -502,14 +502,6 @@ async function clearActiveWorkout(page: Page) {
         const verified = await fetch('/api/workouts/active', { headers, cache: 'no-store' });
         if (!verified.ok || await verified.json()) throw new Error('The previous E2E workout is still active.');
       }
-      const importsRes = await fetch('/api/imports', { headers, cache: 'no-store' });
-      if (importsRes.ok) {
-        const existingImports = await importsRes.json();
-        for (const item of existingImports) {
-          const discardedImport = await fetch(`/api/imports/${item.id}/discard`, { method: 'POST', headers });
-          if (!discardedImport.ok) throw new Error(`Could not discard E2E import: ${discardedImport.status}`);
-        }
-      }
 
       // E2E cleanup mutates the server directly, so remove the corresponding device snapshot too.
       // This is fixture isolation; normal app flows always resolve recovery through the UI.
@@ -586,7 +578,7 @@ async function tapMuscleRegion(page: Page, muscle: string) {
   await page.mouse.click(point.x, point.y);
 }
 
-/// Everything that starts a workout, a program or an import now lives behind one New menu.
+/// Everything that starts a workout or a program lives behind one New menu.
 async function openNewMenu(page: Page, item: string) {
   await page.getByRole('button', { name: 'New', exact: true }).filter({ visible: true }).first().click();
   await page.getByRole('menuitem', { name: item, exact: true }).click();
@@ -956,36 +948,6 @@ test('build a workout, log a set against the server, and see it in history', asy
   expect(errors).toEqual([]);
 });
 
-/// An import rewrites the programs and the days a session starts from, so it may not begin while a
-/// workout is open. The server's own refusal is covered by the API regression tests; what matters
-/// here is that the app does not offer an action the server would reject.
-test('importing is refused while a workout is in progress', async ({ page }) => {
-  await signIn(page);
-  await clearActiveWorkout(page);
-  await openTab(page, 'Workouts');
-
-  // An empty ad-hoc session is enough: what matters here is only that one is open.
-  await page.evaluate(async () => {
-    const headers = { 'X-Workout-Request': '1', 'content-type': 'application/json' };
-    const started = await fetch('/api/workouts', {
-      method: 'POST', headers, body: JSON.stringify({ templateId: null, name: 'E2E gate' })
-    });
-    if (!started.ok) throw new Error(`Could not start the E2E workout: ${await started.text()}`);
-  });
-  await page.reload();
-  // An open workout takes over the screen on load; the import rule applies behind it.
-  await page.getByRole('button', { name: 'Minimize workout', exact: true }).click();
-  await openTab(page, 'Workouts');
-
-  await page.getByRole('button', { name: 'New', exact: true }).filter({ visible: true }).first().click();
-  // Import stays offered and says why it cannot open yet, rather than a standing note on the page.
-  await page.getByRole('menuitem', { name: 'Import a program', exact: true }).click();
-  await expect(page.getByText('Finish or discard the active workout before importing a program.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
-
-  await clearActiveWorkout(page);
-});
-
 test.describe('empty workout lifecycle', () => {
 test.afterEach(async ({ page }) => {
   await clearActiveWorkout(page);
@@ -1090,7 +1052,8 @@ test('offline and server failures are reported instead of faked', async ({ page,
   expect(localEntries.find(([key]) => key === 'workout-theme')?.[1]).toMatch(/^(dark|light)$/);
   // The cold-start hint is a bare flag that picks the first frame; it carries no account data.
   expect(localEntries.find(([key]) => key === 'workout-signed-in')?.[1]).toBe('1');
-  // The launch summary bridges a cold start only; it never carries a session or import drafts.
+  // The launch summary bridges a cold start only; it never carries a session.
+  // An earlier build that reads it after a rollback still expects the empty import list.
   const launch = JSON.parse(localEntries.find(([key]) => key === 'workout-launch-snapshot')![1]) as { shell: Record<string, unknown> };
   expect(launch.shell.activeWorkout).toBeNull();
   expect(launch.shell.imports).toEqual([]);

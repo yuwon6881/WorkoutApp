@@ -39,7 +39,7 @@ public sealed partial class WorkoutService
                     && rows.Count(r => r.TemplateId == home.Id && r.RepeatRole == from.RepeatRole) == 1;
                 repeat &= linked;
                 var matches = slots.Where(r => linked ? r.RepeatRole == from.RepeatRole :
-                    ImportValidation.MovementKey(r.SourceName, r.Id) == ImportValidation.MovementKey(from.SourceName, from.Id)).ToList();
+                    ExerciseSlots.MovementKey(r.SourceName, r.Id) == ExerciseSlots.MovementKey(from.SourceName, from.Id)).ToList();
                 if (matches.Count != 1 || !mapped.TryAdd(matches[0].Id, members[i].SequenceGroup)) break;
                 labels.Add(matches[0].SourceName + $" ({matches[0].RepeatRole ?? ("slot " + (matches[0].Position + 1))}) → " + (Group(members[i].SequenceGroup) == "" ? "unpaired" : members[i].SequenceGroup));
             }

@@ -1,4 +1,4 @@
-import type { DraftExercise, Exercise, ImportDraft } from '../types';
+import type { DraftExercise, Exercise, ProgramDraft } from '../types';
 import {
   applyExerciseEdit,
   changedFields,
@@ -68,8 +68,8 @@ export const reviewDefaultScope = (): EditScope => 'occurrence';
 
 /// Applies every edit to one draft, so a single write carries them all and none rewrites another.
 export function applyExerciseEdits(
-  draft: ImportDraft, edits: ExerciseEdit[], library: Exercise[], frozenDayIds?: ReadonlySet<string>
-): ImportDraft {
+  draft: ProgramDraft, edits: ExerciseEdit[], library: Exercise[], frozenDayIds?: ReadonlySet<string>
+): ProgramDraft {
   return edits.reduce((current, edit) =>
     applyExerciseEdit(current, edit.base, edit.edited, edit.scope, library, frozenDayIds, { carry: edit.carry }), draft);
 }

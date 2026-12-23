@@ -28,7 +28,7 @@ export function getSupersetOrder(sequenceGroup?: string | null, position?: numbe
 }
 
 /// How long to rest after logging a set: the exercise's own rest timer when it has one (set in the
-/// builder, derived from an import, or picked during the workout), otherwise the rest its plan
+/// builder, taken from the program's document, or picked during the workout), otherwise the rest its plan
 /// gives the set just logged, otherwise the account default.
 export function restSecondsAfter(
   exercise: RestPlan,

@@ -92,7 +92,7 @@ public sealed class AskAiReviewTests
             new AiConversationTurn { UserId = db.CurrentUser.Value, ConversationId = conversation.Id, ClientTurnId = "recent",
                 CreatedAt = DateTime.UtcNow.AddDays(-1), Status = "Completed" });
         await db.SaveChangesAsync();
-        await harness.Imports().CleanupExpired(default);
+        await harness.Retention().SweepExpired(default);
         var remaining = await db.AiConversationTurns.AsNoTracking().SingleAsync();
         Assert.Equal("recent", remaining.ClientTurnId);
     }

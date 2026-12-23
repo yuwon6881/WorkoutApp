@@ -77,7 +77,7 @@ public sealed class Harness : IAsyncDisposable
         return user;
     }
 
-    public ImportService Imports() => new(Db, Catalog, Programs, Config);
+    public RetentionService Retention() => new(Db, Config);
 
     public async Task Seed(params SeedExercise[] exercises)
     {

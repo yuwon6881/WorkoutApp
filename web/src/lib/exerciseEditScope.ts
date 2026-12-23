@@ -1,8 +1,7 @@
-import type { DraftExercise, DraftSet, Exercise, ImportDraft } from '../types';
+import type { DraftExercise, DraftSet, Exercise, ProgramDraft } from '../types';
 import { demoUrlForName } from './demoLinks';
 import { countsDifferently, selectDraftExercise, withCountedTargets, withExerciseResistance, writtenMovementKey } from './draftExerciseSwap';
 import { resolveDraftTargets, workoutLabel } from './draftRecurrence';
-import { settleMovementQuestion } from './importUncertaintySettle';
 import { applySetChange, setChangeFits, type SetChange } from './setChangeFit';
 
 /// Which occurrences of an exercise a saved edit reaches. This occurrence is the default; a block
@@ -54,9 +53,6 @@ export type ExerciseEditing = {
   /// Commits several edited exercises in one write, each with its own scope, so none rewrites another.
   saveAll: (edits: ExerciseEdit[]) => Promise<void>;
   reach: (base: DraftExercise, edited: DraftExercise) => EditReach;
-  /// An import keeps the page's written name when a library exercise is picked, since the name
-  /// is what groups the occurrences; a scratch program has no page, so the name follows the pick.
-  keepWrittenName: boolean;
   /// Edits not saved yet, held above the day dialog so closing it cannot silently lose them.
   unsaved: Map<string, UnsavedExercise>;
 };
@@ -153,7 +149,7 @@ export const fieldLabel = (field: ChangeField) => FIELD_LABELS[field];
 /// The other occurrences the scope reaches. Library mapping (`movement`) links every row of the
 /// same written movement; every other edit follows the program's recurrence links.
 export function findOccurrences(
-  draft: ImportDraft,
+  draft: ProgramDraft,
   base: DraftExercise,
   scope: EditScope,
   /// Days an edit must never reach, such as days an activated program has already passed.
@@ -166,7 +162,7 @@ export function findOccurrences(
     .map(target => ({ workoutLineId: target.workout.lineId, exercise: target.exercise }));
 }
 
-function movementOccurrences(draft: ImportDraft, base: DraftExercise, scope: 'block' | 'program', frozenDayIds?: ReadonlySet<string>): Occurrence[] {
+function movementOccurrences(draft: ProgramDraft, base: DraftExercise, scope: 'block' | 'program', frozenDayIds?: ReadonlySet<string>): Occurrence[] {
   const key = writtenMovementKey(base);
   const home = draft.workouts.find(workout => workout.exercises.some(item => item.lineId === base.lineId));
   if (!home) return [];
@@ -180,7 +176,7 @@ function movementOccurrences(draft: ImportDraft, base: DraftExercise, scope: 'bl
 }
 
 /// What each scope would change, named by workout, with what it leaves alone and why.
-export function previewReach(draft: ImportDraft, base: DraftExercise, edited: DraftExercise, frozenDayIds?: ReadonlySet<string>, library: Exercise[] = []): EditReach {
+export function previewReach(draft: ProgramDraft, base: DraftExercise, edited: DraftExercise, frozenDayIds?: ReadonlySet<string>, library: Exercise[] = []): EditReach {
   const change = diffExercise(base, edited);
   const recounted = recountedAs(base.exerciseId, edited.exerciseId, library);
   const counted = (list: DraftSet[]) => recounted ? withCountedTargets(list, recounted) : list;
@@ -208,18 +204,14 @@ function applyLibraryChange(
   library: Exercise[]
 ): DraftExercise {
   const next: DraftExercise = { ...exercise };
-  if (change.exerciseId !== undefined) {
-    next.exerciseId = change.exerciseId;
-    // The same written movement asked the same question everywhere; one answer settles each row it relinks.
-    if (change.exerciseId !== exercise.exerciseId) next.uncertainty = settleMovementQuestion(next).uncertainty;
-  }
+  if (change.exerciseId !== undefined) next.exerciseId = change.exerciseId;
   if (change.sourceName !== undefined) {
     next.sourceName = change.sourceName;
     next.demoUrl = demoUrlForName(exercise.demoLinks, change.sourceName);
   }
   if (change.viaSubstitution && change.exerciseId !== undefined) {
     const replacement = library.find(item => item.id === change.exerciseId);
-    if (replacement) next.substitutions = selectDraftExercise(exercise, replacement, library, false).substitutions;
+    if (replacement) next.substitutions = selectDraftExercise(exercise, replacement, library).substitutions;
   }
   return next;
 }
@@ -251,14 +243,14 @@ function onlyCarried(change: ExerciseChange, carry: readonly ChangeField[] | und
 
 /// Commits an edited exercise and carries the chosen changed fields to the occurrences the scope reaches.
 export function applyExerciseEdit(
-  draft: ImportDraft,
+  draft: ProgramDraft,
   base: DraftExercise,
   edited: DraftExercise,
   scope: EditScope,
   library: Exercise[],
   frozenDayIds?: ReadonlySet<string>,
   options: { carry?: readonly ChangeField[]; matching?: 'recurrence' | 'movement' } = {}
-): ImportDraft {
+): ProgramDraft {
   const diff = diffExercise(base, edited);
   const firstLink = diff && isFirstLink(base, diff) ? { library: diff.library } : null;
   const rest = diff ? withoutFirstLink(base, diff) : null;

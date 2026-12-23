@@ -13,7 +13,7 @@ describe('Android App Links', () => {
     expect(appLinkTab(`${origin}/open/workouts?from=mail#top`, origin)).toBe('program');
     expect(appLinkTab(`${origin}/open/muscles/`, origin)).toBe('body');
     expect(appLinkTab(`${origin}/open/exercises`, origin)).toBe('exercises');
-    expect(appLinkTab(`${origin}/open/import`, origin)).toBe('import');
+    expect(appLinkTab(`${origin}/open/import`, origin)).toBe('program');
     expect(appLinkTab(`${origin}/open/settings`, origin)).toBe('settings');
   });
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, CirclePlay, ChevronRight, Play, SkipForward } from 'lucide-react';
-import type { Exercise, ImportDraft, ProgramProgressDay, ProgramSummary, Session, Unit } from '../types';
+import type { Exercise, ProgramDraft, ProgramProgressDay, ProgramSummary, Session, Unit } from '../types';
 import { loadSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView } from '../app/lazyViews';
 import { ApiError, api } from '../lib/api';
@@ -29,7 +29,7 @@ export function ProgramWeekChecklist({
   actionsBusy = false
 }: {
   program: ProgramSummary;
-  draft?: ImportDraft | null;
+  draft?: ProgramDraft | null;
   exercises: Exercise[];
   unit: Unit;
   onStart: (templateId: string) => void;

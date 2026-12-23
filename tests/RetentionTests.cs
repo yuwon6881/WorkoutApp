@@ -41,8 +41,7 @@ public sealed class RetentionTests : IAsyncLifetime
         );
         await harness.Db.SaveChangesAsync();
 
-        var imports = harness.Imports();
-        await imports.CleanupExpired(default);
+        await harness.Retention().SweepExpired(default);
 
         var remaining = await harness.Db.Sessions.Where(s => s.UserId == user.Id).ToListAsync();
         Assert.Single(remaining);
@@ -67,7 +66,7 @@ public sealed class RetentionTests : IAsyncLifetime
             new WatchDevice { UserId = user.Id, DeviceId = "paired", TokenHash = "c", ExpiresAt = now.AddDays(300) });
         await harness.Db.SaveChangesAsync();
 
-        await harness.Imports().CleanupExpired(default);
+        await harness.Retention().SweepExpired(default);
 
         Assert.Equal("in-flight", Assert.Single(await harness.Db.GoogleHealthOAuthStates.IgnoreQueryFilters().ToListAsync()).State);
         Assert.Equal("waiting", Assert.Single(await harness.Db.WatchPairings.IgnoreQueryFilters().ToListAsync()).DeviceId);
@@ -86,8 +85,7 @@ public sealed class RetentionTests : IAsyncLifetime
         harness.Db.Receipts.AddRange(oldReceipt, recentReceipt);
         await harness.Db.SaveChangesAsync();
 
-        var imports = harness.Imports();
-        await imports.CleanupExpired(default);
+        await harness.Retention().SweepExpired(default);
 
         var remaining = await harness.Db.Receipts.IgnoreQueryFilters().ToListAsync();
         Assert.Single(remaining);
@@ -106,19 +104,16 @@ public sealed class RetentionTests : IAsyncLifetime
         harness.Db.Usage.AddRange(oldUsage, recentUsage);
         await harness.Db.SaveChangesAsync();
 
-        var imports = harness.Imports();
-        await imports.CleanupExpired(default);
+        await harness.Retention().SweepExpired(default);
 
         var remaining = await harness.Db.Usage.IgnoreQueryFilters().ToListAsync();
         Assert.Single(remaining);
         Assert.Equal(recentUsage.Date, remaining[0].Date);
     }
 
-    /// Imports are unfinished work, not history: a finished one is deleted as it finishes and an
-    /// abandoned one is deleted by age. Neither is kept blank, because blanking a draft the user
-    /// has not reviewed destroys the very thing they came back for.
+    /// The file import is gone, but its table stays for one release. Unfinished drafts leave by age, as they always did.
     [Fact]
-    public async Task Abandoned_imports_are_deleted_by_age_and_recent_drafts_are_left_intact()
+    public async Task Drafts_of_the_retired_import_leave_by_age()
     {
         var user = await harness.SignIn();
         var now = DateTime.UtcNow;
@@ -135,7 +130,7 @@ public sealed class RetentionTests : IAsyncLifetime
         harness.Db.Imports.AddRange(abandoned, reviewable);
         await harness.Db.SaveChangesAsync();
 
-        await harness.Imports().CleanupExpired(default);
+        await harness.Retention().SweepExpired(default);
 
         var rows = await harness.Db.Imports.IgnoreQueryFilters().ToListAsync();
         Assert.DoesNotContain(rows, i => i.Id == abandoned.Id);

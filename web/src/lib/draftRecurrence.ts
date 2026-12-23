@@ -1,4 +1,4 @@
-import type { DraftExercise, DraftWorkout, ImportDraft } from '../types';
+import type { DraftExercise, DraftWorkout, ProgramDraft } from '../types';
 import { writtenMovementKey } from './draftExerciseSwap';
 
 /// Which other occurrences an edit to one program exercise may reach, read the way the finish
@@ -21,7 +21,7 @@ const roleCount = (workout: DraftWorkout, role: string) => workout.exercises.fil
 
 export const workoutLabel = (workout: DraftWorkout) => `Week ${workout.week} · ${workout.name || 'Untitled day'}`;
 
-export function locateDraftExercise(draft: ImportDraft, lineId: string): { workout: DraftWorkout; exercise: DraftExercise } | undefined {
+export function locateDraftExercise(draft: ProgramDraft, lineId: string): { workout: DraftWorkout; exercise: DraftExercise } | undefined {
   for (const workout of draft.workouts) {
     const exercise = workout.exercises.find(item => item.lineId === lineId);
     if (exercise) return { workout, exercise };
@@ -43,7 +43,7 @@ function judge(home: DraftWorkout, base: DraftExercise, workout: DraftWorkout, e
   if (targetRole !== role) return sameMovement
     ? { kind: 'excluded', reason: targetRole ? 'a different job on this day' : 'not linked to this exercise' }
     : null;
-  // Matching labels on a different movement are an intentional swap or a mislabelled import;
+  // Matching labels on a different movement are an intentional swap or a mislabelled source;
   // either way the change must not travel there without the lifter asking for that day.
   if (!sameMovement) return { kind: 'excluded', reason: 'a different exercise with the same label' };
   if (roleCount(home, role) !== 1 || roleCount(workout, role) !== 1) return { kind: 'excluded', reason: 'the same label appears twice on one day' };
@@ -53,7 +53,7 @@ function judge(home: DraftWorkout, base: DraftExercise, workout: DraftWorkout, e
 /// Every other occurrence the scope can reach, plus the same-movement rows it deliberately leaves
 /// alone and why. Rest days and frozen (already passed) days are never reached.
 export function resolveDraftTargets(
-  draft: ImportDraft,
+  draft: ProgramDraft,
   base: DraftExercise,
   scope: 'block' | 'program',
   frozenDayIds?: ReadonlySet<string>

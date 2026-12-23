@@ -115,7 +115,7 @@ public sealed partial class TemplateService
             row.ExerciseId = slotBaseline.ExerciseId;
             row.SourceName = slotBaseline.SourceName;
             row.DemoLinksJson = slotBaseline.DemoLinksJson ?? "{}";
-            row.DemoUrl = ImportDemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), row.SourceName)
+            row.DemoUrl = DemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), row.SourceName)
                 ?? slotBaseline.DemoUrl ?? "";
             // One exercise goes back to its default whole, everything the view offers it for. A phase
             // only undoes the swap: each of its days keeps the sets it plans for itself.

@@ -5,7 +5,7 @@ import { ChipScroller } from './ui/ChipScroller';
 import { useReducedMotion } from './ui/Motion';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { SortableWeekChip } from './SortableWeekChip';
-import { isBlockEmpty } from '../lib/importDraftWeeks';
+import { isBlockEmpty } from '../lib/programDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 
 /// Blocks are numbered by position. A name that says more ("Accumulation") follows the number, so a

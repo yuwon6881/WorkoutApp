@@ -78,6 +78,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         personalToken.HasIndex(x => x.ExpiresAt);
         personalToken.Property(x => x.Name).HasMaxLength(80);
         personalToken.Property(x => x.Hash).HasMaxLength(64);
+        personalToken.Property(x => x.CanCreatePrograms).HasDefaultValue(false);
         m.Entity<AppUser>().HasIndex(x => x.IdentitySubject).IsUnique();
         m.Entity<AppUser>().ToTable("Users", t =>
         {

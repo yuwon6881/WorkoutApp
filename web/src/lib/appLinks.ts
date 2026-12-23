@@ -9,7 +9,8 @@ export const APP_LINK_TABS: Readonly<Record<string, Tab>> = {
   '/open/workouts': 'program',
   '/open/muscles': 'body',
   '/open/exercises': 'exercises',
-  '/open/import': 'import',
+  // The import screen is gone; its old links lead to the library its programs wait in.
+  '/open/import': 'program',
   '/open/settings': 'settings'
 };
 

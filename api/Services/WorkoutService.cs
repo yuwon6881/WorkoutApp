@@ -293,7 +293,7 @@ public sealed partial class WorkoutService(
         if (string.IsNullOrWhiteSpace(sourceRow.OriginalNameSnapshot)) sourceRow.OriginalNameSnapshot = sourceRow.NameSnapshot;
         sourceRow.ExerciseId = input.ReplacementExerciseId;
         sourceRow.NameSnapshot = replacementName;
-        sourceRow.DemoUrl = ImportDemoLinks.ForName(
+        sourceRow.DemoUrl = DemoLinks.ForName(
             Json.Read<Dictionary<string, string>>(sourceRow.DemoLinksJson), replacementName) ?? "";
         sourceRow.LoadModel = replacementModel;
         sourceRow.ProgressionJson = "";

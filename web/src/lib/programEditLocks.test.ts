@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftWorkout, ImportDraft } from '../types';
+import type { DraftWorkout, ProgramDraft } from '../types';
 import {
   NO_LOCKS, checkProgramEdit, daySignature, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
 } from './programEditLocks';
 import { activeProgram, baseDraft, day, exercise, rest, set } from './programEditFixtures';
 import { applyExerciseEdit, findOccurrences } from './exerciseEditScope';
 
-const withDays = (draft: ImportDraft, change: (days: DraftWorkout[]) => DraftWorkout[]): ImportDraft =>
+const withDays = (draft: ProgramDraft, change: (days: DraftWorkout[]) => DraftWorkout[]): ProgramDraft =>
   ({ ...draft, workouts: change(draft.workouts) });
-const rename = (draft: ImportDraft, id: string, name: string) =>
+const rename = (draft: ProgramDraft, id: string, name: string) =>
   withDays(draft, days => days.map(item => item.lineId === id ? { ...item, name } : item));
 
 describe('programEditLocks', () => {
@@ -159,6 +159,17 @@ describe('checkProgramEdit', () => {
     expect(checkProgramEdit(original, withDays(original, days => days.filter(item => item.lineId !== 'w1b')), pinned)).toContain('workout in progress');
     expect(checkProgramEdit(original, withDays(original, days => days.map(item => item.lineId === 'w1b' ? { ...item, week: 2 } : item)), pinned))
       .toContain("can't move to another week");
+    expect(checkProgramEdit(original, withDays(original, days => days.map(item => item.lineId === 'w1b' ? { ...item, isRestDay: true, exercises: [] } : item)), pinned))
+      .toContain('become a rest day');
+  });
+
+  it('lets a day still ahead move to another week or change between workout and rest', () => {
+    const change = (id: string, over: Partial<ProgramDraft['workouts'][number]>) =>
+      checkProgramEdit(original, withDays(original, days => days.map(item => item.lineId === id ? { ...item, ...over } : item)), locks);
+    expect(change('w2b', { week: 3 })).toBeNull();
+    expect(change('w3a', { week: 2 })).toBeNull();
+    expect(change('w3a', { isRestDay: true, exercises: [] })).toBeNull();
+    expect(change('w2a', { isRestDay: true, exercises: [] })).toContain('already past');
   });
 });
 

@@ -52,7 +52,7 @@ function shell(): ShellBootstrap {
   return {
     account: { id: 'acc-1', displayName: 'Lifter' },
     preferences: { unit: 'kg', theme: 'dark', restAlerts: false },
-    activeWorkout: null, activeProgram: null, imports: [],
+    activeWorkout: null, activeProgram: null,
     nextWorkout: null, navigationCounts: { programs: 0, templates: 0 }
   };
 }

@@ -10,7 +10,7 @@ import { draftRestRange } from '../lib/restRange';
 import { useTrackRir } from '../lib/trackRir';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
 import { SupersetGroupHeader } from './SupersetTag';
-import { ImportSetNotes } from './ImportSetNotes';
+import { SetNoteList } from './SetNoteList';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { MuscleThumb } from './MuscleThumb';
 import './SetPrescriptionGrid.css';
@@ -125,7 +125,7 @@ function ReadOnlyExercise({ exercise, name, muscle, trackRir, dimmed, last, load
         {line.warmup && <span className="readonly-warmup-label">Warm-up</span>}
       </li>)}
     </ul>}
-    <ImportSetNotes sets={exercise.sets} />
+    <SetNoteList sets={exercise.sets} />
     {exercise.notes && <p className="readonly-exercise-note">{exercise.notes}</p>}
   </div>;
 }

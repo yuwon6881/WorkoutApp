@@ -113,6 +113,42 @@ describe('back stack', () => {
     expect(second).toHaveBeenCalledOnce();
   });
 
+  it('keeps the new address when an item in an open sheet navigates and the sheet then closes', async () => {
+    const browser = fakeBrowser('/workouts');
+    const stack = createBackStack(browser.history as unknown as History, browser.target as unknown as Window, browser.path);
+    const paths: string[] = [];
+    stack.onNavigate(path => paths.push(path));
+    const closeDialog = stack.openOverlay(vi.fn());
+    const closeMenu = stack.openOverlay(vi.fn());
+
+    stack.navigate('/settings/connections');
+    closeMenu();
+    closeDialog();
+    await vi.runAllTimersAsync();
+    expect(browser.path()).toBe('/settings/connections');
+    expect(browser.length()).toBe(2);
+    expect(paths).toEqual([]);
+
+    // One Back returns to the page the sheet was opened from.
+    browser.history.back();
+    await vi.runAllTimersAsync();
+    expect(paths).toEqual(['/workouts']);
+    expect(stack.canGoBack()).toBe(false);
+  });
+
+  it('gives a sheet that stays open across a navigation its own entry again', async () => {
+    const browser = fakeBrowser();
+    const stack = createBackStack(browser.history as unknown as History, browser.target as unknown as Window, browser.path);
+    const close = vi.fn();
+    stack.openOverlay(close);
+    stack.navigate('/workouts');
+    await vi.runAllTimersAsync();
+    browser.history.back();
+    await vi.runAllTimersAsync();
+    expect(close).toHaveBeenCalledOnce();
+    expect(browser.path()).toBe('/workouts');
+  });
+
   it('keeps the entry of a sheet that refuses to close', async () => {
     const browser = fakeBrowser();
     const stack = createBackStack(browser.history as unknown as History, browser.target as unknown as Window, browser.path);

@@ -7,7 +7,6 @@ const loaders = {
   programs: () => import('../components/Programs'),
   settings: () => import('../components/Settings'),
   exercises: () => import('../components/Exercises'),
-  importReview: () => import('../components/Import'),
   muscles: () => import('../components/MuscleBalanceView'),
   sessionDetail: () => import('../components/SessionDetail'),
   workout: () => import('../components/WorkoutRecoveryBoundary'),
@@ -86,7 +85,6 @@ export const Programs = retryableTab('programs', module => module.Programs);
 export const SettingsView = retryableTab('settings', module => module.SettingsView);
 export const ExerciseLibrary = retryableTab('exercises', module => module.ExerciseLibrary);
 export const ExerciseDetailModal = lazy(() => load('exercises').then(module => ({ default: module.ExerciseDetailModal })));
-export const ImportReview = retryableTab('importReview', module => module.ImportReview);
 export const MuscleBalanceView = retryableTab('muscles', module => module.MuscleBalanceView);
 export const SessionDetail = instantLazy('sessionDetail', module => module.SessionDetail);
 export const Workout = instantLazy('workout', module => module.Workout);

@@ -2,7 +2,7 @@
 
 During a workout, swipe between exercises or select one from the top strip. Each set has editable weight, reps, RIR, and a completion tick; add or remove sets from the same screen. Each set's target column shows the same set from the last finished session (reps and recorded RIR), falling back to the plan's target. Tick a set to log it; a compact rest timer appears under the header while resting, and Finish appears once every working set is logged (it is always in the options menu, beside the workout details). Reps and RIR share one input with a small corner RIR badge. Tapping it opens a numeric keypad with RIR choices above the keys; Done saves both values together, keeping more room for targets on phones. Exercise notes expand to show their full text, and available demo links remain accessible. Pausing keeps the workout visible with its controls locked until Resume. Minimized workouts show a prominent card with live elapsed time, remaining rest, and working-set progress. Targets and workout details use structured cards, including the frozen bodyweight and Nutrition context where available. Swaps use the exercise library and are available before completing any sets for that exercise. Automatic rest runs after working sets (including myo-reps and the final set) and after the last warm-up; intermediate warm-ups and immediate superset handoffs skip rest.
 
-A workout tracker with an account-backed database and an AI program importer. One repository
+A workout tracker with an account-backed database that personal AI agents can read and add programs to. One repository
 holds the React PWA (`web/`) and the ASP.NET Core API (`api/`), following the same layout as the
 sibling NutritionApp.
 
@@ -16,7 +16,7 @@ sibling NutritionApp.
 
 Overview totals cover completed workouts in the Monday–Sunday week displayed by the calendar. Changing weeks updates workouts, logged working sets (including timed sets, excluding warm-ups), and training minutes excluding pauses. Loading or unavailable metrics stay unknown. The calendar reserves a fixed position for its return-to-this-week action. Active-plan days use neutral surfaces, teal completion markers, and a small Next label. The sidebar and mobile navigation workout action open a read-only preview of the next workout’s exercises, prescriptions, and notes; Start creates the session. An existing workout resumes immediately.
 
-Import review uses a slim 4 px progress track, neutral day badges, and separated exercise-name previews without decorative glows. In the day editor, muscle badges sit beneath the library link at the leading edge. Every set type keeps the same column width; numeric targets keep matching sizes for reps and seconds in Exact and Range modes, chosen once per exercise in a separate toolbar. Notes and prescriptions use the app’s neutral surfaces and keyboard focus outlines.
+Program days use neutral day badges and separated exercise-name previews without decorative glows. In the day editor, muscle badges sit beneath the library link at the leading edge. Every set type keeps the same column width; numeric targets keep matching sizes for reps and seconds in Exact and Range modes, chosen once per exercise in a separate toolbar. Notes and prescriptions use the app’s neutral surfaces and keyboard focus outlines.
 
 ## Run it locally
 
@@ -83,8 +83,8 @@ decision. Passive status rows are regular content; only rows with an available a
 - Central identity via Fitness Account OIDC (`openid`, `profile`), capped at two accounts,
   with hashed local sessions in a 30-day `HttpOnly`, `Secure`, `SameSite=Lax` cookie (`workout-session`),
   origin and custom header CSRF checks, and rate limits. No user credentials or passwords are stored in WorkoutApp.
-- Workouts built by hand, or imported from a JSON file an AI assistant made from a training document, and corrected in a review screen
-  before anything becomes a program.
+- Workouts and programs built by hand, or created by your own AI agent from a training document (PDF, spreadsheet, image or text)
+  and corrected in the program editor. See [Creating a program from a document](#creating-a-program-from-a-document).
 - Set logging with weight, reps, and RPE; the next session is prefilled but never pre-logged. Durably saved workout state survives ordinary app termination and explicit Android Force stop (backed by native SQLite in `noBackupFilesDir` on Android and account-scoped IndexedDB on web/PWA); reopening reconstructs the correct session and remaining rest. In the Android app, an active workout runs a `specialUse` foreground service with one ongoing notification: elapsed time, the rest countdown, or the paused state, with generic lock-screen text and a Return-to-workout action, promoted to a Live Update on Android 16 where allowed. The rest-complete chime plays once per rest on each device, whichever of the app and the deadline alarm claims it first. Settings show notification and precise-timing access and offer a test alert; scheduling an alert is never reported as proof that it arrives.
 - A standalone Wear OS companion joins an active workout after short-code approval in WorkoutApp settings. Its device session reads only the live workout and changes only logged values (reps, load, RIR, done); restructuring and discarding workouts stay on the phone. With nothing open it names the next workout of the active plan and can start it. It logs reps, load, and RIR with undo of its last logged set; manages rest, pause/resume, and confirmed finish; and queues watch changes locally for ordered, revision-aware replay after network gaps. A rest started, extended, or skipped on either device is shared through the server and taken over by the other the next time it syncs or opens the workout; each device alerts on its own (watch vibration, phone chime), and a rest that changed on the other device is held for review rather than overwritten. Revision-only server bumps rebase cleanly; same-set and finish conflicts remain available for review; edits WorkoutApp refuses, or that target a workout already finished or discarded on the phone, are released with a notice instead of retrying forever. An ongoing activity returns to the workout from the watch face, and rest completion vibrates once via a bounded rest wake lock, marked as a notification vibration so Android does not drop it while the watch screen is off. Pairing codes expire after five minutes; the revocable device link renews while in use and expires after a year idle. Pairing secrets are encrypted with Android Keystore; the server remains authoritative for workout state.
 - The catalog consolidates ten reviewed synonym pairs. Prior spellings remain aliases. Additive reseeding transfers those aliases and keeps legacy exercise ids, saved plans, load rules, and history intact; library listings show the canonical movement when both identities exist. Legacy histories remain attached to their original ids rather than being merged automatically. See `PROGRESSION_AUDIT.md` for the audited formulas, scenarios, and duplicate pairs.
@@ -144,48 +144,18 @@ decision. Passive status rows are regular content; only rows with an available a
   load. Clear the field to record an unknown load.
 - Programs run in phase order: finishing or explicitly skipping every training slot completes a
   phase, and the next Monday starts the following phase. The final phase moves the program to
-  Completed; imported programs wait in Standby until scheduled and activated.
+  Completed; programs created by an agent wait in the library until you make them active.
   Carry targets stated as strides, steps or distance in coaching notes retain their unit beside
   the printed count. The carry stopwatch measures elapsed time until stopped; those targets do
   not become countdown seconds. Saved workouts with matching bare targets recover that unit on read.
-- Imported prescriptions retain per-set techniques such as partial reps, lengthened partials, and
-  integrated partials. Row instructions for top- or bottom-half ROM work are recognized too, including
-  fractions such as `1/2`, `½`, and `3/4` of the range of motion, affirmative short-ROM cues, and
-  compound sequences such as 7/7/7; their printed rep notation stays intact, and when the note spells
-  out the same segments inside one set the rep target is their total (21 for 7/7/7). Printed set qualifiers
-  determine the working sets that receive a technique, and the active workout labels those sets while
-  keeping the source cues. When a counted ROM sequence conflicts with the printed rep target, import
-  review flags the source page and rep field for a choice instead of silently changing either value.
-  Count-only warm-ups retain the printed count without copying working-set rep or tempo targets;
-  separately printed warm-up rows keep their own prescriptions. Timed holds retain duration text
-  without treating seconds as repetitions, including a separate HOLD column's timed or maximum
-  hold/stride targets. LSTF yes/no cells retain their instruction, with yes applying failure effort
-  only to the final working set. A generic HOLD cell also keeps a unique explicit hold time from
-  its coaching note; maximum holds and per-rep pauses do not become countdown targets. AMRAP
-  labels preserve the printed effort without adding an instruction to reach failure.
-  Static dumbbell holds have dedicated duration-tracking catalog entries; squat walk-outs and
-  stomach vacuums also use seconds rather than repetitions.
-  An open-ended base such as `AMRAP/2` keeps its
-  notation without treating the forced negatives as the base rep target. Tables with an unlabeled
-  exercise column retain that column from the printed geometry, keeping counts out of wrapped names.
-  Coaching-column dropsets, explicitly coached short-rest mini-set sequences, and explicit
-  Myo-Rep and Mechanical Dropset labels in exercise names retain their set technique.
-  A final-set-only extension keeps earlier sets straight with the base rep target,
-  while the final set and exercise description retain the complete prescription.
-  Set-specific effort in coaching supplies the printed set targets, including final-set failure
-  and indexed feeder-set RPE. Low feeder effort retains its exact printed range beside a `5+ RIR`
-  target without inventing an RPE of 6; reserve floors and ranges keep their qualifiers during
-  draft conversion. Conditional coaching advice does not become a prescribed effort.
-  A row-wide instruction to take every set to failure conflicts with printed reserve targets
-  and requires review; the importer keeps both source instructions instead of choosing one.
-  Instructions referring to a working set beyond the
-  stated count also require review, preserving both the count and the original instructions.
-  An explicit final-set failure instruction beneath a table applies to that session's working
-  sets; conflicting exercise-specific instructions remain visible for review. An `RPE 9 TEST`
-  rep cell prescribes effort without inventing a repetition count. Coaching text printed beneath
-  blank tracking columns stays in the exercise notes. Demonstration annotations retain their
-  original destination casing, wrapped addresses retain their continuation and start time, and
-  repeated links retain page ownership when another page offers a different demonstration.
+- Prescriptions keep per-set techniques such as partial reps, lengthened partials, and integrated partials. Row
+  instructions for top- or bottom-half ROM work are recognized too, including fractions such as `1/2`, `½`, and `3/4` of the
+  range of motion and compound sequences such as 7/7/7; the printed rep notation stays, and when the note spells out the same
+  segments inside one set the rep target is their total (21 for 7/7/7). The active workout labels the sets a technique belongs to.
+  Low feeder effort keeps its printed range beside a `5+ RIR` target without inventing an RPE of 6. When a counted ROM sequence, a
+  row-wide failure instruction or a set-specific note conflicts with the printed targets, creating the program stops until the
+  user has corrected it or chosen to keep both as printed. Static dumbbell holds, squat walk-outs and stomach vacuums use
+  seconds rather than repetitions.
 - Kilograms are canonical; pounds are a display conversion.
 
 ## Data boundaries
@@ -200,7 +170,7 @@ document. The watch stores its revocable device token encrypted with Android Key
 
 The exercise catalog is global and read-only to users: only the seed command writes it. The
 production default catalog is checked in at `deploy/exercises.json`; a fresh schema remains empty
-until that file is loaded. Import drafts are removed by the maintenance sweep once they are old or finished. A weight that was not recorded stays unknown and is left out of volume
+until that file is loaded. Drafts of the retired file import leave through the maintenance sweep. A weight that was not recorded stays unknown and is left out of volume
 totals rather than counted as zero; a zero weight is a real bodyweight set.
 
 Unfinished sessions stay drafts until the workout is saved, and only completed sets enter history.
@@ -210,7 +180,7 @@ included.
 ## Verification
 
 ```powershell
-dotnet test                    # API: auth, tenancy, RPE and set rules, seeding, AI import, programs
+dotnet test                    # API: auth, tenancy, RPE and set rules, seeding, programs, personal API
 cd web;  npm test              # unit: unit conversion, prescriptions, the save pipeline
 cd web;  npm run build         # strict TypeScript and the production PWA build
 cd web;  npm run test:visual   # end-to-end on Chrome at 1440px, 768px, and an emulated iPhone 13
@@ -219,7 +189,7 @@ cd wear; .\gradlew.bat testDebugUnitTest :app:assembleDebug
 ```
 
 The end-to-end suites run the real API against a disposable SQLite database and replace the AI
-provider with a local stand-in, so an import can be exercised without a paid call. Playwright uses
+provider with a local stand-in, so Ask AI can be exercised without a paid call. Playwright uses
 installed Google Chrome; screenshots are written to the ignored `web/artifacts/` directory.
 
 ## Deployment
@@ -250,7 +220,7 @@ plot can show while every workout stays selectable. History has its own paged re
 growing to 80 a page) and an optional `year`, so opening it reads the same amount however long it is.
 
 The web/Android shell uses `/api/bootstrap/launch` for account/preferences, the active workout,
-next workout, active program summary, navigation counts, and unfinished import summaries. The full
+next workout, active program summary, and navigation counts (plus an empty `imports` list that older installed apps read). The full
 `/api/bootstrap` and workout mutation response contracts remain available to Wear and older clients.
 Catalog/program/template reads load on demand; account-scoped in-flight reads share a bounded
 three-request pipeline. Committed resource generations retain unchanged resources across refreshes.
@@ -277,7 +247,7 @@ Elapsed/rest displays tick in their own visible components. Sheet pointer writes
 indicator geometry updates are coalesced into animation frames. Optional feature CSS loads before
 the shell stylesheet in a stable order, preserving themes and motion values. Prefetching responds
 to navigation intent and warms one likely workout view while idle, respecting constrained connections.
-The offline precache retains workout/recovery dependencies and defers optional import/settings/chart
+The offline precache retains workout/recovery dependencies and defers optional settings/chart
 assets.
 
 See [PERFORMANCE.md](PERFORMANCE.md) for local measurements, repeatable checks, and release limits.
@@ -292,7 +262,7 @@ New workouts preserve the entire start plan, including removed exercises, notes,
 
 Finishing can update repeated movements in the same block or whole program. The server previews changed fields and affected day revisions; the program edits and finish commit together with an idempotent operation identity. A changed day refuses the entire finish for review. Session-only and offline finishes remain available.
 
-Import acceptance waits for a clean saved draft and checks its revision. Failed edits remain visible for retry; refreshing cannot replace them. Failed preferences retain the intended account settings with retry/revert, and unit-dependent catalog refresh and rest-alert confirmation await a successful save. Timed sets freeze when paused on both phone and watch and retain their timer state through navigation and recovery. Terminal workout/account transitions release timers and queued watch edits.
+Failed program edits remain visible for retry; refreshing cannot replace them. Failed preferences retain the intended account settings with retry/revert, and unit-dependent catalog refresh and rest-alert confirmation await a successful save. Timed sets freeze when paused on both phone and watch and retain their timer state through navigation and recovery. Terminal workout/account transitions release timers and queued watch edits.
 
 Deleting a history session rebuilds the affected strength trend from surviving exposures without resetting passed program days. Clearing exercise history queues updated Google Health workout data and invalidates the device session-detail reads. Heaviest-load records use the reps of that same set; duration sets supply neither rep volume nor strength evidence. Server set writes enforce the catalog tracking mode.
 
@@ -309,7 +279,21 @@ Progression, available-weight settings, estimated strength and volume continue t
 
 ## Personal API
 
-Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, and training progress. Next-workout includes an external warm-up ramp, sized to the prescribed number of warm-up sets and the available gym loads.
+Under **Settings → Connected apps → Personal API tokens**, select **Manage tokens** and create a named token for the agent. Copy it into the agent’s credential store when it appears. Expiring tokens can be replaced and any token can be revoked from Settings. The API uses `Authorization: Bearer <token>` for workout history, program details, exercise history, and training progress. Tokens read; a token made with **Allow creating programs** can also add programs and custom exercises. Next-workout includes an external warm-up ramp, sized to the prescribed number of warm-up sets and the available gym loads.
+
+### Creating a program from a document
+
+1. In Settings → Connected apps → Personal API tokens, create a token with **Allow creating programs** on. Tokens made before this option existed cannot create programs, and a token's permission cannot be changed later.
+2. Give your agent the token and the API specification link, once.
+3. Attach the PDF, spreadsheet or image and ask the agent to add it to Workout. **Workouts → New → Add from a PDF** shows these steps in the app.
+4. The agent asks you about anything the document leaves open: which version to follow, an exercise it cannot match, a detail it cannot read, or instructions that contradict each other.
+5. The finished program appears in your library. It is not active until you choose **Make active**, and you can correct it with **Edit program**.
+
+The agent reads the document, so how well it is read depends on the agent. The app checks structure, limits, exercise links and contradictions, but it never sees the original and cannot tell when something was misread. Compare the program with the document before you train from it. The agent must be able to send POST requests with a bearer token; a chat that cannot call an API cannot do this. A token cannot edit, activate or delete a program, or change logged workouts.
+
+The format and the routes are described in [`docs/PROGRAM_DOCUMENT_V2.md`](docs/PROGRAM_DOCUMENT_V2.md).
+
+### Reads for agents
 
 Two reads are made for agents:
 

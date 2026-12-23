@@ -19,7 +19,7 @@ import { WorkoutDaySkeleton } from './WorkoutDaySkeleton';
 import { GymSwitcher } from './GymSwitcher';
 import { WorkoutPreviewSummary } from './WorkoutPreviewSummary';
 import { GymAvailabilityContext, useGymAvailabilityCheck } from '../lib/gymAvailability';
-import './ImportDaySheet.css';
+import './ProgramDaySheet.css';
 
 const SLOW_PREVIEW_MS = 4000;
 

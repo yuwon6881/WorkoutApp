@@ -153,54 +153,16 @@
   }
 }
 
-.ptl-menu-wrap {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-}
-
-.ptl-actions-trigger {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--control-border);
-  background: var(--surface-raised);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  transition: all var(--motion-control) ease;
-}
-
-.ptl-actions-trigger:hover,
-.ptl-actions-trigger[aria-expanded="true"] {
-  border-color: var(--border-hover);
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.ptl-action-hint {
-  margin: 0;
-  font-size: var(--font-secondary);
-  color: var(--muted);
-  line-height: 1.4;
-  text-align: right;
-  max-width: 44ch;
-  overflow-wrap: anywhere;
-}
-
 /* Compact Header (Mobile < 640px) */
 @media (max-width: 639px) {
   .import-program-card.ptl-timeline-card .ptl-header:not(:has(.ptl-actions-group)) { display: block; }
 
   .import-program-card.ptl-timeline-card .ptl-header:has(.ptl-actions-group) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "title title"
-      "action menu"
-      "hint hint";
+      "title"
+      "action";
     row-gap: 14px;
     column-gap: 10px;
     align-items: start;
@@ -210,11 +172,10 @@
 
   .import-program-card.ptl-timeline-card[data-editor-mode="custom"] .ptl-header:has(.ptl-actions-group) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "title title"
-      "action menu"
-      "hint hint";
+      "title"
+      "action";
     row-gap: 14px;
     column-gap: 10px;
     align-items: start;
@@ -240,30 +201,12 @@
     display: contents;
   }
 
-  .import-program-card.ptl-timeline-card .ptl-menu-wrap {
-    grid-area: menu;
-    justify-self: end;
-  }
-
-  /* Without the draft menu (the Build a program page) the button takes the whole row. */
-  .import-program-card.ptl-timeline-card .ptl-actions-row:not(:has(.ptl-menu-wrap)) .ptl-primary-btn {
-    grid-column: 1 / -1;
-  }
-
   .import-program-card.ptl-timeline-card .ptl-primary-btn {
     grid-area: action;
     width: 100% !important;
     justify-content: center;
     min-height: 44px;
     height: 44px;
-  }
-
-  .import-program-card.ptl-timeline-card .ptl-action-hint {
-    grid-area: hint;
-    text-align: center;
-    max-width: 100%;
-    font-size: var(--font-secondary);
-    line-height: 1.35;
   }
 
   .import-program-card.ptl-timeline-card .ptl-program-name-field {

@@ -3,7 +3,7 @@ import type { SessionExercise } from '../types';
 import { sessionHasRestRange, type RestMode } from '../lib/restRange';
 import { exerciseRestSeconds, restSecondsAfter } from '../lib/restRules';
 
-/// The session's rest preference for imported rest ranges. It lives in component state only, so
+/// The session's rest preference for printed rest ranges. It lives in component state only, so
 /// every workout starts balanced and the user is never asked to choose; a rest that is already
 /// running keeps its deadline, and the choice only shapes the rests that start after it.
 export function useRestMode(exercises: readonly SessionExercise[], accountDefault: number) {
