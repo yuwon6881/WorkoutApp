@@ -10,16 +10,15 @@ const snapshot = { conversationId, conversationVersion: 1, state: null,
 // A page may still be reading when its test ends; its handler would then fail on a response already gone.
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
-for (const width of [320, 390, 640, 768, 1024, 1440, 1920]) {
-  for (const theme of ['light', 'dark']) {
-    test(`Ask AI layout and retained conversation at ${width}px in ${theme}`, async ({ page, context }, testInfo) => {
-      void context;
+for (const theme of ['light', 'dark']) {
+  test(`Ask AI layout and retained conversation at every width in ${theme}`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/ai/conversation', route => route.fulfill({ json: snapshot }));
+    await page.goto('/');
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+    for (const width of [320, 390, 640, 768, 1024, 1440, 1920]) await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.route('**/api/ai/conversation', route => route.fulfill({ json: snapshot }));
-      await page.goto('/');
-      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
-      await page.getByRole('button', { name: 'Ask AI', exact: true }).last().click();
+      await page.getByRole('button', { name: 'Ask AI', exact: true }).filter({ visible: true }).last().click();
       const dialog = page.getByRole('dialog', { name: 'Ask AI', exact: true });
       await expect(dialog.getByText('Your saved answer.')).toBeVisible();
       await expect(dialog.getByLabel('Message', { exact: true })).toBeEnabled();
@@ -53,7 +52,7 @@ for (const width of [320, 390, 640, 768, 1024, 1440, 1920]) {
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
     });
-  }
+  });
 }
 
 test('Ask AI keeps action review until requested and preserves chat when reset fails', async ({ page, context }) => {

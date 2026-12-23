@@ -166,7 +166,7 @@ test.afterEach(async ({ page }) => {
 });
 
 for (const theme of ['dark', 'light']) {
-  test(`exercise library search stays usable on mobile in ${theme} theme`, async ({ page }) => {
+  test(`exercise library search stays usable on mobile in ${theme} theme`, { tag: `@${theme}` }, async ({ page }) => {
     test.skip(page.viewportSize()!.width >= 640, 'Search pins only in the compact layout');
     await signIn(page);
     await chooseTheme(page, theme);
@@ -199,7 +199,7 @@ for (const theme of ['dark', 'light']) {
     await expect(cards).toHaveCount(0);
   });
 
-  test(`populated exercise progress in ${theme} theme`, async ({ page }, info) => {
+  test(`populated exercise progress in ${theme} theme`, { tag: `@${theme}` }, async ({ page }, info) => {
     await signIn(page);
     await chooseTheme(page, theme);
     await page.route('**/api/exercises/*/insight?*', async route => {
@@ -300,7 +300,7 @@ for (const theme of ['dark', 'light']) {
     }
   });
 
-  test(`active supersets stay joined in ${theme} theme`, async ({ page }, info) => {
+  test(`active supersets stay joined in ${theme} theme`, { tag: `@${theme}` }, async ({ page }, info) => {
     await signIn(page);
     await chooseTheme(page, theme);
 
@@ -386,7 +386,7 @@ for (const theme of ['dark', 'light']) {
     }
   });
 
-  test(`active logger layout in ${theme} theme`, async ({ page }, info) => {
+  test(`active logger layout in ${theme} theme`, { tag: `@${theme}` }, async ({ page }, info) => {
     await signIn(page);
     await page.evaluate(async () => {
       const headers = { 'X-Workout-Request': '1' };
@@ -614,7 +614,7 @@ for (const theme of ['dark', 'light']) {
     await expect(logger).toBeHidden();
   });
 
-  test(`all views and dialogs in ${theme} theme`, async ({ page }, info) => {
+  test(`all views and dialogs in ${theme} theme`, { tag: `@${theme}` }, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     test.setTimeout(180000);
@@ -896,7 +896,7 @@ for (const theme of ['dark', 'light']) {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`populated history fits in ${theme} theme`, async ({ page }, info) => {
+  test(`populated history fits in ${theme} theme`, { tag: `@${theme}` }, async ({ page }, info) => {
     const session = (id: string) => ({
       id, name: 'Full body strength with a deliberately long workout title',
       startedAt: '2026-09-25T08:00:00Z', finishedAt: '2026-09-25T09:00:00Z',
@@ -984,7 +984,7 @@ for (const theme of ['dark', 'light'] as const) {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test('muscle contributors and exercise history fit in ' + theme, async ({ page }, info) => {
+  test('muscle contributors and exercise history fit in ' + theme, { tag: `@${theme}` }, async ({ page }, info) => {
     await signIn(page);
     await chooseTheme(page, theme);
     const catalog: Exercise[] = await (await page.request.get('/api/exercises')).json();

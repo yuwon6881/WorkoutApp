@@ -55,6 +55,12 @@ jobs:
             echo "ANDROID_DEBUG_KEYSTORE_PASSWORD=$ANDROID_DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "ANDROID_DEBUG_KEY_PASSWORD=$ANDROID_DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
           fi
+      # Robolectric fetches its Android images from Maven while the tests run, outside Gradle's own cache.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-wear-${{ hashFiles('wear/app/build.gradle.kts') }}
+          restore-keys: robolectric-wear-
       - name: Test, render screens and build the debug APK
         run: gradle --no-daemon -p wear :app:testDebugUnitTest :app:assembleDebug
       - name: Verify stable device-test APK certificate and manifest

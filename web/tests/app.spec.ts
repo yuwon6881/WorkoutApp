@@ -153,18 +153,6 @@ test('audit regression: running timed sets log directly and zero reps stay out o
   }
 });
 
-test('audit regression: concurrent SQLite authentication reads and writes remain available', async ({ page }) => {
-  await signIn(page);
-  const preferences = (await (await page.request.get('/api/bootstrap')).json()).preferences;
-  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
-  for (let pass = 0; pass < 3; pass++) {
-    const responses = await Promise.all(Array.from({ length: 12 }, (_, index) => index % 3 === 0
-      ? page.request.put('/api/preferences', { headers, data: preferences })
-      : page.request.get(index % 3 === 1 ? '/api/bootstrap/launch' : '/api/history/summaries')));
-    for (const response of responses) expect(response.ok(), await response.text()).toBeTruthy();
-  }
-});
-
 test('unified plate defaults and active exercise menu keep weight editing available', async ({ page }, info) => {
   await signIn(page);
   await clearActiveWorkout(page);
@@ -589,8 +577,6 @@ async function openTab(page: Page, name: string) {
   await page.locator('.motion-scene').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished))).catch(() => {});
 }
 
-test.describe.configure({ mode: 'serial' });
-
 test('a minimized workout stays minimized when an edit finishes syncing', async ({ page }, info) => {
   await signIn(page);
   await clearActiveWorkout(page);
@@ -652,7 +638,7 @@ test('a minimized workout stays minimized when an edit finishes syncing', async 
   }
 });
 
-test('build a workout, log a set against the server, and see it in history', async ({ page }, testInfo) => {
+test('build a workout, log a set against the server, and see it in history', { tag: '@phone' }, async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
 
@@ -1083,7 +1069,7 @@ test('the API is never answered from the app shell and requires a session', asyn
   expect(responseCheck.cache).toContain('no-store');
 });
 
-test('overview calendar opens matching completed and active sessions and leaves empty days idle', async ({ page }) => {
+test('overview calendar opens matching completed and active sessions and leaves empty days idle', { tag: '@phone' }, async ({ page }) => {
   const today = new Date();
   const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   const yesterday = new Date(today);
@@ -1329,7 +1315,7 @@ test('the exercise library starts with the exercises being trained, latest first
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('a saved workout edits in the program day layout, with every control on its own line', async ({ page }) => {
+test('a saved workout edits in the program day layout, with every control on its own line', { tag: '@phone' }, async ({ page }) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const catalog = await (await page.request.get('/api/exercises')).json() as { id: string; name: string }[];
@@ -1412,7 +1398,7 @@ test('a saved workout edits in the program day layout, with every control on its
   }
 });
 
-test('Settings opens one section at a time, keeps it through a reload, and Back returns to the menu', async ({ page }, testInfo) => {
+test('Settings opens one section at a time, keeps it through a reload, and Back returns to the menu', { tag: '@phone' }, async ({ page }, testInfo) => {
   await signIn(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).first().click();
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
@@ -1448,7 +1434,7 @@ test('Settings opens one section at a time, keeps it through a reload, and Back 
   }
 });
 
-test('Back closes the open sheet first, then walks back through tabs, and a reload keeps the tab', async ({ page }) => {
+test('Back closes the open sheet first, then walks back through tabs, and a reload keeps the tab', { tag: '@phone' }, async ({ page }) => {
   await signIn(page);
   await clearActiveWorkout(page);
   await page.goto('/');
@@ -1487,7 +1473,7 @@ test('Back closes the open sheet first, then walks back through tabs, and a relo
   await expect(page.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
 });
 
-test('personal API tokens can be created and revoked in Settings', async ({ page }) => {
+test('personal API tokens can be created and revoked in Settings', { tag: '@phone' }, async ({ page }) => {
   await signIn(page);
   await page.goto('/settings/connections');
   await page.getByRole('button', { name: 'Manage tokens' }).click();

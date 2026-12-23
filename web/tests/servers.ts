@@ -1,12 +1,18 @@
+import type { PlaywrightTestConfig } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
-// A unique file prevents a worker loading this module from deleting the database used by the
-// already-running API process. The repository ignores SQLite files, so abandoned test files are
-// harmless and never become another run's accounts.
-const database = process.env.WORKOUT_TEST_DATABASE
-  ? resolve(process.env.WORKOUT_TEST_DATABASE)
-  : resolve('tests', `.e2e-${randomUUID()}.db`);
+/// Every run gets a new database file here, and disposable-database.ts deletes it afterwards.
+export const disposableDatabases = join(tmpdir(), 'workout-e2e');
+if (!process.env.WORKOUT_TEST_DATABASE) {
+  mkdirSync(disposableDatabases, { recursive: true });
+  // The first process to load this names the file and hands it on in the environment, so the reporter
+  // and every worker agree with the API that is already running.
+  process.env.WORKOUT_DISPOSABLE_DATABASE ??= join(disposableDatabases, `${randomUUID()}.db`);
+}
+const database = resolve(process.env.WORKOUT_TEST_DATABASE || process.env.WORKOUT_DISPOSABLE_DATABASE!);
 const webPort = process.env.WORKOUT_TEST_WEB_PORT || '5182';
 const apiPort = process.env.WORKOUT_TEST_API_PORT || '5183';
 const identityPort = process.env.WORKOUT_TEST_IDP_PORT || '5185';
@@ -15,7 +21,7 @@ const runApi = `dotnet run --project ../api/Workout.Api.csproj --artifacts-path 
 
 /// The end-to-end suite runs the real API against a disposable database; the AI provider is never
 /// called, because the specs that touch Ask AI intercept its requests in the browser.
-export const testServers = [
+export const testServers: PlaywrightTestConfig['webServer'] = [
   { command: `node tests/mock-idp.mjs ${identityPort}`, url: `http://127.0.0.1:${identityPort}/.well-known/openid-configuration`, reuseExistingServer: true, timeout: 30000 },
   {
     // The seed command exits when it finishes, so it runs first and the server follows. This

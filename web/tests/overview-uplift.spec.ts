@@ -141,7 +141,7 @@ test('a Start tapped on the remembered launch summary previews the next workout 
   }
 });
 
-test('weekly totals follow calendar navigation while its controls stay fixed', async ({ page }, info) => {
+test('weekly totals follow calendar navigation while its controls stay fixed', { tag: '@phone' }, async ({ page }, info) => {
   const today = new Date();
   const monday = new Date(today);
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));

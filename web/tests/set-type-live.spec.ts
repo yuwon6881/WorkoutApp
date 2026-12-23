@@ -3,7 +3,7 @@ import { signIn } from './signIn';
 
 /// A set's type can change while the workout runs, from the set-number chip in the logger, and
 /// the change survives a reload because it is saved with the workout.
-test('a running workout set can change to myo-reps from its set chip', async ({ page }, info) => {
+test('a running workout set can change to myo-reps from its set chip', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page, 'e2e-lifter');
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const active = await (await page.request.get('/api/workouts/active')).json();
@@ -58,7 +58,7 @@ test('a running workout set can change to myo-reps from its set chip', async ({ 
   }
 });
 
-test('a running workout shows each set’s prescribed percentage', async ({ page }, info) => {
+test('a running workout shows each set’s prescribed percentage', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page, 'e2e-lifter');
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const active = await (await page.request.get('/api/workouts/active')).json();

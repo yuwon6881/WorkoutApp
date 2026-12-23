@@ -42,7 +42,7 @@ async function openBench(page: Page, points: (range: string) => typeof days) {
   return { dialog: page.getByRole('dialog', { name: 'Barbell bench press', exact: true }), reads };
 }
 
-test('four years of progress are drawn by date and stay readable', async ({ page }, info) => {
+test('four years of progress are drawn by date and stay readable', { tag: '@phone' }, async ({ page }, info) => {
   const { dialog } = await openBench(page, range => range === 'all' ? days : []);
   // Nothing logged lately is one press from the whole record.
   await expect(dialog.getByText('No completed working sets in this range.')).toBeVisible();
@@ -76,7 +76,7 @@ test('four years of progress are drawn by date and stay readable', async ({ page
   await page.screenshot({ path: info.outputPath('progress-all-time.png') });
 });
 
-test('a timed exercise shows its longest and heaviest hold on the page itself', async ({ page }, info) => {
+test('a timed exercise shows its longest and heaviest hold on the page itself', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const send = async (method: 'POST' | 'PUT' | 'DELETE', path: string, data?: object) => {
@@ -123,7 +123,7 @@ test('a timed exercise shows its longest and heaviest hold on the page itself', 
   }
 });
 
-test('a long history opens at a year, loads in growing pages and is kept between tabs', async ({ page }, info) => {
+test('a long history opens at a year, loads in growing pages and is kept between tabs', { tag: '@phone' }, async ({ page }, info) => {
   const { dialog, reads } = await openBench(page, () => days.slice(0, 20));
   await dialog.getByRole('button', { name: 'History', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'October 2026', exact: true })).toBeVisible();

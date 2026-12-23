@@ -81,7 +81,7 @@ test('Google Health status appears while uploads are still pending',async({page}
 });
 
 for(const theme of ['light','dark']){
-  test(`startup connection recovery is readable in ${theme}`,async({page},testInfo)=>{
+  test(`startup connection recovery is readable in ${theme}`,{tag:'@phone'},async({page},testInfo)=>{
     let available=false;
     let reads=0;
     await page.route('**/api/bootstrap/launch',async route=>{

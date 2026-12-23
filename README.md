@@ -187,14 +187,20 @@ included.
 dotnet test                    # API: auth, tenancy, RPE and set rules, seeding, programs, personal API
 cd web;  npm test              # unit: unit conversion, prescriptions, the save pipeline
 cd web;  npm run build         # strict TypeScript and the production PWA build
-cd web;  npm run test:visual   # end-to-end on Chrome at 1440px, 768px, and an emulated iPhone 13
-cd web;  npm run test:responsive  # every view and dialog at 320-1920px in both themes
+cd web;  npm run test:visual   # end-to-end on Chrome at 1440px, plus phone-only checks on emulated phones
+cd web;  npm run test:responsive  # every view and dialog at 320-1440px, light theme at 320 and 1024px
 cd wear; .\gradlew.bat testDebugUnitTest :app:assembleDebug
 ```
 
 The end-to-end suites run the real API against a disposable SQLite database and replace the AI
 provider with a local stand-in, so Ask AI can be exercised without a paid call. Playwright uses
-installed Google Chrome; screenshots are written to the ignored `web/artifacts/` directory.
+installed Google Chrome; screenshots are written to the ignored `web/artifacts/` directory. Each run
+creates its database in the system's temporary folder and deletes it at the end.
+
+A new spec in `web/tests/` runs on desktop without being listed anywhere. Tag a test `@phone` to run it
+on the emulated iPhone too, when a phone behaves differently: its own layout, a sheet, the keypad or touch.
+CI splits both suites into parallel parts and retries a failed test once. A test that passes on the retry
+is reported as flaky, with its trace attached to the run; treat it as a fault to look into.
 
 ## Deployment
 

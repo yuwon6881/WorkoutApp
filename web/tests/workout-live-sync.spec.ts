@@ -3,7 +3,7 @@ import { signIn } from './signIn';
 
 /// The watch logs through the same server, so any other client stands in for it here: what it
 /// logs must reach an open workout by itself, and edits made on both at once must both survive.
-test('an open workout shows sets, rests and the finish of another device without a reload', async ({ page }, info) => {
+test('an open workout shows sets, rests and the finish of another device without a reload', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page, 'e2e-lifter');
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const active = await (await page.request.get('/api/workouts/active')).json();

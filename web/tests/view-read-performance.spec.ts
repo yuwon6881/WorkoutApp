@@ -3,27 +3,6 @@ import { signIn } from './signIn';
 
 test.use({ serviceWorkers: 'block', actionTimeout: 10000 });
 
-test('the library loading skeleton follows its responsive layout in both themes', async ({ page }, info) => {
-  await signIn(page);
-  let release!: () => void;
-  const ready = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/exercises', async route => { await ready; await route.continue(); });
-  try {
-    await page.goto('/exercises', { waitUntil: 'domcontentloaded' });
-    const skeleton = page.getByRole('status', { name: 'Loading Exercises', exact: true });
-    await expect(skeleton).toBeVisible();
-    await expect(skeleton.locator('.exercise-card-skeleton')).toHaveCount(9);
-    for (const theme of ['dark', 'light']) {
-      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
-      const geometry = await page.evaluate(() => ({ width: document.documentElement.scrollWidth,
-        viewport: Math.round(visualViewport?.width ?? innerWidth) }));
-      expect(geometry.width).toBeLessThanOrEqual(geometry.viewport + 1);
-      await page.screenshot({ path: info.outputPath(`library-skeleton-${theme}.png`), fullPage: true });
-    }
-  } finally { release(); }
-  await expect(page.getByRole('textbox', { name: 'Search exercises', exact: true })).toBeVisible();
-});
-
 test('exercise insight ranges survive a return visit in memory', async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };

@@ -62,7 +62,7 @@ async function finishWorkout(request: APIRequestContext, headers: Headers, templ
   expect(finished.ok(), await finished.text()).toBeTruthy();
 }
 
-test('workouts move between the library and the active slot, forgetting progress only after confirmation', async ({ page }, info) => {
+test('workouts move between the library and the active slot, forgetting progress only after confirmation', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page, USER);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const active = await (await page.request.get('/api/workouts/active')).json();

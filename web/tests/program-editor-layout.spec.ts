@@ -35,7 +35,7 @@ async function createProgram(page: Page, programName: string) {
 }
 
 for (const theme of ['dark', 'light']) {
-  test(`the program editor keeps its shape while a day is edited in ${theme}`, async ({ page }, info) => {
+  test(`the program editor keeps its shape while a day is edited in ${theme}`, { tag: `@${theme}` }, async ({ page }, info) => {
     await signIn(page, 'e2e-responsive');
     await chooseTheme(page, theme);
     const programName = `Layout ${info.project.name} ${theme} ${Date.now()}`;

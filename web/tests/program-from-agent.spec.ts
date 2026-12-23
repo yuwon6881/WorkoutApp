@@ -74,7 +74,7 @@ test('a program an agent creates with a token arrives in the open app', async ({
   }
 });
 
-test('Back from the steps leads to the Settings menu, then to Workouts', async ({ page }) => {
+test('Back from the steps leads to the Settings menu, then to Workouts', { tag: '@phone' }, async ({ page }) => {
   await signIn(page);
   await openTab(page, 'Workouts');
   await page.getByRole('button', { name: 'New', exact: true }).filter({ visible: true }).first().click();

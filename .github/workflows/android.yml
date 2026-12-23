@@ -99,6 +99,12 @@ jobs:
       - run: npm ci
       - name: Build web app and sync Capacitor Android project
         run: npm run android:sync
+      # Robolectric fetches its Android images from Maven while the tests run, outside Gradle's own cache.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-phone-${{ hashFiles('web/android/app/build.gradle') }}
+          restore-keys: robolectric-phone-
       - name: Build and verify Android debug APK
         working-directory: web/android
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug

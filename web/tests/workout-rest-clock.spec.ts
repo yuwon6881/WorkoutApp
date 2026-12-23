@@ -56,7 +56,7 @@ async function withWatchRest(page: Page, info: TestInfo, seconds: number, check:
 
 /// A rest is one server deadline counted by two devices. A phone whose own clock is wrong must still
 /// show the second everyone else does, and its own changes must land where the server expects them.
-test('a phone with a wrong clock counts the shared rest on the right second', async ({ page }, info) => {
+test('a phone with a wrong clock counts the shared rest on the right second', { tag: '@phone' }, async ({ page }, info) => {
   await page.addInitScript(() => {
     const real = Date;
     const skewed = class extends real {
@@ -82,7 +82,7 @@ test('a phone with a wrong clock counts the shared rest on the right second', as
 
 /// Each tap moves the clock at once and is saved a moment later. The save of an earlier tap must never put
 /// its older rest back on the clock, or the next tap counts from the wrong place and the devices part for good.
-test('quick taps on the rest all count, on the phone and on the server', async ({ page }, info) => {
+test('quick taps on the rest all count, on the phone and on the server', { tag: '@phone' }, async ({ page }, info) => {
   // Storage as slow as a busy phone's: each write holds on for longer than the lifter waits between taps.
   await page.addInitScript(() => {
     const begin = IDBDatabase.prototype.transaction;

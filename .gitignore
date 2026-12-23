@@ -23,9 +23,6 @@ appsettings.Local.json
 *.local.json
 *.local.txt
 web/tests/.auth/
-web/tests/.e2e.db
-web/tests/.e2e.db-shm
-web/tests/.e2e.db-wal
 .deploy-cache/
 playwright-report/
 .vercel

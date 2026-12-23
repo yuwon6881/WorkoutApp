@@ -18,7 +18,7 @@ async function reopenWithSlowServer(page: Page) {
   };
 }
 
-test('a weight being entered when the server answers is kept', async ({ page }, info) => {
+test('a weight being entered when the server answers is kept', { tag: '@phone' }, async ({ page }, info) => {
   await withOpenWorkout(page, info.project.name, async ({ press }, weightOnServer) => {
     const answer = await reopenWithSlowServer(page);
     const weight = page.getByRole('spinbutton', { name: `${press} set 1 weight`, exact: true });

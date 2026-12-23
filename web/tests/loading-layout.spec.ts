@@ -53,6 +53,7 @@ test('exercise loading follows the real library column breakpoints', async ({ pa
   await page.route('**/api/exercises', async route => { await ready; await route.continue(); });
   try {
     await page.goto('/exercises', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.view-skeleton-exercises .exercise-card-skeleton')).toHaveCount(9);
     await checkSkeleton(page, info, 'exercises');
   } finally { release(); }
   await expect(page.getByRole('textbox', { name: 'Search exercises', exact: true })).toBeVisible();

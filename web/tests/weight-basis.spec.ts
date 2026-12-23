@@ -5,7 +5,7 @@ import type { Session } from '../src/types';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('bodyweight only explains the load in the logger and targets', async ({ page }, info) => {
+test('bodyweight only explains the load in the logger and targets', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const bootstrap = await (await page.request.get('/api/bootstrap')).json();
@@ -137,7 +137,7 @@ async function checkGeometry(page: Page) {
   expect(await heading.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 }
 
-test('weight basis persists from custom creation through workout entry and unit changes', async ({ page }, info) => {
+test('weight basis persists from custom creation through workout entry and unit changes', { tag: '@phone' }, async ({ page }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const original = await (await page.request.get('/api/bootstrap')).json();
