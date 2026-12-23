@@ -26,7 +26,11 @@ test('a weight being entered when the server answers is kept', async ({ page }, 
     await weight.click();
     const touch = info.project.name === 'mobile';
     if (touch) for (const digit of ['5', '5']) await keypad.getByRole('button', { name: digit, exact: true }).click();
-    else await weight.pressSequentially('55');
+    else {
+      // A click selects the old weight one frame later. Typing before that would land between its digits.
+      await expect.poll(() => weight.evaluate((field: HTMLInputElement) => field.value.slice(field.selectionStart!, field.selectionEnd!))).toBe('70');
+      await weight.pressSequentially('55');
+    }
     await answer();
     // Longer than the check that waits for the entry, so an early change of screen would show here.
     await page.waitForTimeout(1500);
