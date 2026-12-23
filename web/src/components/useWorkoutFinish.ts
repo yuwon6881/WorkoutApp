@@ -10,6 +10,7 @@ import { finishBlocker } from '../lib/training';
 import { validateSessionDraft } from '../lib/validation';
 import { workoutEventIso } from '../lib/workoutDraft';
 import { enqueueFinish, enqueueSave, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
+import { whileSaving } from '../lib/savingDraft';
 import type { FinishPlanUpdate } from './useFinishPlanUpdate';
 import type { useWorkoutOnlineFallback } from './useWorkoutOnlineFallback';
 
@@ -89,8 +90,11 @@ export function useWorkoutFinish({
         onFinish(saved);
         return;
       }
-      await enqueueSave(accountId, finishingDraft, { activeIndex });
-      const withFinish = await enqueueFinish(accountId, finishedAt, finishingDraft, planUpdate.input);
+      const lastDraft = finishingDraft;
+      const withFinish = await whileSaving(lastDraft, async () => {
+        await enqueueSave(accountId, lastDraft, { activeIndex });
+        return enqueueFinish(accountId, finishedAt, lastDraft, planUpdate.input);
+      });
       clearStopwatches();
       cancelPendingDrain?.();
       onRecoveryChange(withFinish);

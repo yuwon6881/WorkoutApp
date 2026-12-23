@@ -12,4 +12,7 @@ export async function whileSaving<T>(draft: Session, save: () => Promise<T>): Pr
   finally { if (saving.get(draft.id) === draft) saving.delete(draft.id); }
 }
 
+/// Whether an edit would be lost by leaving the page now. The app's own notes on what has synced do not count.
+export const editStillSaving = (): boolean => saving.size > 0;
+
 export const newestDraft = (stored: Session): Session => saving.get(stored.id) ?? stored;

@@ -62,6 +62,8 @@ test('the heaviest weight and the longest hold are announced when logged and kep
     const current = await (await page.request.get(`/api/workouts/${second.id}`)).json();
     const finished = await send('POST', `/api/workouts/${second.id}/finish`, { revision: current.revision, mutationId: crypto.randomUUID(), finishedAt: new Date().toISOString() });
     expect(finished.prCount).toBe(2);
+    // The open page hears it and swaps the workout for its summary, a step back in history that would cancel a page load begun meanwhile.
+    await expect(sheet.getByText('Workout complete', { exact: true })).toBeVisible({ timeout: 30000 });
 
     await page.goto('/');
     await page.locator('.history-row').filter({ hasText: '2 PRs' }).click();

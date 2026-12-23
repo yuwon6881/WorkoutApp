@@ -13,7 +13,7 @@ import { deviceWasSignedIn, forgetSignedInDevice, markSignedInDevice } from '../
 import { defaultDevicePreferences, loadDevicePreferences, saveDevicePreferences as persistDevicePreferences } from '../lib/workoutDevicePreferences';
 import { getLastAccountId, getLastRecovery, getRecovery, setLastAccount } from '../lib/workoutRecoveryReads';
 import { sameWorkoutEdits } from '../lib/workoutRecoveryComparison';
-import { recoveryWritePending } from '../lib/workoutRecoveryLock';
+import { editStillSaving } from '../lib/savingDraft';
 import { clearRecovery, setConflict, startRecovery, reconcileReopenedWorkout } from '../lib/workoutRecoveryAccess';
 import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { forgetSessionDetail, setSessionDetailAccount } from '../lib/sessionDetailLoad';
@@ -397,7 +397,7 @@ export function useApp(): AppState {
 
   // Asked only when leaving would lose something. Workout edits waiting to sync are already on this device.
   useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => { if (queue.losesOnLeave || recoveryWritePending()) event.preventDefault(); };
+    const guard = (event: BeforeUnloadEvent) => { if (queue.losesOnLeave || editStillSaving()) event.preventDefault(); };
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
   }, [queue]);

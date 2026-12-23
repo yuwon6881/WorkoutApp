@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '../types';
-import { newestDraft, whileSaving } from './savingDraft';
+import { editStillSaving, newestDraft, whileSaving } from './savingDraft';
 
 const draft = (id: string, name: string) => ({ id, name }) as Session;
 
@@ -10,9 +10,11 @@ describe('the newest copy of a workout being edited', () => {
     let land!: () => void;
     const saved = whileSaving(edited, () => new Promise<void>(resolve => { land = resolve; }));
     expect(newestDraft(stored)).toBe(edited);
+    expect(editStillSaving()).toBe(true);
     expect(newestDraft(draft('w-2', 'another workout')).name).toBe('another workout');
     land();
     await saved;
+    expect(editStillSaving()).toBe(false);
     expect(newestDraft(stored)).toBe(stored);
   });
 
