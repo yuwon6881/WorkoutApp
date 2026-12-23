@@ -145,6 +145,9 @@ test('an offline start the server refuses keeps its message and can still be dis
     await page.route('**/api/workouts/prepared/*/start', route => route.fulfill({ status: 410, contentType: 'application/json',
       body: JSON.stringify({ message: 'This saved workout is too old to sync. Your log is still on this device.' }) }));
     await context.setOffline(false);
+    // Reconnecting swaps the offline view for the normal one, a step back in history that would cancel a reload begun meanwhile.
+    await expect(page.locator('.recovery-shell')).toHaveCount(0, { timeout: 30000 });
+    await expect(workout).toContainText('too old to sync', { timeout: 30000 });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(workout).toContainText('too old to sync', { timeout: 30000 });
     await expect(workout.getByRole('button', { name: 'Copy log', exact: true })).toBeVisible();
@@ -208,6 +211,8 @@ test('a 409 offline-start refusal offers Retry sync and syncs once the blocker c
       }
     });
     await context.setOffline(false);
+    await expect(page.locator('.recovery-shell')).toHaveCount(0, { timeout: 30000 });
+    await expect(workout).toBeVisible({ timeout: 30000 });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(workout).toContainText('Another workout is open', { timeout: 30000 });
     const retry = workout.getByRole('button', { name: 'Retry sync', exact: true });
