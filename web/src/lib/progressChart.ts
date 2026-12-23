@@ -5,6 +5,8 @@ export type ChartScale = { min: number; max: number; ticks: number[] };
 
 export type ChartPoint = {
   key: string;
+  /// The calendar day of the workout, "2026-10-27", which places it on the time axis.
+  day: string;
   date: string;
   value: number | null;
   missingDetail?: { set: string | null; reason: string; hasVolume: boolean };
@@ -107,14 +109,48 @@ export function chartScale(values: number[], targetTicks = 3): ChartScale {
   return { min, max, ticks };
 }
 
-/// X positions for each point across the plot: one point is centered, several span the width.
-export function pointPositions(count: number, left: number, right: number) {
-  if (count <= 1) return [(left + right) / 2];
-  return Array.from({ length: count }, (_, index) => left + (index / (count - 1)) * (right - left));
+const DAY_MS = 86_400_000;
+const dayNumber = (day: string) => Math.round(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) / DAY_MS);
+const dayLabel = (day: number, options: Intl.DateTimeFormatOptions) =>
+  new Date(day * DAY_MS).toLocaleDateString('en', { ...options, timeZone: 'UTC' });
+
+/// X positions by date, so a break in training reads as a gap instead of closing up. One day of
+/// workouts is centered; several days span the width.
+export function datePositions(days: readonly string[], left: number, right: number): number[] {
+  const numbers = days.map(dayNumber);
+  const first = numbers[0], span = (numbers.at(-1) ?? 0) - first;
+  return numbers.map(day => span > 0 ? left + ((day - first) / span) * (right - left) : (left + right) / 2);
 }
 
-/// The point whose x position is closest to the pointer, so every dot can be picked wherever it
-/// sits, including the first and last dots inside the plot padding.
+export type DateTick = { x: number; label: string };
+
+/// Dates under the plot: even steps of days for a short span, the first of a month or year for a long
+/// one. January carries its year, and no more than `most` labels are given.
+export function dateTicks(days: readonly string[], left: number, right: number, most: number): DateTick[] {
+  if (!days.length) return [];
+  const first = dayNumber(days[0]), last = dayNumber(days.at(-1)!), span = last - first;
+  if (span < 1) return [{ x: (left + right) / 2, label: dayLabel(last, { month: 'short', day: 'numeric', year: 'numeric' }) }];
+  const x = (day: number) => left + ((day - first) / span) * (right - left);
+  if (span < 62) {
+    const step = Math.max(1, Math.ceil(span / Math.max(1, most - 1)));
+    const ticks: DateTick[] = [];
+    for (let day = last; day >= first; day -= step) ticks.unshift({ x: x(day), label: dayLabel(day, { month: 'short', day: 'numeric' }) });
+    return ticks;
+  }
+  const start = new Date(first * DAY_MS);
+  const months: { month: number; day: number }[] = [];
+  for (let month = start.getUTCFullYear() * 12 + start.getUTCMonth(); ; month++) {
+    const day = Date.UTC(Math.floor(month / 12), month % 12, 1) / DAY_MS;
+    if (day > last) break;
+    if (day >= first) months.push({ month, day });
+  }
+  const step = [1, 2, 3, 6, 12, 24, 60, 120].find(size => months.filter(item => item.month % size === 0).length <= most) ?? 240;
+  return months.filter(item => item.month % step === 0)
+    .map(item => ({ x: x(item.day), label: item.month % 12 === 0 ? String(item.month / 12) : dayLabel(item.day, { month: 'short' }) }));
+}
+
+/// The point whose x position is closest to the pointer, so every workout can be picked wherever it
+/// sits, including the first and last inside the plot padding.
 export function nearestPointIndex(positions: number[], x: number) {
   let best = 0;
   for (let index = 1; index < positions.length; index++) {

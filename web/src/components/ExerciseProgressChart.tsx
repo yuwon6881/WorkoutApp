@@ -1,44 +1,54 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { chartScale, downsampleChartPoints, nearestPointIndex, pointPositions, tickLabel, type ChartPoint } from '../lib/progressChart';
+import { chartScale, datePositions, dateTicks, downsampleChartPoints, nearestPointIndex, tickLabel, type ChartPoint } from '../lib/progressChart';
 import { Button } from './ui/Button';
 
 export type { ChartPoint };
 
-const height = 176;
 const padLeft = 40;
 const padRight = 18;
 const padTop = 14;
 const padBottom = 30;
-const fallbackWidth = 600;
+/// Used until the canvas is measured; its real size comes from ExerciseDetail.css.
+const fallbackSize = { width: 600, height: 176 };
+/// Dots closer than this run together, so a busier chart shows its line and the picked workout only.
+const DOT_SPACING = 13;
+const LABEL_SPACING = 62;
 
-/// A line progress chart for exercise tracking. It draws at the canvas's real pixel width so dots
-/// stay round, and every dot is selectable by pointer (the nearest dot to the pointer) or by arrow
-/// keys. Sessions without a value break the line rather than interpolating a fictitious number.
+/// A line progress chart for exercise tracking. It draws at the canvas's real pixel size so dots stay
+/// round, places workouts by date, and every workout is selectable by pressing or sliding along the
+/// plot (the nearest one to the pointer) or by arrow keys. Only measured values anchor the line.
 export function ExerciseProgressChart({ points, label, format, missingLabel = 'No value for this workout',
-  missingMessage = 'No values are available for this metric in this range.', onViewVolume }: {
+  missingMessage = 'No values are available for this metric in this range.', onViewVolume, onShowAll }: {
   points: ChartPoint[];
   label: string;
   format: (value: number | null) => string;
   missingLabel?: string;
   missingMessage?: string;
   onViewVolume?: () => void;
+  /** Offered where the range holds no workout; absent when it already covers everything. */
+  onShowAll?: () => void;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(fallbackWidth);
+  const [{ width, height }, setSize] = useState(fallbackSize);
   const [selected, setSelected] = useState<string | null>(null);
 
   const known = useMemo(() => points.filter(point => point.value !== null), [points]);
-  // Thin only the markers so navigation, scale and line retain every supplied workout.
-  const markers = useMemo(() => new Set(downsampleChartPoints(known, 80)), [known]);
+  // A long history holds more workouts than the plot has pixels: the line is thinned to what can be
+  // seen, while navigation, scale and picking keep every one.
+  const drawn = useMemo(() => new Set(downsampleChartPoints(known, Math.max(80, Math.round(width / 2)))), [known, width]);
+  const showDots = known.length * DOT_SPACING <= width - padLeft - padRight;
   const hasTrend = known.length > 1;
 
   useLayoutEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const measure = () => { if (element.clientWidth > 0) setWidth(element.clientWidth); };
+    const measure = () => {
+      const { clientWidth, clientHeight } = element;
+      if (clientWidth > 0 && clientHeight > 0) setSize(size => size.width === clientWidth && size.height === clientHeight ? size : { width: clientWidth, height: clientHeight });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -48,15 +58,19 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
   const scale = useMemo(() => chartScale(hasTrend ? known.map(point => point.value!) : [0]), [hasTrend, known]);
   const baselineY = height - padBottom;
   const plotHeight = baselineY - padTop;
-  const xs = useMemo(() => pointPositions(points.length, padLeft, width - padRight), [points.length, width]);
+  const days = useMemo(() => points.map(point => point.day), [points]);
+  const xs = useMemo(() => datePositions(days, padLeft, width - padRight), [days, width]);
+  const dates = useMemo(() => dateTicks(days, padLeft, width - padRight, Math.floor((width - padLeft - padRight) / LABEL_SPACING)), [days, width]);
   const y = (value: number) => baselineY - ((value - scale.min) / (scale.max - scale.min)) * plotHeight;
 
-  // Keep every workout selectable at its original position. Only measured values anchor the line.
   const line = points.flatMap((point, i) =>
-    point.value === null ? [] : [xs[i] + ' ' + y(point.value)]);
+    point.value === null || !drawn.has(point) ? [] : [`${xs[i].toFixed(1)} ${y(point.value).toFixed(1)}`]);
 
   if (!points.length) {
-    return <div className="exercise-chart"><span className="muted">No completed working sets in this range.</span></div>;
+    return <div className="exercise-chart exercise-chart-empty">
+      <span className="muted">No completed working sets in this range.</span>
+      {onShowAll && <Button variant="secondary" onClick={onShowAll}>Show all time</Button>}
+    </div>;
   }
   const latestKnown = known.at(-1);
   const selectedIndex = selected === null ? -1 : points.findIndex(point => point.key === selected);
@@ -82,7 +96,6 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
   }
 
   const lastIndex = points.length - 1;
-  const showRange = points.length > 1 && points[0].date !== points[lastIndex].date;
   const activeX = xs[index];
   const activeY = current.value === null ? null : y(current.value);
 
@@ -116,8 +129,8 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
         aria-valuemax={points.length}
         aria-valuenow={index + 1}
         aria-valuetext={`${current.date}: ${currentValue}`}
-        onPointerDown={pick}
-        onPointerMove={event => { if (event.pointerType === 'mouse' && event.buttons === 1) pick(event); }}
+        onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); pick(event); }}
+        onPointerMove={event => { if (event.buttons === 1) pick(event); }}
         onKeyDown={step}
       >
         <svg className="exercise-chart-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
@@ -132,18 +145,16 @@ export function ExerciseProgressChart({ points, label, format, missingLabel = 'N
 
           <path className="exercise-chart-line" d={'M ' + line.join(' L ')} />
 
-          {points.map((point, i) => point.value !== null &&
-            markers.has(point) && i !== index && <circle key={point.key} className="exercise-chart-dot" cx={xs[i]} cy={y(point.value)} r={4} />)}
+          {showDots && points.map((point, i) => point.value !== null &&
+            i !== index && <circle key={point.key} className="exercise-chart-dot" cx={xs[i]} cy={y(point.value)} r={4} />)}
 
           {activeY !== null && <>
             <circle className="exercise-chart-halo" cx={activeX} cy={activeY} r={10} />
             <circle className="exercise-chart-dot active" cx={activeX} cy={activeY} r={5.5} />
           </>}
 
-          {showRange ? <>
-            <text className="exercise-chart-tick" x={xs[0]} y={height - 8} textAnchor="start">{points[0].date}</text>
-            <text className="exercise-chart-tick" x={xs[lastIndex]} y={height - 8} textAnchor="end">{points[lastIndex].date}</text>
-          </> : <text className="exercise-chart-tick" x={xs[lastIndex]} y={height - 8} textAnchor={points.length > 1 ? 'end' : 'middle'}>{points[lastIndex].date}</text>}
+          {dates.map(tick => <text key={tick.x} className="exercise-chart-tick" x={tick.x} y={height - 8}
+            textAnchor={tick.x < padLeft + 20 ? 'start' : tick.x > width - padRight - 20 ? 'end' : 'middle'}>{tick.label}</text>)}
         </svg>
       </div>}
       {!known.length && <p className="exercise-chart-note muted">{missingMessage}</p>}

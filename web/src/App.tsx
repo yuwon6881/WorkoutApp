@@ -301,7 +301,7 @@ export default function App() {
         const catalogExercise = (await api.exercises()).find(candidate => candidate.id === id || candidate.name.toLowerCase() === key || candidate.slug.toLowerCase() === key || candidate.aliases.some(alias => alias.toLowerCase() === key));
         if (catalogExercise) { setExerciseDetail(catalogExercise); return; }
       }
-      const insight = await api.exerciseInsight(id, '3m', 0, 20);
+      const insight = await api.exerciseInsight(id);
       const archived: Exercise = {
         id: insight.id, slug: `exercise-${insight.id}`, name: insight.name, muscle: insight.muscle,
         equipment: insight.equipment, aliases: [], loadStepKg: insight.loadStepKg,

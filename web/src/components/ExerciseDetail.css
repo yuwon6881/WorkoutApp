@@ -1,10 +1,25 @@
 /* Exercise detail modal: big chart & compact record tiles */
-.modal.exercise-details-empty-history {
-  min-height: 0;
+@media (min-width: 1024px) {
+  .modal.wide.exercise-details { width: min(1040px, calc(100% - 56px)); }
 }
+/* The dialog keeps its height between tabs, so a short one still ends at its foot. */
+.modal.exercise-details[open] { display: flex; flex-direction: column; }
+.modal.exercise-details > * { flex: none; }
+.modal.exercise-details > .modal-body { flex: 1 0 auto; align-content: start; }
+/* With nothing logged, neither tab is held open at the height of the placeholder before it. */
+.modal.exercise-details-empty { min-height: 0; }
 
 .exercise-detail-modal {
+  --exercise-chart-height: 176px;
   gap: 20px;
+}
+@media (min-width: 640px) {
+  .exercise-detail-modal { --exercise-chart-height: 224px; }
+}
+/* The switch keeps a readable width of its own where the dialog is wide. */
+@media (min-width: 1024px) {
+  .exercise-detail-modal { --exercise-chart-height: 268px; }
+  .exercise-detail-modal > .segmented { justify-self: start; min-width: 360px; }
 }
 
 /* Big chart surface */
@@ -62,8 +77,9 @@
 .exercise-chart-note { margin: 0; font-size: var(--font-secondary); }
 .exercise-chart-note + .exercise-chart-note { margin-top: 4px; }
 .exercise-chart-canvas {
+  flex: 1 0 auto;
   width: 100%;
-  height: 176px;
+  height: var(--exercise-chart-height);
   position: relative;
   outline: none;
   touch-action: pan-y;
@@ -75,9 +91,10 @@
   outline-offset: 2px;
   border-radius: var(--radius-control);
 }
-.exercise-chart-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.exercise-chart-svg { position: absolute; inset: 0; display: block; overflow: visible; }
 .exercise-chart-grid { stroke: var(--border); stroke-width: 1; }
-.exercise-chart-tick { fill: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.exercise-chart-empty { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.exercise-chart-tick { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .exercise-chart-guide { stroke: var(--border-hover); stroke-width: 1; }
 .exercise-chart-line { fill: none; stroke: var(--accent); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .exercise-chart-dot { fill: var(--surface-raised); stroke: var(--accent); stroke-width: 2; }
@@ -184,33 +201,51 @@
 }
 
 /* History tab: flat date-separated set rows, uniform height and one line per set */
-.exercise-history-heading {
+.exercise-detail-panel > .exercise-history-heading {
   margin-bottom: 0;
 }
 .exercise-history-count {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
+  margin-left: 6px;
   color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 550;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.exercise-history-months { display: grid; gap: 28px; min-width: 0; }
+.exercise-history-month { display: grid; gap: 14px; min-width: 0; }
+.exercise-history-month-title {
+  margin: 0;
+  padding: 0 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 620;
+}
+/* One column of days on a phone; two or three side by side where a row of sets would only stretch. */
 .exercise-history-days {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr));
+  align-items: start;
+  gap: 20px 16px;
   min-width: 0;
 }
+/* Years of workouts stay cheap: a day off screen is not laid out until it is scrolled near. */
 .exercise-history-day {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 190px;
+}
+.exercise-history-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 .exercise-history-day-head {
   display: flex;
@@ -348,53 +383,46 @@
   background: color-mix(in srgb, var(--effort-easy) 12%, var(--surface));
   border-color: color-mix(in srgb, var(--effort-easy) 45%, transparent);
 }
-.exercise-history-loading {
-  height: 168px;
-  border-radius: var(--radius-control);
-}
 
-/* Estimated rep maxes: label left, figure right, no expand control. */
-.exercise-history-list {
+/* Estimated rep maxes: one flat list, hairlines between the counts. */
+.rep-max-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rep-max-heading { display: grid; gap: 4px; }
+.rep-max-heading > * { margin: 0; }
+.rep-max-list {
   list-style: none;
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.exercise-history-entry {
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  padding: 4px 16px;
+  border-radius: var(--radius);
   background: var(--surface-raised);
-  overflow: hidden;
 }
-.exercise-history-entry .row-title {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.exercise-history-entry .row-title strong {
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-.exercise-history-entry .row-title small {
-  display: block;
-  max-width: 100%;
-}
-.rep-max-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.rep-max-section .section-heading, .rep-max-section .detail-note { margin: 0; }
-.rep-max-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.rep-max-entry {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 11px 0;
+  font-variant-numeric: tabular-nums;
 }
-.rep-max-load { font-variant-numeric: tabular-nums; font-size: var(--font-body); }
+.rep-max-entry + .rep-max-entry { box-shadow: 0 -1px 0 var(--border); }
+.rep-max-reps { font-weight: 600; }
+.rep-max-share { color: var(--muted); }
+.rep-max-load { font-size: var(--font-body); font-weight: 700; }
+@media (min-width: 640px) and (max-width: 1023px) {
+  .rep-max-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 14px 0; }
+  .rep-max-entry { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 0 12px; }
+  .rep-max-entry + .rep-max-entry { box-shadow: -1px 0 0 var(--border); }
+  .rep-max-load { order: -1; font-size: 18px; letter-spacing: -0.02em; }
+}
+/* The rep maxes sit beside the chart and share its height. */
+@media (min-width: 1024px) {
+  .exercise-progress-panel:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .exercise-progress-panel > * { grid-column: 1 / -1; }
+  .exercise-progress-panel:has(> .rep-max-section) > .exercise-chart { grid-area: 2 / 1; }
+  .exercise-progress-panel > .rep-max-section { grid-area: 2 / 2; }
+  .rep-max-section { padding: 18px 20px 10px; border-radius: var(--radius); background: var(--surface-raised); }
+  .rep-max-list { display: flex; flex: 1; flex-direction: column; padding: 0; background: none; }
+  .rep-max-entry { flex: 1; align-items: center; }
+}
 
 /* Clearing history is permanent: it ends the History tab, set apart by a divider, and its button is
    the only destructive control in the section. */
@@ -450,9 +478,4 @@
 /* The figures of the previous range stay readable while the chosen one is read. */
 .exercise-detail-panel[aria-busy="true"] .exercise-chart {
   opacity: 0.6;
-}
-/* Shaped like the heading row and chart that replace it, so the dialog does not jump when they arrive. */
-.exercise-detail-modal .detail-loading {
-  height: 316px;
-  border-radius: var(--radius);
 }

@@ -204,6 +204,37 @@ public sealed class ExerciseInsightTests
         Assert.Equal(new DateOnly(2026, 3, 10), Assert.Single(utc.Points).Date);
     }
 
+    [Fact]
+    public async Task History_opens_at_a_year_of_the_readers_calendar()
+    {
+        var (h, templateId, benchId) = await Ready();
+        await using var owned = h;
+        // 1 January 2025 in Kuala Lumpur (UTC+8), still 31 December 2024 in UTC.
+        DateTime[] finishes = [new(2024, 6, 1, 9, 0, 0, DateTimeKind.Utc), new(2024, 12, 31, 20, 0, 0, DateTimeKind.Utc), new(2026, 2, 1, 9, 0, 0, DateTimeKind.Utc)];
+        foreach (var finished in finishes)
+        {
+            var session = await h.Workouts.Start(templateId, null, default);
+            await h.Workouts.Save(session.Id, new SessionInput(null,
+                [new SessionExerciseInput(benchId, "Bench press", null, [Harness.Set(8, 10)],
+                    [new SetInput(60, 10, 8, true)])], session.Revision, null), default);
+            await h.Workouts.Finish(session.Id, null, default);
+            h.Db.Workouts.Single(workout => workout.Id == session.Id).FinishedAt = finished;
+            await h.Db.SaveChangesAsync();
+        }
+
+        var service = new ExerciseService(h.Db);
+        var all = await service.History(benchId, 0, 20, default, "Asia/Kuala_Lumpur");
+        Assert.Equal([2026, 2025, 2024], all.Years);
+        Assert.Equal(3, all.TotalRows);
+        var year = await service.History(benchId, 0, 20, default, "Asia/Kuala_Lumpur", 2025);
+        Assert.Equal(1, year.TotalRows);
+        Assert.Equal(new DateOnly(2025, 1, 1), Assert.Single(year.Rows).Date);
+        Assert.Single(Assert.Single(year.Rows).Sets!);
+        Assert.Equal(all.Years, year.Years);
+        Assert.Equal(2, (await service.History(benchId, 0, 20, default, null, 2024)).TotalRows);
+        await Assert.ThrowsAsync<DomainException>(() => service.History(benchId, 0, 20, default, null, 1));
+    }
+
     private static async Task<(Harness h, Guid templateId, Guid benchId)> Ready()
     {
         var h = await Harness.Create();

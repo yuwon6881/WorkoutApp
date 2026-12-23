@@ -26,7 +26,9 @@ public record ExerciseHistoryRow(Guid SessionId, string SessionName, DateOnly Da
     double? VolumeKg, bool Partial, DateTime? FinishedAt, string? ProgramName = null,
     List<ExerciseHistorySet>? Sets = null);
 
-public record ExerciseHistoryPage(List<ExerciseHistoryRow> Rows, int Page, int Size, int TotalRows);
+/// TotalRows counts the year asked for, or every workout. Years lists the calendar years with a workout,
+/// newest first, so a long history can be opened at any of them.
+public record ExerciseHistoryPage(List<ExerciseHistoryRow> Rows, int Page, int Size, int TotalRows, List<int> Years);
 
 public record ExerciseHistoryClearView(DateTime ClearedAt, int RemovedSets, int AffectedWorkouts);
 

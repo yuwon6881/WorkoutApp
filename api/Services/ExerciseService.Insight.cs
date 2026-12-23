@@ -123,17 +123,39 @@ public sealed partial class ExerciseService
 
     /// One page of performed sets for the History tab, newest finished first, with each page's
     /// completed sets loaded in a single batch without touching chart points or lifetime records.
-    public async Task<ExerciseHistoryPage> History(Guid id, int page, int size, CancellationToken ct, string? timeZone = null)
+    public async Task<ExerciseHistoryPage> History(Guid id, int page, int size, CancellationToken ct, string? timeZone = null, int? year = null)
     {
+        Validation.Require(year is null or (>= 1970 and <= 2200), "Choose a valid year.");
         await Metadata(id, ct);
         await ExerciseSummaryStore.Refresh(db, id, ct);
         var safePage = Math.Max(0, page);
         var safeSize = Math.Clamp(size, 1, 100);
         var zone = ReaderZone(timeZone);
         var logged = db.ExerciseSessionSummaries.AsNoTracking().Where(x => x.ExerciseId == id && x.WorkingSets > 0);
+        var years = await HistoryYears(logged, zone, ct);
+        if (year is { } chosen)
+        {
+            var from = YearStart(chosen, zone);
+            var to = YearStart(chosen + 1, zone);
+            logged = logged.Where(x => x.FinishedAt >= from && x.FinishedAt < to);
+        }
         var total = await logged.CountAsync(ct);
         var rows = await HistoryPage(logged, id, safePage, safeSize, zone, includeSets: true, ct);
-        return new ExerciseHistoryPage(rows, safePage, safeSize, total);
+        return new ExerciseHistoryPage(rows, safePage, safeSize, total, years);
+    }
+
+    /// The instant a calendar year starts for the reader.
+    private static DateTime YearStart(int year, TimeZoneInfo zone)
+        => TimeZoneInfo.ConvertTimeToUtc(new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), zone);
+
+    /// Years are grouped in UTC by the database; the newest and oldest workouts, the two that can sit
+    /// alone in a year the reader's zone puts them in, are dated in that zone.
+    private static async Task<List<int>> HistoryYears(IQueryable<ExerciseSessionSummary> logged, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var groups = await logged.GroupBy(x => x.FinishedAt.Year)
+            .Select(g => new { Year = g.Key, First = g.Min(x => x.FinishedAt), Last = g.Max(x => x.FinishedAt) }).ToListAsync(ct);
+        return groups.SelectMany(g => new[] { LocalDay(g.First, zone).Year, LocalDay(g.Last, zone).Year })
+            .Distinct().OrderDescending().ToList();
     }
 
     /// Newest finished first, the chart's order reversed, paged in the database. Steady-state

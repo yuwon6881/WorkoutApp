@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Exercise, ExerciseInsight, Unit } from '../types';
 import { ApiError, api } from '../lib/api';
@@ -19,11 +19,14 @@ import { ExerciseProgressChart } from './ExerciseProgressChart';
 import { ExerciseRepMaxes } from './ExerciseRepMaxes';
 import { useExerciseHistory } from './useExerciseHistory';
 import { useExerciseInsight } from './useExerciseInsight';
+import { useKnownLogged } from './useLastPerformed';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { InlineError } from './ui/InlineError';
 import { Modal } from './ui/Modal';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { Select } from './ui/Select';
+import { ExerciseHistorySkeleton, ExerciseProgressSkeleton } from './ExerciseDetailSkeleton';
 import './ExerciseDetail.css';
 
 type DetailTab = 'progress' | 'history' | 'setup';
@@ -39,6 +42,7 @@ const rangeOptions = [
   { value: '1m', label: 'Last month' },
   { value: '3m', label: 'Last 3 months' },
   { value: '6m', label: 'Last 6 months' },
+  { value: '1y', label: 'Last year' },
   { value: 'all', label: 'All time' }
 ];
 
@@ -46,6 +50,8 @@ function dateLabel(value: string | null | undefined) {
   if (!value) return '—';
   return new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+const workoutCount = (count: number | undefined) => count === undefined ? '' : `${count} ${count === 1 ? 'workout' : 'workouts'}`;
 
 /// Progress opens on the chart and the best lifts; what the exercise needs at each gym waits in Setup.
 /// Every tab stays mounted and the inactive ones are hidden, so changing tabs does not reload the
@@ -68,10 +74,23 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   const onProgress = detailTab === 'progress';
   const onHistory = detailTab === 'history';
   const emptyHistory = insight && !hasHistory && !insight.historyClears?.length;
-  const history = useExerciseHistory(exercise.id, onHistory && hasHistory);
+  const knownLogged = useKnownLogged(exercise.id);
+  const [year, setYear] = useState<number | null>(null);
+  const history = useExerciseHistory(exercise.id, onHistory && hasHistory, year);
+  // Kept while a year is read, so the picker stays under the pointer.
+  const years = useRef<number[]>([]);
+  if (history.page?.years) years.current = history.page.years;
+  const [historyOpened, setHistoryOpened] = useState(false);
+
+  function openTab(tab: DetailTab) {
+    setDetailTab(tab);
+    if (tab === 'history') setHistoryOpened(true);
+  }
 
   async function onHistoryCleared() {
     history.reset();
+    setYear(null);
+    years.current = [];
     await historyCleared();
   }
 
@@ -88,9 +107,9 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
   }
 
   return <>
-    <Modal title={exercise.name} onClose={onClose} wide className={onHistory && emptyHistory ? 'exercise-details-empty-history' : undefined}>
+    <Modal title={exercise.name} onClose={onClose} wide className={`exercise-details${detailTab !== 'setup' && emptyHistory ? ' exercise-details-empty' : ''}`}>
       <div className="modal-body exercise-detail-modal">
-        <SegmentedControl label="Exercise detail view" value={detailTab} onChange={setDetailTab}
+        <SegmentedControl label="Exercise detail view" value={detailTab} onChange={openTab}
           options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }, { value: 'setup', label: 'Setup' }]} />
 
         <div className="exercise-detail-panel" hidden={detailTab !== 'setup'}>
@@ -103,12 +122,12 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
 
         {detailTab !== 'setup' && error && <CardFeedback title="Could not load this exercise" message={error}
           action={{ label: 'Retry', onClick: () => void retry() }} />}
-        {detailTab !== 'setup' && !insight && !error && <div className="skeleton detail-loading" aria-label="Loading exercise details" />}
+        {detailTab !== 'setup' && !insight && !error && <ExerciseProgressSkeleton empty={knownLogged === false} />}
         {insight && !hasHistory && <div className="exercise-detail-panel" hidden={!onProgress}>
           <ExerciseProgressEmpty exerciseName={exercise.name} />
         </div>}
 
-        {insight && hasHistory && <div className="exercise-detail-panel" hidden={!onProgress} aria-busy={rangeLoading || undefined}>
+        {insight && hasHistory && <div className="exercise-detail-panel exercise-progress-panel" hidden={!onProgress} aria-busy={rangeLoading || undefined}>
           <ProgressPanel insight={insight} unit={unit} basis={{ weightBasis: insight.weightBasis ?? exercise.weightBasis }}
             range={range} onRange={setRange} />
         </div>}
@@ -117,23 +136,31 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
           {emptyHistory && <ExerciseHistoryEmpty />}
           {insight && hasHistory && <>
             <div className="section-heading exercise-history-heading">
-              <h3>History</h3>
-              <span className="exercise-history-count">{insight.totalHistoryRows} {insight.totalHistoryRows === 1 ? 'workout' : 'workouts'}</span>
+              <h3>History <span className="exercise-history-count">{workoutCount(year === null ? insight.totalHistoryRows : history.page?.totalRows)}</span></h3>
+              {years.current.length > 1 && <Select name="exercise-history-year" ariaLabel="History year" value={year ?? 0}
+                onChange={value => setYear(value || null)}
+                options={[{ value: 0, label: 'All years' }, ...years.current.map(value => ({ value, label: String(value) }))]} />}
             </div>
             {history.error ? <CardFeedback title="History unavailable" message={history.error}
               action={{ label: 'Retry', onClick: () => void history.retry() }} />
-              : history.loading && !history.page ? <div className="skeleton exercise-history-loading" aria-label="Loading exercise history" />
+              : history.loading && !history.page ? <ExerciseHistorySkeleton />
                 : <>
                   <ExerciseHistory rows={history.page?.rows ?? []}
                     exercise={{ ...exercise, weightBasis: insight.weightBasis ?? exercise.weightBasis }} unit={unit} />
-                  {history.page && history.page.rows.length < history.page.totalRows && <Button variant="tertiary" className="full-width"
-                    onClick={() => void history.loadMore()} disabled={history.loadingMore}>{history.loadingMore ? 'Loading…' : 'Load more history'}</Button>}
+                  {history.moreError && <InlineError>{history.moreError}</InlineError>}
+                  {history.page && history.page.rows.length < history.page.totalRows && <div className="exercise-history-more">
+                    <span className="muted">{history.page.rows.length} of {workoutCount(history.page.totalRows)} shown</span>
+                    <Button variant="secondary" onClick={() => void history.loadMore()} disabled={history.loadingMore}>
+                      {history.loadingMore ? 'Loading…' : 'Load more history'}
+                    </Button>
+                  </div>}
                 </>}
           </>}
           {insight?.historyClears?.map(clear => <div className="exercise-history-cleared" role="status" key={clear.clearedAt}>
             Exercise history cleared on {dateLabel(clear.clearedAt)} · {showSetCount(clear.removedSets)} removed
           </div>)}
-          {Boolean(insight?.clearableSetCount) && <ExerciseHistoryClearing exerciseId={exercise.id}
+          {/* It checks what can be cleared as it mounts, which only the History tab needs. */}
+          {historyOpened && Boolean(insight?.clearableSetCount) && <ExerciseHistoryClearing exerciseId={exercise.id}
             clearableSets={insight!.clearableSetCount} onCleared={onHistoryCleared} />}
         </div>
       </div>
@@ -173,7 +200,7 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
     && !otherResistanceRecords && insight.heaviestKg === insight.externalLoadPrKg);
 
   const chartPoints = useMemo(() => insight.points.map(point => ({
-    key: `${point.sessionId}-${point.date}`, date: dateLabel(point.date), value: metricValue(point, metric),
+    key: `${point.sessionId}-${point.date}`, day: point.date, date: dateLabel(point.date), value: metricValue(point, metric),
     missingDetail: metric === 'estimated1rm' && point.estimated1RmKg == null ? missingEstimateDetail(point, unit, basis, trackRir) : undefined
   })), [insight.points, metric, unit, basis, trackRir]);
 
@@ -205,6 +232,7 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
       missingLabel={metric === 'estimated1rm' ? 'No 1RM estimate' : undefined}
       missingMessage={metric === 'estimated1rm' ? 'No workouts in this range have a 1RM estimate.' : undefined}
       onViewVolume={() => setSelectedMetric('volume')}
+      onShowAll={range === 'all' ? undefined : () => onRange('all')}
       format={value => formatMetricValue(value, metric, unit, basis)}
       points={chartPoints} />
     {insight.partialVolume && insight.points.some(point => point.volumeKg != null)

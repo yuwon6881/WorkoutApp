@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ExerciseHistoryRow } from '../types';
 import { TrackRirContext } from '../lib/trackRir';
-import { ExerciseHistory, groupHistoryByDate } from './ExerciseHistory';
+import { ExerciseHistory, groupDaysByMonth, groupHistoryByDate } from './ExerciseHistory';
 
 const exercise = {
   id: 'ex-bench',
@@ -60,6 +60,14 @@ describe('ExerciseHistory', () => {
       { ...sampleRows[1], date: '2026-12-10', finishedAt: '2026-12-11T23:30:00Z' }
     ];
     expect(groupHistoryByDate(lateFinish)[0].label).toBe('Dec 10, 2026');
+  });
+
+  it('gathers days under their month once the list covers more than one', () => {
+    const older = [...sampleRows, { ...sampleRows[1], sessionId: 's-0', date: '2025-12-30' }];
+    expect(groupDaysByMonth(groupHistoryByDate(older)).map(month => [month.label, month.days.length])).toEqual([['December 2026', 2], ['December 2025', 1]]);
+    const html = (rows: ExerciseHistoryRow[]) => renderToStaticMarkup(createElement(ExerciseHistory, { rows, exercise, unit: 'kg' }));
+    expect(html(older)).toContain('>December 2025</h4>');
+    expect(html(sampleRows)).not.toContain('</h4>');
   });
 
   it('renders flat date-separated set lines without collapse buttons or workout descriptions', () => {

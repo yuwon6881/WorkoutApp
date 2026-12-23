@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { api } from '../lib/api';
 import type { ExerciseLastPerformed } from '../lib/lastPerformed';
+import { viewReadCache } from '../lib/viewReadCache';
+import { useViewReadScope } from '../lib/viewReadScope';
 import { useCachedViewRead } from './useCachedViewRead';
 
 export type LastPerformedRead = {
@@ -23,4 +25,11 @@ export function useLastPerformedRead(enabled: boolean): LastPerformedRead {
 /// Convenience selector for callers that display loaded "Last" labels without reserving layout.
 export function useLastPerformed(enabled: boolean): ReadonlyMap<string, ExerciseLastPerformed> {
   return useLastPerformedRead(enabled).map;
+}
+
+/// Whether the exercise was ever logged, as far as a list already in memory can say; undefined without
+/// one. It only sizes a placeholder, so it never asks the server.
+export function useKnownLogged(exerciseId: string): boolean | undefined {
+  const scope = useViewReadScope();
+  return viewReadCache.getStale<ExerciseLastPerformed[]>(`${scope}:last-performed`)?.some(row => row.exerciseId === exerciseId);
 }

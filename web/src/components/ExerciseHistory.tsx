@@ -5,7 +5,7 @@ import { useTrackRir } from '../lib/trackRir';
 import { setSummary } from '../lib/workoutLogging';
 import { getRirColorClass } from './ui/RpeControl';
 
-type HistoryDay = {
+export type HistoryDay = {
   dateKey: string;
   label: string;
   sets: ExerciseHistorySet[];
@@ -39,6 +39,19 @@ export function groupHistoryByDate(rows: ExerciseHistoryRow[]): HistoryDay[] {
   return days;
 }
 
+/// Months of the grouped days, newest first, so a long history can be skimmed.
+export function groupDaysByMonth(days: HistoryDay[]): { key: string; label: string; days: HistoryDay[] }[] {
+  const months: { key: string; label: string; days: HistoryDay[] }[] = [];
+  for (const day of days) {
+    const key = day.dateKey.slice(0, 7);
+    if (months.at(-1)?.key !== key) {
+      months.push({ key, label: new Date(`${key}-01T12:00:00`).toLocaleDateString('en', { month: 'long', year: 'numeric' }), days: [] });
+    }
+    months.at(-1)!.days.push(day);
+  }
+  return months;
+}
+
 function effortNumericRir(rir: string | null | undefined, rpe: number | null): number | null {
   const text = rir?.trim();
   if (text) {
@@ -55,19 +68,22 @@ export function ExerciseHistory({ rows, exercise, unit }: {
   unit: Unit;
 }) {
   const trackRir = useTrackRir();
-  const days = groupHistoryByDate(rows);
-  return <div className="exercise-history-days">
-    {days.map(day => {
+  const months = groupDaysByMonth(groupHistoryByDate(rows));
+  return <div className="exercise-history-months">
+    {months.map(month => <section key={month.key} className="exercise-history-month" aria-label={month.label}>
+    {months.length > 1 && <h4 className="exercise-history-month-title">{month.label}</h4>}
+    <div className="exercise-history-days">
+    {month.days.map(day => {
       // Warm-ups are kept (they feed warm-up ramps) at the same row height as working sets, styled
       // quieter so the sets that carry progression and records lead at a glance.
       const warmups = day.sets.filter(set => set.warmup);
       const working = day.sets.filter(set => !set.warmup);
       return <section className="exercise-history-day" key={day.dateKey} aria-label={day.label}>
         <header className="exercise-history-day-head">
-          <h4 className="exercise-history-date">
+          <h5 className="exercise-history-date">
             <CalendarDays size={15} aria-hidden="true" className="exercise-history-date-icon" />
             <span>{day.label}</span>
-          </h4>
+          </h5>
           {working.length > 0 && <span className="exercise-history-day-count">
             {working.length} {working.length === 1 ? 'set' : 'sets'}
           </span>}
@@ -97,5 +113,7 @@ export function ExerciseHistory({ rows, exercise, unit }: {
         </div>
       </section>;
     })}
+    </div>
+    </section>)}
   </div>;
 }

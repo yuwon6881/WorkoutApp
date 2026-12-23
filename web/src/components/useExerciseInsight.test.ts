@@ -51,7 +51,7 @@ vi.mock('react', () => ({
   }
 }));
 
-import { keepLoadedHistory, useExerciseInsight } from './useExerciseInsight';
+import { useExerciseInsight } from './useExerciseInsight';
 
 function renderHook(exerciseId = 'bench', onChanged?: () => Promise<void> | void) {
   stateCursor = 0;
@@ -129,91 +129,39 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useExerciseInsight cache pagination and invalidation', () => {
-  it('persists loaded history pages into viewReadCache across range switches', async () => {
-    const spy = vi.spyOn(api, 'exerciseInsight').mockImplementation(async (_id, range, page) => {
-      if (range === '3m' && page === 0) return pagePayload(0, 2, '3m');
-      if (range === '3m' && page === 1) return pagePayload(1, 2, '3m');
-      if (range === '1m' && page === 0) return pagePayload(0, 1, '1m');
-      throw new Error(`Unexpected call: ${range} page ${page}`);
-    });
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
+describe('useExerciseInsight', () => {
+  it('reuses a range already read and keeps the last figures while another is read', async () => {
+    const spy = vi.spyOn(api, 'exerciseInsight').mockImplementation(async (_id, range) => pagePayload(0, 2, range!));
     let hook = renderHook('bench');
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     hook = renderHook('bench');
-    expect(hook.insight?.history.map(item => item.sessionId)).toEqual(['3m-0']);
+    expect(hook.insight?.history[0].sessionId).toBe('3m-0');
 
-    await hook.moreHistory();
-    hook = renderHook('bench');
-    expect(hook.insight?.history.map(item => item.sessionId)).toEqual(['3m-0', '3m-1']);
-
-    // Switch away to 1m, then back to 3m: page 0 and page 1 must remain cached with 0 refetches.
     hook.setRange('1m');
     hook = renderHook('bench');
-    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(hook.insight?.history[0].sessionId).toBe('3m-0');
+    expect(hook.rangeLoading).toBe(true);
+    await settle();
     hook = renderHook('bench');
-    expect(hook.insight?.history.map(item => item.sessionId)).toEqual(['1m-0']);
+    expect(hook.insight?.history[0].sessionId).toBe('1m-0');
+    expect(hook.rangeLoading).toBe(false);
 
     hook.setRange('3m');
     hook = renderHook('bench');
-    await new Promise(resolve => setTimeout(resolve, 0));
-    hook = renderHook('bench');
-    expect(hook.insight?.history.map(item => item.sessionId)).toEqual(['3m-0', '3m-1']);
-    expect(spy).toHaveBeenCalledTimes(3);
+    await settle();
+    expect(renderHook('bench').insight?.history[0].sessionId).toBe('3m-0');
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it('aborts in-flight moreHistory responses across range changes and historyCleared', async () => {
-    let resolvePage!: (value: ExerciseInsight) => void;
-    let captureSignal!: AbortSignal | undefined;
-    vi.spyOn(api, 'exerciseInsight').mockImplementation((_id, range, page, _size, signal) => {
-      if (page === 0) return Promise.resolve(pagePayload(0, 2, `${range}`));
-      captureSignal = signal;
-      return new Promise<ExerciseInsight>(resolve => { resolvePage = resolve; });
-    });
-
-    let hook = renderHook('bench');
-    await new Promise(resolve => setTimeout(resolve, 0));
-    hook = renderHook('bench');
-
-    const pendingMore = hook.moreHistory();
-    expect(captureSignal?.aborted).toBe(false);
-
-    hook.setRange('1m');
-    hook = renderHook('bench');
-    expect(captureSignal?.aborted).toBe(true);
-    expect(hook.historyBusy).toBe(false);
-
-    resolvePage(pagePayload(1, 2, 'stale-3m'));
-    await pendingMore;
-
-    await new Promise(resolve => setTimeout(resolve, 0));
-    hook = renderHook('bench');
-    expect(hook.insight?.history.map(item => item.sessionId)).toEqual(['1m-0']);
-
-    const cachedAfterClear = vi.spyOn(api, 'exerciseInsight').mockResolvedValue(pagePayload(0, 0, 'cleared'));
+  it('forgets every range once the history is cleared', async () => {
+    const spy = vi.spyOn(api, 'exerciseInsight').mockResolvedValue(pagePayload(0, 2, 'before'));
+    renderHook('bench');
+    await settle();
+    const hook = renderHook('bench');
+    spy.mockResolvedValue(pagePayload(0, 0, 'cleared'));
     await hook.historyCleared();
-    hook = renderHook('bench');
-    expect(cachedAfterClear).toHaveBeenCalled();
-    expect(hook.insight?.history).toHaveLength(1);
-  });
-});
-
-describe('keepLoadedHistory', () => {
-  const row = (sessionId: string) => ({ ...pagePayload(0, 3, 'x').history[0], sessionId });
-  const insight = (ids: string[], page: number, totalHistoryRows = 3): ExerciseInsight =>
-    ({ ...pagePayload(0, totalHistoryRows, 'x'), totalHistoryRows, page, history: ids.map(row) });
-
-  it('keeps the pages already loaded when another range answers with the first page of the same history', () => {
-    const kept = keepLoadedHistory(insight(['a', 'b', 'c'], 1), insight(['a', 'b'], 0));
-    expect(kept.history.map(item => item.sessionId)).toEqual(['a', 'b', 'c']);
-    expect(kept.page).toBe(1);
-  });
-
-  it('takes the new answer when the history itself changed', () => {
-    const fewer = insight(['a'], 0, 1);
-    expect(keepLoadedHistory(insight(['a', 'b', 'c'], 1), fewer)).toBe(fewer);
-    const newer = insight(['n', 'a'], 0);
-    expect(keepLoadedHistory(insight(['a', 'b', 'c'], 1), newer)).toBe(newer);
-    expect(keepLoadedHistory(null, newer)).toBe(newer);
+    expect(renderHook('bench').insight?.history[0].sessionId).toBe('cleared-0');
   });
 });

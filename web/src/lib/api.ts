@@ -142,13 +142,14 @@ export const api = {
   createCustomExercise: (input: { name: string; muscle?: string; secondaryMuscles?: string[]; equipment?: string; loadStepKg?: number; loadModel: string; movementPattern?: string; category?: string; weightBasis?: 'total' | 'per_side'; trackingMode?: TrackingMode }) => call<CustomExerciseCreated>('/api/exercises/custom', 'POST', input),
   deleteCustomExercise: (id: string) => call<void>(`/api/exercises/custom/${id}`, 'DELETE'),
   // Dates are cut on the server, so it is told the zone the reader's days fall in.
-  exerciseInsight: (id: string, range = '3m', page = 0, size = 20, signal?: AbortSignal) => {
+  // The insight carries a page of history rows for other readers; the History tab reads its own.
+  exerciseInsight: (id: string, range = '3m', signal?: AbortSignal) => {
     const timeZone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    return call<ExerciseInsight>(`/api/exercises/${id}/insight?range=${range}&page=${page}&size=${size}&timeZone=${timeZone}`, 'GET', undefined, signal);
+    return call<ExerciseInsight>(`/api/exercises/${id}/insight?range=${range}&page=0&size=1&timeZone=${timeZone}`, 'GET', undefined, signal);
   },
-  exerciseHistory: (id: string, page = 0, size = 20, signal?: AbortSignal) => {
+  exerciseHistory: (id: string, { page = 0, size = 20, year = null }: { page?: number; size?: number; year?: number | null }, signal?: AbortSignal) => {
     const timeZone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    return call<ExerciseHistoryPage>(`/api/exercises/${id}/history?page=${page}&size=${size}&timeZone=${timeZone}`, 'GET', undefined, signal);
+    return call<ExerciseHistoryPage>(`/api/exercises/${id}/history?page=${page}&size=${size}&timeZone=${timeZone}${year === null ? '' : `&year=${year}`}`, 'GET', undefined, signal);
   },
   exerciseClearPreview: (id: string, signal?: AbortSignal) => call<ExerciseClearPreview>(`/api/exercises/${id}/clear-preview`, 'GET', undefined, signal),
   clearExerciseHistory: (id: string, { affectedWorkouts, affectedSets, historyRevision }: ExerciseClearPreview) =>

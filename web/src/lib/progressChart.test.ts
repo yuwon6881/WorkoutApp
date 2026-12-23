@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartScale, downsampleChartPoints, nearestPointIndex, pointPositions, tickLabel, type ChartPoint } from './progressChart';
+import { chartScale, datePositions, dateTicks, downsampleChartPoints, nearestPointIndex, tickLabel, type ChartPoint } from './progressChart';
 
 describe('chartScale', () => {
   it('centers a single value on the middle gridline', () => {
@@ -24,17 +24,37 @@ describe('chartScale', () => {
 });
 
 describe('point picking', () => {
-  it('centers one point and spreads several across the plot', () => {
-    expect(pointPositions(1, 40, 600)).toEqual([320]);
-    expect(pointPositions(3, 40, 600)).toEqual([40, 320, 600]);
+  it('centers one day and places several by date, so a break shows as a gap', () => {
+    expect(datePositions(['2026-10-01'], 40, 600)).toEqual([320]);
+    expect(datePositions(['2026-10-01', '2026-10-01'], 40, 600)).toEqual([320, 320]);
+    expect(datePositions(['2026-10-01', '2026-10-02', '2026-10-11'], 0, 100)).toEqual([0, 10, 100]);
   });
 
   it('selects the dot nearest the pointer, including the edge dots', () => {
-    const positions = pointPositions(4, 40, 640);
+    const positions = [40, 240, 440, 640];
     expect(nearestPointIndex(positions, 0)).toBe(0);
     expect(nearestPointIndex(positions, 250)).toBe(1);
     expect(nearestPointIndex(positions, 460)).toBe(2);
     expect(nearestPointIndex(positions, 700)).toBe(3);
+  });
+});
+
+describe('dateTicks', () => {
+  const labels = (first: string, last: string, most: number) => dateTicks([first, last], 0, 600, most).map(tick => tick.label);
+
+  it('names days over a few weeks and ends on the latest workout', () => {
+    expect(labels('2026-10-20', '2026-10-27', 4)).toEqual(['Oct 21', 'Oct 24', 'Oct 27']);
+    expect(labels('2026-10-27', '2026-10-27', 4)).toEqual(['Oct 27, 2026']);
+  });
+
+  it('names months, and the year where one starts', () => {
+    expect(labels('2025-10-20', '2026-02-10', 5)).toEqual(['Nov', 'Dec', '2026', 'Feb']);
+    expect(labels('2024-03-10', '2026-12-10', 4)).toEqual(['2025', '2026']);
+  });
+
+  it('never gives more labels than fit', () => {
+    for (const last of ['2026-02-01', '2026-06-01', '2027-06-01', '2031-01-01', '2056-01-01'])
+      for (const most of [2, 3, 5, 8]) expect(labels('2026-01-01', last, most).length).toBeLessThanOrEqual(most);
   });
 });
 
@@ -50,6 +70,7 @@ describe('downsampleChartPoints', () => {
   const makePoints = (count: number): ChartPoint[] =>
     Array.from({ length: count }, (_, i) => ({
       key: `k-${i}`,
+      day: '2026-01-01',
       date: `Date ${i}`,
       value: 60 + Math.sin(i / 10) * 20 + (i === 500 ? 120 : 0) // noticeable peak at index 500
     }));

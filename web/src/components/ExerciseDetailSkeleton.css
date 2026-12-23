@@ -1,0 +1,29 @@
+/* components/ExerciseDetailSkeleton.tsx. The chart card and the history days are the real ones
+   (ExerciseDetail.css); these size what stands in for their contents. */
+.detail-loading { display: grid; gap: 20px; }
+.detail-loading-selects { display: flex; justify-content: flex-end; gap: 8px; }
+.detail-loading-selects > .skeleton { width: 150px; height: 44px; }
+.detail-loading-plot { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: var(--exercise-chart-height); padding-block: 12px 28px; box-sizing: border-box; }
+.detail-loading-plot > span { height: 1px; background: var(--border); }
+.detail-loading-plot > .skeleton { position: absolute; bottom: 0; left: 0; width: 100%; height: 12px; border-radius: 6px; }
+.detail-loading-value { width: 118px; height: 32px; margin-block: 0 23px; }
+.detail-loading-aside { display: none; }
+.detail-loading-empty { height: 168px; border-radius: var(--radius); }
+.detail-loading-records { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
+.detail-loading-records > .skeleton { grid-column: span 3; height: 96px; }
+.detail-loading-records > .skeleton:nth-child(n+5) { grid-column: span 4; }
+.exercise-history-loading-card { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: hidden; }
+.exercise-history-loading-card > span { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; }
+.exercise-history-loading-card > span + span { border-top: 1px solid var(--border); }
+.exercise-history-loading-card .skeleton-circle { flex: none; width: 26px; height: 26px; }
+@media (max-width: 639px) {
+  .detail-loading-selects > .skeleton { flex: 1; width: auto; }
+  .detail-loading-value { height: 28px; }
+  .detail-loading-records > .skeleton:nth-child(n) { grid-column: span 6; }
+  .detail-loading-records > .skeleton:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .detail-loading { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .detail-loading-selects, .detail-loading-records { grid-column: 1 / -1; }
+  .detail-loading-aside { display: grid; align-content: space-evenly; padding: 14px 18px; border-radius: var(--radius); background: var(--surface-raised); }
+}

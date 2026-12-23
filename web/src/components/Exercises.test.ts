@@ -272,7 +272,7 @@ describe('defaultChartMetric and ExerciseProgressChart', () => {
     expect(defaultChartMetric(repsOnlyPoints)).toBe('reps');
 
     const repsMarkup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
-      points: [{ key: 'w-1-2026-10-06', date: 'Oct 6, 2026', value: 4 }],
+      points: [{ key: 'w-1-2026-10-06', day: '2026-10-06', date: 'Oct 6, 2026', value: 4 }],
       label: 'Reps progress',
       format: value => value == null ? 'Unavailable' : `${value} reps`
     }));
@@ -281,7 +281,7 @@ describe('defaultChartMetric and ExerciseProgressChart', () => {
     expect(repsMarkup).not.toContain('role="slider"');
 
     const unavailableMetricMarkup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
-      points: [{ key: 'w-1-2026-10-06', date: 'Oct 6, 2026', value: null }],
+      points: [{ key: 'w-1-2026-10-06', day: '2026-10-06', date: 'Oct 6, 2026', value: null }],
       label: 'Estimated 1RM progress',
       format: value => value == null ? 'Unavailable' : `${value} kg`
     }));
@@ -295,8 +295,8 @@ describe('defaultChartMetric and ExerciseProgressChart', () => {
     const { ExerciseProgressChart } = await import('./ExerciseProgressChart');
     const markup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
       points: [
-        { key: 'gap', date: 'Nov 11, 2026', value: null },
-        { key: 'known', date: 'Nov 17, 2026', value: 84 }
+        { key: 'gap', day: '2026-11-11', date: 'Nov 11, 2026', value: null },
+        { key: 'known', day: '2026-11-17', date: 'Nov 17, 2026', value: 84 }
       ],
       label: 'Estimated 1RM progress',
       format: value => `${value} kg`
@@ -307,23 +307,23 @@ describe('defaultChartMetric and ExerciseProgressChart', () => {
     expect(markup).not.toContain('role="slider"');
   });
 
-  it('keeps every workout navigable even when only some dots fit', async () => {
+  it('keeps every workout navigable when there is no room for its dot', async () => {
     const { ExerciseProgressChart } = await import('./ExerciseProgressChart');
     const markup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
-      points: Array.from({ length: 101 }, (_, i) => ({ key: String(i), date: String(i), value: i })),
+      points: Array.from({ length: 101 }, (_, i) => ({ key: String(i), day: new Date(Date.UTC(2025, 0, 1 + i * 7)).toISOString().slice(0, 10), date: String(i), value: i })),
       label: 'Load progress', format: String
     }));
     expect(markup).toContain('aria-valuemax="101"');
-    expect(markup.match(/class="exercise-chart-dot/g)!.length).toBeLessThanOrEqual(81);
+    expect(markup.match(/class="exercise-chart-dot/g)!.length).toBe(1);
   });
 
   it('labels the selected session separately from the chart range', async () => {
     const { ExerciseProgressChart } = await import('./ExerciseProgressChart');
     const markup = renderToStaticMarkup(createElement(ExerciseProgressChart, {
       points: [
-        { key: 'before', date: 'Nov 7, 2026', value: 76 },
-        { key: 'gap', date: 'Nov 11, 2026', value: null },
-        { key: 'latest', date: 'Nov 17, 2026', value: 84 }
+        { key: 'before', day: '2026-11-07', date: 'Nov 7, 2026', value: 76 },
+        { key: 'gap', day: '2026-11-11', date: 'Nov 11, 2026', value: null },
+        { key: 'latest', day: '2026-11-17', date: 'Nov 17, 2026', value: 84 }
       ],
       label: 'Estimated 1RM progress',
       format: value => `${value} kg`

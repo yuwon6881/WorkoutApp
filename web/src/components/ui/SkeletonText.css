@@ -1,0 +1,7 @@
+/* Lines sit inside the line box of the text they stand for (21 px and 20 px), so a row keeps its height. */
+.skeleton-text { display: grid; gap: 3px; flex: 1 1 auto; min-width: 0; align-content: center; }
+.skeleton-text-name, .skeleton-text-note { max-width: 100%; border-radius: 6px; }
+.skeleton-text-name { height: 15px; margin-block: 3px; }
+.skeleton-text-note { height: 12px; margin-block: 4px; }
+.setting-row-skeleton-control { width: 76px; height: 36px; justify-self: end; }
+@media (max-width: 1023px) { .setting-row-skeleton-control { height: 44px; } }

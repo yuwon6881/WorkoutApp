@@ -30,7 +30,7 @@ test('progress chart switches between empty and populated ranges without closing
   await expect(dialog.getByText('No completed working sets in this range.')).toBeVisible();
 });
 
-test('empty exercise history shrinks to its content after viewing Progress', async ({ page }, info) => {
+test('an exercise with nothing logged keeps the dialog to its content on both tabs', async ({ page }, info) => {
   await signIn(page);
   const catalog = await (await page.request.get('/api/exercises')).json();
   const exercise = catalog.find((row: { slug: string }) => row.slug === 'barbell-bench-press') ?? catalog[0];
@@ -44,10 +44,16 @@ test('empty exercise history shrinks to its content after viewing Progress', asy
   const dialog = page.getByRole('dialog', { name: exercise.name, exact: true });
   await expect(dialog.getByRole('heading', { name: 'Not logged yet' })).toBeVisible();
   await expect.poll(() => dialog.evaluate(node => !!node.style.getPropertyValue('--modal-min-height'))).toBe(true);
-  const progressHeight = await dialog.evaluate(node => node.offsetHeight);
+  // The placeholder and Setup can be taller than the one panel these tabs show.
+  const spare = () => dialog.evaluate(node => {
+    const footer = node.querySelector(':scope > .modal-actions')!;
+    const end = footer.getClientRects().length ? footer.getBoundingClientRect().top : node.getBoundingClientRect().bottom;
+    return end - [...node.querySelectorAll('.exercise-empty')].find(panel => panel.getClientRects().length)!.getBoundingClientRect().bottom;
+  });
+  expect(await spare()).toBeLessThan(64);
   await dialog.getByRole('button', { name: 'History', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'No sessions yet' })).toBeVisible();
-  expect(await dialog.evaluate(node => node.offsetHeight)).toBeLessThan(progressHeight - 100);
+  expect(await spare()).toBeLessThan(64);
   expect(await dialog.evaluate(node => node.offsetHeight - node.scrollHeight)).toBeLessThanOrEqual(2);
   await dialog.screenshot({ path: info.outputPath('exercise-empty-history.png') });
 });

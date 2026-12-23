@@ -240,6 +240,9 @@ On compact screens the exercise-library search stays below the top bar while the
 The cards describe the movement; past sets stay in the exercise details, not on library cards.
 Progress identifies the selected session separately from the chart range. A dash is an absent
 value, not zero; a loaded set above 12 reps including reps in reserve does not yield a 1RM estimate.
+The chart places workouts by date, so a break keeps its real length, and thins a long record to what the
+plot can show while every workout stays selectable. History has its own paged read (20 workouts,
+growing to 80 a page) and an optional `year`, so opening it reads the same amount however long it is.
 
 The web/Android shell uses `/api/bootstrap/launch` for account/preferences, the active workout,
 next workout, active program summary, navigation counts, and unfinished import summaries. The full
