@@ -113,6 +113,10 @@ export function checkProgramEdit(original: ProgramDraft, next: ProgramDraft, loc
   return null;
 }
 
+/// The days of a draft in the order a save sends them, which is the order they are stored in.
+export const daysInOrder = (draft: ProgramDraft): DraftWorkout[] =>
+  [...draft.workouts].sort((left, right) => left.week - right.week);
+
 /// Everything the save needs, in the shape the server reads. Days the program already has keep
 /// their identity; anything else is sent without an id and becomes a new day.
 export function draftToProgramEdit(
@@ -121,12 +125,11 @@ export function draftToProgramEdit(
   knownDayIds: ReadonlySet<string>,
   idempotencyId: string
 ): ProgramEditInput {
-  const ordered = [...draft.workouts].sort((left, right) => left.week - right.week);
   return {
     name: draft.programName.trim(),
     revision,
     idempotencyId,
-    days: ordered.map(day => ({
+    days: daysInOrder(draft).map(day => ({
       id: knownDayIds.has(day.lineId) ? day.lineId : null,
       week: day.week,
       name: day.name.trim(),

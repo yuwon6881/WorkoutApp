@@ -291,15 +291,25 @@ test('a removed set leaves the others closed and in place, the last one stays, a
     await day.getByRole('button', { name: 'Save changes', exact: true }).click();
     await closeDay(day);
 
-    // The save lands but its answer is lost. Trying again finds it saved instead of a conflict.
-    await page.route(`**/api/programs/${program.id}/plan`, async route => {
-      await route.fetch();
-      await route.abort('connectionreset');
-    }, { times: 1 });
-    await page.getByRole('button', { name: 'Save program', exact: true }).click();
-    await expect(page.locator('.ptl-save-dock .card-feedback')).toBeVisible();
+    const loseAnswer = async () => {
+      await page.route(`**/api/programs/${program.id}/plan`, async route => {
+        await route.fetch();
+        await route.abort('connectionreset');
+      }, { times: 1 });
+      await page.getByRole('button', { name: 'Save program', exact: true }).click();
+      await expect(page.locator('.ptl-save-dock .card-feedback')).toBeVisible();
+    };
+    // The save lands but its answer is lost, twice over. What is edited after it is saved on top, not refused as
+    // somebody else's change, and the day it added is not added twice.
+    await page.getByRole('button', { name: 'Add rest day', exact: true }).click();
+    await loseAnswer();
+    await loseAnswer();
+    await page.getByLabel('Program name').fill(`${name} renamed`);
     await savePage(page);
-    const [saved] = (await stored(page, program.id)).workouts;
+    const after = await stored(page, program.id);
+    expect(after.name).toBe(`${name} renamed`);
+    expect(after.workouts.map(day => day.name)).toEqual(['Sets day', 'Rest day']);
+    const [saved] = after.workouts;
     expect(saved.exercises.map(item => [item.name, item.restSeconds, item.sets.map(entry => entry.repMin)])).toEqual([[bench.name, null, [12]]]);
   } finally {
     await page.request.delete(`/api/programs/${program.id}`, { headers }).catch(() => {});

@@ -217,12 +217,18 @@ test('unified plate defaults and active exercise menu keep weight editing availa
       await dialog.getByRole('button', { name: 'Save weights', exact: true }).click();
       await expect(dialog).toBeHidden();
     }
-    for (const exercise of created.slice(0, 2)) {
+    const plateRules = async () => await Promise.all(created.slice(0, 2).map(async exercise => {
       const rule = await (await page.request.get(`/api/exercises/${exercise.id}/load-settings`)).json();
-      expect(rule.loadStepKg).toBe(2.5);
-      expect(rule.source).toBe('equipment');
-      expect(rule.inherited.equipmentGroup).toBe('barbell');
-    }
+      return [rule.loadStepKg, rule.source, rule.inherited.equipmentGroup];
+    }));
+    // The step it already had by default is still the default, and one of the gym's own reaches both.
+    expect(await plateRules()).toEqual([[2.5, 'app', 'barbell'], [2.5, 'app', 'barbell']]);
+    await page.getByRole('button', { name: 'Edit Plate-loaded weights', exact: true }).click();
+    const plateLoaded = page.getByRole('dialog', { name: 'Plate-loaded weights', exact: true });
+    await plateLoaded.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('5');
+    await plateLoaded.getByRole('button', { name: 'Save weights', exact: true }).click();
+    await expect(plateLoaded).toBeHidden();
+    expect(await plateRules()).toEqual([[5, 'equipment', 'barbell'], [5, 'equipment', 'barbell']]);
 
     const templateResponse = await page.request.post('/api/templates', { headers, data: {
       name: `Weight menu ${info.project.name}`, exercises: [{ exerciseId: created[1].id, sourceName: created[1].name,
@@ -247,7 +253,7 @@ test('unified plate defaults and active exercise menu keep weight editing availa
     await weights.getByRole('button', { name: 'Use default', exact: true }).click();
     await expect(weights).toBeHidden();
     await expect(page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true })).toBeFocused();
-    expect((await (await page.request.get(`/api/exercises/${created[1].id}/load-settings`)).json()).loadStepKg).toBe(2.5);
+    expect((await (await page.request.get(`/api/exercises/${created[1].id}/load-settings`)).json()).loadStepKg).toBe(5);
     await page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Weight settings', exact: true }).click();
     await page.keyboard.press('Escape');
@@ -882,7 +888,7 @@ test('build a workout, log a set against the server, and see it in history', { t
 
     const chestBreakdown = page.getByRole('button', { name: /^Chest, .*contributing lifts$/ });
     await page.reload();
-    await expect(chestBreakdown.locator('svg')).toBeVisible();
+    await expect(chestBreakdown.locator('.muscle-breakdown-figure')).toBeVisible();
     if (await chestBreakdown.getAttribute('aria-expanded') !== 'true') await chestBreakdown.click();
     await page.locator('.muscle-breakdown-panel').screenshot({ animations: 'disabled', style: '.topbar, .bottom-nav { visibility: hidden !important; }',
       path: join(screenshotsDirectory, `${testInfo.project.name}-muscle-breakdown.png`) });

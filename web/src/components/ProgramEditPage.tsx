@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
-import type { DraftWorkout, Exercise, ProgramDraft, Program } from '../types';
+import type { DraftWorkout, Exercise, ProgramDraft, ProgramEditInput, Program } from '../types';
 import { ApiError, api } from '../lib/api';
 import { programToDraft } from '../lib/activeSlot';
 import { ensureStructureIds } from '../lib/programDraftWeeks';
 import {
-  checkProgramEdit, daySignature, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
+  checkProgramEdit, daySignature, daysInOrder, draftToProgramEdit, hasLocks, isEdited, programEditLocks, unmappedExerciseIn
 } from '../lib/programEditLocks';
 import { recurrenceIssues } from '../lib/recurrenceIssues';
+import { continuedFrom, mayBeStored, settleSave, type UnansweredSave } from '../lib/unansweredSave';
 import { validateProgramEditorDocument } from '../lib/validation';
 import { ProgramOutline } from './ProgramOutline';
 import { Button } from './ui/Button';
@@ -43,12 +44,14 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   const [saving, setSaving] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const requestId = useRef(crypto.randomUUID());
+  const unanswered = useRef<UnansweredSave | null>(null);
 
   const load = useCallback(async () => {
     setLoadError('');
     try {
       const loaded = await api.getProgram(programId);
       const base = ensureStructureIds(programToDraft(loaded));
+      unanswered.current = null;
       setProgram(loaded);
       setOriginal(base);
       setDraft(base);
@@ -112,11 +115,31 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
     }
     setSaving(true);
     setSaveError(null);
+    const send = (input: ProgramEditInput) => api.updateProgramPlan(program.id, input);
+    let [next, revision, known] = [draft, program.revision, knownDayIds];
     try {
-      await api.updateProgramPlan(program.id, draftToProgramEdit(draft, program.revision, knownDayIds, requestId.current));
+      // Edited since a save whose answer was lost: that one is settled first, or this one would read
+      // as a conflict with it.
+      const earlier = unanswered.current;
+      if (earlier && earlier.input.idempotencyId !== requestId.current) {
+        const saved = await settleSave(earlier, send);
+        unanswered.current = null;
+        if (saved) {
+          next = continuedFrom(draft, earlier, saved);
+          revision = saved.revision;
+          known = new Set(saved.workouts.map(day => day.id));
+          setProgram(saved);
+          setOriginal(ensureStructureIds(programToDraft(saved)));
+          setDraft(next);
+        }
+      }
+      const input = draftToProgramEdit(next, revision, known, requestId.current);
+      unanswered.current = { input, dayLines: daysInOrder(next).map(day => day.lineId) };
+      await send(input);
       await onSaved();
       onBack();
     } catch (failure) {
+      if (!mayBeStored(failure)) unanswered.current = null;
       setSaveError({
         message: failure instanceof Error ? failure.message : 'Could not save this program.',
         conflict: failure instanceof ApiError && failure.conflict
