@@ -18,10 +18,10 @@ export function MoveDayModal({ dayName, weeks, currentWeek, onMove, onClose }: {
     <Modal title="Move to another week" onClose={onClose}>
       <div className="modal-body">
         {weeks.length > 0 ? <>
-          <p>Move <strong>{dayName}</strong> from Week {currentWeek} to the end of:</p>
-          <Select label="Week" name="move-day-week" value={weekId} onChange={setWeekId} options={weeks.map(week => ({
+          <p>Move <strong>{dayName}</strong> from Week {currentWeek} to the end of another week.</p>
+          <label className="field"><span>Week</span><Select label="Week" name="move-day-week" value={weekId} onChange={setWeekId} options={weeks.map(week => ({
             value: week.weekId, label: `Week ${week.week} · ${week.days.length} ${week.days.length === 1 ? 'day' : 'days'}`
-          }))} />
+          }))} /></label>
         </> : <p>Every other week is full or already past.</p>}
       </div>
       <div className="modal-actions">

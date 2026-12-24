@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext } from 'react';
-import type { Exercise, GymEquipmentItem, GymLaunch, GymsView } from '../types';
+import type { Exercise, GymEquipmentItem, GymExerciseOverride, GymLaunch, GymsView } from '../types';
 
 /// Whether the active gym can host an exercise. Missing equipment is advisory: a warning never
 /// changes the plan, blocks a workout, or swaps an exercise by itself.
@@ -76,3 +76,8 @@ export function gymLaunchFrom(view: GymsView): GymLaunch | null {
     missingLabels: Object.fromEntries(view.equipment.filter(item => missing.has(item.key)).map(item => [item.key, equipmentDisplayName(item)]))
   };
 }
+
+/// What to store when the lifter says whether a gym can host an exercise: nothing when the equipment
+/// list already says the same, otherwise the exception.
+export const overrideFor = (available: boolean, listedAvailable: boolean): GymExerciseOverride | null =>
+  available === listedAvailable ? null : available ? 'available' : 'unavailable';

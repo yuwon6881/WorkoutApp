@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { GymLaunch, GymsView } from '../types';
-import { gymAvailability, gymAvailabilityText, gymLaunchFrom, requirementsById } from './gymAvailability';
+import { gymAvailability, gymAvailabilityText, gymLaunchFrom, overrideFor, requirementsById } from './gymAvailability';
 
 const gym = (missing: string[], overrides: GymLaunch['active']['exerciseOverrides'] = {}): GymLaunch => ({
   active: { id: 'g1', name: 'Hotel', missingEquipment: missing, exerciseOverrides: overrides, revision: 1, active: true },
   profiles: [{ id: 'g1', name: 'Hotel' }],
   missingLabels: { 'leg-press.plate': 'Leg press (plate-loaded)', 'leg-press.stack': 'Leg press (weight stack)', 'adjustable-bench': 'Adjustable bench' }
+});
+
+describe('overrideFor', () => {
+  it('stores only what the equipment list does not already say', () => {
+    expect(overrideFor(true, true)).toBeNull();
+    expect(overrideFor(false, false)).toBeNull();
+    expect(overrideFor(true, false)).toBe('available');
+    expect(overrideFor(false, true)).toBe('unavailable');
+  });
 });
 
 describe('gymAvailability', () => {

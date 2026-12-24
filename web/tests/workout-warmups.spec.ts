@@ -50,10 +50,10 @@ test('saving weights in the logger refreshes only app-filled weights', async ({ 
     await page.getByRole('menuitem', { name: 'Weight settings', exact: true }).click();
     const editor = page.getByRole('dialog', { name: `${name} weights`, exact: true });
     await editor.getByRole('button', { name: 'Set weights', exact: true }).click();
-    await editor.getByRole('button', { name: 'Available weights (kg)', exact: true }).click();
-    await editor.getByRole('option', { name: '40 kg', exact: true }).click();
-    await editor.getByRole('option', { name: '55 kg', exact: true }).click();
-    await editor.getByRole('button', { name: 'Done', exact: true }).click();
+    for (const weight of ['40', '55']) {
+      await editor.getByRole('textbox', { name: 'Add a weight (kg)', exact: true }).fill(weight);
+      await editor.getByRole('button', { name: 'Add', exact: true }).click();
+    }
     await editor.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(editor).toBeHidden();
     await expect(fields.first()).toHaveValue('55');

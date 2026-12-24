@@ -17,25 +17,6 @@
 .timer-modal-toggle-btn { min-height: 48px; font-size: 15px; font-weight: 680; border-radius: var(--radius-pill); }
 .timer-modal-actions { display: flex; gap: 8px; margin-top: 8px; }
 
-/* Custom select dropdown sizing & theme obedience */
-.custom-select-dropdown {
-  position: fixed !important;
-  right: auto !important;
-  min-width: 120px !important;
-  max-width: min(280px, calc(100vw - 16px)) !important;
-  box-shadow: 0 12px 36px var(--overlay), 0 0 0 1px var(--border) !important;
-}
-.custom-select-item:hover,
-.custom-select-item.highlighted {
-  background: var(--surface-hover) !important;
-  color: var(--accent) !important;
-}
-.custom-select-item.selected {
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-  font-weight: 600 !important;
-}
-
 /* Week chip insertion drag-and-drop indicator */
 .import-week-chip {
   position: relative;

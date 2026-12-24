@@ -4,25 +4,26 @@ import { loadAdjustable } from '../lib/exerciseLoads';
 import './ExerciseFacts.css';
 
 /**
- * What an exercise trains and what it needs, as one line of text under its name: the main muscle, one
- * assisting muscle and a count of the rest, then the equipment and how the load is counted. [full] is
- * for a page about the exercise itself: it names every assisting muscle, and the category no heading gives.
+ * What an exercise trains and what it needs, as text under its name. In a list that is the main muscle
+ * and the equipment and nothing more, so every row keeps to one line and they can be compared at a
+ * glance; [matchedMuscle] adds the assisting muscle a filter found it by, since the row would
+ * otherwise not say why it is there. [full] is for a page about the exercise itself: it names every
+ * assisting muscle, how the load is counted, and the category no heading gives.
  */
-export function ExerciseFacts({ exercise, full = false }: { exercise: Exercise; full?: boolean }) {
+export function ExerciseFacts({ exercise, full = false, matchedMuscle }: { exercise: Exercise; full?: boolean; matchedMuscle?: string }) {
   const muscles = exercise.secondaryMuscles ?? [];
-  const [assisting, ...others] = full ? [muscles.join(', ')] : muscles;
+  const assisting = full ? muscles.join(', ') : muscles.find(muscle => muscle.toLowerCase() === matchedMuscle?.toLowerCase());
   const equipment = informativeEquipment(exercise);
   return (
-    <p className="exercise-facts">
+    <span className="exercise-facts">
       <span className="exercise-facts-muscles">
         <span className="exercise-facts-main">{exercise.muscle || 'Full body'}</span>
         {assisting && <>, {assisting}</>}
-        {others.length > 0 && <> <span title={others.join(', ')}>+{others.length}</span></>}
       </span>
       {equipment && <span>{equipment}</span>}
-      {loadAdjustable(exercise) && exercise.weightBasis === 'per_side' && <span>Per side</span>}
+      {full && loadAdjustable(exercise) && exercise.weightBasis === 'per_side' && <span>Per side</span>}
       {full && <span>{getExerciseCategory(exercise)}</span>}
       {exercise.isCustom && <span>{exercise.archived ? 'Deleted custom exercise' : 'Custom'}</span>}
-    </p>
+    </span>
   );
 }

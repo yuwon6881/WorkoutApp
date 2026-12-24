@@ -1,46 +1,10 @@
 /* Exercise catalogue, picker cards, and filters */
-.picker-add-btn {
-  align-self: center;
-  min-width: 70px;
-  min-height: 44px;
-  padding: 8px 14px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-control);
-  font-weight: 650;
-  transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease, color var(--motion-control) ease;
-}
-@media (min-width: 1024px) {
-  .picker-add-btn {
-    min-height: 36px;
-  }
-}
-.button.secondary.picker-add-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-hover);
-  color: var(--text);
-}
-
 .picker-current-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-bottom: 16px;
 }
-.picker-card-current {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-.picker-current-btn {
-  cursor: default;
-  opacity: .85;
-  color: var(--accent) !important;
-  border: 1px solid var(--accent-border) !important;
-  background: var(--surface) !important;
-  border-radius: var(--radius-pill);
-}
-
 .category-group {
   display: flex;
   flex-direction: column;
@@ -65,8 +29,8 @@
   position: sticky;
   top: calc(var(--modal-header-height, 0px) - 1px);
   z-index: 2;
-  margin: 0 -4px;
-  padding: 8px;
+  margin: 0 -12px;
+  padding: 8px 12px;
   background: var(--surface);
 }
 .category-group-title {
@@ -240,21 +204,6 @@
   background: var(--surface-raised);
   border-radius: var(--radius-control);
 }
-.panel.picker-card,
-.picker-card,
-.category-group .picker-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px 18px;
-  margin-bottom: 0 !important;
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  transition: border-color var(--motion-control) ease, background-color var(--motion-control) ease;
-}
 label.search-box input[name] {
   min-height: 44px;
   min-width: 44px;
@@ -317,8 +266,6 @@ label.search-box input[name] {
   font-size: 0.875rem;
 }
 
-/* A movement picked during this visit keeps its place, marked Added, so the list never jumps. */
-.picker-add-btn.picker-added.button:disabled { opacity: 1; color: var(--teal); background: transparent; border-color: transparent; cursor: default; }
 /* The builder picker's footer: how many were added, then Done at the trailing edge. */
 .picker-done-actions { align-items: center; }
 .picker-added-count { margin-right: auto; color: var(--muted); font-size: var(--font-secondary); font-weight: 600; }

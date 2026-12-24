@@ -1,0 +1,36 @@
+/* An exercise's Setup tab (ExerciseSetup.tsx): one column of sections under their own headings, with
+   no boxes around them. Only the figure being set sits in a well (LoadRuleEditor.css). */
+.exercise-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+.exercise-setup h3 { margin: 0; font-size: 18px !important; font-weight: 680; letter-spacing: -.02em; line-height: 1.3; }
+.exercise-setup-gym { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.exercise-setup-gym > .setting-row { padding: 14px 0 18px; border-bottom: 0; }
+
+.exercise-setup-logging { display: grid; gap: 6px; padding-top: 22px; border-top: 1px solid var(--border); }
+.exercise-setup-logging > p { margin: 0; max-width: 60ch; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
+
+.weight-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.exercise-setup-gym > .setting-row + .weight-setup,
+.exercise-setup-gym > .inline-error + .weight-setup { padding-top: 14px; border-top: 1px solid var(--border); }
+/* The name over where the rule comes from, with the save's outcome at the end. The buttons hang over
+   their lines, so a save or a rule of its own never moves the controls below. */
+.weight-setup-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name status" "source status";
+  align-items: center;
+  gap: 4px 12px;
+  padding-block: 4px;
+}
+.weight-setup-head h4 { grid-area: name; margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
+.weight-setup-source { grid-area: source; display: flex; align-items: center; min-height: 21px; }
+.weight-setup-status { grid-area: status; display: flex; align-items: center; gap: 4px; }
+.weight-setup-source,
+.weight-setup-status { color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
+.weight-setup-source > .button,
+.weight-setup-status > .button { min-height: 44px; margin-block: -12px; padding-inline: 10px; color: var(--accent); }
+.weight-setup-status > .button { margin-right: -10px; }
+.weight-setup-source-skeleton { width: 88px; height: 14px; }
+@media (min-width: 1024px) {
+  .weight-setup-source > .button,
+  .weight-setup-status > .button { min-height: 36px; margin-block: -8px; }
+}

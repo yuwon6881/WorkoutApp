@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../types';
 import { getExerciseCategory } from '../lib/exerciseCategory';
 import { buildExerciseSearchIndex, searchExerciseScores } from '../lib/exerciseSearch';
+import { ExerciseFacts } from './ExerciseFacts';
 import { ExerciseLibrary, hasActiveExerciseFilters } from './Exercises';
 
 // Nothing trained yet, already known.
@@ -52,8 +53,7 @@ describe('ExerciseLibrary UI and grouping', () => {
 
     // Current exercise section is shown at the top
     expect(markup).toContain('Current exercise');
-    expect(markup).toContain('picker-card-current');
-    expect(markup).toContain('picker-current-btn');
+    expect(markup).toContain('pick-row is-current');
     expect(markup).toContain('aria-label="Current exercise: Barbell bench press"');
     expect(markup).toContain('disabled=""');
 
@@ -222,7 +222,7 @@ describe('ExerciseLibrary UI and grouping', () => {
     expect(pickerMarkup).toContain('exercise-minor-filters');
   });
 
-  it('displays one primary muscle, one secondary muscle, and abstracts remaining muscles to an overflow tag', () => {
+  it('names the main muscle and equipment on a row, and an assisting muscle only when it is the one asked for', () => {
     const multiMuscleExercise: Exercise = {
       id: 'ex-bench-multi',
       slug: 'bench-multi',
@@ -239,15 +239,11 @@ describe('ExerciseLibrary UI and grouping', () => {
       exercises: [multiMuscleExercise]
     }));
 
-    // Primary muscle is displayed
-    expect(markup).toContain('Chest');
-    // First secondary muscle is displayed
-    expect(markup).toContain('Triceps');
-    // Remaining 2 secondary muscles are abstracted to +2 with title attribute
-    expect(markup).toContain('+2');
-    expect(markup).toContain('title="Shoulders, Core"');
-    // The remaining muscles are only counted, never written out beside the first one.
-    expect(markup).toMatch(/Chest<\/span>, Triceps <span title="Shoulders, Core">\+2<\/span>/);
+    expect(markup).toContain('>Chest</span></span><span>Barbell</span></span>');
+    // Found through a muscle it only assists, the row says why it is in the list.
+    const matched = (muscle: string) => renderToStaticMarkup(createElement(ExerciseFacts, { exercise: multiMuscleExercise, matchedMuscle: muscle }));
+    expect(matched('Triceps')).toContain('>Chest</span>, Triceps</span><span>Barbell</span>');
+    expect(matched('Chest')).toContain('>Chest</span></span><span>Barbell</span>');
   });
 });
 

@@ -4,6 +4,7 @@ import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { getSupersetGroup } from '../lib/supersets';
 import { MuscleThumb } from './MuscleThumb';
+import { PickRow } from './PickRow';
 import './Superset.css';
 
 export interface SupersetCandidate {
@@ -52,10 +53,10 @@ export function SupersetModal({
         {hasPartners && (
           <section className="superset-picker-section" aria-labelledby={currentHeading}>
             <h3 id={currentHeading}>Current partners</h3>
-            <ul className="superset-picker-list" role="list" aria-labelledby={currentHeading}>
-              {partners.map(partner => <li key={partner.id} className="superset-partner-row">
-                <MuscleThumb muscle={partner.muscle ?? ''} shade={1} aspect={1} className="superset-picker-thumb" />
-                <strong>{partner.name}</strong>
+            <ul className="pick-list" role="list" aria-labelledby={currentHeading}>
+              {partners.map(partner => <li key={partner.id} className="pick-row superset-partner-row">
+                <span className="pick-row-thumb"><MuscleThumb muscle={partner.muscle ?? ''} shade={1} aspect={1} /></span>
+                <span className="pick-row-name">{partner.name}</span>
               </li>)}
             </ul>
             <Button
@@ -76,22 +77,21 @@ export function SupersetModal({
           <section className="superset-picker-section" aria-labelledby={hasPartners ? pickerHeading : undefined}>
             {/* With nothing linked yet the list is the whole dialog, so it needs no heading of its own. */}
             {hasPartners && <h3 id={pickerHeading}>Add a partner</h3>}
-            <ul className="superset-picker-list" role="list" aria-label="Add a partner">
-              {available.map(candidate => {
-                return <li key={candidate.id}>
-                  <Button variant="tertiary" className="superset-picker-item" onClick={() => {
+            <ul className="pick-list" role="list" aria-label="Add a partner">
+              {available.map(candidate => <li key={candidate.id}>
+                <PickRow
+                  label={`Link ${candidate.name}`}
+                  name={candidate.name}
+                  thumb={<MuscleThumb muscle={candidate.muscle ?? ''} shade={1} aspect={1} />}
+                  mark={<Plus size={17} />}
+                  onPick={() => {
                     onPair(candidate.id);
                     onClose();
-                  }}>
-                    <MuscleThumb muscle={candidate.muscle ?? ''} shade={1} aspect={1} className="superset-picker-thumb" />
-                    <span className="superset-picker-text">
-                      <strong>{candidate.name}</strong>
-                      {candidate.group && <span>Superset {candidate.group}</span>}
-                    </span>
-                    <span className="superset-picker-add" aria-hidden="true"><Plus size={17} /></span>
-                  </Button>
-                </li>;
-              })}
+                  }}
+                >
+                  {candidate.group ? `In superset ${candidate.group}` : undefined}
+                </PickRow>
+              </li>)}
             </ul>
           </section>
         ) : (

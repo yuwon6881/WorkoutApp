@@ -133,7 +133,6 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
               value={range}
               options={RANGES.map(option => ({ value: option.value, label: option.label }))}
               onChange={value => setRange(value as BalanceRange)}
-              fitMenuToOptions
             />
           </div>
         </div>

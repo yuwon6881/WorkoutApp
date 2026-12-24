@@ -1,12 +1,12 @@
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeftRight,
   ChartLine,
   Check,
   ClipboardList,
   Disc3,
-  Layers,
+  Link2,
   Plus,
-  RefreshCw,
   RotateCcw,
   Timer,
   Trash2,
@@ -293,23 +293,23 @@ export function WorkoutActiveExercise({
         {/* Swap lives in the menu so the pill row never reflows when the first set is logged; it is
             offered only before a set is logged, and says so once one has been. */}
         <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary" portal>
-          <MenuItem disabled={hasCompletedSets} onClick={() => setSwapOpen(true)}>
-            <RefreshCw size={15} /> {hasCompletedSets ? 'Swap (before logging only)' : 'Swap exercise'}
+          <MenuItem disabled={hasCompletedSets} hint={hasCompletedSets ? 'Only before logging a set' : undefined} onClick={() => setSwapOpen(true)}>
+            <ArrowLeftRight /> Swap exercise
           </MenuItem>
           {!exercise.sequenceGroup && draft.exercises.length > 1 && <MenuItem onClick={() => setSupersetOpen(true)}>
-            <Layers size={15} /> Link superset
+            <Link2 /> Link superset
           </MenuItem>}
           {loadsPlates(libraryExercise?.equipment, exercise.name) && <MenuItem onClick={() => setPlatesOpen(true)}>
-            <Disc3 size={15} /> Plate calculator
+            <Disc3 /> Plate calculator
           </MenuItem>}
           {canSetWeights && <MenuItem onClick={openWeights}>
-            <Weight size={15} /> Weight settings
+            <Weight /> Weight settings
           </MenuItem>}
           {exercise.sourceTemplateExerciseId && !exercise.canRestore && <MenuItem onClick={() => void onRestore?.(exercise.id)}>
-            <RotateCcw size={15} /> Restore default
+            <RotateCcw /> Restore default
           </MenuItem>}
           <MenuItem destructive onClick={() => setConfirmRemove(true)}>
-            <Trash2 size={15} /> Remove exercise
+            <Trash2 /> Remove exercise
           </MenuItem>
         </MenuButton>
       </div>
@@ -421,7 +421,7 @@ export function WorkoutActiveExercise({
       {weightsOpen && (
         <Modal title={`${exercise.name} weights`} onClose={closeWeights}>
           <div className="modal-body">
-            {libraryExercise ? <ExerciseLoadSettings exerciseId={libraryExercise.id} exerciseName={exercise.name} unit={unit} editor
+            {libraryExercise ? <ExerciseLoadSettings exerciseId={libraryExercise.id} unit={unit}
               perSide={canEnterPerSide(libraryExercise)} onClose={closeWeights} onChanged={settings => {
                 rememberSavedLoads(libraryExercise.id, settings);
                 return onWeightSettingsSaved?.(libraryExercise.id, settings);

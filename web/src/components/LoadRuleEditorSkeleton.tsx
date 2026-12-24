@@ -1,15 +1,25 @@
 import { Skeleton } from './ui/Skeleton';
 import { SkeletonText } from './ui/SkeletonText';
 
-/// The weight editor before its rule is known: what applies now, the three modes, and the stepper.
-/// Its dialog opens at the size it will keep. Styled in LoadRuleEditor.css.
-export function LoadRuleEditorSkeleton() {
+/// The weight fields before their rule is known: the three modes, then the step between its two
+/// buttons. Styled in LoadRuleEditor.css.
+export function LoadRuleFieldsSkeleton() {
   return (
     <div className="load-rule-skeleton" role="status" aria-label="Loading weight settings">
-      <SkeletonText name="46%" note="68%" />
       <Skeleton className="load-rule-skeleton-modes" />
-      <div className="load-rule-skeleton-stepper"><Skeleton /><Skeleton /><Skeleton /></div>
-      <SkeletonText name="52%" note={null} />
+      <div className="load-stepper"><Skeleton /><Skeleton /><Skeleton /></div>
+      <Skeleton className="load-rule-skeleton-line" />
+    </div>
+  );
+}
+
+/// The same inside a dialog, with what applies now above it and the actions below, so the dialog
+/// opens at the size it will keep.
+export function LoadRuleEditorSkeleton() {
+  return (
+    <div className="load-rule-editor">
+      <SkeletonText name="46%" note="68%" />
+      <LoadRuleFieldsSkeleton />
       <div className="load-rule-skeleton-actions"><Skeleton /><Skeleton /></div>
     </div>
   );

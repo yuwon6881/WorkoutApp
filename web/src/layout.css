@@ -141,19 +141,18 @@ dialog.modal:not([open]) { display: none; }
 
   .custom-select-dropdown.picker-sheet,
   .ui-menu-dropdown.picker-sheet {
-    /* workout.css caps every dropdown with !important; a phone sheet spans the screen. */
-    position: fixed !important;
-    inset: auto 0 0 0 !important;
+    position: fixed;
+    inset: auto 0 0 0;
     z-index: 1000;
     width: 100%;
-    min-width: 0 !important;
-    max-width: none !important;
+    min-width: 0;
+    max-width: none;
     max-height: min(70dvh, 520px);
     margin: 0;
     padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
-    border: 1px solid var(--border);
+    border: 1px solid var(--float-border);
     border-bottom: 0;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--radius-modal) var(--radius-modal) 0 0;
     box-shadow: 0 -10px 40px var(--overlay);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -167,18 +166,14 @@ dialog.modal:not([open]) { display: none; }
     height: 4px;
     margin: 0 auto 8px;
     border-radius: 2px;
-    background: var(--border);
+    background: var(--border-hover);
   }
 
   /* Qualified by the sheet class so no shared menu-item rule later in the cascade can shrink a
      sheet row back to the 36 px desktop size (one did, and every phone menu looked crammed). */
-  .custom-select-dropdown.picker-sheet,
-  .ui-menu-dropdown.picker-sheet { gap: 4px; }
-
   .custom-select-dropdown.picker-sheet .custom-select-item,
   .ui-menu-dropdown.picker-sheet .ui-menu-item {
     min-height: 52px;
-    gap: 14px;
     padding: 0 16px;
     /* Rows are buttons, and every button's size is pinned with !important (index.css); a sheet
        row reads at the phone's body size instead. */
@@ -186,7 +181,12 @@ dialog.modal:not([open]) { display: none; }
     border-radius: 10px;
   }
 
-  .ui-menu-dropdown.picker-sheet .ui-menu-item > svg:first-child { padding: 7px; border-radius: 8px; }
+  .ui-menu-dropdown.picker-sheet .ui-menu-item { gap: 16px; }
+  .ui-menu-dropdown.picker-sheet .ui-menu-item:has(> .ui-menu-item-hint) { padding-block: 8px; }
+  .ui-menu-dropdown.picker-sheet .ui-menu-item-hint { padding-left: 36px; font-size: var(--font-secondary); }
+  .ui-menu-dropdown.picker-sheet .ui-menu-item > svg:first-child { width: 20px; height: 20px; }
+  .custom-select-dropdown.picker-sheet .custom-select-item { padding-right: 44px; }
+  .custom-select-dropdown.picker-sheet .custom-select-check { right: 16px; }
 }
 
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
@@ -297,8 +297,8 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 
 /* Exercise library: rows off screen skip layout and paint until scrolled near, which keeps a long
    catalog smooth without a virtual list. */
-.exercise-grid > .exercise-card,
-.picker-list > .picker-card { content-visibility: auto; contain-intrinsic-size: auto 80px; }
+.exercise-grid > .exercise-card { content-visibility: auto; contain-intrinsic-size: auto 80px; }
+.pick-list > .pick-row { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 
 /* app/usePullToRefresh.ts: the indicator grows with the pull and turns accent once far enough. */
 .pull-refresh {
@@ -311,56 +311,6 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 .pull-refresh.ready { color: var(--accent); }
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: contain; } }
 
-/* Menus portaled out of their trigger (MenuButton portal) keep the 44 px item target on compact
-   and medium layouts, like menus rendered in place. */
-@media (max-width: 1023px) {
-  .ui-menu-dropdown .ui-menu-item { min-height: 44px; }
-}
-
-/* Shared menus read as small floating sheets of the same family as the app's dialogs: the dialog
-   surface with a hairline and the floating shadow, a modal-scale radius, rows on the control radius
-   with a toned icon tile, and a short lift from the trigger when they open. */
-.ui-menu-dropdown {
-  padding: 6px;
-  gap: 2px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
-}
-.ui-menu > .ui-menu-dropdown { top: calc(100% + 6px); }
-.ui-menu-dropdown:not(.picker-sheet) {
-  transform-origin: top right;
-  animation: menu-lift var(--motion-control) var(--motion-ease);
-}
-@keyframes menu-lift {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-menu-dropdown:not(.picker-sheet) { animation: none; }
-}
-.ui-menu-item {
-  min-height: 40px;
-  gap: 10px;
-  padding: 6px 10px 6px 6px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 560;
-}
-.ui-menu-item:hover:not(:disabled) { background: var(--surface-raised); }
-.ui-menu-item:focus-visible { outline: none; background: var(--surface-raised); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.ui-menu-item > svg:first-child {
-  box-sizing: content-box;
-  flex-shrink: 0;
-  padding: 7px;
-  border-radius: 9px;
-  width: 15px;
-  height: 15px;
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.ui-menu-item-destructive > svg:first-child { color: var(--red); background: var(--red-soft); }
 .modal > header h2 { color: var(--text); }
 .modal > header .button { color: var(--muted); }
 .import-program-card, .import-week-days, .draft-day, .day-editor, .day-editor > *, .set-grid-wrap { min-width: 0; }

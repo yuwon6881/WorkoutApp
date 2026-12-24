@@ -6,6 +6,7 @@ import { useAnchoredLayer } from './useAnchoredLayer';
 import { usePickerSheet } from './usePickerSheet';
 import { PickerSheetBackdrop } from './PickerSheetBackdrop';
 import { revealInList } from '../../lib/revealInList';
+import './Select.css';
 
 export type SelectOption<T extends string | number> = {
   value: T;
@@ -23,8 +24,7 @@ export function Select<T extends string | number>({
   options,
   className = '',
   disabled = false,
-  displayLabel,
-  fitMenuToOptions = false
+  displayLabel
 }: {
   name?: string;
   label?: string;
@@ -38,8 +38,6 @@ export function Select<T extends string | number>({
   disabled?: boolean;
   /** Trigger text when it should say more than the option does, such as "Warm-up 2". */
   displayLabel?: React.ReactNode;
-  /** Sizes the menu to its longest option on one line instead of to a trigger narrower than it. */
-  fitMenuToOptions?: boolean;
 }) {
   const accessibleLabel = label ?? ariaLabel ?? '';
   const [open, setOpen] = useState(false);
@@ -71,10 +69,10 @@ export function Select<T extends string | number>({
     open,
     triggerRef,
     layerRef: listboxRef,
-    matchTriggerWidth: !fitMenuToOptions,
-    minWidth: fitMenuToOptions ? 140 : 120,
-    maxWidth: 260,
-    maxHeight: 260,
+    matchTriggerWidth: true,
+    minWidth: 140,
+    maxWidth: 320,
+    maxHeight: 300,
     offset: 5,
     dependencies: [options.length]
   });
@@ -193,7 +191,7 @@ export function Select<T extends string | number>({
 
       {open && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
       {open && portalTarget && createPortal(
-        <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet', fitMenuToOptions && 'fit-options'].filter(Boolean).join(' ')} style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }} role="listbox" aria-label={accessibleLabel}>
+        <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet'].filter(Boolean).join(' ')} style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }} role="listbox" aria-label={accessibleLabel}>
           {options.map((o, idx) => {
             const isSelected = o.value === value;
             const isHighlighted = idx === highlightedIndex;
@@ -212,7 +210,7 @@ export function Select<T extends string | number>({
                 }}
               >
                 <span>{o.label}</span>
-                {isSelected && <Check size={15} className="custom-select-check accent" />}
+                {isSelected && <Check size={16} className="custom-select-check" aria-hidden="true" />}
               </li>
             );
           })}
@@ -234,10 +232,7 @@ export function MultiSelect<T extends string>({
   options,
   placeholder = 'None',
   className = '',
-  disabled = false,
-  fitMenuToOptions = false,
-  displayLabel,
-  footer
+  disabled = false
 }: {
   name?: string;
   label?: string;
@@ -250,16 +245,12 @@ export function MultiSelect<T extends string>({
   placeholder?: string;
   className?: string;
   disabled?: boolean;
-  fitMenuToOptions?: boolean;
-  displayLabel?: React.ReactNode;
-  footer?: React.ReactNode;
 }) {
   const accessibleLabel = label ?? ariaLabel ?? '';
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLUListElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
 
@@ -277,11 +268,11 @@ export function MultiSelect<T extends string>({
   const { portalTarget, style: dropdownStyle } = useAnchoredLayer({
     open,
     triggerRef,
-    layerRef: footer ? panelRef : listboxRef,
-    matchTriggerWidth: !fitMenuToOptions,
-    minWidth: fitMenuToOptions ? 140 : 120,
-    maxWidth: footer ? 360 : 260,
-    maxHeight: footer ? 400 : 260,
+    layerRef: listboxRef,
+    matchTriggerWidth: true,
+    minWidth: 140,
+    maxWidth: 320,
+    maxHeight: 300,
     offset: 5,
     dependencies: [options.length]
   });
@@ -291,7 +282,7 @@ export function MultiSelect<T extends string>({
     if (!open || sheet) return;
     const handleClick = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target) && !panelRef.current?.contains(target)) {
+      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target)) {
         setOpen(false);
       }
     };
@@ -350,11 +341,7 @@ export function MultiSelect<T extends string>({
         : options[highlightedIndex];
       if (chosen) toggleValue(chosen.value);
     } else if (e.key === 'Tab' && open) {
-      const firstAction = !e.shiftKey && panelRef.current?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)');
-      if (firstAction) {
-        e.preventDefault();
-        firstAction.focus();
-      } else setOpen(false);
+      setOpen(false);
     }
   };
 
@@ -374,7 +361,7 @@ export function MultiSelect<T extends string>({
         onClick={() => { setHighlightedIndex(null); toggleValue(o.value); }}
       >
         <span>{o.label}</span>
-        {isSelected && <Check size={15} className="custom-select-check accent" />}
+        {isSelected && <Check size={16} className="custom-select-check" aria-hidden="true" />}
       </li>
     );
   });
@@ -396,33 +383,17 @@ export function MultiSelect<T extends string>({
       >
         <div className="custom-select-content">
           {icon && <span className="custom-select-icon" aria-hidden="true">{icon}</span>}
-          <span className="custom-select-text">{displayLabel ?? summaryText}</span>
+          <span className="custom-select-text">{summaryText}</span>
         </div>
         <ChevronDown size={16} className={`custom-select-chevron ${open ? 'rotated' : ''}`} />
       </Button>
 
       {open && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
-      {open && portalTarget && createPortal(footer ? (
-        <div ref={panelRef} className={`custom-select-dropdown custom-select-with-footer ${sheet ? 'picker-sheet' : ''}`}
-          style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }}>
-          <div className="custom-select-panel-heading">
-            <strong>{accessibleLabel}</strong>
-            <span>{values.length} selected</span>
-          </div>
-          <ul ref={listboxRef} className="custom-select-options" role="listbox" aria-multiselectable="true" aria-label={accessibleLabel}>
-            {rows}
-          </ul>
-          <div className="custom-select-footer">
-            {footer}
-            <Button variant="primary" onClick={() => { setOpen(false); triggerRef.current?.focus(); }}>Done</Button>
-          </div>
-        </div>
-      ) : (
-        <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet', fitMenuToOptions && 'fit-options'].filter(Boolean).join(' ')}
+      {open && portalTarget && createPortal(
+        <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet'].filter(Boolean).join(' ')}
           style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }} role="listbox" aria-multiselectable="true" aria-label={accessibleLabel}>
           {rows}
-        </ul>
-      ), portalTarget)}
+        </ul>, portalTarget)}
     </div>
   );
 }

@@ -428,6 +428,7 @@ export function Workout({
         onTogglePause={() => void togglePause()}
         onAdjustDuration={() => setDurationOpen(true)}
         {...restMode.topBarProps}
+        restModeSeconds={restMode.rangeSeconds(currentExercise)}
         {...loadBand.topBarProps}
       />
 

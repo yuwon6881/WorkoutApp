@@ -15,7 +15,9 @@ import { ExerciseFacts } from './ExerciseFacts';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { useGymAvailabilityCheck } from '../lib/gymAvailability';
 import { trainsMuscle } from '../lib/muscles';
-import { MuscleThumbSprite } from './MuscleThumbSprite';
+import { MuscleThumbSprite, MuscleThumbUse } from './MuscleThumbSprite';
+import { muscleThumbTarget } from '../lib/muscleThumbTarget';
+import { PickRow } from './PickRow';
 import { exercisesForWrittenName } from '../lib/machineVariants';
 import './Exercises.css';
 import './RenderWindow.css';
@@ -166,6 +168,27 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
     return last ? lastPerformedLabel(last, unit, e) : null;
   };
 
+  // Filtering by a muscle also finds the movements that only assist it, and those rows say so.
+  const matchedMuscle = muscle === 'All muscles' ? undefined : muscle;
+
+  function pickRow(e: Exercise, state?: 'added' | 'current') {
+    return (
+      <PickRow
+        key={e.id}
+        name={e.name}
+        label={state === 'added' ? `${e.name} added` : state === 'current' ? `Current exercise: ${e.name}` : `${actionLabel} ${e.name}`}
+        thumb={<MuscleThumbUse muscle={muscleThumbTarget(e)} />}
+        mark={state === 'added' ? <Check size={18} /> : state === 'current' ? 'Current' : <ActionIcon size={17} />}
+        state={state}
+        disabled={disabled}
+        onPick={() => onSelect?.(e.id)}
+      >
+        <ExerciseFacts exercise={e} matchedMuscle={matchedMuscle} />
+        <GymAvailabilityBadge exerciseId={e.id} compact passive />
+      </PickRow>
+    );
+  }
+
   function renderCategoryGroups(items: Exercise[], heading?: string, count = items.length) {
     const groups: [string, Exercise[]][] = heading
       ? [[heading, items]]
@@ -180,38 +203,11 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
             <h4 className="category-group-title">{cat}</h4>
             <span className="tiny-label category-group-count">{heading ? count : catItems.length}</span>
           </div>
-          <div className={`${onSelect ? 'picker-list' : 'exercise-grid'}${items.length > 100 ? ' render-windowed' : ''}`}>
+          <div className={`${onSelect ? 'pick-list columns' : 'exercise-grid'}${items.length > 100 ? ' render-windowed' : ''}`}>
             {catItems.map(e => (
-              onSelect ? (
-                <article className="panel picker-card" key={e.id}>
-                  <div className="picker-card-info">
-                    <div className="picker-card-header">
-                      <h3 title={e.name}>{e.name}</h3>
-                    </div>
-                    <ExerciseFacts exercise={e} />
-                    <GymAvailabilityBadge exerciseId={e.id} compact />
-                  </div>
-                  {added.includes(e.id) ? (
-                    <Button className="picker-add-btn picker-added" variant="tertiary" aria-label={`${e.name} added`} disabled>
-                      <Check size={16} />
-                      <span className="picker-add-label">Added</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      className="picker-add-btn"
-                      variant="secondary"
-                      aria-label={`${actionLabel} ${e.name}`}
-                      disabled={disabled}
-                      onClick={() => onSelect(e.id)}
-                    >
-                      <ActionIcon size={16} />
-                      <span className="picker-add-label">{actionLabel}</span>
-                    </Button>
-                  )}
-                </article>
-              ) : (
-                <ExerciseCard key={e.id} exercise={e} last={heading ? lastSet(e) : null} onOpen={onOpen} />
-              )
+              onSelect
+                ? pickRow(e, added.includes(e.id) ? 'added' : undefined)
+                : <ExerciseCard key={e.id} exercise={e} last={heading ? lastSet(e) : null} matchedMuscle={matchedMuscle} onOpen={onOpen} />
             ))}
           </div>
         </section>
@@ -237,7 +233,7 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
   </>;
 
   return <div>
-    {!onSelect && <MuscleThumbSprite />}
+    <MuscleThumbSprite />
     {!onSelect && <div className="page-heading"><h1 data-page-heading tabIndex={-1}>Exercises</h1><Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} />Create exercise</Button></div>}
     <div className={onSelect ? 'search-row' : 'search-row exercise-library-search'}>
       <label className="search-box">
@@ -290,24 +286,7 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
 
     {showCurrentAtTop && (
       <div className="picker-current-section">
-        <span className="tiny-label">Current exercise</span>
-        <article className="panel picker-card picker-card-current" key={`current-${current.id}`}>
-          <div className="picker-card-info">
-            <div className="picker-card-header">
-              <h3 title={current.name}>{current.name}</h3>
-            </div>
-            <ExerciseFacts exercise={current} />
-            <GymAvailabilityBadge exerciseId={current.id} compact />
-          </div>
-          <Button
-            className="picker-add-btn picker-current-btn"
-            variant="secondary"
-            aria-label={`Current exercise: ${current.name}`}
-            disabled
-          >
-            <span className="picker-add-label">Current</span>
-          </Button>
-        </article>
+        <div className="pick-list">{pickRow(current, 'current')}</div>
       </div>
     )}
 

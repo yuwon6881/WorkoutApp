@@ -70,8 +70,6 @@ export function SetTypeSelect({
           </>
         )
       }
-      // The trigger is a pill chip sized to its content; the menu names each type in full on one line.
-      fitMenuToOptions
       onChange={onChange}
     />
   );

@@ -2,23 +2,18 @@ import { useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Exercise, ExerciseInsight, Unit } from '../types';
 import { ApiError, api } from '../lib/api';
-import { canEnterPerSide } from '../lib/equipmentGroups';
-import { loadAdjustable } from '../lib/exerciseLoads';
-import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
 import { chartMetricLabel, chartMetricsFor, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric } from '../lib/exerciseMetrics';
 import { showSetDuration } from '../lib/setDuration';
 import { useTrackRir } from '../lib/trackRir';
 import { showSetCount, showVolume } from '../lib/training';
-import { showExerciseWeight, weightBasisDescription, type WithWeightBasis } from '../lib/weightBasis';
+import { showExerciseWeight, type WithWeightBasis } from '../lib/weightBasis';
 import { loadSummary } from '../lib/workoutLogging';
-import { ExerciseFacts } from './ExerciseFacts';
-import { ExerciseGymAvailability } from './ExerciseGymAvailability';
 import { ExerciseHistoryEmpty, ExerciseProgressEmpty } from './ExerciseEmptyState';
 import { ExerciseHistory } from './ExerciseHistory';
 import { ExerciseHistoryClearing } from './ExerciseHistoryClearing';
-import { ExerciseLoadSettings } from './ExerciseLoadSettings';
 import { ExerciseProgressChart } from './ExerciseProgressChart';
 import { ExerciseRepMaxes } from './ExerciseRepMaxes';
+import { ExerciseSetup } from './ExerciseSetup';
 import { useExerciseHistory } from './useExerciseHistory';
 import { useExerciseInsight } from './useExerciseInsight';
 import { useKnownLogged } from './useLastPerformed';
@@ -51,20 +46,18 @@ const workoutCount = (count: number | undefined) => count === undefined ? '' : `
 /// Progress opens on the chart and the best lifts; what the exercise needs at each gym waits in Setup.
 /// Every tab stays mounted and the inactive ones are hidden, so changing tabs does not reload the
 /// weight settings or collapse the history rows that were opened.
-export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
+export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, notify }: {
   exercise: Exercise;
   unit: Unit;
   onClose: () => void;
   onChanged?: () => Promise<void> | void;
+  notify?: (message: string) => void;
 }) {
   const [detailTab, setDetailTab] = useState<DetailTab>('progress');
   const { insight, range, setRange, error, setError, retry, rangeLoading, historyCleared } = useExerciseInsight(exercise.id, onChanged);
   const [busy, setBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const customDeletable = exercise.isCustom && !exercise.archived && !insight?.archived;
-  const loadNote = fixedLoadNote(loadEntryFor(exercise));
-  const adjustable = loadAdjustable(exercise);
-  const editable = adjustable && !exercise.archived;
   const hasHistory = Boolean(insight && insight.totalHistoryRows > 0);
   const onProgress = detailTab === 'progress';
   const onHistory = detailTab === 'history';
@@ -108,11 +101,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged }: {
           options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }, { value: 'setup', label: 'Setup' }]} />
 
         <div className="exercise-detail-panel" hidden={detailTab !== 'setup'}>
-          <ExerciseFacts exercise={exercise} full />
-          {!exercise.archived && <ExerciseGymAvailability exerciseId={exercise.id} requires={exercise.requires} />}
-          {editable && <ExerciseLoadSettings key={exercise.id} exerciseId={exercise.id} exerciseName={exercise.name} unit={unit}
-            perSide={canEnterPerSide(exercise)} onChanged={onChanged} />}
-          {(loadNote || adjustable) && <p className="muted">{loadNote ?? weightBasisDescription(exercise)}</p>}
+          <ExerciseSetup key={exercise.id} exercise={exercise} unit={unit} onChanged={onChanged} notify={notify} />
         </div>
 
         {detailTab !== 'setup' && error && <CardFeedback title="Could not load this exercise" message={error}

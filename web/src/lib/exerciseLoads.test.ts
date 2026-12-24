@@ -53,7 +53,7 @@ describe('shared weight rules', () => {
     expect(describeLoad(null, [5, 10], 'kg')).toBe('5, 10 kg');
     expect(describeLoad(null, [2.5, 5, 7.5, 10, 12.5], 'kg')).toBe('5 weights · 2.5–12.5 kg');
     expect(describeSource('equipment', 'cable')).toBe('Cable default');
-    expect(describeSource('exercise', null)).toBe("This exercise's setting");
+    expect(describeSource('exercise', null)).toBe('Set for this exercise');
     expect(describeSource('app', 'cable')).toBe('App default');
   });
 });

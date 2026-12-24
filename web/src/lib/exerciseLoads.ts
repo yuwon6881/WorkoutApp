@@ -62,7 +62,7 @@ export function describeLoad(stepKg: number | null, loadsKg: number[] | null, un
 
 /// Where the rule in use comes from, so "Default" never hides which default.
 export function describeSource(source: LoadSource | undefined, group: string | null | undefined): string {
-  if (source === 'exercise') return "This exercise's setting";
+  if (source === 'exercise') return 'Set for this exercise';
   if (source === 'equipment') return `${group ? equipmentGroupInfo(group).label : 'Equipment'} default`;
   return 'App default';
 }

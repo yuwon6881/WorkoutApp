@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Clock3, Flag, Info, Pause, Percent, Play, RotateCcw, Timer, Trash2, WifiOff } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Clock3, Flag, Info, Pause, Play, RotateCcw, Trash2, WifiOff } from 'lucide-react';
 import type { RestAction, Session } from '../types';
 import type { RestState } from '../lib/restTimer';
 import type { RestMode } from '../lib/restRange';
@@ -9,6 +9,7 @@ import { WorkoutSetPips } from './WorkoutSetPips';
 import type { ExerciseSetCount } from '../lib/workoutShare';
 import type { NextUp } from '../lib/workoutLogging';
 import { shortSyncStatus } from '../lib/workoutSyncStatus';
+import { formatRest } from '../lib/training';
 import { Button } from './ui/Button';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -52,6 +53,7 @@ export function WorkoutTopBar({
   restMode = 'balanced',
   onRestModeChange = () => {},
   showRestMode = false,
+  restModeSeconds = null,
   loadBand = 'middle',
   onLoadBandChange = () => {},
   showLoadBand = false
@@ -90,6 +92,8 @@ export function WorkoutTopBar({
   restMode?: RestMode;
   onRestModeChange?: (mode: RestMode) => void;
   showRestMode?: boolean;
+  /** The rest this choice gives the exercise on screen, or null when its plan prints no range. */
+  restModeSeconds?: number | null;
   loadBand?: LoadBand;
   onLoadBandChange?: (band: LoadBand) => void;
   showLoadBand?: boolean;
@@ -135,12 +139,12 @@ export function WorkoutTopBar({
             {(showRestMode || showLoadBand) && (
               <div className="workout-menu-settings">
                 {/* Both choices only pick a point inside a range the plan prints, for this session. */}
-                <p className="workout-menu-settings-title">From the plan's printed ranges</p>
                 {showRestMode && (
                   <div className="workout-menu-setting">
-                    <span className="workout-menu-setting-label" data-tone="green">
-                      <Timer size={14} aria-hidden="true" />Rest between sets
-                    </span>
+                    <div className="workout-menu-setting-head">
+                      <span>Rest between sets</span>
+                      {restModeSeconds !== null && <span className="workout-menu-setting-value">{formatRest(restModeSeconds)}</span>}
+                    </div>
                     <SegmentedControl<RestMode>
                       className="workout-menu-segment"
                       label="Rest time"
@@ -156,9 +160,7 @@ export function WorkoutTopBar({
                 )}
                 {showLoadBand && (
                   <div className="workout-menu-setting">
-                    <span className="workout-menu-setting-label" data-tone="amber">
-                      <Percent size={14} aria-hidden="true" />Percentage load
-                    </span>
+                    <div className="workout-menu-setting-head"><span>Percentage load</span></div>
                     <SegmentedControl<LoadBand>
                       className="workout-menu-segment"
                       label="Percentage load"

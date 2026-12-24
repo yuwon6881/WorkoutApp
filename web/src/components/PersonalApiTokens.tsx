@@ -160,7 +160,7 @@ function PersonalApiTokenManager() {
         <form onSubmit={create} autoComplete="off" className="personal-token-form" aria-label="New token">
           <div className="personal-token-fields">
             <Field label="Token name" value={name} onChange={event => setName(event.target.value)} maxLength={80} placeholder="e.g. Muse" autoComplete="off" required />
-            <Select label="Expires after" value={expiry} onChange={setExpiry} options={expiryOptions} />
+            <label className="field"><span>Expires after</span><Select label="Expires after" value={expiry} onChange={setExpiry} options={expiryOptions} /></label>
           </div>
           <SettingRow label="Allow creating programs" descriptionId="token-can-create"
             description="The agent can add programs and custom exercises to your library. It can never start, change or delete anything.">

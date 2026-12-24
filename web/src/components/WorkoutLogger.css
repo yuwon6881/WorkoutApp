@@ -46,7 +46,8 @@
   align-items: center;
   gap: 4px;
   min-height: 36px;
-  padding: 4px 0;
+  margin-inline: -8px;
+  padding: 4px 8px;
   color: var(--muted);
   font-size: var(--font-secondary);
   font-weight: 500;

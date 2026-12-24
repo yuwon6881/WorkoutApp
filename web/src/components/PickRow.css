@@ -1,0 +1,94 @@
+/* A chooser's rows (PickRow.tsx). The list hangs 12px outside the text on both sides, so a hovered
+   row gets a rounded shape with room around the thumbnail and the mark, and nothing shifts. */
+.pick-list {
+  display: grid;
+  margin: 0;
+  margin-inline: -12px;
+  padding: 0;
+  list-style: none;
+}
+.pick-list > * { position: relative; min-width: 0; }
+/* Dividers stop at the text edges and step aside for the row being pointed at. */
+.pick-list > * + *::before {
+  content: '';
+  position: absolute;
+  inset: 0 12px auto;
+  height: 1px;
+  background: var(--border);
+  transition: opacity var(--motion-control) ease;
+}
+.pick-list > *:hover::before,
+.pick-list > *:hover + *::before { opacity: 0; }
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion-control) ease;
+}
+button.pick-row:hover:not(:disabled) { background: var(--surface-raised); }
+button.pick-row:active:not(:disabled) { background: var(--surface-hover); }
+button.pick-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pick-row:disabled { cursor: default; }
+/* Already added, or the one being replaced: still worth reading, so it is not dimmed. */
+.pick-row.is-added:disabled,
+.pick-row.is-current:disabled { opacity: 1; }
+.pick-row.is-current { background: var(--surface-raised); }
+.pick-row.is-current .pick-row-thumb { --muscle-thumb-gap: var(--surface-hover); background: var(--surface-hover); }
+
+.pick-row-thumb {
+  --muscle-thumb-gap: var(--surface-raised);
+  display: block;
+  flex: 0 0 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  transition: background-color var(--motion-control) ease;
+}
+button.pick-row:hover:not(:disabled) .pick-row-thumb { --muscle-thumb-gap: var(--surface-hover); background: var(--surface-hover); }
+.pick-row-thumb > .muscle-thumb { --muscle-shade: 90%; display: block; width: 100%; height: 100%; }
+
+.pick-row-copy { display: grid; flex: 1 1 0; gap: 2px; min-width: 0; }
+.pick-row-name {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -.015em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pick-row-facts { display: grid; justify-items: start; gap: 4px; min-width: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.4; }
+
+.pick-row-mark {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  transition: background-color var(--motion-control) ease, color var(--motion-control) ease;
+}
+button.pick-row:hover:not(:disabled) .pick-row-mark { background: var(--accent); color: var(--on-accent); }
+.pick-row.is-added .pick-row-mark { background: transparent; color: var(--teal); }
+.pick-row.is-current .pick-row-mark { background: transparent; color: var(--muted); font-size: var(--font-secondary); font-weight: 560; }
+
+/* Two columns read as a grid of rows, so the space between them divides them and the lines go. */
+@media (min-width: 768px) {
+  .pick-list.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; row-gap: 2px; }
+  .pick-list.columns > *::before { content: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick-row, .pick-row-thumb, .pick-row-mark, .pick-list > *::before { transition: none; }
+}

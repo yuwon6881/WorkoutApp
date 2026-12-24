@@ -2,16 +2,20 @@
    The browser keeps overscan and reveals focused offscreen content automatically. The first cards
    always paint: the browser judges what is on screen a frame late, so a new search would otherwise
    flash empty outlines where its top results belong. */
-.exercise-grid.render-windowed > article:nth-child(n + 9),
-.picker-list.render-windowed > article:nth-child(n + 9) {
+.exercise-grid.render-windowed > article:nth-child(n + 9) {
   content-visibility: auto;
   contain-intrinsic-size: auto 80px;
+}
+.pick-list.render-windowed > .pick-row:nth-child(n + 9) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 66px;
 }
 .history-windowed .history-item-wrap {
   content-visibility: auto;
   contain-intrinsic-size: auto 72px;
 }
 .render-windowed > article:focus-within,
+.render-windowed > .pick-row:focus-visible,
 .history-windowed .history-item-wrap:focus-within {
   content-visibility: visible;
 }

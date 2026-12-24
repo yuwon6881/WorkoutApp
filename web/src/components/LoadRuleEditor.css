@@ -1,67 +1,107 @@
-/* One column of sections: where the rule came from, how weight goes up, that mode's input, then actions.
-   Labels share the field label style so every section reads the same. */
+/* How a weight goes up (LoadRuleFields.tsx), in an exercise's Setup and in the dialogs around it
+   (LoadRuleEditor.tsx): the three ways, then that way's own control. */
 .load-rule-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
-.load-rule-editor p { margin: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.load-rule-editor .load-rule-source { padding: 10px 12px; border-radius: var(--radius-control); background: var(--surface-raised); color: var(--muted); }
-.load-rule-mode, .load-rule-body, .load-weight-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-/* The editor before its rule is known (LoadRuleEditorSkeleton.tsx). */
-.load-rule-skeleton { display: grid; gap: 20px; }
-.load-rule-skeleton-modes { height: 44px; }
-.load-rule-skeleton-stepper { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; padding-block: 14px; }
-.load-rule-skeleton-stepper > .skeleton, .load-rule-skeleton-actions > .skeleton { height: 44px; }
-.load-rule-skeleton-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); justify-content: end; gap: 8px; }
-.load-rule-heading, .load-weight-label, .load-stepper-field > span:first-child { color: var(--muted); font-size: 14px; font-weight: 500; }
+.load-rule-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.load-rule-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .load-rule-modes.segmented { display: grid; width: 100%; min-width: 0; }
 .load-rule-modes.segmented > .button { padding-inline: 8px; }
+p.load-rule-note { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+
+/* One figure between a step either side, the same well the rest timer uses (WorkoutExerciseRestDialog.css). */
+.load-stepper { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; gap: 12px; width: 100%; max-width: 440px; margin-inline: auto; }
+.load-stepper > .button { width: 56px; min-width: 56px; height: 56px; padding: 0; border-radius: var(--radius-pill); }
+.load-step-well {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  cursor: text;
+  transition: border-color var(--motion-control) ease, box-shadow var(--motion-control) ease;
+}
+.load-step-well:hover { border-color: var(--border-hover); }
+.load-step-well:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-glow); }
+.load-step-well.invalid { border-color: var(--red); }
+/* Named this fully because the app's own field look (surfaces.css) is set on every input. */
+.load-rule-body .load-stepper > .load-step-well > input.load-step-input[name] {
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 46px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 36px !important;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+  /* A short number keeps to its unit when the field is wider than its digits. */
+  text-align: right;
+}
+/* The width set beside the value is an estimate for browsers that cannot size a field to its text. */
+@supports (field-sizing: content) {
+  .load-rule-body .load-stepper > .load-step-well > input.load-step-input[name] { field-sizing: content; width: auto !important; }
+}
+.load-step-unit { color: var(--muted); font-size: 16px; font-weight: 600; }
+p.load-step-ladder {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 16px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.load-step-ladder > span:first-child { color: var(--text); font-weight: 540; }
+
+/* A list of weights: what is on the rack, then two ways to add to it. */
+.load-weights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.load-weight-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; color: var(--muted); font-size: var(--font-secondary); font-weight: 520; }
+.load-weight-heading > .button { min-height: 44px; margin-block: -6px; margin-right: -10px; padding-inline: 10px; }
+.load-weight-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 272px; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.load-weight-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--motion-control) ease;
+}
+.load-weight-chip > svg { color: var(--faint); }
+.load-weight-chip:hover:not(:disabled) { background: var(--surface-hover); }
+.load-weight-chip:hover:not(:disabled) > svg { color: var(--text); }
+.load-weight-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.load-weight-add > .button { min-width: 88px; min-height: 44px; }
+.load-weight-add:has(.field-error) > .button { align-self: center; }
 
 /* A rack in three numbers: the fields share a row, and the button that adds them says how many. */
-.weight-range { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; margin-bottom: 8px; }
+.weight-range { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; }
 .weight-range > .button, .weight-range > .weight-range-error { grid-column: 1 / -1; }
-.weight-range .field { margin: 0; min-width: 0; }
-.weight-range .field input { width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
+.load-weights .field { margin: 0; min-width: 0; }
+.load-weights .field input { width: 100%; font-variant-numeric: tabular-nums; }
 .weight-range > .button { min-height: 44px; font-variant-numeric: tabular-nums; }
 @media (min-width: 640px) {
   .weight-range { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(136px, auto); }
   .weight-range > .button { grid-column: auto; }
 }
-.load-weight-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
-.load-weight-heading > .button { min-height: 44px; margin-block: -6px; padding-inline: 10px; }
-
-.load-rule-editor .load-step-example { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 4px; }
-.load-step-example strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* Phones stack the label, a full-width −/+ field, then the explanation. Wider dialogs read it as a
-   settings row: label and explanation on the left, a compact stepper on the trailing edge, so the
-   row fills the dialog without stretching a short number across it. */
-.load-stepper {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  grid-template-areas: "label label label" "minus input plus" "hint hint hint" "error error error";
-  gap: 8px;
-  align-items: center;
-}
-.load-stepper > .load-stepper-hint { grid-area: hint; }
-@media (min-width: 640px) {
-  .load-stepper {
-    grid-template-columns: minmax(0, 1fr) 44px 96px 44px;
-    grid-template-areas: "label minus input plus" "hint minus input plus" "error error error error";
-    column-gap: 8px;
-    row-gap: 2px;
-    padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-  }
-  .load-stepper > .load-stepper-field > span:first-child { align-self: end; color: var(--text); }
-  .load-stepper > .load-stepper-hint { align-self: start; padding-right: 8px; }
-  .load-stepper > .load-stepper-field > .field-error { margin-top: 8px; }
-}
-.load-stepper > .load-stepper-field { display: contents; }
-.load-stepper > .load-stepper-field > span:first-child { grid-area: label; }
-.load-stepper > .load-stepper-field > input { grid-area: input; width: 100%; height: 44px; text-align: center; font-size: 16px; font-weight: 600; }
-.load-stepper > .load-stepper-field > .field-error { grid-area: error; }
-.load-stepper > .button { width: 44px; height: 44px; min-height: 44px; padding: 0; }
-.load-stepper-minus { grid-area: minus; }
-.load-stepper-plus { grid-area: plus; }
 
 .load-rule-editor .modal-actions.load-rule-actions {
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
@@ -73,60 +113,21 @@
   /* Phones split the row into two equal thumb targets; Use default takes its own row above. */
   .load-rule-editor .modal-actions.load-rule-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .load-rule-actions > .load-rule-reset { grid-column: 1 / -1; margin: 0; }
-  .load-stepper { width: 100%; }
 }
-@media (min-width: 1024px) { .load-rule-actions > .button, .custom-select-footer > .button { min-height: 36px; } }
-
-.custom-select-with-footer { display: flex; flex-direction: column; overflow: hidden; max-height: 400px; }
-.custom-select-options { list-style: none; padding: 0; margin: 0; overflow-y: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
-.custom-select-footer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 16px; padding: 10px; border-top: 1px solid var(--border); }
-.custom-select-footer > .button { justify-self: end; min-width: 96px; min-height: 44px; }
-.load-weight-custom { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; min-width: 0; }
-.load-weight-custom > :first-child, .load-weight-custom input { width: 100%; min-width: 0; }
-
-.custom-select-with-footer .custom-select-item { min-height: 44px; }
-.load-weight-picker .custom-select-wrap {
-  width: 100%;
-  max-width: none;
+@media (min-width: 1024px) {
+  .load-rule-actions > .button, .load-weight-chip { min-height: 36px; }
+}
+/* "12.5 kg" still fits whole beside its two steps on the narrowest phones. */
+@media (max-width: 359px) {
+  .load-stepper { gap: 8px; }
+  .load-rule-body .load-stepper > .load-step-well > input.load-step-input[name] { font-size: 28px !important; }
 }
 
-.custom-select-dropdown.custom-select-with-footer {
-  max-width: min(360px, calc(100vw - 16px)) !important;
-  padding: 0;
-  gap: 0;
-}
-
-.custom-select-panel-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
-}
-
-.custom-select-panel-heading span { color: var(--muted); }
-/* A small gap keeps neighbouring selected weights reading as separate rows rather than one block. */
-.custom-select-with-footer .custom-select-options { display: flex; flex-direction: column; gap: 4px; padding: 6px; }
-.custom-select-with-footer .custom-select-item { border-radius: var(--radius-control); }
-.custom-select-with-footer .custom-select-item.selected { background: var(--accent-soft); }
-.custom-select-with-footer .custom-select-footer { padding: 10px 14px; }
-
-@media (max-width: 639px) {
-  .load-weight-picker .custom-select-wrap { width: 100%; }
-
-  .custom-select-dropdown.custom-select-with-footer.picker-sheet {
-    max-width: none !important;
-    padding: 8px 0 calc(12px + env(safe-area-inset-bottom));
-  }
-
-  .custom-select-with-footer .custom-select-options { padding: 8px; }
-}
-
-/* Done closes the whole picker, so on phones it spans the sheet like a footer action rather than
-   sitting under Add as if it belonged to the custom-weight row. */
-@media (max-width: 639px) {
-  .custom-select-with-footer .custom-select-footer > .button { justify-self: stretch; }
-}
+/* The fields before their rule is known (LoadRuleEditorSkeleton.tsx). */
+.load-rule-skeleton { display: grid; gap: 16px; }
+.load-rule-skeleton-modes { height: 46px; }
+.load-rule-skeleton .load-stepper > .skeleton { height: 56px; border-radius: var(--radius-pill); }
+.load-rule-skeleton .load-stepper > .skeleton:nth-child(2) { height: 72px; border-radius: var(--radius-control); }
+.load-rule-skeleton-line { width: 200px; height: 14px; margin: 0 auto 3px; }
+.load-rule-skeleton-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); justify-content: end; gap: 8px; }
+.load-rule-skeleton-actions > .skeleton { height: 44px; }

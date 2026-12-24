@@ -33,7 +33,6 @@ export function GymSwitcher({ quiet = false }: { quiet?: boolean }) {
       ) : undefined}
       value={gym.active.id}
       disabled={busy}
-      fitMenuToOptions={quiet}
       options={gym.profiles.map(profile => ({ value: profile.id, label: profile.name }))}
       onChange={id => void change(id)}
     />

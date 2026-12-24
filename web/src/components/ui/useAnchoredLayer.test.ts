@@ -94,7 +94,7 @@ describe('computeAnchoredLayerStyle', () => {
     expect(style.top).toBe('576px');
   });
 
-  it('matches trigger width for standard select dropdowns and offsets for dialog containing blocks', () => {
+  it('opens a dropdown no narrower than its trigger and offsets for dialog containing blocks', () => {
     const style = computeAnchoredLayerStyle({
       triggerRect: { top: 340, bottom: 384, left: 420, right: 600, width: 180 },
       originRect: { top: 120, left: 260, width: 180, height: 160 },
@@ -111,9 +111,40 @@ describe('computeAnchoredLayerStyle', () => {
       offset: 5
     });
 
-    expect(style.width).toBe('180px');
+    expect(style.minWidth).toBe('min(180px, calc(100vw - 16px))');
+    expect(style.maxWidth).toBe('min(260px, calc(100vw - 16px))');
     expect(style.left).toBe('160px');
     expect(style.top).toBe('269px');
+  });
+
+  it('grows a dropdown wider than its field away from the nearer side of the page', () => {
+    const at = (left: number) => computeAnchoredLayerStyle({
+      triggerRect: { top: 100, bottom: 144, left, right: left + 140, width: 140 },
+      originRect: { top: 0, left: 0, width: 180, height: 160 },
+      offsetWidth: 180, offsetHeight: 160, scrollWidth: 180, scrollHeight: 160,
+      viewportWidth: 1280, viewportHeight: 800, matchTriggerWidth: true
+    }).left;
+
+    expect(at(100)).toBe('100px');
+    expect(at(1100)).toBe('1060px');
+  });
+
+  it('keeps a dropdown as wide as a field wider than the usual limit', () => {
+    const style = computeAnchoredLayerStyle({
+      triggerRect: { top: 100, bottom: 144, left: 40, right: 460, width: 420 },
+      originRect: { top: 0, left: 0, width: 420, height: 160 },
+      offsetWidth: 420,
+      offsetHeight: 160,
+      scrollWidth: 420,
+      scrollHeight: 160,
+      viewportWidth: 1280,
+      viewportHeight: 800,
+      matchTriggerWidth: true,
+      maxWidth: 320
+    });
+
+    expect(style.minWidth).toBe('min(420px, calc(100vw - 16px))');
+    expect(style.maxWidth).toBe('min(420px, calc(100vw - 16px))');
   });
 });
 

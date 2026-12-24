@@ -114,9 +114,9 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
         {error && <CardFeedback message={error} />}
         <Field label="Name" name="gym-name" value={name} maxLength={NAME_LIMIT} autoComplete="off" error={nameError}
           onChange={event => { setName(event.target.value); setNameError(''); }} />
-        <Select label="Start from" value={copyFrom} onChange={setCopyFrom}
+        <label className="field"><span>Start from</span><Select label="Start from" value={copyFrom} onChange={setCopyFrom}
           options={[{ value: FRESH, label: 'Everything available, default weights' },
-            ...view.profiles.map(profile => ({ value: profile.id, label: `A copy of ${profile.name}` }))]} />
+            ...view.profiles.map(profile => ({ value: profile.id, label: `A copy of ${profile.name}` }))]} /></label>
         </div>
         <div className="modal-actions">
           <Button variant="secondary" disabled={busy} onClick={() => setAdding(false)}>Cancel</Button>

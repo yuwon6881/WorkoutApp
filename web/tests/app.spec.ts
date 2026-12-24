@@ -192,26 +192,24 @@ test('unified plate defaults and active exercise menu keep weight editing availa
       await dialog.getByRole('button', { name: 'Increase increment', exact: true }).click();
       await expect(dialog.getByRole('textbox', { name: 'Weight increase (kg)', exact: true })).toHaveValue('2.5');
       await dialog.getByRole('button', { name: 'Set weights', exact: true }).click();
-      await dialog.getByRole('button', { name: 'Available weights (kg)', exact: true }).click();
-      const weightList = dialog.getByRole('listbox', { name: 'Available weights (kg)' });
-      for (const value of ['2.5', '5', '7.5', '10']) await weightList.getByRole('option', { name: value + ' kg', exact: true }).click();
-      await expect(weightList.getByRole('option', { name: '5 kg', exact: true })).toHaveAttribute('aria-selected', 'true');
-      await dialog.getByRole('textbox', { name: 'Other weight (kg)', exact: true }).fill('3');
+      const weightList = dialog.getByRole('list', { name: 'Available weights (kg)', exact: true });
+      await expect(dialog.getByText('Add at least two weights', { exact: true })).toBeVisible();
+      // A rack fills in from its first weight, its last and the gap between them.
+      await dialog.getByRole('textbox', { name: 'From (kg)', exact: true }).fill('2.5');
+      await dialog.getByRole('textbox', { name: 'To (kg)', exact: true }).fill('10');
+      await dialog.getByRole('textbox', { name: 'Every (kg)', exact: true }).fill('2.5');
+      await dialog.getByRole('button', { name: 'Add 4 weights', exact: true }).click();
+      await expect(weightList.getByRole('listitem')).toHaveText(['2.5', '5', '7.5', '10']);
+      // One more goes in its place in the order, and a tap takes it out again.
+      const typedWeight = dialog.getByRole('textbox', { name: 'Add a weight (kg)', exact: true });
+      await typedWeight.fill('3');
       await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(weightList.getByRole('option', { name: '3 kg', exact: true })).toHaveAttribute('aria-selected', 'true');
-      const customWeight = weightList.getByRole('option', { name: '3 kg', exact: true });
-      await customWeight.click();
-      await expect(customWeight).toHaveAttribute('aria-selected', 'false');
-      await expect(weightList.getByRole('option', { selected: true })).toHaveCount(4);
-      const weight = weightList.getByRole('option', { name: '5 kg', exact: true });
-      await weight.click();
-      await expect(weight).toHaveAttribute('aria-selected', 'false');
-      await expect(weight).not.toHaveClass(/highlighted/);
-      await weight.click();
-      await page.screenshot({ path: join(screenshotsDirectory, `weights-picker-open-${info.project.name}-${theme}.png`) });
-      await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-      await expect(dialog.getByRole('button', { name: 'Available weights (kg)', exact: true })).toContainText('2.5 kg, 5 kg');
-      await page.screenshot({ path: join(screenshotsDirectory, `weights-picker-closed-${info.project.name}-${theme}.png`) });
+      await expect(weightList.getByRole('listitem')).toHaveText(['2.5', '3', '5', '7.5', '10']);
+      await expect(typedWeight).toHaveValue('');
+      await expect(typedWeight).toBeFocused();
+      await page.screenshot({ path: join(screenshotsDirectory, `weights-list-${info.project.name}-${theme}.png`) });
+      await weightList.getByRole('button', { name: 'Remove 3 kg', exact: true }).click();
+      await expect(weightList.getByRole('listitem')).toHaveText(['2.5', '5', '7.5', '10']);
       await dialog.getByRole('button', { name: 'Fixed step', exact: true }).click();
       await dialog.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('2.5');
       await expect.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
@@ -301,28 +299,23 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
       await expect(dialog.getByRole('button', { name: 'Clear history', exact: true })).toHaveCount(0);
       await dialog.screenshot({ path: `${screenshotsDirectory}/exercise-empty-${testInfo.project.name}-${theme}.png` });
       await dialog.getByRole('button', { name: 'Setup', exact: true }).click();
-      await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
-      const weights = page.getByRole('dialog', { name: `${name} weights`, exact: true });
-      await expect(weights.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
-      await expect(weights.locator('.detail-record-grid, .detail-selectors')).toHaveCount(0);
-      await weights.getByRole('button', { name: 'Set weights', exact: true }).click();
-      await weights.getByRole('button', { name: 'Available weights (kg)', exact: true }).click();
-      const list = weights.getByRole('listbox', { name: 'Available weights (kg)' });
-      for (const value of ['5', '12.5', '20']) {
-        const choice = list.getByRole('option', { name: value + ' kg', exact: true });
-        if (await choice.getAttribute('aria-selected') !== 'true') await choice.click();
+      await expect(dialog.getByRole('heading', { name: `At ${gymName}`, exact: true })).toBeVisible();
+      const steps = dialog.getByRole('region', { name: 'Weight steps', exact: true });
+      const list = steps.getByRole('list', { name: 'Available weights (kg)', exact: true });
+      if (theme === 'dark') {
+        await steps.getByRole('button', { name: 'Set weights', exact: true }).click();
+        for (const value of ['12.5', '5', '20']) {
+          await steps.getByRole('textbox', { name: 'Add a weight (kg)', exact: true }).fill(value);
+          await page.keyboard.press('Enter');
+        }
+        // The change saves itself: there is nothing to open and nothing to press.
+        await expect(steps.getByRole('status')).toHaveText('Saved');
       }
-      await weights.getByRole('button', { name: 'Done', exact: true }).click();
-      await weights.getByRole('button', { name: 'Save weights', exact: true }).click();
-      await expect(weights).toBeHidden();
-      await expect(dialog.getByText(`5, 12.5, 20 kg · This exercise's setting · ${gymName}`, { exact: true })).toBeVisible();
-      await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
-      await expect(weights.getByRole('button', { name: 'Available weights (kg)', exact: true })).toContainText('5 kg, 12.5 kg, 20 kg');
-      await expect.poll(() => weights.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
+      // The second time round this is what a new page read back.
+      await expect(list.getByRole('listitem')).toHaveText(['5', '12.5', '20']);
+      await expect(steps.getByText('Set for this exercise', { exact: true })).toBeVisible();
+      await expect.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
       await page.screenshot({ path: `${screenshotsDirectory}/exercise-weights-${testInfo.project.name}-${theme}.png` });
-      await weights.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await expect(weights).toBeHidden();
-      await expect(dialog.getByRole('button', { name: 'Edit weights', exact: true })).toBeFocused();
       await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     }
     await page.goto('/settings/general');
@@ -332,20 +325,44 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
     await page.getByRole('button', { name: `View ${name} details`, exact: true }).click();
     const dialog = page.getByRole('dialog', { name, exact: true });
     await dialog.getByRole('button', { name: 'Setup', exact: true }).click();
-    await expect(dialog.getByText(`11.02, 27.56, 44.09 lb · This exercise's setting · ${gymName}`, { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
-    const weights = page.getByRole('dialog', { name: `${name} weights`, exact: true });
-    await weights.getByRole('button', { name: 'Fixed step', exact: true }).click();
-    await weights.getByRole('textbox', { name: 'Weight increase (lb)', exact: true }).fill('5');
-    await weights.getByRole('button', { name: 'Save weights', exact: true }).click();
-    await expect(weights).toBeHidden();
-    await expect(dialog.getByText(`5 lb steps · This exercise's setting · ${gymName}`, { exact: true })).toBeVisible();
-    const saved = await (await page.request.get(`/api/exercises/${exercise.id}/load-settings`)).json();
-    expect(saved.loadStepKg).toBeCloseTo(5 / 2.2046226218, 8);
-    await dialog.getByRole('button', { name: 'Edit weights', exact: true }).click();
-    await weights.getByRole('button', { name: 'Use default', exact: true }).click();
-    await expect(weights).toBeHidden();
-    await expect(dialog.getByText(`5 lb steps · App default · ${gymName}`, { exact: true })).toBeVisible();
+    const steps = dialog.getByRole('region', { name: 'Weight steps', exact: true });
+    await expect(steps.getByRole('list', { name: 'Available weights (lb)', exact: true }).getByRole('listitem')).toHaveText(['11.02', '27.56', '44.09']);
+    const stored = async () => (await page.request.get(`/api/exercises/${exercise.id}/load-settings`)).json();
+    const step = steps.getByRole('textbox', { name: 'Weight increase (lb)', exact: true });
+    await steps.getByRole('button', { name: 'Fixed step', exact: true }).click();
+    await step.fill('7.5');
+    await step.press('Enter');
+    await expect.poll(async () => Math.abs((await stored()).loadStepKg - 7.5 / 2.2046226218) < 1e-8).toBe(true);
+    // A value that cannot be a step is never sent, and says so once the field is left.
+    await step.fill('0');
+    await step.press('Enter');
+    await expect(steps.getByText('Enter an increment greater than zero, or choose Reps only.', { exact: true })).toBeVisible();
+    expect((await stored()).loadStepKg).toBeCloseTo(7.5 / 2.2046226218, 8);
+    await steps.getByRole('button', { name: 'Use default', exact: true }).click();
+    await expect(steps.getByText('App default', { exact: true })).toBeVisible();
+    await expect(step).toHaveValue('5');
+    await expect.poll(async () => (await stored()).source).toBe('app');
+    // Undo puts back the rule the last save replaced.
+    await steps.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(steps.getByText('Set for this exercise', { exact: true })).toBeVisible();
+    await expect(step).toHaveValue('7.5');
+    await expect.poll(async () => (await stored()).source).toBe('exercise');
+    // Closing the page right after a change still saves it.
+    await steps.getByRole('button', { name: 'Reps only', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect.poll(async () => (await stored()).loadStepKg).toBe(0);
+    // One that cannot be saved is said on the page behind, since the field it was typed in is gone.
+    await page.getByRole('button', { name: `View ${name} details`, exact: true }).click();
+    await dialog.getByRole('button', { name: 'Setup', exact: true }).click();
+    await page.route(`**/api/exercises/${exercise.id}/load-settings*`, route => route.request().method() === 'PUT' ? route.abort() : route.continue());
+    await steps.getByRole('button', { name: 'Fixed step', exact: true }).click();
+    await expect(steps.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+    await steps.getByRole('button', { name: 'Reps only', exact: true }).click();
+    await steps.getByRole('button', { name: 'Fixed step', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await expect(page.getByText(`The weight steps for ${name} were not saved. Set them again in Setup.`, { exact: true })).toBeVisible();
+    await page.unroute(`**/api/exercises/${exercise.id}/load-settings*`);
+    await page.getByRole('button', { name: `View ${name} details`, exact: true }).click();
     // Old history remains usable even when the chosen chart range contains no points.
     const insight = await (await page.request.get(`/api/exercises/${exercise.id}/insight?range=3m&page=0&size=20`)).json();
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();

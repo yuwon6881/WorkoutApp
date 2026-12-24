@@ -103,48 +103,43 @@
 
 .workout-top-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
 
-/* This session's choices sit at the top of the workout options menu, above its actions: one quiet
-   group with a single caption, each choice led by a small toned icon, and slimmer segmented tracks
-   than a form uses, so the menu fits without scrolling. */
-.ui-menu-dropdown.workout-options-menu { min-width: 272px; }
+/* This session's choices sit at the top of the workout options menu: each is its name, the figure it
+   gives the exercise on screen, and one full-width track. A hairline divides them from the actions,
+   so the menu reads as one sheet instead of a card inside a card. */
+.ui-menu-dropdown.workout-options-menu { min-width: 300px; }
 .workout-menu-settings {
   display: grid;
-  gap: 12px;
-  padding: 12px;
-  margin-bottom: 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+  gap: 16px;
+  position: relative;
+  margin-bottom: 13px;
+  padding: 8px 6px 6px;
 }
-/* The track sits on the raised panel, so it steps back to the menu surface to stay visible. */
-.workout-menu-segment.segmented { background: var(--surface); }
-.workout-menu-settings-title {
-  margin: 0;
+.workout-menu-settings::after {
+  content: '';
+  position: absolute;
+  inset: auto 6px -7px;
+  height: 1px;
+  background: var(--float-border);
+}
+.workout-menu-setting { display: grid; gap: 8px; }
+.workout-menu-setting-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 6px;
   color: var(--muted);
   font-size: var(--font-secondary);
-  font-weight: 560;
+  font-weight: 520;
   line-height: 1.3;
 }
-.workout-menu-setting { display: grid; gap: 6px; }
-.workout-menu-setting-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.workout-menu-setting-value {
   color: var(--text);
-  font-size: 13px;
   font-weight: 640;
+  font-variant-numeric: tabular-nums;
 }
-.workout-menu-setting-label > svg {
-  box-sizing: content-box;
-  padding: 4px;
-  border-radius: 7px;
-  background: var(--tone-soft);
-  color: var(--tone);
-}
-.workout-menu-segment.segmented > .button { min-height: 36px; font-size: 13px; }
-@media (max-width: 1023px) {
-  .workout-menu-segment.segmented > .button { min-height: 44px; }
-}
+.workout-menu-segment.segmented { width: 100%; }
+.workout-menu-segment.segmented > .button { padding-inline: 8px; }
 .workout-top-meta {
   display: flex;
   flex-wrap: wrap;

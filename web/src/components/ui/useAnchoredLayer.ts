@@ -5,6 +5,7 @@ export type AnchoredLayerOptions = {
   triggerRef: RefObject<HTMLElement | null>;
   layerRef: RefObject<HTMLElement | null>;
   align?: 'start' | 'end';
+  /** At least as wide as the trigger, growing only when the content needs more. */
   matchTriggerWidth?: boolean;
   minWidth?: number;
   maxWidth?: number;
@@ -39,6 +40,14 @@ const HIDDEN_LAYER_STYLE: CSSProperties = {
 };
 
 const PROBE_SIZE = 100;
+
+/** A list narrower than the field it opens from reads as a stray box, so a matched layer takes the
+    trigger's width as its floor and lets longer content widen it up to `maxWidth`. */
+function layerWidthRange(triggerWidth: number, matchTriggerWidth: boolean, minWidth: number, maxWidth: number) {
+  return matchTriggerWidth
+    ? { min: Math.max(minWidth, triggerWidth), max: Math.max(maxWidth, triggerWidth) }
+    : { min: minWidth, max: maxWidth };
+}
 
 /**
  * Measures the viewport origin and scale of the `position: fixed` containing block for a layer
@@ -93,17 +102,19 @@ export function computeAnchoredLayerStyle({
   const availableAbove = Math.max(0, triggerRect.top - viewportPadding);
   const resolvedMaxHeight = Math.min(maxHeight, Math.max(120, Math.max(availableBelow, availableAbove)));
 
-  const desiredTriggerWidth = Math.max(minWidth, Math.min(maxWidth, Math.max(triggerRect.width, 140)));
-  const fallbackWidth = matchTriggerWidth
-    ? desiredTriggerWidth
-    : Math.max(minWidth, Math.min(maxWidth, scrollWidth || triggerRect.width));
+  const widths = layerWidthRange(triggerRect.width, matchTriggerWidth, minWidth, maxWidth);
+  const fallbackWidth = Math.max(widths.min, Math.min(widths.max, scrollWidth || triggerRect.width));
   const measuredWidth = originRect.width > 0 ? originRect.width : fallbackWidth;
   const measuredHeight = originRect.height > 0
     ? Math.min(originRect.height, resolvedMaxHeight)
     : Math.min(scrollHeight, resolvedMaxHeight);
   const opensAbove = availableBelow < measuredHeight && availableAbove > availableBelow;
 
-  const alignedLeft = !matchTriggerWidth && align === 'end'
+  // A dropdown wider than its field grows toward the middle of the page, so one at the trailing edge
+  // never pokes out past the content it lines up with.
+  const growsBack = matchTriggerWidth && measuredWidth > triggerRect.width + 1
+    && triggerRect.left + triggerRect.width / 2 > viewportWidth / 2;
+  const alignedLeft = align === 'end' || growsBack
     ? triggerRect.right - measuredWidth
     : triggerRect.left;
   const viewportLeft = Math.min(
@@ -124,23 +135,13 @@ export function computeAnchoredLayerStyle({
   const left = (viewportLeft - originRect.left) / scaleX;
   const top = (viewportTop - originRect.top) / scaleY;
 
-  const widthStyle: CSSProperties = matchTriggerWidth
-    ? {
-        width: `${desiredTriggerWidth}px`,
-        minWidth: `${minWidth}px`,
-        maxWidth: 'calc(100vw - 16px)'
-      }
-    : {
-        minWidth: `min(${minWidth}px, calc(100vw - 16px))`,
-        maxWidth: `min(${maxWidth}px, calc(100vw - 16px))`
-      };
-
   return {
     position: 'fixed',
     left: `${left}px`,
     right: 'auto',
     top: `${top}px`,
-    ...widthStyle,
+    minWidth: `min(${widths.min}px, calc(100vw - 16px))`,
+    maxWidth: `min(${widths.max}px, calc(100vw - 16px))`,
     maxHeight: `${resolvedMaxHeight}px`,
     zIndex: 1000
   };
@@ -171,7 +172,7 @@ export function useAnchoredLayer({
     const availableBelow = Math.max(0, window.innerHeight - triggerRect.bottom - viewportPadding);
     const availableAbove = Math.max(0, triggerRect.top - viewportPadding);
     const resolvedMaxHeight = Math.min(maxHeight, Math.max(120, Math.max(availableBelow, availableAbove)));
-    const desiredTriggerWidth = Math.max(minWidth, Math.min(maxWidth, Math.max(triggerRect.width, 140)));
+    const widths = layerWidthRange(triggerRect.width, matchTriggerWidth, minWidth, maxWidth);
 
     const prevCssText = layer.style.cssText;
     layer.style.position = 'fixed';
@@ -180,9 +181,8 @@ export function useAnchoredLayer({
     layer.style.right = 'auto';
     layer.style.bottom = 'auto';
     layer.style.transform = 'none';
-    layer.style.width = matchTriggerWidth ? `${desiredTriggerWidth}px` : '';
-    layer.style.minWidth = matchTriggerWidth ? `${minWidth}px` : `min(${minWidth}px, calc(100vw - 16px))`;
-    layer.style.maxWidth = matchTriggerWidth ? 'calc(100vw - 16px)' : `min(${maxWidth}px, calc(100vw - 16px))`;
+    layer.style.minWidth = `min(${widths.min}px, calc(100vw - 16px))`;
+    layer.style.maxWidth = `min(${widths.max}px, calc(100vw - 16px))`;
     layer.style.maxHeight = `${resolvedMaxHeight}px`;
 
     const offsetWidth = layer.offsetWidth;
@@ -227,7 +227,6 @@ export function useAnchoredLayer({
         prev.left === nextStyle.left &&
         prev.right === nextStyle.right &&
         prev.top === nextStyle.top &&
-        prev.width === nextStyle.width &&
         prev.minWidth === nextStyle.minWidth &&
         prev.maxWidth === nextStyle.maxWidth &&
         prev.maxHeight === nextStyle.maxHeight

@@ -14,6 +14,7 @@ import { Button, type ButtonVariant } from './Button';
 import { useAnchoredLayer } from './useAnchoredLayer';
 import { usePickerSheet } from './usePickerSheet';
 import { PickerSheetBackdrop } from './PickerSheetBackdrop';
+import './MenuButton.css';
 
 const MenuCloseContext = createContext<() => void>(() => {});
 
@@ -163,11 +164,14 @@ export function MenuItem({
   children,
   onClick,
   disabled = false,
+  hint,
   destructive = false
 }: {
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** A few words under the action, such as why it cannot be used yet. */
+  hint?: string;
   destructive?: boolean;
 }) {
   const close = useContext(MenuCloseContext);
@@ -183,5 +187,6 @@ export function MenuItem({
     }}
   >
     {children}
+    {hint && <span className="ui-menu-item-hint">{hint}</span>}
   </Button>;
 }

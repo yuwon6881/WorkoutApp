@@ -16,6 +16,7 @@ describe('inherited weight rules', () => {
   });
   it('opens the inherited available weights with their selections', () => {
     const html = renderToStaticMarkup(createElement(LoadRuleEditor, { ...base, inheritedStepKg: 2.5, inheritedLoadsKg: [5, 12.5] }));
-    expect(html).toContain('5 kg, 12.5 kg');
+    expect(html).toContain('aria-label="Remove 5 kg"');
+    expect(html).toContain('aria-label="Remove 12.5 kg"');
   });
 });

@@ -13,6 +13,6 @@ export function showExerciseWeight(kg: number | null | undefined, unit: Unit, ex
 
 export function weightBasisDescription(exercise: WithWeightBasis): string {
   return exercise.weightBasis === 'per_side'
-    ? 'Weight per side: enter one dumbbell or one side, without adding left and right.'
-    : 'Total weight: enter the full implement, selected stack, or total machine plates.';
+    ? 'One dumbbell or one side, without adding left and right.'
+    : 'The total weight, such as the bar with its plates or the pin on the stack.';
 }
