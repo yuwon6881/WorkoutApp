@@ -31,25 +31,44 @@ public static partial class PercentageLoad
 
     /// The best honest 1RM the lift's latest qualifying working sets imply, using the same
     /// Estimate1Rm rules as progress tracking (straight sets up to 12 effective reps, no 90-day cutoff).
+    /// Strength from before a layoff counts for what the time away leaves of it, as ordinary loads do, so
+    /// a peak from before the break neither sets the first weights back nor outranks the sessions since.
     public static double? EstimateOneRepMax(IEnumerable<SetExposure> history, DateTime? now = null)
     {
-        return history
+        var exposures = history.ToList();
+        var trained = exposures.Where(set => set.CompletedAt != DateTime.MinValue).Select(set => set.CompletedAt)
+            .Distinct().OrderDescending().ToList();
+        return exposures
             .Where(set => set.Technique is null && set.LoadKg is > 0 && set.Reps is > 0 && set.Rir != "5+")
             .Select(set => (set.SessionId, set.CompletedAt, Estimate: Progression.Estimate1Rm(set.LoadKg, set.Reps, set.Rpe, set.Rir)))
             .Where(set => set.Estimate is not null)
             .GroupBy(set => set.SessionId)
             .Select(session => (Date: session.Max(set => set.CompletedAt), Best: session.Max(set => set.Estimate)!.Value))
             .OrderByDescending(session => session.Date).Take(RecentSessions)
-            .Select(session => (double?)session.Best).Max();
+            .Select(session => (double?)(session.Best * RetainedSince(session.Date, trained, now))).Max();
     }
 
+    /// The share of a session's strength left after the longest break since it.
+    private static double RetainedSince(DateTime session, List<DateTime> newestFirst, DateTime? now)
+    {
+        if (session == DateTime.MinValue) return 1;
+        var longest = 0;
+        var later = now;
+        foreach (var trained in newestFirst.TakeWhile(date => date >= session))
+        {
+            longest = Math.Max(longest, ProgressionLayoff.Days(trained, later) ?? 0);
+            later = trained;
+        }
+        return ProgressionLayoff.Factor(longest);
+    }
 
     /// A recognised percentage set is a prescribed set: the load comes from the percentage and the
     /// lifter's 1RM alone (the middle of a band), the reps are the program's, and ordinary progression
-    /// neither moves nor stands in for them. The printed effort stays a target the lifter adjusts to; the
-    /// With no estimate the load stays blank.
+    /// neither moves nor stands in for them. The printed effort stays a target the lifter adjusts to.
+    /// With no estimate the load stays blank. Days away from the movement only explain an estimate that
+    /// has already been eased for them.
     public static SetProgressionSuggestion Apply(SetPrescription plan, SetProgressionSuggestion engine,
-        double? oneRepMaxKg, LoadOptions loads)
+        double? oneRepMaxKg, LoadOptions loads, int? daysAway = null)
     {
         if (plan.Warmup || engine.ResistanceMode == ResistanceModes.RepsOnly) return engine;
         if (IsRelative(plan))
@@ -69,7 +88,9 @@ public static partial class PercentageLoad
         var ends = opener || band.Low == band.High ? null : new PercentBandLoads(
             Nearest(band.Low / 100 * oneRepMaxKg.Value, loads), load, Nearest(band.High / 100 * oneRepMaxKg.Value, loads));
         return engine with { SuggestedLoadKg = load, SuggestedReps = reps, PercentBand = ends,
-            Reason = $"{middle}{Label(band)} of your estimated 1RM.{effort}" };
+            Reason = daysAway is { } days && ProgressionLayoff.Factor(days) < 1
+                ? $"Back after {days} days away: {char.ToLowerInvariant((middle + Label(band))[0])}{(middle + Label(band))[1..]} of your estimated 1RM, eased for the time off.{effort}"
+                : $"{middle}{Label(band)} of your estimated 1RM.{effort}" };
     }
 
     private static string Label(PercentBand band)

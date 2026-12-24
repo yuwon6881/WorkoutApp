@@ -52,7 +52,7 @@ public sealed class PrescriptionProgressionSessionTests
         Assert.True(rebuilding.Suggestion!.IsRepRangeTransition);
     }
 
-    private static async Task LogSets(Harness h, SessionView session, params (double Load, int Reps, string Rir)[] sets)
+    private static async Task LogSets(Harness h, SessionView session, params (double Load, int Reps, string? Rir)[] sets)
     {
         var exercise = Assert.Single(session.Exercises);
         var inputs = sets.Select((set, index) =>
@@ -66,8 +66,8 @@ public sealed class PrescriptionProgressionSessionTests
     [Theory]
     [InlineData(50, 15, "2", null, 50, 13)]
     [InlineData(50, 15, "0", null, 50, 13)]
-    [InlineData(47.5, 15, "2", null, 47.5, 10)]
-    [InlineData(50, 12, "4", null, 47.5, 10)]
+    [InlineData(47.5, 15, "2", null, 50, 12)]
+    [InlineData(50, 12, "4", null, 50, 13)]
     [InlineData(50, 15, "2", "partials", 47.5, 10)]
     public async Task Later_reps_at_the_same_resistance_can_outweigh_an_earlier_low_reserve_estimate(
         double laterLoad, int laterReps, string laterRir, string? laterTechnique, double nextLoad, int nextReps)
@@ -85,8 +85,10 @@ public sealed class PrescriptionProgressionSessionTests
         if (nextLoad == 50)
         {
             Assert.Contains("Later sets", exercise.Sets[0].Suggestion!.Reason);
+            // The later set never climbs past the first, nor drops below what it did at its target effort.
             Assert.Equal(50, exercise.Sets[1].WeightKg);
-            Assert.True(exercise.Sets[1].Reps <= nextReps);
+            if (laterLoad == 50 && laterRir != "0") Assert.True(exercise.Sets[1].Reps >= laterReps);
+            else Assert.True(exercise.Sets[1].Reps <= nextReps);
         }
         var history = await h.Workouts.PreviousExposures(exercise.ExerciseId, exercise.Name, default);
         Assert.Equal("1", history[1][0].Rir);
@@ -118,8 +120,9 @@ public sealed class PrescriptionProgressionSessionTests
         await h.SignIn();
         var template = await Template(h, Harness.Set(8, 8), Harness.Set(8, 8));
         await LogSets(h, await h.Workouts.Start(template, null, default), (20, 8, "2"), (20, 8, "2"));
-        // The first set went to failure, so it is re-aimed lighter; the second met its target.
-        await LogSets(h, await h.Workouts.Start(template, null, default), (20, 8, "0"), (20, 8, "2"));
+        // The first set went to failure, so it is re-aimed lighter; the second repeated its reps unrated,
+        // which does not show it had more left.
+        await LogSets(h, await h.Workouts.Start(template, null, default), (20, 8, "0"), (20, 8, null));
 
         var sets = (await h.Workouts.Start(template, null, default)).Exercises.Single().Sets;
         Assert.True(sets[0].WeightKg < 20);

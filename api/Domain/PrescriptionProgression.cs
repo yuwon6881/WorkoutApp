@@ -7,6 +7,23 @@ internal static class PrescriptionProgression
         LoadOptions loads, long? revision, string resistanceMode, Func<SetExposure, double?>? selectLoad, DateTime? now = null,
         DateTime? lastTrained = null, Func<SetExposure, SetExposure, bool>? sameProgressionLoad = null)
     {
+        var own = FromOwnHistory(prescription, history, progressionMode, loads, revision, resistanceMode, selectLoad, now,
+            lastTrained, sameProgressionLoad, out var source);
+        // A first set loaded too light learns from the heavier set that followed it, unless a break
+        // means easing back in.
+        if (ProgressionLayoff.Days(lastTrained ?? ProgressionLayoff.Newest(history), now) is >= ProgressionLayoff.HoldDays) return own;
+        var open = Progression.HasOpenReps(prescription.RepsText) || prescription.RepMin is null;
+        return ProgressionLaterSets.Raise(own, source, selectLoad ?? (exposure => exposure.LoadKg),
+            open ? null : prescription.RepMin, open ? null : prescription.RepMax ?? prescription.RepMin,
+            ProgressionEvidence.Reserve(prescription.Rir, prescription.TargetRpe), loads);
+    }
+
+    /// The suggestion one set's own history gives. <paramref name="newest"/> is the exposure it was built from.
+    private static SetProgressionSuggestion FromOwnHistory(
+        SetPrescription prescription, IReadOnlyList<SetExposure> history, string progressionMode,
+        LoadOptions loads, long? revision, string resistanceMode, Func<SetExposure, double?>? selectLoad, DateTime? now,
+        DateTime? lastTrained, Func<SetExposure, SetExposure, bool>? sameProgressionLoad, out SetExposure? newest)
+    {
         var mode = ProgressionModes.All.Contains(progressionMode) ? progressionMode : ProgressionModes.Normal;
         var selector = selectLoad ?? (exposure => exposure.LoadKg);
         var open = Progression.HasOpenReps(prescription.RepsText) || prescription.RepMin is null;
@@ -27,15 +44,14 @@ internal static class PrescriptionProgression
         history = history.Where(exposure => exposure.Technique == technique && exposure.Reps is not null &&
             (repsOnly || selector(exposure) is not null)).ToList();
         history = ProgressionHistory.Prepare(history, min, max, goal);
-        if (history.FirstOrDefault() is { LaterStronger: { } stronger } && (repsOnly || selector(stronger) is not null))
-            history = [stronger, .. history.Skip(1)];
-        var source = history.FirstOrDefault();
+        var source = newest = history.FirstOrDefault();
         var load = source is null ? null : selector(source);
         bool SameProgressionLoad(SetExposure exposure) => source is not null &&
             (sameProgressionLoad?.Invoke(source, exposure) ?? ProgressionEvidence.SameLoad(load, selector(exposure)));
 
         SetProgressionSuggestion Result(double? weight, int reps, string reason, bool transition = false)
-            => new(repsOnly ? null : weight, reps, reason,
+            => new(repsOnly ? null : weight, reps, source?.LaterReserve is not null && ProgressionEvidence.SameLoad(weight, load)
+                    ? "Later sets showed more reps at the same resistance than this set's own effort implied. " + reason : reason,
                 source?.SessionId == Guid.Empty ? null : source?.SessionId,
                 source?.CompletedAt == DateTime.MinValue ? null : source?.CompletedAt,
                 mode, revision, false, selectLoad is null ? null : weight, resistanceMode, transition,
@@ -86,23 +102,6 @@ internal static class PrescriptionProgression
                 : $"Back after {away} days away: ease back in at the bottom of the range before progressing.");
         }
 
-        // Confirm the extra reps at the same load before taking a heavier step on conflicting evidence.
-        if (!open && !rebuilding && source.LaterRepFloor is { } demonstrated)
-        {
-            var targetReserve = goal ?? EffortPrefill.DefaultReserve;
-            var aim = (int)Math.Floor(demonstrated - targetReserve);
-            var previous = history.Skip(1).FirstOrDefault();
-            var confirmedAtTop = actual >= upper && aim >= upper && previous is { Reps: { } previousReps } && previousReps >= upper &&
-                ProgressionEvidence.SameLoad(load, selector(previous)) &&
-                !ProgressionEvidence.Changed(previous, min, max, goal) && ProgressionEvidence.MeetsEffort(previous, targetReserve);
-            if (aim >= lower && !confirmedAtTop)
-            {
-                var reps = Math.Min(Math.Clamp(aim, lower, upper), Math.Max(lower, actual + ProgressionCalibration.MaxExtraReps));
-                return Result(load, reps,
-                    $"Later sets showed more reps at the same resistance than the earlier RIR estimate implied. Repeat the load for {reps} reps at the target effort.");
-            }
-        }
-
         // Changing the program's targets is not a failed exposure. Re-select a suitable load
         // before evaluating streaks against the new prescription.
         // An unrecorded effort is read as the target the set was asked for, so a periodised program
@@ -137,11 +136,20 @@ internal static class PrescriptionProgression
                 rebuilding);
         }
 
-        var hardStreak = changed ? 0 : ProgressionEvidence.Streak(history,
-            exposure => (sameProgressionLoad is null || ProgressionEvidence.SameLoad(load, selector(exposure))) &&
-                !ProgressionEvidence.Changed(exposure, min, max, goal) &&
-                !fatigue.Excused.Contains(exposure) &&
-                ProgressionEvidence.Hard(exposure, lower, goal));
+        // Only sets whose load could not give the minimum at the target effort run together. A lighter
+        // load that still falls short continues the run; a set tried heavier starts a new one.
+        var hard = !changed && ProgressionEvidence.Hard(source, lower, goal);
+        var following = load;
+        var hardStreak = changed ? 0 : ProgressionEvidence.Streak(history, exposure =>
+        {
+            var used = selector(exposure);
+            var continues = sameProgressionLoad is null
+                ? used >= following - ProgressionEvidence.LoadToleranceKg || repsOnly
+                : ProgressionEvidence.SameLoad(load, used);
+            following = used;
+            return continues && !ProgressionEvidence.Changed(exposure, min, max, goal) &&
+                !fatigue.Excused.Contains(exposure) && ProgressionEvidence.FellShort(exposure, lower, goal);
+        });
         // A set pushed past its target says how many reps the load really allows: aim there, or
         // lighter, rather than asking for the same reps that already cost too much. A program that
         // prints no effort is aimed at the default reserve the logger offers, once the set logged its
@@ -150,13 +158,13 @@ internal static class PrescriptionProgression
         var aimed = rebuilding || (goal ?? (assumedTarget ? EffortPrefill.DefaultReserve : null)) is not { } target ? null
             : ProgressionRetarget.Aim(source, load, lower, upper, target, loads, repsOnly,
                 allowHeavier: changed && !assumedTarget);
-        if (hardStreak > 0)
+        if (hard)
         {
-            if (aimed is not null && (hardStreak == 1 || !loads.Adjustable || repsOnly))
+            if (aimed is not null && (hardStreak <= 1 || !loads.Adjustable || repsOnly))
                 return Result(aimed.LoadKg, aimed.Reps, ProgressionRetarget.Reason(aimed, load, assumedTarget));
             if (!loads.Adjustable || repsOnly)
                 return Result(load, repeatReps, "No adjustable load: repeat the reps and use an easier variation if needed to match the intended effort.", rebuilding);
-            if (hardStreak == 1)
+            if (hardStreak <= 1)
                 return Result(load, repeatReps, rebuilding
                     ? "Hold the transition reps after a hard exposure; match the intended effort before rebuilding."
                     : "Repeat the reps after a hard exposure; match the intended effort before progressing.", rebuilding);
@@ -180,9 +188,10 @@ internal static class PrescriptionProgression
                 : "Continued difficulty after deload. Reducing another 7.5% from the current load.");
         }
 
+        var unexcused = history.Where(exposure => !fatigue.Excused.Contains(exposure)).ToList();
+        var stall = ProgressionCalibration.SessionsToPlateau(unexcused, upper, goal);
         if (!open && !changed && loads.Adjustable && !repsOnly && load is > 0 && actual < upper &&
-            ProgressionCalibration.Plateaued(history.Where(exposure => !fatigue.Excused.Contains(exposure)).ToList(),
-                load, goal, selector))
+            ProgressionCalibration.Plateaued(unexcused, load, goal, selector, stall))
         {
             // A deficit does not stop strength from rising, but a reset would cost the training
             // intensity that protects muscle: keep the load and keep asking for overload.
@@ -190,16 +199,18 @@ internal static class PrescriptionProgression
             {
                 var attempt = Math.Min(upper, actual + 1);
                 return Result(load, attempt,
-                    $"No rep gain in {ProgressionCalibration.PlateauSessions} sessions at this load. During a calorie deficit the load holds rather than resets: aim for one more rep, {attempt}.", rebuilding);
+                    $"No rep gain in {stall} sessions at this load. During a calorie deficit the load holds rather than resets: aim for one more rep, {attempt}.", rebuilding);
             }
             var reset = ProgressionCalibration.ResetLoad(load.Value, loads);
             var reps = ProgressionEvidence.RepsAt(source, load, reset, goal) ?? upper;
             return Result(reset, Math.Clamp(reps, lower, upper),
-                $"No progress in {ProgressionCalibration.PlateauSessions} sessions at this load: reset about 5% and rebuild.");
+                $"No progress in {stall} sessions at this load: reset about 5% and rebuild.");
         }
 
         var required = ProgressionModes.QualifiedExposures(mode);
-        if (reserve is null) required = Math.Max(2, required);
+        // Effort that was never recorded, or that only later sets vouch for, is confirmed once more
+        // before the load goes up.
+        if (reserve is null || source.LaterReserve is not null) required = Math.Max(2, required);
         bool Qualified(SetExposure exposure)
             => exposure.Reps >= upper && SameProgressionLoad(exposure) &&
                 !ProgressionEvidence.Changed(exposure, min, max, goal) &&

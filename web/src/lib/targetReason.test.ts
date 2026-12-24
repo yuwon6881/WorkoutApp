@@ -15,6 +15,12 @@ describe('shortTargetReason', () => {
     expect(shortTargetReason('Last time was easy.')).toBe('Last time was easy');
     expect(shortTargetReason('Same prescription as the set before it: start no heavier than that set, and add load once it moves up.')).toBe('Matches earlier set');
     expect(shortTargetReason('Same prescription and load as the set before it: aim for no more reps than that set, and add reps once it moves up.')).toBe('Matches earlier set');
+    expect(shortTargetReason('Later sets showed more reps at the same resistance than this set\'s own effort implied. Repeat the load.')).toBe('Later sets went better');
+    expect(shortTargetReason('A later set was heavier at the target effort last time, so this one starts closer to it: aim for 8 reps.')).toBe('Closer to later set');
+    expect(shortTargetReason('As many reps as possible: log the reps you get. Moves up with the straight sets before it.')).toBe('Up with straight sets');
+    expect(shortTargetReason('As many reps as possible: log the reps you get. Eases off with the straight sets before it.')).toBe('Eased with straight sets');
+    expect(shortTargetReason('Ready for more load: repeat 12 reps here until the set before it catches up, then go up together.')).toBe('Waits for earlier set');
+    expect(shortTargetReason('Back after 35 days away: 80% of your estimated 1RM, eased for the time off.')).toBe('Back after 35d');
     expect(shortTargetReason('A long custom multi-sentence explanation that does not match any known pattern. It should stay hidden in the card.')).toBeNull();
   });
 });

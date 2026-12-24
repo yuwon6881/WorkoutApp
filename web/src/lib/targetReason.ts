@@ -11,8 +11,11 @@ export function shortTargetReason(reason: string | null | undefined): string | n
   if (lower.includes('bodyweight adjustment') || lower.includes('nutrition bodyweight')) return 'Bodyweight adjusted';
   if (lower.includes('no comparable') || lower.includes('first time')) return 'No prior match';
   if (lower.includes('prescription changed')) return 'New target';
-  if (lower.includes('later sets showed more reps')) return 'Hold · confirm reps';
+  if (lower.includes('later sets showed more reps')) return 'Later sets went better';
   if (lower.includes('estimated 1rm')) return 'From est. 1RM';
+  if (lower.includes('starts closer to it')) return 'Closer to later set';
+  if (lower.includes('with the straight sets before it')) return lower.includes('moves up') ? 'Up with straight sets' : 'Eased with straight sets';
+  if (lower.includes('catches up')) return 'Waits for earlier set';
   if (lower.includes('technique set')) return 'Matches straight set';
   if (lower.includes('no actual rpe')) return 'Hold · no RIR';
   if (lower.includes('left more reps')) return 'Room to add load';

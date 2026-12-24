@@ -199,12 +199,12 @@ public sealed class SegmentedRepTotalsTests
         var first = await h.Workouts.Start(template.Id, null, default);
         var exercise = first.Exercises.Single();
         await h.Workouts.Save(first.Id, new SessionInput(null, [new SessionExerciseInput(id, "Curl", null, exercise.Prescription,
-            [new SetInput(20, 8, 8, true, Id: exercise.Sets[0].Id, Rir: "2"), new SetInput(25, 8, 8, true, Id: exercise.Sets[1].Id, Rir: "2")],
+            [new SetInput(20, 8, 10, true, Id: exercise.Sets[0].Id, Rir: "0"), new SetInput(20, 8, 8, true, Id: exercise.Sets[1].Id, Rir: "2")],
             Id: exercise.Id)], first.Revision, null), default);
         await h.Workouts.Finish(first.Id, null, default);
 
         var sets = (await h.Workouts.Start(template.Id, null, default)).Exercises.Single().Sets;
-        Assert.NotNull(sets[0].WeightKg);
+        Assert.True(sets[0].WeightKg < 20);
         Assert.Equal(sets[0].WeightKg, sets[1].WeightKg);
     }
 }

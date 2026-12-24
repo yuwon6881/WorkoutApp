@@ -17,7 +17,8 @@ data class AimedInputs(val weightKg: Double?, val reps: Int?, val rpe: Double?, 
  * sets together, each technique with its own) learns how far its logged sets landed from their plan,
  * and its session fade, and every later set still holding the server's prefill is re-aimed to the load,
  * reps and reserve closest to its target. A technique set with none of its kind logged follows the
- * straight set before it. A movement with no history steers from its first logged set.
+ * straight set before it, and so does a set for as many reps as possible that starts at that set's load.
+ * A movement with no history steers from its first logged set.
  *
  * The phone tracks which inputs its own fill wrote; the watch cannot, so here a set is the app's to
  * move only while it still holds the server's prefill (or, with no history, is still blank). A set
@@ -50,6 +51,13 @@ object LiveAim {
             val prefill = baseInputs(set, plan, trackRir)
             if (isRelativePercentLoad(plan) || (prefill == null && isPercentLoad(plan))) return@forEachIndexed
             val base = prefill ?: baselines[kind]
+            if (target == null && prefill != null) {
+                openSetLoad(exercise, current, index)?.let { load ->
+                    current[index] = current[index].copy(weightKg = load)
+                    aimed[index] = current[index]
+                }
+                return@forEachIndexed
+            }
             if (target == null || base?.reps == null) return@forEachIndexed
             val untouched = if (prefill != null) holds(current[index], prefill) else isBlank(set)
             if (!untouched) return@forEachIndexed
@@ -236,6 +244,29 @@ object LiveAim {
         }
         return base
     }
+
+    /**
+     * Mirrors `openSetLoad` in `web/src/lib/liveOpenSets.ts`: the load an unlogged set with no rep target
+     * moves to with the straight sets it started level with, or null to leave it alone.
+     */
+    private fun openSetLoad(exercise: WorkoutExercise, sets: List<AimedInputs>, index: Int): Double? {
+        val plan = exercise.prescription.getOrNull(index)
+        val start = exercise.sets[index].suggestion?.suggestedLoadKg
+        if (sets[index].reps != null || setKind(exercise.sets[index], plan) != STRAIGHT || isPercentLoad(plan) ||
+            !sameLoad(sets[index].weightKg, start)
+        ) return null
+        for (before in index - 1 downTo 0) {
+            val earlier = exercise.prescription.getOrNull(before)
+            if (setKind(exercise.sets[before], earlier) != STRAIGHT || repPlan(earlier) == null) continue
+            if (isPercentLoad(earlier) || isRelativePercentLoad(earlier) ||
+                !sameLoad(exercise.sets[before].suggestion?.suggestedLoadKg, start)
+            ) return null
+            return sets[before].weightKg?.takeUnless { sameLoad(it, sets[index].weightKg) }
+        }
+        return null
+    }
+
+    private fun sameLoad(left: Double?, right: Double?): Boolean = left != null && right != null && abs(left - right) < 1e-4
 
     internal fun carriedDeviation(reps: Double): Double =
         if (reps > 0) max(reps * SMALL_SURPLUS_CARRY, reps - FATIGUE_ALLOWANCE_REPS) else reps

@@ -63,6 +63,38 @@ class LiveAimTest {
     }
 
     @Test
+    fun aSetForMaxRepsMovesWithTheStraightSetsItStartedLevelWith() {
+        val open = SetPrescription(repMin = 0, repMax = 0, repsText = "AMRAP", rir = "0")
+        val plans = listOf(plan, plan, open)
+        val hard = set(0, reps = 6, rpe = 9.0, rir = "1", done = true)
+        val aimed = aim(exercise(listOf(hard, set(1), set(2, reps = null, rpe = 10.0, rir = "0")), plans))
+        assertAim(AimedInputs(92.5, 8, 8.0, "2"), aimed[1])
+        assertAim(AimedInputs(92.5, null, 10.0, "0"), aimed[2])
+
+        // A load of its own, from the program or the lifter, stays.
+        val lighter = history.copy(suggestedLoadKg = 80.0)
+        assertTrue(2 !in aim(exercise(listOf(hard, set(1), set(2, weightKg = 80.0, reps = null, suggestion = lighter)), plans)))
+        assertTrue(2 !in aim(exercise(listOf(hard, set(1), set(2, weightKg = 80.0, reps = null)), plans)))
+    }
+
+    @Test
+    fun aRampAndASetAheadInRepsAreAimedFromTheirOwnStart() {
+        fun start(load: Double, reps: Int) = history.copy(suggestedLoadKg = load, suggestedReps = reps)
+        fun ramp(first: WorkoutSet) = exercise(listOf(first, set(1, 65.0, suggestion = start(65.0, 8)), set(2, 70.0, suggestion = start(70.0, 8))))
+        assertTrue(aim(ramp(set(0, 60.0, done = true, suggestion = start(60.0, 8)))).isEmpty())
+        val hard = aim(ramp(set(0, 60.0, reps = 6, rpe = 9.0, rir = "1", done = true, suggestion = start(60.0, 8))))
+        assertTrue(hard.getValue(1).weightKg!! < 65.0)
+        assertTrue(hard.getValue(2).weightKg!! < 70.0)
+        assertTrue(hard.getValue(2).weightKg!! > hard.getValue(1).weightKg!!)
+
+        val wide = List(2) { plan.copy(repMax = 12) }
+        val ahead = set(1, 50.0, reps = 12, suggestion = start(50.0, 12))
+        assertTrue(aim(exercise(listOf(set(0, 50.0, reps = 9, done = true, suggestion = start(50.0, 9)), ahead), wide)).isEmpty())
+        val behind = aim(exercise(listOf(set(0, 50.0, reps = 8, done = true, suggestion = start(50.0, 9)), ahead), wide))
+        assertAim(AimedInputs(50.0, 11, 8.0, "2"), behind[1])
+    }
+
+    @Test
     fun aFirstTimeMovementSteersFromItsFirstLoggedSet() {
         fun blank(i: Int) = set(i, weightKg = null, reps = null, rpe = null, rir = null, suggestion = null)
         val first = set(0, weightKg = 60.0, reps = 12, rpe = 9.0, rir = "1", done = true, suggestion = null)

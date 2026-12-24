@@ -65,7 +65,7 @@ qualified observation window; Workout does not independently recount Nutrition w
 | Heavy/light days/RIR tapers | Prescription matching within 14 days; compatible tapers retain evidence; planned deloads excluded |
 | Hard exposures/stalls | Hold, reduce, then deload; older successful loads cannot make recovery heavier |
 | Earlier-set fatigue | Later-set dips can be excused for at most two sessions; persistent difficulty counts again |
-| Time away | Hold after 15 days; ease after 28/56; recency spans the movement's working-set ordinals |
+| Time away | Hold after 22 days; ease after 28/56 days, six months and a year, %1RM loads included; recency spans the movement's working-set ordinals |
 | Start/recovery/finish | Editable suggestions remain unlogged; finished completed sets alone provide history |
 | Catalog/unit changes | Explicit load models/modes and physical load rules; frozen historical values remain intact |
 

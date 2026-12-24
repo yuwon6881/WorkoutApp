@@ -5,6 +5,7 @@ import { effortPatch, effortValue, isUnplannedWorkout, loadIsEditable } from './
 import { setKind, type SetKind } from './workoutSetTypes';
 import { isPercentLoad, isRelativePercentLoad } from './oneRepMax';
 import { hasOpenReps, hasStartingTarget } from './setTarget';
+import { openSetLoad } from './liveOpenSets';
 import { withEmptyLoadsFilled, type CopiedLoadsLog } from './emptyLoadFill';
 import { markTyped, typedEffort, typedLoadOrReps, type ManualFieldsLog } from './fillProvenance';
 import { aimedInputs, carriedDeviation, deviationTrend, loadAxisFor, type Deviation, type FilledInputs, type LoadGrid, type RepPlan } from './liveAdjustmentAim';
@@ -165,7 +166,8 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
 /// their fade across the session (a drop faster than planned is carried forward), so a lifter who
 /// went 2 RIR then 1 RIR at the same reps is shown one rep fewer next, then another fewer, or a
 /// lighter load where that is closer to the target. A technique set with none of its kind logged
-/// yet follows the load of the straight set before it, as the server starts it. Barbells and
+/// yet follows the load of the straight set before it, as the server starts it, and so does a set for
+/// as many reps as possible that starts at that load. Barbells and
 /// machines, weighted and assisted bodyweight movements (through the session's frozen bodyweight),
 /// and reps-only movements all take part; warm-ups and timed holds, which record no effort to read
 /// a fade from, are left alone, as is a set the lifter has typed into. A movement with no history
@@ -210,6 +212,15 @@ export function withLiveAdjustment(
     const base = prefill ?? baselines.get(kind);
     const current = inputsOf(set);
     const lastFilled = filled.get(set.id);
+    if (!target && prefill) {
+      const load = openSetLoad(exercise, sets, index, filled.get(set.id)?.weightKg ?? null);
+      if (load === null) return;
+      filled.set(set.id, { ...current, weightKg: load });
+      copied.delete(set.id);
+      changed = true;
+      sets[index] = { ...set, weightKg: load };
+      return;
+    }
     if (!target || !base || base.reps === null) {
       // A first time whose only logged set was unticked has nothing left to steer from: what that
       // set filled in goes back to blank.

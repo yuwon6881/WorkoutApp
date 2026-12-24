@@ -14,10 +14,11 @@ internal static class ProgressionCalibration
     /// new target and the target it was performed against. A "5+" reserve is a lower bound, so the
     /// caps below matter more than the estimate. Reps done past the top of the range are reserve the
     /// set never needed, so twenty reps at the target effort on an 8-10 set count as far easier too.
+    /// Reserve that only later sets showed may add reps, but a load jump waits for the set's own result.
     public static bool Applies(string mode, SetExposure source, double? goal, bool repsOnly, int? upper = null)
     {
         if (mode != ProgressionModes.Normal || repsOnly || goal is not { } target || source.IsRepRangeTransition ||
-            source.LaterRepFloor is not null) return false;
+            upper is not null && source.LaterReserve is not null) return false;
         if (ProgressionEvidence.Reserve(source) is not { } logged) return false;
         var surplus = upper is { } top && source.Reps is { } reps && reps > top ? reps - top : 0;
         var reserve = logged + surplus;
@@ -37,15 +38,23 @@ internal static class ProgressionCalibration
         return loads.AtMost(Math.Min(capacity / (30 + lower + goal), cap));
     }
 
-    /// Four exposures at one load with no rep gain, all worked at or beyond the target effort.
-    public static bool Plateaued(IReadOnlyList<SetExposure> history, double? load, double? goal, Func<SetExposure, double?> selector)
+    /// How many sessions without a rep gain count as a stall. A set that reached the top of its range a
+    /// rep in reserve short of its target is one rep from its step, and trading that rep back and forth
+    /// (10 at 1 RIR, then 9 at 2) is the app's own advice, so it gets twice as long.
+    public static int SessionsToPlateau(IReadOnlyList<SetExposure> history, int upper, double? goal)
+        => history.Take(PlateauSessions).Any(exposure => exposure.Reps >= upper && ProgressionEvidence.Reserve(exposure) >= goal - 1)
+            ? PlateauSessions * 2 : PlateauSessions;
+
+    /// That many exposures at one load with no rep gain, all worked at or beyond the target effort.
+    public static bool Plateaued(IReadOnlyList<SetExposure> history, double? load, double? goal, Func<SetExposure, double?> selector,
+        int sessions = PlateauSessions)
     {
-        if (goal is not { } target || history.Count < PlateauSessions) return false;
-        var recent = history.Take(PlateauSessions).ToList();
+        if (goal is not { } target || history.Count < sessions) return false;
+        var recent = history.Take(sessions).ToList();
         if (recent.Any(exposure => exposure.Reps is null || exposure.IsRepRangeTransition ||
                 !ProgressionEvidence.SameLoad(load, selector(exposure)) ||
                 ProgressionEvidence.Reserve(exposure) is not { } reserve || reserve > target)) return false;
-        return recent.Take(PlateauSessions - 1).Max(exposure => exposure.Reps!.Value) <= recent[^1].Reps!.Value;
+        return recent.Take(sessions - 1).Max(exposure => exposure.Reps!.Value) <= recent[^1].Reps!.Value;
     }
 
     /// The reps at the current load that would make the next step land on its own target

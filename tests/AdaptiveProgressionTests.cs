@@ -158,7 +158,12 @@ public sealed class AdaptiveProgressionTests
         Assert.Equal(ProgressionModes.Conservative, NutritionContextService.Mode(Context(.749, null, null, now), now));
         Assert.Equal(ProgressionModes.Preservation, NutritionContextService.Mode(Context(.75, null, null, now), now));
         Assert.Equal(ProgressionModes.Preservation, NutritionContextService.Mode(Context(null, .75, 14, now), now));
-        Assert.Equal(ProgressionModes.Normal, NutritionContextService.Mode(Context(null, .75, 7, now), now));
+        // An unqualified trend is not used, but a cut with no rate to go by is still a deficit.
+        Assert.Equal(ProgressionModes.Conservative, NutritionContextService.Mode(Context(null, .75, 7, now), now));
+        Assert.Equal(ProgressionModes.Conservative, NutritionContextService.Mode(Context(null, null, null, now), now));
+        Assert.Equal(ProgressionModes.Normal, NutritionContextService.Mode(Context(null, 0, 14, now), now));
+        Assert.Equal(ProgressionModes.Normal, NutritionContextService.Mode(Context(null, -.2, 14, now), now));
+        Assert.Equal(ProgressionModes.Normal, NutritionContextService.Mode(Context(null, null, null, now) with { EffectiveGoal = "gain" }, now));
         Assert.Equal(ProgressionModes.Normal, NutritionContextService.Mode(new NutritionTrainingContext("subject", 4, "UTC", "lose", true, .5, null, null, 80, null, 79, null, now, true), now));
         Assert.Equal(ProgressionModes.Conservative, NutritionContextService.Mode(Context(.5, null, null, now.AddDays(-6).AddHours(-23)), now));
         Assert.Equal(ProgressionModes.Normal, NutritionContextService.Mode(Context(.5, null, null, now.AddDays(-8)), now));

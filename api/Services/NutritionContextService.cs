@@ -115,8 +115,9 @@ public sealed class NutritionContextService(AppDb db, IHttpClientFactory clients
         // that is holding or gaining weight is not a deficit, and a cut losing slower or faster than
         // planned is protected for the rate it actually runs at. The target decides only until the
         // trend qualifies.
-        var rate = observed ?? context.TargetRatePercent;
-        if (rate is not > 0) return ProgressionModes.Normal;
+        // A confirmed cut that states no rate, with no qualified trend yet, is still a deficit.
+        if ((observed ?? context.TargetRatePercent) is not { } rate) return ProgressionModes.Conservative;
+        if (rate <= 0) return ProgressionModes.Normal;
         return rate >= .75 ? ProgressionModes.Preservation : ProgressionModes.Conservative;
     }
 

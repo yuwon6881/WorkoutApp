@@ -32,8 +32,9 @@ public sealed record SetExposure(
 {
     /// The session exercise row the set belongs to, telling apart two rows of one movement in a session.
     public Guid? SessionExerciseId { get; init; }
-    /// A later comparable set's completed reps, when they exceeded the implied capacity of this set.
-    internal int? LaterRepFloor { get; init; }
+    /// The reserve this set must have had, when later sets of the session contradict the one it logged
+    /// (see ProgressionLaterSets). What it logged stays in Rir and Rpe.
+    internal double? LaterReserve { get; init; }
     /// A later like-prescribed set in the same session that lifted a strictly heavier load with higher capacity,
     /// showing this earlier set's load was underestimated.
     internal SetExposure? LaterStronger { get; init; }
@@ -88,7 +89,12 @@ public sealed record SetProgressionSuggestion(
     PercentBandLoads? PercentBand = null,
     // The frozen total resistance from that exposure, separate from the weight the lifter entered.
     double? PreviousSystemLoadKg = null,
-    string? PreviousRir = null, double? PreviousRpe = null);
+    string? PreviousRir = null, double? PreviousRpe = null)
+{
+    /// The load came from a heavier later set rather than from this set's own progress. Used only while
+    /// a row is planned; it is not stored with the suggestion.
+    internal bool RaisedByLaterSet { get; init; }
+}
 
 public sealed record PercentBandLoads(double LowerKg, double MiddleKg, double UpperKg);
 

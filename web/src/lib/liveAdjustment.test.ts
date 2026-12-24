@@ -199,6 +199,52 @@ describe('withLiveAdjustment', () => {
     expect(withLiveAdjustment(after, 0, 0, grid, true, new Map())).toBe(after);
   });
 
+  describe('a last set for as many reps as possible', () => {
+    const amrap = plan({ repMin: null, repMax: null, repsText: 'AMRAP', rir: '0' });
+    const row = (last: Partial<LoggedSet> = {}): Session => {
+      const draft = draftWith([set('a', 0, 100, 8), set('b', 1, 100, 8), set('c', 2, 100, 8, { reps: null, rpe: 10, rir: '0', ...last })], plan({ repMin: 8, repMax: 10 }));
+      draft.exercises[0].prescription[2] = amrap;
+      return draft;
+    };
+    const hard = { reps: 6, rpe: 9, rir: '1' };
+
+    it('moves with the straight sets and back again, with its reps and effort left alone', () => {
+      const filled: FilledInputsLog = new Map();
+      const after = withLiveAdjustment(logged(row(), 0, hard), 0, 0, grid, true, filled);
+      expect(after.exercises[0].sets.slice(1).map(item => item.weightKg)).toEqual([92.5, 92.5]);
+      expect(after.exercises[0].sets[2]).toMatchObject({ reps: null, rpe: 10, rir: '0' });
+
+      const unticked = { ...after, exercises: after.exercises.map(exercise => ({
+        ...exercise, sets: exercise.sets.map((item, i) => i === 0 ? { ...item, done: false } : item) })) };
+      const back = withLiveAdjustment(unticked, 0, 0, grid, true, filled, new Map(), true);
+      expect(back.exercises[0].sets.slice(1).map(item => item.weightKg)).toEqual([100, 100]);
+    });
+
+    it('keeps a load the lifter typed, and one the program started it at apart from the straight sets', () => {
+      expect(adjust(logged(row({ weightKg: 80 }), 0, hard))[2].weightKg).toBe(80);
+      expect(adjust(logged(row({ weightKg: 80, suggestion: suggestion(80, 8) }), 0, hard))[2].weightKg).toBe(80);
+    });
+
+    it('keeps a typed load even when it is the one the app would have filled', () => {
+      const sets = withLiveAdjustment(logged(row(), 0, hard), 0, 0, grid, true, new Map(), new Map(), false,
+        new Map([['c', new Set(['weightKg'] as const)]])).exercises[0].sets;
+      expect(sets[2].weightKg).toBe(100);
+    });
+  });
+
+  it('aims each set of a ramp, or one ahead in reps, from its own start', () => {
+    const ramp = () => draftWith([set('a', 0, 60, 8), set('b', 1, 65, 8), set('c', 2, 70, 8)]);
+    expect(adjust(logged(ramp(), 0, {})).map(item => item.weightKg)).toEqual([60, 65, 70]);
+    const hard = adjust(logged(ramp(), 0, { reps: 6, rpe: 9, rir: '1' }));
+    expect(hard[1].weightKg).toBeLessThan(65);
+    expect(hard[2].weightKg).toBeLessThan(70);
+    expect(hard[2].weightKg!).toBeGreaterThan(hard[1].weightKg!);
+
+    const ahead = () => draftWith([set('a', 0, 50, 9), set('b', 1, 50, 12)]);
+    expect(adjust(logged(ahead(), 0, {}))[1]).toMatchObject({ weightKg: 50, reps: 12 });
+    expect(adjust(logged(ahead(), 0, { reps: 8 }))[1]).toMatchObject({ weightKg: 50, reps: 11 });
+  });
+
   it('moves the load for an exact rep target', () => {
     const exact = plan({ repMin: 5, repMax: 5 });
     const draft = draftWith([set('a', 0, 100, 5), set('b', 1, 100, 5)], exact);

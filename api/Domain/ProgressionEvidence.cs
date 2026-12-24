@@ -33,94 +33,9 @@ internal static class ProgressionEvidence
     private static double? Number(string? text)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value is >= 0 and <= 10 ? value : null;
 
+    /// The reserve a set is judged by: what its later sets proved it had, else what it logged.
     public static double? Reserve(SetExposure exposure)
-        => exposure.LaterRepFloor is { } demonstrated && exposure.Reps is { } reps
-            ? demonstrated - reps : Reserve(exposure.Rir, exposure.Rpe);
-
-    // Actual later reps can contradict an earlier estimate. Allow one rep of estimation noise,
-    // and use only completed reps as the floor, so a second RIR estimate cannot inflate it.
-    public static int? LaterRepFloor(SetExposure earlier, IEnumerable<SetExposure> later)
-    {
-        var load = ComparableLoad(earlier);
-        if (earlier.Technique is not null || earlier.Reps is not > 0 || earlier.Rir?.Trim() == "5+" ||
-            Reserve(earlier.Rir, earlier.Rpe) is not { } reserve || load is not > 0)
-            return null;
-
-        var minimum = earlier.Reps.Value + reserve + 2;
-        return later.Where(set => set.Technique is null && set.ResistanceMode == earlier.ResistanceMode &&
-                set.Reps >= minimum && SameLoad(load, ComparableLoad(set)))
-            .Max(set => set.Reps);
-    }
-
-    // A later like-prescribed set of the same technique in the same session that lifted a heavier
-    // load with strictly higher capacity while meeting effort shows the earlier set's load was
-    // underestimated. Intentional pyramids have different prescriptions and are left untouched.
-    public static SetExposure? LaterStrongerSet(SetExposure earlier, IEnumerable<SetExposure> later)
-    {
-        var earlierLoad = ComparableLoad(earlier);
-        if (earlier.ResistanceMode is not (ResistanceModes.External or ResistanceModes.Added or ResistanceModes.Assistance) ||
-            earlier.Reps is not > 0 || earlierLoad is not > 0)
-            return null;
-
-        var earlierCap = Capacity(earlier, earlierLoad, AssumedReserve(earlier, null));
-        SetExposure? best = null;
-        double bestLoad = 0;
-        double bestCap = 0;
-        foreach (var candidate in later)
-        {
-            if (candidate.Technique != earlier.Technique || candidate.ResistanceMode != earlier.ResistanceMode ||
-                candidate.Reps is not > 0 || !SamePrescription(earlier, candidate))
-                continue;
-            var candidateLoad = ComparableLoad(candidate);
-            if (candidateLoad is not > 0 || candidateLoad <= earlierLoad + LoadToleranceKg) continue;
-            var candidateGoal = Reserve(candidate.TargetRir, candidate.TargetRpe);
-            var candidateReserve = Reserve(candidate);
-            if (candidateGoal is not null)
-            {
-                if (candidateReserve is not null && candidateReserve < candidateGoal) continue;
-                if (candidateReserve is null && candidate.Reps < earlier.Reps) continue;
-            }
-            else if (candidateReserve is not null && candidateReserve < EffortPrefill.DefaultReserve)
-            {
-                continue;
-            }
-            else if (candidateReserve is null && candidate.Reps < earlier.Reps)
-            {
-                continue;
-            }
-
-            var candidateCap = Capacity(candidate, candidateLoad, AssumedReserve(candidate, null));
-            var stronger = earlierCap is { } eCap && candidateCap is { } cCap
-                ? cCap > eCap + 1e-6
-                : candidate.Reps >= earlier.Reps;
-            if (!stronger) continue;
-
-            var scoreCap = candidateCap ?? 0;
-            if (best is null || candidateLoad > bestLoad + LoadToleranceKg ||
-                (SameLoad(candidateLoad, bestLoad) && (scoreCap > bestCap || (scoreCap == bestCap && candidate.Reps > best.Reps))))
-            {
-                best = candidate;
-                bestLoad = candidateLoad.Value;
-                bestCap = scoreCap;
-            }
-        }
-        return best;
-    }
-
-    private static bool SamePrescription(SetExposure left, SetExposure right)
-    {
-        if (left.HasPrescription != right.HasPrescription) return false;
-        if (!left.HasPrescription) return true;
-        return left.RepMin == right.RepMin && left.RepMax == right.RepMax &&
-            Reserve(left.TargetRir, left.TargetRpe) == Reserve(right.TargetRir, right.TargetRpe);
-    }
-
-    private static double? ComparableLoad(SetExposure set) => set.ResistanceMode switch
-    {
-        ResistanceModes.External => set.LoadKg,
-        ResistanceModes.Bodyweight or ResistanceModes.Added or ResistanceModes.Assistance => set.SystemLoadKg,
-        _ => null
-    };
+        => exposure.LaterReserve ?? Reserve(exposure.Rir, exposure.Rpe);
 
     public static bool MeetsEffort(SetExposure exposure, double? goal)
         => goal is null || Reserve(exposure) is { } reserve && reserve >= goal;
@@ -131,6 +46,12 @@ internal static class ProgressionEvidence
         => goal is { } target && Reserve(exposure) is { } reserve
             ? reserve <= target - 1
             : exposure.Reps < minimum && !exposure.IsRepRangeTransition;
+
+    /// A hard set whose load cannot give the minimum at the target effort. One that only ran a rep
+    /// closer to failure than asked still has honest reps at the same load.
+    public static bool FellShort(SetExposure exposure, int minimum, double? goal)
+        => Hard(exposure, minimum, goal) && (goal is not { } target || Reserve(exposure) is not { } reserve ||
+            Math.Floor(exposure.Reps!.Value + reserve - target + 1e-9) < minimum);
 
     /// Two stored loads closer than this are one physical weight. A pound entry reaches the server
     /// rounded to a gram by one client and unrounded by another (or as the prefilled suggestion), so

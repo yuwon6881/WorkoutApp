@@ -105,7 +105,7 @@ public sealed partial class WorkoutService
     /// ordinary programs never pay for the estimate.
     private static double? OneRepMaxFor(IEnumerable<SetPrescription> plan, string loadModel, IEnumerable<SetExposure> history)
         => loadModel == LoadModels.External && plan.Any(set => !set.Warmup && !PercentageLoad.IsRelative(set) && PercentageLoad.Parse(set.LoadText) is not null)
-            ? PercentageLoad.EstimateOneRepMax(history)
+            ? PercentageLoad.EstimateOneRepMax(history, DateTime.UtcNow)
             : null;
 
     /// Plans one working set from its own ordinal history first; when a later working set has no
@@ -120,9 +120,9 @@ public sealed partial class WorkoutService
     {
         var exposures = histories.GetValueOrDefault(workingOrdinal) ?? [];
         var suggestion = AddedSet(prescription,
-            FollowStraightSets(prescription, straightSuggestion,
+            FollowStraightLoad(prescription, FollowStraightSets(prescription, straightSuggestion,
                 MakeSuggestion(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight,
-                    availableLoads, lastTrained, oneRepMax)),
+                    availableLoads, lastTrained, oneRepMax)), straightPlan, straightSuggestion),
             straightPlan, straightSuggestion);
         if (suggestion.SourceSessionId is not null || suggestion.SourceDate is not null ||
             workingOrdinal <= 1 || PercentageLoad.IsRelative(prescription) || PercentageLoad.Parse(prescription.LoadText) is not null)
@@ -157,7 +157,7 @@ public sealed partial class WorkoutService
         BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads = null, DateTime? lastTrained = null,
         double? oneRepMax = null)
         => PercentageLoad.Apply(prescription, Suggest(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight, availableLoads, lastTrained),
-            oneRepMax, new LoadOptions(step, AvailableLoadsKg: availableLoads));
+            oneRepMax, new LoadOptions(step, AvailableLoadsKg: availableLoads), ProgressionLayoff.Days(lastTrained, DateTime.UtcNow));
 
     private SetProgressionSuggestion Suggest(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
         string mode, double step, NutritionContextResult context, string resistanceMode, string loadModel,
@@ -186,82 +186,6 @@ public sealed partial class WorkoutService
             context.Context?.Revision, policyMode,
             policyMode == ResistanceModes.RepsOnly ? _ => null : null, DateTime.UtcNow, lastTrained) with { ResistanceMode = resistanceMode };
     }
-
-    /// A straight set the movement has no history for at its position (a program that grew from
-    /// three sets to four) starts where the straight set before it does, when both are prescribed
-    /// alike; a differently prescribed set keeps its own first-time suggestion.
-    private static SetProgressionSuggestion AddedSet(SetPrescription prescription, SetProgressionSuggestion own,
-        SetPrescription? previousPlan, SetProgressionSuggestion? previous)
-    {
-        if (SetTechniques.Of(prescription) is not null || own.SourceSessionId is not null || own.SourceDate is not null ||
-            previousPlan is null || previous is null || previous.SourceSessionId is null && previous.SourceDate is null)
-            return own;
-        if (!PrescribedAlike(previousPlan, prescription)) return own;
-        // It has no exposure of its own, so it claims no change from one.
-        return previous with
-        {
-            Reason = "A set added since last time: start with the load and reps of the set before it.",
-            PreviousLoadKg = null, PreviousSystemLoadKg = null, PreviousReps = null, PreviousRir = null, PreviousRpe = null
-        };
-    }
-
-    private sealed record PlannedSuggestion(SetPrescription Plan, SetProgressionSuggestion Suggestion);
-    private sealed record TimedLoad(SetPrescription Plan, string ResistanceMode, double? LoadKg);
-
-    /// Sets are compared only with the earlier set of the same kind: straight with straight, and a
-    /// myo-rep, partial or drop set with the one of its own technique before it.
-    private static string KindOf(SetPrescription prescription) => SetTechniques.Of(prescription) ?? "";
-
-    /// A set prescribed like the earlier set of its kind in the same row is done after it, on top of
-    /// its fatigue, so it never starts heavier than that set. Each set reads its own history, and
-    /// sets whose histories disagree (one re-aimed lower, the next progressed) would otherwise ask
-    /// for back-off sets that climb. Only a load can be capped: assisted movements are left alone,
-    /// since more assistance is easier, and loadless sets keep their own reps (a later set aiming
-    /// for more reps than a fatigued earlier one is how carried-over fatigue is answered).
-    private static SetProgressionSuggestion NoHeavierThanBefore(SetPrescription prescription, SetProgressionSuggestion own,
-        IReadOnlyDictionary<string, PlannedSuggestion> previousOfKind)
-    {
-        if (!previousOfKind.TryGetValue(KindOf(prescription), out var earlier)) return own;
-        var previous = earlier.Suggestion;
-        if (own.ResistanceMode != previous.ResistanceMode || !CappableMode(own.ResistanceMode) ||
-            own.SuggestedLoadKg is not { } load || previous.SuggestedLoadKg is not { } before || load < before ||
-            !PrescribedAlike(earlier.Plan, prescription))
-            return own;
-        // At the same load, more reps at the same effort is the harder set: a set re-aimed down after
-        // last time's overshoot must not be followed by one still asking for last time's reps.
-        if (ProgressionEvidence.SameLoad(load, before))
-            return own.SuggestedReps <= previous.SuggestedReps ? own : own with
-            {
-                SuggestedReps = previous.SuggestedReps,
-                Reason = "Same prescription and load as the set before it: aim for no more reps than that set, and add reps once it moves up."
-            };
-        return own with
-        {
-            SuggestedLoadKg = before,
-            SuggestedSystemLoadKg = previous.SuggestedSystemLoadKg,
-            SuggestedReps = previous.SuggestedReps,
-            Reason = "Same prescription as the set before it: start no heavier than that set, and add load once it moves up."
-        };
-    }
-
-    /// The timed counterpart: a loaded hold or carry starts no heavier than the like-prescribed
-    /// timed set before it in the row.
-    private static double? NoHeavierThanBefore(SetPrescription prescription, string resistanceMode, double? load, TimedLoad? previous)
-        => previous is { LoadKg: { } before } && load is { } own && own > before && previous.ResistanceMode == resistanceMode &&
-           CappableMode(resistanceMode) && PrescribedAlike(previous.Plan, prescription)
-            ? before : load;
-
-    private static bool CappableMode(string resistanceMode)
-        => resistanceMode is ResistanceModes.External or ResistanceModes.Added;
-
-    /// Two percentages are different prescriptions even at the same reps and effort, so a heavier
-    /// percentage is never capped at the lighter one before it.
-    private static bool PrescribedAlike(SetPrescription previous, SetPrescription prescription)
-        => PercentageLoad.IsRelative(previous) == PercentageLoad.IsRelative(prescription) &&
-           PercentageLoad.Parse(previous.LoadText) == PercentageLoad.Parse(prescription.LoadText) &&
-           previous.RepMin == prescription.RepMin && previous.RepMax == prescription.RepMax &&
-           previous.RepsText == prescription.RepsText &&
-           ProgressionEvidence.Reserve(previous.Rir, previous.TargetRpe) == ProgressionEvidence.Reserve(prescription.Rir, prescription.TargetRpe);
 
     /// A timed hold or carry gets no rep-based suggestion, but a loaded one starts from the weight
     /// its set last held, as long as the movement was trained recently enough for that weight to
@@ -296,26 +220,4 @@ public sealed partial class WorkoutService
         var above = loads.Next(below);
         return above > below ? above : below;
     }
-
-    /// A technique set that comes after straight sets in the same exercise (a last-set myo-rep,
-    /// partial or drop set) is started with the load those sets just used, so it follows their
-    /// progression instead of running its own. Its reps come from the prescription alone: a rep
-    /// count inflated by the technique must never read as a reason to add load. Straight sets with
-    /// no load to hand on (never done yet) leave the technique set on its own history.
-    private static SetProgressionSuggestion FollowStraightSets(SetPrescription prescription,
-        SetProgressionSuggestion? straight, SetProgressionSuggestion own)
-    {
-        if (PercentageLoad.IsRelative(prescription) || PercentageLoad.Parse(prescription.LoadText) is not null ||
-            SetTechniques.Of(prescription) is null or SetTechniques.Pause or SetTechniques.Tempo || straight is null || straight.ResistanceMode != own.ResistanceMode)
-            return own;
-        if (straight.SuggestedLoadKg is null && straight.SuggestedSystemLoadKg is null && own.SuggestedLoadKg is not null)
-            return own;
-        return straight with
-        {
-            SuggestedReps = prescription.RepMin ?? 0,
-            Reason = "Technique set: start with your straight-set load and log the reps you get. It counts toward volume, not strength records or load progression.",
-            IsRepRangeTransition = false
-        };
-    }
-
 }

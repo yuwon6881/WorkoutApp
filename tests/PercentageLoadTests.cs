@@ -170,6 +170,33 @@ public sealed class PercentageLoadTests
         Assert.Equal(120 * (1 + 7 / 30.0), PercentageLoad.EstimateOneRepMax([older])!.Value, 6);
     }
 
+    [Theory]
+    [InlineData(14, 1)]
+    [InlineData(35, .9)]
+    [InlineData(70, .8)]
+    [InlineData(200, .7)]
+    public void Time_away_eases_the_one_rep_max_a_percentage_is_taken_of(int daysAway, double kept)
+    {
+        var now = DateTime.UtcNow;
+        var peak = new SetExposure(Guid.NewGuid(), now.AddDays(-daysAway), 100, 5, 8);
+        var full = 100 * (1 + 7 / 30.0);
+
+        Assert.Equal(full * kept, PercentageLoad.EstimateOneRepMax([peak], now)!.Value, 6);
+
+        // The first session back sets the new level; the peak from before the break does not return with it.
+        var back = new SetExposure(Guid.NewGuid(), now.AddDays(-2), 80, 5, 8);
+        var expected = Math.Max(80 * (1 + 7 / 30.0), full * (daysAway - 2 >= 28 ? kept : 1));
+        Assert.Equal(expected, PercentageLoad.EstimateOneRepMax([peak, back], now)!.Value, 6);
+    }
+
+    [Fact]
+    public void A_percentage_load_says_when_it_was_eased_for_time_away()
+    {
+        Assert.Equal("Back after 35 days away: middle of the band: 80-90% of your estimated 1RM, eased for the time off.",
+            PercentageLoad.Apply(Plan("80-90%"), Engine(100, true), 90, Step, 35).Reason);
+        Assert.DoesNotContain("away", PercentageLoad.Apply(Plan("80-90%"), Engine(100, true), 90, Step, 20).Reason);
+    }
+
     [Fact]
     public void A_relative_top_set_percentage_never_borrows_a_one_rep_max_or_history_load()
     {
