@@ -6,7 +6,9 @@ const HERO_ROWS = 5;
 
 /// Everything the Overview shows before its data arrives. The boot shell and the lazy view's
 /// placeholder both draw exactly this (inside an `.app-loading` element), so the first frame and the
-/// frame after it are identical and only the finished page differs. It carries no CSS import: the
+/// frame after it are identical and only the finished page differs. Its cards are marked
+/// `is-placeholder`, or the second copy would play a real card's entrance (motion.css) and the
+/// swap would show as a blink. It carries no CSS import: the
 /// boot shell is rendered at build time and paints before any feature stylesheet has loaded, so its
 /// shapes live in layout.css and skeletons.css.
 export function OverviewLoadingContent() {
@@ -21,7 +23,7 @@ export function OverviewLoadingContent() {
 
       <div className="overview-hero-calendar-grid">
         <div className="overview-main-column">
-          <section className="panel app-loading-quick-start" aria-hidden="true"><div className="skeleton-hero-layout">
+          <section className="panel app-loading-quick-start is-placeholder" aria-hidden="true"><div className="skeleton-hero-layout">
             <div className="skeleton-hero-head">
               <Skeleton className="skeleton-hero-kicker" />
               <Skeleton className="skeleton-hero-title" />

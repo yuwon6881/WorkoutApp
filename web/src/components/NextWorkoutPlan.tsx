@@ -69,9 +69,10 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
     return nextWorkoutPlan(template, loads, data.preferences.restSeconds ?? 90, data.exercises, SHOWN);
   }, [template, loadsSettled, confirmed, previewValue, data.exercises, data.preferences.unit, data.preferences.restSeconds]);
 
-  // Rows are reserved while the plan is read, so the hero does not grow under the reader.
+  // Rows are reserved while the plan is read, so the hero does not grow under the reader. They follow
+  // the page placeholder's own rows, so they stay put while the text around them fades in (motion.css).
   if (waiting) return (
-    <div className="hero-plan" aria-hidden="true">
+    <div className="hero-plan is-placeholder" aria-hidden="true">
       <Skeleton className="hero-plan-skeleton-line" />
       <div className="hero-plan-list">
         {Array.from({ length: Math.min(SHOWN, Math.max(1, expected)) }, (_, row) => (

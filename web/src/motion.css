@@ -100,14 +100,19 @@
 }
 
 /* Content taking over from a page placeholder (lib/skeletonHandoff.ts) finds its card already drawn,
-   so the card stays and what is written on it fades in. The rule carries no weight, so anything on a
-   card with an animation of its own keeps it. */
+   so the card stays and what is written on it fades in. The next workout's parts fade one by one, so
+   exercise rows still loading (.is-placeholder) hold still and only the real ones arrive. The rule
+   carries no weight, so anything on a card with an animation of its own keeps it. */
 @keyframes content-arrive {
   from { opacity: 0; }
 }
 
 :root[data-from-skeleton] .motion-scene .panel:not(.skeleton):not(.is-placeholder) { animation: none; }
-:where(:root[data-from-skeleton]) :where(.motion-scene .panel:not(.exercise-card, .is-placeholder) > *, .arrives) {
+:where(:root[data-from-skeleton]) :where(
+  .motion-scene .panel:not(.exercise-card, .is-placeholder) > :not(.hero-layout),
+  .motion-scene .hero-layout > :not(.is-placeholder),
+  .arrives
+) {
   animation: content-arrive 260ms ease backwards;
 }
 
