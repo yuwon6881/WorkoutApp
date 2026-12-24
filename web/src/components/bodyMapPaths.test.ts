@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_MAP_VIEW_BOX, FOREARM_INNER, FOREARM_OUTER, FRONT_PARTS, FRONT_REGIONS, HAND, mirror } from './bodyMapFrontPaths';
+import { FOREARM_INNER, FOREARM_OUTER, FRONT_PARTS, FRONT_REGIONS, HAND } from './bodyMapFrontPaths';
+import { BODY_MAP_VIEW_BOX, mirror } from './bodyMapSilhouette';
 import { BACK_PARTS, BACK_REGIONS } from './bodyMapBackPaths';
 
 /// Mirrors `MuscleRegions.All` in api/Services/MuscleAttribution.cs. A region key that is not on

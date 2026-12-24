@@ -4,12 +4,14 @@ import type { MuscleBalanceRow, MuscleBalanceView as MuscleBalanceData } from '.
 import { ApiError, api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
 import { formatSets, orderBreakdownGroups, peakSets, RANGES } from '../lib/muscleBalance';
+import { MUSCLE_BREAKDOWN_NOTE } from '../lib/muscleBreakdownNote';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { Select } from './ui/Select';
 import { MotionPanel } from './ui/Motion';
 import { BodyMap, MuscleDetail } from './BodyMap';
 import { MuscleBreakdownGroup } from './MuscleBreakdownGroup';
+import { BodyMapPlatesSkeleton } from './BodyMapPlatesSkeleton';
 import { MuscleCoverageSkeleton } from './MuscleCoverageSkeleton';
 import './MuscleBalance.css';
 
@@ -145,7 +147,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
       )}
 
       {!view && loading && (
-        <section className="muscle-balance-loading" aria-label="Loading muscle coverage" aria-busy="true"><MuscleCoverageSkeleton /></section>
+        <section className="muscle-balance-loading" aria-label="Loading muscle coverage" aria-busy="true"><MuscleCoverageSkeleton plates={BodyMapPlatesSkeleton} /></section>
       )}
 
       {!view && !loading && !error && (
@@ -212,7 +214,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
               <div className="section-heading muscle-breakdown-heading">
                 <div>
                   <h2 id="muscle-breakdown-heading">Muscle breakdown</h2>
-                  <p className="muscle-breakdown-subtitle">1 per set a muscle leads, ½ per set it assists. These can add up to more than your sets.</p>
+                  <p className="muscle-breakdown-subtitle">{MUSCLE_BREAKDOWN_NOTE}</p>
                 </div>
               </div>
 

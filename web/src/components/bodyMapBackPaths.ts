@@ -2,7 +2,8 @@
  * Back view of the muscle-coverage body map, in the front view's coordinate space. The arms hang
  * where the front view hangs them, so the arm plates that are not muscles are shared.
  */
-import { ELBOW, FOREARM_INNER, FOREARM_OUTER, HAND, HEAD, pair } from './bodyMapFrontPaths';
+import { ELBOW, FOREARM_INNER, FOREARM_OUTER, HAND, HEAD } from './bodyMapFrontPaths';
+import { pair } from './bodyMapSilhouette';
 
 const BACK_KNEE = 'M75 302 C79 300 85 300 89 302 C89 306 88 310 87 313 C83 315 79 315 77 312 C75 309 75 305 75 302 Z';
 const HEEL = 'M75 390 L86 390 C89 396 90 402 89 408 C86 413 77 413 74 408 C72 402 73 396 75 390 Z';

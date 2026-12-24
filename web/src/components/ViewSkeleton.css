@@ -24,7 +24,8 @@
 .exercise-card-skeleton { display: flex; align-items: center; gap: 14px; min-width: 0; height: 82px; padding: 0 14px 0 12px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius); }
 .exercise-card-skeleton-thumb { flex: none; width: 56px; height: 56px; border-radius: 14px; }
 
-/* Workouts. */
+/* Workouts, held to the width the page itself stops at (.pp-workouts-page). */
+.view-skeleton-program { max-width: 1120px; }
 .view-skeleton-program-section > .view-skeleton-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .view-skeleton-program-section { display: grid; gap: 12px; margin-bottom: 8px; }
 .view-skeleton-slot { padding-bottom: 8px; }
@@ -57,19 +58,32 @@
 
 /* Muscles: the period select, the window's four totals, the body map and the list beside it. */
 .view-skeleton-period { width: 144px; height: 44px; border-radius: var(--radius-control); }
-.view-skeleton-figures { display: grid; grid-template-columns: repeat(4, 80px); gap: 16px 40px; }
-.view-skeleton-figure { display: grid; gap: 10px; height: 55px; align-content: center; }
-.view-skeleton-figure > .skeleton { width: 44px; height: 22px; border-radius: 6px; }
-.view-skeleton-figure > .skeleton + .skeleton { width: 72px; height: 12px; }
+.view-skeleton-figures { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 16px 48px; }
+.view-skeleton-figure { display: grid; gap: 2px; color: var(--muted); font-size: var(--font-secondary); font-weight: 500; }
+.view-skeleton-figure > .skeleton { width: 44px; height: 22px; margin-block: 5px; border-radius: 6px; }
 .view-skeleton-muscle-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.view-skeleton-map { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 32px; height: 667px; }
-/* The front and the back of a figure: the block is cut to a head, trunk, arms and legs. */
-.view-skeleton-bodies { display: grid; grid-template-columns: repeat(2, minmax(0, 174px)); justify-content: space-evenly; align-items: center; padding-bottom: 72px; }
-.view-skeleton-bodies > .skeleton { aspect-ratio: 100 / 266; border-radius: 0; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 266'%3E%3Cellipse cx='50' cy='19' rx='13' ry='17'/%3E%3Cpath d='M42 34h16v10h-16z'/%3E%3Crect x='24' y='42' width='52' height='84' rx='18'/%3E%3Crect x='6' y='48' width='16' height='86' rx='8'/%3E%3Crect x='78' y='48' width='16' height='86' rx='8'/%3E%3Crect x='25' y='118' width='23' height='144' rx='11'/%3E%3Crect x='52' y='118' width='23' height='144' rx='11'/%3E%3C/svg%3E") center / contain no-repeat; }
-.view-skeleton-breakdown { display: grid; gap: 14px; }
-.view-skeleton-muscle { display: flex; align-items: center; gap: 14px; height: 52px; }
+.view-skeleton-map { display: grid; gap: 14px; }
+.view-skeleton-muscle-grid > .view-skeleton-card { margin-bottom: 24px; }
+.view-skeleton-map > .section-heading { flex-wrap: wrap; }
+.view-skeleton-muscle-grid h2 { font-weight: 700; letter-spacing: -0.025em; }
+.view-skeleton-legend { width: 148px; height: 12px; border-radius: 6px; }
+/* The same two figures, in the same places, that BodyMap.css draws. */
+.view-skeleton-bodies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: clamp(12px, 3vw, 30px); width: 100%; max-width: 680px; margin-inline: auto; }
+.view-skeleton-anatomy { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.view-skeleton-anatomy > span { color: var(--muted); font-size: var(--font-secondary); font-weight: 650; letter-spacing: -0.01em; }
+.view-skeleton-anatomy > svg { display: block; width: 100%; height: auto; max-height: 470px; }
+.view-skeleton-skin { fill: var(--surface-raised); }
+.view-skeleton-plates { fill: color-mix(in srgb, var(--muted) 20%, var(--surface)); stroke: var(--surface-raised); stroke-width: 1.6; stroke-linejoin: round; }
+/* The breath of every loading block (.skeleton::after), here in the shape of the plates. */
+.view-skeleton-plates.is-lit { fill: color-mix(in srgb, var(--muted) 30%, var(--surface)); opacity: 0; animation: skeleton-shimmer 1.8s ease-in-out infinite; }
+.view-skeleton-map-detail { height: 52px; margin-top: -4px; }
+.view-skeleton-breakdown { display: grid; gap: 16px; }
+.view-skeleton-breakdown p { margin: 3px 0 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.45; }
+.view-skeleton-muscles { display: grid; gap: 6px; }
+.view-skeleton-muscle-group { width: 88px; height: 14px; margin: 4px 0 8px; border-radius: 6px; }
+.view-skeleton-muscle { display: flex; align-items: center; gap: 12px; height: 66px; padding: 0 13px; box-sizing: border-box; }
 .view-skeleton-muscle > span { display: grid; flex: 1; gap: 10px; }
-.view-skeleton-muscle-thumb { flex: none; width: 44px; height: 44px; }
+.view-skeleton-muscle-thumb { flex: none; width: 48px; height: 48px; }
 .view-skeleton-muscle-name { height: 14px; border-radius: 6px; }
 .view-skeleton-muscle-bar { height: 4px; border-radius: 2px; }
 
@@ -110,8 +124,12 @@
   .view-skeleton-body .page-heading { flex-wrap: wrap; gap: 12px; }
   .view-skeleton-period { width: 100%; }
   .view-skeleton-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
-  .view-skeleton-map { height: 562px; gap: 24px; }
-  .view-skeleton-bodies { grid-template-columns: repeat(2, minmax(0, 126px)); padding-bottom: 88px; }
+  .view-skeleton-figure > .skeleton { margin-block: 3px; }
+  .view-skeleton-muscle-grid > .view-skeleton-card { margin-bottom: 18px; }
+  .view-skeleton-map { gap: 12px; }
+  .view-skeleton-bodies { gap: 6px; }
+  .view-skeleton-anatomy > svg { max-height: min(46dvh, 340px); }
+  .view-skeleton-map-detail { height: 88px; margin-top: -2px; }
 }
 @media (max-width: 339px) {
   .view-skeleton-minor-filters { grid-template-columns: 1fr; }

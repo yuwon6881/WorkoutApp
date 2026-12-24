@@ -102,6 +102,169 @@ async function shoot(page: Page, selector: string, path: string) {
   if (box) await page.screenshot({ path, fullPage: true, clip: box });
 }
 
+/// Each page's placeholder beside what it stands in for: [placeholder, page], outer edges first.
+const PAGE_SHAPES: { path: string; chunk: RegExp; parts: [string, string][] }[] = [
+  { path: '/workouts', chunk: /\/assets\/Programs-[^/]+\.js$/, parts: [
+    ['.view-skeleton-program', '.pp-workouts-page'], ['.view-skeleton-program > .page-heading', '.pp-workouts-page > .page-heading'],
+    ['.view-skeleton-slot', '.pp-workouts-page .program-section > :last-child']] },
+  { path: '/exercises', chunk: /\/assets\/Exercises-[^/]+\.js$/, parts: [
+    ['.view-skeleton-exercises > .page-heading', 'main .page-heading'], ['.view-skeleton-cards', 'main .exercise-grid'],
+    ['.exercise-card-skeleton', 'main .exercise-grid > .exercise-card']] },
+  { path: '/muscles', chunk: /\/assets\/MuscleBalanceView-[^/]+\.js$/, parts: [
+    ['.view-skeleton-muscle-grid', '.muscle-balance-main-grid'], ['.view-skeleton-map', '.muscle-balance-map-panel'],
+    ['.view-skeleton-breakdown', '.muscle-breakdown-panel'], ['.view-skeleton-anatomy > svg', '.body-map-figure']] },
+  { path: '/settings', chunk: /\/assets\/Settings-[^/]+\.js$/, parts: [
+    ['.view-skeleton-account', '.settings-account'], ['.view-skeleton-settings-nav', '.settings-nav-list'],
+    ['.view-skeleton-sections', '.settings-sections']] },
+  { path: '/', chunk: /\/assets\/Dashboard-[^/]+\.js$/, parts: [
+    ['.view-skeleton-overview .overview-hero-calendar-grid', 'main .overview-hero-calendar-grid'],
+    ['.view-skeleton-overview .overview-calendar-column', 'main .overview-calendar-column']] }
+];
+
+const edges = (page: Page, selectors: string[]) => page.evaluate(list => list.map(selector => {
+  const box = document.querySelector(selector)?.getBoundingClientRect();
+  return box ? { left: Math.round(box.left), right: Math.round(box.right) } : null;
+}), selectors);
+
+for (const { path, chunk, parts } of PAGE_SHAPES) {
+  test(`the ${path} placeholder is as wide as the page on a desktop`, async ({ page }, info) => {
+    await signIn(page);
+    for (const width of [1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 1000 });
+      let release!: () => void;
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      await page.route(chunk, async route => { await ready; await route.continue(); });
+      try {
+        await page.goto(path, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator(parts[0][0])).toBeVisible();
+        const loading = await edges(page, parts.map(part => part[0]));
+        await page.screenshot({ path: info.outputPath(`loading-${width}.png`) });
+        release();
+        // Overview's placeholder shares the page's own layout classes, so its going is what says the page is here.
+        await expect(page.locator('main :is(.view-skeleton, .app-loading)')).toHaveCount(0);
+        await expect(page.locator(parts.at(-1)![1]).first()).toBeVisible();
+        const loaded = await edges(page, parts.map(part => part[1]));
+        await page.screenshot({ path: info.outputPath(`loaded-${width}.png`) });
+        parts.forEach(([placeholder], index) => {
+          expect(loading[index], `${width}px ${placeholder}`).not.toBeNull();
+          expect.soft(Math.abs(loading[index]!.left - loaded[index]!.left), `${width}px ${placeholder} left edge`).toBeLessThanOrEqual(2);
+          expect.soft(Math.abs(loading[index]!.right - loaded[index]!.right), `${width}px ${placeholder} right edge`).toBeLessThanOrEqual(2);
+        });
+      } finally {
+        release();
+        await page.unroute(chunk);
+      }
+    }
+  });
+}
+
+test('the muscle placeholder keeps its outline when its plates cannot be fetched', async ({ page }) => {
+  await signIn(page);
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  let refused = 0;
+  await page.route(/\/assets\/BodyMapPlatesSkeleton-[^/]+\.js$/, async route => { refused += 1; await route.abort(); });
+  await page.route(/\/assets\/MuscleBalanceView-[^/]+\.js$/, async route => { await ready; await route.continue(); });
+  try {
+    await page.goto('/muscles', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => refused).toBeGreaterThan(0);
+    // Long enough for the failure to have reached the page, whatever it then does with it.
+    await page.waitForTimeout(1500);
+    await expect(page.locator('.view-skeleton-skin')).toHaveCount(2);
+    await expect(page.getByRole('navigation').first()).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally { release(); }
+});
+
+test('the program editor placeholder keeps its rows inside the card they arrive in', async ({ page }, info) => {
+  await signIn(page);
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const bench = (await (await page.request.get('/api/exercises')).json() as { id: string; name: string }[]).find(item => item.name === 'Barbell bench press')!;
+  const name = `Editor loading ${Date.now()}`;
+  const made = await page.request.post('/api/programs', { headers, data: { name, workouts: [
+    { week: 1, name: 'Upper', exercises: [{ exerciseId: bench.id, sourceName: bench.name, sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }] }] }] } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const { id } = await made.json() as { id: string };
+  try {
+    for (const width of [390, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto('/workouts');
+      let release!: () => void;
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      await page.route(`**/api/programs/${id}*`, async route => { await ready; await route.continue(); });
+      try {
+        await page.locator('.program-card, .library-program-card').filter({ hasText: name }).getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Edit program', exact: true }).click();
+        await expect(page.locator('.program-builder-page .program-outline-skeleton')).toBeVisible();
+        const loading = await edges(page, ['.program-builder-page .ptl-timeline-card', '.program-outline-skeleton-day']);
+        await page.screenshot({ path: info.outputPath(`loading-${width}.png`) });
+        release();
+        await expect(page.locator('.program-day-entry').first()).toBeVisible();
+        const loaded = await edges(page, ['.program-builder-page .ptl-timeline-card', '.program-day-entry']);
+        await page.screenshot({ path: info.outputPath(`loaded-${width}.png`) });
+        for (const [index, part] of ['card', 'day rows'].entries()) {
+          for (const side of ['left', 'right'] as const) {
+            expect.soft(Math.abs(loading[index]![side] - loaded[index]![side]), `${width}px ${part} ${side} edge`).toBeLessThanOrEqual(2);
+          }
+        }
+      } finally {
+        release();
+        await page.unroute(`**/api/programs/${id}*`);
+      }
+    }
+  } finally {
+    await page.request.delete(`/api/programs/${id}`, { headers });
+  }
+});
+
+test('the muscle figures stand still when the sets arrive', async ({ page }, info) => {
+  await signIn(page);
+  const muscle = (name: string, sets: number) => ({ muscle: name, sets, primarySets: sets, secondarySets: 0, sessions: 1, lastTrainedDate: '2026-12-20', contributions: [] });
+  const pieces: [string, string][] = [
+    ['.view-skeleton-figures', '.muscle-balance-stats-strip'], ['.view-skeleton-map', '.muscle-balance-map-panel'],
+    ['.view-skeleton-map h2', '.muscle-balance-map-panel h2'], ['.view-skeleton-anatomy > svg', '.body-map-figure'],
+    ['.view-skeleton-map-detail', '.body-map-detail'], ['.view-skeleton-breakdown h2', '.muscle-breakdown-panel h2'],
+    ['.view-skeleton-muscle-thumb', '.muscle-breakdown-figure']
+  ];
+  const boxes = (selectors: string[]) => page.evaluate(list => list.map(selector => {
+    const box = document.querySelector(selector)?.getBoundingClientRect();
+    return box ? { top: Math.round(box.top + scrollY), height: Math.round(box.height), left: Math.round(box.left) } : null;
+  }), selectors);
+  for (const theme of ['dark', 'light']) {
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      let release!: () => void;
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/api/progress/muscles*', async route => {
+        await ready;
+        await route.fulfill({ json: { range: '7d', from: '2026-12-15', to: '2026-12-21', weeks: 1, sessions: 3, totalSets: 42, unattributedSets: 0, unattributedExamples: [],
+          muscles: [muscle('Chest', 14), muscle('Lats', 12), muscle('Triceps', 9), muscle('Biceps', 7), muscle('Quads', 6), muscle('Hamstrings', 4)] } });
+      });
+      try {
+        await page.goto('/muscles', { waitUntil: 'domcontentloaded' });
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await expect(page.locator('.muscle-balance-loading .view-skeleton-plates')).toHaveCount(4);
+        await page.evaluate(() => document.fonts.ready);
+        const loading = await boxes(pieces.map(piece => piece[0]));
+        await page.screenshot({ path: info.outputPath(`loading-${width}-${theme}.png`), fullPage: true });
+        release();
+        await expect(page.locator('.muscle-breakdown-figure').first()).toBeVisible();
+        const loaded = await boxes(pieces.map(piece => piece[1]));
+        await page.screenshot({ path: info.outputPath(`loaded-${width}-${theme}.png`), fullPage: true });
+        pieces.forEach(([placeholder], index) => {
+          for (const side of ['top', 'left', 'height'] as const) {
+            expect.soft(Math.abs(loading[index]![side] - loaded[index]![side]), `${width}px ${placeholder} ${side}: ${loading[index]![side]} then ${loaded[index]![side]}`).toBeLessThanOrEqual(2);
+          }
+        });
+      } finally {
+        release();
+        await page.unroute('**/api/progress/muscles*');
+        await page.evaluate(() => new Promise<void>(resolve => { const request = indexedDB.deleteDatabase('workout-read-cache'); request.onsuccess = request.onerror = request.onblocked = () => resolve(); }));
+      }
+    }
+  }
+});
+
 /// Three finished workouts for the Overview's Recent workouts, so the loaded page has cards to compare with.
 function historySummary(index: number) {
   const when = '2026-11-10T08:00:00.000Z';

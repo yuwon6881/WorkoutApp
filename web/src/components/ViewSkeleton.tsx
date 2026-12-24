@@ -1,12 +1,18 @@
-import type { ReactNode } from 'react';
+import { lazy, type ComponentType, type ReactNode } from 'react';
 import { Skeleton } from './ui/Skeleton';
 import { SkeletonText } from './ui/SkeletonText';
 import type { Tab } from '../app/useTabNavigation';
 import { useSkeletonHandoff } from '../lib/skeletonHandoff';
+import type { BodySide } from './BodyMapPlatesSkeleton';
 import { ExerciseCardsSkeleton } from './ExerciseCardsSkeleton';
 import { MuscleCoverageSkeleton } from './MuscleCoverageSkeleton';
 import { OverviewLoadingContent } from './OverviewLoadingContent';
 import './ViewSkeleton.css';
+
+/// The plates are the Muscles page's own drawing, so they come with its code rather than with every launch.
+/// They only decorate a wait: when they cannot be fetched the outline stands alone, and nothing fails.
+const BodyMapPlates = lazy<ComponentType<{ side: BodySide }>>(() => import('./BodyMapPlatesSkeleton')
+  .then(module => ({ default: module.BodyMapPlatesSkeleton }), () => ({ default: () => null })));
 
 const times = (count: number, draw: (index: number) => ReactNode) => Array.from({ length: count }, (_, index) => draw(index));
 const widths = (list: string[]) => (index: number) => list[index % list.length];
@@ -62,7 +68,7 @@ function ExercisesPage() {
 function MusclesPage() {
   return <>
     <Heading title="Muscle coverage"><Skeleton className="view-skeleton-period" /></Heading>
-    <MuscleCoverageSkeleton />
+    <MuscleCoverageSkeleton plates={BodyMapPlates} />
   </>;
 }
 
