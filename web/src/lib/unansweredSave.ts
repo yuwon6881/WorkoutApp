@@ -27,10 +27,10 @@ export async function settleSave(
   }
 }
 
-/// The draft carried on from a save that did land. Days that save added have an identity now, so
-/// the next one names them instead of adding them again.
-export function continuedFrom(draft: ProgramDraft, unanswered: UnansweredSave, saved: Program): ProgramDraft {
+/// The draft carried on from a save that did land, given the draft days it sent in order. Days that
+/// save added have an identity now, so the next one names them instead of adding them again.
+export function continuedFrom(draft: ProgramDraft, dayLines: string[], saved: Program): ProgramDraft {
   const stored = [...saved.workouts].sort((left, right) => left.week - right.week || left.position - right.position);
-  const ids = new Map(unanswered.dayLines.map((line, index) => [line, stored[index]?.id ?? line]));
+  const ids = new Map(dayLines.map((line, index) => [line, stored[index]?.id ?? line]));
   return { ...draft, workouts: draft.workouts.map(day => ({ ...day, lineId: ids.get(day.lineId) ?? day.lineId })) };
 }

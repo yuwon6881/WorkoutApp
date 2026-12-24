@@ -43,6 +43,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   const [saveError, setSaveError] = useState<{ message: string; conflict: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [reloadOpen, setReloadOpen] = useState(false);
   const requestId = useRef(crypto.randomUUID());
   const unanswered = useRef<UnansweredSave | null>(null);
 
@@ -125,7 +126,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
         const saved = await settleSave(earlier, send);
         unanswered.current = null;
         if (saved) {
-          next = continuedFrom(draft, earlier, saved);
+          next = continuedFrom(draft, earlier.dayLines, saved);
           revision = saved.revision;
           known = new Set(saved.workouts.map(day => day.id));
           setProgram(saved);
@@ -150,6 +151,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   }, [draft, issue, knownDayIds, locks, onBack, onSaved, original, program]);
 
   const leave = () => (edited ? setLeaveOpen(true) : onBack());
+  const reload = () => (edited ? setReloadOpen(true) : void load());
 
   return <div className="program-builder-page ptl-builder-page">
     <div className="page-heading ptl-page-heading">
@@ -160,7 +162,8 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
     </div>
 
     {loadError && <CardFeedback message={loadError} action={{ label: 'Retry', onClick: () => void load() }} />}
-    {!loadError && !draft && <ProgramOutlineSkeleton weeks={2} />}
+    {/* The outline arrives in this card, so its rows wait inside the same edges. */}
+    {!loadError && !draft && <section className="panel import-program-card ptl-timeline-card"><ProgramOutlineSkeleton weeks={2} /></section>}
 
     {draft && original && locks && <>
       {hasLocks(locks) && <p className="ptl-lock-note">
@@ -178,7 +181,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
       {(edited || notice) && <div className="ptl-save-dock">
         {notice && <CardFeedback message={notice} />}
         {saveError && <CardFeedback message={saveError.message}
-          action={saveError.conflict ? { label: 'Reload program', onClick: () => void load() } : undefined} />}
+          action={saveError.conflict ? { label: 'Reload program', onClick: reload } : undefined} />}
         {edited && <div className="ptl-save-bar">
           <p role="status">{issue ?? 'Unsaved changes'}</p>
           <Button variant="primary" disabled={saving || !!issue} onClick={() => void save()}>{saving ? 'Saving…' : 'Save program'}</Button>
@@ -193,6 +196,15 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
       <div className="modal-actions">
         <Button variant="tertiary" onClick={() => setLeaveOpen(false)}>Keep editing</Button>
         <Button variant="destructive" onClick={onBack}>Leave and discard</Button>
+      </div>
+    </Modal>}
+    {reloadOpen && <Modal title="Reload this program?" onClose={() => setReloadOpen(false)}>
+      <div className="modal-body">
+        <p>Your changes here have not been saved. Reloading replaces them with the newer version from your other device.</p>
+      </div>
+      <div className="modal-actions">
+        <Button variant="tertiary" onClick={() => setReloadOpen(false)}>Keep editing</Button>
+        <Button variant="destructive" onClick={() => { setReloadOpen(false); void load(); }}>Reload and discard</Button>
       </div>
     </Modal>}
   </div>;

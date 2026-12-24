@@ -24,6 +24,8 @@ export type ExerciseLoadSettings = {
   ownAvailableLoadsKg?: number[] | null;
   source?: LoadSource;
   inherited?: InheritedLoad | null;
+  /** The exercise's own step as it was typed; `ownStepKg` reads it in the unit asked for. */
+  typedStep?: { stepKg: number; unit: Unit } | null;
 };
 
 /// One stored rule: a step or a weight list. All null restores the inherited rule.

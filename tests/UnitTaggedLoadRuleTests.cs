@@ -98,6 +98,36 @@ public sealed class UnitTaggedLoadRuleTests
     }
 
     [Fact]
+    public async Task Putting_an_earlier_step_back_keeps_the_unit_it_was_typed_in()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("row", "Row", "Back", "Machine", null));
+        var id = await h.ExerciseId("row");
+        var settings = new ExerciseLoadSettingsService(h.Db);
+        await settings.Save(id, new(2, null, 0, WeightUnits.Kg), default);
+
+        // Read in pounds it is the nearest gym step, and still names what was typed.
+        var inLb = await settings.Get(id, default, WeightUnits.Lb);
+        Assert.Equal(5, inLb.OwnStepKg!.Value * PerKg, 6);
+        Assert.Equal(new TypedStepView(2, WeightUnits.Kg), inLb.TypedStep);
+
+        var changed = await settings.Save(id, new(10 / PerKg, null, inLb.Revision, WeightUnits.Lb), default);
+        Assert.Equal(WeightUnits.Lb, changed.TypedStep!.Unit);
+
+        var undone = await settings.Save(id, new(inLb.TypedStep!.StepKg, null, changed.Revision, WeightUnits.Lb, StepUnit: inLb.TypedStep.Unit), default);
+        // The page is still in pounds, so the answer is too; back in kilograms it is the 2 kg typed.
+        Assert.Equal(5, undone.OwnStepKg!.Value * PerKg, 6);
+        Assert.Equal(new TypedStepView(2, WeightUnits.Kg), undone.TypedStep);
+        Assert.Equal(2, (await settings.Get(id, default, WeightUnits.Kg)).OwnStepKg);
+        await Assert.ThrowsAsync<DomainException>(() =>
+            settings.Save(id, new(2, null, undone.Revision, WeightUnits.Lb, StepUnit: "stone"), default));
+
+        var cleared = await settings.Save(id, new(null, null, undone.Revision, WeightUnits.Lb), default);
+        Assert.Null(cleared.TypedStep);
+    }
+
+    [Fact]
     public async Task A_save_naming_its_unit_is_tagged_with_that_unit()
     {
         await using var h = await Harness.Create();

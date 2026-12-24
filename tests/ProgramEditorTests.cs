@@ -65,9 +65,12 @@ public sealed class ProgramEditorTests
         Assert.False(program.Active);
         Assert.Equal(ProgramLifecycle.Standby, program.LifecycleStatus);
         Assert.Single(program.Workouts);
-        // The same request replayed must not create a second program.
+        // The same request replayed opens the program it made rather than creating a second one.
+        Assert.Equal(program.Id, (await h.ProgramEditor.CreateProgram(input, default)).Id);
+        Assert.Single(h.Db.Programs);
+        var changed = input with { Draft = input.Draft with { ProgramName = "Another plan" } };
         Assert.Equal(409, (await Assert.ThrowsAsync<DomainException>(
-            () => h.ProgramEditor.CreateProgram(input, default))).Status);
+            () => h.ProgramEditor.CreateProgram(changed, default))).Status);
     }
 
     [Fact]

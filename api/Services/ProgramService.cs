@@ -143,11 +143,15 @@ public sealed partial class ProgramService(AppDb db, TemplateService templates, 
 
     public async Task<ProgramView> Create(ProgramInput input, bool activate, Guid? sourceImportId, CancellationToken ct)
     {
+        var requestHash = CreateHash(input, activate);
+        if (await ReplayCreate(input.IdempotencyId, requestHash, ct) is { } earlier) return await Get(earlier, ct);
         input = input with { Workouts = ProgramPhaseNumbering.Number(input.Workouts) };
         await Validate(input, ct, sourceImportId != null);
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
+        // The first request may still have been running when the retry arrived.
+        if (await ReplayCreate(input.IdempotencyId, requestHash, ct) is { } concurrent) return await Get(concurrent, ct);
         var program = await Materialize(input, activate, sourceImportId, ct);
-        await templates.Receipt(input.IdempotencyId, ct);
+        RecordCreate(input.IdempotencyId, program.Id, requestHash);
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
         return await Get(program.Id, ct);

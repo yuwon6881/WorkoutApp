@@ -4,8 +4,13 @@ using Workout.Api.Domain;
 
 namespace Workout.Api.Services;
 
-/// Unit is the one the step was typed in; without it the account unit is assumed.
-public record ExerciseLoadSettingsInput(double? LoadStepKg, List<double>? AvailableLoadsKg, int Revision, string? Unit = null, Guid? GymProfileId = null);
+/// Unit is the one the page reads and types in; without it the account unit is assumed. StepUnit is
+/// set only when the step was typed in another one, as when an earlier rule is put back.
+public record ExerciseLoadSettingsInput(double? LoadStepKg, List<double>? AvailableLoadsKg, int Revision, string? Unit = null, Guid? GymProfileId = null,
+    string? StepUnit = null);
+
+/// The exercise's own step exactly as it was typed, before it is read as the other unit's nearest gym step.
+public record TypedStepView(double StepKg, string Unit);
 
 /// The rule the exercise would use without its own setting: the account's equipment rule or the app default.
 public record InheritedLoadView(double StepKg, List<double>? AvailableLoadsKg, string Source, string? EquipmentGroup);
@@ -15,7 +20,7 @@ public record InheritedLoadView(double StepKg, List<double>? AvailableLoadsKg, s
 public record ExerciseLoadSettingsView(double LoadStepKg, List<double>? AvailableLoadsKg,
     double DefaultStepKg, bool IsCustomized, int Revision,
     double? OwnStepKg = null, List<double>? OwnAvailableLoadsKg = null,
-    string Source = LoadSources.App, InheritedLoadView? Inherited = null, Guid GymProfileId = default);
+    string Source = LoadSources.App, InheritedLoadView? Inherited = null, Guid GymProfileId = default, TypedStepView? TypedStep = null);
 
 /// The exercise's own default step, in the unit it was stored in.
 internal sealed record ExerciseLoadTarget(double AppStepKg, string AppStepUnit, string Equipment, string LoadModel);
@@ -34,6 +39,7 @@ public sealed class ExerciseLoadSettingsService(AppDb db)
     {
         var (step, loadsJson) = LoadRuleValidation.Normalize(input.LoadStepKg, input.AvailableLoadsKg);
         var unit = await LoadRuleReader.ReadingUnit(db, input.Unit, ct);
+        if (input.StepUnit is not null) Validation.Unit(input.StepUnit);
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var exercise = await Exercise(id, ct);
         var gym = await GymProfiles.ForWeightSettingsSave(db, input.GymProfileId, ct);
@@ -46,7 +52,7 @@ public sealed class ExerciseLoadSettingsService(AppDb db)
             db.ExerciseLoadSettings.Add(row);
         }
         row.LoadStepKg = step;
-        row.LoadStepUnit = unit;
+        row.LoadStepUnit = input.StepUnit ?? unit;
         row.AvailableLoadsJson = loadsJson;
         row.Revision++;
         await db.SaveChangesAsync(ct);
@@ -75,6 +81,7 @@ public sealed class ExerciseLoadSettingsService(AppDb db)
         return new ExerciseLoadSettingsView(effective.StepKg, effective.AvailableLoadsKg?.ToList(), inherited.StepKg, customized,
             row?.Revision ?? 0, rules.ExerciseRule(id, exercise.Equipment)?.StepKg, LoadRuleReader.Loads(row?.AvailableLoadsJson),
             effective.Source,
-            new InheritedLoadView(inherited.StepKg, inherited.AvailableLoadsKg?.ToList(), inherited.Source, inherited.EquipmentGroup), gym);
+            new InheritedLoadView(inherited.StepKg, inherited.AvailableLoadsKg?.ToList(), inherited.Source, inherited.EquipmentGroup), gym,
+            row?.LoadStepKg is { } typed ? new TypedStepView(typed, row.LoadStepUnit) : null);
     }
 }

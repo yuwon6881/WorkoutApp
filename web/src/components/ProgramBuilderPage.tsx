@@ -3,6 +3,7 @@ import type { DraftWorkout, Exercise, ProgramDraft, ProgramEditorDocument } from
 import { validateProgramEditorDocument } from '../lib/validation';
 import { recurrenceIssues } from '../lib/recurrenceIssues';
 import { ApiError, api } from '../lib/api';
+import { newProgramSave } from '../lib/newProgramSave';
 import { ProgramOutline, type ProgramOutlineHandle } from './ProgramOutline';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
@@ -26,7 +27,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated,
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const outlineRef = useRef<ProgramOutlineHandle>(null);
-  const requestId = useRef(crypto.randomUUID());
+  const [save] = useState(() => newProgramSave({ create: api.createProgramFromEditor, edit: api.updateProgramPlan }));
   // The same questions the server asks of a new program, so it is never refused only once it is sent.
   const issue = validateProgramEditorDocument(draft, true, true, exercises, () => true) ?? recurrenceIssues(draft)[0];
 
@@ -70,7 +71,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated,
     setValidationError('');
     setCreating(true);
     try {
-      await api.createProgramFromEditor(draft, requestId.current);
+      await save(draft);
       void onCreated();
       onBack();
     } catch (failure) {
@@ -78,7 +79,7 @@ export function ProgramBuilderPage({ initialDraft, exercises, onBack, onCreated,
     } finally {
       setCreating(false);
     }
-  }, [draft, issue, onBack, onCreated]);
+  }, [draft, issue, onBack, onCreated, save]);
 
   const setProgramName = useCallback((programName: string) => update({ ...draft, programName }), [draft, update]);
 

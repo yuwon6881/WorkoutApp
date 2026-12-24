@@ -34,7 +34,7 @@ describe('a program save whose answer was lost', () => {
     expect(send).toHaveBeenCalledWith(lost.input);
 
     const edited = { ...withNewDay, programName: 'Renamed since' };
-    const next = continuedFrom(edited, lost, saved!);
+    const next = continuedFrom(edited, lost.dayLines, saved!);
     const input = draftToProgramEdit(next, saved!.revision, new Set(saved!.workouts.map(item => item.id)), 'second');
     expect(input.name).toBe('Renamed since');
     expect(input.revision).toBe(8);
@@ -43,7 +43,7 @@ describe('a program save whose answer was lost', () => {
 
   it('keeps a day added after it as a new one', () => {
     const later = { ...withNewDay, workouts: [...withNewDay.workouts, day('later-line', 2)] };
-    expect(continuedFrom(later, lost, stored(8)).workouts.at(-1)!.lineId).toBe('later-line');
+    expect(continuedFrom(later, lost.dayLines, stored(8)).workouts.at(-1)!.lineId).toBe('later-line');
   });
 
   it('never carries on over a change made elsewhere since', async () => {

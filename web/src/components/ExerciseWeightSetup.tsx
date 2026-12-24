@@ -16,6 +16,16 @@ const ownRule = (settings: ExerciseLoadSettings): LoadRule =>
 const inheritedRule = (settings: ExerciseLoadSettings): InheritedRule =>
   ({ stepKg: settings.inherited?.stepKg, loadsKg: settings.inherited?.availableLoadsKg });
 
+/// A rule on its way to the server: one put back by Undo keeps the unit its step was typed in.
+type RuleToSave = LoadRule & { stepUnit?: Unit };
+/// The rule a save replaced: as this page reads it, and as it was typed.
+type Replaced = { shown: LoadRule; typed: RuleToSave };
+const replacedRule = (settings: ExerciseLoadSettings, unit: Unit): Replaced => {
+  const shown = ownRule(settings);
+  const typed = settings.typedStep;
+  return { shown, typed: typed && typed.unit !== unit ? { ...shown, loadStepKg: typed.stepKg, stepUnit: typed.unit } : shown };
+};
+
 type Saved = (settings: ExerciseLoadSettings) => void | Promise<void>;
 
 /// How this exercise's weight goes up at the gym in use, edited where it is read. A weight saves itself
@@ -62,7 +72,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
   const [state, setState] = useState<AutosaveState>('idle');
   const [failure, setFailure] = useState<unknown>(null);
   /** The rule the last save replaced. */
-  const [undo, setUndo] = useState<LoadRule | null>(null);
+  const [undo, setUndo] = useState<Replaced | null>(null);
   const latest = useRef(initial);
   /** The exercise's own rule as Setup opened, or as Undo or Use default last left it. */
   const existing = useRef(ownRule(initial));
@@ -72,15 +82,18 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
   const report = useRef({ onChanged, onUnsaved });
   report.current = { onChanged, onUnsaved };
 
-  const [autosave] = useState(() => createAutosave<LoadRule>({
+  const [autosave] = useState(() => createAutosave<RuleToSave>({
     onState: (next, reason) => {
       setState(next);
       setFailure(reason ?? null);
       if (next === 'failed' && away.current) report.current.onUnsaved?.();
     },
-    isSaved: rule => sameRule(rule, ownRule(latest.current)),
+    isSaved: rule => {
+      const stored = replacedRule(latest.current, unit);
+      return rule.stepUnit ? rule.stepUnit === stored.typed.stepUnit && sameRule(rule, stored.typed) : sameRule(rule, stored.shown);
+    },
     save: async rule => {
-      const before = ownRule(latest.current);
+      const before = replacedRule(latest.current, unit);
       const saved = await api.saveExerciseLoadSettings(exerciseId, {
         ...rule, revision: latest.current.revision, unit, gymProfileId: latest.current.gymProfileId
       });
@@ -128,11 +141,11 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
     void autosave.settle();
   }
 
-  function replace(rule: LoadRule) {
-    existing.current = rule;
-    setDraft(draftOf(rule, inheritedRule(latest.current), unit));
+  function replace({ shown, typed }: Replaced) {
+    existing.current = shown;
+    setDraft(draftOf(shown, inheritedRule(latest.current), unit));
     setProblem('');
-    autosave.push(rule);
+    autosave.push(typed);
     void autosave.flush();
   }
 
@@ -140,7 +153,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
   const read = readDraft(draft, unit);
   const inherited = inheritedRule(settings);
   const own = isOwnRule('rule' in read ? ruleToKeep(read.rule, inherited, existing.current) : ownRule(settings));
-  const canUndo = undo && (state === 'saved' || state === 'idle') && !(own && sameRule(undo, INHERIT));
+  const canUndo = undo && (state === 'saved' || state === 'idle') && !(own && sameRule(undo.shown, INHERIT));
   const conflict = failure instanceof ApiError && failure.conflict;
   return <section className="weight-setup" aria-label="Weight steps">
     <div className="weight-setup-head">
@@ -151,7 +164,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
       </p>
       {(canUndo || own) && <div className="weight-setup-actions">
         {canUndo && <Button onClick={() => replace(undo)}>Undo</Button>}
-        {own && <Button onClick={() => replace(INHERIT)}>Use default</Button>}
+        {own && <Button onClick={() => replace({ shown: INHERIT, typed: INHERIT })}>Use default</Button>}
       </div>}
     </div>
     <LoadRuleFields unit={unit} name="exercise-load" draft={draft} problem={problem} perSide={perSide} onChange={edit} onSettled={settle} />
