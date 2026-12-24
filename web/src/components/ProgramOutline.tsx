@@ -1,7 +1,6 @@
 import { forwardRef, useImperativeHandle, useMemo } from 'react';
 import type { DraftWorkout, Exercise, ProgramDraft } from '../types';
-import { previewReach, type ExerciseEditing } from '../lib/exerciseEditScope';
-import { applyExerciseEdits } from '../lib/exerciseBatchEdit';
+import { commitExerciseEdits, previewReach, type ExerciseEditing } from '../lib/exerciseEditScope';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { ProgramStructureBar } from './ProgramStructureBar';
@@ -61,7 +60,7 @@ export const ProgramOutline = forwardRef<ProgramOutlineHandle, {
   // the same revision-checked write as the exercise itself.
   const frozenDayIds = locks?.lockedDayIds;
   const editing = useMemo<Omit<ExerciseEditing, 'unsaved'>>(() => ({
-    saveAll: edits => onDraftChange(applyExerciseEdits(normalizedDraft, edits, exercises, frozenDayIds)),
+    saveAll: edits => onDraftChange(commitExerciseEdits(normalizedDraft, edits, exercises, frozenDayIds)),
     reach: (base, edited) => previewReach(normalizedDraft, base, edited, frozenDayIds, exercises)
   }), [exercises, frozenDayIds, normalizedDraft, onDraftChange]);
 

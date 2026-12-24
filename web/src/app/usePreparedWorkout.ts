@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Bootstrap } from '../types';
 import { api } from '../lib/api';
 import { nextWorkout } from '../lib/nextWorkout';
-import { clearPreparedWorkout, historyChanged, readPreparedWorkout, savePreparedWorkout } from '../lib/preparedWorkout';
+import { clearPreparedWorkout, planOutdated, readPreparedWorkout, savePreparedWorkout } from '../lib/preparedWorkout';
 
 export function usePreparedWorkout(data: Bootstrap | null, canPrepare: boolean) {
   const accountId = data?.account.id;
@@ -30,6 +30,6 @@ export function usePreparedWorkout(data: Bootstrap | null, canPrepare: boolean) 
   // Keep offline start available even if connectivity drops during a refresh.
   return {
     session: saved && (!canPrepare || saved.key === key) ? saved.session : null,
-    outdated: !!saved && historyChanged(saved.key, data?.resourceVersions?.history)
+    outdated: saved && planOutdated(saved.key, { gymId: data?.gym?.active.id, history: data?.resourceVersions?.history })
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft } from '../types';
-import { editableSnapshot, findOccurrences, previewReach, type UnsavedExercise } from './exerciseEditScope';
-import { applyExerciseEdits, mergeEditedFields, needsReview, pendingEdits, reviewDefaultScope } from './exerciseBatchEdit';
+import { commitExerciseEdits, editableSnapshot, findOccurrences, previewReach, type UnsavedExercise } from './exerciseEditScope';
+import { mergeEditedFields, needsReview, pendingEdits, reviewDefaultScope } from './exerciseBatchEdit';
 
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({
   repMin: 8, repMax: 10, targetRpe: 8, restSeconds: null, tempo: null, loadText: null, notes: null,
@@ -68,7 +68,7 @@ describe('pendingEdits', () => {
   });
 });
 
-describe('applyExerciseEdits', () => {
+describe('commitExerciseEdits', () => {
   it('leaves passed occurrences untouched while applying the edit to other pending days', () => {
     const value = draft();
     value.workouts.push(day('d3', 'A', [exercise('d3-squat', 'Squat')]));
@@ -77,7 +77,7 @@ describe('applyExerciseEdits', () => {
     expect(findOccurrences(value, base, 'block', lockedDayIds)).toHaveLength(1);
     expect(findOccurrences(value, base, 'program', lockedDayIds)).toHaveLength(1);
 
-    const next = applyExerciseEdits(value, [{ base, edited: { ...base, notes: 'Belt' }, scope: 'program' }], [], lockedDayIds);
+    const next = commitExerciseEdits(value, [{ base, edited: { ...base, notes: 'Belt' }, scope: 'program' }], [], lockedDayIds);
     expect(find(next, 'd1-squat').notes).toBe('Belt');
     expect(next.workouts[1]).toBe(value.workouts[1]);
     expect(find(next, 'd3-squat').notes).toBe('Belt');
@@ -87,7 +87,7 @@ describe('applyExerciseEdits', () => {
     const value = draft();
     const pending = edits(value, [['d1-squat', { restSeconds: 180 }], ['d1-bench', { notes: 'Pause' }], ['d1-dead', { restSeconds: 240 }]]);
 
-    const next = applyExerciseEdits(value, pending.map(item => ({
+    const next = commitExerciseEdits(value, pending.map(item => ({
       base: item.base, edited: item.edited,
       scope: item.base.lineId === 'd1-squat' ? 'block' : 'occurrence'
     })), []);
@@ -102,9 +102,45 @@ describe('applyExerciseEdits', () => {
   it('carries only the chosen fields: the note travels while the rest timer stays on this workout', () => {
     const value = draft();
     const base = find(value, 'd1-squat');
-    const next = applyExerciseEdits(value, [{ base, edited: { ...base, notes: 'Brace', restSeconds: 180 }, scope: 'program', carry: ['notes'] }], []);
+    const next = commitExerciseEdits(value, [{ base, edited: { ...base, notes: 'Brace', restSeconds: 180 }, scope: 'program', carry: ['notes'] }], []);
     expect(find(next, 'd1-squat')).toMatchObject({ notes: 'Brace', restSeconds: 180 });
     expect(find(next, 'd2-squat')).toMatchObject({ notes: 'Brace', restSeconds: 90 });
+  });
+});
+
+describe('one movement twice on a day', () => {
+  const twice = () => {
+    const value = draft();
+    value.workouts[0].exercises.push(exercise('d1-backoff', 'Squat', { restSeconds: 60 }));
+    return value;
+  };
+  const both = (value: ProgramDraft, first: Partial<DraftExercise>, second: Partial<DraftExercise>) =>
+    edits(value, [['d1-squat', first], ['d1-backoff', second]])
+      .map(item => ({ base: item.base, edited: item.edited, scope: 'program' as const }));
+
+  it('keeps each one\'s own change and gives it the other\'s, in whichever order they are saved', () => {
+    const value = twice();
+    const pending = both(value, { notes: 'Belt', restSeconds: 180 }, { restSeconds: 45 });
+    for (const ordered of [pending, [...pending].reverse()]) {
+      const next = commitExerciseEdits(value, ordered, []);
+      expect(find(next, 'd1-squat')).toMatchObject({ notes: 'Belt', restSeconds: 180 });
+      expect(find(next, 'd1-backoff')).toMatchObject({ notes: 'Belt', restSeconds: 45 });
+    }
+  });
+
+  it('keeps the sets each was given', () => {
+    const value = twice();
+    const [heavy, light] = [[set({ repMin: 5, repMax: 5 })], [set({ repMin: 15, repMax: 15 }), set()]];
+    const next = commitExerciseEdits(value, both(value, { sets: heavy }, { sets: light, notes: 'Easy' }), []);
+    expect(find(next, 'd1-squat')).toMatchObject({ sets: heavy, notes: 'Easy' });
+    expect(find(next, 'd1-backoff').sets).toEqual(light);
+  });
+
+  it('keeps the link one gave the other', () => {
+    const value = twice();
+    const next = commitExerciseEdits(value, both(value, { exerciseId: 'squat' }, { restSeconds: 45 })
+      .map(edit => ({ ...edit, scope: 'occurrence' as const })), []);
+    expect(find(next, 'd1-backoff')).toMatchObject({ exerciseId: 'squat', restSeconds: 45 });
   });
 });
 

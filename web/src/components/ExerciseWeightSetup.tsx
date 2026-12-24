@@ -64,6 +64,8 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
   /** The rule the last save replaced. */
   const [undo, setUndo] = useState<LoadRule | null>(null);
   const latest = useRef(initial);
+  /** The exercise's own rule as Setup opened, or as Undo or Use default last left it. */
+  const existing = useRef(ownRule(initial));
   /** Out of sight, so a failure has to be said somewhere else. */
   const away = useRef(false);
   const refreshDue = useRef(false);
@@ -114,7 +116,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
     setProblem('');
     const read = readDraft(next, unit);
     if ('problem' in read) { autosave.discard(); return; }
-    const rule = ruleToKeep(read.rule, inheritedRule(latest.current));
+    const rule = ruleToKeep(read.rule, inheritedRule(latest.current), existing.current);
     if (next.mode === draft.mode) autosave.push(rule);
     else autosave.hold(rule);
   }
@@ -127,6 +129,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
   }
 
   function replace(rule: LoadRule) {
+    existing.current = rule;
     setDraft(draftOf(rule, inheritedRule(latest.current), unit));
     setProblem('');
     autosave.push(rule);
@@ -136,7 +139,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
   // The heading answers for what is on screen, whether or not it has been sent yet.
   const read = readDraft(draft, unit);
   const inherited = inheritedRule(settings);
-  const own = isOwnRule('rule' in read ? ruleToKeep(read.rule, inherited) : ownRule(settings));
+  const own = isOwnRule('rule' in read ? ruleToKeep(read.rule, inherited, existing.current) : ownRule(settings));
   const canUndo = undo && (state === 'saved' || state === 'idle') && !(own && sameRule(undo, INHERIT));
   const conflict = failure instanceof ApiError && failure.conflict;
   return <section className="weight-setup" aria-label="Weight steps">

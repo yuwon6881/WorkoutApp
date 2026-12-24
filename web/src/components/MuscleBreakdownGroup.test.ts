@@ -25,8 +25,9 @@ describe('MuscleBreakdownGroup', () => {
       title: 'Upper body',
       muscles: [sampleMuscle],
       peak: 5.5,
-      activeMuscle: 'Chest',
-      onSelect: vi.fn(),
+      activeMuscle: null,
+      openMuscle: 'Chest',
+      onToggle: vi.fn(),
       onHover: vi.fn(),
       onExercise: vi.fn()
     }));
@@ -45,5 +46,22 @@ describe('MuscleBreakdownGroup', () => {
     expect(markup).toContain('Incline Dumbbell Press');
     expect(markup).toContain('Push-up');
     expect(markup).toContain('Dip (Machine)');
+  });
+
+  it('marks the muscle picked on the figure without unfolding its lifts', () => {
+    const markup = renderToStaticMarkup(createElement(MuscleBreakdownGroup, {
+      title: 'Upper body',
+      muscles: [sampleMuscle],
+      peak: 5.5,
+      activeMuscle: 'Chest',
+      openMuscle: null,
+      onToggle: vi.fn(),
+      onHover: vi.fn(),
+      onExercise: vi.fn()
+    }));
+
+    expect(markup).toContain('is-active');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain('Barbell Bench Press');
   });
 });

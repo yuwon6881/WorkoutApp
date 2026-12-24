@@ -278,6 +278,12 @@ export default function App() {
     finally { setStarting(false); }
   }
 
+  /** Weights, gyms or custom exercises changed: the library is read again with what they now say. */
+  async function refreshCatalog() {
+    await app.reloadAfterChange();
+    await app.ensureResources(['catalog'], true);
+  }
+
   async function openExercise(id: string) {
     const key = id.trim().toLowerCase();
     const existing = data!.exercises.find(candidate => candidate.id === id || candidate.name.toLowerCase() === key || candidate.slug.toLowerCase() === key || candidate.aliases.some(alias => alias.toLowerCase() === key));
@@ -396,7 +402,7 @@ export default function App() {
           message="An earlier workout has local changes that need review. They have not been applied to the current workout."
           action={{ label: 'Review saved workout', onClick: () => { setReviewRecovery(true); setTraining(true); } }} />}
         {(!online || (app.unconfirmed && !loading)) && <CardFeedback tone="info" icon={WifiOff} className="shell-banner"
-          message={prepared && outdated ? 'Offline. Showing saved data; saved targets use older history.' : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}
+          message={prepared && outdated ? `Offline. Showing saved data; saved targets ${outdated === 'gym' ? 'were planned for another gym' : 'use older history'}.` : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}
           actions={<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Retry</Button>} />}
         {actionError && <CardFeedback className="shell-banner" title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
@@ -418,7 +424,7 @@ export default function App() {
               onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}
             {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
             {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} unit={data.preferences.unit} onOpen={setExerciseDetail} onChanged={app.reload} />}
-            {tab === 'settings' && <SettingsView section={settingsSection} onSection={setSettingsSection} account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }}
+            {tab === 'settings' && <SettingsView section={settingsSection} onSection={setSettingsSection} account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={refreshCatalog}
               version={__APP_VERSION__}
               onDevicePreferences={app.setDevicePreferences} onPreferences={app.savePreferences} notify={setToast} onSignOut={async () => { await app.signOut(); }}
               preferencePending={app.preferencePending} onRetryPreferences={app.retryPreferences} onRevertPreferences={app.revertPreferences} />}
@@ -444,7 +450,7 @@ export default function App() {
               onRecoveryChange={record => { app.setRecovery(record); if (!record) setReviewRecovery(false); }} onSaved={completion.onWorkoutSaved} onClose={() => setTraining(false)}
               advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
               notificationSetLogging={app.devicePreferences.notificationSetLogging}
-              onCatalogChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }} onOpenExercise={id => { void openExercise(id); }}
+              onCatalogChanged={refreshCatalog} onOpenExercise={id => { void openExercise(id); }}
               onFinish={completion.onWorkoutFinish} onFinishReview={handleFinishReview} onConflict={handleFinishConflict}
               onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); setTraining(false); await app.reload(); }} />
           ) : null}
@@ -457,7 +463,7 @@ export default function App() {
       catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} sync={detailSync} onReviewSync={reviewFinishSync} onClose={completion.closeDetail}
       onExercise={id => { void openExercise(id); }}
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
-    {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} notify={setToast} onChanged={async () => { await app.reload(); await app.ensureResources(['catalog'], true); }} />}
+    {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} notify={setToast} onChanged={refreshCatalog} />}
     {appUpdate.ready && !training && !workoutSession?.active && <div className="update-banner" role="status">
       <span className="update-banner-copy"><RefreshCw size={15} aria-hidden="true" />A new version of Workout is ready.</span>
       <Button variant="primary" onClick={appUpdate.apply}>Reload</Button>

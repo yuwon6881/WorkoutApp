@@ -5,7 +5,8 @@ import type { SaveQueue } from '../lib/queue';
 import { completedSets, plannedSets } from '../lib/training';
 import { withLiveAdjustment, withLoggedSetEdit } from '../lib/liveAdjustment';
 import { useFillProvenance } from './useFillProvenance';
-import { withLoadGrid } from '../lib/exerciseLoadGrid';
+import { exerciseLoadGrid, withLoadGrid } from '../lib/exerciseLoadGrid';
+import { useLoadGridChanges } from './useLoadGridChanges';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import { useTrackRir } from '../lib/trackRir';
 import { exerciseListChanged, indexAfterMove, indexAfterRemoval, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
@@ -236,13 +237,23 @@ export function Workout({
     if (isAccountCurrent && !isAccountCurrent(accountId)) return;
     const grid = { stepKg: settings.loadStepKg, availableLoadsKg: settings.availableLoadsKg };
     // Written onto the draft, so every control and a restored draft step against it too.
-    const withGrid = withLoadGrid(loadBand.shown, exerciseId, grid);
-    const next = withGrid.exercises.reduce((current, exercise, index) => exercise.exerciseId === exerciseId
-      ? withLiveAdjustment(current, index, null, grid, trackRir, written.current.filled, written.current.copied, false, written.current.manual)
-      : current, withGrid);
+    const next = aimedAtNewWeights(withLoadGrid(loadBand.shown, exerciseId, grid), new Set([exerciseId]));
     if (next !== loadBand.shown) await change(next);
     await onCatalogChanged?.();
   }
+
+  /// Moves untouched sets onto the weights their exercise has now; a typed or logged set is left alone.
+  function aimedAtNewWeights(base: Session, exerciseIds: ReadonlySet<string>): Session {
+    return base.exercises.reduce((current, exercise, index) => exercise.exerciseId && exerciseIds.has(exercise.exerciseId)
+      ? withLiveAdjustment(current, index, null, exerciseLoadGrid(exercise, exercises, preferences.unit), trackRir,
+        written.current.filled, written.current.copied, false, written.current.manual)
+      : current, base);
+  }
+
+  useLoadGridChanges(draft, !finishIntentAt && !recoveryConflict, exerciseIds => {
+    const next = aimedAtNewWeights(loadBand.shown, exerciseIds);
+    if (next !== loadBand.shown) void change(next);
+  });
 
   async function toggle(ei: number, si: number, expectedDraft?: Session) {
     // Logging a set while the clock is stopped would count work that the elapsed time excludes.

@@ -30,15 +30,30 @@ export function withUpdatedLoadGrids(draft: Session, server: Session): Session {
   const exercises = draft.exercises.map(exercise => {
     const remote = server.exercises.find(item => item.id === exercise.id);
     if (!remote || !hasGrid(remote)) return exercise;
-    const sameStep = exercise.loadStepKg === remote.loadStepKg;
-    const sameLoads = (exercise.availableLoadsKg?.length ?? 0) === (remote.availableLoadsKg?.length ?? 0)
-      && (exercise.availableLoadsKg ?? []).every((value, index) => value === remote.availableLoadsKg?.[index]);
-    if (sameStep && sameLoads) return exercise;
+    if (sameGrid(exercise, remote)) return exercise;
     changed = true;
     return { ...exercise, loadStepKg: remote.loadStepKg, availableLoadsKg: remote.availableLoadsKg };
   });
   return changed ? { ...draft, exercises } : draft;
 }
+
+/** The library exercises whose weights differ between two reads of one workout. A row that had no grid
+ * yet, or now holds another exercise, has not changed weights. */
+export function movedLoadGrids(before: Session, after: Session): Set<string> {
+  const moved = new Set<string>();
+  if (before === after) return moved;
+  const known = new Map(before.exercises.filter(hasGrid).map(exercise => [exercise.id, exercise]));
+  for (const exercise of after.exercises) {
+    const earlier = known.get(exercise.id);
+    if (exercise.exerciseId && earlier?.exerciseId === exercise.exerciseId && hasGrid(exercise) && !sameGrid(earlier, exercise))
+      moved.add(exercise.exerciseId);
+  }
+  return moved;
+}
+
+const sameGrid = (a: SessionExercise, b: SessionExercise) => a.loadStepKg === b.loadStepKg
+  && (a.availableLoadsKg?.length ?? 0) === (b.availableLoadsKg?.length ?? 0)
+  && (a.availableLoadsKg ?? []).every((value, index) => value === b.availableLoadsKg?.[index]);
 
 const hasGrid = (exercise: SessionExercise) => exercise.loadStepKg != null || Boolean(exercise.availableLoadsKg?.length);
 

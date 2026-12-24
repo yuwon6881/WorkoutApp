@@ -3,6 +3,7 @@ import { Dumbbell, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { DraftExercise, Exercise } from '../types';
 import { ApiError, api } from '../lib/api';
 import { getPlannedMuscleCredits } from '../lib/programMuscles';
+import { MAX_EXERCISES_PER_WORKOUT } from '../lib/programLimits';
 import { validateName, validateTemplateDraft } from '../lib/validation';
 import { moveLine, pairLines, removeLine, unlinkLine } from '../lib/supersets';
 import { editWorkoutDraft, libraryExercise, withRestoredExercise, workoutDraftSnapshot, type WorkoutDraft } from '../lib/workoutEditorDraft';
@@ -70,6 +71,7 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
     // One movement added opens to be set up; several stay a list to go through.
     openExercise(pickerAdded.length === 0 ? added.lineId : null);
     setPickerAdded(current => [...current, id]);
+    if (draft.exercises.length + 1 >= MAX_EXERCISES_PER_WORKOUT) setPickerOpen(false);
   }
 
   async function restoreWorkout() {
@@ -177,7 +179,9 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
             />;
           }}</ExerciseGroupList>
           <div className="ids-add-exercise-row">
-            <Button variant="secondary" className="ids-add-exercise-button" onClick={openPicker}>
+            <Button variant="secondary" className="ids-add-exercise-button" onClick={openPicker}
+              disabled={draft.exercises.length >= MAX_EXERCISES_PER_WORKOUT}
+              title={draft.exercises.length >= MAX_EXERCISES_PER_WORKOUT ? `A workout holds up to ${MAX_EXERCISES_PER_WORKOUT} exercises` : undefined}>
               <Plus size={16} aria-hidden="true" /><span>Add exercise</span>
             </Button>
           </div>

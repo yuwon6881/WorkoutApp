@@ -26,10 +26,6 @@ export function getSupersetGroup(sequenceGroup?: string | null): string {
   return match ? match[0].toUpperCase() : '';
 }
 
-export function isSuperset(sequenceGroup?: string | null): boolean {
-  return getSupersetGroup(sequenceGroup).length > 0;
-}
-
 export function getSupersetPartners<T extends ExerciseWithGroup>(
   currentId: string,
   exercises: T[]
@@ -79,25 +75,60 @@ const byLine = <T extends ExerciseLine>(exercises: T[], change: (rows: (T & { id
   return exercises.map(exercise => ({ ...exercise, sequenceGroup: groups.get(exercise.lineId) ?? '' }));
 };
 
-export const pairLines = <T extends ExerciseLine>(exercises: T[], lineA: string, lineB: string): T[] =>
-  byLine(exercises, rows => pairExercises(rows, lineA, lineB));
+/// Brings a superset's members together where its first one stands, since they are trained back to
+/// back. One that is `joining` goes last, wherever it came from.
+function gathered<T extends ExerciseLine>(exercises: T[], group: string, joining?: string): T[] {
+  const inGroup = (exercise: T) => getSupersetGroup(exercise.sequenceGroup) === group;
+  const settled = exercises.filter(exercise => inGroup(exercise) && exercise.lineId !== joining);
+  if (!settled.length) return exercises;
+  const from = exercises.indexOf(settled[0]);
+  const outside = (list: T[]) => list.filter(exercise => !inGroup(exercise));
+  return regroup([...outside(exercises.slice(0, from)), ...settled,
+    ...exercises.filter(exercise => exercise.lineId === joining), ...outside(exercises.slice(from))], group);
+}
 
-export const unlinkLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
-  byLine(exercises, rows => unlinkExercise(rows, line));
+/// Pairs two of an editor's exercises. The one joining goes straight after the superset it joins;
+/// where neither was paired, the later one moves up to follow the earlier.
+export function pairLines<T extends ExerciseLine>(exercises: T[], lineA: string, lineB: string): T[] {
+  const groupOf = (list: T[], line: string) => getSupersetGroup(list.find(exercise => exercise.lineId === line)?.sequenceGroup);
+  const [before, other] = [groupOf(exercises, lineA), groupOf(exercises, lineB)];
+  if (before && before === other) return exercises;
+  const paired = byLine(exercises, rows => pairExercises(rows, lineA, lineB));
+  const group = groupOf(paired, lineA);
+  if (!group) return exercises;
+  return gathered(paired, group, before ? lineB : other ? lineA : undefined);
+}
+
+/// Takes an exercise out of its superset. One from the middle goes after the partners that stay
+/// paired, so they are still next to each other.
+export function unlinkLine<T extends ExerciseLine>(exercises: T[], line: string): T[] {
+  const group = getSupersetGroup(exercises.find(exercise => exercise.lineId === line)?.sequenceGroup);
+  const unlinked = byLine(exercises, rows => unlinkExercise(rows, line));
+  return group ? gathered(unlinked, group) : unlinked;
+}
 
 /// Takes an exercise out, leaving no partner behind paired with nothing.
 export const removeLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
   unlinkLine(exercises, line).filter(exercise => exercise.lineId !== line);
 
-/// Moves an exercise one place up or down. Supersets keep their members, numbered in the new order.
+/// Moves an exercise one place up or down. A superset stays in one piece: a partner changes places
+/// inside it, at its edge the whole superset moves, and an exercise beside it steps over all of it.
 export function moveLine<T extends ExerciseLine>(exercises: T[], line: string, by: -1 | 1): T[] {
-  const from = exercises.findIndex(exercise => exercise.lineId === line);
-  const to = from + by;
-  if (from < 0 || to < 0 || to >= exercises.length) return exercises;
-  const moved = [...exercises];
-  [moved[from], moved[to]] = [moved[to], moved[from]];
-  const group = getSupersetGroup(moved[to].sequenceGroup);
-  return group && group === getSupersetGroup(moved[from].sequenceGroup) ? regroup(moved, group) : moved;
+  const runs = adjacentSupersets(exercises);
+  const at = runs.findIndex(run => run.some(exercise => exercise.lineId === line));
+  if (at < 0) return exercises;
+  const inside = runs[at].findIndex(exercise => exercise.lineId === line);
+  const moved = runs[at][inside + by] ? swapped(runs[at], inside, inside + by) : undefined;
+  if (!moved && !runs[at + by]) return exercises;
+  const next = (moved ? runs.map((run, index) => index === at ? moved : run) : swapped(runs, at, at + by)).flat();
+  const group = getSupersetGroup(runs[at][inside].sequenceGroup);
+  return group ? regroup(next, group) : next;
+}
+
+function swapped<T>(items: T[], from: number, to: number): T[] {
+  const next = [...items];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
 }
 
 /// Exercises in order, with neighbours of one superset gathered into one run.

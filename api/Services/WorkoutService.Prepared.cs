@@ -52,7 +52,7 @@ public sealed partial class WorkoutService
         foreach (var row in sets) db.Entry(row).State = EntityState.Detached;
         foreach (var row in exercises) db.Entry(row).State = EntityState.Detached;
         var views = await WorkoutViewBuilder.BuildViews(db, [session], exercises, sets, ct);
-        var view = (await WithLoadGrids(views, ct))[session.Id];
+        var view = (await WithLoadGrids(views, ct, new Dictionary<Guid, Guid?> { [session.Id] = gymId }))[session.Id];
 
         db.PreparedWorkouts.Add(new PreparedWorkout
         {

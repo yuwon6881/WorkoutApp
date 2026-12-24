@@ -21,6 +21,11 @@ public sealed partial class ProgramEditorService
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var program = await db.Programs.SingleOrDefaultAsync(candidate => candidate.Id == id, ct);
         Validation.Require(program is not null, "That program no longer exists.", 404);
+        if (await AlreadySaved(id, input, ct))
+        {
+            await gate.Commit(ct);
+            return await programs.Get(id, ct);
+        }
         Validation.Require(input.Revision == program!.Revision,
             "This program changed on another device. Refresh and try again.", 409);
 
@@ -77,7 +82,7 @@ public sealed partial class ProgramEditorService
         program.Weeks = final.Max(day => day.Week);
         program.Revision++;
         await new ProgramPhaseSync(db).Sync(program, final, ct);
-        await templates.Receipt(input.IdempotencyId, ct);
+        RecordEdit(id, input);
         await db.SaveChangesAsync(ct);
 
         if (locks.RunInProgress) await ReconcileRun(program, final, removedIds, ct);

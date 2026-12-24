@@ -409,7 +409,7 @@ public class ProgramEditActiveTests
     // ---------------------------------------------------------------- concurrency, identity, tenancy
 
     [Fact]
-    public async Task A_stale_revision_and_a_replayed_request_are_rejected()
+    public async Task A_stale_revision_is_rejected_and_a_repeated_request_is_found_saved()
     {
         await using var rig = await Ready();
         var program = await Active(rig);
@@ -418,7 +418,11 @@ public class ProgramEditActiveTests
         var saved = await rig.H.ProgramEditor.UpdateProgram(program.Id, stale, default);
         Assert.Equal("First", Day(saved, "First").Name);
 
-        await Refused(rig.H.ProgramEditor.UpdateProgram(program.Id, stale, default));
+        // The answer to a save can be lost on the way back; asking again is told it was saved, once.
+        var replayed = await rig.H.ProgramEditor.UpdateProgram(program.Id, stale, default);
+        Assert.Equal(saved.Revision, replayed.Revision);
+        Assert.Equal(saved.Workouts.Select(day => (day.Id, day.Name, day.Revision)), replayed.Workouts.Select(day => (day.Id, day.Name, day.Revision)));
+        await Refused(rig.H.ProgramEditor.UpdateProgram(program.Id, stale with { IdempotencyId = Guid.NewGuid() }, default));
 
         // A refresh that resends identical content is a no-op, not an error.
         var again = await rig.H.ProgramEditor.UpdateProgram(program.Id, stale with { Revision = saved.Revision }, default);
@@ -430,6 +434,20 @@ public class ProgramEditActiveTests
         Assert.Contains("already saved", error.Message);
         Assert.DoesNotContain((await rig.H.Programs.Get(program.Id, default)).Workouts, day => day.Name == "Second");
         await Refused(rig.H.ProgramEditor.UpdateProgram(program.Id, stale with { Revision = null, IdempotencyId = Guid.NewGuid() }, default));
+    }
+
+    [Fact]
+    public async Task An_added_day_is_added_once_however_often_the_save_is_repeated()
+    {
+        await using var rig = await Ready();
+        var program = await Active(rig);
+        var edit = With(program, days => [.. days, NewDay(3, "W3 C", rig.Bench, 3)]);
+
+        await rig.H.ProgramEditor.UpdateProgram(program.Id, edit, default);
+        var again = await rig.H.ProgramEditor.UpdateProgram(program.Id, edit, default);
+
+        Assert.Equal(program.Workouts.Count + 1, again.Workouts.Count);
+        Assert.Single(again.Workouts, day => day.Name == "W3 C");
     }
 
     [Fact]

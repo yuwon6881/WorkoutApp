@@ -103,7 +103,7 @@ test('an activated program can be edited while its passed days stay locked, and 
     await expect(page.getByRole('tab', { name: 'Block 1 (has passed days)' })).toBeVisible();
     const editedName = `${programName} edited`;
     // The save bar arrives with the first edit, so an untouched plan is all plan.
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save program', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reorder Lower A', exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Reorder Upper A/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Actions for week 1' })).toHaveCount(0);
@@ -120,8 +120,8 @@ test('an activated program can be edited while its passed days stay locked, and 
     await page.getByLabel('Program name').fill(editedName);
     await page.getByRole('button', { name: 'Add week' }).click();
     await page.getByRole('button', { name: /^Duplicate Week 1/ }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save program', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Save program', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
 
     const saved = await (await page.request.get(`/api/programs/${programId}`)).json();
@@ -211,7 +211,7 @@ test('a day still ahead moves to another week or becomes a rest day', async ({ p
     await page.getByRole('button', { name: 'Actions for Resting day', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Make it a rest day', exact: true }).click();
     await page.getByRole('dialog', { name: 'Make this a rest day?' }).getByRole('button', { name: 'Clear workout and make rest day', exact: true }).click();
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await page.getByRole('button', { name: 'Save program', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
 
     const saved = await (await page.request.get(`/api/programs/${programId}`)).json();

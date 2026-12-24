@@ -15,14 +15,15 @@ public static class PerformanceEndpoints
             var (program, next) = await programs.UpNext(ct);
             var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();
             var activeWorkout = await workouts.Active(ct);
+            var gym = await GymProfiles.Launch(db, ct);
             return new {
-                resourceVersions = ResourceVersions.For(generation, user.Unit),
+                resourceVersions = ResourceVersions.For(generation, user.Unit, gym?.Active.Id == user.ActiveGymProfileId ? null : gym?.Active.Id),
                 account = new { user.Id, displayName = user.DisplayName },
                 preferences = new { user.Unit, user.Theme, user.RestSeconds, user.RestAlerts, user.TrackRir },
                 activeWorkout, activeProgram = program, nextWorkout = next,
                 workoutHero = await WorkoutHeroReadService.Get(db, next?.Id, activeWorkout, ct),
                 imports = RetiredImports.None,
-                gym = await GymProfiles.Launch(db, ct),
+                gym,
                 navigationCounts = new { programs = await db.Programs.CountAsync(ct), templates = await db.Templates.CountAsync(day => day.ProgramId == null, ct) }
             };
         });

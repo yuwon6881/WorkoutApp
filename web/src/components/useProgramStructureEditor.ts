@@ -8,11 +8,13 @@ import {
   emptyWeekDay,
   ensureStructureIds,
   groupWeeks,
+  landingSide,
   orderedBlocks,
   renumberDraft,
   blockIndex,
   type Week
 } from '../lib/programDraftWeeks';
+import { renumberBlockNames } from '../lib/blockNames';
 import type { AddWeekMode } from './AddWeekModal';
 import { MAX_DAYS_PER_WEEK } from '../lib/programLimits';
 import { NO_LOCKS, hasLocks, type ProgramEditLocks } from '../lib/programEditLocks';
@@ -133,15 +135,13 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
       cancelWeekDrag();
       return;
     }
-    const insertionIndex = side === 'before' ? toIndex : toIndex + 1;
+    const insertionIndex = landingSide(from, to, side) === 'before' ? toIndex : toIndex + 1;
     const ordered = [...weeks];
     const [moved] = ordered.splice(fromIndex, 1);
-    let targetIndex = fromIndex < insertionIndex ? insertionIndex - 1 : insertionIndex;
-    if (fromIndex < toIndex && side === 'before' && toIndex === fromIndex + 1) targetIndex = toIndex;
+    const targetIndex = fromIndex < insertionIndex ? insertionIndex - 1 : insertionIndex;
     ordered.splice(targetIndex, 0, moved);
     setSelectedWeek(targetIndex + 1);
     cancelWeekDrag();
-    if (targetIndex === fromIndex) return;
     setMovedWeek({ from: fromIndex + 1, to: targetIndex + 1 });
     void onDraftChange(renumberDraft(normalizedDraft, ordered));
   }, [canMoveWeek, cancelWeekDrag, normalizedDraft, onDraftChange, weeks]);
@@ -153,8 +153,8 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     reordered.splice(to, 0, moved);
     const orderedWeeks = reordered.flatMap(block => block.weeks);
     setSelectedWeek(orderedWeeks.findIndex(entry => entry.weekId === week?.weekId) + 1);
-    void onDraftChange(renumberDraft(normalizedDraft, orderedWeeks));
-  }, [blocks, canMoveBlock, normalizedDraft, onDraftChange, week?.weekId]);
+    void onDraftChange(renumberDraft(normalizedDraft, renumberBlockNames(orderedWeeks, blockPositionFixed)));
+  }, [blockPositionFixed, blocks, canMoveBlock, normalizedDraft, onDraftChange, week?.weekId]);
 
   const addBlock = useCallback(() => {
     if (weeks.length >= 104 || totalDayCount >= 400) return;
@@ -189,8 +189,8 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     const remaining = weeks.filter(entry => entry.blockId !== blockId);
     setDeleteConfirmBlock(null);
     setSelectedWeek(Math.max(1, index));
-    void onDraftChange(renumberDraft(normalizedDraft, remaining));
-  }, [blocks, canDeleteBlock, normalizedDraft, onDraftChange, weeks]);
+    void onDraftChange(renumberDraft(normalizedDraft, renumberBlockNames(remaining, blockPositionFixed)));
+  }, [blockPositionFixed, blocks, canDeleteBlock, normalizedDraft, onDraftChange, weeks]);
 
   const lastBlockWeek = selectedBlockWeeks.at(-1) ?? week;
   /// Whether a week holding that many days still fits the program.
@@ -234,8 +234,9 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     pendingFocusWeek.current = nextSelectedWeek;
     setDeleteConfirmWeek(null);
     setSelectedWeek(nextSelectedWeek);
-    void onDraftChange(renumberDraft(normalizedDraft, remainingWeeks));
-  }, [canDeleteWeek, normalizedDraft, onDraftChange, weeks]);
+    // The last week of a block takes the block with it, so the ones after it move up a number.
+    void onDraftChange(renumberDraft(normalizedDraft, renumberBlockNames(remainingWeeks, blockPositionFixed)));
+  }, [blockPositionFixed, canDeleteWeek, normalizedDraft, onDraftChange, weeks]);
 
   const addDay = useCallback((restDay: boolean) => {
     if (!week || weekSealed(week) || week.days.length >= MAX_DAYS_PER_WEEK || totalDayCount >= 400) return;
@@ -301,7 +302,7 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
 
   const confirmRestConversion = useCallback(() => {
     const day = week?.days.find(entry => entry.lineId === restConfirmDay);
-    if (day) void onDayChange({ ...day, isRestDay: true, name: 'Rest day', focus: null, notes: null, exercises: [] });
+    if (day) void onDayChange({ ...day, isRestDay: true, name: 'Rest day', focus: null, notes: null, repeatGroup: null, exercises: [] });
     setRestConfirmDay(null);
   }, [onDayChange, restConfirmDay, week?.days]);
 

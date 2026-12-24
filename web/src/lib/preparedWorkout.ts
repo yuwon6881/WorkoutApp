@@ -4,13 +4,15 @@ export type PreparedWorkout = { session: Session; startBy: string };
 type StoredWorkout = PreparedWorkout & { accountId: string; savedAt: number; key: string };
 const storageKey = 'workout-prepared-next-v1';
 
-// The first element of the saved preparation key contains the server resource versions.
-export function historyChanged(key: string, current?: string): boolean {
-  if (!current) return false;
+/// Why a saved plan's targets no longer describe this account: they were planned for another gym's
+/// weights, or before newer training. The key it was saved under holds the server's resource
+/// versions first and the gym in use third; anything unknown on either side has not changed.
+export function planOutdated(key: string, now: { gymId?: string; history?: string }): 'gym' | 'history' | null {
   try {
-    const previous = JSON.parse(key)?.[0]?.history;
-    return typeof previous === 'string' && previous !== current;
-  } catch { return false; }
+    const [versions, , gymId] = JSON.parse(key) as [{ history?: unknown } | null, unknown, unknown];
+    if (typeof gymId === 'string' && now.gymId && gymId !== now.gymId) return 'gym';
+    return typeof versions?.history === 'string' && now.history && versions.history !== now.history ? 'history' : null;
+  } catch { return null; }
 }
 
 export function readPreparedWorkout(accountId: string, templateId: string): StoredWorkout | null {

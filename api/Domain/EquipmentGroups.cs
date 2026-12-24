@@ -3,7 +3,8 @@ namespace Workout.Api.Domain;
 /// The kinds of equipment a lifter can give one account-wide load rule. Groups come from the
 /// exercise's equipment field and load model, never from its name. Everything loaded with plates
 /// on a bar, sleeve, held directly, or added to bodyweight shares the Barbell group.
-/// Machines have no group: each machine's stack differs, so they are set per exercise.
+/// Weight-stack machines have no group, whatever they move: each one's stack differs, and an assisted
+/// pull-up's help comes off that stack rather than out of the plate rack, so they are set per exercise.
 public static class EquipmentGroups
 {
     public const string Barbell = "barbell";
@@ -37,6 +38,9 @@ public static class EquipmentGroups
         ["Medicine Ball"] = MedicineBall
     };
 
+    private static readonly HashSet<string> StackMachines = new(StringComparer.OrdinalIgnoreCase)
+        { "Machine", "Weight-Stack Machine" };
+
     public static readonly IReadOnlyList<string> All = [.. EquipmentByGroup.Keys];
 
     public static bool IsKnown(string? group) => group is not null && All.Contains(group);
@@ -45,9 +49,10 @@ public static class EquipmentGroups
     /// lifter can configure; such an exercise keeps its app default.
     public static string? For(string? equipment, string? loadModel)
     {
-        if (loadModel == LoadModels.FullBodyweight) return Barbell;
         if (loadModel is LoadModels.BodyweightContextOnly or LoadModels.RepsOnly) return null;
-        return GroupByEquipment.GetValueOrDefault((equipment ?? "").Trim());
+        var kind = (equipment ?? "").Trim();
+        if (loadModel == LoadModels.FullBodyweight && !StackMachines.Contains(kind)) return Barbell;
+        return GroupByEquipment.GetValueOrDefault(kind);
     }
 
     /// The step an exercise in this group uses when nobody has set one.

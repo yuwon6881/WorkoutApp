@@ -7,7 +7,7 @@ import { formatSets, orderBreakdownGroups, peakSets, RANGES } from '../lib/muscl
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { Select } from './ui/Select';
-import { MotionPanel, useReducedMotion } from './ui/Motion';
+import { MotionPanel } from './ui/Motion';
 import { BodyMap, MuscleDetail } from './BodyMap';
 import { MuscleBreakdownGroup } from './MuscleBreakdownGroup';
 import { MuscleCoverageSkeleton } from './MuscleCoverageSkeleton';
@@ -48,6 +48,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
   const [loading, setLoading] = useState(!cachedView);
   const [error, setError] = useState('');
   const [pinnedMuscle, setPinnedMuscle] = useState<string | null>(null);
+  const [openMuscle, setOpenMuscle] = useState<string | null>(null);
   const [hoveredMuscle, setHoveredMuscle] = useState<string | null>(null);
   const requestId = useRef(0);
   const activeMuscle = hoveredMuscle ?? pinnedMuscle;
@@ -102,22 +103,20 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
     return () => controller.abort();
   }, [range, retry, timeZone, refreshKey, unconfirmed, cacheKey, scope]);
 
-  /// Tapping a muscle pins it, which is how a touch device reads the same stats a pointer gets by
-  /// hovering. A pinned muscle stays until it is tapped again.
+  /// Tapping a muscle on the figure pins it, which is how a touch device reads the same stats a
+  /// pointer gets by hovering. It marks the muscle's row but never opens it: a tap in one card does
+  /// not unfold another.
   const selectMuscle = useCallback((muscleName: string) => {
     setPinnedMuscle(current => (current === muscleName ? null : muscleName));
     setHoveredMuscle(current => (current === muscleName && pinnedMuscle === muscleName ? null : current));
   }, [pinnedMuscle]);
 
-  const reducedMotion = useReducedMotion();
-  /** Pins a muscle (never toggling it off) and brings its breakdown row into view. */
-  const showMuscle = useCallback((muscleName: string) => {
-    setPinnedMuscle(muscleName);
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-breakdown-muscle="${CSS.escape(muscleName)}"]`)
-        ?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-    });
-  }, [reducedMotion]);
+  /// A breakdown row opens its own contributing lifts, and shows the muscle on the figure while it is open.
+  const toggleRow = useCallback((muscleName: string) => {
+    const next = openMuscle === muscleName ? null : muscleName;
+    setOpenMuscle(next);
+    setPinnedMuscle(next);
+  }, [openMuscle]);
 
   return (
     <div className="muscle-balance-page">
@@ -174,18 +173,10 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
               <span className="muscle-balance-stat-label">Trained groups</span>
               <strong className="muscle-balance-stat-value">{trained.length > 0 ? `${trained.length} of ${muscles.length}` : '—'}</strong>
             </div>
-            {trained[0] ? (
-              <Button presentation="plain" className="muscle-balance-stat-card muscle-balance-stat-action"
-                aria-label={`Top muscle: ${trained[0].muscle}. Show its sets`} onClick={() => showMuscle(trained[0].muscle)}>
-                <span className="muscle-balance-stat-label">Top muscle</span>
-                <strong className="muscle-balance-stat-value">{trained[0].muscle}</strong>
-              </Button>
-            ) : (
-              <div className="muscle-balance-stat-card">
-                <span className="muscle-balance-stat-label">Top muscle</span>
-                <strong className="muscle-balance-stat-value">—</strong>
-              </div>
-            )}
+            <div className="muscle-balance-stat-card">
+              <span className="muscle-balance-stat-label">Top muscle</span>
+              <strong className="muscle-balance-stat-value">{trained[0]?.muscle ?? '—'}</strong>
+            </div>
           </div>
 
           <div className="muscle-balance-main-grid">
@@ -227,7 +218,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
 
               {/* An empty window says so once, instead of a column of zero rows, and offers a longer one. */}
               {/* A muscle the lifter has open stays in place at zero, so clearing its history never removes what they were reading. */}
-              {view.totalSets === 0 && !pinnedMuscle ? (
+              {view.totalSets === 0 && !openMuscle ? (
                 <div className="muscle-breakdown-empty" role="status">
                   <p>No working sets logged in the {(RANGES.find(option => option.value === range)?.label ?? 'chosen period').toLowerCase()}. Each logged set counts toward the muscles it trains here.</p>
                   {range !== LONGEST_RANGE && <Button variant="secondary" onClick={() => setRange(LONGEST_RANGE)}>Show the last 3 months</Button>}
@@ -235,7 +226,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
               ) : (
                 <div className="muscle-breakdown-groups">
                   {breakdownGroups.map(group => <MuscleBreakdownGroup key={group.title} title={group.title} muscles={group.muscles} peak={maxMuscleSets}
-                    activeMuscle={pinnedMuscle} onSelect={selectMuscle} onHover={setHoveredMuscle} onExercise={onExercise} />)}
+                    activeMuscle={pinnedMuscle} openMuscle={openMuscle} onToggle={toggleRow} onHover={setHoveredMuscle} onExercise={onExercise} />)}
                 </div>
               )}
             </section>

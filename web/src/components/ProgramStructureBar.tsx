@@ -5,15 +5,9 @@ import { ChipScroller } from './ui/ChipScroller';
 import { useReducedMotion } from './ui/Motion';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { SortableWeekChip } from './SortableWeekChip';
-import { isBlockEmpty } from '../lib/programDraftWeeks';
+import { ownBlockName } from '../lib/blockNames';
+import { isBlockEmpty, landingSide } from '../lib/programDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
-
-/// Blocks are numbered by position. A name that says more ("Accumulation") follows the number, so a
-/// renamed block shows it, while "Block 2" or a placeholder is not repeated.
-function blockName(name: string): string {
-  const trimmed = name.trim();
-  return /^(block|program)?\s*\d*$/i.test(trimmed) ? '' : trimmed;
-}
 
 /// Block and week navigation. Every structural action for a block or a week lives on the chip it
 /// belongs to, so the bar carries the plan itself rather than a row of buttons beside it.
@@ -69,7 +63,7 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
           {blocks.map((block, index) => {
             const isSelected = block.id === week.blockId;
             const label = `Block ${index + 1}`;
-            const name = blockName(block.name);
+            const name = ownBlockName(block.name);
             const sealed = !readOnly && blockHasHistory(block);
             const canRemove = canDeleteBlock(index);
             const canMoveEarlier = canMoveBlock(index, index - 1);
@@ -153,11 +147,13 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
               </MenuItem>
             </MenuButton> : undefined}
             onDragStart={() => { setDraggedWeek(entry.week); setDropTarget(null); }}
-            onDragOver={(weekNumber, side) => setDropTarget(blockedDrop(weeks.findIndex(candidate => candidate.week === weekNumber)) ? null : { week: weekNumber, side })}
+            onDragOver={(weekNumber, side) => setDropTarget(blockedDrop(weeks.findIndex(candidate => candidate.week === weekNumber))
+              ? null : { week: weekNumber, side: landingSide(draggedWeek ?? entry.week, weekNumber, side) })}
             onDrop={(weekNumber, side) => {
               const from = draggedWeek ?? entry.week;
               const to = weekNumber ?? dropTarget?.week ?? entry.week;
-              if (from !== to && !lefts.current && stripRef.current) {
+              if (canMoveWeek(weeks.findIndex(candidate => candidate.week === from), weeks.findIndex(candidate => candidate.week === to))
+                && from !== to && stripRef.current) {
                 lefts.current = new Map([...stripRef.current.querySelectorAll<HTMLElement>('[data-import-week-chip]')]
                   .map(chip => [Number(chip.dataset.importWeekChip), chip.getBoundingClientRect().left]));
               }

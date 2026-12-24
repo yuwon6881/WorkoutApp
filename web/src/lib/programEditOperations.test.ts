@@ -87,6 +87,8 @@ function problems(draft: ProgramDraft): string[] {
       const members = day.exercises.filter(exercise => getSupersetGroup(exercise.sequenceGroup) === group);
       if (members.length < 2) found.push(`superset ${group} has one exercise`);
       if (members.some((member, index) => member.sequenceGroup !== `${group}${index + 1}`)) found.push(`superset ${group} is out of order`);
+      const first = day.exercises.indexOf(members[0]);
+      if (members.some((member, index) => day.exercises[first + index] !== member)) found.push(`superset ${group} is split up`);
     }
     for (const { exerciseId, sourceName, sets } of day.exercises) {
       const exercise = byId(exerciseId);

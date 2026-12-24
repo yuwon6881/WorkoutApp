@@ -1,6 +1,5 @@
-import type { DraftExercise, Exercise, ProgramDraft } from '../types';
+import type { DraftExercise } from '../types';
 import {
-  applyExerciseEdit,
   changedFields,
   diffExercise,
   editableSnapshot,
@@ -8,7 +7,6 @@ import {
   type ChangeField,
   type EditReach,
   type EditScope,
-  type ExerciseEdit,
   type UnsavedExercise
 } from './exerciseEditScope';
 
@@ -65,11 +63,3 @@ export const needsReview = (pending: PendingEdit[]): boolean =>
 
 /// Nothing leaves the occurrence being edited unless the lifter chooses it.
 export const reviewDefaultScope = (): EditScope => 'occurrence';
-
-/// Applies every edit to one draft, so a single write carries them all and none rewrites another.
-export function applyExerciseEdits(
-  draft: ProgramDraft, edits: ExerciseEdit[], library: Exercise[], frozenDayIds?: ReadonlySet<string>
-): ProgramDraft {
-  return edits.reduce((current, edit) =>
-    applyExerciseEdit(current, edit.base, edit.edited, edit.scope, library, frozenDayIds, { carry: edit.carry }), draft);
-}

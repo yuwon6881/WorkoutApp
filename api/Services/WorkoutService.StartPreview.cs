@@ -31,7 +31,10 @@ public sealed partial class WorkoutService
         var template = await db.Templates.AsNoTracking().SingleOrDefaultAsync(t => t.Id == templateId, ct);
         Validation.Require(template != null, "That workout plan no longer exists.", 404);
         if (template!.IsRestDay) return [];
-        var session = new WorkoutSession { UserId = db.CurrentUser!.Value, TemplateId = template.Id, Name = template.Name };
+        var session = new WorkoutSession
+        {
+            UserId = db.CurrentUser!.Value, TemplateId = template.Id, Name = template.Name, GymProfileId = await GymProfiles.ActiveId(db, ct)
+        };
         try
         {
             var previewLoads = new Dictionary<Guid, LoadOptions>();

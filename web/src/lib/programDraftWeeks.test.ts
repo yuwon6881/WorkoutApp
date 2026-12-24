@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyProgramDraft, emptyWeekDay, groupWeeks, isBlockEmpty, renumberDraft } from './programDraftWeeks';
+import { createEmptyProgramDraft, emptyWeekDay, groupWeeks, isBlockEmpty, landingSide, renumberDraft } from './programDraftWeeks';
 
 describe('emptyWeekDay progression index', () => {
   it('inherits the selected week index when adding another day', () => {
@@ -46,5 +46,16 @@ describe('emptyWeekDay progression index', () => {
     const renamedDayDraft = createEmptyProgramDraft();
     renamedDayDraft.workouts[0].name = 'Upper Body';
     expect(isBlockEmpty({ weeks: groupWeeks(renamedDayDraft) })).toBe(false);
+  });
+});
+
+describe('where a dragged week or day lands', () => {
+  it('trades places with a neighbour from either half', () => {
+    expect([landingSide(1, 2, 'before'), landingSide(1, 2, 'after')]).toEqual(['after', 'after']);
+    expect([landingSide(2, 1, 'before'), landingSide(2, 1, 'after')]).toEqual(['before', 'before']);
+  });
+
+  it('keeps the half it was dropped on further away', () => {
+    expect([landingSide(0, 2, 'before'), landingSide(3, 1, 'after')]).toEqual(['before', 'after']);
   });
 });

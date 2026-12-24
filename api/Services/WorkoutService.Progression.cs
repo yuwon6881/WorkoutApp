@@ -39,7 +39,7 @@ public sealed partial class WorkoutService
             var timedInfo = exercise.ExerciseId is { } timedLoadId
                 ? (await progression.LoadInfo([timedLoadId], ct, timedAccount.Unit, timedAccount, session.GymProfileId)).GetValueOrDefault(timedLoadId) : null;
             var timedLoads = TimedGrid(timedInfo);
-            var timedHistory = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct);
+            var timedHistory = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct, session.GymProfileId);
             var timedLast = ProgressionLayoff.Newest(timedHistory.Values.SelectMany(exposures => exposures));
             var timedOrdinal = 0;
             var timedPrescriptions = Json.Read<List<SetPrescription>>(exercise.PrescriptionJson);
@@ -65,7 +65,7 @@ public sealed partial class WorkoutService
         var userUnit = account.Unit;
         var info = await progression.LoadInfo([exercise.ExerciseId], ct, userUnit, account, session.GymProfileId);
         var step = exercise.ExerciseId is { } id && info.TryGetValue(id, out var found) ? found.StepKg : Progression.DefaultStep(userUnit);
-        var histories = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct);
+        var histories = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct, session.GymProfileId);
         var lastTrained = ProgressionLayoff.Newest(histories.Values.SelectMany(exposures => exposures));
         var oneRepMax = OneRepMaxFor(prescriptions, exercise.LoadModel, histories.Values.SelectMany(rows => rows));
         var workingOrdinal = 0; SetProgressionSuggestion? first = null; SetProgressionSuggestion? straight = null;

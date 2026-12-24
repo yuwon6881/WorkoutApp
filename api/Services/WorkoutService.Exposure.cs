@@ -9,9 +9,10 @@ public sealed partial class WorkoutService
     /// Return up to thirty completed exposures per
     /// working-set ordinal, matching catalog id or normalized unresolved name. Warm-ups are
     /// excluded before legacy ordinals are assigned.
-    public async Task<Dictionary<int, List<SetExposure>>> PreviousExposures(Guid? exerciseId, string name, CancellationToken ct)
+    public async Task<Dictionary<int, List<SetExposure>>> PreviousExposures(Guid? exerciseId, string name, CancellationToken ct,
+        Guid? gymProfileId = null)
     {
-        var batch = await PreviousExposuresBatch([(exerciseId, name)], ct);
+        var batch = await PreviousExposuresBatch([(exerciseId, name)], ct, gymProfileId);
         var key = (exerciseId, exerciseId is null ? CatalogService.Normalize(name) : "");
         return batch.GetValueOrDefault(key) ?? [];
     }
@@ -22,10 +23,10 @@ public sealed partial class WorkoutService
     /// Loads all planned exercise histories with a bounded set of database reads. Only exercise
     /// rows holding a completed working set are history: a slot left in the program but skipped,
     /// or a row in a workout where the movement was not done, must not push real sets out of the
-    /// thirty sessions read. Machines and cables read only workouts done at the active gym, which a
-    /// workout cannot change while open, so it is also the gym the open workout records.
+    /// thirty sessions read. Machines and cables read only workouts done at the workout's own gym,
+    /// or at the gym in use when no workout names one.
     private async Task<Dictionary<(Guid? ExerciseId, string NameKey), Dictionary<int, List<SetExposure>>>> PreviousExposuresBatch(
-        IEnumerable<(Guid? ExerciseId, string Name)> requested, CancellationToken ct)
+        IEnumerable<(Guid? ExerciseId, string Name)> requested, CancellationToken ct, Guid? gymProfileId = null)
     {
         var requests = requested.Select(x => (x.ExerciseId, NameKey: CatalogService.Normalize(x.Name))).Distinct().ToList();
         if (requests.Count == 0) return [];
@@ -42,7 +43,7 @@ public sealed partial class WorkoutService
         if (ids.Count > 0)
         {
             var scoped = await GymScopedIds(ids, ct);
-            var gym = scoped.Count == 0 ? null : await GymProfiles.ActiveId(db, ct);
+            var gym = scoped.Count == 0 ? null : gymProfileId ?? await GymProfiles.ActiveId(db, ct);
             await AddCatalogMatches(matches, [.. ids.Where(id => !scoped.Contains(id))], query, ct);
             // With no gym there is no machine history to match; a null filter would read the
             // workouts of deleted gyms instead.
@@ -50,7 +51,7 @@ public sealed partial class WorkoutService
                 await AddCatalogMatches(matches, [.. ids.Where(scoped.Contains)], query.Where(x => x.GymProfileId == activeGym), ct);
         }
         if (names.Count > 0)
-            await AddNameMatches(matches, names, query, ct);
+            await AddNameMatches(matches, names, query, gymProfileId, ct);
         var matchIds = matches.Select(x => (Guid)x.Id).ToList();
         if (matchIds.Count == 0) return [];
         var sets = await db.Sets.AsNoTracking().Where(s => matchIds.Contains(s.SessionExerciseId) && s.Done && !s.Warmup)
@@ -135,11 +136,11 @@ public sealed partial class WorkoutService
     /// other entries, or another gym's, hid an exercise's whole history), page back through a
     /// narrow projection until each requested name has its thirty sessions or history runs out.
     private async Task AddNameMatches(List<PreviousExposureMatch> matches, HashSet<string> names, IQueryable<ExposureRow> query,
-        CancellationToken ct)
+        Guid? gymProfileId, CancellationToken ct)
     {
         // An unlinked machine or cable exercise, named as one, is held to its gym like a linked one.
         var scopedNames = names.Where(GymScopedHistory.AppliesToName).ToHashSet(StringComparer.Ordinal);
-        var nameGym = scopedNames.Count == 0 ? null : await GymProfiles.ActiveId(db, ct);
+        var nameGym = scopedNames.Count == 0 ? null : gymProfileId ?? await GymProfiles.ActiveId(db, ct);
         var found = names.ToDictionary(name => name, _ => new List<Guid>(), StringComparer.Ordinal);
         var selectedIds = new List<Guid>();
         const int page = 500;

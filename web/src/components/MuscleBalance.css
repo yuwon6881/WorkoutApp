@@ -256,6 +256,9 @@
 
 .muscle-breakdown-figure { width: 48px; height: 48px; flex: 0 0 48px; }
 .muscle-breakdown-copy { display: grid; gap: 8px; flex: 1; min-width: 0; }
+.muscle-breakdown-chevron { flex: none; color: var(--muted); transition: transform var(--motion-control) var(--motion-ease); }
+.muscle-breakdown-item[aria-expanded="true"] .muscle-breakdown-chevron { transform: rotate(180deg); }
+.muscle-breakdown-item:hover .muscle-breakdown-chevron { color: var(--text); }
 .muscle-contributions { padding: 8px 10px 12px; display: grid; gap: 6px; }
 .muscle-contributions .muscle-contribution {
   display: flex;
@@ -367,6 +370,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .muscle-breakdown-fill,
+  .muscle-breakdown-chevron,
   .muscle-breakdown-item {
     transition: none;
   }
@@ -389,10 +393,6 @@
 .muscle-breakdown-untrained>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .muscle-breakdown-untrained[open]>.muscle-breakdown-list{margin-top:8px}
 @media(prefers-reduced-motion:reduce){.muscle-breakdown-untrained>summary,.muscle-breakdown-untrained>summary::after{transition:none}}
-.muscle-balance-stat-action{align-items:flex-start;justify-content:flex-start;text-align:left;cursor:pointer;color:inherit;font:inherit;transition:background var(--motion-control) var(--motion-ease)}
-/* The figure stays on the page's own edge; the fill reaches past it, as it does around a list row. */
-.muscle-balance-stat-action:hover{background:var(--surface-hover);box-shadow:0 0 0 8px var(--surface-hover)}
-.muscle-balance-stat-action:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* A window with nothing logged: one message and a way to a longer window, not a column of zeros. */
 .muscle-breakdown-empty { display: grid; justify-items: start; gap: 12px; padding: 8px 0 4px; }

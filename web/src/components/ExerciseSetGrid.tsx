@@ -5,8 +5,9 @@ import { targetReserve } from '../lib/liveAdjustment';
 import { targetRirLabel } from '../lib/training';
 import { toggleRepMode, usesRepRange } from '../lib/repMode';
 import { useTrackRir } from '../lib/trackRir';
-import { getSetType, hasOpenReps } from '../lib/setTypes';
-import { withSetAdded, withSetType } from '../lib/setEditing';
+import { getSetType, hasOpenReps, type SetType } from '../lib/setTypes';
+import { setPlaceAs, withSetAdded, withSetType } from '../lib/setEditing';
+import { MAX_SETS_PER_EXERCISE } from '../lib/programLimits';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { RepModeToggle, RepPrescriptionControl } from './ui/RepPrescriptionControl';
@@ -15,6 +16,7 @@ import { SetTypeSelect } from './ui/SetTypeSelect';
 import { SwipeableRow } from './ui/SwipeableRow';
 import { WarmupRirNote } from './ui/WarmupRirNote';
 import { SetNoteList } from './SetNoteList';
+import { useSetRows } from './useSetRows';
 import './SetPrescriptionGrid.css';
 import './ExerciseSetGrid.css';
 
@@ -40,16 +42,25 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
   const repRange = written || keepsRange;
   if (written && !keepsRange) setKeepsRange(true);
 
+  const rows = useSetRows(exercise.sets.length, rememberedRepWidths);
+  const positions = exercise.sets.map((_, position) => position);
+
   const editSet = (index: number, patch: Partial<DraftSet>) =>
     onChange({ ...exercise, sets: exercise.sets.map((set, current) => current === index ? { ...set, ...patch } : set) });
 
   const removeSet = (index: number) => {
-    const shiftedWidths = [...rememberedRepWidths.entries()]
-      .filter(([setIndex]) => setIndex !== index)
-      .map(([setIndex, width]) => [setIndex > index ? setIndex - 1 : setIndex, width] as const);
-    rememberedRepWidths.clear();
-    for (const [setIndex, width] of shiftedWidths) rememberedRepWidths.set(setIndex, width);
+    rows.rearrange(positions.filter(position => position !== index));
     onChange({ ...exercise, sets: exercise.sets.filter((_, current) => current !== index) });
+  };
+
+  const changeType = (index: number, type: SetType) => {
+    const place = setPlaceAs(exercise.sets, index, type);
+    if (place !== index) {
+      const order = positions.filter(position => position !== index);
+      order.splice(place, 0, index);
+      rows.rearrange(order);
+    }
+    onChange({ ...exercise, sets: withSetType(exercise.sets, index, type, timed) });
   };
 
   const changeRepMode = (range: boolean) => {
@@ -90,10 +101,11 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
             .filter(s => !!s.warmup === !!set.warmup).length;
           const kind = getSetType(set);
           const setName = `${set.warmup ? 'warm-up' : 'set'} ${setDisplayNumber}`;
-          const remove = <Button variant="destructive" className="import-set-remove" aria-label={`Remove ${setName}`} onClick={() => removeSet(index)}>
+          const remove = <Button variant="destructive" className="import-set-remove" aria-label={`Remove ${setName}`}
+            disabled={exercise.sets.length <= 1} title={exercise.sets.length <= 1 ? 'An exercise keeps at least one set' : undefined} onClick={() => removeSet(index)}>
             <Trash2 size={15} /><span className="sr-only">Delete</span>
           </Button>;
-          return <li className={`import-set ${set.warmup ? 'warmup-row' : ''}`} key={index}>
+          return <li className={`import-set ${set.warmup ? 'warmup-row' : ''}`} key={rows.keys[index]}>
             <SwipeableRow className="import-set-swipe-row" actions={remove} desktopActions={remove} actionsWidth={72} actionsLabel={`Actions for ${setName}`}>
               <div className="import-set-content set-grid-row iex-set-row" data-import-set-index={index}>
                 <div className="import-set-heading">
@@ -102,7 +114,7 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
                     ariaLabel={`Set ${setDisplayNumber} type for ${title}`}
                     type={kind}
                     number={setDisplayNumber}
-                    onChange={type => onChange({ ...exercise, sets: withSetType(exercise.sets, index, type, timed) })}
+                    onChange={type => changeType(index, type)}
                   />
                 </div>
                 <div className="import-set-fields">
@@ -150,7 +162,7 @@ export function ExerciseSetGrid({ exercise, title, timed, rememberedRepWidths, o
       <SetNoteList sets={exercise.sets} />
     </div>
     <div className="import-set-footer iex-set-footer">
-      <Button variant="secondary" className="import-add-set iex-add-set" disabled={exercise.sets.length >= 24} onClick={addSet}>
+      <Button variant="secondary" className="import-add-set iex-add-set" disabled={exercise.sets.length >= MAX_SETS_PER_EXERCISE} onClick={addSet}>
         <Plus size={15} />Add another set
       </Button>
     </div>

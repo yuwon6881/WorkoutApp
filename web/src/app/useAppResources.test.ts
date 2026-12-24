@@ -180,4 +180,20 @@ describe('useApp ensureResources force refresh', () => {
     const app = initAppWithData(mockBootstrap({ resources: { programs: true } }));
     await expect(app.ensureResources(['programs'], true, true)).rejects.toThrow('Network failure');
   });
+
+  it('reads again after a change when a read begun before it is still under way', async () => {
+    let answerFirst!: () => void;
+    const launch = vi.spyOn(api, 'launch')
+      .mockReturnValueOnce(new Promise((_, reject) => { answerFirst = () => reject(new Error('Superseded')); }))
+      .mockRejectedValue(new Error('Superseded'));
+
+    const app = initAppWithData(mockBootstrap());
+    const running = app.reload();
+    const refreshed = app.reloadAfterChange();
+    void app.reload();
+    expect(launch).toHaveBeenCalledTimes(1);
+    answerFirst();
+    await Promise.all([running, refreshed]);
+    expect(launch).toHaveBeenCalledTimes(2);
+  });
 });

@@ -49,6 +49,8 @@ public sealed class LoadResolutionTests
     [InlineData("Machine", LoadModels.External, null)]
     [InlineData("Weight-Stack Machine", LoadModels.External, null)]
     [InlineData("Bodyweight", LoadModels.FullBodyweight, EquipmentGroups.Barbell)]
+    [InlineData("Machine", LoadModels.FullBodyweight, null)]
+    [InlineData("Weight-Stack Machine", LoadModels.FullBodyweight, null)]
     [InlineData("Bodyweight", LoadModels.BodyweightContextOnly, null)]
     [InlineData("Band", LoadModels.External, null)]
     [InlineData("Sandbag", LoadModels.External, null)]

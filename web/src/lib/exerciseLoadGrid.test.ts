@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, LoggedSet, Session, SessionExercise, SetPrescription } from '../types';
-import { exerciseLoadGrid, withCarriedLoadGrids, withLoadGrid, withUpdatedLoadGrids } from './exerciseLoadGrid';
+import { exerciseLoadGrid, movedLoadGrids, withCarriedLoadGrids, withLoadGrid, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { withLiveAdjustment, withLoggedSetEdit } from './liveAdjustment';
 
 const plan: SetPrescription = {
@@ -58,6 +58,20 @@ describe('changing the increment mid-workout', () => {
   it('keeps a set that already sits on the new step', () => {
     const draft = draftAt(40);
     expect(withLiveAdjustment(draft, 0, null, { stepKg: 5, availableLoadsKg: null }, true, new Map())).toBe(draft);
+  });
+});
+
+describe('weights changed outside the workout', () => {
+  const at = (loadStepKg: number | null, patch: Partial<SessionExercise> = {}) => session(curl({ loadStepKg, availableLoadsKg: null, ...patch }));
+
+  it('names an exercise whose step or weight list moved, and nothing else', () => {
+    expect([...movedLoadGrids(at(2.5), at(5))]).toEqual(['curl']);
+    expect([...movedLoadGrids(at(2.5), at(2.5, { availableLoadsKg: [10, 20] }))]).toEqual(['curl']);
+    expect(movedLoadGrids(at(2.5), at(2.5)).size).toBe(0);
+    // A first grid, a swap and a row that is new here say nothing about weights having changed.
+    expect(movedLoadGrids(at(null), at(5)).size).toBe(0);
+    expect(movedLoadGrids(at(2.5), at(5, { exerciseId: 'other' })).size).toBe(0);
+    expect(movedLoadGrids(at(2.5), at(5, { id: 'added' })).size).toBe(0);
   });
 });
 

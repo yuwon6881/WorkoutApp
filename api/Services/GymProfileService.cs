@@ -106,7 +106,8 @@ public sealed class GymProfileService(AppDb db)
         {
             var profile = await db.GymProfiles.SingleOrDefaultAsync(x => x.Id == id, ct);
             Validation.Require(profile is not null, "That gym no longer exists.", 404);
-            Validation.Require(await GymProfiles.ActiveId(db, ct) != id, "Switch to another gym before deleting this one.", 409);
+            var chosen = await db.Users.Where(x => x.Id == db.CurrentUser).Select(x => x.ActiveGymProfileId).SingleAsync(ct);
+            Validation.Require(chosen != id && await GymProfiles.ActiveId(db, ct) != id, "Switch to another gym before deleting this one.", 409);
             await db.Workouts.Where(w => w.GymProfileId == id)
                 .ExecuteUpdateAsync(update => update.SetProperty(w => w.GymProfileId, (Guid?)null), ct);
             db.GymProfiles.Remove(profile!);
@@ -186,9 +187,16 @@ public static class GymProfiles
     public static async Task<Guid?> ActiveId(AppDb db, CancellationToken ct)
     {
         if (db.CurrentUser is null) return null;
-        var id = await db.Users.AsNoTracking().Where(x => x.Id == db.CurrentUser).Select(x => x.ActiveGymProfileId).SingleOrDefaultAsync(ct);
-        return await ResolveActiveId(db, id, ct);
+        var row = await db.Users.AsNoTracking().Where(x => x.Id == db.CurrentUser)
+            .Select(x => new { x.ActiveGymProfileId, OpenWorkoutGym = OpenWorkoutGym(db).FirstOrDefault() }).SingleOrDefaultAsync(ct);
+        return await ResolveActiveId(db, row?.OpenWorkoutGym ?? row?.ActiveGymProfileId, ct);
     }
+
+    /// The gym an open workout is recorded at. It is the gym in use for as long as the workout is open:
+    /// one prepared at one gym and started offline after a switch to another keeps its own weights, so
+    /// its weight settings, history and equipment warnings must be that gym's too.
+    public static IQueryable<Guid?> OpenWorkoutGym(AppDb db)
+        => db.Workouts.Where(w => w.Active).OrderByDescending(w => w.StartedAt).Select(w => w.GymProfileId);
 
     public static async Task<Guid?> ResolveActiveId(AppDb db, Guid? activeGymProfileId, CancellationToken ct)
         => activeGymProfileId is { } active && await db.GymProfiles.AnyAsync(x => x.Id == active, ct) ? active : null;

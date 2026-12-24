@@ -80,7 +80,7 @@ async function swap(page: Page, day: Locator, from: string, to: string) {
 const closeDay = (day: Locator) => day.getByRole('button', { name: 'Close dialog', exact: true }).click();
 /// The page's own Save, once the day is closed. It returns to the workouts when the server accepted it.
 async function savePage(page: Page) {
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.getByRole('button', { name: 'Save program', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
 }
 
@@ -113,12 +113,18 @@ test('set types, ranges, supersets and the order of a day are saved as they were
     // Pairing and moving are saved with the day; the sets still held above must not be lost to them.
     await act(page, day, bench.name, 'Pair into superset');
     await page.getByRole('dialog', { name: `Superset · ${bench.name}`, exact: true }).getByRole('button', { name: hold.name }).click();
+    // The partner moves up beside the exercise it is trained with, and others step over the pair.
+    const order = day.locator('.exercise-fold');
+    await expect(order).toHaveText([/bench press/i, /Timed test hold/, /squat/i]);
+    await openExercise(day, squat.name);
+    await act(page, day, squat.name, 'Move up');
+    await expect(order).toHaveText([/squat/i, /bench press/i, /Timed test hold/]);
+    await act(page, day, squat.name, 'Move down');
     await openExercise(day, hold.name);
     await expect(day.getByText('RIR', { exact: true })).toHaveCount(0);
     await setType(page, day, hold.name, 'Set 1', 'Pause set');
     await day.getByRole('button', { name: 'Add another set', exact: true }).click();
-    await act(page, day, hold.name, 'Move up');
-    await expect(day.locator('.exercise-fold')).toHaveText([/bench press/i, /Timed test hold/, /squat/i]);
+    await expect(order).toHaveText([/bench press/i, /Timed test hold/, /squat/i]);
     await day.screenshot({ path: join(screenshotsDirectory, `${info.project.name}-program-edit-operations.png`) });
     await day.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(day.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
@@ -231,5 +237,71 @@ test('a name being typed is kept when the day closes, and an exercise can be mad
   } finally {
     await page.request.delete(`/api/programs/${program.id}`, { headers }).catch(() => {});
     if (customId) await page.request.delete(`/api/exercises/custom/${customId}`, { headers }).catch(() => {});
+  }
+});
+
+test('a removed set leaves the others closed and in place, the last one stays, and an exercise asks before it goes', { tag: '@phone' }, async ({ page }, info) => {
+  const { headers, bench, squat } = await start(page);
+  const name = `Edit sets ${info.project.name} ${Date.now()}`;
+  const sets = [5, 8, 12].map(reps => ({ ...set, repMin: reps, repMax: reps, restSeconds: null }));
+  const program = await create(page.request, headers, name, [{ week: 1, name: 'Sets day', exercises: [
+    planned(bench, { sets, restSeconds: 120 }), planned(squat)] }]);
+  const phone = info.project.name === 'mobile';
+  try {
+    await openEditor(page, name);
+    const day = await openDay(page, 'Sets day');
+    await openExercise(day, bench.name);
+    const rows = day.locator('.import-set');
+    const remove = rows.first().getByRole('button', { name: 'Remove set 1', exact: true });
+    const swipeOpen = async () => {
+      if (!phone) return;
+      const box = (await rows.first().locator('.swipeable-row-surface').boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.55, box.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.2, box.y + 4, { steps: 8 });
+      await page.mouse.up();
+      await expect(day.locator('[data-swipe-open="true"]')).toHaveCount(1);
+    };
+
+    for (const left of [[8, 12], [12]]) {
+      await swipeOpen();
+      await remove.click();
+      await expect(rows).toHaveCount(left.length);
+      // The next set slides up into the place of the one that went. It must not take its open tray too.
+      await expect(day.locator('[data-swipe-open="true"]')).toHaveCount(0);
+      for (const [index, reps] of left.entries())
+        await expect(day.getByRole('spinbutton', { name: `${bench.name} set ${index + 1} reps`, exact: true })).toHaveValue(String(reps));
+    }
+    await swipeOpen();
+    await expect(remove).toBeDisabled();
+    if (phone) await rows.first().getByRole('spinbutton').first().click();
+
+    await day.getByRole('button', { name: new RegExp(`^Rest timer for ${bench.name}`) }).click();
+    await page.getByRole('option', { name: 'Default', exact: true }).click();
+
+    await openExercise(day, squat.name);
+    await act(page, day, squat.name, 'Delete exercise');
+    const asking = page.getByRole('dialog', { name: 'Delete this exercise?', exact: true });
+    await asking.getByRole('button', { name: 'Keep exercise', exact: true }).click();
+    await expect(day.locator('.exercise-fold')).toHaveCount(2);
+    await act(page, day, squat.name, 'Delete exercise');
+    await asking.getByRole('button', { name: 'Delete exercise', exact: true }).click();
+    await expect(day.locator('.exercise-fold')).toHaveCount(1);
+
+    await day.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await closeDay(day);
+
+    // The save lands but its answer is lost. Trying again finds it saved instead of a conflict.
+    await page.route(`**/api/programs/${program.id}/plan`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await page.getByRole('button', { name: 'Save program', exact: true }).click();
+    await expect(page.locator('.ptl-save-dock .card-feedback')).toBeVisible();
+    await savePage(page);
+    const [saved] = (await stored(page, program.id)).workouts;
+    expect(saved.exercises.map(item => [item.name, item.restSeconds, item.sets.map(entry => entry.repMin)])).toEqual([[bench.name, null, [12]]]);
+  } finally {
+    await page.request.delete(`/api/programs/${program.id}`, { headers }).catch(() => {});
   }
 });

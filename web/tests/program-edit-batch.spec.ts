@@ -73,7 +73,7 @@ test('several exercises edited on one day are saved together with one question a
     await expect(day).toBeHidden();
 
     // The default reach is this workout only, so the other week keeps its own rest timers.
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await page.getByRole('button', { name: 'Save program', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible();
     const saved = await (await page.request.get(`/api/programs/${programId}`)).json();
     for (const dayName of ['Push A', 'Push B']) {

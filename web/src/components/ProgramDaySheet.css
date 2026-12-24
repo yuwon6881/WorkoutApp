@@ -159,58 +159,6 @@
 .ids-repeats > p { margin: 0 0 12px; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
 .ids-repeats > .field { margin: 0 0 12px; }
 
-/* Rest-day callout: calm, reassuring card with moon icon and factual copy */
-.ids-day-editor .ids-rest-callout.rest-callout,
-.ids-rest-callout {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: var(--radius-control, 10px);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
-  margin: 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.ids-rest-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  flex-shrink: 0;
-}
-
-.ids-rest-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ids-rest-title {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  line-height: 1.3;
-}
-
-.ids-rest-message,
-.ids-day-editor .ids-rest-callout p {
-  font-size: var(--font-secondary);
-  color: var(--muted);
-  line-height: 1.45;
-  margin: 0;
-}
-
 /* Add exercise action: clearly visible dashed secondary button */
 .ids-add-exercise-row {
   display: flex;

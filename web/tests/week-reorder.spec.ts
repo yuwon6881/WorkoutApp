@@ -8,13 +8,13 @@ async function addWeek(page: Page) {
 }
 
 /** A real mouse drag, so the browser's own drag and drop runs rather than a synthetic event. */
-async function drag(page: Page, from: Locator, to: Locator, onHover?: () => Promise<void>) {
+async function drag(page: Page, from: Locator, to: Locator, onHover?: () => Promise<void>, across = 0.8) {
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2, { steps: 5 });
-  await page.mouse.move(b.x + b.width * 0.8, b.y + b.height / 2, { steps: 15 });
+  await page.mouse.move(b.x + b.width * across, b.y + b.height / 2, { steps: 15 });
   await onHover?.();
   await page.mouse.up();
 }
@@ -34,6 +34,12 @@ test('a week moves within its block and is refused by another block', async ({ p
   await page.getByRole('tab', { name: 'Block 1', exact: true }).click();
   await page.getByRole('tab', { name: 'Week 1', exact: true }).click();
   await drag(page, page.getByRole('tab', { name: 'Week 1', exact: true }), page.getByRole('tab', { name: 'Week 3', exact: true }));
+  await expect(selected()).toHaveText('Week 3');
+
+  // On a neighbour, either half trades places with it, in both directions.
+  await drag(page, page.getByRole('tab', { name: 'Week 3', exact: true }), page.getByRole('tab', { name: 'Week 2', exact: true }));
+  await expect(selected()).toHaveText('Week 2');
+  await drag(page, page.getByRole('tab', { name: 'Week 2', exact: true }), page.getByRole('tab', { name: 'Week 3', exact: true }), undefined, 0.2);
   await expect(selected()).toHaveText('Week 3');
 
   await page.getByRole('tab', { name: 'Week 1', exact: true }).click();

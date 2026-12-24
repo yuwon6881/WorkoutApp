@@ -38,6 +38,13 @@ describe('weight rule drafts', () => {
     expect(ruleToKeep(step(2.5), {})).toEqual(step(2.5));
   });
 
+  it('leaves a rule the exercise already had as its own, even one the default matches today', () => {
+    expect(ruleToKeep(step(2.5), { stepKg: 2.5 }, step(2.5))).toEqual(step(2.5));
+    expect(ruleToKeep(list(5, 10), { loadsKg: [5, 10] }, list(5, 10))).toEqual(list(5, 10));
+    expect(ruleToKeep(step(2.5), { stepKg: 2.5 }, step(5))).toEqual(INHERIT);
+    expect(ruleToKeep(step(2.5), { stepKg: 2.5 }, INHERIT)).toEqual(INHERIT);
+  });
+
   it('compares rules by value', () => {
     expect(sameRule(step(2.5), step(2.5 + 1e-9))).toBe(true);
     expect(sameRule(step(0), INHERIT)).toBe(false);

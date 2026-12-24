@@ -165,6 +165,10 @@ public sealed class UnitTaggedLoadRuleTests
         var generation = new Workout.Api.Data.ResourceGeneration { CustomExercises = 3, ExerciseLoads = 4, Templates = 2 };
         var kg = ResourceVersions.For(generation, WeightUnits.Kg);
         var lb = ResourceVersions.For(generation, WeightUnits.Lb);
+        var elsewhere = ResourceVersions.For(generation, WeightUnits.Kg, Guid.NewGuid());
+        Assert.NotEqual(kg.Catalog, elsewhere.Catalog);
+        Assert.NotEqual(kg.Templates, elsewhere.Templates);
+        Assert.Equal(kg.Programs, elsewhere.Programs);
         Assert.NotEqual(kg.Catalog, lb.Catalog);
         Assert.NotEqual(kg.Templates, lb.Templates);
         Assert.Equal(kg.Programs, lb.Programs);

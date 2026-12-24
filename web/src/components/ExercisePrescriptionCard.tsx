@@ -5,7 +5,8 @@ import { restOptions } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { plannedRestSeconds } from '../lib/setSummary';
-import { getSupersetGroup, isSuperset } from '../lib/supersets';
+import { isExerciseEmpty } from '../lib/programDraftWeeks';
+import { getSupersetGroup } from '../lib/supersets';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { DemoLink } from './ui/DemoLink';
@@ -56,6 +57,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
   const [customOpen, setCustomOpen] = useState(false);
   const [createdExercise, setCreatedExercise] = useState<Exercise | null>(null);
   const [supersetModalOpen, setSupersetModalOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   // What the set grid remembers (Range kept open, each set's span) belongs to the targets being
@@ -93,13 +95,16 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
   };
 
   const currentGroup = getSupersetGroup(exercise.sequenceGroup);
-  const isPaired = isSuperset(exercise.sequenceGroup);
-  const groupExercises = isPaired ? allExercises.filter(e => getSupersetGroup(e.sequenceGroup) === currentGroup) : [];
+  const groupExercises = currentGroup ? allExercises.filter(e => getSupersetGroup(e.sequenceGroup) === currentGroup) : [];
   const partners = groupExercises.filter(e => e.lineId !== exercise.lineId);
+  // A document can print a group letter on a single exercise; with no partner it is not paired.
+  const isPaired = partners.length > 0;
   const partnerNames = partners.map(p => draftExerciseName(p, exercises)).join(', ');
   const exercisePos = groupExercises.findIndex(e => e.lineId === exercise.lineId) + 1;
   const title = draftExerciseName(exercise, exercises);
   const rest = plannedRestSeconds(exercise);
+  // Sets written with a rest of their own answer for an exercise that has none, so there is no default to go back to.
+  const canUseDefaultRest = plannedRestSeconds({ sets: exercise.sets }) === null;
   const place = allExercises.findIndex(e => e.lineId === exercise.lineId);
 
   return <div className={`import-exercise iex-card ${open ? 'iex-open' : ''} ${isPaired ? 'exercise-card-superset-active' : ''}`}
@@ -110,7 +115,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
       sets={exercise.sets}
       restSeconds={rest}
       timed={timed}
-      badge={partners.length > 0
+      badge={isPaired
         ? <SupersetPosition group={currentGroup} position={exercisePos || 1} partnerNames={partnerNames} />
         : undefined}
       status={exercise.exerciseId ? undefined : <span className="exercise-fold-status"><AlertTriangle size={13} aria-hidden="true" />Not linked</span>}
@@ -140,8 +145,8 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
             title="Rest timer"
             icon={<Timer size={14} className="rest-timer-icon" />}
             value={rest ?? DEFAULT_REST}
-            options={rest === null ? [{ value: DEFAULT_REST, label: 'Default' }, ...restOptions()] : restOptions(rest)}
-            onChange={val => { if (val !== DEFAULT_REST) onChange({ ...exercise, restSeconds: Number(val) }); }}
+            options={[...(canUseDefaultRest ? [{ value: DEFAULT_REST, label: 'Default' }] : []), ...restOptions(rest ?? undefined)]}
+            onChange={val => onChange({ ...exercise, restSeconds: val === DEFAULT_REST ? null : Number(val) })}
           />
         </div>
         <DemoLink url={exercise.demoUrl} exerciseName={exercise.sourceName} />
@@ -171,7 +176,8 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
             </MenuItem>
           )}
           {onRemove && (
-            <MenuItem destructive disabled={!canRemove || isRestoring} onClick={onRemove}>
+            <MenuItem destructive disabled={!canRemove || isRestoring}
+              onClick={() => isExerciseEmpty(exercise) ? onRemove() : setRemoveOpen(true)}>
               <Trash2 size={14} />
               <span>Delete exercise</span>
             </MenuItem>
@@ -241,6 +247,16 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
         }}
       />
     )}
+
+    {removeOpen && <Modal title="Delete this exercise?" onClose={() => setRemoveOpen(false)}>
+      <div className="modal-body">
+        <p>Delete <strong>{title}</strong> and its {exercise.sets.length} {exercise.sets.length === 1 ? 'set' : 'sets'} from this workout?</p>
+      </div>
+      <div className="modal-actions">
+        <Button variant="tertiary" onClick={() => setRemoveOpen(false)}>Keep exercise</Button>
+        <Button variant="destructive" onClick={() => { setRemoveOpen(false); onRemove?.(); }}><Trash2 size={15} />Delete exercise</Button>
+      </div>
+    </Modal>}
 
     {supersetModalOpen && (
       <SupersetModal

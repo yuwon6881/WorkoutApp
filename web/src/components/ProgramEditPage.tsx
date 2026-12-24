@@ -158,7 +158,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
           action={saveError.conflict ? { label: 'Reload program', onClick: () => void load() } : undefined} />}
         {edited && <div className="ptl-save-bar">
           <p role="status">{issue ?? 'Unsaved changes'}</p>
-          <Button variant="primary" disabled={saving || !!issue} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</Button>
+          <Button variant="primary" disabled={saving || !!issue} onClick={() => void save()}>{saving ? 'Saving…' : 'Save program'}</Button>
         </div>}
       </div>}
     </>}

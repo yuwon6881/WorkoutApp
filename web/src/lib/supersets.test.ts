@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjacentSupersets, getSupersetGroup, isSuperset, getSupersetPartners, moveLine, pairExercises, pairLines, removeLine, supersetLayout, unlinkExercise } from './supersets';
+import { adjacentSupersets, getSupersetGroup, getSupersetPartners, moveLine, pairExercises, pairLines, removeLine, supersetLayout, unlinkExercise, unlinkLine } from './supersets';
 
 describe('supersets logic', () => {
   it('extracts superset group correctly', () => {
@@ -9,12 +9,6 @@ describe('supersets logic', () => {
     expect(getSupersetGroup('')).toBe('');
     expect(getSupersetGroup(null)).toBe('');
     expect(getSupersetGroup(undefined)).toBe('');
-  });
-
-  it('determines if exercise is in a superset', () => {
-    expect(isSuperset('A1')).toBe(true);
-    expect(isSuperset('')).toBe(false);
-    expect(isSuperset(null)).toBe(false);
   });
 
   it("edits an editor's rows by line and leaves no partner paired with nothing", () => {
@@ -143,11 +137,38 @@ describe('regrouping supersets', () => {
     expect(adjacentSupersets(list)).toHaveLength(20);
   });
 
-  it('moves an exercise and numbers its superset in the new order', () => {
-    expect(moveLine(rows('A1', 'A2', ''), '2', -1).map(row => [row.lineId, row.sequenceGroup])).toEqual([['2', 'A1'], ['1', 'A2'], ['3', '']]);
-    expect(moveLine(rows('A1', 'A2', ''), '2', 1).map(row => [row.lineId, row.sequenceGroup])).toEqual([['1', 'A1'], ['3', ''], ['2', 'A2']]);
+  it('moves a partner inside its superset, and the whole superset past its neighbour from either edge', () => {
+    const moved = (list: ReturnType<typeof rows>, line: string, by: -1 | 1) => moveLine(list, line, by).map(row => row.lineId + row.sequenceGroup);
+    expect(moved(rows('A1', 'A2', ''), '2', -1)).toEqual(['2A1', '1A2', '3']);
+    expect(moved(rows('A1', 'A2', ''), '2', 1)).toEqual(['3', '1A1', '2A2']);
+    expect(moved(rows('', 'A1', 'A2'), '2', -1)).toEqual(['2A1', '3A2', '1']);
+    expect(moved(rows('A1', 'A2', 'B1', 'B2', 'B3'), '1', -1)).toEqual(['1A1', '2A2', '3B1', '4B2', '5B3']);
+    expect(moved(rows('A1', 'A2', 'B1', 'B2', 'B3'), '4', -1)).toEqual(['1A1', '2A2', '4B1', '3B2', '5B3']);
+    expect(moved(rows('A1', 'A2', 'B1', 'B2', 'B3'), '3', -1)).toEqual(['3B1', '4B2', '5B3', '1A1', '2A2']);
+  });
+
+  it('steps a single exercise over a whole superset, and leaves one at either end where it is', () => {
+    expect(moveLine(rows('', 'A1', 'A2', 'A3', ''), '1', 1).map(row => row.lineId)).toEqual(['2', '3', '4', '1', '5']);
+    expect(moveLine(rows('', 'A1', 'A2', 'A3', ''), '5', -1).map(row => row.lineId)).toEqual(['1', '5', '2', '3', '4']);
     const ends = rows('', '');
     expect(moveLine(ends, '1', -1)).toBe(ends);
     expect(moveLine(ends, '2', 1)).toBe(ends);
+  });
+
+  it('puts the exercise that joins straight after the superset it joins', () => {
+    const paired = (list: ReturnType<typeof rows>, a: string, b: string) => pairLines(list, a, b).map(row => row.lineId + row.sequenceGroup);
+    expect(paired(rows('', '', ''), '1', '3')).toEqual(['1A1', '3A2', '2']);
+    expect(paired(rows('', '', ''), '3', '1')).toEqual(['1A1', '3A2', '2']);
+    expect(paired(rows('A1', 'A2', '', ''), '1', '4')).toEqual(['1A1', '2A2', '4A3', '3']);
+    expect(paired(rows('', '', 'A1', 'A2'), '1', '3')).toEqual(['2', '3A1', '4A2', '1A3']);
+    expect(paired(rows('A1', 'A2', 'B1', 'B2', 'B3'), '4', '1')).toEqual(['2', '3B1', '4B2', '5B3', '1B4']);
+    const same = rows('A1', 'A2');
+    expect(pairLines(same, '1', '2')).toBe(same);
+  });
+
+  it('keeps the partners that stay paired next to each other when one leaves from between them', () => {
+    expect(unlinkLine(rows('A1', 'A2', 'A3', ''), '2').map(row => row.lineId + row.sequenceGroup)).toEqual(['1A1', '3A2', '2', '4']);
+    expect(unlinkLine(rows('A1', 'A2', 'A3'), '1').map(row => row.lineId + row.sequenceGroup)).toEqual(['1', '2A1', '3A2']);
+    expect(removeLine(rows('A1', 'A2', 'A3'), '2').map(row => row.lineId + row.sequenceGroup)).toEqual(['1A1', '3A2']);
   });
 });

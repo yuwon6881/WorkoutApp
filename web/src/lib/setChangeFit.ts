@@ -1,4 +1,5 @@
 import type { DraftSet } from '../types';
+import { MAX_SETS_PER_EXERCISE } from './programLimits';
 import { setTechnique } from './setTechnique';
 
 export type SetChange = {
@@ -11,8 +12,6 @@ export type SetChange = {
   patches: { index: number; patch: Partial<DraftSet> }[];
   appended: DraftSet[];
 };
-
-export const MAX_SETS = 24;
 
 /// A set's job within its exercise, mirrored by `PrescriptionDelta.Kind` on the server: a change
 /// only travels to a set holding the same job at the same place among sets of that job.
@@ -55,7 +54,7 @@ export function setChangeFits(source: DraftSet[], target: DraftSet[], change: Se
     b.splice(index, 1);
     rows.splice(index, 1);
   }
-  return change.patches.every(({ index }) => holdsSameRole(a, b, index)) && rows.length + change.appended.length <= MAX_SETS;
+  return change.patches.every(({ index }) => holdsSameRole(a, b, index)) && rows.length + change.appended.length <= MAX_SETS_PER_EXERCISE;
 }
 
 export type AppliedSets = { sets: DraftSet[]; keptOwn: number };

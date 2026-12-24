@@ -1,5 +1,5 @@
 import type { Exercise, DraftWorkout, ProgramDraft, LoggedSet, Session, SetPrescription, TemplateExercise } from '../types';
-import { MAX_DAYS_PER_WEEK } from './programLimits';
+import { MAX_DAYS_PER_WEEK, MAX_EXERCISES_PER_WORKOUT, MAX_SETS_PER_EXERCISE } from './programLimits';
 import { MAX_SET_SECONDS } from './setDuration';
 
 export function validateName(value: string | null | undefined, label: string, max = 120): string | undefined {
@@ -114,7 +114,7 @@ function validateExercise(exercise: TemplateExercise | {
   const restError = validateExerciseRestSeconds(exercise.restSeconds);
   if (restError) return restError;
   if (exercise.sets.length === 0) return 'Each exercise needs at least one set.';
-  if (exercise.sets.length > 24) return 'An exercise can have at most 24 sets.';
+  if (exercise.sets.length > MAX_SETS_PER_EXERCISE) return `An exercise can have at most ${MAX_SETS_PER_EXERCISE} sets.`;
   const library = catalog?.find(item => item.id === exercise.exerciseId);
   const timed = library?.trackingMode === 'duration';
   // A freshly linked exercise can reach validation before the catalog refresh. The API checks its mode.
@@ -126,7 +126,7 @@ export function validateTemplateDraft(name: string, exercises: Parameters<typeof
   const nameError = validateName(name, 'Workout name');
   if (nameError) return nameError;
   if (exercises.length === 0) return 'Add at least one exercise.';
-  if (exercises.length > 40) return 'A workout can have at most 40 exercises.';
+  if (exercises.length > MAX_EXERCISES_PER_WORKOUT) return `A workout can have at most ${MAX_EXERCISES_PER_WORKOUT} exercises.`;
   return exercises.map(exercise => named(exercise, validateExercise(exercise, true, catalog), catalog)).find(Boolean);
 }
 
@@ -143,7 +143,7 @@ export function validateDraftWorkout(day: DraftWorkout, catalog?: readonly Exerc
   if (notes) return notes;
   if (day.isRestDay && day.exercises.length > 0) return 'A rest day cannot contain exercises.';
   if (!day.isRestDay && day.exercises.length === 0) return 'Each workout needs at least one exercise.';
-  if (day.exercises.length > 40) return 'A workout can have at most 40 exercises.';
+  if (day.exercises.length > MAX_EXERCISES_PER_WORKOUT) return `A workout can have at most ${MAX_EXERCISES_PER_WORKOUT} exercises.`;
   for (const exercise of day.exercises) {
     const error = named(exercise, validateExercise(exercise, requireEffort, catalog), catalog);
     if (error) return error;
@@ -241,7 +241,7 @@ export function validateSessionDraft(session: Session): string | undefined {
     if (name) return name;
     const exerciseNote = validateText(exercise.note, 'Exercise notes', 1000);
     if (exerciseNote) return exerciseNote;
-    if (exercise.sets.length > 24) return 'An exercise can have at most 24 sets.';
+    if (exercise.sets.length > MAX_SETS_PER_EXERCISE) return `An exercise can have at most ${MAX_SETS_PER_EXERCISE} sets.`;
     for (const set of exercise.sets) {
       const error = validateLoggedSet(set);
       if (error) return error;

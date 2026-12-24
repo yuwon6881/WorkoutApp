@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Unit } from '../types';
 import type { LoadRule } from '../lib/exerciseLoads';
-import { draftOf, INHERIT, isOwnRule, readDraft } from '../lib/loadRuleDraft';
+import { draftOf, INHERIT, isOwnRule, readDraft, ruleToKeep, sameRule } from '../lib/loadRuleDraft';
 import { Button } from './ui/Button';
 import { LoadRuleFields } from './LoadRuleFields';
 
@@ -11,16 +11,18 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
   busy: boolean; onSubmit: (rule: LoadRule) => void; onCancel: () => void;
 }) {
   const own = isOwnRule(rule);
-  const [initial] = useState(() => draftOf(rule, { stepKg: inheritedStepKg, loadsKg: inheritedLoadsKg }, unit));
-  const [draft, setDraft] = useState(initial);
+  const inherited = { stepKg: inheritedStepKg, loadsKg: inheritedLoadsKg };
+  const [draft, setDraft] = useState(() => draftOf(rule, inherited, unit));
   const [problem, setProblem] = useState('');
 
   function submit() {
-    // Saving an untouched fixed-step rule keeps its original unit on the server instead of overwriting it.
-    if (own && initial.mode === 'increment' && draft.mode === 'increment' && draft.step === initial.step) { onCancel(); return; }
     const read = readDraft(draft, unit);
     if ('problem' in read) { setProblem(read.problem); return; }
-    onSubmit(read.rule);
+    // Nothing to save when the rule is as it was: writing it again would turn a default into the
+    // exercise's own rule, or store a step again in a unit it was not typed in.
+    const kept = ruleToKeep(read.rule, inherited, rule);
+    if (sameRule(kept, rule)) onCancel();
+    else onSubmit(kept);
   }
 
   return <form className="load-rule-editor" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>

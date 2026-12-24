@@ -13,6 +13,7 @@ import { useDayBatchSave } from './useDayBatchSave';
 import { useRepRangeMemory } from './useRepRangeMemory';
 import { ExerciseBatchScopeModal } from './ExerciseBatchScopeModal';
 import { dayTitle, isGenericDayTitle } from '../lib/dayTitle';
+import { landingSide } from '../lib/programDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import './ProgramDayList.css';
 import {InlineError} from './ui/InlineError';
@@ -87,7 +88,7 @@ export function ProgramDayList({
     const index = Number(raw);
     if (Number.isNaN(index)) return;
     const rect = target.getBoundingClientRect();
-    const side: 'before' | 'after' = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    const side = landingSide(current.index, index, event.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
     const state = dragRef.current;
     if (!state || (state.overIndex === index && state.side === side)) return;
     setDrag({ ...state, overIndex: index, side });

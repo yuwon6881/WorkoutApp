@@ -18,23 +18,31 @@ function nearbyEffort(sets: DraftSet[], index: number): Effort {
   return nearest ? effortOf(nearest.set) : effortOf(blankSet());
 }
 
-/// Changes one set's type. Warm-ups always come first, so the sets before a new warm-up warm up too
-/// and the ones after a new working set work. A warm-up and a set to failure hold no effort of the
-/// plan's own, so leaving either takes the effort of the sets beside it. Timed sets have none.
+/// Where a set stands once it has become `type`. Warm-ups always come first, so a set turned into
+/// one joins the end of them, and one turned into a working set starts the working sets.
+export function setPlaceAs(sets: DraftSet[], index: number, type: SetType): number {
+  const chosen = sets[index];
+  if (!chosen || !!chosen.warmup === (type === 'warmup')) return index;
+  const others = sets.filter((_, position) => position !== index);
+  const firstWorking = others.findIndex(set => !set.warmup);
+  return firstWorking < 0 ? others.length : firstWorking;
+}
+
+/// Changes one set's type and no other's, moving it where that type belongs (`setPlaceAs`). A warm-up
+/// and a set to failure hold no effort of the plan's own, so leaving either takes the effort of the
+/// sets beside it. Timed sets have none.
 export function withSetType(sets: DraftSet[], index: number, type: SetType, timed = false): DraftSet[] {
   const chosen = sets[index];
   if (!chosen || getSetType(chosen) === type) return sets;
-  const working = (set: DraftSet, position: number, next: SetType): DraftSet => {
-    const changed = { ...set, ...applySetType(set, next) };
-    if (timed) return { ...changed, ...NO_EFFORT };
-    const stamped = getSetType(set) === 'amrap' && targetReserve(set) === 0;
-    return next !== 'amrap' && (set.warmup || stamped) ? { ...changed, ...nearbyEffort(sets, position) } : changed;
-  };
-  return sets.map((set, position) => {
-    if (type === 'warmup') return position <= index && !set.warmup ? { ...set, ...applySetType(set, 'warmup') } : set;
-    if (position === index) return working(set, position, type);
-    return position > index && set.warmup ? working(set, position, 'normal') : set;
-  });
+  let changed: DraftSet = { ...chosen, ...applySetType(chosen, type) };
+  if (type !== 'warmup') {
+    const stamped = getSetType(chosen) === 'amrap' && targetReserve(chosen) === 0;
+    if (timed) changed = { ...changed, ...NO_EFFORT };
+    else if (type !== 'amrap' && (chosen.warmup || stamped)) changed = { ...changed, ...nearbyEffort(sets, index) };
+  }
+  const next = sets.filter((_, position) => position !== index);
+  next.splice(setPlaceAs(sets, index, type), 0, changed);
+  return next;
 }
 
 /// One more set like the last. After a warm-up it is the first working set, so the warm-up's own

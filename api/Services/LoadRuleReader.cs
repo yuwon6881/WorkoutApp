@@ -82,11 +82,11 @@ public static class LoadRuleReader
         if (db.CurrentUser is not { } userId)
             return new AccountLoadContext(WeightUnits.Kg, null, false);
         var row = await db.Users.AsNoTracking().Where(x => x.Id == userId)
-            .Select(x => new { x.Unit, x.ActiveGymProfileId, x.TrackRir })
+            .Select(x => new { x.Unit, x.ActiveGymProfileId, x.TrackRir, OpenWorkoutGym = GymProfiles.OpenWorkoutGym(db).FirstOrDefault() })
             .SingleOrDefaultAsync(ct);
         return row is null
             ? new AccountLoadContext(WeightUnits.Kg, null, false)
-            : new AccountLoadContext(row.Unit, row.ActiveGymProfileId, row.TrackRir);
+            : new AccountLoadContext(row.Unit, row.OpenWorkoutGym ?? row.ActiveGymProfileId, row.TrackRir);
     }
 
     /// The unit a request reads or types load steps in: the one it names, else the account's.

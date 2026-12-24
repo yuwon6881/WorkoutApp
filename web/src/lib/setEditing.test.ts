@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftSet } from '../types';
 import { addTechniqueNote, applySetType, getSetType, hasOpenReps, setTypeOptions, type SetType } from './setTypes';
-import { withSetAdded, withSetType } from './setEditing';
+import { setPlaceAs, withSetAdded, withSetType } from './setEditing';
 
 const set = (patch: Partial<DraftSet> = {}): DraftSet => ({
   repMin: 8, repMax: 10, targetRpe: null, restSeconds: 90, tempo: null, loadText: null, notes: null,
@@ -15,8 +15,9 @@ const efforts = (sets: DraftSet[]) => sets.map(item => [item.targetRpe, item.rir
 describe('changing a set type', () => {
   it('reads back as the type that was picked, from every type to every other', () => {
     for (const from of types) for (const to of types) {
-      const start = withSetType([set(), set()], 1, from);
-      expect(getSetType(withSetType(start, 1, to)[1]), `${from} to ${to}`).toBe(to);
+      const plan = [set(), set()];
+      const [start, at] = [withSetType(plan, 1, from), setPlaceAs(plan, 1, from)];
+      expect(getSetType(withSetType(start, at, to)[setPlaceAs(start, at, to)]), `${from} to ${to}`).toBe(to);
     }
   });
 
@@ -39,9 +40,26 @@ describe('changing a set type', () => {
     expect(withSetType(sets, 0, 'amrap')).toBe(sets);
   });
 
-  it('keeps warm-ups first', () => {
-    expect(kinds(withSetType([set(), set(), set()], 1, 'warmup'))).toEqual(['warmup', 'warmup', 'normal']);
-    expect(kinds(withSetType([set({ warmup: true }), set({ warmup: true }), set()], 0, 'dropset'))).toEqual(['dropset', 'normal', 'normal']);
+  it('keeps warm-ups first by moving the one set that changed, and leaves the others as they are', () => {
+    const [heavy, middle, light] = [set({ repMin: 5 }), set({ repMin: 8 }), set({ repMin: 12 })];
+    const warmed = withSetType([heavy, middle, light], 1, 'warmup');
+    expect(kinds(warmed)).toEqual(['warmup', 'normal', 'normal']);
+    expect(warmed.slice(1)).toEqual([heavy, light]);
+    expect(warmed[0].repMin).toBe(8);
+
+    const ramp = [set({ warmup: true, repMin: 10 }), set({ warmup: true, repMin: 3 }), heavy];
+    const dropped = withSetType(ramp, 0, 'dropset');
+    expect(kinds(dropped)).toEqual(['warmup', 'dropset', 'normal']);
+    expect(dropped.map(item => item.repMin)).toEqual([3, 10, 5]);
+    expect(kinds(withSetType(ramp, 2, 'warmup'))).toEqual(['warmup', 'warmup', 'warmup']);
+  });
+
+  it('says where the set that changed now stands', () => {
+    const plan = [set({ warmup: true }), set({ warmup: true }), set(), set()];
+    expect(setPlaceAs(plan, 3, 'warmup')).toBe(2);
+    expect(setPlaceAs(plan, 0, 'normal')).toBe(1);
+    expect(setPlaceAs(plan, 3, 'dropset')).toBe(3);
+    expect(setPlaceAs(plan, 0, 'warmup')).toBe(0);
   });
 
   it('gives a set that leaves warm-up or failure the effort of the sets beside it', () => {

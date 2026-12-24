@@ -11,7 +11,6 @@ public sealed class UnifiedPlateLoadTests
     [InlineData("Barbell", LoadModels.External)]
     [InlineData("Plate-Loaded Machine", LoadModels.External)]
     [InlineData("Bodyweight", LoadModels.FullBodyweight)]
-    [InlineData("Machine", LoadModels.FullBodyweight)]
     public async Task Plate_and_weighted_bodyweight_exercises_share_the_plate_default(string equipment, string model)
     {
         await using var h = await Harness.Create();
@@ -23,6 +22,24 @@ public sealed class UnifiedPlateLoadTests
 
         Assert.Equal(5, (await h.Progression.LoadInfo([id], default))[id].StepKg);
         Assert.Equal(5, (await new ExerciseLoadSettingsService(h.Db).Get(id, default)).DefaultStepKg);
+    }
+
+    [Fact]
+    public async Task An_assisted_machine_keeps_its_own_stack_when_the_plate_default_changes()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("assisted", "Assisted Pull-Up", "Back", "Machine", null, LoadModel: LoadModels.FullBodyweight));
+        var id = await h.ExerciseId("assisted");
+        var own = new ExerciseLoadSettingsService(h.Db);
+        var before = (await own.Get(id, default)).LoadStepKg;
+        await new LoadSettingsService(h.Db, h.Catalog).SaveEquipment(EquipmentGroups.Barbell, new(before + 5, null, 0), default);
+
+        Assert.Equal(before, (await own.Get(id, default)).LoadStepKg);
+        Assert.Equal(before, (await h.Progression.LoadInfo([id], default))[id].StepKg);
+
+        await own.Save(id, new(7, null, 0), default);
+        Assert.Equal(7, (await h.Progression.LoadInfo([id], default))[id].StepKg);
     }
 
     [Theory]

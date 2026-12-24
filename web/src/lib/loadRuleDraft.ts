@@ -68,8 +68,10 @@ export function sameRule(a: LoadRule, b: LoadRule): boolean {
 }
 
 /// The rule to keep for a choice: one that says exactly what the default already says follows the
-/// default, so stepping up and back down again leaves nothing behind.
-export function ruleToKeep(rule: LoadRule, inherited: InheritedRule): LoadRule {
+/// default, so stepping up and back down again leaves nothing behind. A rule the exercise already had
+/// of its own stays its own, even where today's default happens to say the same.
+export function ruleToKeep(rule: LoadRule, inherited: InheritedRule, existing: LoadRule = INHERIT): LoadRule {
+  if (isOwnRule(existing) && sameRule(rule, existing)) return existing;
   const fallback: LoadRule = inherited.loadsKg
     ? { loadStepKg: null, availableLoadsKg: inherited.loadsKg }
     : { loadStepKg: inherited.stepKg ?? null, availableLoadsKg: null };

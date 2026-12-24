@@ -113,6 +113,39 @@ public sealed class WeightIncrementAuditTests
         Assert.Equal(1.5, started.Exercises.Single().LoadStepKg);
     }
 
+    /// The weight dialog inside a workout reads and saves the rule the workout is logged with, whatever
+    /// gym was chosen since, and the chosen gym is back once the workout closes.
+    [Fact]
+    public async Task An_open_workout_edits_the_weights_of_its_own_gym()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("row", "Cable Row", "Back", "Cable", null, 2.5));
+        var row = await h.ExerciseId("row");
+        var gyms = new GymProfileService(h.Db);
+        var settings = new ExerciseLoadSettingsService(h.Db);
+        var home = (await gyms.Get(default)).ActiveId;
+        var template = await h.Templates.Create(Harness.Template("Pull", Harness.Exercise(row, "Cable Row", Harness.Set(8, 12))), null, 1, 0, default);
+        var prepared = await h.Workouts.PrepareWorkout(template.Id, default);
+        var hotel = (await gyms.Create(new GymProfileCreateInput("Hotel"), default)).Profiles.Single(x => x.Name == "Hotel").Id;
+        await gyms.Activate(hotel, default);
+        await settings.Save(row, new(5, null, 0, GymProfileId: hotel), default);
+
+        var session = await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default);
+        var read = await settings.Get(row, default);
+        Assert.Equal((home, 2.5), (read.GymProfileId, read.LoadStepKg));
+        Assert.Equal(home, (await GymProfiles.Launch(h.Db, default))!.Active.Id);
+        await settings.Save(row, new(1.25, null, read.Revision, GymProfileId: read.GymProfileId), default);
+        Assert.Equal(1.25, (await h.Workouts.Get(session.Id, default)).Exercises.Single().LoadStepKg);
+        foreach (var gym in new[] { home, hotel })
+            Assert.Equal(409, (await Assert.ThrowsAsync<DomainException>(() => gyms.Delete(gym, default))).Status);
+
+        await h.Workouts.Discard(session.Id, default);
+        read = await settings.Get(row, default);
+        Assert.Equal((hotel, 5), (read.GymProfileId, read.LoadStepKg));
+        Assert.Equal(hotel, (await gyms.Get(default)).ActiveId);
+    }
+
     [Fact]
     public async Task Ai_workout_tools_and_google_health_summary_match_account_unit_and_precision()
     {

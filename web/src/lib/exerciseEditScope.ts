@@ -241,16 +241,13 @@ function onlyCarried(change: ExerciseChange, carry: readonly ChangeField[] | und
   return Object.keys(kept).length ? kept : null;
 }
 
-/// Commits an edited exercise and carries the chosen changed fields to the occurrences the scope reaches.
-export function applyExerciseEdit(
-  draft: ProgramDraft,
-  base: DraftExercise,
-  edited: DraftExercise,
-  scope: EditScope,
-  library: Exercise[],
-  frozenDayIds?: ReadonlySet<string>,
-  options: { carry?: readonly ChangeField[]; matching?: 'recurrence' | 'movement' } = {}
-): ProgramDraft {
+type EditOptions = { carry?: readonly ChangeField[]; matching?: 'recurrence' | 'movement' };
+
+/// What one edit writes onto the other occurrences its scope reaches, by exercise line.
+function carriedChanges(
+  draft: ProgramDraft, { base, edited, scope }: ExerciseEdit, library: Exercise[],
+  frozenDayIds: ReadonlySet<string> | undefined, options: EditOptions
+): (exercise: DraftExercise) => DraftExercise {
   const diff = diffExercise(base, edited);
   const firstLink = diff && isFirstLink(base, diff) ? { library: diff.library } : null;
   const rest = diff ? withoutFirstLink(base, diff) : null;
@@ -260,18 +257,61 @@ export function applyExerciseEdit(
   const reached = new Set(change ? findOccurrences(draft, base, scope, frozenDayIds, options.matching).map(item => item.exercise.lineId) : []);
   const linked = new Set(firstLink ? movementOccurrences(draft, base, 'block', frozenDayIds)
     .filter(item => !item.exercise.exerciseId).map(item => item.exercise.lineId) : []);
+  return exercise => {
+    if (exercise.lineId === base.lineId) return exercise;
+    const next = firstLink && linked.has(exercise.lineId) ? applyChange(exercise, firstLink, library, base.sets) : exercise;
+    return change && reached.has(exercise.lineId) ? applyChange(next, change, library, base.sets) : next;
+  };
+}
+
+/// An exercise's own edit, laid over whatever the day's other edits carried to it: a field it
+/// changed itself is its own, and one it left alone takes what was carried.
+function withOwnEdit(saved: DraftExercise, carried: DraftExercise, { base, edited }: ExerciseEdit, library: Exercise[]): DraftExercise {
+  if (carried === saved) return edited;
+  const own = diffExercise(base, edited);
+  if (!own) return carried;
+  const next = applyChange(carried, own, library, base.sets);
+  if (!own.sets) return next;
+  // Its own sets are the ones on screen when it was saved, unless a carried exercise is counted differently.
+  return recountedAs(edited.exerciseId, next.exerciseId, library) ? next : { ...next, sets: edited.sets };
+}
+
+/// Commits edited exercises and carries each one's chosen fields to the occurrences its scope
+/// reaches. Two of them can reach each other (one movement twice on a day), so where every edit
+/// goes is settled on the draft as it was, and the order they are listed in changes nothing.
+export function commitExerciseEdits(
+  draft: ProgramDraft,
+  edits: readonly ExerciseEdit[],
+  library: Exercise[],
+  frozenDayIds?: ReadonlySet<string>,
+  matching?: EditOptions['matching']
+): ProgramDraft {
+  const own = new Map(edits.map(edit => [edit.edited.lineId, edit]));
+  const carries = edits.map(edit => carriedChanges(draft, edit, library, frozenDayIds, { carry: edit.carry, matching }));
   return {
     ...draft,
     workouts: draft.workouts.map(workout => frozenDayIds?.has(workout.lineId) ? workout : ({
       ...workout,
       exercises: workout.exercises.map(exercise => {
-        if (exercise.lineId === edited.lineId) return edited;
-        let next = exercise;
-        if (firstLink && linked.has(exercise.lineId)) next = applyChange(next, firstLink, library, base.sets);
-        return change && reached.has(exercise.lineId) ? applyChange(next, change, library, base.sets) : next;
+        const carried = carries.reduce((next, carry) => carry(next), exercise);
+        const edit = own.get(exercise.lineId);
+        return edit ? withOwnEdit(exercise, carried, edit, library) : carried;
       })
     }))
   };
+}
+
+/// One exercise's edit on its own (`commitExerciseEdits`).
+export function applyExerciseEdit(
+  draft: ProgramDraft,
+  base: DraftExercise,
+  edited: DraftExercise,
+  scope: EditScope,
+  library: Exercise[],
+  frozenDayIds?: ReadonlySet<string>,
+  options: EditOptions = {}
+): ProgramDraft {
+  return commitExerciseEdits(draft, [{ base, edited, scope, carry: options.carry }], library, frozenDayIds, options.matching);
 }
 
 /// Linking a written movement that had no library exercise is mapping, not a change to the plan:

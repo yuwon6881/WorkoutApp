@@ -4,6 +4,7 @@ import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { AddWeekModal } from './AddWeekModal';
 import { MoveDayModal } from './MoveDayModal';
+import { blockTitle } from '../lib/blockNames';
 import { isExerciseEmpty } from '../lib/programDraftWeeks';
 import type { ProgramStructureEditor } from './useProgramStructureEditor';
 import {InlineError} from './ui/InlineError';
@@ -33,7 +34,7 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
       onAddWeek={addWeek}
       currentWeekNumber={week.week}
       lastWeekNumber={lastBlockWeek?.week ?? week.week}
-      blockName={week.block || `Block ${selectedBlock}`}
+      blockName={blockTitle(selectedBlock, week.block)}
       duplicateBlocked={!canAddWeekAfter(week) ? 'past' : !weekFits(week.days.length) ? 'full' : undefined}
       continueBlocked={!weekFits(lastBlockWeek?.days.length ?? 1)}
     />
@@ -61,13 +62,14 @@ export function ProgramStructureModals({ structure }: { structure: ProgramStruct
       </Modal>
     )}
     {deleteConfirmBlock !== null && (() => {
-      const block = blocks.find(entry => entry.id === deleteConfirmBlock);
+      const position = blocks.findIndex(entry => entry.id === deleteConfirmBlock);
+      const block = blocks[position];
       const exercises = block?.weeks.flatMap(entry => entry.days).flatMap(day => day.exercises) ?? [];
       const realExercises = exercises.filter(e => !isExerciseEmpty(e));
       const exerciseCount = realExercises.length;
       return <Modal title="Delete this block?" onClose={() => setDeleteConfirmBlock(null)}>
         <div className="modal-body">
-          <p>Delete <strong>{block?.name ?? 'this block'}</strong>, including {block?.weeks.length ?? 0} {(block?.weeks.length ?? 0) === 1 ? 'week' : 'weeks'}{exerciseCount > 0 ? `, its days, and ${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}` : ' and its days'}?</p>
+          <p>Delete <strong>{block ? blockTitle(position + 1, block.name) : 'this block'}</strong>, including {block?.weeks.length ?? 0} {(block?.weeks.length ?? 0) === 1 ? 'week' : 'weeks'}{exerciseCount > 0 ? `, its days, and ${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}` : ' and its days'}?</p>
         </div>
         <div className="modal-actions">
           <Button variant="tertiary" onClick={() => setDeleteConfirmBlock(null)}>Keep block</Button>

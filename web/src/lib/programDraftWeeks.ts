@@ -90,6 +90,12 @@ export function renumberDraft(draft: ProgramDraft, orderedWeeks: Week[]): Progra
   return { ...draft, workouts };
 }
 
+/// Which side of the item it is dropped on a dragged one lands. On a neighbour the near half would
+/// put it back where it came from, so either half trades places with it.
+export function landingSide(from: number, to: number, side: 'before' | 'after'): 'before' | 'after' {
+  return to === from + 1 ? 'after' : to === from - 1 ? 'before' : side;
+}
+
 export function cloneSet(set: DraftSet): DraftSet {
   return {
     ...set,

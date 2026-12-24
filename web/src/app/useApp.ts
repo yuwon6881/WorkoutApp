@@ -23,6 +23,7 @@ import { StartupStorageTimeoutError, waitForStartupStorage } from '../lib/startu
 import { clearRecentExerciseSetsCache } from '../components/useRecentExerciseSets';
 import { resolveSessionFocus } from '../lib/workoutFocus';
 import { retireCurrentPushDevice, sameRecoveryState, shellBootstrap, signInFailed } from './appHelpers';
+import { useReload } from './useReload';
 
 // Running set stopwatches exist only once a workout has loaded their module, so clearing them
 // waits for it rather than putting the stopwatch store in the entry chunk.
@@ -41,6 +42,8 @@ export type AppState = {
   recoveryStore: RecoveryStore;
   devicePreferences: DevicePreferences;
   reload: () => Promise<void>;
+  /** Reads again after a change, never settling for a read that began before it. */
+  reloadAfterChange: () => Promise<void>;
   ensureResources: (resources: AppResource[], throwOnError?: boolean, force?: boolean) => Promise<void>;
   resourceError: string;
   queue: SaveQueue;
@@ -95,7 +98,6 @@ export function useApp(): AppState {
   const lastRefreshAt = useRef(0);
   const currentData = useRef(data);
   currentData.current = data;
-  const reloadFlight = useRef<Promise<void> | null>(null);
   const loadEpoch = useRef(0);
   const mutationAccount = useRef<string | null>(fromDevice.current ? data?.account.id ?? null : null);
   const isAccountCurrent = useCallback((id: string) => mutationAccount.current === id, []);
@@ -306,12 +308,7 @@ export function useApp(): AppState {
     } finally { if (epoch === loadEpoch.current && !isSilent) setLoading(false); }
   }, [queue, confirmDevice, recoveryStore]);
 
-  const reload = useCallback((silent = false) => {
-    if (reloadFlight.current) return reloadFlight.current;
-    const flight = load(silent).finally(() => { if (reloadFlight.current === flight) reloadFlight.current = null; });
-    reloadFlight.current = flight;
-    return flight;
-  }, [load]);
+  const { reload, reloadAfterChange } = useReload(load);
 
   const ensureResources = useCallback(async (requested: AppResource[], throwOnError = false, force = false) => {
     const accountId = currentData.current?.account.id;
@@ -489,5 +486,5 @@ export function useApp(): AppState {
     setData(null); setRecovery(null); setSignedOut(true);
   }, [queue, confirmDevice]);
 
-  return { data, status, loading, error, unconfirmed, signedOut, online, recovery, recoveryStore, devicePreferences, reload, ensureResources, resourceError, queue, setData: patch, savePreferences, setActiveWorkout, setRecovery: updateRecovery, setDevicePreferences, signOut, preferencePending, retryPreferences, revertPreferences, isAccountCurrent };
+  return { data, status, loading, error, unconfirmed, signedOut, online, recovery, recoveryStore, devicePreferences, reload, reloadAfterChange, ensureResources, resourceError, queue, setData: patch, savePreferences, setActiveWorkout, setRecovery: updateRecovery, setDevicePreferences, signOut, preferencePending, retryPreferences, revertPreferences, isAccountCurrent };
 }
