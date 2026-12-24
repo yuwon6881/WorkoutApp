@@ -232,7 +232,7 @@ export function ProgramWeekChecklist({
         className="day-detail-modal"
         headerActions={
           openDay.status === 'pending' && program.active ? (
-            <MenuButton label={`Actions for ${openDayWorkoutName || 'workout'}`} portal>
+            <MenuButton label={`Actions for ${openDayWorkoutName || 'workout'}`}>
               <MenuItem disabled={actionsBusy || progress?.runId === 'optimistic' || hasActiveWorkout || busyDay !== null} onClick={() => {
                 const target = openDay;
                 closeModal();

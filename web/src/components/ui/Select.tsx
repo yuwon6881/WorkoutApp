@@ -1,399 +1,197 @@
-import { createPortal } from 'react-dom';
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Button } from './Button';
-import { useAnchoredLayer } from './useAnchoredLayer';
-import { usePickerSheet } from './usePickerSheet';
-import { PickerSheetBackdrop } from './PickerSheetBackdrop';
-import { revealInList } from '../../lib/revealInList';
+import { FloatingPanel } from './FloatingPanel';
+import { useListbox } from './useListbox';
 import './Select.css';
 
 export type SelectOption<T extends string | number> = {
   value: T;
   label: string;
+  /** A small picture before the label: a set type's badge, a muscle's figure. */
+  icon?: ReactNode;
+  /** Heading the option sits under; neighbours sharing one form a section. */
+  group?: string;
 };
 
-export function Select<T extends string | number>({
-  name,
-  label,
-  ariaLabel,
-  title,
-  icon,
-  value,
-  onChange,
-  options,
-  className = '',
-  disabled = false,
-  displayLabel
-}: {
+const LIST_HEIGHT = 400;
+
+type Listbox = ReturnType<typeof useListbox>;
+
+type CommonProps = {
   name?: string;
   label?: string;
   ariaLabel?: string;
   title?: string;
-  icon?: React.ReactNode;
+  icon?: ReactNode;
+  className?: string;
+  disabled?: boolean;
+  /** Names the list where it covers its trigger, on a phone; the control's own label otherwise. */
+  sheetTitle?: string;
+  /** Trigger text while nothing is chosen. It is not an option, so the list never offers it. */
+  placeholder?: string;
+};
+
+function controlNameOf(name: string | undefined, label: string, id: string) {
+  return name ?? (label ? label.toLowerCase().replace(/[^a-z0-9]+/g, '-') : id);
+}
+
+const longestOf = (labels: readonly string[]) => labels.reduce((longest, label) => (label.length > longest.length ? label : longest), '');
+
+function SelectTrigger({ list, accessibleLabel, title, icon, disabled, text, isPlaceholder, describe, sizer }: {
+  list: Listbox;
+  accessibleLabel: string;
+  title?: string;
+  icon?: ReactNode;
+  disabled: boolean;
+  text: ReactNode;
+  isPlaceholder: boolean;
+  /** Reads the value out after the control's name; off when the name already says it. */
+  describe: boolean;
+  /** The longest text the trigger can hold, so choosing another value never changes its width. */
+  sizer?: string;
+}) {
+  const valueId = `${list.id}-value`;
+  return <Button
+    ref={list.triggerRef}
+    presentation="plain"
+    title={title}
+    aria-label={accessibleLabel}
+    aria-describedby={describe ? valueId : undefined}
+    className={`custom-select-trigger ${list.open ? 'active' : ''}`}
+    disabled={disabled}
+    {...list.triggerProps}
+  >
+    <span className="custom-select-content">
+      {icon && <span className="custom-select-icon" aria-hidden="true">{icon}</span>}
+      <span id={valueId} className={`custom-select-text ${isPlaceholder ? 'placeholder' : ''}`.trim()} data-sizer={sizer}>{text}</span>
+    </span>
+    <ChevronDown size={16} className={`custom-select-chevron ${list.open ? 'rotated' : ''}`} aria-hidden="true" />
+  </Button>;
+}
+
+/// The open list. Options that share a `group` sit under its heading.
+function SelectList<T extends string | number>({ list, options, isSelected, label, sheetTitle, multiple }: {
+  list: Listbox;
+  options: SelectOption<T>[];
+  isSelected: (option: SelectOption<T>) => boolean;
+  label: string;
+  sheetTitle?: string;
+  multiple: boolean;
+}) {
+  const { portalTarget, ...panel } = list.panelProps;
+  if (!list.open || !portalTarget) return null;
+
+  const row = (option: SelectOption<T>, index: number) => {
+    const selected = isSelected(option);
+    return <div
+      key={String(option.value)}
+      role="option"
+      aria-selected={selected}
+      className={['custom-select-item', selected && 'selected', index === list.highlighted && 'highlighted'].filter(Boolean).join(' ')}
+      {...list.rowProps(index)}
+    >
+      {multiple && <span className="custom-select-box" aria-hidden="true">{selected && <Check size={13} strokeWidth={3} />}</span>}
+      {option.icon && <span className="custom-select-item-icon" aria-hidden="true">{option.icon}</span>}
+      <span className="custom-select-label">{option.label}</span>
+      {selected && !multiple && <Check size={16} className="custom-select-check" aria-hidden="true" />}
+    </div>;
+  };
+
+  const sections: { group?: string; rows: ReactNode[] }[] = [];
+  options.forEach((option, index) => {
+    if (!sections.length || sections[sections.length - 1].group !== option.group) sections.push({ group: option.group, rows: [] });
+    sections[sections.length - 1].rows.push(row(option, index));
+  });
+
+  return <FloatingPanel {...panel} portalTarget={portalTarget} title={sheetTitle ?? label} className="custom-select-dropdown"
+    aria-label={label} aria-multiselectable={multiple || undefined}>
+    {sections.map(section => section.group
+      ? <div key={section.group} role="group" aria-label={section.group} className="custom-select-group">
+        <div className="custom-select-heading" aria-hidden="true">{section.group}</div>
+        {section.rows}
+      </div>
+      : section.rows)}
+  </FloatingPanel>;
+}
+
+export function Select<T extends string | number>({
+  name, label, ariaLabel, title, icon, value, onChange, options, className = '', disabled = false,
+  displayLabel, placeholder, sheetTitle, maxListHeight = LIST_HEIGHT
+}: CommonProps & {
   value: T;
   onChange: (val: T) => void;
   options: SelectOption<T>[];
-  className?: string;
-  disabled?: boolean;
   /** Trigger text when it should say more than the option does, such as "Warm-up 2". */
-  displayLabel?: React.ReactNode;
+  displayLabel?: ReactNode;
+  maxListHeight?: number;
 }) {
   const accessibleLabel = label ?? ariaLabel ?? '';
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const listboxRef = useRef<HTMLUListElement>(null);
-  const id = useId();
-
-  const [highlightedIndex, setHighlightedIndex] = useState(() => {
-    const idx = options.findIndex(o => o.value === value);
-    return idx >= 0 ? idx : 0;
+  const labels = options.map(option => option.label);
+  const selectedIndex = options.findIndex(option => option.value === value);
+  const list = useListbox({
+    labels, selectedIndex, disabled, maxHeight: maxListHeight,
+    onChoose: index => { onChange(options[index].value); return true; }
   });
+  const chosen = options[selectedIndex] ?? (placeholder ? undefined : options[0]);
 
-  useEffect(() => {
-    if (open) {
-      const idx = options.findIndex(o => o.value === value);
-      setHighlightedIndex(idx >= 0 ? idx : 0);
-    }
-  }, [open, value, options]);
-
-  useEffect(() => {
-    if (open && listboxRef.current) {
-      const item = listboxRef.current.children[highlightedIndex] as HTMLElement | undefined;
-      if (item) revealInList(listboxRef.current, item);
-    }
-  }, [open, highlightedIndex]);
-
-  const { portalTarget, style: dropdownStyle } = useAnchoredLayer({
-    open,
-    triggerRef,
-    layerRef: listboxRef,
-    matchTriggerWidth: true,
-    minWidth: 140,
-    maxWidth: 320,
-    maxHeight: 300,
-    offset: 5,
-    dependencies: [options.length]
-  });
-
-  const sheet = usePickerSheet(open, () => setOpen(false));
-  const selectedOption = options.find(o => o.value === value) ?? options[0];
-
-  useEffect(() => {
-    if (!open || sheet) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleClick);
-    return () => {
-      document.removeEventListener('pointerdown', handleClick);
-    };
-  }, [open, sheet]);
-
-  const handleKeyDown = (e: ReactKeyboardEvent) => {
-    if (disabled) return;
-    if (e.key === 'Escape') {
-      if (open) {
-        e.preventDefault();
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (!open) {
-        setOpen(true);
-      } else {
-        setHighlightedIndex(prev => (prev + 1 < options.length ? prev + 1 : 0));
-      }
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!open) {
-        setOpen(true);
-      } else {
-        setHighlightedIndex(prev => (prev - 1 >= 0 ? prev - 1 : options.length - 1));
-      }
-    } else if (e.key === 'Home') {
-      if (open) {
-        e.preventDefault();
-        setHighlightedIndex(0);
-      }
-    } else if (e.key === 'End') {
-      if (open) {
-        e.preventDefault();
-        setHighlightedIndex(options.length - 1);
-      }
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      if (open) {
-        e.preventDefault();
-        const chosen = options[highlightedIndex];
-        if (chosen) {
-          onChange(chosen.value);
-          setOpen(false);
-          triggerRef.current?.focus();
-        }
-      }
-    } else if (e.key === 'Tab') {
-      if (open) {
-        setOpen(false);
-      }
-    }
-  };
-
-    const controlName = name ?? (label ? label.toLowerCase().replace(/[^a-z0-9]+/g, '-') : (ariaLabel ? ariaLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-') : id));
-
-    return (
-      <div ref={containerRef} className={`custom-select-wrap ${className}`.trim()} onKeyDown={handleKeyDown}>
-        {/* A mirror of the value for form semantics, not a second control: the trigger below is the
-            one thing that carries this field's accessible name, so a screen reader is offered one
-            control rather than two identically named ones. */}
-        <select
-          name={controlName}
-          aria-hidden="true"
-        value={String(value)}
-        disabled={disabled}
-        onChange={e => {
-          const raw = e.target.value;
-          const matched = options.find(o => String(o.value) === raw);
-          if (matched) onChange(matched.value);
-        }}
-        className="sr-only"
-        tabIndex={-1}
-      >
-        {options.map(o => (
-          <option key={String(o.value)} value={String(o.value)}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-
-      <Button
-        ref={triggerRef}
-        presentation="plain"
-        type="button"
-        title={title}
-        aria-label={accessibleLabel}
-        className={`custom-select-trigger ${open ? 'active' : ''}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen(prev => !prev)}
-      >
-        <div className="custom-select-content">
-          {icon && <span className="custom-select-icon" aria-hidden="true">{icon}</span>}
-          <span className="custom-select-text">{displayLabel ?? selectedOption?.label}</span>
-        </div>
-        <ChevronDown size={16} className={`custom-select-chevron ${open ? 'rotated' : ''}`} />
-      </Button>
-
-      {open && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
-      {open && portalTarget && createPortal(
-        <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet'].filter(Boolean).join(' ')} style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }} role="listbox" aria-label={accessibleLabel}>
-          {options.map((o, idx) => {
-            const isSelected = o.value === value;
-            const isHighlighted = idx === highlightedIndex;
-            return (
-              <li
-                key={String(o.value)}
-                id={`${id}-opt-${idx}`}
-                role="option"
-                aria-selected={isSelected}
-                className={`custom-select-item ${isSelected ? 'selected' : ''} ${isHighlighted ? 'highlighted' : ''}`}
-                onMouseEnter={() => setHighlightedIndex(idx)}
-                onClick={() => {
-                  onChange(o.value);
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-              >
-                <span>{o.label}</span>
-                {isSelected && <Check size={16} className="custom-select-check" aria-hidden="true" />}
-              </li>
-            );
-          })}
-        </ul>,
-        portalTarget
-      )}
-    </div>
-  );
+  return <div ref={list.containerRef} className={`custom-select-wrap ${className}`.trim()} onKeyDown={list.onKeyDown}>
+    {/* A mirror of the value for form semantics, not a second control: the trigger below is the
+        one thing that carries this field's accessible name, so a screen reader is offered one
+        control rather than two identically named ones. */}
+    <select
+      name={controlNameOf(name, accessibleLabel, list.id)}
+      aria-hidden="true"
+      value={String(value)}
+      disabled={disabled}
+      onChange={event => {
+        const matched = options.find(option => String(option.value) === event.target.value);
+        if (matched) onChange(matched.value);
+      }}
+      className="sr-only"
+      tabIndex={-1}
+    >
+      {placeholder && <option value="" />}
+      {options.map(option => <option key={String(option.value)} value={String(option.value)}>{option.label}</option>)}
+    </select>
+    <SelectTrigger list={list} accessibleLabel={accessibleLabel} title={title} icon={icon} disabled={disabled}
+      text={displayLabel ?? chosen?.label ?? placeholder} isPlaceholder={!displayLabel && !chosen}
+      describe={displayLabel === undefined} sizer={displayLabel === undefined ? longestOf(labels) : undefined} />
+    <SelectList list={list} options={options} isSelected={option => option.value === value}
+      label={accessibleLabel} sheetTitle={sheetTitle} multiple={false} />
+  </div>;
 }
 
 export function MultiSelect<T extends string>({
-  name,
-  label,
-  ariaLabel,
-  title,
-  icon,
-  values,
-  onChange,
-  options,
-  placeholder = 'None',
-  className = '',
-  disabled = false
-}: {
-  name?: string;
-  label?: string;
-  ariaLabel?: string;
-  title?: string;
-  icon?: React.ReactNode;
+  name, label, ariaLabel, title, icon, values, onChange, options, placeholder = 'None', className = '',
+  disabled = false, sheetTitle
+}: CommonProps & {
   values: T[];
   onChange: (vals: T[]) => void;
   options: SelectOption<T>[];
-  placeholder?: string;
-  className?: string;
-  disabled?: boolean;
 }) {
   const accessibleLabel = label ?? ariaLabel ?? '';
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const listboxRef = useRef<HTMLUListElement>(null);
-  const id = useId();
-  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!open) setHighlightedIndex(null);
-  }, [open]);
-
-  useEffect(() => {
-    if (open && listboxRef.current && highlightedIndex !== null) {
-      const item = listboxRef.current.children[highlightedIndex] as HTMLElement | undefined;
-      if (item) revealInList(listboxRef.current, item);
+  const chosen = new Set(values);
+  const list = useListbox({
+    labels: options.map(option => option.label),
+    selectedIndex: options.findIndex(option => chosen.has(option.value)),
+    disabled,
+    maxHeight: LIST_HEIGHT,
+    onChoose: index => {
+      const next = new Set(chosen);
+      if (!next.delete(options[index].value)) next.add(options[index].value);
+      // Kept in the list's order, however they were picked.
+      onChange(options.map(option => option.value).filter(value => next.has(value)));
+      return false;
     }
-  }, [open, highlightedIndex]);
-
-  const { portalTarget, style: dropdownStyle } = useAnchoredLayer({
-    open,
-    triggerRef,
-    layerRef: listboxRef,
-    matchTriggerWidth: true,
-    minWidth: 140,
-    maxWidth: 320,
-    maxHeight: 300,
-    offset: 5,
-    dependencies: [options.length]
   });
+  const summary = options.filter(option => chosen.has(option.value)).map(option => option.label).join(', ');
 
-  const sheet = usePickerSheet(open, () => setOpen(false));
-  useEffect(() => {
-    if (!open || sheet) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (containerRef.current && !containerRef.current.contains(target) && !listboxRef.current?.contains(target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleClick);
-    return () => document.removeEventListener('pointerdown', handleClick);
-  }, [open, sheet]);
-  useEffect(() => {
-    if (!open || !portalTarget || !listboxRef.current) return;
-    const firstSelected = options.findIndex(option => values.includes(option.value));
-    const item = listboxRef.current.children[firstSelected] as HTMLElement | undefined;
-    if (item) revealInList(listboxRef.current, item);
-  }, [open, portalTarget]);
-
-  const selectedSet = new Set(values);
-  const selectedLabels = options.filter(o => selectedSet.has(o.value)).map(o => o.label);
-  const summaryText = selectedLabels.length > 0 ? selectedLabels.join(', ') : placeholder;
-
-  function toggleValue(val: T) {
-    const next = new Set(values);
-    if (next.has(val)) next.delete(val);
-    else next.add(val);
-    onChange(options.map(o => o.value).filter(v => next.has(v)));
-  }
-
-  const handleKeyDown = (e: ReactKeyboardEvent) => {
-    if (disabled) return;
-    if (e.key === 'Escape' && open) {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-      triggerRef.current?.focus();
-      return;
-    }
-    if (e.target !== triggerRef.current) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!options.length) return;
-      const direction = e.key === 'ArrowDown' ? 1 : -1;
-      const selected = options.findIndex(option => selectedSet.has(option.value));
-      setOpen(true);
-      setHighlightedIndex(previous => {
-        if (previous !== null) return (previous + direction + options.length) % options.length;
-        if (selected >= 0) return selected;
-        return direction === 1 ? 0 : options.length - 1;
-      });
-    } else if (e.key === 'Home' && open) {
-      e.preventDefault();
-      setHighlightedIndex(0);
-    } else if (e.key === 'End' && open) {
-      e.preventDefault();
-      setHighlightedIndex(options.length - 1);
-    } else if ((e.key === 'Enter' || e.key === ' ') && open) {
-      e.preventDefault();
-      const chosen = highlightedIndex === null
-        ? options.find(option => selectedSet.has(option.value)) ?? options[0]
-        : options[highlightedIndex];
-      if (chosen) toggleValue(chosen.value);
-    } else if (e.key === 'Tab' && open) {
-      setOpen(false);
-    }
-  };
-
-  const controlName = name ?? (label ? label.toLowerCase().replace(/[^a-z0-9]+/g, '-') : (ariaLabel ? ariaLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-') : id));
-
-  const rows = open && options.map((o, idx) => {
-    const isSelected = selectedSet.has(o.value);
-    const isHighlighted = idx === highlightedIndex;
-    return (
-      <li
-        key={String(o.value)}
-        id={`${id}-opt-${idx}`}
-        role="option"
-        aria-selected={isSelected}
-        className={`custom-select-item ${isSelected ? 'selected' : ''} ${isHighlighted ? 'highlighted' : ''}`}
-        onPointerMove={() => { if (highlightedIndex !== null) setHighlightedIndex(null); }}
-        onClick={() => { setHighlightedIndex(null); toggleValue(o.value); }}
-      >
-        <span>{o.label}</span>
-        {isSelected && <Check size={16} className="custom-select-check" aria-hidden="true" />}
-      </li>
-    );
-  });
-
-  return (
-    <div ref={containerRef} className={`custom-select-wrap ${className}`.trim()} onKeyDown={handleKeyDown}>
-      <input type="hidden" name={controlName} value={values.join(',')} disabled={disabled} />
-      <Button
-        ref={triggerRef}
-        presentation="plain"
-        type="button"
-        title={title ?? (selectedLabels.length > 0 ? summaryText : undefined)}
-        aria-label={accessibleLabel}
-        className={`custom-select-trigger ${open ? 'active' : ''}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen(prev => !prev)}
-      >
-        <div className="custom-select-content">
-          {icon && <span className="custom-select-icon" aria-hidden="true">{icon}</span>}
-          <span className="custom-select-text">{summaryText}</span>
-        </div>
-        <ChevronDown size={16} className={`custom-select-chevron ${open ? 'rotated' : ''}`} />
-      </Button>
-
-      {open && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
-      {open && portalTarget && createPortal(
-        <ul ref={listboxRef} className={['custom-select-dropdown', sheet && 'picker-sheet'].filter(Boolean).join(' ')}
-          style={sheet ? undefined : dropdownStyle ?? { visibility: 'hidden' }} role="listbox" aria-multiselectable="true" aria-label={accessibleLabel}>
-          {rows}
-        </ul>, portalTarget)}
-    </div>
-  );
+  return <div ref={list.containerRef} className={`custom-select-wrap ${className}`.trim()} onKeyDown={list.onKeyDown}>
+    <input type="hidden" name={controlNameOf(name, accessibleLabel, list.id)} value={values.join(',')} disabled={disabled} />
+    <SelectTrigger list={list} accessibleLabel={accessibleLabel} title={title ?? (summary || undefined)} icon={icon}
+      disabled={disabled} text={summary || placeholder} isPlaceholder={!summary} describe />
+    <SelectList list={list} options={options} isSelected={option => chosen.has(option.value)}
+      label={accessibleLabel} sheetTitle={sheetTitle} multiple />
+  </div>;
 }

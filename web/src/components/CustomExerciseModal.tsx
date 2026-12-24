@@ -8,6 +8,7 @@ import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { MultiSelect, Select } from './ui/Select';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { MuscleThumbUse } from './MuscleThumbSprite';
 import './CustomExerciseModal.css';
 import {InlineError} from './ui/InlineError';
 
@@ -15,6 +16,9 @@ const MUSCLE_OPTIONS = [
   'Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Biceps',
   'Triceps', 'Forearms', 'Calves', 'Core', 'Traps', 'Abductors', 'Adductors', 'Neck'
 ] as const;
+
+/// Drawn from the exercise library's sprite, which this form always opens over.
+const muscleOption = (muscle: string) => ({ value: muscle, label: muscle, icon: <MuscleThumbUse muscle={muscle} className="custom-exercise-muscle" /> });
 
 const LOAD_MODEL_LABELS: Record<string, string> = {
   external: 'External load',
@@ -99,19 +103,13 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
         <label className="field"><span>Primary muscle</span><Select name="custom-exercise-muscle" label="Primary muscle" value={muscle} onChange={value => {
           setMuscle(value);
           setSecondaryMuscles(prev => prev.filter(item => item !== value));
-        }} disabled={!!createdExercise} options={[
-          { value: '', label: 'Select muscle' },
-          ...MUSCLE_OPTIONS.map(item => ({ value: item, label: item }))
-        ]} /></label>
+        }} disabled={!!createdExercise} placeholder="Select muscle" options={MUSCLE_OPTIONS.map(muscleOption)} /></label>
         <label className="field"><span>Equipment</span><Select name="custom-exercise-equipment" label="Equipment" value={equipment} onChange={value => {
           const nextLoadModel = loadModelForEquipment(equipment, value, loadModel);
           setEquipment(value);
           setLoadModel(nextLoadModel);
           setCategory(getExerciseCategory({ equipment: value, loadModel: nextLoadModel }));
-        }} disabled={!!createdExercise} options={[
-          { value: '', label: 'Select equipment' },
-          ...EQUIPMENT_OPTIONS.map(item => ({ value: item, label: item }))
-        ]} /></label>
+        }} disabled={!!createdExercise} placeholder="Select equipment" options={EQUIPMENT_OPTIONS.map(item => ({ value: item, label: item }))} /></label>
       </div>
       {/* Everything below has a sensible default derived from the equipment, so it stays folded
           and the summary states what will be saved. */}
@@ -122,7 +120,7 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
           <ChevronDown size={16} className="custom-exercise-more-chevron" aria-hidden="true" />
         </summary>
         <div className="custom-exercise-more-body">
-          <label className="field"><span>Secondary muscles</span><MultiSelect name="custom-exercise-secondary-muscles" label="Secondary muscles" values={secondaryMuscles} onChange={setSecondaryMuscles} placeholder="None" disabled={!!createdExercise} options={MUSCLE_OPTIONS.filter(item => item !== muscle).map(item => ({ value: item, label: item }))} /></label>
+          <label className="field"><span>Secondary muscles</span><MultiSelect name="custom-exercise-secondary-muscles" label="Secondary muscles" values={secondaryMuscles} onChange={setSecondaryMuscles} placeholder="None" disabled={!!createdExercise} options={MUSCLE_OPTIONS.filter(item => item !== muscle).map(muscleOption)} /></label>
           <div className="form-grid-two">
             <label className="field"><span>Category</span><Select name="custom-exercise-category" label="Category" value={category} onChange={value => setCategory(value as ExerciseCategory)} disabled={!!createdExercise} options={EXERCISE_CATEGORIES.map(item => ({ value: item, label: item }))} /></label>
             <label className="field"><span>Load model</span><Select name="custom-exercise-load-model" label="Load model" value={loadModel} onChange={value => {
@@ -153,7 +151,7 @@ export function CustomExerciseModal({ onClose, onCreated, initialName = '', onEx
     <div className="modal-actions">
       <Button variant="tertiary" type="button" onClick={onClose} disabled={busy}>Cancel</Button>
       <Button variant="primary" type="submit" form={formId} disabled={busy}>
-        {busy ? (createdExercise ? 'Mapping…' : 'Creating…') : createdExercise ? 'Retry mapping' : 'Create and map exercise'}
+        {busy ? (createdExercise ? 'Mapping…' : 'Creating…') : createdExercise ? 'Retry mapping' : onExerciseCreated ? 'Create and map exercise' : 'Create exercise'}
       </Button>
     </div>
   </Modal>;

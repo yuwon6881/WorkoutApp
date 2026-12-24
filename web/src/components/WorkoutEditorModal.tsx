@@ -128,7 +128,7 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
 
   return <>
     <Modal title={templateId ? 'Edit workout' : 'Build a workout'} wide onClose={close} className="day-detail-modal import-day-modal"
-      headerActions={templateId ? <MenuButton label={`Actions for ${draft.name || 'this workout'}`} portal>
+      headerActions={templateId ? <MenuButton label={`Actions for ${draft.name || 'this workout'}`}>
         {draft.canRestore && <MenuItem disabled={busy} onClick={() => void restoreWorkout()}><RotateCcw size={14} />Restore default</MenuItem>}
         <MenuItem destructive disabled={busy} onClick={() => setAsking('delete')}><Trash2 size={14} />Delete workout</MenuItem>
       </MenuButton> : undefined}>

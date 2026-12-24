@@ -84,7 +84,7 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
                 {sealed && <Lock size={12} aria-hidden="true" />}
                 {label}{name && <span className="ptl-block-name">{name}</span>}
               </Button>
-              {isSelected && !readOnly && !sealed && <MenuButton label={`Actions for ${label}`} triggerClassName="chip-icon-btn ptl-chip-action-btn ptl-chip-menu-btn" align="start" portal>
+              {isSelected && !readOnly && !sealed && <MenuButton label={`Actions for ${label}`} triggerClassName="chip-icon-btn ptl-chip-action-btn ptl-chip-menu-btn" align="start">
                 <MenuItem onClick={() => { setRenameValue(block.name); setRenameBlock({ id: block.id, name: block.name }); }}>
                   <Pencil size={14} />Rename block
                 </MenuItem>
@@ -138,7 +138,7 @@ export function ProgramStructureBar({ structure, readOnly = false }: { structure
             lockReason={weekLockReason(entry)}
             onDragCancel={cancelWeekDrag}
             menu={entry.week === week.week && !weekLockReason(entry) ? <MenuButton label={`Actions for week ${entry.week}`}
-              triggerClassName="chip-icon-btn ptl-chip-action-btn ptl-chip-menu-btn" align="start" portal>
+              triggerClassName="chip-icon-btn ptl-chip-action-btn ptl-chip-menu-btn" align="start">
               <MenuItem disabled={!weekFits(entry.days.length) || !canAddWeekAfter(entry)} onClick={() => addWeek('duplicate-current')}>
                 <Copy size={14} />Duplicate week
               </MenuItem>

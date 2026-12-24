@@ -190,7 +190,7 @@ export function ProgramDayList({
             >
               <GripVertical size={16} />
             </Button>}
-            menu={fixed ? undefined : <MenuButton label={`Actions for ${day.name || `Day ${dayIndex + 1}`}`} triggerClassName="program-day-menu-trigger pdl-day-menu-trigger" portal>
+            menu={fixed ? undefined : <MenuButton label={`Actions for ${day.name || `Day ${dayIndex + 1}`}`} triggerClassName="program-day-menu-trigger pdl-day-menu-trigger">
               <MenuItem disabled={!canAddDay} onClick={() => duplicateDay(day.lineId)}>
                 <Copy size={14} />Duplicate day
               </MenuItem>

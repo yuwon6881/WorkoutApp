@@ -28,15 +28,15 @@ function eventTime(timeStamp: number) {
 
 // On compact layouts a dialog is a bottom sheet with a grab handle. Dragging its header (or any
 // element marked data-sheet-handle) down past a distance, or flicking it, closes it the same way
-// the close button does; a shorter drag springs back. Controls inside the handle keep their taps.
-export function useSheetDrag(ref: RefObject<HTMLDialogElement | null>, onDismiss: () => void) {
+// the close button does (a picker's sheet drags by its title); a shorter drag springs back. Controls inside the handle keep their taps.
+export function useSheetDrag(ref: RefObject<HTMLElement | null>, onDismiss: () => void) {
   const drag = useRef<Drag | null>(null);
   const frame = useRef(0);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dragOffset = useRef(0);
   useEffect(() => () => { cancelAnimationFrame(frame.current); clearTimeout(dismissTimer.current); }, []);
 
-  const reset = useCallback((element: HTMLDialogElement, animate: boolean) => {
+  const reset = useCallback((element: HTMLElement, animate: boolean) => {
     element.style.transition = animate && !reducedMotion() ? `transform ${SETTLE_MS}ms ease-out` : '';
     element.style.transform = '';
   }, []);
@@ -55,7 +55,7 @@ export function useSheetDrag(ref: RefObject<HTMLDialogElement | null>, onDismiss
   }, [ref, reset]);
   useEffect(() => onGestureInterrupted(abandon), [abandon]);
 
-  const onPointerDown = useCallback((event: ReactPointerEvent<HTMLDialogElement>) => {
+  const onPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const element = ref.current;
     const target = event.target as HTMLElement | null;
     // A second finger joins a drag in progress; a first touch can only mean the earlier one is over.
@@ -71,7 +71,7 @@ export function useSheetDrag(ref: RefObject<HTMLDialogElement | null>, onDismiss
     drag.current = { pointerId: event.pointerId, startY: event.clientY, lastPreDrag: { y: event.clientY, at }, velocity, moved: false };
   }, [ref, abandon]);
 
-  const onPointerMove = useCallback((event: ReactPointerEvent<HTMLDialogElement>) => {
+  const onPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const element = ref.current;
     const current = drag.current;
     if (!element || !current || current.pointerId !== event.pointerId) return;
@@ -99,7 +99,7 @@ export function useSheetDrag(ref: RefObject<HTMLDialogElement | null>, onDismiss
     });
   }, [ref]);
 
-  const finish = useCallback((event: ReactPointerEvent<HTMLDialogElement>) => {
+  const finish = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const element = ref.current;
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;

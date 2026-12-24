@@ -356,6 +356,7 @@ test('personal exercise weights support uneven lists and kg/lb switching', async
     await dialog.getByRole('button', { name: 'Setup', exact: true }).click();
     await page.route(`**/api/exercises/${exercise.id}/load-settings*`, route => route.request().method() === 'PUT' ? route.abort() : route.continue());
     await steps.getByRole('button', { name: 'Fixed step', exact: true }).click();
+    await steps.getByRole('button', { name: 'Increase increment', exact: true }).click();
     await expect(steps.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
     await steps.getByRole('button', { name: 'Reps only', exact: true }).click();
     await steps.getByRole('button', { name: 'Fixed step', exact: true }).click();

@@ -48,6 +48,9 @@
   padding-top: 4px;
 }
 
+/* The trained muscle beside its name in the pickers, tinted from the list it sits on. */
+.custom-exercise-muscle { width: 28px; height: 28px; --muscle-shade: 100%; --muscle-thumb-gap: var(--surface-float); }
+
 @media (prefers-reduced-motion: reduce) {
   .custom-exercise-more-chevron { transition: none; }
 }

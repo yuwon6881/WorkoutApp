@@ -11,26 +11,23 @@
 .weight-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .exercise-setup-gym > .setting-row + .weight-setup,
 .exercise-setup-gym > .inline-error + .weight-setup { padding-top: 14px; border-top: 1px solid var(--border); }
-/* The name over where the rule comes from, with the save's outcome at the end. The buttons hang over
-   their lines, so a save or a rule of its own never moves the controls below. */
+/* The name over where the rule comes from and how its saving stands. What can be done about it sits
+   apart at the end, in its own shapes, so a pointer over a button never tints the words beside it. */
 .weight-setup-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "name status" "source status";
+  grid-template-areas: "name actions" "state actions";
+  align-content: center;
   align-items: center;
-  gap: 4px 12px;
-  padding-block: 4px;
+  gap: 2px 16px;
+  min-height: 48px;
 }
 .weight-setup-head h4 { grid-area: name; margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
-.weight-setup-source { grid-area: source; display: flex; align-items: center; min-height: 21px; }
-.weight-setup-status { grid-area: status; display: flex; align-items: center; gap: 4px; }
-.weight-setup-source,
-.weight-setup-status { color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
-.weight-setup-source > .button,
-.weight-setup-status > .button { min-height: 44px; margin-block: -12px; padding-inline: 10px; color: var(--accent); }
-.weight-setup-status > .button { margin-right: -10px; }
+.weight-setup-state { grid-area: state; display: flex; flex-wrap: wrap; align-items: center; min-height: 21px; margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
+.weight-setup-status:not(:empty)::before { content: '·'; margin-inline: 6px; color: var(--faint); }
+.weight-setup-actions { grid-area: actions; display: flex; align-items: center; gap: 8px; }
+.weight-setup-actions > .button { min-height: 36px; padding: 0 12px; }
 .weight-setup-source-skeleton { width: 88px; height: 14px; }
-@media (min-width: 1024px) {
-  .weight-setup-source > .button,
-  .weight-setup-status > .button { min-height: 36px; margin-block: -8px; }
+@media (max-width: 1023px) {
+  .weight-setup-actions > .button { min-height: 44px; }
 }

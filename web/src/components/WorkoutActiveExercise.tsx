@@ -20,7 +20,7 @@ import type {
   SessionExercise
 } from '../types';
 import { useActiveExerciseLoads } from './useActiveExerciseLoads';
-import { exerciseRestLabel } from '../lib/training';
+import { exerciseRestLabel, formatRest } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
 import { MuscleFill } from './MuscleFill';
@@ -227,18 +227,13 @@ export function WorkoutActiveExercise({
             {currentSetDisplay && <span className={`workout-set-progress ${nextUnloggedWorkingIndex < 0 ? 'complete' : ''}`.trim()}>
               {nextUnloggedWorkingIndex < 0 && <Check size={15} strokeWidth={3} aria-hidden="true" />}{currentSetDisplay}
             </span>}
-            <Button variant="tertiary" className="workout-exercise-rest" aria-label={`Edit rest timer for ${exercise.name}`}
-              aria-haspopup="dialog" onClick={() => setRestTimerOpen(true)}>
-              <Timer size={14} aria-hidden="true" />{exerciseRestLabel(restSeconds)}
-            </Button>
+            <ProgressionChangeBadge exercise={exercise} unit={unit} />
             {exercise.isReplacement && (
               <span className="tiny-label">Swapped · {exercise.originalName}</span>
             )}
             {!exercise.exerciseId && <span className="tiny-label warn">Not in library</span>}
             <GymAvailabilityBadge exerciseId={exercise.exerciseId} compact />
-            <DemoLink url={exercise.demoUrl} exerciseName={exercise.name} />
           </div>
-          <ProgressionChangeBadge exercise={exercise} unit={unit} />
           {exercise.progression?.lastE1rmKg != null && (
             <p className="workout-last-time">
               Last time: e1RM {showExerciseWeight(exercise.progression.lastE1rmKg, unit, exercise)}
@@ -254,6 +249,13 @@ export function WorkoutActiveExercise({
         onOpen={() => setSupersetOpen(true)} />}
 
       <div ref={actionToolbar} className="workout-action-pills" role="toolbar" aria-label="Exercise actions" data-swipe-ignore="">
+        <Button variant="tertiary" className="action-pill workout-exercise-rest" aria-label={`Edit rest timer for ${exercise.name}`}
+          title="Rest between sets" aria-haspopup="dialog" onClick={() => setRestTimerOpen(true)}>
+          <Timer size={15} aria-hidden="true" />
+          {/* A narrow phone drops the first word: the clock beside a time already says it. */}
+          <span>{restSeconds > 0 && <span className="rest-word">Rest </span>}{restSeconds > 0 ? formatRest(restSeconds) : exerciseRestLabel(restSeconds)}</span>
+        </Button>
+
         {!unplanned && <Button
           variant="tertiary"
           className="action-pill"
@@ -278,6 +280,8 @@ export function WorkoutActiveExercise({
           </Button>
         )}
 
+        <DemoLink url={exercise.demoUrl} exerciseName={exercise.name} />
+
         {exercise.canRestore && (
           <Button
             variant="tertiary"
@@ -292,7 +296,7 @@ export function WorkoutActiveExercise({
 
         {/* Swap lives in the menu so the pill row never reflows when the first set is logged; it is
             offered only before a set is logged, and says so once one has been. */}
-        <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary" portal>
+        <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary">
           <MenuItem disabled={hasCompletedSets} hint={hasCompletedSets ? 'Only before logging a set' : undefined} onClick={() => setSwapOpen(true)}>
             <ArrowLeftRight /> Swap exercise
           </MenuItem>

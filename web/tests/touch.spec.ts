@@ -119,6 +119,20 @@ test('an option list opens as a bottom sheet on a phone and Back closes it', asy
   await expect(page.getByRole('heading', { name: 'Muscle coverage', exact: true })).toBeVisible();
 });
 
+test('an option list is dragged away by its handle and leaves the dialog under it open', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Create exercise', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Create custom exercise', exact: true });
+  await form.getByRole('button', { name: 'Equipment', exact: true }).click();
+  const list = page.getByRole('listbox', { name: 'Equipment', exact: true });
+  await expect(list).toBeVisible();
+  const handle = await centre(list.locator('.picker-sheet-head'));
+  await drag(page, cdp, handle, { x: handle.x, y: handle.y + 320 });
+  await expect(list).toBeHidden();
+  await expect(form).toBeVisible();
+});
+
 test('the on-screen keyboard hides the bottom navigation instead of sitting on it', async ({ page }) => {
   await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).first().click();
   const search = page.getByRole('textbox', { name: 'Search exercises' });

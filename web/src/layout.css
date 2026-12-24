@@ -94,7 +94,7 @@
 
 /* Dialogs: the page behind an open dialog does not scroll, and a sheet's own scroll never chains
    into it. The dialog takes focus on open, which needs no ring; its controls keep theirs. */
-html.dialog-open { overflow: hidden; }
+html.dialog-open { overflow: hidden; padding-right: var(--page-gutter, 0px); }
 dialog.modal:not([open]) { display: none; }
 .modal { overscroll-behavior: contain; }
 /* Modal.tsx publishes the tallest the dialog has been; it never shrinks while open, so switching to
@@ -139,35 +139,51 @@ dialog.modal:not([open]) { display: none; }
     animation: backdrop-fade var(--motion-control) ease;
   }
 
-  .custom-select-dropdown.picker-sheet,
-  .ui-menu-dropdown.picker-sheet {
+  .floating-panel.picker-sheet {
     position: fixed;
     inset: auto 0 0 0;
     z-index: 1000;
     width: 100%;
     min-width: 0;
     max-width: none;
-    max-height: min(70dvh, 520px);
-    margin: 0;
-    padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
-    border: 1px solid var(--float-border);
+    max-height: min(80dvh, 660px);
     border-bottom: 0;
     border-radius: var(--radius-modal) var(--radius-modal) 0 0;
     box-shadow: 0 -10px 40px var(--overlay);
-    overflow-y: auto;
-    overscroll-behavior: contain;
     animation: sheet-rise var(--motion-panel, 220ms) var(--motion-ease, ease-out);
   }
 
-  .picker-sheet::before {
+  /* The sheet covers the control it belongs to, so its head names it; dragging it down dismisses. */
+  .picker-sheet-head {
+    flex: 0 0 auto;
+    padding: 0 24px 6px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--font-secondary);
+    font-weight: 600;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    touch-action: none;
+    user-select: none;
+  }
+  .picker-sheet-head::before {
     content: '';
     display: block;
     width: 36px;
     height: 4px;
-    margin: 0 auto 8px;
+    margin: 8px auto 12px;
     border-radius: 2px;
     background: var(--border-hover);
   }
+
+  /* A finger scrolls the list and the fade says there is more, so the sheet draws no scrollbar. */
+  .picker-sheet .floating-panel-scroll {
+    padding: 2px 8px calc(12px + env(safe-area-inset-bottom));
+    scrollbar-gutter: auto;
+    scrollbar-width: none;
+  }
+  .picker-sheet .floating-panel-scroll::-webkit-scrollbar { display: none; }
 
   /* Qualified by the sheet class so no shared menu-item rule later in the cascade can shrink a
      sheet row back to the 36 px desktop size (one did, and every phone menu looked crammed). */
@@ -185,14 +201,15 @@ dialog.modal:not([open]) { display: none; }
   .ui-menu-dropdown.picker-sheet .ui-menu-item:has(> .ui-menu-item-hint) { padding-block: 8px; }
   .ui-menu-dropdown.picker-sheet .ui-menu-item-hint { padding-left: 36px; font-size: var(--font-secondary); }
   .ui-menu-dropdown.picker-sheet .ui-menu-item > svg:first-child { width: 20px; height: 20px; }
-  .custom-select-dropdown.picker-sheet .custom-select-item { padding-right: 44px; }
+  .custom-select-dropdown.picker-sheet .custom-select-item { gap: 14px; padding-right: 44px; }
   .custom-select-dropdown.picker-sheet .custom-select-check { right: 16px; }
+  .custom-select-dropdown.picker-sheet .custom-select-heading { padding-inline: 16px; }
+  .custom-select-dropdown.picker-sheet .custom-select-box { flex-basis: 22px; width: 22px; height: 22px; border-radius: 7px; }
 }
 
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
   .picker-sheet-backdrop,
-  .custom-select-dropdown.picker-sheet,
-  .ui-menu-dropdown.picker-sheet { animation: none; }
+  .floating-panel.picker-sheet { animation: none; }
 }
 
 /* The app draws its own pressed states. Android's default tap highlight would also flash over

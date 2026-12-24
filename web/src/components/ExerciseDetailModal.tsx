@@ -101,7 +101,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, notify
           options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }, { value: 'setup', label: 'Setup' }]} />
 
         <div className="exercise-detail-panel" hidden={detailTab !== 'setup'}>
-          <ExerciseSetup key={exercise.id} exercise={exercise} unit={unit} onChanged={onChanged} notify={notify} />
+          <ExerciseSetup key={exercise.id} exercise={exercise} unit={unit} active={detailTab === 'setup'} onChanged={onChanged} notify={notify} />
         </div>
 
         {detailTab !== 'setup' && error && <CardFeedback title="Could not load this exercise" message={error}

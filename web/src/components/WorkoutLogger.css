@@ -7,7 +7,8 @@
 
 .workout-active-exercise { display: flex; flex-direction: column; gap: 12px; }
 
-/* Heading: the name, then where the lifter is in it, with the muscle filling as sets go in. */
+/* Heading: the name, then where the lifter is in it, with the muscle filling as sets go in. It only
+   tells; everything that can be pressed sits in the row of actions below. */
 .workout-active-exercise .workout-active-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-inline: 4px; }
 .workout-active-exercise .workout-active-title-group { min-width: 0; }
 .workout-active-exercise .workout-active-title-group h2 {
@@ -36,25 +37,11 @@
   .workout-active-exercise .workout-active-header { gap: 10px; }
   .workout-active-exercise .workout-active-figure { width: 72px; height: 72px; border-radius: 16px; }
 }
-.workout-active-exercise .workout-active-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 4px; }
+.workout-active-exercise .workout-active-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 7px; }
 /* "Swapped · <original name>" is capped to one line; the full name is the exercise's restore baseline. */
 .workout-active-exercise .workout-active-meta .tiny-label { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workout-set-progress { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--font-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
 .workout-set-progress.complete { color: var(--accent); }
-.workout-active-exercise .workout-exercise-rest.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  margin-inline: -8px;
-  padding: 4px 8px;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.workout-active-exercise .workout-exercise-rest.button:hover:not(:disabled) { color: var(--text); }
 .workout-last-time { margin: 2px 0 0; color: var(--muted); font-size: var(--font-secondary) !important; font-variant-numeric: tabular-nums; }
 .workout-load-hint { margin: 0 4px; color: var(--muted); font-size: var(--font-secondary) !important; }
 
@@ -93,47 +80,67 @@
   font-weight: 500;
 }
 
-/* What the suggestion changes, as one line under the title: the change itself carries the colour. */
-.workout-progression-badge { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: -4px; color: var(--accent); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; }
+/* What the suggestion changes, beside the set it is for: the change itself carries the colour. */
+.workout-progression-badge { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--accent); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; }
 .workout-progression-badge .badge-weight { display: inline-flex; align-items: center; gap: 5px; font-weight: 680; }
 .workout-progression-badge .badge-sub { color: var(--muted); }
 .workout-progression-badge.progression-up { color: var(--green); }
 .workout-progression-badge.progression-hold { color: var(--muted); }
 .workout-progression-badge.progression-down { color: var(--amber); }
 
-/* Actions: plain text with an icon, in one row that scrolls sideways when it runs out of room. */
+/* Actions: the rest timer, what the sets aim for and how they have gone, as one row of like chips
+   that scrolls sideways when it runs out of room. The menu stays put at its end. */
 .workout-active-exercise .workout-action-pills {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-inline: -20px;
-  padding: 0 20px 0 14px;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .workout-action-pills::-webkit-scrollbar { display: none; }
-.workout-action-pills > .ui-menu { margin-left: auto; }
-.workout-action-pills .action-pill.button {
+.workout-action-pills > .ui-menu {
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  background: var(--surface);
+  box-shadow: -8px 0 8px var(--surface);
+}
+.workout-action-pills :is(.action-pill, .exercise-demo-pill).button {
   flex: 0 0 auto;
   gap: 7px;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-  font-weight: 600;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.workout-action-pills .action-pill.button:hover:not(:disabled) { background: var(--surface-raised); color: var(--text); }
-.workout-active-exercise .workout-action-pills .ui-menu-trigger { width: 40px; min-width: 40px; height: 40px; min-height: 40px; border-radius: var(--radius-pill); color: var(--muted); }
-@media (max-width: 639px) {
-  .workout-active-exercise .workout-action-pills { margin-inline: -12px; padding-inline: 6px 12px; }
-}
+.workout-action-pills :is(.action-pill, .exercise-demo-pill).button > svg { flex: 0 0 auto; color: var(--muted); }
+.workout-action-pills :is(.action-pill, .exercise-demo-pill).button:hover:not(:disabled) { border-color: var(--border-hover); background: var(--surface-hover); color: var(--text); transform: none; }
+.workout-action-pills :is(.action-pill, .exercise-demo-pill).button:hover:not(:disabled) > svg { color: var(--text); }
+.workout-active-exercise .workout-action-pills .ui-menu-trigger { border-radius: var(--radius-control); color: var(--muted); }
 @media (max-width: 1023px) {
-  .workout-active-exercise .workout-exercise-rest.button { min-height: 44px; min-width: 44px; }
-  .workout-action-pills .action-pill.button { min-height: 44px; }
+  .workout-action-pills :is(.action-pill, .exercise-demo-pill).button { height: 44px; min-height: 44px; }
   .workout-active-exercise .workout-action-pills .ui-menu-trigger { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+}
+/* Phones: every chip keeps its 44 px target and is drawn a little lower than it. */
+@media (max-width: 639px) {
+  .workout-active-exercise .workout-action-pills { gap: 6px; }
+  .workout-action-pills :is(.action-pill, .exercise-demo-pill).button { position: relative; isolation: isolate; gap: 6px; padding: 0 11px; border-color: transparent; background: transparent; }
+  .workout-action-pills :is(.action-pill, .exercise-demo-pill).button::before {
+    content: '';
+    position: absolute;
+    inset: 3px 0;
+    z-index: -1;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-control);
+    background: var(--surface-raised);
+  }
+  .workout-exercise-rest .rest-word { display: none; }
 }
 
 /* The set table. Head and rows share one column list so each label sits over its control. */

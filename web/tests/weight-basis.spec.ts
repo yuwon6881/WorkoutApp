@@ -164,7 +164,7 @@ test('weight basis persists from custom creation through workout entry and unit 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     }
     const saved = page.waitForResponse(response => response.url().endsWith('/api/exercises/custom') && response.request().method() === 'POST');
-    await custom.getByRole('button', { name: 'Create and map exercise', exact: true }).click();
+    await custom.getByRole('button', { name: 'Create exercise', exact: true }).click();
     const response = await saved;
     expect(response.ok(), await response.text()).toBeTruthy();
     const side = await response.json();

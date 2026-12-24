@@ -215,12 +215,20 @@
   :root .import-exercise.iex-card .iex-set-head .set-grid-head-reps { justify-content: center; }
   :root .import-exercise.iex-card .iex-set-head .set-grid-head-rir { display: block; }
   :root .import-exercise.iex-card .iex-set-row { padding: 4px 0 !important; }
-  :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-trigger { gap: 6px; padding: 0 8px; }
+  /* The chip gives its arrow's place to the name, so the longest one ("Lengthened") still fits. */
+  :root .import-exercise.iex-card :is(.iex-set-head, .iex-set-row) { --iex-type-width: clamp(112px, 36cqi, 160px); }
+  :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-trigger { padding: 0 2px 0 4px; }
+  :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-chevron { display: none; }
+  :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-text { gap: 5px; }
+  :root .import-exercise.iex-card .iex-set-row .set-type-label { letter-spacing: -.025em; }
   :root .import-exercise.iex-card .iex-set-row .rep-single-input-wrap,
   :root .import-exercise.iex-card .iex-set-row .rep-open-value { margin-inline: auto; }
 }
 /* A 320 px phone closes the gap around the dash, so each bound keeps its 44 px target. */
 @container set-grid (max-width: 279px) {
+  :root .import-exercise.iex-card :is(.iex-set-head, .iex-set-row) { --iex-type-width: 96px; }
+  :root .import-exercise.iex-card .iex-set-row .set-type-badge { min-width: 0; padding: 0 0 0 3px; background: transparent; }
+  :root .import-exercise.iex-card .iex-set-row .set-type-select .custom-select-trigger { padding: 0; justify-content: center; }
   :root .import-exercise.iex-card .iex-set-row .rep-range-inputs {
     grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr);
     gap: 2px !important;

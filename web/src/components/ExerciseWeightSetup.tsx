@@ -18,32 +18,39 @@ const inheritedRule = (settings: ExerciseLoadSettings): InheritedRule =>
 
 type Saved = (settings: ExerciseLoadSettings) => void | Promise<void>;
 
-/// How this exercise's weight goes up at the gym in use, edited where it is read. Each change saves
-/// itself a moment later and can be undone, so there is nothing to open and nothing to remember to save.
-export function ExerciseWeightSetup({ exerciseId, unit, perSide, onChanged, onUnsaved }: {
+/// How this exercise's weight goes up at the gym in use, edited where it is read. A weight saves itself
+/// a moment after it is set and can be undone, so there is nothing to open and nothing to remember to
+/// save. Trying the three ways costs nothing: the one left standing is saved when Setup is left.
+export function ExerciseWeightSetup({ exerciseId, unit, perSide, active = true, onChanged, onUnsaved }: {
   exerciseId: string;
   unit: Unit;
   perSide: boolean;
+  /** Setup is the tab on screen; leaving it saves what is still waiting. */
+  active?: boolean;
+  /** Runs once after Setup is left, however many weights were set in it. */
   onChanged?: Saved;
   /** The page closed before its last change could be saved, so this is the only place left to say so. */
   onUnsaved?: () => void;
 }) {
   const { settings, error, reload, readKey } = useExerciseLoadSettings(exerciseId, unit);
-  if (settings) return <WeightSteps key={readKey} exerciseId={exerciseId} unit={unit} perSide={perSide}
+  if (settings) return <WeightSteps key={readKey} exerciseId={exerciseId} unit={unit} perSide={perSide} active={active}
     initial={settings} onChanged={onChanged} onUnsaved={onUnsaved} onReload={reload} />;
   return <section className="weight-setup" aria-label="Weight steps">
     <div className="weight-setup-head">
       <h4>Weight steps</h4>
-      {!error && <div className="weight-setup-source"><Skeleton className="weight-setup-source-skeleton" /></div>}
+      {!error && <div className="weight-setup-state"><Skeleton className="weight-setup-source-skeleton" /></div>}
     </div>
     {error ? <CardFeedback message={error} action={{ label: 'Retry', onClick: reload }} /> : <LoadRuleFieldsSkeleton />}
   </section>;
 }
 
-function WeightSteps({ exerciseId, unit, perSide, initial, onChanged, onUnsaved, onReload }: {
+const STATUS: Record<AutosaveState, string> = { idle: '', held: 'Saves when you leave', saving: 'Saving…', saved: 'Saved', failed: '' };
+
+function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, onUnsaved, onReload }: {
   exerciseId: string;
   unit: Unit;
   perSide: boolean;
+  active: boolean;
   initial: ExerciseLoadSettings;
   onChanged?: Saved;
   onUnsaved?: () => void;
@@ -57,7 +64,9 @@ function WeightSteps({ exerciseId, unit, perSide, initial, onChanged, onUnsaved,
   /** The rule the last save replaced. */
   const [undo, setUndo] = useState<LoadRule | null>(null);
   const latest = useRef(initial);
-  const closed = useRef(false);
+  /** Out of sight, so a failure has to be said somewhere else. */
+  const away = useRef(false);
+  const refreshDue = useRef(false);
   const report = useRef({ onChanged, onUnsaved });
   report.current = { onChanged, onUnsaved };
 
@@ -65,40 +74,56 @@ function WeightSteps({ exerciseId, unit, perSide, initial, onChanged, onUnsaved,
     onState: (next, reason) => {
       setState(next);
       setFailure(reason ?? null);
-      if (next === 'failed' && closed.current) report.current.onUnsaved?.();
+      if (next === 'failed' && away.current) report.current.onUnsaved?.();
     },
+    isSaved: rule => sameRule(rule, ownRule(latest.current)),
     save: async rule => {
       const before = ownRule(latest.current);
-      if (sameRule(rule, before)) return;
       const saved = await api.saveExerciseLoadSettings(exerciseId, {
         ...rule, revision: latest.current.revision, unit, gymProfileId: latest.current.gymProfileId
       });
       latest.current = saved;
+      refreshDue.current = true;
       setSettings(saved);
       setUndo(before);
-      // Refreshing the lists behind this page is not part of saving, so it cannot fail the save.
-      void Promise.resolve(report.current.onChanged?.(saved)).catch(() => {});
     }
   }));
-  // Closing the page or leaving it sends what was still waiting.
+
+  // Closing the page, changing tab or putting the app away sends what is waiting, and only then are
+  // the lists behind this page read again: once, not after every press.
   useEffect(() => {
-    closed.current = false;
-    return () => { closed.current = true; void autosave.flush(); };
-  }, [autosave]);
+    if (!active) return;
+    const leave = async () => {
+      await autosave.flush();
+      if (!refreshDue.current) return;
+      refreshDue.current = false;
+      await Promise.resolve(report.current.onChanged?.(latest.current)).catch(() => {});
+    };
+    const onHidden = () => { if (document.hidden) void leave(); };
+    away.current = false;
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden);
+      away.current = true;
+      void leave();
+    };
+  }, [active, autosave]);
 
   function edit(next: LoadRuleDraft) {
     setDraft(next);
     setProblem('');
     const read = readDraft(next, unit);
-    if ('problem' in read) autosave.discard();
-    else autosave.push(ruleToKeep(read.rule, inheritedRule(latest.current)));
+    if ('problem' in read) { autosave.discard(); return; }
+    const rule = ruleToKeep(read.rule, inheritedRule(latest.current));
+    if (next.mode === draft.mode) autosave.push(rule);
+    else autosave.hold(rule);
   }
 
   /// A typed step is judged once it is finished, not while it is being typed.
   function settle() {
     const read = readDraft(draft, unit);
     if ('problem' in read) setProblem(read.problem);
-    void autosave.flush();
+    void autosave.settle();
   }
 
   function replace(rule: LoadRule) {
@@ -108,19 +133,23 @@ function WeightSteps({ exerciseId, unit, perSide, initial, onChanged, onUnsaved,
     void autosave.flush();
   }
 
-  const own = isOwnRule(ownRule(settings));
+  // The heading answers for what is on screen, whether or not it has been sent yet.
+  const read = readDraft(draft, unit);
+  const inherited = inheritedRule(settings);
+  const own = isOwnRule('rule' in read ? ruleToKeep(read.rule, inherited) : ownRule(settings));
+  const canUndo = undo && (state === 'saved' || state === 'idle') && !(own && sameRule(undo, INHERIT));
   const conflict = failure instanceof ApiError && failure.conflict;
   return <section className="weight-setup" aria-label="Weight steps">
     <div className="weight-setup-head">
       <h4>Weight steps</h4>
-      <div className="weight-setup-source">
-        <span>{describeSource(settings.source, settings.inherited?.equipmentGroup)}</span>
-        {own && <Button variant="tertiary" onClick={() => replace(INHERIT)}>Use default</Button>}
-      </div>
-      <div className="weight-setup-status">
-        <span role="status">{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}</span>
-        {state === 'saved' && undo && <Button variant="tertiary" onClick={() => replace(undo)}>Undo</Button>}
-      </div>
+      <p className="weight-setup-state">
+        <span>{describeSource(own ? 'exercise' : settings.inherited?.source, settings.inherited?.equipmentGroup)}</span>
+        <span className="weight-setup-status" role="status">{STATUS[state]}</span>
+      </p>
+      {(canUndo || own) && <div className="weight-setup-actions">
+        {canUndo && <Button onClick={() => replace(undo)}>Undo</Button>}
+        {own && <Button onClick={() => replace(INHERIT)}>Use default</Button>}
+      </div>}
     </div>
     <LoadRuleFields unit={unit} name="exercise-load" draft={draft} problem={problem} perSide={perSide} onChange={edit} onSettled={settle} />
     {state === 'failed' && <CardFeedback

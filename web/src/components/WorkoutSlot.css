@@ -149,10 +149,13 @@
   transition: background-color var(--motion-control) var(--motion-ease);
 }
 
+/* A folded card is one target, so all of it answers. Over an open card's header only the arrow does:
+   a tinted band there would stop short of the rule beneath it. */
 @media (hover: hover) {
-  .slot-card-header.is-clickable:hover {
-    background: var(--surface-hover);
-  }
+  .panel.slot-card:not(.expanded) .slot-card-header.is-clickable:hover { background: var(--surface-hover); }
+  .panel.slot-card:not(.expanded) .slot-card-header.is-clickable:hover .program-week-meter-track { background: var(--border-hover); }
+  .slot-card-header.is-clickable:hover .slot-card-toggle.button { color: var(--text); }
+  .panel.slot-card.expanded .slot-card-header.is-clickable:hover:not(:has(.slot-card-menu-trigger:hover, .slot-card-grip:hover)) .slot-card-toggle.button { background: var(--surface-hover); }
 }
 
 .panel.slot-card.collapsed .slot-card-header.is-clickable,
@@ -268,11 +271,6 @@
   min-height: 44px;
   padding: 0;
   border-radius: var(--radius-pill);
-}
-
-.slot-card-header .button.tertiary.slot-card-toggle:hover:not(:disabled) {
-  background: transparent;
-  border-color: transparent;
 }
 
 .slot-card-toggle svg {

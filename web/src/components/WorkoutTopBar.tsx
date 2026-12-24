@@ -135,7 +135,7 @@ export function WorkoutTopBar({
           >
             {paused ? <Play size={18} /> : <Pause size={18} />}
           </Button>
-          <MenuButton label="Workout options" triggerClassName="workout-top-icon" menuClassName="workout-options-menu" portal>
+          <MenuButton label="Workout options" triggerClassName="workout-top-icon" menuClassName="workout-options-menu">
             {(showRestMode || showLoadBand) && (
               <div className="workout-menu-settings">
                 {/* Both choices only pick a point inside a range the plan prints, for this session. */}

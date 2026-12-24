@@ -27,7 +27,10 @@ function prefersReducedMotion() {
 // of a sheet would carry on into the tab underneath.
 function lockPageScroll() {
   openDialogs += 1;
-  document.documentElement.classList.add('dialog-open');
+  const root = document.documentElement;
+  // The page loses its scrollbar while a dialog is open; padding takes its place, so nothing behind moves.
+  if (openDialogs === 1) root.style.setProperty('--page-gutter', `${window.innerWidth - root.clientWidth}px`);
+  root.classList.add('dialog-open');
   return () => {
     openDialogs = Math.max(0, openDialogs - 1);
     if (openDialogs === 0) document.documentElement.classList.remove('dialog-open');

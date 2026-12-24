@@ -13,7 +13,7 @@ function reducedMotion() {
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
-function copyOf(dialog: HTMLDialogElement) {
+function copyOf(dialog: HTMLElement) {
   const source = [...dialog.querySelectorAll<HTMLElement>('*')];
   if (source.length > MOST_ELEMENTS) return null;
   const rect = dialog.getBoundingClientRect();
@@ -39,43 +39,69 @@ function copyOf(dialog: HTMLDialogElement) {
   return { copy, restoreScroll, sheet: Math.round(rect.bottom) >= window.innerHeight };
 }
 
+type Leaving = { copy: HTMLElement; restoreScroll: () => void; sheet: boolean };
+
+/** Shows a copy leaving over everything else for one exit's length, then takes it off the page. */
+function playExit(scrim: HTMLElement | null, leaving: Leaving | null, dropped: Keyframe) {
+  const layer = document.createElement('div');
+  const duration = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-exit')) || FALLBACK_MS;
+  const timing = { duration, easing: LEAVE, fill: 'forwards' as const };
+  layer.className = 'modal-exit';
+  layer.popover = 'manual';
+  layer.inert = true;
+  layer.setAttribute('aria-hidden', 'true');
+  if (scrim) layer.append(scrim);
+  if (leaving) layer.append(leaving.copy);
+  if (!layer.childNodes.length) return;
+  document.body.append(layer);
+  layer.showPopover();
+  leaving?.restoreScroll();
+  scrim?.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, easing: 'ease' });
+  leaving?.copy.animate([{ opacity: 1, transform: 'none' }, dropped], timing);
+  window.setTimeout(() => layer.remove(), duration);
+}
+
+function scrimLike(style: CSSStyleDeclaration) {
+  const scrim = document.createElement('div');
+  scrim.className = 'modal-exit-scrim';
+  scrim.style.background = style.backgroundColor;
+  scrim.style.backdropFilter = style.backdropFilter;
+  return scrim;
+}
+
+const canPlay = () => !document.hidden && !reducedMotion()
+  && typeof HTMLElement.prototype.showPopover === 'function' && typeof HTMLElement.prototype.animate === 'function';
+
 /// Call while the dialog is still on the page. The exit plays only once it has really been removed:
 /// React also runs this cleanup for a dialog it is about to bring straight back.
 export function leaveWithMotion(dialog: HTMLDialogElement | null) {
-  if (!dialog?.open || document.hidden || 'leaving' in dialog.dataset || reducedMotion()) return;
-  const layer = document.createElement('div');
-  if (typeof layer.showPopover !== 'function' || typeof layer.animate !== 'function') return;
-
+  if (!dialog?.open || 'leaving' in dialog.dataset || !canPlay()) return;
   const draggedAway = Boolean(dialog.style.transform);
   const leaving = draggedAway ? null : copyOf(dialog);
-  const scrimStyle = getComputedStyle(dialog, '::backdrop');
-  const scrim = document.createElement('div');
-  scrim.className = 'modal-exit-scrim';
-  scrim.style.background = scrimStyle.backgroundColor;
-  scrim.style.backdropFilter = scrimStyle.backdropFilter;
+  const scrim = scrimLike(getComputedStyle(dialog, '::backdrop'));
   const before = new Set(openDialogs());
 
   queueMicrotask(() => {
     if (dialog.isConnected) return;
-    const duration = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-exit')) || FALLBACK_MS;
-    const timing = { duration, easing: LEAVE, fill: 'forwards' as const };
-    layer.className = 'modal-exit';
-    layer.popover = 'manual';
-    layer.inert = true;
-    layer.setAttribute('aria-hidden', 'true');
     // A dialog that opened in this one's place brings its own backdrop.
     const replaced = openDialogs().some(other => !before.has(other));
-    if (!replaced) layer.append(scrim);
-    if (leaving) layer.append(leaving.copy);
-    if (!layer.childNodes.length) return;
-    document.body.append(layer);
-    layer.showPopover();
-    leaving?.restoreScroll();
-    scrim.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, easing: 'ease' });
-    leaving?.copy.animate([
-      { opacity: 1, transform: 'none' },
-      { opacity: 0, transform: leaving.sheet ? 'translateY(56px)' : 'translateY(10px) scale(.98)' }
-    ], timing);
-    window.setTimeout(() => layer.remove(), duration);
+    playExit(replaced ? null : scrim, leaving,
+      { opacity: 0, transform: leaving?.sheet ? 'translateY(56px)' : 'translateY(10px) scale(.98)' });
+  });
+}
+
+/// The same for a dropdown or menu (FloatingPanel.tsx): a sheet sinks back off the screen with its
+/// scrim, and a list by its trigger fades where it stands.
+export function panelLeavesWithMotion(panel: HTMLElement | null) {
+  if (!panel?.offsetWidth || !canPlay()) return;
+  const sheet = panel.classList.contains('picker-sheet');
+  const backdrop = sheet ? panel.previousElementSibling : null;
+  const scrim = backdrop ? scrimLike(getComputedStyle(backdrop)) : null;
+  const draggedAway = sheet && Boolean(panel.style.transform);
+  const leaving = draggedAway ? null : copyOf(panel);
+
+  queueMicrotask(() => {
+    if (panel.isConnected) return;
+    playExit(scrim, leaving, sheet ? { opacity: .6, transform: 'translateY(100%)' } : { opacity: 0, transform: 'none' });
   });
 }

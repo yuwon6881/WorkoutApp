@@ -8,18 +8,19 @@ import {
   useState,
   type ReactNode
 } from 'react';
-import { createPortal } from 'react-dom';
 import { ChevronDown, MoreVertical } from 'lucide-react';
+import { createTypeahead, isTypedKey, typeaheadMatch } from '../../lib/typeahead';
 import { Button, type ButtonVariant } from './Button';
+import { FloatingPanel } from './FloatingPanel';
 import { useAnchoredLayer } from './useAnchoredLayer';
 import { usePickerSheet } from './usePickerSheet';
-import { PickerSheetBackdrop } from './PickerSheetBackdrop';
 import './MenuButton.css';
 
 const MenuCloseContext = createContext<() => void>(() => {});
 
 /// One overflow menu for the whole app. Actions that would otherwise crowd a toolbar live behind a
 /// single trigger, so a row keeps its primary action visible and everything else one click away.
+/// It floats in a portal, so no scroller or card can clip it.
 export function MenuButton({
   label,
   children,
@@ -29,9 +30,7 @@ export function MenuButton({
   align = 'end',
   disabled = false,
   text,
-  variant = 'secondary',
-  portal = true,
-  offset = 4
+  variant = 'secondary'
 }: {
   label: string;
   children: ReactNode;
@@ -42,29 +41,26 @@ export function MenuButton({
   disabled?: boolean;
   text?: string;
   variant?: ButtonVariant;
-  portal?: boolean;
-  /// Distance between the trigger and the menu, for a trigger sitting beside a taller control.
-  offset?: number;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const typed = useRef(createTypeahead());
   const menuId = useId();
 
   const sheet = usePickerSheet(open, () => setOpen(false));
-  // A phone sheet is always portaled so no scroller or card can clip it.
-  const portaled = portal || sheet;
   const { portalTarget, style } = useAnchoredLayer({
-    open: open && portaled,
+    open,
     triggerRef,
     layerRef: menuRef,
     align,
     minWidth: 210,
-    maxWidth: 280,
+    maxWidth: 300,
     // Tall enough for a full action menu with its settings group; the viewport still caps it.
     maxHeight: 480,
-    offset
+    offset: 6
   });
 
   const close = useCallback((restoreFocus = false) => {
@@ -87,18 +83,23 @@ export function MenuButton({
         event.preventDefault();
         event.stopPropagation();
         close(true);
-      } else if (event.key === 'Tab') {
-        close(true);
-      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-        const options = items();
-        if (!options.length) return;
-        event.preventDefault();
-        const current = options.findIndex(item => item === document.activeElement);
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
-          : event.key === 'ArrowDown' ? (current + 1) % options.length
-          : (current <= 0 ? options.length : current) - 1;
-        options[next].focus();
+        return;
       }
+      if (event.key === 'Tab') { close(true); return; }
+      const options = items();
+      if (!options.length) return;
+      const current = options.findIndex(item => item === document.activeElement);
+      let next: number;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = options.length - 1;
+      else if (event.key === 'ArrowDown') next = (current + 1) % options.length;
+      else if (event.key === 'ArrowUp') next = (current <= 0 ? options.length : current) - 1;
+      else if (isTypedKey(event) && event.key !== ' ') {
+        next = typeaheadMatch(options.map(item => item.textContent ?? ''), typed.current.push(event.key), current);
+        if (next < 0) return;
+      } else return;
+      event.preventDefault();
+      options[next].focus();
     };
     if (!sheet) document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -109,7 +110,7 @@ export function MenuButton({
     };
   }, [close, open, sheet]);
 
-  return <div className={`ui-menu ${align === 'start' ? 'ui-menu-start' : ''}`.trim()} ref={wrapRef}>
+  return <div className="ui-menu" ref={wrapRef}>
     <Button
       ref={triggerRef}
       presentation={text ? 'control' : 'plain'}
@@ -120,43 +121,34 @@ export function MenuButton({
       aria-expanded={open}
       aria-controls={open ? menuId : undefined}
       disabled={disabled}
-      onClick={() => setOpen(value => !value)}
+      onClick={() => { typed.current.clear(); setOpen(value => !value); }}
       onKeyDown={event => {
         if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
           event.preventDefault();
+          typed.current.clear();
           setOpen(true);
         }
       }}
     >
       {icon ?? (text ? null : <MoreVertical size={16} />)}
       {text}
-      {text && <ChevronDown size={15} />}
+      {text && <ChevronDown size={15} className="ui-menu-trigger-caret" />}
     </Button>
-    {open && !portaled && (
-      <div
-        ref={menuRef}
-        id={menuId}
-        role="menu"
-        aria-label={label}
-        className={`ui-menu-dropdown ${menuClassName}`.trim()}
-      >
-        <MenuCloseContext.Provider value={close}>{children}</MenuCloseContext.Provider>
-      </div>
-    )}
-    {open && portaled && portalTarget && sheet && createPortal(<PickerSheetBackdrop onClose={() => setOpen(false)} />, portalTarget)}
-    {open && portaled && portalTarget && createPortal(
-      <div
-        ref={menuRef}
-        id={menuId}
-        role="menu"
-        aria-label={label}
-        style={sheet ? undefined : style ?? { visibility: 'hidden' }}
-        className={`ui-menu-dropdown ${sheet ? 'picker-sheet' : ''} ${menuClassName}`.trim()}
-      >
-        <MenuCloseContext.Provider value={close}>{children}</MenuCloseContext.Provider>
-      </div>,
-      portalTarget
-    )}
+    {open && portalTarget && <FloatingPanel
+      panelRef={menuRef}
+      scrollRef={scrollRef}
+      portalTarget={portalTarget}
+      sheet={sheet}
+      style={style}
+      title={label}
+      onClose={() => setOpen(false)}
+      id={menuId}
+      role="menu"
+      aria-label={label}
+      className={`ui-menu-dropdown ${menuClassName}`.trim()}
+    >
+      <MenuCloseContext.Provider value={close}>{children}</MenuCloseContext.Provider>
+    </FloatingPanel>}
   </div>;
 }
 
@@ -181,6 +173,10 @@ export function MenuItem({
     tabIndex={-1}
     className={`ui-menu-item ${destructive ? 'ui-menu-item-destructive' : ''}`.trim()}
     disabled={disabled}
+    // The pointer and the arrow keys move one highlight, never two.
+    onPointerMove={event => {
+      if (event.pointerType === 'mouse' && document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
+    }}
     onClick={() => {
       close();
       onClick();

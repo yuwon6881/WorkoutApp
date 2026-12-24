@@ -59,20 +59,6 @@
   border-color: var(--accent);
 }
 
-.exercise-scope-option input[type="radio"] {
-  min-height: 0;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  accent-color: var(--accent);
-  box-shadow: none !important;
-  flex: 0 0 18px;
-  margin: 0;
-  cursor: pointer;
-}
-
 .exercise-scope-option span {
   display: grid;
   gap: 2px;

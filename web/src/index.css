@@ -1,6 +1,6 @@
 /* A visible neutral boundary for interactive controls on workout and prescription surfaces. */
 :root {
-  --control-border: color-mix(in srgb, var(--border-hover) 75%, var(--surface-raised));
+  --control-border: color-mix(in srgb, var(--border-hover) 45%, transparent);
   --control-surface: color-mix(in srgb, var(--surface-hover) 70%, var(--surface-raised));
   --section-border: color-mix(in srgb, var(--border-hover) 45%, var(--surface-raised));
   /* Quiet tints of the data colours: a wash for a tile or chip, and a hairline to go with it. They

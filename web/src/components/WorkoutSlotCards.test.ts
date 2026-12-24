@@ -99,6 +99,8 @@ describe('WorkoutSlot.css mobile header and expand stability', () => {
     expect(css).toMatch(/\.slot-library-list\s+\.panel\.slot-card\.expanded\s+\.slot-card-header\.is-clickable\s*\{[^}]*margin:\s*-14px -16px 0 -16px;/);
     expect(css).toMatch(/\.slot-card-title\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
     expect(css).toMatch(/\.slot-card-toggle,\s*\.slot-card-menu-trigger\s*\{[^}]*padding:\s*0;/);
-    expect(css).toMatch(/@media\s*\(hover:\s*hover\)\s*\{\s*\.slot-card-header\.is-clickable:hover/);
+    // Only a folded card is tinted whole: over an open one the band would stop short of its rule.
+    expect(css).toMatch(/\.panel\.slot-card:not\(\.expanded\) \.slot-card-header\.is-clickable:hover\s*\{\s*background/);
+    expect(css).not.toMatch(/^\s*\.slot-card-header\.is-clickable:hover\s*\{\s*background/m);
   });
 });

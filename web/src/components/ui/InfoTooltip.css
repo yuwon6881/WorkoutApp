@@ -7,6 +7,7 @@
 }
 
 .info-tooltip-trigger {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -21,7 +22,7 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: color var(--motion-control) ease, background-color var(--motion-control) ease, border-color var(--motion-control) ease;
+  transition: color var(--motion-control) ease;
 }
 
 @media (min-width: 1024px) {
@@ -33,19 +34,26 @@
   }
 }
 
-.info-tooltip-trigger:hover,
-.info-tooltip-trigger.active {
-  color: var(--text);
-  background: var(--surface-raised);
-  border-color: var(--border);
+/* The fill is drawn around the icon, inside the larger target, so it never reaches the words beside it. */
+.info-tooltip-trigger::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: inherit;
+  transform: translate(-50%, -50%);
+  transition: background-color var(--motion-control) ease, box-shadow var(--motion-control) ease;
 }
+.info-tooltip-trigger > svg { position: relative; }
 
-.info-tooltip-trigger:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft-glow);
-  color: var(--text);
-}
+.info-tooltip-trigger:hover,
+.info-tooltip-trigger.active { color: var(--text); }
+.info-tooltip-trigger:hover::before,
+.info-tooltip-trigger.active::before { background: var(--surface-hover); }
+
+.info-tooltip-trigger:focus-visible { outline: none; color: var(--text); }
+.info-tooltip-trigger:focus-visible::before { box-shadow: 0 0 0 2px var(--accent); }
 
 .info-tooltip-popover {
   background: var(--surface);

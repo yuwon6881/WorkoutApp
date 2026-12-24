@@ -143,7 +143,10 @@ export function computeAnchoredLayerStyle({
     minWidth: `min(${widths.min}px, calc(100vw - 16px))`,
     maxWidth: `min(${widths.max}px, calc(100vw - 16px))`,
     maxHeight: `${resolvedMaxHeight}px`,
-    zIndex: 1000
+    zIndex: 1000,
+    // It grows out of the corner it shares with its trigger, moving away from it.
+    transformOrigin: `${alignedLeft < triggerRect.left ? 'right' : 'left'} ${opensAbove ? 'bottom' : 'top'}`,
+    ['--layer-lift' as string]: opensAbove ? '4px' : '-4px'
   };
 }
 
@@ -229,7 +232,8 @@ export function useAnchoredLayer({
         prev.top === nextStyle.top &&
         prev.minWidth === nextStyle.minWidth &&
         prev.maxWidth === nextStyle.maxWidth &&
-        prev.maxHeight === nextStyle.maxHeight
+        prev.maxHeight === nextStyle.maxHeight &&
+        prev.transformOrigin === nextStyle.transformOrigin
       ) {
         return prev;
       }
@@ -252,21 +256,21 @@ export function useAnchoredLayer({
   useLayoutEffect(() => {
     if (!open || !portalTarget) return;
     positionLayer();
-    const handleScroll = () => positionLayer();
-    const handleMotionEnd = (event: Event) => {
+    // What moves inside the layer (its own list scrolling, a row's hover) leaves the trigger in place.
+    const handleMove = (event: Event) => {
       const target = event.target;
       if (target instanceof Node && layerRef.current?.contains(target)) return;
       positionLayer();
     };
-    window.addEventListener('resize', handleScroll);
-    document.addEventListener('scroll', handleScroll, true);
-    document.addEventListener('animationend', handleMotionEnd, true);
-    document.addEventListener('transitionend', handleMotionEnd, true);
+    window.addEventListener('resize', positionLayer);
+    document.addEventListener('scroll', handleMove, true);
+    document.addEventListener('animationend', handleMove, true);
+    document.addEventListener('transitionend', handleMove, true);
     return () => {
-      window.removeEventListener('resize', handleScroll);
-      document.removeEventListener('scroll', handleScroll, true);
-      document.removeEventListener('animationend', handleMotionEnd, true);
-      document.removeEventListener('transitionend', handleMotionEnd, true);
+      window.removeEventListener('resize', positionLayer);
+      document.removeEventListener('scroll', handleMove, true);
+      document.removeEventListener('animationend', handleMove, true);
+      document.removeEventListener('transitionend', handleMove, true);
     };
   }, [open, portalTarget, positionLayer, layerRef, ...dependencies]);
 

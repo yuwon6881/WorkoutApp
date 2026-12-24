@@ -1,4 +1,4 @@
-import { Select } from './Select';
+import { Select, type SelectOption } from './Select';
 import type { SetType } from '../../lib/setTypes';
 import { setTypeOptions } from '../../lib/setTypes';
 import './SetTypeSelect.css';
@@ -30,6 +30,22 @@ const COMPACT_PREFIXES: Record<SetType, string> = {
   tempo: 'T'
 };
 
+const isTechnique = (type: SetType) => type !== 'normal' && type !== 'warmup';
+
+/// The list teaches the row's letters: each type wears the mark it will put on the set.
+const options: SelectOption<SetType>[] = setTypeOptions.map(({ value, label }) => {
+  const type = value as SetType;
+  return {
+    value: type,
+    label,
+    icon: <span className={`set-type-mark set-type-${type}`}>{COMPACT_PREFIXES[type] || '1'}</span>,
+    group: isTechnique(type) ? 'Techniques' : undefined
+  };
+});
+
+/// Tall enough for every type at once, so the list only scrolls where the window is short.
+const EVERY_TYPE_HEIGHT = 470;
+
 /// A set's label and its type in one control: the trigger reads "Set 2" or "Warm-up 1", and
 /// opening it changes the type. Every type has the same width and shape; only the tint differs,
 /// so a warm-up lines up with the working sets beneath it.
@@ -39,7 +55,7 @@ export function SetTypeSelect({
   ariaLabel,
   name,
   onChange,
-  types = setTypeOptions.map(option => option.value as SetType),
+  types,
   compact = false
 }: {
   type: SetType;
@@ -52,14 +68,15 @@ export function SetTypeSelect({
   /** A short "W1"/"M3" trigger for a set row; the menu still names each type in full. */
   compact?: boolean;
 }) {
-  const options = setTypeOptions.filter(option => types.includes(option.value as SetType)) as Array<{ value: SetType; label: string }>;
   return (
     <Select
       name={name}
       ariaLabel={`${ariaLabel}: ${SHORT_LABELS[type]} ${number}`}
+      sheetTitle="Set type"
       className={`set-type-select set-type-${type} ${compact ? 'set-type-compact' : ''}`.trim()}
       value={type}
-      options={options}
+      options={types ? options.filter(option => types.includes(option.value)) : options}
+      maxListHeight={EVERY_TYPE_HEIGHT}
       displayLabel={
         compact ? (
           `${COMPACT_PREFIXES[type]}${number}`

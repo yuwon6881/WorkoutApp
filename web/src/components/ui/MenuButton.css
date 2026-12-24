@@ -1,5 +1,5 @@
-/* The app's one overflow menu (MenuButton.tsx): a floating sheet lifted off whatever is behind it, or
-   a bottom sheet on a phone (layout.css). Icons stay plain and quiet so the words lead; colour is kept
+/* The app's one overflow menu (MenuButton.tsx), in the floating panel every dropdown shares
+   (FloatingPanel.css). Icons stay plain and quiet so the words lead; colour is kept
    for the action that destroys something, which a hairline sets apart from the rest. */
 .ui-menu { position: relative; flex-shrink: 0; }
 
@@ -23,41 +23,19 @@
 .ui-menu-trigger:hover,
 .ui-menu-trigger[aria-expanded="true"] { background: var(--surface-hover); color: var(--text); }
 
-.ui-menu-dropdown {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--float-border);
-  border-radius: 16px;
-  background: var(--surface-float);
-  box-shadow: var(--shadow-float);
-}
-.ui-menu > .ui-menu-dropdown { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 210px; }
-.ui-menu.ui-menu-start > .ui-menu-dropdown { right: auto; left: 0; }
-
-/* Menus and option lists open with the same short lift from their trigger. */
-.ui-menu-dropdown:not(.picker-sheet),
-.custom-select-dropdown:not(.picker-sheet) {
-  transform-origin: top;
-  animation: menu-lift var(--motion-control) var(--motion-ease);
-}
-.ui-menu-dropdown:not(.picker-sheet) { transform-origin: top right; }
-@keyframes menu-lift {
-  from { opacity: 0; transform: translateY(-4px) scale(.98); }
-}
+/* The caret turns over with its menu, like a dropdown's. */
+.ui-menu-trigger-caret { transition: transform var(--motion-control) var(--motion-ease); }
+[aria-expanded="true"] > .ui-menu-trigger-caret { transform: rotate(180deg); }
 
 .ui-menu-item {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 14px 8px 12px;
+  min-height: 36px;
+  padding: 6px 12px 6px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text);
   font-weight: 520;
@@ -65,14 +43,13 @@
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--motion-control) ease;
 }
+.ui-menu-item + .ui-menu-item { margin-top: 1px; }
 .ui-menu-item > svg:first-child {
   flex: 0 0 auto;
   width: 17px;
   height: 17px;
   color: var(--muted);
-  transition: color var(--motion-control) ease;
 }
 .ui-menu-item:hover:not(:disabled) { background: var(--surface-hover); }
 .ui-menu-item:hover:not(:disabled) > svg:first-child { color: var(--text); }
@@ -91,8 +68,8 @@
 .ui-menu-item-destructive:hover:not(:disabled) { background: var(--red-soft); }
 
 /* Hairline between groups: before the destructive action, and after a menu's own settings. */
-.ui-menu-dropdown > * + .ui-menu-item-destructive { position: relative; margin-top: 12px; }
-.ui-menu-dropdown > * + .ui-menu-item-destructive::before {
+.floating-panel-scroll > * + .ui-menu-item-destructive { position: relative; margin-top: 12px; }
+.floating-panel-scroll > * + .ui-menu-item-destructive::before {
   content: '';
   position: absolute;
   inset: -7px 6px auto;
@@ -103,9 +80,4 @@
 /* Items keep a full touch target below the expanded tier, portaled or not. */
 @media (max-width: 1023px) {
   .ui-menu-dropdown .ui-menu-item { min-height: 44px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ui-menu-dropdown:not(.picker-sheet),
-  .custom-select-dropdown:not(.picker-sheet) { animation: none; }
 }

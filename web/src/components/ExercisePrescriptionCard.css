@@ -16,7 +16,7 @@
 }
 :root[data-theme='light'] .import-exercise.iex-card { border-color: var(--border); background: var(--surface); }
 :root .import-exercise.iex-card:not(.iex-open):hover { border-color: var(--border-hover); }
-:root .import-exercise.iex-card.iex-open { padding-bottom: 14px; border-color: var(--border-hover); }
+:root .import-exercise.iex-card.iex-open { padding-bottom: 14px; border-color: var(--control-border); }
 
 /* The movement, its rest and everything rarer behind the menu, on one line. */
 .iex-setup {

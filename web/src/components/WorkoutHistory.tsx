@@ -237,7 +237,6 @@ export function WorkoutHistory({
                     label={`Actions for ${session.name}`}
                     variant="tertiary"
                     triggerClassName="history-menu-trigger"
-                    portal
                   >
                     <MenuItem destructive onClick={() => { setDeleteError(''); setDeleteSession(session); }}>
                       <Trash2 size={14} /> Delete from history

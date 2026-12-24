@@ -84,10 +84,10 @@
 .workout-top-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-height: 48px;
 }
-.workout-top-heading { display: grid; flex: 1 1 0; gap: 1px; min-width: 0; padding-right: 4px; }
+.workout-top-heading { display: grid; flex: 1 1 0; gap: 1px; min-width: 0; }
 
 /* A long name wraps rather than hiding behind an ellipsis. */
 .workout-top-title {
@@ -106,7 +106,7 @@
 /* This session's choices sit at the top of the workout options menu: each is its name, the figure it
    gives the exercise on screen, and one full-width track. A hairline divides them from the actions,
    so the menu reads as one sheet instead of a card inside a card. */
-.ui-menu-dropdown.workout-options-menu { min-width: 300px; }
+.ui-menu-dropdown.workout-options-menu .workout-menu-settings { min-width: 286px; }
 .workout-menu-settings {
   display: grid;
   gap: 16px;
@@ -336,7 +336,7 @@
 }
 @media (min-width: 640px) {
   .modal .workout-top-status-bar { padding: 10px 12px 0; }
-  .workout-top-row { gap: 8px; min-height: 52px; }
+  .workout-top-row { gap: 12px; min-height: 52px; }
 }
 @media (min-width: 1024px) {
   .modal .workout-top-status-bar { padding: 12px 16px 0; }

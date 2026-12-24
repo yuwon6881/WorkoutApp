@@ -275,13 +275,14 @@
   max-width: 100%;
 }
 .gym-switcher-quiet .custom-select-trigger {
-  width: 100%;
+  /* The row reaches past the figures by its own padding, so its fill and ring clear the words. */
+  width: calc(100% + 24px);
   min-height: 48px;
-  padding: 8px 0;
+  margin: 4px -12px;
+  padding: 8px 12px;
   gap: 8px;
   background: transparent;
   border: 0;
-  border-radius: 0;
   color: var(--text);
   font-size: var(--font-secondary);
   font-weight: 600;
@@ -319,16 +320,9 @@
   white-space: nowrap;
   text-align: right;
 }
-.gym-switcher-quiet .custom-select-trigger:hover {
-  background: transparent;
-  color: var(--accent);
-}
-.gym-switcher-quiet .custom-select-trigger:focus-visible,
-.gym-switcher-quiet .custom-select-trigger.active {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  color: var(--text);
-}
+.gym-switcher-quiet .custom-select-trigger:hover:not(:disabled),
+.gym-switcher-quiet .custom-select-trigger.active:hover:not(:disabled) { background: var(--surface-hover); }
+.gym-switcher-quiet .custom-select-trigger.active { background: var(--surface-raised); }
 .gym-switcher-quiet .inline-error {
   margin: 0;
   padding: 0 0 10px;

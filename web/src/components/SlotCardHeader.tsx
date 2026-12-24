@@ -36,7 +36,7 @@ export function SlotCardHeader({ title, meta, badge, expanded, onToggle, menuLab
         aria-label={expanded ? `Collapse ${title}` : `Expand ${title}`} onClick={e => { e.stopPropagation(); onToggle(); }}>
         <ChevronDown size={18} />
       </Button>}
-      <MenuButton label={menuLabel} triggerClassName="slot-card-menu-trigger" portal>{menu}</MenuButton>
+      <MenuButton label={menuLabel} triggerClassName="slot-card-menu-trigger">{menu}</MenuButton>
     </div>
   </div>;
 }

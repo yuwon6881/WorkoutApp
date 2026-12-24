@@ -35,6 +35,9 @@
 /* The help target keeps its full touch size but hangs outside the label's line, so a row with help
    is spaced like one without. */
 .setting-label-wrap > .info-tooltip-wrap { margin: -12px 0 -12px -8px; }
+@media (min-width: 1024px) {
+  .setting-label-wrap > .info-tooltip-wrap { margin-left: -4px; }
+}
 
 .setting-label-content {
   min-width: 0;
