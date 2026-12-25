@@ -66,13 +66,14 @@ function gapBetween(lefts: number[], widths: number[]): number {
 /// scroll and a tap stays a selection; Alt+arrow keys move the focused item for keyboard users.
 export function useStripReorder({
   scrollerRef,
-  count,
+  ids,
   onMove
 }: {
   scrollerRef: RefObject<HTMLDivElement | null>;
-  count: number;
+  ids: readonly string[];
   onMove: (from: number, to: number) => void;
 }) {
+  const count = ids.length;
   const [drag, setDrag] = useState<StripDrag | null>(null);
   // The frame the strip reorders after a drop: transitions are off so tabs already drawn in their
   // new places do not slide again from their old DOM positions.
@@ -224,6 +225,7 @@ export function useStripReorder({
   function itemProps(index: number) {
     return {
       'data-strip-index': index,
+      'data-strip-id': ids[index],
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (count < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return;
         // A tab still gliding into place from the last drop is not picked up again mid-flight.
@@ -247,9 +249,14 @@ export function useStripReorder({
         const to = index + (event.key === 'ArrowLeft' ? -1 : 1);
         if (to < 0 || to >= count) return;
         event.preventDefault();
+        const movedId = ids[index];
         onMove(index, to);
         // Reordering moves the focused node; keep focus on the exercise that was moved.
-        window.requestAnimationFrame(() => scrollerRef.current?.querySelector<HTMLElement>(`[data-strip-index="${to}"]`)?.focus());
+        window.requestAnimationFrame(() => {
+          const tabs = scrollerRef.current?.querySelectorAll<HTMLElement>('[data-strip-id]');
+          const target = tabs ? Array.from(tabs).find(node => node.getAttribute('data-strip-id') === movedId) : undefined;
+          target?.focus();
+        });
       }
     };
   }

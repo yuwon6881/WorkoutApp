@@ -46,7 +46,7 @@ export function WorkoutExerciseStrip({
   // Phones scroll the strip by touch; wider layouts also get arrows for a mouse.
   const arrows = useWindowTier() !== 'compact';
   const [edges, setEdges] = useState({ start: true, end: true });
-  const { drag, snapping, pressingIndex, itemProps, itemStyle, stripProps } = useStripReorder({ scrollerRef, count: exercises.length, onMove });
+  const { drag, snapping, pressingIndex, itemProps, itemStyle, stripProps } = useStripReorder({ scrollerRef, ids: exercises.map(exercise => exercise.id), onMove });
   // Exercises already complete when the strip first draws keep a still check; one finished while it
   // is on screen keeps a mark that plays its pop once, until it is no longer complete.
   const completedBefore = useRef<Set<string> | null>(null);

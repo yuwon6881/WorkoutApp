@@ -87,6 +87,8 @@ export function Workout({
   const { onSaved, onFinish, onDiscard, onRecoveryChange, onFinishReview, onConflict } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
     { onSaved: savedWorkout, onFinish: finishedWorkout, onDiscard: discardedWorkout, onRecoveryChange: recoveryChanged, onFinishReview: finishReviewCallback, onConflict: conflictCallback });
   const [storedDraft, setDraft] = useState(() => newestDraft(recovery?.sessionId === session.id ? recovery.draft : session));
+  const latestDraft = useRef(storedDraft);
+  latestDraft.current = storedDraft;
   const draft = useMemo(() => withSessionSystemLoads(storedDraft), [storedDraft]);
   const restMode = useRestMode(draft.exercises, preferences.restSeconds ?? 90);
   const loadBand = useLoadBand(draft, next => change(next));
@@ -165,9 +167,17 @@ export function Workout({
     next = withSessionSystemLoads(next);
     const validationError = validateSessionDraft(next);
     if (expectedDraft && validationError) { setError(validationError); return false; }
-    const nextIndex = activeIndexForNext(draft, next, activeIndex);
+    const prevIndex = activeIndex;
+    const nextIndex = activeIndexForNext(draft, next, prevIndex);
+    latestDraft.current = next;
     setDraft(next);
-    if (nextIndex !== activeIndex) setActiveIndex(nextIndex);
+    if (nextIndex !== prevIndex) setActiveIndex(nextIndex);
+    const rollback = (previous: Session) => {
+      if (latestDraft.current !== next) return;
+      latestDraft.current = previous;
+      setDraft(current => current === next ? previous : current);
+      if (nextIndex !== prevIndex) setActiveIndex(open => open === nextIndex ? prevIndex : open);
+    };
     if (validationError) {
       setError(validationError);
       try { reportRecovery(await whileSaving(next, () => persistDraftOnly(accountId, next, { activeIndex: nextIndex }))); }
@@ -203,13 +213,12 @@ export function Workout({
           await queue.whenIdle();
           return true;
         } catch (fallbackFailure) {
-          setDraft(current => current === next ? draft : current);
+          rollback(draft);
           setError(fallbackFailure instanceof Error ? fallbackFailure.message : 'Could not save this workout to the server.');
           return false;
         }
       }
-      if (expectedDraft) setDraft(current => current === next ? expectedDraft : current);
-      else setDraft(current => current === next ? draft : current);
+      rollback(expectedDraft ?? draft);
       setError(failure instanceof Error ? failure.message : 'Could not save this workout on the device.');
       return false;
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, LoggedSet, SessionExercise } from '../types';
 import { loadColumnLabel, loadEntryFor, resistanceModeFor } from './resistanceVariant';
-import { addedSessionExercise, blankPrescription, indexAfterMove, loadIsEditable, withExerciseMoved } from './workoutDraft';
+import { addedSessionExercise, blankPrescription, loadIsEditable, withExerciseMoved } from './workoutDraft';
 import { setSummary } from './workoutLogging';
 import { isTimedExercise } from './setDuration';
 import { previewOrder } from '../components/useStripReorder';
@@ -78,13 +78,6 @@ describe('reordering exercises', () => {
     expect(moved.exercises.map(exercise => exercise.position)).toEqual([0, 1, 2, 3]);
     expect(withExerciseMoved(draft, 1, 1)).toBe(draft);
     expect(withExerciseMoved(draft, 0, 9)).toBe(draft);
-  });
-
-  it('keeps the open exercise open', () => {
-    expect(indexAfterMove(0, 0, 2)).toBe(2);
-    expect(indexAfterMove(2, 0, 3)).toBe(1);
-    expect(indexAfterMove(1, 3, 0)).toBe(2);
-    expect(indexAfterMove(3, 0, 1)).toBe(3);
   });
 
   it('previews the held exercise in the slot it would land in', () => {

@@ -206,14 +206,6 @@ export function withExerciseMoved(draft: Session, from: number, to: number): Ses
   return unchanged ? draft : { ...draft, exercises: withPositions(next) };
 }
 
-/// Where the exercise on screen sits after a move, so reordering never changes which one is open.
-export function indexAfterMove(active: number, from: number, to: number): number {
-  if (active === from) return to;
-  if (from < active && to >= active) return active - 1;
-  if (from > active && to <= active) return active + 1;
-  return active;
-}
-
 /// Which exercise is open once one has been taken out: the same position, or the new last one.
 export function indexAfterRemoval(active: number, remainingCount: number): number {
   return Math.max(0, Math.min(active, remainingCount - 1));
