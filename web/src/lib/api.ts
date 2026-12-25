@@ -2,6 +2,7 @@ import {fetchWithAvailabilityRecovery} from './availabilityRecovery';
 import { integrationGeneration, signalIntegrationPending } from './integrationDispatch';
 import type { ExerciseLoadSettings, LoadRule, LoadSettingsOverview } from './exerciseLoads';
 import { sharedReads } from './readCoordinator';
+import { reportReach } from './serverReach';
 import type { StartPreviewExercise } from './startPreviewLoads';
 import type { Exercise, GymExerciseOverride, GymsView, HistorySummaryPage, ShellBootstrap, TrackingMode, Unit } from '../types';
 import type { CustomExerciseCreated, ExerciseClearPreview, ExerciseHistoryPage, ExerciseInsight, MuscleBalanceRange, MuscleBalanceView, Preferences, Program, ProgramDayActionInput, ProgramEditInput, ProgramEditorDocument, ProgramSummary, ProgramWeekResetInput, RestMutationInput, Session, Template, TemplateSubstitutionResult, WatchDevice, WorkoutActivityItem } from '../types';
@@ -14,6 +15,8 @@ export class ApiError extends Error {
   get signedOut() { return this.status === 401; }
   get offline() { return this.status === 0; }
 }
+
+const UNREACHABLE = 'Can\'t reach the server. Try again shortly.';
 
 const requestTimeout = (path: string) => path.startsWith('/api/ai/') ? 120000 : path === '/api/integrations/google-health' ? 15000 : 20000;
 const readPriority = (path: string) => path.startsWith('/api/bootstrap') || path.startsWith('/api/auth/') ? 0
@@ -48,13 +51,18 @@ async function requestWithMeta<T>(path: string, method: string, body?: unknown, 
       || method === 'POST' && path === '/api/integrations/google-health/sync-data', startingWorkout ? 60_000 : requestTimeout(path));
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (error instanceof DOMException && error.name === 'TimeoutError') throw new ApiError(error.message, 0);
-    throw new ApiError('No connection to the server. Your workout needs a connection to save.', 0);
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      // Ask AI and the integrations wait on other services, so their silence says nothing about this one.
+      if (!path.startsWith('/api/ai/') && readPriority(path) < 2) reportReach(false);
+      throw new ApiError(error.message, 0);
+    }
+    throw unreachable();
   }
   const etag = response.headers.get('ETag');
-  if (response.status === 304) return { data: null, notModified: true, etag };
+  if (response.status === 304) { reportReach(true); return { data: null, notModified: true, etag }; }
   const text = response.status === 204 ? '' : await response.text();
-  const payload = text ? safeParse(text, response.status) : null;
+  const payload = text ? readAnswer(text) : null;
+  reportReach(true);
   if (!response.ok) {
     const raw = response.headers.get('Retry-After');
     const seconds = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
@@ -67,8 +75,16 @@ async function requestWithMeta<T>(path: string, method: string, body?: unknown, 
   return { data: (response.status === 204 ? undefined : payload) as T, notModified: false, etag };
 }
 
-function safeParse(text: string, status: number): { message?: string } & Record<string, unknown> {
-  try { return JSON.parse(text); } catch { return { message: [429,502,503,504].includes(status)?'The service is temporarily unavailable. Try again shortly.':'The server sent a response this app could not read.' }; }
+/// The API answers in JSON or with nothing. Anything else came from something in between: the host's
+/// own page for a service that is down or missing, or a public network's sign-in page. Its status
+/// says nothing about the workout, and a hosting 404 taken at its word would read as "deleted".
+function readAnswer(text: string): { message?: string } & Record<string, unknown> {
+  try { return JSON.parse(text); } catch { throw unreachable(); }
+}
+
+function unreachable(): ApiError {
+  reportReach(false);
+  return new ApiError(UNREACHABLE, 0);
 }
 
 /// The open workout's identity and revision, or nulls when none is open.

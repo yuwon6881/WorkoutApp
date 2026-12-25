@@ -21,11 +21,11 @@ import kotlinx.coroutines.launch
  * workout running in WorkoutApp or starts the next planned one; editing exercises and discarding stay on
  * the phone.
  */
-class WorkoutRepository private constructor(context: Context) {
+class WorkoutRepository internal constructor(context: Context, apiOrigin: String = com.workoutapp.wear.BuildConfig.API_BASE_URL) {
     private val application = context.applicationContext
     val store = WorkoutStore.get(application)
     val secureStore = SecureTokenStore(application)
-    private val api = WorkoutApi(com.workoutapp.wear.BuildConfig.API_BASE_URL, secureStore)
+    private val api = WorkoutApi(apiOrigin, secureStore)
     private val sync = WorkoutSyncCoordinator(application, store, api)
     private val dispatcher = SyncDispatcher(application) { syncPending() }
     private val gson: Gson = WearGson
@@ -136,10 +136,10 @@ class WorkoutRepository private constructor(context: Context) {
         if (store.pendingOperations().isEmpty()) return true
         val outcome = if (pace.isDue) syncLocked() else null
         val local = store.readSnapshot()
-        if (!isPaired() || local?.conflictOperationId != null ||
-            (local?.pendingFinish == true && store.pendingOperations().isNotEmpty())) return false
-        if (outcome?.pending == true && outcome.message == WorkoutSyncCoordinator.OFFLINE_MESSAGE) throw java.io.IOException("offline")
-        return true
+        if (!isPaired() || local?.conflictOperationId != null) return false
+        // Before the finish is looked at: a finished workout that cannot be sent is offline like any other.
+        if (outcome?.offline == true) throw java.io.IOException("offline")
+        return local?.pendingFinish != true || store.pendingOperations().isEmpty()
     }
 
     private suspend fun readActive(current: () -> Boolean): ActiveWorkoutResponse = try {
@@ -609,7 +609,7 @@ class WorkoutRepository private constructor(context: Context) {
         } catch (failure: ApiFailure) {
             if (failure.statusCode != 401) throw failure
         } catch (offline: java.io.IOException) {
-            throw IllegalStateException("Connect this watch to the internet to disconnect it from WorkoutApp.", offline)
+            throw IllegalStateException("Can't disconnect while offline.", offline)
         }
         secureStore.clearDeviceSession()
         secureStore.clearPendingPairing()

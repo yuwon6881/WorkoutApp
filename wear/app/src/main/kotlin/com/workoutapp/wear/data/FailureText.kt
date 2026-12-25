@@ -8,9 +8,12 @@ import java.io.IOException
  * anything else (a parse error, a platform exception) falls back, so no exception text reaches a screen.
  */
 object FailureText {
-    fun of(failure: Throwable, fallback: String, offline: String = OFFLINE): String = when (failure) {
+    /** True when WorkoutApp could not be reached. That passes by itself, so it is said quietly, never as an error. */
+    fun isOutage(failure: Throwable): Boolean = failure is IOException || failure.cause is IOException
+
+    fun of(failure: Throwable, fallback: String): String = when (failure) {
         is ApiFailure -> failure.message?.takeIf { it.isNotBlank() } ?: fallback
-        is IOException -> offline
+        is IOException -> OFFLINE
         is NumberFormatException -> fallback
         is IllegalStateException, is IllegalArgumentException -> failure.message?.takeIf { it.isNotBlank() } ?: fallback
         else -> fallback

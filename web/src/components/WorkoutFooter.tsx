@@ -9,9 +9,9 @@ import { WorkoutLogAction, WorkoutNextExercise } from './WorkoutLogAction';
 import { WorkoutRestDock } from './WorkoutRestDock';
 import {InlineError} from './ui/InlineError';
 
-/// The bottom of the sheet. On a phone it is the thumb zone and always holds the next thing to do:
-/// the running rest (WorkoutRestDock.tsx), else the set to log, else the exercise still to do. Wider
-/// layouts log with each set's own tick, so there it appears only for an error. Once every working
+/// The bottom of the sheet, where a running rest counts down (WorkoutRestDock.tsx). On a phone it is
+/// the thumb zone and always holds the next thing to do: that rest, else the set to log, else the
+/// exercise still to do. Wider layouts log with each set's own tick instead. Once every working
 /// set is logged it holds the way to finish. A workout without a plan can finish after any set, so
 /// there Finish waits quietly beside the set to log; a planned one finishes early from the options menu.
 export function WorkoutFooter({
@@ -35,7 +35,7 @@ export function WorkoutFooter({
   onFinish: () => void;
   rest: RestState;
   paused: boolean;
-  /** The next set to log, named in the phone's rest and its log button. */
+  /** The next set to log, named in the rest and on the phone's log button. */
   nextUp?: NextUp | null;
   /** The exercise on screen. */
   exerciseId?: string | null;
@@ -62,8 +62,8 @@ export function WorkoutFooter({
             : <WorkoutNextExercise next={nextUp} onOpenExercise={onOpenExercise} />)}
         </div>
       </div>}
-      {/* A paused workout holds its rest, so the adjustments wait for it to resume, as in the header. */}
-      {compact && <WorkoutRestDock rest={rest} now={now} nextUp={nextUp} disabled={busy || paused} onRestMutate={onRestMutate} />}
+      {/* A paused workout holds its rest, so the adjustments wait for it to resume. */}
+      <WorkoutRestDock rest={rest} now={now} nextUp={nextUp} disabled={busy || paused} onRestMutate={onRestMutate} />
     </>
   );
 }

@@ -47,7 +47,7 @@ test('cancelled and failed sign-in wrap and keep keyboard access across themes a
 });
 
 for (const failure of ['connection', 'render'] as const) {
-  test(`full-page ${failure} recovery has a substantial card across themes and widths`, async ({page}) => {
+  test(`full-page ${failure} recovery is readable and in reach across themes and widths`, async ({page}) => {
     if (failure === 'connection') {
       await page.route('**/api/bootstrap/launch', route => route.fulfill({status: 500, body: 'Service unavailable'}));
     } else {
@@ -67,10 +67,11 @@ for (const failure of ['connection', 'render'] as const) {
         await page.setViewportSize({width, height: width < 640 ? 480 : width === 828 ? 615 : 900});
         await page.emulateMedia({colorScheme: theme});
         await page.goto('/');
-        await expect(page.getByRole('heading', {name: failure === 'connection' ? 'Connection paused' : 'This view needs a reload'})).toBeVisible();
+        await expect(page.getByRole('heading', {name: failure === 'connection' ? 'Can’t connect' : 'This view needs a reload'})).toBeVisible();
         const card = await page.locator('.startup-card').boundingBox();
         expect(card!.width).toBe(width < 640 ? width - 32 : 640);
-        expect(card!.height).toBeGreaterThanOrEqual(360);
+        // A lost connection is a sentence and a button on the bare page; a reload explains itself in a card.
+        if (failure !== 'connection') expect(card!.height).toBeGreaterThanOrEqual(360);
         const action = page.getByRole('button', {name: failure === 'connection' ? 'Try again' : 'Reload workout app', exact: true});
         await action.scrollIntoViewIfNeeded();
         expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);

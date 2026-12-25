@@ -4,7 +4,7 @@ import { cacheSessionDetail } from '../lib/sessionDetailLoad';
 import { reconcileCompletedDetail, type FinishOptions } from '../lib/optimisticFinish';
 import type { AppState } from './useApp';
 
-type CompletionApp = Pick<AppState, 'data' | 'online' | 'unconfirmed' | 'recovery' | 'queue' | 'setActiveWorkout' | 'setRecovery' | 'reload'>;
+type CompletionApp = Pick<AppState, 'data' | 'offline' | 'unconfirmed' | 'recovery' | 'queue' | 'setActiveWorkout' | 'setRecovery' | 'reload'>;
 
 /// Deterministic completion modal and navigation state. Opening the summary optimistically closes
 /// the workout sheet and shows the completion modal in the same render batch, while durable sync
@@ -42,9 +42,8 @@ export function useWorkoutCompletion({
       setTraining(false);
       setDetail(session);
       setFinishedId(session.id);
-      setToast(currentApp.online && !currentApp.unconfirmed
-        ? 'Workout finished. Saving…'
-        : 'Saved on this device. Will sync when online.');
+      // The summary itself says when the finish has to wait for a connection.
+      if (!currentApp.offline && !currentApp.unconfirmed) setToast('Workout finished. Saving…');
       return;
     }
 
@@ -52,7 +51,10 @@ export function useWorkoutCompletion({
     if (accountId) cacheSessionDetail(session, accountId);
     // A pending finish the user reopened (View workout) is confirmed from the open sheet, so it
     // closes the sheet and opens its summary like a direct finish rather than updating in place.
-    const wasOptimistic = optimisticFinished.current.delete(session.id) && !latestTraining.current;
+    // A finish sent in the background was shown when it was made, maybe before the app was reopened,
+    // so its summary must not come up over whatever is being read now.
+    const shownHere = optimisticFinished.current.delete(session.id) || options?.background === true;
+    const wasOptimistic = shownHere && !latestTraining.current;
     if (!wasOptimistic) currentApp.queue.clear();
     currentApp.setActiveWorkout(null);
     if (currentApp.recovery?.sessionId === session.id) currentApp.setRecovery(null);

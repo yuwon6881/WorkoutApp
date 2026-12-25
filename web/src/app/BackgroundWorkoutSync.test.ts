@@ -78,7 +78,7 @@ describe('BackgroundWorkoutSync', () => {
       data: { activeWorkout: null },
       recovery,
       unconfirmed: false,
-      online: true,
+      offline: false,
       queue: { push: vi.fn() },
       isAccountCurrent: () => true,
       setRecovery,
@@ -113,7 +113,7 @@ describe('BackgroundWorkoutSync', () => {
     expect(setActiveWorkout).not.toHaveBeenCalledWith(savedIntermediate);
     expect(setRecovery).toHaveBeenLastCalledWith(null);
     expect(setActiveWorkout).toHaveBeenLastCalledWith(null);
-    expect(onFinished).toHaveBeenCalledWith(finished);
+    expect(onFinished).toHaveBeenCalledWith(finished, { background: true });
   });
 
   it('does not retry a finish waiting on a conflict review or a connection', () => {
@@ -125,9 +125,9 @@ describe('BackgroundWorkoutSync', () => {
       setRecovery: vi.fn(),
       setActiveWorkout: vi.fn()
     };
-    BackgroundWorkoutSync({ app: { ...base, online: true, recovery: pendingFinishRecovery({ conflict: true }) } as never,
+    BackgroundWorkoutSync({ app: { ...base, offline: false, recovery: pendingFinishRecovery({ conflict: true }) } as never,
       onFinished: vi.fn(), onDetached: vi.fn() });
-    BackgroundWorkoutSync({ app: { ...base, online: false, recovery: pendingFinishRecovery() } as never,
+    BackgroundWorkoutSync({ app: { ...base, offline: true, recovery: pendingFinishRecovery() } as never,
       onFinished: vi.fn(), onDetached: vi.fn() });
     expect(mocks.retry.mock.calls.map(([args]) => args.enabled)).toEqual([false, false]);
   });
@@ -142,7 +142,7 @@ describe('BackgroundWorkoutSync', () => {
       data: { activeWorkout: null },
       recovery,
       unconfirmed: false,
-      online: true,
+      offline: false,
       queue: { push: vi.fn() },
       isAccountCurrent: () => true,
       setRecovery,

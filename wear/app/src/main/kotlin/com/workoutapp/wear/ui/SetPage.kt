@@ -475,9 +475,14 @@ private fun SetStateLine(
     sync: SyncStatus,
     feedback: InlineFeedback?
 ) {
+    val offline = feedback == null && sync.tone == SyncTone.Offline
+    val round = LocalConfiguration.current.isScreenRound
+    // The mark brings its own room: small as it is, taking it from the words would cost the set its target. A square
+    // face has less to give before the clock's scrim cuts the first letter, so the count is said shorter there too.
+    val markRoom = when { !offline -> 0.dp; round -> OFFLINE_MARK + STATE_GAP; else -> STATE_GAP }
     Row(
-        modifier = Modifier.widthIn(max = ringedClockMaxWidth()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.widthIn(max = ringedClockMaxWidth() + markRoom),
+        horizontalArrangement = Arrangement.spacedBy(STATE_GAP),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when {
@@ -493,8 +498,16 @@ private fun SetStateLine(
             )
             paused -> {
                 StateText("Paused", Palette.Amber)
-                // The frozen rest is trailing text so a narrow row shortens it rather than the state.
-                pausedRestSeconds?.let { StateDetail(if (largeText()) formatClock(it) else "Rest ${formatClock(it)}", Palette.Amber, spoken = "Rest ${formatClock(it)}") }
+                // The frozen rest is trailing text so a narrow row shortens it, to its time alone, rather than the state.
+                pausedRestSeconds?.let {
+                    val rest = "Rest ${formatClock(it)}"
+                    FittedText(
+                        if (largeText()) listOf(formatClock(it)) else listOf(rest, formatClock(it)),
+                        modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = rest },
+                        style = stateLineStyle(),
+                        color = Palette.Amber
+                    )
+                }
             }
             model.awaitingExercises || (model.set == null && model.setCount == 0 && action == SetAction.AwaitExercises) ->
                 StateText("Add on phone", Palette.Muted)
@@ -508,7 +521,7 @@ private fun SetStateLine(
                     model.technique != null -> "${model.setNumber}/${model.setCount} · ${model.technique}"
                     model.superset != null -> "${model.superset} · ${model.setNumber}/${model.setCount}"
                     // The ring leaves a small face room for the target only beside the shorter count.
-                    tightRing() -> "Set ${model.setNumber}/${model.setCount}"
+                    tightRing() || (offline && !round) -> "Set ${model.setNumber}/${model.setCount}"
                     else -> "Set ${model.setNumber} of ${model.setCount}"
                 }
                 val stateColor = when {
@@ -518,8 +531,8 @@ private fun SetStateLine(
                 }
                 StateText(stateText, stateColor)
                 when {
-                    // Sync trouble outranks the target, which the crown editors repeat anyway.
-                    sync.tone != SyncTone.Synced -> SyncStatusLine(sync, Modifier.weight(1f, fill = false))
+                    // Only what needs the lifter outranks the target; a queue empties by itself.
+                    sync.tone == SyncTone.Attention -> SyncStatusLine(sync, Modifier.weight(1f, fill = false))
                     restComplete -> StateText("Rest done", Palette.Teal)
                     // The target steps down to its rep range, then drops; the crown editors repeat it in full.
                     else -> FittedText(
@@ -531,23 +544,14 @@ private fun SetStateLine(
                 }
             }
         }
+        if (offline) OfflineMark(sync.spoken)
     }
 }
 
+private val STATE_GAP = 6.dp
+
 internal fun firstSentence(text: String): String =
     text.indexOf(". ").takeIf { it > 0 }?.let { text.substring(0, it + 1) } ?: text
-
-@Composable
-private fun RowScope.StateDetail(text: String, color: Color, spoken: String) {
-    Text(
-        text,
-        modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = spoken },
-        style = stateLineStyle(),
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
-}
 
 @Composable
 private fun stateLineStyle(): TextStyle = MaterialTheme.typography.labelSmall.let {

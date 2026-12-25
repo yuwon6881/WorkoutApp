@@ -119,7 +119,10 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
     private inline fun <reified T> parse(answer: Answer): T =
         gson.fromJson(answer.text, T::class.java) ?: throw ApiFailure(502, "WorkoutApp returned an empty response.")
 
-    /** One request and its whole answer; anything but success, or nothing new since [ifNoneMatch], throws. */
+    /**
+     * One request and its whole answer; anything but success, or nothing new since [ifNoneMatch], throws.
+     * An answer that is not WorkoutApp's own throws as a lost connection does, see [ServerAnswer].
+     */
     private suspend fun exchange(
         path: String,
         method: String,
@@ -164,10 +167,11 @@ class WorkoutApi(private val baseUrl: String, private val secureStore: SecureTok
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
+                val refusal = ServerAnswer.refusal(status, responseText)
                 if (status == 401) lastRead = null
-                val error = runCatching { gson.fromJson(responseText, ApiErrorBody::class.java)?.message }.getOrNull()
-                throw ApiFailure(status, error ?: "WorkoutApp could not complete that request.")
+                throw refusal
             }
+            ServerAnswer.requireOurs(status, responseText)
             if (connection.getHeaderField("X-Fitness-Integration-Pending") == "1") integrationPending = true
             Answer(status, responseText, connection.getHeaderField("ETag"))
         } catch (failure: java.io.IOException) {

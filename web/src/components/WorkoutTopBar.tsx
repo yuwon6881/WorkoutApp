@@ -1,13 +1,10 @@
 import { AlertTriangle, ChevronDown, Clock3, Flag, Info, Pause, Play, RotateCcw, Trash2, WifiOff } from 'lucide-react';
-import type { RestAction, Session } from '../types';
-import type { RestState } from '../lib/restTimer';
+import type { Session } from '../types';
 import type { RestMode } from '../lib/restRange';
 import type { LoadBand } from '../lib/loadBand';
 import { WorkoutElapsed } from './WorkoutElapsed';
-import { WorkoutRestBar } from './WorkoutRestBar';
 import { WorkoutSetPips } from './WorkoutSetPips';
 import type { ExerciseSetCount } from '../lib/workoutShare';
-import type { NextUp } from '../lib/workoutLogging';
 import { shortSyncStatus } from '../lib/workoutSyncStatus';
 import { formatRest } from '../lib/training';
 import { Button } from './ui/Button';
@@ -15,10 +12,8 @@ import { MenuButton, MenuItem } from './ui/MenuButton';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { useModalDismiss } from './ui/Modal';
 
-/// The workout's only header, in one row: minimize, the name over its clock and logged sets, the
-/// running rest where there is room for it, then pause and options. A phone shows the rest in the
-/// thumb zone instead (WorkoutRestDock.tsx), so the row keeps one height and a rest never pushes the
-/// sets down. On phones the header is also the sheet's drag handle, so pulling it down minimizes the
+/// The workout's only header, in one row: minimize, the name over its clock and logged sets, then
+/// pause and options. A running rest counts down at the bottom of the sheet (WorkoutRestDock.tsx). On phones the header is also the sheet's drag handle, so pulling it down minimizes the
 /// workout like the chevron does. Under it, a pip per working set fills as they are logged. Routine
 /// saving stays quiet: only a save problem (offline, not saved, needs review) shows a word, and the
 /// full sentence is read to assistive tech.
@@ -39,10 +34,6 @@ export function WorkoutTopBar({
   hasDetails,
   canRestore,
   restoreDisabled,
-  rest,
-  nextUp,
-  restDisabled,
-  onRestMutate,
   onClose,
   onTogglePause,
   onAdjustDuration,
@@ -77,11 +68,6 @@ export function WorkoutTopBar({
   /** Offered only for a workout started from a program day or saved workout. */
   canRestore: boolean;
   restoreDisabled: boolean;
-  rest: RestState;
-  /** The set the rest leads into, shown beside the countdown where there is room. */
-  nextUp: NextUp | null;
-  restDisabled: boolean;
-  onRestMutate: (action: RestAction, seconds?: number) => void;
   onClose: () => void;
   onTogglePause: () => void;
   onAdjustDuration: () => void;
@@ -124,7 +110,6 @@ export function WorkoutTopBar({
             )}
           </div>
         </div>
-        <WorkoutRestBar rest={rest} nextUp={nextUp} disabled={restDisabled} onRestMutate={onRestMutate} />
         <div className="workout-top-actions">
           <Button
             variant={paused ? 'primary' : 'tertiary'}

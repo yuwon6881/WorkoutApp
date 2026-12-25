@@ -1,5 +1,4 @@
-/* Offline recovery shell (OfflineRecoveryShell.tsx): centers the saved-workout experience on a
-   calm mobile-first frame with safe-area padding, matching StartupScreen's Obsidian/Porcelain style. */
+/* A saved workout on its own (OfflineRecoveryShell.tsx), centred on the bare canvas. */
 .recovery-shell {
   min-height: 100dvh;
   display: grid;
@@ -12,203 +11,38 @@
   max-width: none;
   margin: 0 auto;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
-.recovery-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 4px;
-  font-size: 24px;
-  font-weight: 720;
-  letter-spacing: -0.045em;
-  color: var(--text);
+.recovery-saved {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
 }
 
-.recovery-brand img {
+.recovery-saved img {
   width: 34px;
   height: 34px;
+  margin-bottom: 8px;
 }
 
-.recovery-status-banner {
-  margin: 0;
-}
-
-.recovery-main .recovery-card {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 24px 22px;
-  border-radius: var(--radius-modal);
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-float);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  text-align: left;
-}
-
-.recovery-card-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.recovery-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 640;
-}
-
-.recovery-badge.is-finished {
-  border-color: var(--teal-border);
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
-.recovery-badge.is-warning {
-  border-color: var(--amber-border);
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.recovery-pending-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 560;
-}
-
-.recovery-card-copy {
-  display: grid;
-  gap: 6px;
-}
-
-.recovery-main .recovery-card h1 {
+.recovery-saved h1 {
   margin: 0;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.2;
-  color: var(--text);
 }
 
-.recovery-main .recovery-card p {
+.recovery-saved p {
   margin: 0;
+  color: var(--muted);
   font-size: 14px;
-  line-height: 1.55;
-  color: var(--muted);
+  line-height: 1.5;
 }
 
-.recovery-card-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.recovery-card-stats > div {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-}
-
-.recovery-card-stats dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-}
-
-.recovery-card-stats dd {
-  margin: 0;
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.recovery-card-stats dd .workout-elapsed-clock {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.recovery-card-stats dd .workout-elapsed-clock svg {
-  display: none;
-}
-
-.recovery-card-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 2px;
-}
-
-.recovery-card-actions .button {
+.recovery-saved .button.primary {
+  min-width: 200px;
   min-height: 48px;
-  justify-content: center;
-  font-size: 15px !important;
-}
-
-.recovery-loading-card {
-  align-items: center;
-  justify-content: center;
-  padding: 36px 24px !important;
-  text-align: center !important;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 560;
-}
-
-@media (max-width: 639px) {
-  .recovery-main .recovery-card {
-    padding: 20px 18px;
-    border-radius: var(--radius);
-    gap: 16px;
-  }
-
-  .recovery-card-stats > div {
-    padding: 10px;
-  }
-
-  .recovery-card-stats dd,
-  .recovery-card-stats dd .workout-elapsed-clock {
-    font-size: 16px;
-  }
-}
-
-@media (max-height: 700px) {
-  .recovery-shell {
-    place-items: start center;
-  }
+  margin-top: 16px;
 }

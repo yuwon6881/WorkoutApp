@@ -2,7 +2,7 @@
 // featureCss, so navigating later cannot invert the existing cascade.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import { RefreshCw, Settings, Sparkles, WifiOff } from 'lucide-react';
+import { RefreshCw, Settings, Sparkles } from 'lucide-react';
 import type { AppResource, Exercise, Session } from './types';
 import { finishSyncState } from './lib/backgroundSyncRetry';
 import { ApiError, api } from './lib/api';
@@ -14,6 +14,7 @@ import { useWorkoutLinkRequest } from './app/useWorkoutLinkRequest';
 import { usePreparedWorkout } from './app/usePreparedWorkout';
 import { useStartupWait } from './app/useStartupWait';
 import { useSavedCopyHold } from './app/useSavedCopyHold';
+import { deviceWorkout } from './app/deviceWorkout';
 import { clearPreparedWorkout } from './lib/preparedWorkout';
 import { nextWorkout, planName } from './lib/nextWorkout';
 import { emptyWorkoutName } from './lib/emptyWorkoutName';
@@ -24,8 +25,10 @@ import { useWindowTier } from './lib/breakpoints';
 import { installNativeShell, isStandalone } from './lib/platform';
 import { hasUnresolvedRecovery } from './lib/workoutRecoveryComparison';
 import { Button } from './components/ui/Button';
-import { CardFeedback } from './components/ui/CardFeedback';
+import { OfflineMessage } from './components/ui/OfflineMessage';
+import { OfflineStatus } from './components/OfflineStatus';
 import { SaveStatus } from './components/SaveStatus';
+import { ShellBanners } from './components/ShellBanners';
 import { MotionScene } from './components/ui/Motion';
 import './components/BottomNav.css';
 import { BottomNav, type DockAction } from './components/BottomNav';
@@ -53,7 +56,8 @@ import type { AiInvocationRequest } from './components/useAiConversation';
 
 export default function App() {
   const app = useApp();
-  const { data, status, loading, signedOut, online } = app;
+  const { data, status, loading, signedOut, online, offline } = app;
+  const connected = !offline && !app.unconfirmed;
   const { tab, setTab, settingsSection, setSettingsSection } = useTabNavigation();
   useKeyboardInset();
   useEffect(() => prefetchView('overview'), []);
@@ -66,9 +70,9 @@ export default function App() {
   }, [data?.account.id]);
   useEffect(() => installNativeShell(), []);
   const appUpdate = useAppUpdate();
-  // Offline has its own banner, so the top bar only reports saves while connected.
+  // Offline takes the save status's place in the top bar: nothing is being saved meanwhile.
   const saveIndicator = useSaveIndicator(status);
-  const showSaveStatus = online && saveIndicator !== 'hidden';
+  const showSaveStatus = !offline && saveIndicator !== 'hidden';
   const [training, setTraining] = useState(false);
   const neededResources: AppResource[] = tab === 'program' ? ['catalog', 'programs', 'templates']
     : tab === 'exercises' ? ['catalog'] : [];
@@ -76,10 +80,10 @@ export default function App() {
   const viewLabel = NAV.find(item => item.id === tab)?.label ?? 'Settings';
   useEffect(() => {
     if (data && !app.unconfirmed && neededResources.some(resource => !data.resources?.[resource])) void app.ensureResources(neededResources);
-  }, [tab, data?.account.id, data?.resources, resourcesReady, training, app.unconfirmed]);
+  }, [tab, data?.account.id, data?.resources, resourcesReady, training, app.unconfirmed, offline]);
 
   // A browser tab already has its own pull-to-refresh; the installed and Android apps do not.
-  const pullToRefresh = usePullToRefresh(app.reload, useWindowTier() === 'compact' && isStandalone() && !training && online);
+  const pullToRefresh = usePullToRefresh(offline ? app.reconnect : app.reload, useWindowTier() === 'compact' && isStandalone() && !training && online);
   const [reviewRecovery, setReviewRecovery] = useState(false);
   const [exerciseDetail, setExerciseDetail] = useState<Exercise | null>(null);
   const [toast, setToast] = useState('');
@@ -94,8 +98,8 @@ export default function App() {
   const [startingName, setStartingName] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
-    if ((preview || training) && online && !app.unconfirmed && !data?.resources?.catalog) void app.ensureResources(['catalog']);
-  }, [preview?.id, training, data?.account.id, data?.resources?.catalog, online, app.unconfirmed]);
+    if ((preview || training) && connected && !data?.resources?.catalog) void app.ensureResources(['catalog']);
+  }, [preview?.id, training, data?.account.id, data?.resources?.catalog, connected]);
   useEffect(() => { setPreview(null); }, [data?.account.id, data?.activeWorkout?.id]);
   const startCancelled = useRef(false);
   // Set when the workout sheet replaces the stand-in shown while starting, so it does not rise twice.
@@ -106,20 +110,17 @@ export default function App() {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
+  const { saved: recoverySession, session: workoutSession, open: openWorkout, finished: finishedHere } = deviceWorkout(data, recovery, reviewRecovery);
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
-  const detailSync = detail && finishPending && recovery?.sessionId === detail.id
-    ? finishSyncState(Boolean(data) && online && !app.unconfirmed, status) : null;
+  const finishSync = finishPending ? finishSyncState(Boolean(data) && connected, status, recovery?.conflict) : null;
+  const detailSync = detail && recovery?.sessionId === detail.id ? finishSync : null;
   const reviewFinishSync = useCallback(() => { completion.closeDetail(); setTraining(true); }, [completion.closeDetail]);
-  const { session: prepared, outdated } = usePreparedWorkout(data, online && !app.unconfirmed && !loading && !starting && !data?.activeWorkout && !recovery);
+  const { session: prepared, outdated } = usePreparedWorkout(data, connected && !loading && !starting && !data?.activeWorkout && !recovery);
   const { waiting: waitingForNext, setWaiting: setWaitingForNext, mustWait, openSavedCopy } = useStartupWait({
     data, unconfirmed: app.unconfirmed, loading, online, preparedTemplateId: prepared?.templateId,
     onConfirmed: () => runDockAction(),
     onSavedCopy: today => { setActionError(''); setPreview({ id: today.id, name: today.name }); }
   });
-  const recoverySession = recovery && (!data || data.account.id === recovery.accountId) ? recovery.draft : null;
-  const hasServerWorkout = Boolean(data?.activeWorkout?.active);
-  const workoutSession = recoverySession && (reviewRecovery || !hasServerWorkout || data?.activeWorkout?.id === recoverySession.id)
-    ? recoverySession : data?.activeWorkout ?? null;
   useEffect(() => { if (training && workoutSession) setStartingName(null); }, [training, workoutSession]);
   const workoutOpen = Boolean(workoutSession?.active);
   useEffect(() => {
@@ -151,11 +152,11 @@ export default function App() {
   useEffect(() => {
     if (recovery && openedRecovery.current !== recovery.sessionId && (!data || data.account.id === recovery.accountId) &&
       (!data?.activeWorkout?.active || data.activeWorkout.id === recovery.sessionId) &&
-      (recovery.draft.active || hasUnresolvedRecovery(recovery))) {
+      !finishedHere && (recovery.draft.active || hasUnresolvedRecovery(recovery))) {
       openedRecovery.current = recovery.sessionId;
       setTraining(true);
     }
-  }, [recovery?.sessionId, recovery?.conflict, data?.activeWorkout?.id, data?.account.id]);
+  }, [recovery?.sessionId, recovery?.conflict, finishedHere?.id, data?.activeWorkout?.id, data?.account.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer); }, [toast]);
   useWorkoutLinkRequest({
     data, recovery, loading,
@@ -168,13 +169,14 @@ export default function App() {
     const url = new URL(window.location.href);
     url.searchParams.delete('start');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    if (data.activeWorkout?.active) { setTraining(true); return; }
+    if (openWorkout) { setTraining(true); return; }
     const today = nextWorkout(data);
     if (today) void start(today.id);
     else setToast('No workout is queued yet. Choose one from Workouts.');
   }, [data?.account.id, loading]);
 
-  const showSavedCopy = useSavedCopyHold(Boolean((!data || app.unconfirmed) && recovery),
+  // Without a launch summary on this device there is no app to open around the saved workout.
+  const showSavedCopy = useSavedCopyHold(Boolean(!data && recovery),
     Boolean(training && recoverySession && workoutSession === recoverySession));
 
   const connectingWorkout = waitingForNext && <Suspense fallback={null}><StartupWorkoutDialog loading={loading} onRetry={app.reload} onClose={() => setWaitingForNext(false)} onUseSavedCopy={openSavedCopy} /></Suspense>;
@@ -185,13 +187,13 @@ export default function App() {
 
   if (showSavedCopy && recovery) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><OfflineRecoveryShell
     recovery={recovery}
-    loading={loading}
+    offline={offline}
     training={Boolean(training && workoutSession)}
-    finishPending={finishPending}
-    onOpenWorkout={() => setTraining(true)}
-    onReconnect={app.reload}
+    finished={finishedHere !== null}
+    onOpenWorkout={() => { if (finishedHere) setDetail(finishedHere); else setTraining(true); }}
+    onReconnect={app.reconnect}
     workoutContent={training && workoutSession ? (
-      <Suspense fallback={<div className="panel recovery-card recovery-loading-card" role="status">Opening your saved workout…</div>}>
+      <Suspense fallback={null}>
         <Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
           exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
           advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
@@ -205,19 +207,20 @@ export default function App() {
     {toast && <ShellToast message={toast} />}
   </OfflineRecoveryShell></Suspense></>;
 
-  if (!data) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><ConnectionRecovery message={app.error} onRetry={app.reload}/></Suspense>{connectingWorkout}</>;
+  if (!data) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><ConnectionRecovery onRetry={app.reconnect}/></Suspense>{connectingWorkout}</>;
 
   /// Starting a plan creates the session at once: its content is already on the card that offered
   /// it. Anything unresolved on this device still comes first.
   async function start(templateId: string | null, useSavedPlan = false) {
     setActionError('');
-    if (recovery && recovery.accountId === data!.account.id && hasUnresolvedRecovery(recovery)) {
+    if (finishedHere && !recovery?.conflict) { setToast('Your last workout has to sync first.'); return; }
+    if (recovery && recovery.accountId === data!.account.id && recovery.sessionId !== openWorkout?.id && hasUnresolvedRecovery(recovery)) {
       setActionError('Resolve the saved workout before starting another one. Its local changes are still available for review.');
       setReviewRecovery(true);
       setTraining(true);
       return;
     }
-    if (data!.activeWorkout?.active) { setTraining(true); return; }
+    if (openWorkout) { setTraining(true); return; }
     await beginWorkout(templateId, useSavedPlan);
   }
 
@@ -229,22 +232,22 @@ export default function App() {
   }
 
   function previewWorkout(templateId: string) {
-    const hasOpenSession = Boolean(data!.activeWorkout?.active)
+    const hasOpenSession = Boolean(openWorkout)
       || Boolean(recovery && recovery.accountId === data!.account.id && hasUnresolvedRecovery(recovery));
-    if (hasOpenSession || starting) { void start(templateId); return; }
+    if ((hasOpenSession && !finishedHere) || starting) { void start(templateId); return; }
     if (mustWait(templateId) && loading && online) { setWaitingForNext(true); return; }
     setActionError('');
     setPreview({ id: templateId, name: planName(data!, templateId) });
   }
 
-  const dockAction: DockAction = workoutSession?.active ? 'resume' : nextWorkout(data) ? 'start' : 'choose';
+  const dockAction: DockAction = openWorkout ? 'resume' : nextWorkout(data) ? 'start' : 'choose';
   /// A dock action previews the next plan; an open workout continues immediately.
   function runDockAction() {
     if (!data) { setWaitingForNext(true); return; }
     const today = nextWorkout(data!);
     if (dockAction === 'resume') setTraining(true);
     else if (dockAction === 'start' && today) previewWorkout(today.id);
-    else if (app.unconfirmed) setWaitingForNext(true);
+    else if (app.unconfirmed && loading) setWaitingForNext(true);
     else setTab('program');
   }
 
@@ -257,9 +260,9 @@ export default function App() {
     setStartingName(name);
     prefetchView('workout');
     try {
-      const saved = useSavedPlan || app.unconfirmed || !navigator.onLine ? prepared : null;
+      const saved = useSavedPlan || !connected ? prepared : null;
       const { startWorkoutSession } = await import('./app/startWorkoutSession');
-      const result = await startWorkoutSession(data, templateId, saved, !app.unconfirmed, app.isAccountCurrent, name);
+      const result = await startWorkoutSession(data, templateId, saved, connected, app.isAccountCurrent, name);
       if (!result) { setStartingName(null); return; }
       app.setRecovery(result.recovery);
       if (result.existing) {
@@ -272,10 +275,17 @@ export default function App() {
       app.setActiveWorkout(result.session);
       if (!startCancelled.current) { setSheetContinues(true); setTraining(true); }
     } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : 'Could not start that workout.');
+      reportProblem(failure, 'Could not start that workout.');
       setStartingName(null);
     }
     finally { setStarting(false); }
+  }
+
+  /// A tap that found no server is worth a passing word; the card is for what the server refused.
+  function reportProblem(failure: unknown, fallback: string) {
+    const message = failure instanceof Error ? failure.message : fallback;
+    if (offline || (failure instanceof ApiError && failure.offline)) setToast(message);
+    else setActionError(message);
   }
 
   /** Weights, gyms or custom exercises changed: the library is read again with what they now say. */
@@ -304,7 +314,7 @@ export default function App() {
       };
       setExerciseDetail(archived);
     } catch (failure) {
-      setActionError(failure instanceof ApiError ? failure.message : 'That exercise detail is no longer available.');
+      reportProblem(failure instanceof ApiError ? failure : null, 'That exercise detail is no longer available.');
     }
   }
 
@@ -340,7 +350,7 @@ export default function App() {
           setTab('overview');
           break;
         case 'openActiveWorkout':
-          if (data?.activeWorkout?.active) setTraining(true);
+          if (openWorkout) setTraining(true);
           break;
         // Ask AI only ever opens a screen: a session starts from a Start button the lifter taps.
         case 'openAddWorkoutDraft':
@@ -365,8 +375,8 @@ export default function App() {
 
     {preview && <Suspense fallback={null}><WorkoutPreviewModal key={`${data.account.id}:${preview.id}`}
       templateId={preview.id} name={preview.name} exercises={data.exercises} onClose={() => setPreview(null)}
-      savedWorkout={prepared?.templateId === preview.id ? prepared : null} live={online && !app.unconfirmed}
-      unit={data.preferences.unit} defaultRestSeconds={data.preferences.restSeconds ?? 90}
+      savedWorkout={prepared?.templateId === preview.id ? prepared : null} live={connected}
+      outdated={outdated} unit={data.preferences.unit} defaultRestSeconds={data.preferences.restSeconds ?? 90}
       onStart={(id, useSavedPlan) => { setPreview(null); void start(id, useSavedPlan); }} /></Suspense>}
     {connectingWorkout}
     {!training && recovery && (recovery.pendingStart !== undefined || recovery.operations.length > 0) && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
@@ -384,8 +394,8 @@ export default function App() {
         <a className="brand mobile-brand" href="#" onClick={e => { e.preventDefault(); setTab('overview'); }}><img src="/favicon.svg" alt="" />Workout</a>
         <div className="topbar-actions">
           {/* A fixed slot: the status fades in and out without moving anything around it. */}
-          <span className={`device-status save-indicator ${showSaveStatus ? 'visible' : ''}`.trim()} role="status">
-            {showSaveStatus && <SaveStatus state={status.state} online={online} />}
+          <span className={`device-status save-indicator ${showSaveStatus || offline ? 'visible' : ''}`.trim()} role="status">
+            {offline ? <OfflineStatus onRetry={app.reconnect} /> : showSaveStatus && <SaveStatus state={status.state} />}
           </span>
           <Button variant="tertiary" className={`settings-icon ${isAiOpen ? 'selected' : ''}`.trim()} aria-label="Ask AI" aria-expanded={isAiOpen} onClick={() => setIsAiOpen(true)}><Sparkles size={19} /></Button>
           <Button variant="tertiary" className={`settings-icon ${tab === 'settings' ? 'selected' : ''}`.trim()} aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => setTab('settings')}><Settings size={19} /></Button>
@@ -393,36 +403,27 @@ export default function App() {
       </header>
 
       <main>
-        {/* Settings reports its own failed preference save beside Retry and Revert, so the page never shows it twice. */}
-        {status.state === 'failed' && !(tab === 'settings' && app.preferencePending) && <CardFeedback className="shell-banner"
-          message={status.message || 'A change could not be saved.'}
-          actions={<Button variant="secondary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Refresh</Button>} />}
-        {recovery && data.account.id === recovery.accountId && data.activeWorkout?.active && data.activeWorkout.id !== recovery.sessionId &&
-          hasUnresolvedRecovery(recovery) && <CardFeedback tone="warning" className="shell-banner"
-          message="An earlier workout has local changes that need review. They have not been applied to the current workout."
-          action={{ label: 'Review saved workout', onClick: () => { setReviewRecovery(true); setTraining(true); } }} />}
-        {(!online || (app.unconfirmed && !loading)) && <CardFeedback tone="info" icon={WifiOff} className="shell-banner"
-          message={prepared && outdated ? `Offline. Showing saved data; saved targets ${outdated === 'gym' ? 'were planned for another gym' : 'use older history'}.` : prepared || recovery ? 'Offline. Showing saved data; your workout is ready.' : 'Offline. Showing saved data on this device.'}
-          actions={<Button variant="tertiary" onClick={() => void app.reload()}><RefreshCw size={15} aria-hidden="true" />Retry</Button>} />}
-        {actionError && <CardFeedback className="shell-banner" title="Could not complete this action" message={actionError} action={{ label: 'Dismiss', onClick: () => setActionError('') }} />}
+        <ShellBanners app={app} inSettings={tab === 'settings'} finishPending={finishPending} finishShown={tab === 'overview' && finishedHere !== null} actionError={actionError} onDismissAction={() => setActionError('')}
+          onReviewWorkout={() => { setReviewRecovery(true); setTraining(true); }} onRetryView={() => void app.ensureResources(neededResources)} />
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
-
-        {app.resourceError && <CardFeedback tone="warning" className="shell-banner" title="Could not load this view" message={app.resourceError}
-          action={{label:'Retry',onClick:()=>void app.ensureResources(neededResources),disabled:loading}}/>}
         <MotionScene sceneKey={tab}>
-        {!resourcesReady ? (
+        {!resourcesReady && offline ? <>
+          <div className="page-heading"><h1 data-page-heading tabIndex={-1}>{viewLabel}</h1></div>
+          <section className="panel"><OfflineMessage>{`${viewLabel} load here when you’re back online.`}</OfflineMessage></section>
+        </> : !resourcesReady ? (
           <ViewSkeleton view={tab} label={viewLabel} section={Boolean(settingsSection)} />
         ) : (
           <ErrorBoundary key={tab} inlineView onRetryView={retryFailedTabs} preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}>
           <Suspense fallback={<ViewSkeleton view={tab} label={viewLabel} section={Boolean(settingsSection)} />}>
-            {tab === 'overview' && <Dashboard data={data} unconfirmed={app.unconfirmed} onProgram={() => setTab('program')}
+            {tab === 'overview' && <Dashboard data={{ ...data, activeWorkout: openWorkout }} unconfirmed={!connected} onProgram={() => setTab('program')}
                 onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
-                onExercise={id => { void openExercise(id); }} onStart={previewWorkout} />}
+                onExercise={id => { void openExercise(id); }} onStart={previewWorkout}
+                waiting={finishedHere && { name: finishedHere.name, sync: finishSync, onView: () => setDetail(finishedHere), onReview: () => setTraining(true) }} />}
             {tab === 'program' && <Programs data={data} exercises={data.exercises} onStart={start} onStartEmpty={() => { void start(null); }} onPreview={previewWorkout} onAddFromPdf={() => setSettingsSection('connections')} onChanged={app.reload} onSession={setDetail}
               ensureResources={app.ensureResources}
               onTemplateSaved={saved => { app.setData(current => acknowledgeTemplate(current, saved.id, saved)); setToast(`${saved.name} saved.`); }}
               onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}
-            {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={app.unconfirmed} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
+            {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={!connected} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
             {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} unit={data.preferences.unit} onOpen={setExerciseDetail} onChanged={app.reload} />}
             {tab === 'settings' && <SettingsView section={settingsSection} onSection={setSettingsSection} account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={refreshCatalog}
               version={__APP_VERSION__}
@@ -433,10 +434,10 @@ export default function App() {
         </MotionScene>
       </main>
     </div>
-    <BottomNav tab={tab} onTab={setTab} action={dockAction} actionBusy={starting} onAction={runDockAction} actionProgress={workoutSession?.active ? loggedWorkingShare(workoutSession) : null} />
+    <BottomNav tab={tab} onTab={setTab} action={dockAction} actionBusy={starting} onAction={runDockAction} actionProgress={openWorkout ? loggedWorkingShare(openWorkout) : null} />
 
-    {workoutSession?.active && !training && !finishPending && !detail && tab !== 'overview' && restState && <Suspense fallback={null}>
-      <ResumeWorkoutButton session={workoutSession} rest={restState} onResume={() => setTraining(true)} />
+    {openWorkout && !training && !finishPending && !detail && tab !== 'overview' && restState && <Suspense fallback={null}>
+      <ResumeWorkoutButton session={openWorkout} rest={restState} onResume={() => setTraining(true)} />
     </Suspense>}
 
     {(startingName !== null || (training && workoutSession)) && (
@@ -446,7 +447,7 @@ export default function App() {
           {training && workoutSession ? (
             <Workout session={workoutSession} wrapModal={false} continues={sheetContinues} accountId={data.account.id} isAccountCurrent={app.isAccountCurrent}
               preferences={data.preferences} onCatalogNeeded={() => app.ensureResources(['catalog'], true)} exercises={data.exercises} queue={app.queue}
-              online={online && !app.unconfirmed} recovery={recovery?.sessionId === workoutSession.id ? recovery : null} recoveryStore={app.recoveryStore}
+              online={connected} recovery={recovery?.sessionId === workoutSession.id ? recovery : null} recoveryStore={app.recoveryStore}
               onRecoveryChange={record => { app.setRecovery(record); if (!record) setReviewRecovery(false); }} onSaved={completion.onWorkoutSaved} onClose={() => setTraining(false)}
               advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
               notificationSetLogging={app.devicePreferences.notificationSetLogging}

@@ -122,16 +122,36 @@ function saveCombines(ours: Session, base: Session, remote: Session): boolean {
     exercise.sets.every((set, index) => !set.done || index === 0 || exercise.sets[index - 1].done));
 }
 
+const finishing = (record: WorkoutRecoveryRecord): boolean => record.operations.some(operation => operation.type === 'finish');
+
+const loggedSets = (session: Session): LoggedSet[] => session.exercises.flatMap(exercise => exercise.sets).filter(set => set.done);
+
+/// True when every set logged in `from` is logged in `into` with the same values.
+function holdsLoggedSets(into: Session, from: Session): boolean {
+  return loggedSets(from).every(set => sameSetContent(findSetInSession(into, set.id), set));
+}
+
+/// True when a workout ended on another device already has everything logged here, so nothing is left to send.
+export function savedElsewhere(record: WorkoutRecoveryRecord, remote: Session): boolean {
+  return !remote.active && record.sessionId === remote.id && record.draft.note === remote.note
+    && holdsLoggedSets(remote, record.draft) && record.draft.exercises.every(exercise =>
+      !exercise.sets.some(set => set.done) || remote.exercises.some(other => other.id === exercise.id && other.note === exercise.note));
+}
+
 /// True when everything waiting here can follow the other device's change without either losing
-/// work. The same set logged with different values, a changed exercise list and a finish still go to
-/// the lifter for review.
+/// work. The same set logged with different values and a changed exercise list still go to the lifter
+/// for review. A workout finished here is saved as it was finished, unless a set logged elsewhere is
+/// missing from it.
 export function canFollowRemote(record: WorkoutRecoveryRecord, remote: Session): boolean {
   const base = record.serverSession;
   if (!remote.active || !sameWorkoutNonSetEdits(base, remote)) return false;
+  const finished = finishing(record);
+  if (finished && !holdsLoggedSets(record.draft, remote)) return false;
   return record.operations.every(operation => {
     if (superseded(operation, record, remote)) return true;
+    if (finished && (operation.type === 'save' || operation.type === 'setPatch')) return true;
     switch (operation.type) {
-      case 'finish': return false;
+      case 'finish': return true;
       case 'save': return saveCombines(operation.draft, base, remote);
       case 'rest': return true;
       case 'setPatch': {
@@ -154,12 +174,13 @@ export async function followRemote(accountId: string, held: WorkoutRecoveryRecor
   return writeRecoveryMutation(accountId, async () => {
     const record = await getRecoveryStorage().get(accountId);
     if (!record || record.sessionId !== remote.id || !canFollowRemote(record, remote)) return null;
+    const finished = finishing(record);
     record.operations = record.operations.filter(operation => !superseded(operation, record, remote))
       .map(operation => ({
         ...operation,
         revision: null,
         // A full save carries the whole workout, so it has to carry the other device's sets too.
-        ...(operation.type === 'save' ? { draft: mergeRemoteChanges(operation.draft, record.serverSession, remote) } : {})
+        ...(operation.type === 'save' && !finished ? { draft: mergeRemoteChanges(operation.draft, record.serverSession, remote) } : {})
       }) as WorkoutOperation);
     await adoptInto(record, record.serverSession, remote);
     return record;
@@ -203,13 +224,14 @@ export async function adoptRemoteChanges(accountId: string, base: Session, remot
 }
 
 async function adoptInto(record: WorkoutRecoveryRecord, base: Session, remote: Session, ownSetId?: string): Promise<void> {
+  const finished = finishing(record);
   noteAdoption(base, remote, ownSetId);
-  record.draft = mergeRemoteChanges(record.draft, base, remote, ownSetId);
+  record.draft = finished ? { ...record.draft, revision: remote.revision } : mergeRemoteChanges(record.draft, base, remote, ownSetId);
   if (!record.operations.some(operation => operation.type === 'pause' || operation.type === 'resume' || operation.type === 'duration'))
     record.draft = { ...record.draft, startedAt: remote.startedAt, pausedAt: remote.pausedAt, pausedSeconds: remote.pausedSeconds };
   record.serverSession = withCarriedLoadGrids(remote, record.serverSession);
   record.conflict = false;
-  if (remote.rest !== undefined && !record.operations.some(operation =>
+  if (!finished && remote.rest !== undefined && !record.operations.some(operation =>
     operation.type === 'rest' || (operation.type === 'setPatch' && operation.rest))) record.rest = remote.rest;
   applyFocusToRecord(record, remote.activeExerciseId, remote.activeExerciseUpdatedAt);
   record.updatedAt = new Date().toISOString();

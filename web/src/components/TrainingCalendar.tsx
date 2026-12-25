@@ -12,6 +12,7 @@ import { useCalendarActivity } from './useCalendarActivity';
 import { calendarWeekRange, calendarWeekRelative, calendarWeekTotals, type CalendarWeekSummary } from '../lib/calendarWeekSummary';
 import { ProgressStats } from './ProgressPanels';
 import {InlineError} from './ui/InlineError';
+import { useServerOffline } from '../lib/viewReadScope';
 
 const loadMonthSheet = () => import('./CalendarMonthSheet');
 const CalendarMonthSheet = lazy(() => loadMonthSheet().then(module => ({ default: module.CalendarMonthSheet })));
@@ -35,6 +36,8 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
   const { items: calendar, loading: initialLoading, error: readError } = useCalendarActivity({
     offset, accountId, activeWorkoutId, refreshKey, weekFrom, weekTo, enabled: !unconfirmed
   });
+  // Offline, a week that is not on this device is unknown rather than on its way.
+  const reading = initialLoading && !useServerOffline();
   const [openError, setOpenError] = useState('');
   const calendarError = readError || openError;
   useEffect(() => setOpenError(''), [offset]);
@@ -118,7 +121,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
         </Button>
       </div>
 
-      <div className="calendar-week-row" aria-busy={initialLoading} data-loading={initialLoading || undefined}>
+      <div className="calendar-week-row" aria-busy={reading} data-loading={reading || undefined}>
         <TrainingCalendarWeek
           weekOffset={offset}
           today={today}

@@ -35,7 +35,7 @@ class WearScreenshotTest {
         assertCrownTicksOncePerChange { Active(snapshot()) }
         devices.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
         devices.forEach { device ->
-            screens().forEach { (name, content) ->
+            (screens() + OutageScreens.all()).forEach { (name, content) ->
                 val file = renderScreen(device, name, content = content)
                 assertTrue("$name was not written for ${device.id}", file.length() > 0)
             }
@@ -48,18 +48,18 @@ class WearScreenshotTest {
 
     @Composable
     private fun Idle(upNext: UpNext?, busy: Boolean = false, error: String? = null) =
-        NoWorkoutScreen(upNext, busy, null, error, {}, {}, {})
+        NoWorkoutScreen(upNext, busy, null, error, false, {}, {}, {})
 
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "01-pairing-start" to { PairingScreen(null, null, now, false, null, null) {} },
         "02-pairing-code" to { PairingScreen("K7QM2XRP", "2026-09-25T10:36:47Z", now, false, null, null) {} },
-        "03-pairing-error" to { PairingScreen(null, null, now, false, null, "No connection.") {} },
+        "03-pairing-error" to { PairingScreen(null, null, now, false, null, "Too many requests. Wait a moment.") {} },
         "04-no-workout" to { Idle(UpNext(null)) },
         "04b-next-workout" to { Idle(UpNext(NextWorkout("t1", "Upper A", 3, 6))) },
         "04c-next-workout-long-name" to { Idle(UpNext(NextWorkout("t1", "Lower Body Hypertrophy (Quad Focus)", 12, 11))) },
-        "04d-next-workout-offline" to { Idle(UpNext(NextWorkout("t1", "Upper A", 3, 6)), error = "No connection.") },
+        "04d-next-workout-refused" to { Idle(UpNext(NextWorkout("t1", "Upper A", 3, 6)), error = "Another workout is next now.") },
         "04e-next-workout-starting" to { Idle(UpNext(NextWorkout("t1", "Push", null, 1)), busy = true) },
-        "04h-next-workout-after-finish" to { NoWorkoutScreen(UpNext(NextWorkout("t1", "Lower A", 3, 4)), false, "Workout saved.", null, {}, {}, {}) },
+        "04h-next-workout-after-finish" to { NoWorkoutScreen(UpNext(NextWorkout("t1", "Lower A", 3, 4)), false, "Workout saved.", null, false, {}, {}, {}) },
         "04f-checking" to { Idle(null) },
         "05-active-set" to { Active(snapshot()) },
         "06-active-set-warmup" to { Active(snapshot(session = FakeWorkouts.warmupFirst)) },
@@ -89,23 +89,23 @@ class WearScreenshotTest {
         "18-finish-confirm" to {
             ConfirmDialog(true, "Finish workout?", finishConfirmationMessage(1, 13), false, {}, {})
         },
-        "19-finish-pending" to { FinishPendingScreen(2, false, null, false, false, null, null, {}, {}, {}) },
-        "20-finish-pending-reconnect" to { FinishPendingScreen(2, true, "K7QM2XRP", false, false, null, null, {}, {}, {}) },
+        "19-finish-pending" to { FinishPendingScreen(2, false, null, false, false, null, null, false, {}, {}, {}) },
+        "20-finish-pending-reconnect" to { FinishPendingScreen(2, true, "K7QM2XRP", false, false, null, null, false, {}, {}, {}) },
         "21-conflict-set" to {
             val operation = FakeWorkouts.operation("set", FakeWorkouts.bench.sets[1].id)
             val conflicted = snapshot(conflictOperationId = operation.id, conflictSession = FakeWorkouts.conflictingSetSession())
-            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, {}, {})
+            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, null, {}, {})
         },
         "22-conflict-finish" to {
             val operation = FakeWorkouts.operation("finish")
             val conflicted = snapshot(pendingFinish = true, conflictOperationId = operation.id, conflictSession = FakeWorkouts.session.copy(revision = 9))
-            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, {}, {})
+            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, null, {}, {})
         },
         "22b-conflict-rest" to {
             val operation = FakeWorkouts.operation("rest").copy(requestJson = """{"action":"extend","seconds":30}""")
             val remoteRest = com.workoutapp.wear.data.SessionRest(generation = "g2", status = "paused", pausedRemainingMs = 45_000L)
             val conflicted = snapshot(conflictOperationId = operation.id, conflictSession = FakeWorkouts.session.copy(revision = 9, rest = remoteRest))
-            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, {}, {})
+            ConflictReview(conflicted, operation, "kg", false, null, false, false, null, null, {}, {})
         },
         "23-disconnect-confirm" to {
             ConfirmDialog(true, "Disconnect watch?", "You'll need to pair it again.", true, {}, {})

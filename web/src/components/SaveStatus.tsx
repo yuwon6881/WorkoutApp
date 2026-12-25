@@ -1,19 +1,18 @@
-import { AlertTriangle, CheckCircle2, Cloud, Loader2, WifiOff } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cloud, Loader2 } from 'lucide-react';
 
-/// The header's save word and icon, shown only while a save is slow or has a problem.
-export function SaveStatus({ state, online }: { state: string; online: boolean }) {
-  return <><StatusIcon state={state} online={online} /> {statusTitle(state, online)}</>;
+/// The header's save word and icon, shown only while a save is slow or has a problem. Being offline
+/// is said in the same place by OfflineStatus.tsx.
+export function SaveStatus({ state }: { state: string }) {
+  return <><StatusIcon state={state} /> {statusTitle(state)}</>;
 }
 
-function StatusIcon({ state, online }: { state: string; online: boolean }) {
-  if (!online || state === 'offline') return <WifiOff size={14} />;
+function StatusIcon({ state }: { state: string }) {
   if (state === 'saving' || state === 'connecting') return <Loader2 size={14} className="spin" />;
   if (state === 'failed' || state === 'signed-out') return <AlertTriangle size={14} />;
   if (state === 'saved') return <CheckCircle2 size={14} />;
   return <Cloud size={14} />;
 }
 
-function statusTitle(state: string, online: boolean): string {
-  if (!online) return 'Offline';
+function statusTitle(state: string): string {
   return { connecting: 'Connecting', saving: 'Saving…', saved: 'Saved', failed: 'Not saved', 'signed-out': 'Signed out' }[state] ?? '';
 }

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronDown, Maximize2 } from 'lucide-react';
-import { remainingRestSeconds, type RestState } from '../lib/restTimer';
+import { haptic } from '../lib/platform';
+import { remainingRestSeconds, restTimer, type RestState } from '../lib/restTimer';
 import { restPhase, restShareLeft, type RestPhase } from '../lib/restDisplay';
 import { showClock } from '../lib/training';
 import type { NextUp } from '../lib/workoutLogging';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
 import { Modal, useModalDismiss } from './ui/Modal';
-import { RestAdjustButtons } from './WorkoutRestBar';
 import './WorkoutRest.css';
 
 type RestControls = {
@@ -21,11 +21,11 @@ type RestControls = {
 };
 type RestView = { phase: Exclude<RestPhase, 'idle'>; clock: string; share: number; nextUp: NextUp | null };
 
-/// On a phone the rest is the bottom of the sheet: a block of accent that drains as the rest runs,
-/// with a countdown readable from the bench and its adjustments under the thumb. It takes the
-/// bottom of the scroll area rather than covering it, so starting or ending a rest moves no set row.
-/// It opens to the whole screen for a phone left on the floor, and stays that way for the rest of
-/// the workout until it is folded away. Wider layouts keep the rest in the header (WorkoutRestBar).
+/// The rest is the bottom of the sheet: a block of accent that drains as the rest runs, with a
+/// countdown readable from the bench and its adjustments beside it. It takes the bottom of the scroll
+/// area rather than covering it, so starting or ending a rest moves no set row. Wide windows draw it
+/// as one slim row. On a phone the adjustments sit under the thumb, and it opens to the whole screen
+/// for a phone left on the floor, staying that way for the rest of the workout until folded away.
 export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMutate }: RestControls) {
   const [full, setFull] = useState(false);
   const phase = restPhase(rest, now);
@@ -33,7 +33,7 @@ export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMuta
   const view: RestView = {
     phase, nextUp, clock: showClock(remainingRestSeconds(rest, now)), share: phase === 'over' ? 1 : restShareLeft(rest, now)
   };
-  const controls = <RestAdjustButtons className="rest-dock-actions" variant="secondary" disabled={disabled || phase !== 'running'} onRestMutate={onRestMutate} />;
+  const controls = <RestAdjustButtons disabled={disabled || phase !== 'running'} onRestMutate={onRestMutate} />;
 
   return (
     <>
@@ -46,6 +46,24 @@ export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMuta
         <RestScreen view={view}>{controls}</RestScreen>
       </Modal>}
     </>
+  );
+}
+
+/// −30, +30 and Skip, through the server when the workout is connected, else the device timer.
+function RestAdjustButtons({ disabled, onRestMutate }: Pick<RestControls, 'disabled' | 'onRestMutate'>) {
+  const adjust = (action: RestAction, seconds?: number) => () => {
+    haptic('tick');
+    if (onRestMutate) onRestMutate(action, seconds);
+    else if (action === 'skip') restTimer.skip();
+    else if (action === 'shorten') restTimer.shorten(seconds ?? 0);
+    else restTimer.extend(seconds ?? 0);
+  };
+  return (
+    <div className="rest-dock-actions" role="group" aria-label="Adjust rest">
+      <Button variant="secondary" disabled={disabled} aria-label="Take 30 seconds off the rest" onClick={adjust('shorten', 30)}>−30</Button>
+      <Button variant="secondary" disabled={disabled} aria-label="Add 30 seconds of rest" onClick={adjust('extend', 30)}>+30</Button>
+      <Button variant="secondary" disabled={disabled} onClick={adjust('skip')}>Skip</Button>
+    </div>
   );
 }
 

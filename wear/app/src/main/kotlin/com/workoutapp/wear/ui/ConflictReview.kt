@@ -31,6 +31,7 @@ fun ConflictReview(
     pairingCode: String?,
     pairingChecking: Boolean,
     busy: Boolean,
+    message: String?,
     error: String?,
     onResolve: (Boolean) -> Unit,
     onStartPairing: () -> Unit
@@ -72,7 +73,7 @@ fun ConflictReview(
         }
         pillItem("keep-watch", listOf(if (busy) "Saving…" else "Keep watch"), PillTone.Primary, enabled = !busy && !finishAlreadyDone) { onResolve(true) }
         pillItem("keep-app", listOf("Keep app"), PillTone.Neutral, enabled = !busy, description = "Keep WorkoutApp's version") { onResolve(false) }
-        if (!error.isNullOrBlank()) item { Feedback(null, error, Modifier.listRow(this, spec)) }
+        if (hasFeedback(message, error)) item { Feedback(message, error, Modifier.listRow(this, spec)) }
     }
 }
 

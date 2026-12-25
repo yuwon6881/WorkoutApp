@@ -176,13 +176,14 @@ export async function enqueueSetEdits(
     record.updatedAt = new Date().toISOString();
     record.conflict = false;
     if (restState !== undefined) record.rest = restState;
-
     // Set-only edits use PATCH, so a delayed client cannot replace unrelated server state. If a
     // note or exercise edit is also waiting in a draft, the full-save operation carries it too.
     const previousFullSave = [...record.operations].reverse().find((operation): operation is Extract<WorkoutOperation, { type: 'save' }> => operation.type === 'save');
-    const needsFullSave = !sameWorkoutNonSetEdits(record.serverSession, draft) ||
-      (previousFullSave && !sameWorkoutNonSetEdits(previousFullSave.draft, draft));
-    const canPatchRestTarget = restMutation && targetSetId && record.serverSession.exercises.some(exercise => exercise.sets.some(set => set.id === targetSetId));
+    // What the server holds once the waiting full save lands. Against what it holds now, each later set
+    // would queue every earlier one, and another full save, again.
+    const expectedServer = previousFullSave?.draft ?? record.serverSession;
+    const needsFullSave = !sameWorkoutNonSetEdits(expectedServer, draft);
+    const canPatchRestTarget = restMutation && targetSetId && expectedServer.exercises.some(exercise => exercise.sets.some(set => set.id === targetSetId));
     if (needsFullSave && !canPatchRestTarget) {
       const tail = record.operations.at(-1);
       if (tail?.type === 'save' && tail.revision === null) tail.draft = draft;
@@ -194,7 +195,7 @@ export async function enqueueSetEdits(
       return record;
     }
 
-    const baselineSets = new Map(record.serverSession.exercises.flatMap(exercise => exercise.sets.map(set => [set.id, set] as const)));
+    const baselineSets = new Map(expectedServer.exercises.flatMap(exercise => exercise.sets.map(set => [set.id, set] as const)));
     for (const exercise of draft.exercises) {
       for (const set of exercise.sets) {
         const baseline = baselineSets.get(set.id);

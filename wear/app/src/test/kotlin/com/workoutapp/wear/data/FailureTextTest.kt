@@ -5,6 +5,8 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FailureTextTest {
@@ -14,7 +16,17 @@ class FailureTextTest {
     fun lostConnectionNeverShowsExceptionText() {
         assertEquals(FailureText.OFFLINE, FailureText.of(ConnectException("Failed to connect to /127.0.0.1:5183"), fallback))
         assertEquals(FailureText.OFFLINE, FailureText.of(UnknownHostException("Unable to resolve host \"workout-api\""), fallback))
-        assertEquals("Offline.", FailureText.of(SocketTimeoutException("timeout"), fallback, offline = "Offline."))
+        assertEquals(FailureText.OFFLINE, FailureText.of(SocketTimeoutException("timeout"), fallback))
+        assertEquals(FailureText.OFFLINE, FailureText.of(UnreachableException(404), fallback))
+    }
+
+    @Test
+    fun onlyALostConnectionIsAnOutage() {
+        assertTrue(FailureText.isOutage(SocketTimeoutException("timeout")))
+        assertTrue(FailureText.isOutage(UnreachableException(503)))
+        assertTrue(FailureText.isOutage(IllegalStateException("Can't disconnect while offline.", ConnectException("refused"))))
+        assertFalse(FailureText.isOutage(ApiFailure(503, "Fitness Account is temporarily unavailable.")))
+        assertFalse(FailureText.isOutage(IllegalStateException("This workout is already finished.")))
     }
 
     @Test

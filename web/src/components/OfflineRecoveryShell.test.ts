@@ -62,41 +62,28 @@ function sampleRecovery(overrides: Partial<WorkoutRecoveryRecord> = {}): Workout
 }
 
 describe('OfflineRecoveryShell', () => {
-  it('renders saved workout progress, pending changes, and reconnect action', () => {
-    const html = renderToStaticMarkup(createElement(OfflineRecoveryShell, {
-      recovery: sampleRecovery(),
-      loading: false,
-      training: false,
-      finishPending: false,
-      onOpenWorkout: vi.fn(),
-      onReconnect: vi.fn().mockResolvedValue(undefined),
-      workoutContent: null,
-    }));
+  const shell = (props: { finished?: boolean; offline?: boolean } = {}) => renderToStaticMarkup(createElement(OfflineRecoveryShell, {
+    recovery: sampleRecovery(), offline: true, training: false, finished: false,
+    onOpenWorkout: vi.fn(), onReconnect: vi.fn().mockResolvedValue(undefined), workoutContent: null, ...props
+  }));
 
+  it('names the saved workout, how far it got and one way in', () => {
+    const html = shell();
     expect(html).toContain('Upper A');
-    expect(html).toContain('Saved on device');
-    expect(html).toContain('1 change pending');
-    expect(html).toContain('1/2');
+    expect(html).toContain('1 of 2 sets done. Saved on this device.');
     expect(html).toContain('Resume workout');
-    expect(html).toContain('Try to reconnect');
+    expect(html).toContain('aria-label="Offline. Try again"');
   });
 
-  it('shows waiting-to-sync state when a workout finish is pending offline', () => {
-    const html = renderToStaticMarkup(createElement(OfflineRecoveryShell, {
-      recovery: sampleRecovery({
-        operations: [{ id: 'op-finish', type: 'finish', finishedAt: '2026-10-01T10:45:00Z', revision: 2, createdAt: '2026-10-01T10:45:00Z' }],
-      }),
-      loading: false,
-      training: false,
-      finishPending: true,
-      onOpenWorkout: vi.fn(),
-      onReconnect: vi.fn().mockResolvedValue(undefined),
-      workoutContent: null,
-    }));
+  it('offers the summary, not the workout, once it is finished', () => {
+    const html = shell({ finished: true });
+    expect(html).toContain('Syncs when you’re back online.');
+    expect(html).toContain('View summary');
+    expect(html).not.toContain('Resume workout');
+  });
 
-    expect(html).toContain('Waiting to sync');
-    expect(html).toContain('Workout finished. Waiting to sync.');
-    expect(html).toContain('View workout');
+  it('does not call itself offline while the first answer is still on its way', () => {
+    expect(shell({ offline: false })).not.toContain('Offline');
   });
 });
 

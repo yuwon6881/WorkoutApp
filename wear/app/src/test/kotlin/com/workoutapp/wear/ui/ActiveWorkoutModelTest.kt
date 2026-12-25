@@ -309,8 +309,10 @@ class ActiveWorkoutModelTest {
         assertEquals("2 to sync", syncStatus(2, pairingRequired = false, syncing = false).label)
         assertEquals(SyncTone.Syncing, syncStatus(2, pairingRequired = false, syncing = true).tone)
         assertEquals("Offline", syncStatus(0, pairingRequired = false, syncing = false, offline = true).label)
-        // Unsent sets say more than the lost connection that holds them.
-        assertEquals("2 to sync", syncStatus(2, pairingRequired = false, syncing = false, offline = true).label)
+        // One line for both: an outage is not a warning, and the queue behind it empties by itself.
+        val offline = syncStatus(2, pairingRequired = false, syncing = true, offline = true)
+        assertEquals(SyncTone.Offline, offline.tone)
+        assertEquals("Offline · 2 to sync", offline.label)
         val reconnect = syncStatus(1, pairingRequired = true, syncing = true)
         assertEquals(SyncTone.Attention, reconnect.tone)
         assertEquals("1 change saved on this watch", reconnect.detail)

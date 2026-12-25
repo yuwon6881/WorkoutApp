@@ -47,11 +47,11 @@ function makeSession(overrides: Partial<Session> = {}): Session {
   };
 }
 
-function setup(overrides: { online?: boolean; unconfirmed?: boolean; recoverySessionId?: string } = {}) {
+function setup(overrides: { offline?: boolean; unconfirmed?: boolean; recoverySessionId?: string } = {}) {
   const queueClear = vi.fn();
   const app = {
     data: { account: { id: 'account-1' } } as never,
-    online: overrides.online ?? true,
+    offline: overrides.offline ?? false,
     unconfirmed: overrides.unconfirmed ?? false,
     recovery: overrides.recoverySessionId ? ({ sessionId: overrides.recoverySessionId } as never) : null,
     queue: { clear: queueClear } as never,
@@ -84,7 +84,7 @@ describe('useWorkoutCompletion', () => {
   });
 
   it('opens the completion modal immediately on optimistic finish without dumping on the home screen', async () => {
-    const ctx = setup({ online: true, recoverySessionId: 'session-1' });
+    const ctx = setup({ recoverySessionId: 'session-1' });
     const optimistic = makeSession({ prCount: 0 });
 
     await ctx.render().onWorkoutFinish(optimistic, { optimistic: true });
@@ -120,7 +120,7 @@ describe('useWorkoutCompletion', () => {
   });
 
   it('keeps the completion modal closed if the user dismissed it before background sync finished', async () => {
-    const ctx = setup({ online: true, recoverySessionId: 'session-1' });
+    const ctx = setup({ recoverySessionId: 'session-1' });
     const optimistic = makeSession();
 
     await ctx.render().onWorkoutFinish(optimistic, { optimistic: true });
@@ -136,8 +136,8 @@ describe('useWorkoutCompletion', () => {
     expect(ctx.app.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the completion modal immediately when finishing offline', async () => {
-    const ctx = setup({ online: false, recoverySessionId: 'session-1' });
+  it('opens the completion modal immediately when finishing offline, and leaves it to say so', async () => {
+    const ctx = setup({ offline: true, recoverySessionId: 'session-1' });
     const optimistic = makeSession();
 
     await ctx.render().onWorkoutFinish(optimistic, { optimistic: true });
@@ -146,11 +146,22 @@ describe('useWorkoutCompletion', () => {
     expect(ctx.setTraining).toHaveBeenCalledWith(false);
     expect(state.detail).toBe(optimistic);
     expect(state.finishedId).toBe('session-1');
-    expect(ctx.setToast).toHaveBeenCalledWith('Saved on this device. Will sync when online.');
+    expect(ctx.setToast).not.toHaveBeenCalled();
+  });
+
+  it('confirms a finish made before the app was reopened without putting its summary over the page', async () => {
+    const ctx = setup({ recoverySessionId: 'session-1' });
+    await ctx.render().onWorkoutFinish(makeSession({ revision: 4 }), { background: true });
+    const state = ctx.render();
+
+    expect(state.detail).toBeNull();
+    expect(state.finishedId).toBeNull();
+    expect(ctx.setToast).toHaveBeenCalledWith('Workout saved.');
+    expect(ctx.app.reload).toHaveBeenCalledTimes(1);
   });
 
   it('closes a reopened pending-finish workout and shows its summary once the server confirms', async () => {
-    const ctx = setup({ online: false, recoverySessionId: 'session-1' });
+    const ctx = setup({ offline: true, recoverySessionId: 'session-1' });
     await ctx.render().onWorkoutFinish(makeSession(), { optimistic: true });
     // The user closes the summary, then opens the workout again with View workout.
     ctx.render().closeDetail();
@@ -167,7 +178,7 @@ describe('useWorkoutCompletion', () => {
   });
 
   it('dismisses the optimistic modal and reopens the workout if background sync needs review or hits a conflict', async () => {
-    const ctx = setup({ online: true, recoverySessionId: 'session-1' });
+    const ctx = setup({ recoverySessionId: 'session-1' });
     const optimistic = makeSession();
 
     await ctx.render().onWorkoutFinish(optimistic, { optimistic: true });

@@ -4,13 +4,15 @@ import { slowDeviceStorage, withOpenWorkout } from './openWorkout';
 test.use({ actionTimeout: 10000 });
 
 /// Reopens a workout the way a slow connection does: the copy on this device is on screen and can be
-/// typed in, and `answer` lets the server's reply through.
-async function reopenWithSlowServer(page: Page) {
+/// typed in, and `answer` lets the server's reply through. The rest of the app opens around it, or,
+/// on a device that lost its launch summary, the workout stands on its own until then.
+async function reopenWithSlowServer(page: Page, alone: boolean) {
   let answer!: () => void;
   const answered = new Promise<void>(resolve => { answer = resolve; });
   await page.route('**/api/bootstrap/launch', async route => { await answered; await route.continue().catch(() => undefined); });
+  if (alone) await page.addInitScript(() => localStorage.removeItem('workout-launch-snapshot-open'));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.recovery-shell')).toHaveCount(1);
+  await expect(page.locator(alone ? '.recovery-shell' : '.app-shell:not(.recovery-shell)')).toHaveCount(1);
   return async () => {
     const reply = page.waitForResponse('**/api/bootstrap/launch');
     answer();
@@ -18,9 +20,12 @@ async function reopenWithSlowServer(page: Page) {
   };
 }
 
-test('a weight being entered when the server answers is kept', { tag: '@phone' }, async ({ page }, info) => {
+for (const alone of [false, true]) {
+const where = alone ? ' on a device without a launch summary' : '';
+
+test(`a weight being entered when the server answers is kept${where}`, { tag: '@phone' }, async ({ page }, info) => {
   await withOpenWorkout(page, info.project.name, async ({ press }, weightOnServer) => {
-    const answer = await reopenWithSlowServer(page);
+    const answer = await reopenWithSlowServer(page, alone);
     const weight = page.getByRole('spinbutton', { name: `${press} set 1 weight`, exact: true });
     const keypad = page.getByRole('dialog', { name: 'Weight', exact: true });
     await weight.click();
@@ -48,10 +53,10 @@ test('a weight being entered when the server answers is kept', { tag: '@phone' }
   });
 });
 
-test('a weight entered while the answer is being taken in is kept', async ({ page }, info) => {
+test(`a weight entered while the answer is being taken in is kept${where}`, async ({ page }, info) => {
   await withOpenWorkout(page, info.project.name, async ({ press }, weightOnServer) => {
     await slowDeviceStorage(page, 2000);
-    const answer = await reopenWithSlowServer(page);
+    const answer = await reopenWithSlowServer(page, alone);
     const weight = page.getByRole('spinbutton', { name: `${press} set 1 weight`, exact: true });
     // The answer is stored first, and this edit right behind it: the app is confirmed between the two.
     await answer();
@@ -62,3 +67,4 @@ test('a weight entered while the answer is being taken in is kept', async ({ pag
     await expect(weight).toHaveValue('55');
   });
 });
+}

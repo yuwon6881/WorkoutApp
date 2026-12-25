@@ -32,6 +32,8 @@ describe('finishSyncState', () => {
     expect(finishSyncState(false, { state: 'saving', message: '', pending: 0 })).toEqual({ kind: 'waiting' });
     expect(finishSyncState(true, { state: 'offline', message: '', pending: 0 })).toEqual({ kind: 'waiting' });
     expect(finishSyncState(true, { state: 'saving', message: '', pending: 1 })).toBeNull();
+    // Reopened with a finish still held for review: nothing is being sent, and it says so.
+    expect(finishSyncState(true, { state: 'idle', message: '', pending: 0 }, true)).toMatchObject({ kind: 'failed' });
     expect(finishSyncState(true, { state: 'failed', message: 'Server busy', pending: 0, status: 503 }))
       .toEqual({ kind: 'retrying' });
     expect(finishSyncState(true, { state: 'failed', message: 'Invalid set', pending: 0, status: 400 }))

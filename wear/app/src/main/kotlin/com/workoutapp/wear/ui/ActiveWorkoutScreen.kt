@@ -333,6 +333,7 @@ fun ActiveWorkoutScreen(
                             pairingRequired = pairingRequired,
                             pairingCode = pairingCode,
                             pairingChecking = pairingChecking,
+                            offline = offline,
                             busy = busy,
                             notificationsAllowed = notificationsAllowed,
                             message = message,

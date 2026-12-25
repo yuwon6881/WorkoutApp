@@ -31,7 +31,8 @@ fun PairPrompt(
     checking: Boolean,
     busy: Boolean,
     onStartPairing: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    offline: Boolean = false
 ) {
     if (!pairingPromptVisible(pairingRequired, pairingCode)) return
     Column(
@@ -44,7 +45,7 @@ fun PairPrompt(
         } else {
             Text("Pairing code", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             PairingCodeText(pairingCode)
-            BodyText(if (checking) "Checking…" else PAIRING_INSTRUCTION)
+            BodyText(when { offline -> "Offline"; checking -> "Checking…"; else -> PAIRING_INSTRUCTION })
         }
     }
 }

@@ -4,7 +4,8 @@ import {
   setConflict, withRecoveryLock
 } from './workoutRecovery';
 import { canRebaseSetPatch, canRebaseRestOperation, findSetInSession } from './workoutRecoveryComparison';
-import { adoptRemoteChanges, followRemote } from './workoutLiveMerge';
+import { foldBacklog, foldStoredBacklog } from './workoutBacklog';
+import { adoptRemoteChanges, followRemote, savedElsewhere } from './workoutLiveMerge';
 import { validateSessionDraft } from './validation';
 import type { WorkoutRecoveryRecord } from './workoutRecovery';
 import type { Session } from '../types';
@@ -68,6 +69,13 @@ export async function drainWorkoutOutbox(
 ): Promise<void> {
   await withRecoveryLock(accountId, sessionId, async () => {
     let follows = 0;
+    /// Another device ended this workout with everything logged here in it, so there is nothing left to send.
+    const settled = async (recovery: WorkoutRecoveryRecord, remote: Session) => {
+      if (!savedElsewhere(recovery, remote)) return false;
+      await clearRecovery(accountId, remote.id);
+      await handlers.onFinished(remote);
+      return true;
+    };
     while (true) {
       let recovery = await getRecovery(accountId);
       if (!recovery || recovery.sessionId !== sessionId) return;
@@ -79,6 +87,8 @@ export async function drainWorkoutOutbox(
         continue;
       }
       if (recovery.operations.length === 0) return;
+      if (foldBacklog(recovery.operations, recovery.serverSession))
+        recovery = await foldStoredBacklog(accountId, sessionId) ?? recovery;
       let operation = recovery.operations[0];
       // The stored copy can be ahead of the caller's when another device's change was just taken in.
       const heldServer = getServerSession();
@@ -95,6 +105,7 @@ export async function drainWorkoutOutbox(
         }
 
         if (!rebasable) {
+          if (await settled(recovery, currentServer)) return;
           const followed = follows++ < MAX_FOLLOWS ? await followRemote(accountId, recovery, currentServer) : null;
           if (followed) {
             handlers.onFollowed?.(currentServer, followed);
@@ -162,6 +173,7 @@ export async function drainWorkoutOutbox(
         if (failure instanceof ApiError && failure.conflict) {
           const remote = await api.getWorkout(sessionId).catch(() => null);
           if (remote) {
+            if (await settled(recovery, remote)) return;
             // An unchanged active workout proves this program update never committed.
             // Release only the finish intent so current day revisions can be reviewed again.
             if (operation.type === 'finish' && operation.planUpdate && remote.active &&

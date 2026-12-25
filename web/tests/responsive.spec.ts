@@ -525,21 +525,20 @@ for (const theme of ['dark', 'light']) {
     await expect(repsInput).toHaveValue('8');
     await expect(logger.locator('.reps-rir-badge').first()).toHaveText('2');
     await logger.getByRole('button', { name: 'Log Barbell bench press set 1', exact: true }).click();
-    const restBar = logger.locator('.workout-rest-bar');
+    // Every width rests along the bottom of the sheet: under the thumb on a phone, one slim row when wider.
     const restDock = logger.locator('.workout-rest-dock');
+    await expect(restDock).toBeVisible();
+    // The face is painted once on each side of the draining edge; the two must sit on the same spot.
+    const clockDrift = (element: HTMLElement | SVGElement) => Math.max(...['.rest-dock-value', '.rest-dock-detail'].map(part => {
+      const [plain, lit] = [...element.querySelectorAll(part)].map(value => value.getBoundingClientRect());
+      return plain && lit ? Math.hypot(plain.left - lit.left, plain.top - lit.top) : 0;
+    }));
+    const [dock, sheetBox] = await Promise.all([restDock.boundingBox(), logger.boundingBox()]);
+    expect(Math.abs(dock!.y + dock!.height - sheetBox!.y - sheetBox!.height)).toBeLessThanOrEqual(2);
+    expect(dock!.y + dock!.height).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) + 1);
+    expect(dock!.height).toBeLessThan(width < 640 ? 200 : 80);
+    expect(await restDock.evaluate(clockDrift)).toBeLessThanOrEqual(0.5);
     if (width < 640) {
-      // A phone rests at the bottom of the sheet, under the thumb, and nowhere else.
-      await expect(restDock).toBeVisible();
-      await expect(restBar).toBeHidden();
-      // The clock is painted once on each side of the draining edge; the two must sit on the same spot.
-      const clockDrift = (element: HTMLElement | SVGElement) => {
-        const [plain, lit] = [...element.querySelectorAll('.rest-dock-value')].map(value => value.getBoundingClientRect());
-        return Math.hypot(plain.left - lit.left, plain.top - lit.top);
-      };
-      const dock = await restDock.boundingBox();
-      expect(dock!.y + dock!.height).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) + 1);
-      expect(dock!.height).toBeLessThan(200);
-      expect(await restDock.evaluate(clockDrift)).toBeLessThanOrEqual(0.5);
       await restDock.getByRole('button', { name: 'Show the rest full screen', exact: true }).click();
       const restScreen = page.getByRole('dialog', { name: 'Rest', exact: true });
       await expect(restScreen).toBeVisible();
@@ -563,16 +562,6 @@ for (const theme of ['dark', 'light']) {
       await page.screenshot({ animations: 'disabled', path: join(screenshotsDirectory, 'responsive', `${info.project.name}-${theme}-rest-screen.png`) });
       await restScreen.getByRole('button', { name: 'Back to the workout', exact: true }).click();
       await expect(restScreen).toBeHidden();
-    } else {
-      await expect(restBar).toBeVisible();
-      await expect(restDock).toBeHidden();
-      const timerDrift = await logger.locator('.rest-clock').evaluate(element => {
-        const pill = element.getBoundingClientRect();
-        const value = element.querySelector('.rest-clock-value')!.getBoundingClientRect();
-        return Math.abs((value.top + value.bottom - pill.top - pill.bottom) / 2);
-      });
-      expect(timerDrift).toBeLessThanOrEqual(1);
-      expect(await restBar.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(100);
     }
     await checkLayout(page, 'active logger');
     await expect(logger.locator('.workout-set-row.current')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');

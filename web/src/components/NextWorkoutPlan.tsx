@@ -7,7 +7,7 @@ import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { nextWorkoutPlan } from '../lib/nextWorkoutPlan';
 import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
 import { viewReadCache } from '../lib/viewReadCache';
-import { useViewReadScope } from '../lib/viewReadScope';
+import { useServerOffline, useViewReadScope } from '../lib/viewReadScope';
 import { MuscleThumb } from './MuscleThumb';
 import { Skeleton } from './ui/Skeleton';
 import { useCachedViewRead } from './useCachedViewRead';
@@ -33,6 +33,7 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
   unconfirmed?: boolean;
 }) {
   const confirmed = !unconfirmed;
+  const offline = useServerOffline();
   const scope = useViewReadScope();
   const { gym } = useContext(GymAvailabilityContext);
   const loaded = data.templates?.find(template => template.id === templateId && template.exercises.length > 0);
@@ -58,7 +59,7 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
     : undefined;
   const template = loaded ?? templateRead.value ?? cachedTemplate;
   const previewValue = previewRead.value ?? cachedPreview;
-  const templateUnavailable = confirmed && !template && !templateRead.loading;
+  const templateUnavailable = (confirmed || offline) && !template && !templateRead.loading;
   // A failed load read leaves the printed prescription, as the preview does; it never blocks the rows.
   const loadsSettled = previewValue !== undefined || Boolean(previewRead.error) || (confirmed && !previewRead.loading);
   const waiting = !templateUnavailable && (!template || (!loadsSettled && confirmed));

@@ -156,19 +156,12 @@
   margin-bottom: 4px;
 }
 
-.recovery-error-icon.tone-offline {
-  background: var(--blue-soft);
-  border-color: var(--blue-border);
-  color: var(--blue);
-}
-
 .recovery-error-icon.tone-warning {
   background: var(--amber-soft);
   border-color: var(--amber-border);
   color: var(--amber);
 }
 
-.connection-recovery,
 .reload-recovery {
   max-width: 440px;
   margin-inline: auto;
@@ -180,7 +173,6 @@
   box-shadow: var(--shadow);
 }
 
-.connection-recovery h1,
 .reload-recovery h1 {
   font-size: 24px;
   font-weight: 700;
@@ -189,7 +181,6 @@
   color: var(--text);
 }
 
-.connection-recovery .eyebrow,
 .reload-recovery .eyebrow {
   margin: 0;
   font-size: var(--font-secondary);
@@ -198,26 +189,6 @@
   text-transform: none;
 }
 
-.recovery-reassurance {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  line-height: 1.45;
-}
-
-.recovery-reassurance svg {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--green);
-}
-
-.connection-recovery .recovery-actions,
 .reload-recovery .recovery-actions {
   display: flex;
   flex-direction: column;
@@ -226,10 +197,50 @@
   width: 100%;
 }
 
-.connection-recovery .recovery-actions .button,
 .reload-recovery .recovery-actions .button {
   width: 100%;
   justify-content: center;
+  min-height: 44px;
+}
+
+/* Can't connect: a sentence and a button on the bare canvas, since nothing here needs a card. */
+.startup-card.panel.connection-recovery {
+  min-height: 0;
+  padding: 24px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+}
+
+.connection-recovery .startup-recovery-copy {
+  align-items: center;
+  gap: 6px;
+}
+
+.connection-recovery-icon {
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+
+.connection-recovery h1 {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.connection-recovery p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.startup-card.connection-recovery .recovery-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 0;
+}
+
+.connection-recovery .recovery-actions .button {
   min-height: 44px;
 }
 
@@ -278,7 +289,6 @@
     margin: 12px 0;
   }
 
-  .connection-recovery,
   .reload-recovery {
     padding: 24px 20px;
   }

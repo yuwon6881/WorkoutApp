@@ -51,8 +51,7 @@
   font-size: var(--font-secondary);
   line-height: 1.45;
 }
-.session-summary-sync svg { flex: none; margin-top: 3px; color: var(--blue); }
-.session-summary-sync.is-retrying svg { color: var(--amber); }
+.session-summary-sync svg { flex: none; margin-top: 3px; color: var(--muted); }
 .session-summary-hero .session-summary-sync-failed { margin: 0; }
 
 .session-section { display: grid; gap: 12px; min-width: 0; }

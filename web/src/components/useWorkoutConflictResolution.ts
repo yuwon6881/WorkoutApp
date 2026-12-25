@@ -3,9 +3,11 @@ import type { Session } from '../types';
 import { clearRecovery, keepLocalWorkout, useServerWorkout, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { workoutServerBaseline } from '../lib/workoutRecoveryActions';
 import { restTimer } from '../lib/restTimer';
+import type { SaveQueue } from '../lib/queue';
 
 export function useWorkoutConflictResolution({
   accountId,
+  queue,
   online,
   recovery,
   revision,
@@ -18,6 +20,7 @@ export function useWorkoutConflictResolution({
   onClose
 }: {
   accountId: string;
+  queue: SaveQueue;
   online: boolean;
   recovery: WorkoutRecoveryRecord | null;
   revision: MutableRefObject<number>;
@@ -29,6 +32,7 @@ export function useWorkoutConflictResolution({
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
   onClose: () => void;
 }) {
+  /// The save that stopped for this review is settled by either choice, so its failure goes with it.
   return async function resolveConflict(choice: 'server' | 'local') {
     if (!recovery) return;
     try {
@@ -38,6 +42,7 @@ export function useWorkoutConflictResolution({
           setFinishIntentAt(null);
           setRecoveryConflict(false);
           onRecoveryChange(null);
+          queue.dismissFailure('workout');
           restTimer.skip();
           onClose();
           return;
@@ -49,6 +54,7 @@ export function useWorkoutConflictResolution({
         setFinishIntentAt(null);
         setRecoveryConflict(false);
         onRecoveryChange(next);
+        queue.dismissFailure('workout');
         setError('');
       } else {
         if (!online) {
@@ -66,6 +72,7 @@ export function useWorkoutConflictResolution({
         setFinishIntentAt(next.operations.find(operation => operation.type === 'finish')?.finishedAt ?? null);
         setRecoveryConflict(false);
         onRecoveryChange(next);
+        queue.dismissFailure('workout');
         setError('');
       }
     } catch (failure) {

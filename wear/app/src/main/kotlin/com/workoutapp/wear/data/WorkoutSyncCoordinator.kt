@@ -351,6 +351,9 @@ data class SyncOutcome(
     val sessionExpired: Boolean = false,
     val needsPairing: Boolean = false
 ) {
+    /** WorkoutApp could not be reached; nothing was refused. */
+    val offline: Boolean get() = pending && message == WorkoutSyncCoordinator.OFFLINE_MESSAGE
+
     /** Conflicts and lapsed pairing wait for the lifter; retrying them in the background cannot help. */
     val retryable: Boolean get() = pending && !conflict && !sessionExpired && !needsPairing
 }

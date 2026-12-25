@@ -3,6 +3,9 @@ import type { QueueStatus } from './queue';
 const FIRST_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 60_000;
 
+/// Sent when a request gets through after the server could not be reached (app/useConnection.ts).
+export const SERVER_BACK = 'workout:server-back';
+
 /// What the finished-workout summary says about a finish still on this device: waiting for a
 /// connection, retrying a request the server failed to take, or refused and needing the workout
 /// opened. Null while a connected save is simply under way.
@@ -25,8 +28,9 @@ export function syncRetryDelay(attempt: number, random: () => number = Math.rand
   return Math.round(ceiling / 2 + random() * ceiling / 2);
 }
 
-export function finishSyncState(connected: boolean, status: QueueStatus): FinishSync | null {
+export function finishSyncState(connected: boolean, status: QueueStatus, needsReview = false): FinishSync | null {
   if (!connected || status.state === 'offline' || status.state === 'signed-out') return { kind: 'waiting' };
+  if (needsReview) return { kind: 'failed', message: 'Changed on another device. Open it to choose which version to keep.' };
   if (status.state !== 'failed') return null;
   return retryableFailure(status) ? { kind: 'retrying' } : { kind: 'failed', message: status.message };
 }
@@ -36,7 +40,8 @@ type RetryQueue = { subscribe: (listener: (status: QueueStatus) => void) => () =
 /// Re-sends background workout work after the queue stops on a retryable failure. Nothing else
 /// re-arms it: the drain schedule follows the stored record and the connection, and neither
 /// changes when a request merely fails. Retries back off, and go at once when the page regains
-/// focus or the browser reports the connection back. Returns a function that stops watching.
+/// focus, the browser reports the connection back, or another request finds the server again.
+/// Returns a function that stops watching.
 export function watchSyncRetry(queue: RetryQueue, retry: () => void, options: { random?: () => number } = {}): () => void {
   let attempt = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -62,12 +67,14 @@ export function watchSyncRetry(queue: RetryQueue, retry: () => void, options: { 
   const fireWhenVisible = () => { if (document.visibilityState === 'visible') fire(); };
   window.addEventListener('online', fire);
   window.addEventListener('focus', fire);
+  window.addEventListener(SERVER_BACK, fire);
   document.addEventListener('visibilitychange', fireWhenVisible);
   return () => {
     clearTimer();
     unsubscribe();
     window.removeEventListener('online', fire);
     window.removeEventListener('focus', fire);
+    window.removeEventListener(SERVER_BACK, fire);
     document.removeEventListener('visibilitychange', fireWhenVisible);
   };
 }

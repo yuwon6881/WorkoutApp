@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session, ShellBootstrap } from '../types';
-import { clearLaunchSnapshot, readLaunchSnapshot, saveLaunchSnapshot } from './launchSnapshot';
+import { clearLaunchSnapshot, readLaunchSnapshot, readOpenWorkoutSnapshot, saveLaunchSnapshot, setAsideLaunchSnapshot } from './launchSnapshot';
 
 const storage = new Map<string, string>();
 const now = Date.UTC(2026, 9, 27, 7, 0);
@@ -54,10 +54,31 @@ describe('launch snapshot', () => {
     expect(readLaunchSnapshot(now - day)).toBeNull();
   });
 
-  it('keeps nothing while a workout is open, so Overview never offers Start over a running session', () => {
+  it('never opens on its own while a workout is open, so Overview never offers Start over a running session', () => {
     saveLaunchSnapshot(shell(), now, 'v');
     saveLaunchSnapshot(shell({ activeWorkout: { id: 'session' } as Session }), now, 'v');
     expect(readLaunchSnapshot(now)).toBeNull();
+    saveLaunchSnapshot(shell(), now, 'v');
+    setAsideLaunchSnapshot();
+    expect(readLaunchSnapshot(now)).toBeNull();
+  });
+
+  it('is still there for the open workout of the same account, without that workout in it', () => {
+    saveLaunchSnapshot(shell(), now, 'v');
+    setAsideLaunchSnapshot();
+    // Every later edit of the workout sets it aside again; the copy must survive that.
+    setAsideLaunchSnapshot();
+    expect(readOpenWorkoutSnapshot('owner', now)).toMatchObject(shell());
+    expect(readOpenWorkoutSnapshot('someone-else', now)).toBeNull();
+    saveLaunchSnapshot(shell({ activeWorkout: { id: 'session' } as Session }), now, 'v');
+    expect(readOpenWorkoutSnapshot('owner', now)?.activeWorkout).toBeNull();
+  });
+
+  it('stands on its own again once the workout ends, leaving no older copy behind', () => {
+    saveLaunchSnapshot(shell({ activeWorkout: { id: 'session' } as Session }), now, 'v');
+    saveLaunchSnapshot(shell({ navigationCounts: { programs: 5, templates: 2 } }), now, 'v');
+    expect(readLaunchSnapshot(now)?.navigationCounts.programs).toBe(5);
+    expect([...storage.keys()]).toEqual(['workout-launch-snapshot']);
   });
 
   it('keeps the empty import list an earlier build reads after a rollback', () => {
@@ -67,8 +88,10 @@ describe('launch snapshot', () => {
 
   it('is removed at sign-out and tolerates unreadable values', () => {
     saveLaunchSnapshot(shell(), now, 'v');
+    setAsideLaunchSnapshot();
     clearLaunchSnapshot();
     expect(readLaunchSnapshot(now)).toBeNull();
+    expect(storage.size).toBe(0);
     storage.set('workout-launch-snapshot', '{not json');
     expect(readLaunchSnapshot(now)).toBeNull();
   });

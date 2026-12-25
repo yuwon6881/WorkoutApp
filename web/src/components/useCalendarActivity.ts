@@ -42,7 +42,9 @@ export function useCalendarActivity({ offset, accountId, activeWorkoutId, refres
   const { from, to } = useMemo(() => activityWindow(offset), [offset]);
   const scope = `${accountId}:${activeWorkoutId ?? ''}`;
   const key = `${accountId}:activity:${from}:${to}:${activeWorkoutId ?? ''}`;
-  const cached = cachedRead(scope, key, from, to, refreshKey, true);
+  // Offline, a workout just opened or finished here leaves the days before it as they were read.
+  const cached = cachedRead(scope, key, from, to, refreshKey, true)
+    ?? (enabled || !activeWorkoutId ? null : cachedRead(scope, `${accountId}:activity:${from}:${to}:`, from, to, refreshKey, true));
   const [read, setRead] = useState<ActivityRead | null>(() => cached);
   const [error, setError] = useState('');
   const previousOffset = useRef(offset);

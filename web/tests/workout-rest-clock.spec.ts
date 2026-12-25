@@ -39,7 +39,7 @@ async function withWatchRest(page: Page, info: TestInfo, seconds: number, check:
     const deadline = async () => Date.parse((await current()).rest.deadlineUtc);
     /// The countdown on the page, in seconds.
     const shown = async () => {
-      const [minutes, seconds] = (await page.locator('.rest-clock-value, .rest-dock-value').filter({ visible: true }).first().innerText()).split(':').map(Number);
+      const [minutes, seconds] = (await page.locator('.rest-dock-value').filter({ visible: true }).first().innerText()).split(':').map(Number);
       return minutes * 60 + seconds;
     };
     /// How far that is from the server's deadline, in seconds; 0 to 1 is the second being shown.

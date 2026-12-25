@@ -108,7 +108,7 @@ test('the workout options choose minimal, balanced or maximal rest for a printed
 
       await sheet.getByRole('button', { name: `Log ${bench.name} set 1`, exact: true }).click();
       // Maximal rest is the printed 3 minutes; the plan's balanced value would read 2:30.
-      await expect(sheet.locator('.rest-clock').first()).toHaveText(/^(3:00|2:5\d)/);
+      await expect(sheet.locator('.workout-rest-dock .rest-dock-value').first()).toHaveText(/^(3:00|2:5\d)/);
     }
     // A plan with no printed range never shows the choice.
     await page.request.post(`/api/workouts/${sessionId}/discard`, { headers, timeout: 15000 });

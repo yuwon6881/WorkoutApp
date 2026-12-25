@@ -114,6 +114,10 @@
 
 .hero-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; }
 .hero-error { margin: 0; }
+/* A finished workout has nothing to line up at the bottom of the card, so it reads as one group. */
+.panel.next-workout-hero.is-finished { justify-content: flex-start; gap: 10px; }
+.next-workout-hero.is-finished .hero-body { flex: none; }
+.next-workout-hero.is-finished .hero-footer { margin-top: 12px; }
 .hero-action-btn.button {
   min-height: 48px;
   padding: 11px 24px;

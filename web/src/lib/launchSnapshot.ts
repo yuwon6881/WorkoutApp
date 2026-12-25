@@ -5,10 +5,13 @@ import type { Bootstrap, ShellBootstrap } from '../types';
 // database to wake. The live launch read always follows and replaces it.
 //
 // It holds only the compact launch summary: account, preferences, the active slot's summary and the
-// next workout. No session, history or program days are kept. While a workout is open
-// nothing is kept: the recovery store owns that session, and an Overview from before it started
-// would offer Start instead of Resume. One account at a time; sign-out removes it.
+// next workout. No session, history or program days are kept. While a workout is open the summary is
+// set aside under its own key: an Overview from before the workout would offer Start instead of
+// Resume, so it is shown only together with the open workout the recovery store holds. An earlier
+// build does not know that key and keeps waiting for the server. One account at a time; sign-out
+// removes both.
 const storageKey = 'workout-launch-snapshot';
+const openWorkoutKey = 'workout-launch-snapshot-open';
 const schemaVersion = 1;
 // A summary this old is more likely to mislead than help; the skeleton is shown instead.
 const maxAgeMs = 14 * 24 * 60 * 60 * 1000;
@@ -30,8 +33,18 @@ function currentAppVersion(): string {
 
 /** The device copy of the last launch summary, when it was written by this build recently. */
 export function readLaunchSnapshot(now = Date.now()): ShellBootstrap | null {
+  return readSummary(storageKey, now);
+}
+
+/** The summary set aside for a workout still on this device, so the rest of the app opens around it. */
+export function readOpenWorkoutSnapshot(accountId: string, now = Date.now()): ShellBootstrap | null {
+  const shell = readSummary(openWorkoutKey, now);
+  return shell?.account.id === accountId ? shell : null;
+}
+
+function readSummary(key: string, now: number): ShellBootstrap | null {
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const stored = JSON.parse(raw) as Partial<StoredSnapshot>;
     if (stored.schema !== schemaVersion) return null;
@@ -46,26 +59,36 @@ export function readLaunchSnapshot(now = Date.now()): ShellBootstrap | null {
 
 /** Keeps the launch summary for the next cold start, leaving out what other stores own. */
 export function saveLaunchSnapshot(shell: ShellBootstrap, now = Date.now(), appVersion = currentAppVersion()): void {
-  if (shell.activeWorkout) {
-    clearLaunchSnapshot();
-    return;
-  }
   const stored: StoredSnapshot = {
     schema: schemaVersion,
     appVersion,
     savedAt: now,
     shell: { ...shell, activeWorkout: null, imports: [] }
   };
+  clearLaunchSnapshot();
   try {
-    localStorage.setItem(storageKey, JSON.stringify(stored));
+    localStorage.setItem(shell.activeWorkout ? openWorkoutKey : storageKey, JSON.stringify(stored));
   } catch {
     // A full or disabled store only means the next cold start waits for the server.
+  }
+}
+
+/** A workout opened: its summary no longer stands on its own, and is kept only to be shown with it. */
+export function setAsideLaunchSnapshot(): void {
+  try {
+    const stored = localStorage.getItem(storageKey);
+    if (stored === null) return;
+    localStorage.removeItem(storageKey);
+    localStorage.setItem(openWorkoutKey, stored);
+  } catch {
+    // Without the copy, a cold start shows the saved workout on its own.
   }
 }
 
 export function clearLaunchSnapshot(): void {
   try {
     localStorage.removeItem(storageKey);
+    localStorage.removeItem(openWorkoutKey);
   } catch {
     // Nothing could have been saved when storage is unavailable.
   }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { Bootstrap, ProgramSummary } from '../types';
 import { ApiError, api } from '../lib/api';
 import { capProgramName } from '../lib/programName';
@@ -12,8 +12,9 @@ import { HeroMuscleNames, PlannedWorkoutHero } from './PlannedWorkoutHero';
 import { NextWorkoutPlan } from './NextWorkoutPlan';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import { ActiveWorkoutNow } from './ActiveWorkoutNow';
+import { HeroStatusCard } from './HeroStatusCard';
+import { WaitingWorkoutHero, type WaitingWorkout } from './WaitingWorkoutHero';
 import './NextWorkoutHero.css';
-import {InlineError} from './ui/InlineError';
 
 interface NextWorkoutHeroProps {
   data: Bootstrap;
@@ -23,69 +24,7 @@ interface NextWorkoutHeroProps {
   onProgram: () => void;
   /** Reloads the program after a change; without it the hero offers no action that changes the program. */
   onChanged?: () => Promise<void>;
-}
-
-interface HeroStatusCardProps {
-  ariaLabel: string;
-  variant?: string;
-  statusClass?: string;
-  statusLabel: string;
-  programBadge?: string;
-  programBadgeTitle?: string;
-  title: string;
-  description: string;
-  actionLabel: string;
-  actionVariant?: 'primary' | 'secondary';
-  onAction: () => void;
-  /** An action that comes before the main one, such as passing a rest day. */
-  leadingAction?: ReactNode;
-  error?: string;
-}
-
-function HeroStatusCard({
-  ariaLabel,
-  variant,
-  statusClass = '',
-  statusLabel,
-  programBadge,
-  programBadgeTitle,
-  title,
-  description,
-  actionLabel,
-  actionVariant = 'secondary',
-  onAction,
-  leadingAction,
-  error
-}: HeroStatusCardProps) {
-  return (
-    <section className={`panel next-workout-hero ${variant ?? ''}`.trim()} aria-label={ariaLabel}>
-      <div className="hero-eyebrow">
-        <span className={`hero-status-pill ${statusClass}`.trim()}>
-          {statusLabel}
-        </span>
-        {programBadge && (
-          <span className="hero-program-pill" title={programBadgeTitle ?? programBadge}>
-            {programBadge}
-          </span>
-        )}
-      </div>
-
-      <div className="hero-body">
-        <div className="hero-meta-col">
-          <HeroTitle name={title} />
-          <p className="hero-description">{description}</p>
-        </div>
-      </div>
-
-      <div className="hero-footer">
-        {leadingAction}
-        <Button variant={actionVariant} className="hero-action-btn" onClick={onAction}>
-          {actionLabel}
-        </Button>
-      </div>
-      {error && <InlineError className="hero-error">{error}</InlineError>}
-    </section>
-  );
+  waiting?: WaitingWorkout | null;
 }
 
 function RestDayHero({
@@ -148,7 +87,7 @@ function RestDayHero({
   );
 }
 
-export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, onProgram, onChanged }: NextWorkoutHeroProps) {
+export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, onProgram, onChanged, waiting = null }: NextWorkoutHeroProps) {
   const activeWorkout = data.activeWorkout?.active ? data.activeWorkout : null;
   const program = data.activeProgram;
   const passRest = (preferredId?: string) => {
@@ -212,6 +151,8 @@ export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, 
       </section>
     );
   }
+
+  if (waiting) return <WaitingWorkoutHero waiting={waiting} />;
 
   // If a program is active or templates exist, show next workout or rest day
   if (next) {

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCw, WifiOff } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import type { MuscleBalanceRow, MuscleBalanceView as MuscleBalanceData } from '../types';
 import { ApiError, api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
+import { useServerOffline } from '../lib/viewReadScope';
 import { formatSets, orderBreakdownGroups, peakSets, RANGES } from '../lib/muscleBalance';
 import { MUSCLE_BREAKDOWN_NOTE } from '../lib/muscleBreakdownNote';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { OfflineMessage } from './ui/OfflineMessage';
 import { Select } from './ui/Select';
 import { MotionPanel } from './ui/Motion';
 import { BodyMap, MuscleDetail } from './BodyMap';
@@ -39,6 +41,7 @@ function sortMuscles(rows: MuscleBalanceRow[]) {
 }
 
 export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refreshKey, unconfirmed = false }: { accountId?: string; timeZone: string; onExercise: (id: string) => void; refreshKey?: string; unconfirmed?: boolean }) {
+  const offline = useServerOffline();
   const [range, setRange] = useState<BalanceRange>('1w');
   const [retry, setRetry] = useState(0);
   const scope = `${accountId}:${timeZone}:${refreshKey ?? ''}`;
@@ -74,7 +77,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
       ? (viewReadCache.get<MuscleBalanceData>(cacheKey, refreshKey ?? '') ?? viewReadCache.getStale<MuscleBalanceData>(cacheKey))
       : undefined;
     if (unconfirmed) {
-      setLoading(!cached && (typeof navigator === 'undefined' || navigator.onLine !== false));
+      setLoading(!cached && !offline);
       setError('');
       return;
     }
@@ -103,7 +106,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
       });
 
     return () => controller.abort();
-  }, [range, retry, timeZone, refreshKey, unconfirmed, cacheKey, scope]);
+  }, [range, retry, timeZone, refreshKey, unconfirmed, offline, cacheKey, scope]);
 
   /// Tapping a muscle on the figure pins it, which is how a touch device reads the same stats a
   /// pointer gets by hovering. It marks the muscle's row but never opens it: a tap in one card does
@@ -152,11 +155,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
 
       {!view && !loading && !error && (
         <section className="panel">
-          <div className="empty-message" data-tone="blue" role="status">
-            <WifiOff size={26} aria-hidden="true" />
-            <h3>Offline</h3>
-            <p>Connect to load muscle coverage for this period.</p>
-          </div>
+          <OfflineMessage>Muscle coverage loads here when you’re back online.</OfflineMessage>
         </section>
       )}
 

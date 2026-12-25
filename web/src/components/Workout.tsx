@@ -369,7 +369,7 @@ export function Workout({
   }
 
   const resolveConflict = useWorkoutConflictResolution({
-    accountId, online, recovery, revision, serverSession,
+    accountId, queue, online, recovery, revision, serverSession,
     setDraft, setFinishIntentAt, setRecoveryConflict, setError, onRecoveryChange: reportRecovery, onClose
   });
 
@@ -431,10 +431,6 @@ export function Workout({
         paused={paused}
         pauseHint={pauseHint}
         pauseDisabled={busy || Boolean(finishIntentAt) || recoveryConflict}
-        rest={rest}
-        nextUp={nextUp}
-        restDisabled={busy || Boolean(finishIntentAt) || recoveryConflict || paused}
-        onRestMutate={handleRestMutate}
         onClose={onClose}
         onTogglePause={() => void togglePause()}
         onAdjustDuration={() => setDurationOpen(true)}

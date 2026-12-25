@@ -22,12 +22,14 @@ fun PairingScreen(
     busy: Boolean,
     message: String?,
     error: String?,
+    /** The approval of [code] cannot be checked for now; asking goes on by itself. */
+    offline: Boolean = false,
     onStartPairing: () -> Unit
 ) {
     if (code == null) {
         PairingStart(busy, message, error, onStartPairing)
     } else {
-        PairingCode(code, pairingSecondsLeft(expiresAt, nowEpochMs), error)
+        PairingCode(code, pairingSecondsLeft(expiresAt, nowEpochMs), error, offline)
     }
 }
 
@@ -48,7 +50,7 @@ private fun PairingStart(busy: Boolean, message: String?, error: String?, onStar
 }
 
 @Composable
-private fun PairingCode(code: String, secondsLeft: Long?, error: String?) {
+private fun PairingCode(code: String, secondsLeft: Long?, error: String?, offline: Boolean) {
     // The API only sends an expiry, so the first reading for this code is the ring's full length.
     val baseline = remember(code) { secondsLeft?.coerceAtLeast(1) }
     val progress = (if (secondsLeft != null && baseline != null) secondsLeft.toFloat() / baseline else 1f).coerceIn(0f, 1f)
@@ -65,7 +67,11 @@ private fun PairingCode(code: String, secondsLeft: Long?, error: String?) {
             if (!largeText()) Text("Pairing code", style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             PairingCodeText(code)
             Text(
-                secondsLeft?.let { "Expires in ${formatClock(it)}" } ?: "Waiting for approval",
+                // Said in the line that is already here, so losing the connection never moves the code.
+                when {
+                    offline -> listOfNotNull("Offline", secondsLeft?.let(::formatClock)).joinToString(" · ")
+                    else -> secondsLeft?.let { "Expires in ${formatClock(it)}" } ?: "Waiting for approval"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (secondsLeft != null && secondsLeft < 60) Palette.Amber else Palette.Muted
             )

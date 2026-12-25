@@ -92,7 +92,7 @@ for(const theme of ['light','dark']){
     // A device with no launch summary has nothing to show offline, so it gets the recovery screen.
     await page.addInitScript(()=>localStorage.removeItem('workout-launch-snapshot'));
     await page.goto('/');
-    await expect(page.getByRole('heading',{name:'Connection paused'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Can’t connect'})).toBeVisible();
     await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
     const retry=page.getByRole('button',{name:'Try again',exact:true});
     const box=(await retry.boundingBox())!;

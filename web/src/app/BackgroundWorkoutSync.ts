@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { Session } from '../types';
+import type { FinishOptions } from '../lib/optimisticFinish';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { useWorkoutDrainSchedule } from '../components/useWorkoutDrainSchedule';
 import type { AppState } from './useApp';
@@ -8,12 +9,12 @@ import { useBackgroundSyncRetry } from './useBackgroundSyncRetry';
 /** A minimized offline-started or optimistically finished workout still registers and replays in the background. */
 export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onFinishReview, onConflict }: {
   app: AppState;
-  onFinished: (session: Session) => void | Promise<void>;
+  onFinished: (session: Session, options?: FinishOptions) => void | Promise<void>;
   onDetached: () => void;
   onFinishReview?: (session: Session) => void;
   onConflict?: (record: WorkoutRecoveryRecord) => void;
 }) {
-  const { data, recovery, unconfirmed, online, queue, isAccountCurrent, setRecovery, setActiveWorkout } = app;
+  const { data, recovery, unconfirmed, offline, queue, isAccountCurrent, setRecovery, setActiveWorkout } = app;
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
   const syncable = recovery && (recovery.pendingStart !== undefined || recovery.operations.length > 0) ? recovery : null;
   const drain = useCallback(async () => {
@@ -39,7 +40,7 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
         if (!isAccountCurrent(recovery.accountId)) return;
         setRecovery(null);
         setActiveWorkout(null);
-        await onFinished(saved);
+        await onFinished(saved, { background: true });
       },
       onFinishReview: (saved, record) => {
         if (!isAccountCurrent(recovery.accountId)) return;
@@ -56,7 +57,7 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
     });
   }, [data?.activeWorkout, recovery, isAccountCurrent, onDetached, onFinished, onFinishReview, onConflict, setRecovery, setActiveWorkout]);
 
-  const connected = online && !unconfirmed;
+  const connected = !offline && !unconfirmed;
   useWorkoutDrainSchedule({ online: connected, recovery: syncable, queue, drain, immediate: finishPending });
   useBackgroundSyncRetry({ queue, enabled: connected && syncable !== null && !syncable.conflict, retry: () => queue.push('workout', drain) });
   return null;

@@ -1,5 +1,5 @@
-/* The phone's rest (WorkoutRestDock.tsx): one flat block of accent that drains, docked at the bottom
-   of the workout or opened to the whole screen. Two identical faces are stacked; the accent one is
+/* The rest (WorkoutRestDock.tsx): one flat block of accent that drains, docked at the bottom of the
+   workout or, on a phone, opened to the whole screen. Two identical faces are stacked; the accent one is
    cut at --rest-gone, so the digits change colour exactly where the edge crosses them. */
 .modal.workout-sheet .workout-rest-dock {
   position: relative;
@@ -146,6 +146,35 @@
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
+}
+
+/* Wide windows: one slim row of the clock, the set it leads into, and the adjustments at the end. A
+   solid block this wide would outweigh the sets above it, so it drains as a tint under an accent
+   line and turns solid only for the moment the rest is over. */
+@media (min-width: 640px) {
+  .modal.workout-sheet .workout-rest-dock {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-height: 68px;
+    padding: 0 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .workout-rest-dock .rest-face { flex: 1 1 auto; grid-template-rows: 68px; gap: 18px; min-width: 0; padding-right: 0; }
+  .workout-rest-dock .rest-face.lit { padding: 0 256px 0 20px; }
+  .workout-rest-dock.running .rest-face.lit { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+  .workout-rest-dock.running .rest-face.lit .rest-dock-label { color: var(--muted); }
+  .workout-rest-dock.paused .rest-face.lit { background: var(--surface-raised); }
+  .workout-rest-dock .rest-dock-value { min-width: 2.35ch; font-size: 34px; letter-spacing: -.04em; }
+  .workout-rest-dock .rest-dock-name.here + .rest-dock-detail { font-size: 15px; letter-spacing: -.01em; }
+  .workout-rest-dock :is(.rest-dock-expand.button, .rest-dock-mark) { display: none; }
+  .workout-rest-dock .rest-dock-actions { flex: 0 0 216px; }
+  .workout-rest-dock .rest-dock-actions.rest-dock-actions .button.secondary[type] { min-height: 44px; background: var(--surface-raised); font-size: 15px !important; }
+  .workout-rest-dock .rest-dock-actions.rest-dock-actions .button.secondary[type]:hover:not(:disabled) { background: var(--surface-hover); }
+}
+@media (min-width: 1024px) {
+  .workout-rest-dock .rest-dock-actions.rest-dock-actions .button.secondary[type] { min-height: 40px; }
 }
 
 @media (max-width: 359px) {

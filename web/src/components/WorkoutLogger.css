@@ -472,7 +472,7 @@
   0%, 100% { box-shadow: inset 0 0 0 1.5px transparent; }
   30% { box-shadow: inset 0 0 0 1.5px var(--accent-border-strong), 0 0 0 4px var(--accent-soft-glow); }
 }
-.workout-sheet:has(.workout-rest-bar.over) .workout-set-rows .workout-set-row.current { animation: set-row-call 1.4s var(--motion-ease); }
+.workout-sheet:has(.workout-rest-dock.over) .workout-set-rows .workout-set-row.current { animation: set-row-call 1.4s var(--motion-ease); }
 
 /* Wide layouts: the fields keep a natural width and the target column takes the slack, reading
    from its leading edge, so a row reads as one line instead of four islands. */
@@ -485,5 +485,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workout-sheet:has(.workout-rest-bar.over) .workout-set-rows .workout-set-row.current { animation: none; }
+  .workout-sheet:has(.workout-rest-dock.over) .workout-set-rows .workout-set-row.current { animation: none; }
 }

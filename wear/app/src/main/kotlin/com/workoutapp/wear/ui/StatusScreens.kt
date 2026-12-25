@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.MaterialTheme
@@ -20,13 +22,17 @@ import com.workoutapp.wear.data.NextWorkout
 import com.workoutapp.wear.data.UpNext
 import com.workoutapp.wear.ui.theme.Palette
 
-/** With no workout open: the next one, ready to start, or how to get one when nothing is planned. */
+/**
+ * With no workout open: the next one, ready to start, or how to get one when nothing is planned. While WorkoutApp
+ * cannot be reached a workout it named before is still offered, and nothing is said about there being none.
+ */
 @Composable
 fun NoWorkoutScreen(
     upNext: UpNext?,
     busy: Boolean,
     message: String?,
     error: String?,
+    offline: Boolean = false,
     onStart: (NextWorkout) -> Unit,
     onJoin: () -> Unit,
     onDisconnect: () -> Unit
@@ -41,7 +47,7 @@ fun NoWorkoutScreen(
         DisconnectButton(enabled = !busy, onClick = { confirmDisconnect = true })
     }
     // Until WorkoutApp has answered, nothing is said about having no workout.
-    if (next != null || (upNext == null && feedback == null)) CenteredScreen(
+    if (next != null || (upNext == null && problem == null && !offline)) CenteredScreen(
         edgeAction = {
             PrimaryEdgeButton(
                 if (busy) "Starting…" else "Start",
@@ -54,6 +60,7 @@ fun NoWorkoutScreen(
     ) {
         // News is about what came before ("Workout saved."), so it stands above the next workout, not under its name.
         if (news != null) BodyText(news)
+        else if (offline && next != null) BodyText("Offline")
         // The name needs the room at large text.
         else if (!largeText()) BodyText("Up next")
         if (next == null) ScreenTitle("Checking…")
@@ -66,9 +73,19 @@ fun NoWorkoutScreen(
             )
         }
     }
+    // It reconnects on its own as well; the edge action is for a lifter who knows the connection is back.
+    else if (offline && problem == null) CenteredStatus(
+        title = "Offline",
+        body = news ?: "Reconnects by itself.",
+        action = when { busy -> "Checking…"; largeText() -> "Retry"; else -> "Try again" },
+        actionEnabled = !busy,
+        actionDescription = if (busy) "Checking…" else "Try to reach WorkoutApp again",
+        onAction = onJoin,
+        below = disconnect
+    )
     // The watch finds a workout on its own; the edge action asks now.
     else CenteredStatus(
-        title = "No workout",
+        title = if (upNext == null) "Couldn't load" else "No workout",
         body = feedback ?: "Start one in WorkoutApp.",
         shortBody = "Start on your phone.".takeIf { feedback == null },
         bodyColor = if (problem != null) Palette.Red else Palette.Muted,
@@ -93,12 +110,13 @@ fun FinishPendingScreen(
     busy: Boolean,
     message: String?,
     error: String?,
+    offline: Boolean = false,
     onSync: () -> Unit,
     onStartPairing: () -> Unit,
     onDisconnect: () -> Unit
 ) {
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
-    val status = syncStatus(queuedCount, pairingRequired, busy)
+    val status = syncStatus(queuedCount, pairingRequired, busy, offline)
     val showCode = pairingCode != null
     CenteredScreen(
         // While a code waits for approval there is nothing to press here; the phone has the next step.
@@ -117,8 +135,14 @@ fun FinishPendingScreen(
     ) {
         // The code and its path need the room on a short face at large text.
         if (!(showCode && largeText())) ScreenTitle("Workout finished")
-        SyncStatusLine(status)
-        if (showCode) PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing)
+        // Offline the finish is as good as done: one line says so, and what a tap found takes its place for a moment.
+        if (status.tone != SyncTone.Offline) SyncStatusLine(status)
+        else if (!hasFeedback(message, error)) FittedText(
+            listOf("Saved here, syncs by itself", "Syncs by itself"),
+            modifier = Modifier.semantics { contentDescription = status.spoken },
+            style = MaterialTheme.typography.bodySmall, color = Palette.Muted, textAlign = TextAlign.Center
+        )
+        if (showCode) PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, offline = offline)
         if (hasFeedback(message, error)) Feedback(message, error)
         // Nothing can be disconnected until the finish is saved, so the button waits for that.
         if (queuedCount == 0) DisconnectButton(enabled = !busy, onClick = { confirmDisconnect = true })

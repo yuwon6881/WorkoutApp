@@ -12,6 +12,12 @@ export async function reconcileReopenedWorkout(
   account: { id: string; displayName: string },
   preferences: Preferences
 ): Promise<WorkoutRecoveryRecord> {
+  // Asked before edits this device has sent since, so the answer is older than what it already holds.
+  // Taken as news, it would read as another device's change and stop a waiting finish for good.
+  if (server.revision < local.serverSession.revision) return local;
+  // A finish held for review goes out by itself once nothing logged elsewhere is missing from it.
+  if (local.conflict && local.operations.some(operation => operation.type === 'finish'))
+    return await followRemote(account.id, local, server) ?? await setConflict(account.id, true, server) ?? local;
   const hasPending = local.operations.length > 0;
   const operationWasSent = local.operations[0]?.revision !== null && local.operations[0] !== undefined;
   if (hasPending && !operationWasSent && local.serverSession.revision !== server.revision && !sameWorkoutEdits(local.serverSession, server)) {

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import type { Bootstrap, Session } from '../types';
 import { NextWorkoutHero } from './NextWorkoutHero';
+import type { WaitingWorkout } from './WaitingWorkoutHero';
 const TrainingCalendar = lazy(() => import('./TrainingCalendar').then(module => ({ default: module.TrainingCalendar })));
 const WorkoutHistory = lazy(() => import('./WorkoutHistory').then(module => ({ default: module.WorkoutHistory })));
 import './Dashboard.css';
@@ -20,6 +21,8 @@ interface DashboardProps {
   onChanged: () => Promise<void>;
   onExercise?: (id: string) => void;
   onStart?: (templateId: string) => void;
+  /** A workout finished on this device that the server does not have yet. */
+  waiting?: WaitingWorkout | null;
 }
 
 export function Dashboard({
@@ -30,7 +33,8 @@ export function Dashboard({
   onSession,
   onExercise,
   onChanged,
-  onStart
+  onStart,
+  waiting = null
 }: DashboardProps) {
   const readVersion = data.resourceVersions?.history ?? data.history;
   const [allHistory, setAllHistory] = useState(false);
@@ -58,6 +62,7 @@ export function Dashboard({
             onResume={onResume}
             onProgram={onProgram}
             onChanged={onChanged}
+            waiting={waiting}
           />
         </div>
         <div className="overview-calendar-column">

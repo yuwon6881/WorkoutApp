@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, History, Trash2, Trophy, WifiOff } from 'lucide-react';
+import { ArrowRight, History, Trash2, Trophy } from 'lucide-react';
 import type { HistoryPage, HistorySummaryPage, Session, Unit } from '../types';
 import { viewReadCache } from '../lib/viewReadCache';
+import { useServerOffline } from '../lib/viewReadScope';
 import { ApiError, api } from '../lib/api';
 import { forgetSessionDetail, prefetchSessionDetail, readCachedSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView, viewReady } from '../app/lazyViews';
@@ -9,6 +10,7 @@ import { duration, showSetCount, showVolume } from '../lib/training';
 import { historyDay, historyMonths } from '../lib/historyGroups';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { OfflineMessage } from './ui/OfflineMessage';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { Modal } from './ui/Modal';
 import { useLoadMoreOnScroll } from './ui/useLoadMoreOnScroll';
@@ -53,6 +55,7 @@ export function WorkoutHistory({
   const [loading, setLoading] = useState(!initial && !cached);
   const [error, setError] = useState('');
   const [retryAttempt, setRetryAttempt] = useState(0);
+  const offline = useServerOffline();
   const [deleteSession, setDeleteSession] = useState<Session | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -80,7 +83,7 @@ export function WorkoutHistory({
       } else {
         setPage({ total: 0, page: 0, size: 20, sessions: [] });
         setCursor({ at: null, id: null });
-        setLoading(!unconfirmed || navigator.onLine);
+        setLoading(!offline);
       }
       if (unconfirmed || viewReadCache.fresh(readKey, refreshKey)) return () => active.abort();
       api.historySummaries(null, null, active.signal).then(next => {
@@ -93,7 +96,7 @@ export function WorkoutHistory({
       }).finally(() => { if (generation === epoch.current) setLoading(false); });
     }
     return () => { active.abort(); };
-  }, [initial, accountId, refreshKey, unconfirmed, retryAttempt]);
+  }, [initial, accountId, refreshKey, unconfirmed, offline, retryAttempt]);
 
   // Warm the newest few finished sessions while connected so tapping them from Overview or the
   // calendar opens their sets straight from the read cache even offline.
@@ -252,13 +255,7 @@ export function WorkoutHistory({
       {effectiveLoading && !sessions.length && <HistoryRowsSkeleton />}
 
       {!sessions.length && !effectiveLoading && !error && (
-        unconfirmed && typeof navigator !== 'undefined' && !navigator.onLine ? (
-          <div className="empty-message" data-tone="blue" role="status">
-            <WifiOff size={26} aria-hidden="true" />
-            <h3>Offline</h3>
-            <p>Connect to load your workout history on this device.</p>
-          </div>
-        ) : (
+        offline && !initial ? <OfflineMessage>Your workouts load here when you’re back online.</OfflineMessage> : (
           <div className="empty-message" data-tone="teal">
             <History size={26} aria-hidden="true" />
             <h3>No workouts yet</h3>

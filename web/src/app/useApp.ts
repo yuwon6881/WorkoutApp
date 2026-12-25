@@ -7,7 +7,7 @@ import { viewReadCache } from '../lib/viewReadCache';
 import { SaveQueue } from '../lib/queue';
 import type { QueueStatus } from '../lib/queue';
 import type { AppResource, Bootstrap, Preferences, Session } from '../types';
-import { clearLaunchSnapshot, readLaunchSnapshot, saveLaunchSnapshot, saveLaunchSnapshotFromBootstrap } from '../lib/launchSnapshot';
+import { clearLaunchSnapshot, readLaunchSnapshot, readOpenWorkoutSnapshot, saveLaunchSnapshot, saveLaunchSnapshotFromBootstrap, setAsideLaunchSnapshot } from '../lib/launchSnapshot';
 import { clearPreparedWorkout } from '../lib/preparedWorkout';
 import { deviceWasSignedIn, forgetSignedInDevice, markSignedInDevice } from '../lib/signedInDevice';
 import { defaultDevicePreferences, loadDevicePreferences, saveDevicePreferences as persistDevicePreferences } from '../lib/workoutDevicePreferences';
@@ -24,6 +24,7 @@ import { clearRecentExerciseSetsCache } from '../components/useRecentExerciseSet
 import { resolveSessionFocus } from '../lib/workoutFocus';
 import { retireCurrentPushDevice, sameRecoveryState, shellBootstrap, signInFailed } from './appHelpers';
 import { useReload } from './useReload';
+import { useConnection, useReconnect } from './useConnection';
 
 // Running set stopwatches exist only once a workout has loaded their module, so clearing them
 // waits for it rather than putting the stopwatch store in the entry chunk.
@@ -38,10 +39,14 @@ export type AppState = {
   unconfirmed: boolean;
   signedOut: boolean;
   online: boolean;
+  /** The server cannot be reached: no network, or nothing answers there. */
+  offline: boolean;
   recovery: WorkoutRecoveryRecord | null;
   recoveryStore: RecoveryStore;
   devicePreferences: DevicePreferences;
   reload: () => Promise<void>;
+  /** Asks an unreachable server again without putting the app back into its loading state. */
+  reconnect: () => Promise<void>;
   /** Reads again after a change, never settling for a read that began before it. */
   reloadAfterChange: () => Promise<void>;
   ensureResources: (resources: AppResource[], throwOnError?: boolean, force?: boolean) => Promise<void>;
@@ -84,7 +89,6 @@ export function useApp(): AppState {
   // A failed sign-in callback already establishes the destination, even while the session
   // check is pending. Integration-consent callbacks in Settings keep their authenticated flow.
   const [signedOut, setSignedOut] = useState(signInFailed);
-  const [online, setOnline] = useState(() => navigator.onLine);
   const recoveryStore = useMemo(() => new RecoveryStore(), []);
   useSyncExternalStore(recoveryStore.subscribe, recoveryStore.getShellSnapshot);
   const recovery = recoveryStore.getSnapshot();
@@ -92,10 +96,12 @@ export function useApp(): AppState {
   const [devicePreferences, setDevicePreferencesState] = useState<DevicePreferences>(defaultDevicePreferences);
   const queue = useMemo(() => new SaveQueue(), []);
   const [status, setStatus] = useState<QueueStatus>(queue.current);
+  const { online, unreachable } = useConnection(queue);
+  const offline = !online || unreachable || (unconfirmed && !loading);
   const pendingPreferences = useRef<{ accountId: string; desired: Preferences; confirmed: Preferences } | null>(null);
   const [preferencePending, setPreferencePending] = useState(false);
-  const wasOnline = useRef(online);
   const lastRefreshAt = useRef(0);
+  const launchTried = useRef(false);
   const currentData = useRef(data);
   currentData.current = data;
   const loadEpoch = useRef(0);
@@ -123,9 +129,20 @@ export function useApp(): AppState {
     }
   }), [queue, confirmDevice]);
 
+  /// The rest of the app opens around a workout saved on this device, from the summary set aside when
+  /// it started. Without one there is nothing to open, and the saved workout is shown on its own.
+  const openAroundWorkout = useCallback((accountId: string) => {
+    const shell = currentData.current ? null : readOpenWorkoutSnapshot(accountId);
+    if (!shell) return;
+    fromDevice.current = true; setUnconfirmed(true);
+    setSessionDetailAccount(accountId);
+    setData(applyCachedResources(shellBootstrap(shell), false));
+  }, []);
+
   const load = useCallback(async (silent = false) => {
     const epoch = ++loadEpoch.current;
-    const isSilent = silent && Boolean(currentData.current) && !fromDevice.current;
+    // Once a first launch read has ended, asking again changes nothing on screen until it answers.
+    const isSilent = silent && launchTried.current;
     const handleStartupTimeout = (message: string) => {
       if (epoch !== loadEpoch.current) return;
       loadEpoch.current++;
@@ -143,7 +160,7 @@ export function useApp(): AppState {
     if (!isSilent) setLoading(true);
     // Only the device copy of the launch summary is on screen; the account is not confirmed yet.
     const awaitingServer = () => !currentData.current || fromDevice.current;
-    if (awaitingServer() && !queue.unsaved) queue.set('connecting');
+    if (awaitingServer() && !queue.unsaved && !isSilent) queue.set('connecting');
     let validatedAccountId: string | null | undefined;
     const cachedRecovery = (awaitingServer() && deviceWasSignedIn() ? getLastRecovery() : Promise.resolve(null)).then(async local => {
       if (!local) return;
@@ -154,6 +171,7 @@ export function useApp(): AppState {
       setDevicePreferencesState(preferences);
       if (validatedAccountId === undefined) mutationAccount.current = local.accountId;
       setRecovery(local);
+      openAroundWorkout(local.accountId);
     }).catch(() => undefined);
     try {
       const [previousAccountId, shell] = await Promise.all([
@@ -236,7 +254,7 @@ export function useApp(): AppState {
           if (epoch !== loadEpoch.current) return;
           local = null;
         }
-      } else if (next.activeWorkout) {
+      } else if (next.activeWorkout && workoutVersion.current === workoutAtStart) {
         try {
           const focus = resolveSessionFocus(next.activeWorkout);
           await waitForStartupStorage(startRecovery({
@@ -287,13 +305,13 @@ export function useApp(): AppState {
       if (problem.signedOut) { setSessionDetailAccount(null); clearLaunchSnapshot(); clearPreparedWorkout(); clearRecentExerciseSetsCache(); forgetSignedInDevice(); confirmDevice(); viewReadCache.reset(); clearStopwatches(); forgetSessionDetail(); pendingPreferences.current = null; setPreferencePending(false); validatedAccountId = null; resetGoogleHealthState(); await setLastAccount(null).catch(() => undefined); setRecovery(null); setSignedOut(true); setData(null); setError(''); queue.clear(); queue.set('signed-out'); }
       else {
         setError(problem.message);
-        if (problem.offline && deviceWasSignedIn()) {
+        if ((problem.offline || awaitingServer()) && deviceWasSignedIn()) {
           try {
             const local = await waitForStartupStorage(getLastRecovery());
             if (epoch !== loadEpoch.current || workoutVersion.current !== workoutAtStart ||
               (local && currentData.current && local.accountId !== currentData.current.account.id)) return;
-            setRecovery(local);
-            if (local) mutationAccount.current = local.accountId;
+            if (!sameRecoveryState(local, recoveryStore.getSnapshot())) setRecovery(local);
+            if (local) { mutationAccount.current = local.accountId; openAroundWorkout(local.accountId); }
             if (local) setDevicePreferencesState(await waitForStartupStorage(loadDevicePreferences(local.accountId)));
           } catch (localFailure) {
             if (localFailure instanceof StartupStorageTimeoutError) {
@@ -303,12 +321,19 @@ export function useApp(): AppState {
             if (workoutVersion.current === workoutAtStart) setRecovery(null);
           }
         }
-        queue.set(problem.offline ? 'offline' : 'failed', problem.message);
+        // What is still being saved reports for itself, and a refresh nobody asked for fails quietly.
+        if (!queue.unsaved && (problem.offline || awaitingServer())) queue.set('offline', problem.message);
+        else if (!queue.unsaved && !isSilent) queue.set('failed', problem.message);
       }
-    } finally { if (epoch === loadEpoch.current && !isSilent) setLoading(false); }
-  }, [queue, confirmDevice, recoveryStore]);
+    } finally {
+      if (epoch === loadEpoch.current) launchTried.current = true;
+      if (epoch === loadEpoch.current && !isSilent) setLoading(false);
+    }
+  }, [queue, confirmDevice, recoveryStore, openAroundWorkout]);
 
   const { reload, reloadAfterChange } = useReload(load);
+  const reconnect = useReconnect({ online, waiting: !signedOut && !loading && (offline || !data), queue, reload,
+    reopening: () => fromDevice.current || recoveryStore.getSnapshot()?.pendingStart !== undefined });
 
   const ensureResources = useCallback(async (requested: AppResource[], throwOnError = false, force = false) => {
     const accountId = currentData.current?.account.id;
@@ -336,7 +361,8 @@ export function useApp(): AppState {
         return flight;
       }));
     } catch (failure) {
-      if (epoch === loadEpoch.current) setResourceError(failure instanceof Error ? failure.message : 'This view could not be loaded.');
+      // A view with no connection says so itself (App.tsx).
+      if (epoch === loadEpoch.current && !(failure instanceof ApiError && failure.offline)) setResourceError(failure instanceof Error ? failure.message : 'This view could not be loaded.');
       if (throwOnError) throw failure;
     }
   }, []);
@@ -351,26 +377,6 @@ export function useApp(): AppState {
   }, [data?.account.id]);
 
   useEffect(() => { void reload(); }, [reload]);
-
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener('online', update); window.addEventListener('offline', update);
-    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
-  }, []);
-
-  useEffect(() => {
-    const returnedOnline = online && !wasOnline.current;
-    wasOnline.current = online;
-    if (returnedOnline && (!data || fromDevice.current) && !signedOut && !loading) void reload();
-  }, [online, data, signedOut, loading, reload]);
-
-  useEffect(() => {
-    if (!online || loading || signedOut || !recovery || !(unconfirmed ||
-      (recovery.pendingStart !== undefined && status.state === 'offline'))) return;
-    // A server outage can end without a browser online event. Retry only while training is open.
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void reload(); }, 15_000);
-    return () => clearInterval(timer);
-  }, [online, loading, signedOut, unconfirmed, recovery?.sessionId, recovery?.pendingStart, status.state, reload]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -442,7 +448,7 @@ export function useApp(): AppState {
 
   const setActiveWorkout = useCallback((session: Session | null) => {
     workoutVersion.current++;
-    if (session?.active) clearLaunchSnapshot();
+    if (session?.active) setAsideLaunchSnapshot();
     else {
       // A finished workout is the newest "last time" of everything in it, and restoring the launch
       // snapshot immediately prevents the next cold start from waiting on a skeleton if the app closes
@@ -456,7 +462,7 @@ export function useApp(): AppState {
 
   const updateRecovery = useCallback((record: WorkoutRecoveryRecord | null) => {
     workoutVersion.current++;
-    if (record) clearLaunchSnapshot();
+    if (record) setAsideLaunchSnapshot();
     setRecovery(record);
   }, []);
 
@@ -486,5 +492,5 @@ export function useApp(): AppState {
     setData(null); setRecovery(null); setSignedOut(true);
   }, [queue, confirmDevice]);
 
-  return { data, status, loading, error, unconfirmed, signedOut, online, recovery, recoveryStore, devicePreferences, reload, reloadAfterChange, ensureResources, resourceError, queue, setData: patch, savePreferences, setActiveWorkout, setRecovery: updateRecovery, setDevicePreferences, signOut, preferencePending, retryPreferences, revertPreferences, isAccountCurrent };
+  return { data, status, loading, error, unconfirmed, signedOut, online, offline, recovery, recoveryStore, devicePreferences, reload, reconnect, reloadAfterChange, ensureResources, resourceError, queue, setData: patch, savePreferences, setActiveWorkout, setRecovery: updateRecovery, setDevicePreferences, signOut, preferencePending, retryPreferences, revertPreferences, isAccountCurrent };
 }

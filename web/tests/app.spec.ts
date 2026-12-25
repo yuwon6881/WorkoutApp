@@ -772,8 +772,8 @@ test('build a workout, log a set against the server, and see it in history', { t
     expect(await logger.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
     // Logging a set starts the rest, and the clock counts down rather than sitting still.
-    const clock = logger.locator('.rest-clock');
-    await expect(clock).toContainText('rest');
+    const clock = logger.locator('.workout-rest-dock .rest-face').first();
+    await expect(clock).toContainText('Next');
     const started = await restSeconds(clock);
     expect(started).toBeGreaterThan(60);
     await expect.poll(() => restSeconds(clock), { timeout: 8000 }).toBeLessThan(started);
@@ -787,7 +787,7 @@ test('build a workout, log a set against the server, and see it in history', { t
 
     // The rest is a deadline, not a count held in memory, so a reload finds it already lower
     // rather than restarting it or losing it.
-    const resumed = await restSeconds(page.locator('.rest-clock'));
+    const resumed = await restSeconds(page.locator('.workout-rest-dock .rest-face').first());
     expect(resumed).toBeLessThan(started);
     expect(resumed).toBeGreaterThan(0);
 
@@ -1051,7 +1051,7 @@ test('offline and server failures are reported instead of faked', async ({ page,
   await page.reload();
   // The shell loads from the precache and keeps the launch summary on screen so Start stays usable,
   // but it says plainly that it is offline rather than presenting the summary as live data.
-  await expect(page.getByRole('status').filter({ hasText: /^Offline\. / })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('button', { name: 'Offline. Try again', exact: true })).toBeVisible({ timeout: 30000 });
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
   const localEntries = await page.evaluate(() => Object.entries(localStorage));
   expect(localEntries.map(([key]) => key).filter(key => key !== 'workout-prepared-next-v1').sort())
@@ -1073,7 +1073,7 @@ test('offline and server failures are reported instead of faked', async ({ page,
   await context.setOffline(false);
   // Returning online retries the launch read automatically and the offline notice goes.
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole('status').filter({ hasText: /^Offline\. / })).toHaveCount(0, { timeout: 30000 });
+  await expect(page.getByRole('button', { name: 'Offline. Try again', exact: true })).toHaveCount(0, { timeout: 30000 });
 });
 
 test('the API is never answered from the app shell and requires a session', async ({ page, request }) => {

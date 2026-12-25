@@ -49,9 +49,18 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     var error by remember { mutableStateOf<String?>(null) }
     var refreshError by remember { mutableStateOf<String?>(null) }
     var refreshFailures by remember { mutableIntStateOf(0) }
+    /** The last failed read never reached WorkoutApp, rather than being refused by it. */
+    var unreachable by remember { mutableStateOf(false) }
+    var codeOffline by remember { mutableStateOf(false) }
     var nowEpochMs by remember { mutableStateOf(System.currentTimeMillis()) }
     val scope = rememberCoroutineScope()
     val ambient = ambientTick != null
+
+    // A tap the outage stopped is answered in the quiet voice; red is kept for what will not pass by itself.
+    fun report(failure: Exception) {
+        val words = FailureText.of(failure, "That didn't work. Try again.")
+        if (FailureText.isOutage(failure)) message = words else error = words
+    }
 
     // busy flips before the coroutine starts, so a second tap in the same frame is ignored rather
     // than logging the set twice.
@@ -63,7 +72,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
             try {
                 action()
             } catch (failure: Exception) {
-                error = FailureText.of(failure, "That didn't work. Try again.")
+                report(failure)
             } finally {
                 paired = repository.isPaired()
                 busy = false
@@ -120,11 +129,11 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                     } catch (failure: Exception) {
                         refreshFailures++
                         paired = repository.isPaired()
-                        // One lost request is everyday on a watch and is asked again at once. A real loss is
-                        // said once; after that the sync status carries it and the set's own line comes back.
-                        if (!paired || refreshFailures == FAILURES_BEFORE_SAYING) {
-                            refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.",
-                                offline = "Offline. Showing saved data.")
+                        unreachable = FailureText.isOutage(failure)
+                        // One lost request is everyday on a watch and is asked again at once. An outage is only
+                        // ever the quiet offline sign; a refusal is said once, and the set's own line comes back.
+                        if (!unreachable && (!paired || refreshFailures == FAILURES_BEFORE_SAYING)) {
+                            refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.")
                         }
                     }
                 }
@@ -151,6 +160,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     }
 
     LaunchedEffect(pairingCode, lifecycleOwner) {
+        codeOffline = false
         if (pairingCode == null) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
@@ -159,6 +169,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                 pairingChecking = true
                 try {
                     val status = repository.pollPairing()
+                    codeOffline = false
                     error = null
                     if (status.status == "approved") {
                         pairingCode = null
@@ -195,7 +206,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         message = "Code expired. Pair again."
                         return@repeatOnLifecycle
                     }
-                    error = FailureText.of(failure, "Couldn't check approval.")
+                    codeOffline = FailureText.isOutage(failure)
+                    if (!codeOffline) error = FailureText.of(failure, "Couldn't check approval.")
                 } finally {
                     pairingChecking = false
                 }
@@ -238,7 +250,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     val queuedCount = storeState.pending.size
     val shownMessage = notice ?: message
     val shownError = error ?: refreshError
-    val offline = refreshFailures >= FAILURES_BEFORE_SAYING
+    val offline = codeOffline || (unreachable && refreshFailures >= FAILURES_BEFORE_SAYING)
     val route = when {
         (current?.session?.active != true && current?.pendingFinish != true) && (!paired || pairingCode != null) -> Route.Pairing
         current?.conflictOperationId != null -> Route.Conflict(current)
@@ -263,6 +275,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         busy = busy || pairingChecking,
                         message = shownMessage,
                         error = shownError,
+                        offline = offline,
                         onStartPairing = { startPairing("Waiting for approval.") }
                     )
                     is Route.Conflict -> ConflictReview(
@@ -273,6 +286,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         pairingCode = pairingCode,
                         pairingChecking = pairingChecking,
                         busy = busy,
+                        message = message,
                         error = shownError,
                         onResolve = { keepWatch -> runAction { repository.resolveConflict(keepWatch) } },
                         onStartPairing = { startPairing(null) }
@@ -285,7 +299,13 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         busy = busy,
                         message = shownMessage,
                         error = shownError,
-                        onSync = { runAction { repository.syncPending() } },
+                        offline = offline,
+                        onSync = {
+                            runAction {
+                                val outcome = repository.syncPending()
+                                if (outcome.offline) message = FailureText.OFFLINE
+                            }
+                        },
                         onStartPairing = { startPairing(null) },
                         onDisconnect = { runAction { repository.disconnect(); message = "Watch disconnected." } }
                     )
@@ -293,11 +313,13 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         upNext = screen.upNext,
                         busy = busy,
                         message = shownMessage,
-                        error = shownError ?: "Offline.".takeIf { offline },
+                        error = shownError,
+                        offline = offline,
                         onStart = { next -> runAction { repository.startNext(next) } },
                         onJoin = {
                             runAction {
                                 val joined = repository.refresh()
+                                refreshFailures = 0
                                 message = if (joined == null) "Still no workout." else null
                             }
                         },
@@ -319,7 +341,8 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         error = shownError,
                         runAction = ::runAction,
                         setMessage = { message = it },
-                        setError = { error = it },
+                        clearError = { error = null },
+                        report = ::report,
                         onStartPairing = { startPairing("Waiting for approval.") },
                         onEnableNotifications = onEnableNotifications
                     )
@@ -348,7 +371,8 @@ private fun ActiveRoute(
     error: String?,
     runAction: (suspend () -> Unit) -> Unit,
     setMessage: (String?) -> Unit,
-    setError: (String?) -> Unit,
+    clearError: () -> Unit,
+    report: (Exception) -> Unit,
     onStartPairing: () -> Unit,
     onEnableNotifications: () -> Unit
 ) {
@@ -360,14 +384,14 @@ private fun ActiveRoute(
         scope.launch { runCatching { write(edit) } }
     }
     fun runRestChange(change: () -> Unit) {
-        setError(null)
+        clearError()
         scope.launch {
             try {
                 write(change)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
-                setError(FailureText.of(failure, "That didn't work. Try again."))
+                report(failure)
             }
         }
     }
@@ -434,6 +458,7 @@ internal fun syncResultMessage(outcome: SyncOutcome): String = when {
     outcome.needsPairing -> outcome.message ?: "Pair this watch again to sync saved changes."
     outcome.sessionExpired -> "Pair this watch again to sync saved changes."
     outcome.conflict -> "WorkoutApp changed this workout. Review both versions before syncing."
+    outcome.offline -> FailureText.OFFLINE
     outcome.pending -> outcome.message ?: "Changes are still waiting to sync."
     outcome.finished -> "Workout saved in WorkoutApp."
     else -> "All changes synced."

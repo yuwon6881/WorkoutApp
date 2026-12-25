@@ -44,6 +44,7 @@ fun OverviewPage(
     pairingRequired: Boolean,
     pairingCode: String?,
     pairingChecking: Boolean,
+    offline: Boolean,
     busy: Boolean,
     notificationsAllowed: Boolean,
     message: String?,
@@ -63,8 +64,8 @@ fun OverviewPage(
     val canPause = !busy && session.active && !pendingFinish
     // Trouble is said at the top; "Synced" is only reassurance and waits at the foot.
     val syncTrouble = sync.tone != SyncTone.Synced || pendingFinish
-    // Without a device session a retry cannot succeed, so the pairing prompt replaces it.
-    val canRetrySync = syncTrouble && (queuedCount > 0 || pendingFinish) && !pairingRequired
+    // Without a device session a retry cannot succeed, so the pairing prompt replaces it; offline it retries by itself.
+    val canRetrySync = syncTrouble && (queuedCount > 0 || pendingFinish) && !pairingRequired && sync.tone != SyncTone.Offline
     WearListScreen(
         state = list,
         // Below the header, and whichever of Resume, the undo row and the sync rows are there.
@@ -108,7 +109,7 @@ fun OverviewPage(
             if (canRetrySync) pillItem("sync-now", listOf("Sync now", "Sync"), PillTone.Neutral, enabled = !busy, onClick = onRetrySync)
         }
         if (pairingPromptVisible(pairingRequired, pairingCode)) item(key = "pair") {
-            PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, Modifier.listRow(this, spec))
+            PairPrompt(pairingRequired, pairingCode, pairingChecking, busy, onStartPairing, Modifier.listRow(this, spec), offline)
         }
         if (hasFeedback(message, error)) item(key = "feedback") { Feedback(message, error, Modifier.listRow(this, spec)) }
         session.exercises.forEach { exercise ->

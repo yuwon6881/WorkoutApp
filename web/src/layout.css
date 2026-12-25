@@ -127,6 +127,24 @@ dialog.modal:not([open]) { display: none; }
   pointer-events: none;
 }
 .save-indicator.visible { opacity: 1; }
+/* Offline sits where a save would report, and can be pressed to try again. The bar is thinner than a
+   finger on wider windows, so the press area reaches past it. */
+.save-indicator:has(.offline-status) { overflow: visible; pointer-events: auto; }
+.offline-status.button {
+  position: relative;
+  min-height: 0;
+  padding: 0 6px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 560;
+}
+.offline-status.button::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+@media (max-width: 639px) { .offline-status.button { min-height: 44px; } }
+/* Beside the navigation, the status ends where the page's content does (main, in index.css). */
+@media (min-width: 640px) { .topbar-actions { margin-right: 19px; } }
+@media (min-width: 1191px) { .topbar-actions { margin-right: calc(max(0px, (100% - 1280px) / 2) + 26px); } }
+@media (min-width: 1024px) { .save-indicator { position: relative; top: 12px; } }
 @media (prefers-reduced-motion: reduce) { .save-indicator { transition: none; } }
 
 /* Option lists and menus on phones (ui/usePickerSheet.ts): a bottom sheet with full-width rows. */
@@ -247,7 +265,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .topbar {
     height: calc(24px + env(safe-area-inset-top, 0px));
     min-height: calc(24px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) 4px 0;
+    padding: env(safe-area-inset-top, 0px) 0 0;
   }
 }
 
@@ -255,8 +273,10 @@ html { -webkit-tap-highlight-color: transparent; }
   .topbar {
     height: calc(20px + env(safe-area-inset-top, 0px));
     min-height: calc(20px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) 8px 0;
+    padding: env(safe-area-inset-top, 0px) 0 0;
   }
+  /* Room for the word, taken from the page's own top space so nothing below moves. */
+  .topbar:has(.offline-status) { height: calc(36px + env(safe-area-inset-top, 0px)); margin-bottom: -16px; }
 }
 
 @media (max-width: 639px) {

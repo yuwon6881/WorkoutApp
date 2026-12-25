@@ -3,6 +3,8 @@ import type { Session } from '../types';
 export type FinishOptions = {
   /** Finish is durable on this device while server sync completes in the background. */
   optimistic?: boolean;
+  /** The server confirmed a finish sent while its workout was closed. */
+  background?: boolean;
 };
 
 /// Builds the immediate finished-workout view from the locally durable draft so the completion

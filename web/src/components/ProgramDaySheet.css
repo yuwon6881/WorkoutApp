@@ -284,25 +284,10 @@
 .preview-offline-notice {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--blue-border);
-  border-radius: var(--radius-control);
-  background: var(--blue-soft);
-  color: var(--text);
+  color: var(--muted);
   font-size: var(--font-secondary);
-  font-weight: 560;
   line-height: 1.45;
 }
-.preview-offline-notice > svg {
-  flex: 0 0 auto;
-  color: var(--blue);
-}
-.preview-offline-notice.is-ready {
-  border-color: var(--teal-border);
-  background: var(--teal-soft);
-}
-.preview-offline-notice.is-ready > svg {
-  color: var(--teal);
-}
+.preview-offline-notice > svg { flex: 0 0 auto; }

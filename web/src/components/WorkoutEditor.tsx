@@ -53,7 +53,8 @@ export function WorkoutEditor({
       addDisabled={!online || Boolean(finishIntentAt) || recoveryConflict} onMove={onMoveExercise} />
 
     <div className="modal-body workout-body">
-      {recoveryConflict ? <div className="empty-message"><h3>Review the saved versions</h3><p>Choose the server’s workout or this device’s copy.</p></div> : finishIntentAt ? <div className="empty-message"><h3>Workout finished</h3><p>It is saved on this device and will sync when the server is reachable.</p></div> : currentExercise ? (
+      {/* The review card above the page says what happened and what can be done. */}
+      {recoveryConflict ? null : finishIntentAt ? <div className="empty-message"><h3>Workout finished</h3><p>It is saved on this device and will sync when the server is reachable.</p></div> : currentExercise ? (
         <div className="workout-page" ref={page}>
           <WorkoutActiveExercise key={currentExercise.id} exercise={currentExercise} index={currentIndex}
             unit={unit} draft={draft} exercises={exercises} change={onChange} onSaveExerciseNote={onSaveExerciseNote} editSet={onEditSet} toggle={onToggleSet}

@@ -70,8 +70,7 @@
   .modal.workout-sheet[open]::backdrop { animation: none; }
 }
 
-/* Header: one row of minimize, the workout's name over its clock, the rest where there is room, and
-   two actions; under it a pip per working set. On phones it is also the sheet's drag handle
+/* Header: one row of minimize, the workout's name over its clock, and two actions; under it a pip per working set. On phones it is also the sheet's drag handle
    (ui/useSheetDrag.ts). Every row here fits 320 px without wrapping its controls. */
 .modal .workout-top-status-bar {
   position: relative;
@@ -157,111 +156,6 @@
 .workout-top-meta .workout-elapsed-clock svg { display: none; }
 .workout-top-sets::before { content: '·'; margin-right: 8px; color: var(--faint); }
 
-/* Rest: a clock that drains a slim track beneath it, then −30, +30 and Skip. */
-@keyframes rest-arrive { from { opacity: 0; transform: translateX(10px); } }
-@keyframes rest-over { 0% { transform: scale(.94); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
-
-.workout-rest-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-width: 0;
-  flex: 0 1 auto;
-  animation: rest-arrive 260ms var(--motion-ease) both;
-}
-
-.rest-clock {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.rest-clock-value {
-  min-width: 3.6ch;
-  text-align: center;
-  color: var(--text);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The word is read with the clock everywhere and shown where the row has room for it. */
-.rest-clock-label {
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-}
-
-.rest-clock .rest-track {
-  position: absolute;
-  right: 12px;
-  bottom: 4px;
-  left: 12px;
-  height: 5px;
-  max-width: none;
-  border-radius: var(--radius-pill);
-  background: var(--accent-border);
-  overflow: hidden;
-}
-.rest-clock .rest-track > span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  transform-origin: left center;
-  transition: transform 1s linear;
-}
-
-.workout-rest-bar.paused .rest-clock { background: var(--surface-raised); color: var(--muted); }
-.workout-rest-bar.paused .rest-clock-label { color: var(--muted); }
-.workout-rest-bar.paused .rest-track > span { background: var(--muted); }
-.workout-rest-bar.over .rest-clock { background: var(--accent); color: var(--on-accent); animation: rest-over 420ms var(--motion-ease); }
-.workout-rest-bar.over .rest-clock-value,
-.workout-rest-bar.over .rest-clock-label { color: var(--on-accent); }
-.workout-rest-bar.over .rest-track { display: none; }
-
-/* Only the expanded sheet has room to name the next set beside the clock. It wraps rather than
-   truncating a long exercise name. */
-.rest-next {
-  flex: 0 1 190px;
-  min-width: 0;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-secondary) !important;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 1023px) {
-  .rest-next { display: none; }
-}
-
-.rest-bar-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-.rest-bar-actions .button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  color: var(--text);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.rest-bar-actions .button:hover:not(:disabled) { background: var(--surface-hover); }
-
 .workout-top-icon.button {
   width: 44px;
   min-width: 44px;
@@ -309,11 +203,14 @@
 .workout-paused-label.pulse { animation: paused-pulse 0.5s ease-out; }
 
 .workout-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--font-secondary);
   font-weight: 600;
   white-space: nowrap;
 }
-.workout-sync-status.offline { color: var(--amber); }
+.workout-sync-status.offline { color: var(--muted); }
 .workout-sync-status.warning { color: var(--red); }
 
 /* A pip per working set, grouped by exercise: the whole session, and how much of it is in. */
@@ -330,10 +227,6 @@
 .set-pip-group > i.done { background: var(--accent); }
 .set-pip-group > i > b { display: block; height: 100%; background: var(--accent); transform-origin: left center; transition: transform 420ms cubic-bezier(.32, .72, 0, 1); }
 
-/* A phone shows the rest in the thumb zone instead (WorkoutRestDock.tsx). */
-@media (max-width: 639px) {
-  .modal .workout-top-status-bar .workout-rest-bar { display: none; }
-}
 @media (min-width: 640px) {
   .modal .workout-top-status-bar { padding: 10px 12px 0; }
   .workout-top-row { gap: 12px; min-height: 52px; }
@@ -341,14 +234,10 @@
 @media (min-width: 1024px) {
   .modal .workout-top-status-bar { padding: 12px 16px 0; }
   .workout-top-icon.button { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
-  .rest-bar-actions .button { min-width: 40px; min-height: 36px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workout-paused-label.pulse,
-  .workout-rest-bar,
-  .workout-rest-bar.over .rest-clock { animation: none; }
+  .workout-paused-label.pulse { animation: none; }
   .set-pip-group > i,
-  .set-pip-group > i > b,
-  .rest-clock .rest-track > span { transition: none; }
+  .set-pip-group > i > b { transition: none; }
 }

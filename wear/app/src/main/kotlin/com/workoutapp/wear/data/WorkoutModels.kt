@@ -183,5 +183,3 @@ data class WorkoutFocusResponse(
 )
 
 data class PairingStatus(val status: String, val expiresAt: String)
-
-data class ApiErrorBody(val message: String? = null)
