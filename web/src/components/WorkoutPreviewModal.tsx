@@ -91,7 +91,7 @@ function CachedTemplateDetails({ template, exercises, unit, defaultRestSeconds }
       defaultRestSeconds={defaultRestSeconds}
       selectedMuscle={selectedMuscle}
       onMuscleSelect={setSelectedMuscle}
-      showMuscles={exercises.length > 0}
+      showMuscles={exercises.length > 0} showSetTotal={false}
     />
   </>;
 }
@@ -120,7 +120,7 @@ function SavedWorkoutDetails({ workout, exercises, unit, defaultRestSeconds }: {
       defaultRestSeconds={defaultRestSeconds}
       selectedMuscle={selectedMuscle}
       onMuscleSelect={setSelectedMuscle}
-      showMuscles={exercises.length > 0}
+      showMuscles={exercises.length > 0} showSetTotal={false}
     />
   </>;
 }
@@ -200,7 +200,7 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
           not have. You can swap {unavailable.length === 1 ? 'it' : 'them'} once the workout starts.
         </p>}
         <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads} defaultRestSeconds={defaultRestSeconds}
-          selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
+          selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} showSetTotal={false} />
       </> : error ? <CardFeedback title="Could not load workout preview" message={error}
         action={{ label: 'Retry', onClick: () => setRetry(value => value + 1) }} />
         : <>

@@ -12,6 +12,7 @@ import { Field } from './ui/Field';
 import { InlineError } from './ui/InlineError';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { Modal } from './ui/Modal';
+import { DayExercises } from './DayExercises';
 import { ExerciseGroupList } from './ExerciseGroupList';
 import { ExerciseLibrary } from './Exercises';
 import { ExercisePrescriptionCard } from './ExercisePrescriptionCard';
@@ -159,7 +160,7 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
             <h4>No exercises added yet</h4>
             <p>Add exercises from the library, then set their reps, effort and rest.</p>
           </div>}
-          <ExerciseGroupList exercises={draft.exercises}>{exercise => {
+          {draft.exercises.length > 0 && <DayExercises exercises={draft.exercises}><ExerciseGroupList exercises={draft.exercises}>{exercise => {
             const line = exercise.lineId;
             return <ExercisePrescriptionCard
               key={line}
@@ -177,7 +178,7 @@ export function WorkoutEditorModal({ initialDraft, exercises, busy, onSave, onDe
               onCustomExerciseCreated={onCustomExerciseCreated}
               onRestore={templateId && draft.restorable.includes(line) ? () => restoreExercise(templateId, line) : undefined}
             />;
-          }}</ExerciseGroupList>
+          }}</ExerciseGroupList></DayExercises>}
           <div className="ids-add-exercise-row">
             <Button variant="secondary" className="ids-add-exercise-button" onClick={openPicker}
               disabled={draft.exercises.length >= MAX_EXERCISES_PER_WORKOUT}

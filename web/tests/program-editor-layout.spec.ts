@@ -68,6 +68,12 @@ for (const theme of ['dark', 'light']) {
 
       await page.getByRole('button', { name: 'Full body', exact: true }).click();
       const dialog = page.locator('.day-detail-modal');
+      // The day's name leads, then what it trains, then its exercises under a heading of their own.
+      const top = async (selector: string) => (await dialog.locator(selector).first().boundingBox())!.y;
+      expect(await top('.ids-day-name-field')).toBeLessThan(await top('.program-muscle-heading'));
+      expect(await top('.program-muscle-grid')).toBeLessThan(await top('.day-exercises-heading'));
+      expect(await top('.day-exercises-heading')).toBeLessThan(await top('.exercise-fold'));
+      await expect(dialog.locator('.day-exercises')).toHaveCSS('border-top-width', '1px');
       await dialog.locator('.exercise-fold').filter({ hasText: SQUAT }).click();
       const first = dialog.locator('.import-exercise').first();
       await expect(first.locator('.iex-name')).toHaveText(SQUAT);

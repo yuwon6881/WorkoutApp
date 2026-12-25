@@ -1,17 +1,21 @@
 import { useMemo, type ReactNode } from 'react';
-import { Lock, Moon } from 'lucide-react';
+import { ChevronRight, Lock, Moon } from 'lucide-react';
 import type { DraftWorkout, Exercise } from '../types';
 import { getPlannedMuscleCredits } from '../lib/programMuscles';
 import { draftExerciseName } from '../lib/draftExerciseSwap';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
 import { dayTitle, isGenericDayTitle } from '../lib/dayTitle';
 import { Button } from './ui/Button';
+import { MuscleThumb } from './MuscleThumb';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
 import { DayExercisePreview } from './DayExercisePreview';
 import './ProgramDayList.css';
 
-/// One line per day when collapsed: what it is called, how much is in it and which exercises it
-/// holds. Clicking a workout day opens a modal with the full details.
+const LEADING_MUSCLES = 3;
+
+/// One line per day when collapsed: what it is called, how much is in it, which exercises it holds
+/// and, where there is room, the muscles it trains most. Clicking a workout day opens a modal with
+/// the full details.
 export function DayRow({
   day,
   index,
@@ -32,6 +36,11 @@ export function DayRow({
 }) {
   const previewNames = useMemo(
     () => day.isRestDay ? [] : day.exercises.map(exercise => draftExerciseName(exercise, exercises)),
+    [day.exercises, day.isRestDay, exercises]
+  );
+
+  const leadingMuscles = useMemo(
+    () => day.isRestDay ? [] : getPlannedMuscleCredits(day.exercises, exercises).muscles.slice(0, LEADING_MUSCLES),
     [day.exercises, day.isRestDay, exercises]
   );
 
@@ -96,6 +105,12 @@ export function DayRow({
                 {previewNames.length > 0 && <DayExercisePreview names={previewNames} />}
               </div>
             </div>
+            {leadingMuscles.length > 0 && <span className="pdl-day-muscles" aria-hidden="true"
+              title={`Mostly ${leadingMuscles.map(entry => entry.muscle).join(', ')}`}>
+              {leadingMuscles.map(({ muscle }) => <MuscleThumb key={muscle} muscle={muscle} shade={1} aspect={1} className="pdl-day-muscle" />)}
+            </span>}
+            {/* A row with a menu keeps its trailing edge for that; any other says it opens. */}
+            {!menu && <ChevronRight size={18} className="pdl-day-chevron" aria-hidden="true" />}
           </Button>
         )}
         {menu}
@@ -131,12 +146,7 @@ export function DayDetailContent({
 }) {
   const muscleSummary = useMemo(() => getPlannedMuscleCredits(day.exercises, exercises), [day.exercises, exercises]);
 
-  return <>
-    {day.exercises.length > 0 && (
-      <div className="draft-day-muscles">
-        <ProgramMusclePreview summary={muscleSummary} selectedMuscle={selectedMuscle} onMuscleSelect={onMuscleSelect} />
-      </div>
-    )}
+  return (
     <DayEditorComponent
       day={day}
       exercises={exercises}
@@ -145,6 +155,12 @@ export function DayDetailContent({
       onCustomExerciseCreated={onCustomExerciseCreated}
       getRepRangeMemory={getRepRangeMemory}
       selectedMuscle={selectedMuscle}
-    />
-  </>;
+    >
+      {day.exercises.length > 0 && (
+        <div className="draft-day-muscles">
+          <ProgramMusclePreview summary={muscleSummary} selectedMuscle={selectedMuscle} onMuscleSelect={onMuscleSelect} />
+        </div>
+      )}
+    </DayEditorComponent>
+  );
 }

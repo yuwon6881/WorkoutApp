@@ -62,6 +62,18 @@ test('program days preview loads before and during training, and exercise notes 
       return widths.every(width => Math.abs(width - widths[0]) < 1);
     });
     expect(tileWidthsMatch).toBe(true);
+    // The exercises are a section of their own: a rule and a heading part them from the muscles, and
+    // both sections' pictures share one left edge.
+    const section = dialog.getByRole('region', { name: 'Exercises', exact: true });
+    await expect(section.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
+    await expect(section).toHaveCSS('border-top-width', '1px');
+    const left = async (selector: string) => (await dialog.locator(selector).first().boundingBox())!.x;
+    expect(Math.abs(await left('.program-muscle-figure') - await left('.readonly-exercise-thumb'))).toBeLessThan(1);
+    // Choosing a muscle says how many exercises train it, since those may be further down.
+    await dialog.getByRole('button', { name: /^Hamstrings,/ }).click();
+    await expect(section.getByRole('status')).toHaveText('1 of 2 trains Hamstrings');
+    await dialog.getByRole('button', { name: /^Hamstrings,/ }).click();
+    await expect(section.getByRole('status')).toHaveText('2 sets');
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await card.getByRole('button', { name: 'View Original day', exact: true }).click();
     await expect(page.locator('.day-detail-modal .readonly-set-load').first()).toHaveText('at 75 kg');

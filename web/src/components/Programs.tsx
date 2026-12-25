@@ -6,6 +6,7 @@ import { createEmptyProgramDraft } from '../lib/programDraftWeeks';
 import { slotItemId, slotItemName, type SlotItem } from '../lib/activeSlot';
 import { editWorkoutDraft, newWorkoutDraft, workoutDraftInput, type WorkoutDraft } from '../lib/workoutEditorDraft';
 import { Button } from './ui/Button';
+import { CountTag } from './ui/CountTag';
 import { CardFeedback } from './ui/CardFeedback';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { WorkoutEditorModal } from './WorkoutEditorModal';
@@ -224,8 +225,8 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
 
       <section className={`program-section slot-library-zone ${drag?.overZone === 'library' && drag.from === 'active' ? 'slot-zone-over' : ''}`}
         data-slot-zone="library">
-        <div className="section-heading"><h2>Workout library</h2>
-          <span className="muted">{libraryCount} saved</span></div>
+        <div className="section-heading has-count"><h2>Workout library</h2>
+          {libraryCount > 0 && <CountTag>{libraryCount}<span className="sr-only"> saved</span></CountTag>}</div>
         {drag?.from === 'active' && <p className="slot-library-hint" role="status">Drop here to move it back to your library</p>}
         {libraryPrograms.length > 0 && <div className="slot-library-list">
           {libraryPrograms.map(program => {

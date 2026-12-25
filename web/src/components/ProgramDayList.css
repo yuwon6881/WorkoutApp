@@ -304,8 +304,8 @@
   overflow: hidden;
 }
 .pdl-day-title {
-  font-size: 14px;
-  font-weight: 680;
+  font-size: 16px;
+  font-weight: 650;
   letter-spacing: -0.015em;
   color: var(--text);
   overflow: hidden;
@@ -358,62 +358,17 @@
   font-size: var(--font-secondary, 13px);
   color: var(--muted);
 }
-/* Exactly one line of names: DayExercisePreview shows as many as fit, then "+N more". */
-.pdl-exercise-preview {
-  position: relative;
-  min-width: 0;
-  flex: 1 1 0;
+/* The muscles a day trains most, so Upper, Lower, Push and Pull are told apart at a glance. */
+.pdl-day-muscles { display: none; flex: none; gap: 6px; }
+@media (min-width: 768px) { .pdl-day-muscles { display: flex; } }
+.pdl-day-muscle {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface-raised);
 }
-.pdl-preview-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 10px;
-  min-width: 0;
-  overflow: hidden;
-}
-.pdl-preview-row > .pdl-preview-name:first-child {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.pdl-preview-row > :not(:first-child) {
-  flex: 0 0 auto;
-}
-/* The hidden copy the preview measures natural name widths from. It is clipped to a single pixel
-   like other visually hidden content, and its names keep their natural width inside it. */
-.pdl-preview-ruler {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  display: flex;
-  gap: 10px;
-  white-space: nowrap;
-  visibility: hidden;
-  pointer-events: none;
-}
-.pdl-preview-ruler > * {
-  flex: none;
-}
-.pdl-preview-name {
-  max-width: 28ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 400;
-  line-height: 1.5;
-}
-.pdl-preview-more {
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: var(--font-secondary);
-  font-weight: 400;
-}
+.pdl-day-chevron { flex: none; color: var(--faint); transition: color var(--motion-control) ease; }
+.pdl-day-entry:hover .pdl-day-chevron { color: var(--text); }
 .pdl-rest-meta {
   color: var(--faint);
   font-size: var(--font-secondary, 13px);
@@ -480,7 +435,6 @@
    names to a single letter, so the names take a line of their own — still a single line. */
 @media (max-width: 479px) {
   .pdl-day-meta { flex-wrap: wrap; row-gap: 0; }
-  .pdl-exercise-preview { flex: 1 1 100%; }
 }
 
 /* A day the active run has already passed: visible, but marked as history. */

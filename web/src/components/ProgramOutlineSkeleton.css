@@ -1,3 +1,14 @@
 .program-outline-skeleton { display: grid; gap: 24px; padding-top: 12px; }
 .program-outline-skeleton-week { width: 92px; height: 18px; margin-bottom: 14px; border-radius: 6px; }
-.program-outline-skeleton-day { display: flex; height: 68px; border-top: 1px solid var(--border); }
+.program-outline-skeleton-day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 82px;
+  margin-top: 12px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.program-outline-skeleton-badge { flex: none; width: 52px; height: 56px; border-radius: 10px; }

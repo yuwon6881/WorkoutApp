@@ -8,6 +8,7 @@ import { plannedRestSeconds, summarizeSets } from '../lib/setSummary';
 import { exerciseRestLabel, formatRest } from '../lib/training';
 import { draftRestRange } from '../lib/restRange';
 import { useTrackRir } from '../lib/trackRir';
+import { DayExercises } from './DayExercises';
 import { ProgramMusclePreview } from './ProgramMusclePreview';
 import { SupersetGroupHeader } from './SupersetTag';
 import { SetNoteList } from './SetNoteList';
@@ -18,7 +19,7 @@ import './ReadOnlyDay.css';
 
 /// A library day shown as the program prints it. Nothing here is editable: a program only
 /// becomes editable once it is moved into the active slot.
-export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads, defaultRestSeconds, showMuscles = true }: {
+export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads, defaultRestSeconds, showMuscles = true, showSetTotal = true }: {
   day: DraftWorkout;
   /** "Last: …" lines by library exercise id, for a preview of what is about to be lifted. */
   lastLabels?: ReadonlyMap<string, string>;
@@ -29,6 +30,8 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   selectedMuscle: string | null;
   onMuscleSelect: (muscle: string | null) => void;
   showMuscles?: boolean;
+  /** Off where the sheet already leads with the day's set total. */
+  showSetTotal?: boolean;
 }) {
   const trackRir = useTrackRir();
   const muscleSummary = useMemo(() => getPlannedMuscleCredits(day.exercises, exercises), [day.exercises, exercises]);
@@ -62,30 +65,32 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
     {showMuscles && <div className="draft-day-muscles">
       <ProgramMusclePreview summary={muscleSummary} selectedMuscle={selectedMuscle} onMuscleSelect={onMuscleSelect} />
     </div>}
-    <ol className="readonly-day-exercises">
-      {groups.map(group => <li key={group[0].lineId} className={group.length > 1 ? 'superset-block' : undefined}>
-        {group.length > 1 && <SupersetGroupHeader sequenceGroup={group[0].sequenceGroup} count={group.length} />}
-        {group.map(exercise => {
-          const catalogExercise = exercise.exerciseId ? catalogById.get(exercise.exerciseId) : catalogByName.get(exercise.sourceName.toLowerCase().trim());
-          const resolvedExerciseId = exercise.exerciseId ?? catalogExercise?.id;
-          return (
-            <ReadOnlyExercise
-              key={exercise.lineId}
-              exercise={exercise}
-              name={draftExerciseName(exercise, exercises)}
-              muscle={lineThumbMuscle(draftExerciseName(exercise, exercises), catalogExercise)}
-              trackRir={trackRir}
-              dimmed={dimSet ? dimSet.has(exercise.lineId) : false}
-              last={resolvedExerciseId ? lastLabels?.get(resolvedExerciseId) : undefined}
-              loads={setLoads?.get(exercise.lineId)}
-              timed={catalogExercise?.trackingMode === 'duration'}
-              resolvedExerciseId={resolvedExerciseId}
-              defaultRestSeconds={defaultRestSeconds}
-            />
-          );
-        })}
-      </li>)}
-    </ol>
+    <DayExercises exercises={day.exercises} selectedMuscle={selectedMuscle} dimmed={dimSet} showTotal={showSetTotal}>
+      <ol className="readonly-day-exercises">
+        {groups.map(group => <li key={group[0].lineId} className={group.length > 1 ? 'superset-block' : undefined}>
+          {group.length > 1 && <SupersetGroupHeader sequenceGroup={group[0].sequenceGroup} count={group.length} />}
+          {group.map(exercise => {
+            const catalogExercise = exercise.exerciseId ? catalogById.get(exercise.exerciseId) : catalogByName.get(exercise.sourceName.toLowerCase().trim());
+            const resolvedExerciseId = exercise.exerciseId ?? catalogExercise?.id;
+            return (
+              <ReadOnlyExercise
+                key={exercise.lineId}
+                exercise={exercise}
+                name={draftExerciseName(exercise, exercises)}
+                muscle={lineThumbMuscle(draftExerciseName(exercise, exercises), catalogExercise)}
+                trackRir={trackRir}
+                dimmed={dimSet ? dimSet.has(exercise.lineId) : false}
+                last={resolvedExerciseId ? lastLabels?.get(resolvedExerciseId) : undefined}
+                loads={setLoads?.get(exercise.lineId)}
+                timed={catalogExercise?.trackingMode === 'duration'}
+                resolvedExerciseId={resolvedExerciseId}
+                defaultRestSeconds={defaultRestSeconds}
+              />
+            );
+          })}
+        </li>)}
+      </ol>
+    </DayExercises>
   </>;
 }
 
@@ -118,12 +123,16 @@ function ReadOnlyExercise({ exercise, name, muscle, trackRir, dimmed, last, load
       <GymAvailabilityBadge exerciseId={resolvedExerciseId ?? exercise.exerciseId} />
     </div>
     {lines.length > 0 && <ul className="readonly-exercise-sets">
-      {lines.map((line, index) => <li key={index}>
-        <span className="readonly-set-count">{line.count} ×</span>
-        <span className="readonly-set-target">{line.target}</span>
-        {line.load && <span className="readonly-set-load"><span className="sr-only">at </span>{line.load}</span>}
-        {line.warmup && <span className="readonly-warmup-label">Warm-up</span>}
-      </li>)}
+      {lines.map((line, index) => {
+        // A warm-up the program gives no reps for is only that; a dash beside it says nothing more.
+        const bareWarmup = line.warmup && line.target === '—';
+        return <li key={index}>
+          <span className="readonly-set-count">{line.count} ×</span>
+          {!bareWarmup && <span className="readonly-set-target">{line.target}</span>}
+          {line.load && <span className="readonly-set-load"><span className="sr-only">at </span>{line.load}</span>}
+          {line.warmup && <span className={`readonly-warmup-label${bareWarmup ? ' is-alone' : ''}`}>Warm-up</span>}
+        </li>;
+      })}
     </ul>}
     <SetNoteList sets={exercise.sets} />
     {exercise.notes && <p className="readonly-exercise-note">{exercise.notes}</p>}

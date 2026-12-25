@@ -1,0 +1,16 @@
+/* A bare count beside what it counts (CountTag.tsx): "+4 more" after a list, how many a section holds. */
+.count-tag {
+  flex: none;
+  min-width: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+.section-heading.has-count { justify-content: flex-start; align-items: center; gap: 10px; }

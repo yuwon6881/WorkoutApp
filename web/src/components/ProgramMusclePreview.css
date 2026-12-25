@@ -37,11 +37,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 4px 8px;
-  margin: 0;
+  /* The tiles' own inset, so their crops line up with the heading and the exercises below. */
+  margin: 0 0 0 -4px;
   padding: 0;
   list-style: none;
   min-width: 0;
-  width: 100%;
+  width: calc(100% + 4px);
 }
 
 .program-muscle-grid > li,
@@ -138,8 +139,6 @@
     display: flex;
     flex-wrap: nowrap;
     gap: 4px;
-    margin: 0 0 0 -4px;
-    width: calc(100% + 4px);
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;

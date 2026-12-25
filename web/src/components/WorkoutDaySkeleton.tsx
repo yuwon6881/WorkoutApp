@@ -1,6 +1,7 @@
 import { Skeleton } from './ui/Skeleton';
 import './ui/Figure.css';
 import './ProgramMusclePreview.css';
+import './DayExercises.css';
 import './ReadOnlyDay.css';
 import './WorkoutDaySkeleton.css';
 
@@ -48,19 +49,22 @@ export function WorkoutDaySkeleton({ label, summary = false }: {
           </div>
         </div>
       </div>
-      <div className="readonly-day-exercises" aria-hidden="true">
-        {EXERCISE_ROWS.map((lines, index) => (
-          <div key={index} className="readonly-exercise workout-day-skeleton-card">
-            <Skeleton className="readonly-exercise-thumb" />
-            <div className="readonly-exercise-head">
-              <Skeleton className="workout-day-skeleton-name" />
-              <Skeleton className="workout-day-skeleton-rest" />
+      <div className="day-exercises" aria-hidden="true">
+        <div className="day-exercises-heading"><h3>Exercises</h3></div>
+        <div className="readonly-day-exercises">
+          {EXERCISE_ROWS.map((lines, index) => (
+            <div key={index} className="readonly-exercise workout-day-skeleton-card">
+              <Skeleton className="readonly-exercise-thumb" />
+              <div className="readonly-exercise-head">
+                <Skeleton className="workout-day-skeleton-name" />
+                <Skeleton className="workout-day-skeleton-rest" />
+              </div>
+              <div className="readonly-exercise-sets">
+                {Array.from({ length: lines }, (_, line) => <Skeleton key={line} className="workout-day-skeleton-set" />)}
+              </div>
             </div>
-            <div className="readonly-exercise-sets">
-              {Array.from({ length: lines }, (_, line) => <Skeleton key={line} className="workout-day-skeleton-set" />)}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,91 @@
+/* Exactly one line of names: DayExercisePreview shows as many as fit, then "+N more". A hairline
+   parts the count from the names, and a dot each name from the next. */
+.pdl-exercise-preview {
+  --preview-gap: 17px;
+  position: relative;
+  min-width: 0;
+  flex: 1 1 0;
+}
+.pdl-day-count + .pdl-exercise-preview { padding-inline-start: 13px; }
+.pdl-day-count + .pdl-exercise-preview::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  background: var(--border-hover);
+  transform: translateY(-50%);
+}
+.pdl-preview-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--preview-gap);
+  min-width: 0;
+  overflow: hidden;
+}
+.pdl-preview-item {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.pdl-preview-row > .pdl-preview-item:first-child { flex: 0 1 auto; }
+.pdl-preview-row > .pdl-preview-item + .pdl-preview-item::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--preview-gap) / -2 - 1.5px);
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--faint);
+  transform: translateY(-50%);
+}
+.pdl-preview-repeat {
+  flex: none;
+  color: var(--faint);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+}
+/* The hidden copy the preview measures natural name widths from. It is clipped to a single pixel
+   like other visually hidden content, and its names keep their natural width inside it. */
+.pdl-preview-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  display: flex;
+  gap: var(--preview-gap);
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pdl-preview-ruler > * {
+  flex: none;
+}
+.pdl-preview-name {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* On a narrow phone the names have a line to themselves (ProgramDayList.css), so nothing parts them
+   from the count above. */
+@media (max-width: 479px) {
+  .pdl-exercise-preview { --preview-gap: 13px; flex: 1 1 100%; }
+  .pdl-preview-more-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pdl-day-count + .pdl-exercise-preview { padding-inline-start: 0; }
+  .pdl-day-count + .pdl-exercise-preview::before { content: none; }
+}

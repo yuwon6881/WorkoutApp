@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import type { DraftWorkout, Exercise } from '../types';
 import { exerciseCredits } from '../lib/programMuscles';
@@ -7,6 +7,7 @@ import { Field } from './ui/Field';
 import { blankExercise } from '../lib/programDraftWeeks';
 import { MAX_EXERCISES_PER_WORKOUT } from '../lib/programLimits';
 import { moveLine, pairLines, removeLine, unlinkLine } from '../lib/supersets';
+import { DayExercises } from './DayExercises';
 import { ExerciseEditor } from './ProgramExerciseEditor';
 import { ExerciseGroupList } from './ExerciseGroupList';
 import { useOpenExercise } from './useOpenExercise';
@@ -22,7 +23,8 @@ export function DayEditor({
   editing,
   onCustomExerciseCreated,
   getRepRangeMemory,
-  selectedMuscle
+  selectedMuscle,
+  children
 }: {
   day: DraftWorkout;
   exercises: Exercise[];
@@ -31,6 +33,8 @@ export function DayEditor({
   onCustomExerciseCreated?: () => Promise<void>;
   getRepRangeMemory: (exerciseLineId: string) => Map<number, number>;
   selectedMuscle?: string | null;
+  /** What the day trains, between its name and its exercises. */
+  children?: ReactNode;
 }) {
   const [draft, setDraft] = useState(day);
   const [saveError, setSaveError] = useState('');
@@ -88,28 +92,31 @@ export function DayEditor({
           onBlur={saveTyped}
         />
       </div>
-      <ExerciseGroupList exercises={draft.exercises}>{exercise => (
-        <div
-          key={exercise.lineId}
-          data-exercise-line={exercise.lineId}
-          className={dimSet?.has(exercise.lineId) ? 'import-exercise-dim-wrap exercise-dimmed' : 'import-exercise-dim-wrap'}
-        >
-          <ExerciseEditor
-            exercise={exercise}
-            open={openId === exercise.lineId}
-            onToggle={heading => toggle(exercise.lineId, heading)}
-            exercises={exercises}
-            allDayExercises={draft.exercises}
-            rememberedRepWidths={getRepRangeMemory(exercise.lineId)}
-            editing={editing}
-            onRemove={() => handleRemoveExercise(exercise.lineId)}
-            onMove={by => save({ ...draft, exercises: moveLine(draft.exercises, exercise.lineId, by) })}
-            onPairExercises={targetLineId => save({ ...draft, exercises: pairLines(draft.exercises, exercise.lineId, targetLineId) })}
-            onUnlinkExercise={() => save({ ...draft, exercises: unlinkLine(draft.exercises, exercise.lineId) })}
-            onCustomExerciseCreated={onCustomExerciseCreated}
-          />
-        </div>
-      )}</ExerciseGroupList>
+      {children}
+      <DayExercises exercises={draft.exercises} selectedMuscle={selectedMuscle} dimmed={dimSet}>
+        <ExerciseGroupList exercises={draft.exercises}>{exercise => (
+          <div
+            key={exercise.lineId}
+            data-exercise-line={exercise.lineId}
+            className={dimSet?.has(exercise.lineId) ? 'import-exercise-dim-wrap exercise-dimmed' : 'import-exercise-dim-wrap'}
+          >
+            <ExerciseEditor
+              exercise={exercise}
+              open={openId === exercise.lineId}
+              onToggle={heading => toggle(exercise.lineId, heading)}
+              exercises={exercises}
+              allDayExercises={draft.exercises}
+              rememberedRepWidths={getRepRangeMemory(exercise.lineId)}
+              editing={editing}
+              onRemove={() => handleRemoveExercise(exercise.lineId)}
+              onMove={by => save({ ...draft, exercises: moveLine(draft.exercises, exercise.lineId, by) })}
+              onPairExercises={targetLineId => save({ ...draft, exercises: pairLines(draft.exercises, exercise.lineId, targetLineId) })}
+              onUnlinkExercise={() => save({ ...draft, exercises: unlinkLine(draft.exercises, exercise.lineId) })}
+              onCustomExerciseCreated={onCustomExerciseCreated}
+            />
+          </div>
+        )}</ExerciseGroupList>
+      </DayExercises>
       <div className="ids-add-exercise-row">
         <Button
           variant="secondary"

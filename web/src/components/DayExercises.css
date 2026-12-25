@@ -1,0 +1,21 @@
+/* A day's exercises under their own heading (DayExercises.tsx). A full-width rule and the same heading
+   weight as "Muscles worked" above make the two read as sections rather than one running list. */
+.day-exercises { display: grid; gap: 8px; min-width: 0; }
+.draft-day-muscles + .day-exercises { padding-top: 18px; border-top: 1px solid var(--border); }
+/* In an editor the day's name leads, and its muscles start a section of their own below it. */
+.ids-day-fields + .draft-day-muscles { padding-top: 4px; }
+.day-exercises-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.day-exercises-heading > h3 { margin: 0; color: var(--text); font-weight: 650; line-height: 1.3; }
+.day-exercises-note {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

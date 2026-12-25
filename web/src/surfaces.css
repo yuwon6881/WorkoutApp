@@ -83,12 +83,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,select:focu
 /* A chip strip that already fits has nothing to scroll: no disabled arrows, and no space kept for them. */
 .filter-chips-nav:not(.has-overflow){grid-template-columns:minmax(0,1fr)}
 .filter-chips-nav:not(.has-overflow)>.filter-nav-btn{display:none}
-/* Below 1024 px chip strips scroll by touch without arrow buttons; fade only edges with hidden chips. */
-@media(max-width:1023px){
+/* A chip strip fades only at an edge with chips hidden past it, with or without arrow buttons beside it. */
 .filter-chips-nav.can-scroll-left:not(.can-scroll-right) .filter-chips{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent)}
 .filter-chips-nav.can-scroll-right:not(.can-scroll-left) .filter-chips{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
 .filter-chips-nav.can-scroll-left.can-scroll-right .filter-chips{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
-}
 
 /* Empty states: the leading icon sits in a soft accent tile above a short title and one next step. */
 .empty-message>svg{box-sizing:content-box;width:26px;height:26px;padding:15px;margin-bottom:6px;border-radius:18px;background:var(--accent-soft);color:var(--accent)}
