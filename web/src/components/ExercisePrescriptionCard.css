@@ -28,7 +28,7 @@
   border-top: 1px solid var(--border);
 }
 .iex-library-field { flex: 0 1 auto; min-width: 0; margin-right: auto; }
-.iex-rest-field { flex: 0 0 auto; }
+.iex-rest-field { flex: 0 0 auto; --chevron-disc: 0px; --chevron-fill: transparent; --chevron-open: var(--accent); }
 .iex-rest-field .custom-select-wrap { width: auto; min-width: 0; max-width: 100%; }
 :root .iex-library-trigger.button,
 :root .iex-rest-field .custom-select-trigger,

@@ -61,9 +61,6 @@
   pointer-events: none;
   border: 0;
   z-index: 0;
-  transition: transform var(--motion-panel) var(--motion-ease),
-              width var(--motion-panel) var(--motion-ease),
-              height var(--motion-panel) var(--motion-ease);
 }
 
 :root[data-theme=light] .app-shell > .sidebar .selection-indicator-marker {
@@ -386,9 +383,14 @@
     box-shadow: var(--shadow-raised);
   }
 
+  /* The rail's button is a disc already, so its icon is not. */
   .app-shell > .sidebar .sidebar-action .sidebar-action-icon {
     width: 22px;
     height: 22px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: var(--on-accent);
   }
 
   .app-shell > .sidebar .sidebar-action .sidebar-action-label {

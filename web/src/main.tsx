@@ -23,4 +23,9 @@ if (isNative()) document.documentElement.dataset.shell = 'android';
 trackInputModality();
 syncSkeletonShimmer();
 installPointerCaptureGuard();
+// How controls answer a press is decoration, so it waits until the page is up rather than adding to
+// what the first paint loads; controls work the same without it.
+window.addEventListener('load', () => window.setTimeout(() => {
+  void import('./lib/pressMotion').then(motion => motion.installPressMotion(), () => undefined);
+}, 300), { once: true });
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>);

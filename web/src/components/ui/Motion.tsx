@@ -4,9 +4,11 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type ReactNode
+  type ReactNode,
+  type RefObject
 } from 'react';
 
+import { glideTo } from '../../lib/glide';
 import { endSkeletonHandoff } from '../../lib/skeletonHandoff';
 
 const fallbackEase = 'cubic-bezier(.2,.8,.2,1)';
@@ -222,6 +224,52 @@ export function MotionPanel({
   );
 }
 
+const GLIDE_MS = 360;
+
+/// Keeps a marker on the chosen one of its container's items. Choosing another glides it there
+/// (lib/glide.ts); a change of layout (a resize, returning from another app) puts it straight on its
+/// item, so a transient measurement never visibly bounces.
+export function useSelectionMarker(root: RefObject<HTMLElement | null>, marker: RefObject<HTMLElement | null>, active: string | undefined, reduced: boolean) {
+  const placed = useRef(false);
+
+  useLayoutEffect(() => {
+    const container = root.current;
+    const indicator = marker.current;
+    if (!container || !indicator) return;
+
+    const measure = (glide: boolean) => {
+      const selected = [...container.querySelectorAll<HTMLElement>('[data-selection-key]')].find(
+        (element) => element.dataset.selectionKey === active
+      );
+      indicator.hidden = !selected;
+      if (!selected) { placed.current = false; return; }
+      const box = { left: selected.offsetLeft, top: selected.offsetTop, width: selected.offsetWidth, height: selected.offsetHeight };
+      glideTo(indicator, box, glide && placed.current && !reduced ? GLIDE_MS : null);
+      placed.current = true;
+    };
+    // The observer also reports once on being attached, which must not cut a glide short.
+    const sizeNow = () => `${container.offsetWidth}x${container.offsetHeight}`;
+    let measured = sizeNow();
+    let frame = 0;
+    const scheduleMeasure = () => {
+      if (sizeNow() === measured) return;
+      measured = sizeNow();
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(false); });
+    };
+
+    measure(true);
+    const observer = new ResizeObserver(scheduleMeasure);
+    observer.observe(container);
+    window.addEventListener('resize', scheduleMeasure);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', scheduleMeasure);
+    };
+  }, [active, marker, reduced, root]);
+}
+
 export function SelectionIndicator({
   active,
   className = '',
@@ -243,50 +291,7 @@ export function SelectionIndicator({
   const marker = useRef<HTMLSpanElement>(null);
   const reduced = useReducedMotion();
 
-  useLayoutEffect(() => {
-    const container = root.current;
-    const indicator = marker.current;
-    if (!container || !indicator) return;
-
-    const measure = (animate = true) => {
-      const selected = [...container.querySelectorAll<HTMLElement>('[data-selection-key]')].find(
-        (element) => element.dataset.selectionKey === active
-      );
-
-      indicator.hidden = !selected;
-      if (!selected) return;
-
-      const width = selected.offsetWidth;
-      const height = selected.offsetHeight;
-      const left = selected.offsetLeft;
-      const top = selected.offsetTop;
-      // A layout change (resize, returning from another app) puts the marker straight on its item;
-      // only choosing another item slides it, so a transient measurement never visibly bounces.
-      if (!animate) indicator.style.transition = 'none';
-      indicator.style.width = `${width}px`;
-      indicator.style.height = `${height}px`;
-      indicator.style.transform = `translate(${left}px, ${top}px)`;
-      if (!animate) {
-        void indicator.offsetWidth;
-        indicator.style.transition = '';
-      }
-    };
-
-    measure();
-    let frame = 0;
-    const scheduleMeasure = () => {
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(false); });
-    };
-    const observer = new ResizeObserver(scheduleMeasure);
-    observer.observe(container);
-    window.addEventListener('resize', scheduleMeasure);
-
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', scheduleMeasure);
-    };
-  }, [active]);
+  useSelectionMarker(root, marker, active, reduced);
 
   return (
     <div

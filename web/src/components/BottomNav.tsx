@@ -65,7 +65,7 @@ export function BottomNav({ tab, onTab, action, actionBusy, onAction, actionProg
           onPointerEnter={() => prefetchView(action === 'start' ? 'workoutPreview' : 'workout')}
           onClick={onAction}
         >
-          <ActionIcon size={24} strokeWidth={2.4} aria-hidden="true" />
+          <ActionIcon size={24} strokeWidth={2.4} fill={action === 'start' ? 'currentColor' : 'none'} aria-hidden="true" />
           {resuming && <span className="bottom-nav-action-progress" aria-hidden="true">
             <span style={{ transform: `scaleX(${Math.min(1, Math.max(0, actionProgress ?? 0))})` }} />
           </span>}

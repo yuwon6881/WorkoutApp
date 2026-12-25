@@ -1,4 +1,5 @@
-/* Switch: the track fills with the accent when on and the thumb slides with the shared control timing. */
+/* Switch: the track fills with the accent when on, the thumb leans into the press and slides across,
+   and a check draws itself on it, so on and off differ by more than colour. */
 .switch {
   display: inline-grid;
   place-items: center;
@@ -27,13 +28,28 @@
   position: absolute;
   top: 2px;
   left: 2px;
+  display: grid;
+  place-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
+  border-radius: 10px;
+  color: var(--accent);
   background: var(--surface);
   box-shadow: 0 1px 3px var(--overlay);
-  transition: transform var(--motion-panel) var(--motion-spring), background-color var(--motion-control) ease;
+  transition: transform var(--motion-panel) var(--motion-spring), width var(--motion-control) var(--motion-ease), background-color var(--motion-control) ease;
 }
+
+.switch-thumb > svg {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  opacity: 0;
+  transition: stroke-dashoffset var(--motion-panel) var(--motion-ease), opacity var(--motion-control) ease;
+}
+
+.switch[aria-checked='true'] .switch-thumb > svg { stroke-dashoffset: 0; opacity: 1; }
+
+.switch:is(:active, [data-pressed]):not(:disabled) .switch-thumb { width: 25px; }
+.switch[aria-checked='true']:is(:active, [data-pressed]):not(:disabled) .switch-thumb { transform: translateX(13px); }
 
 :root:not([data-theme=light]) .switch-thumb {
   background: var(--text);
@@ -73,5 +89,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .switch-track,
-  .switch-thumb { transition: none; }
+  .switch-thumb,
+  .switch-thumb > svg { transition: none; }
 }

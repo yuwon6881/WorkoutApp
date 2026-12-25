@@ -182,6 +182,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
       <div className="set-action-cell log-cell">
         <Button
           presentation="plain"
+          data-press="own"
           className={`set-log-checkbox ${set.done ? 'checked' : ''} ${locked ? 'paused-lock' : ''}`}
           aria-label={`${set.done ? 'Unlog' : 'Log'} ${exercise.name} set ${si + 1}${locked ? ' (workout paused)' : waiting ? ' (log earlier sets first)' : ''}`}
           aria-pressed={set.done}

@@ -2,6 +2,7 @@ import { useLayoutEffect, type CSSProperties, type HTMLAttributes, type PointerE
 import { createPortal } from 'react-dom';
 import { panelLeavesWithMotion } from './modalExit';
 import { PickerSheetBackdrop } from './PickerSheetBackdrop';
+import { usePanelHighlight } from './usePanelHighlight';
 import { useScrollEdges } from './useScrollEdges';
 import { useSheetDrag } from './useSheetDrag';
 import './FloatingPanel.css';
@@ -25,6 +26,7 @@ export function FloatingPanel({ panelRef, scrollRef, portalTarget, sheet, style,
   children: ReactNode;
 }) {
   useScrollEdges(scrollRef);
+  const highlight = usePanelHighlight(scrollRef, attributes['aria-activedescendant']);
   const drag = useSheetDrag(panelRef, onClose);
 
   useLayoutEffect(() => {
@@ -53,7 +55,10 @@ export function FloatingPanel({ panelRef, scrollRef, portalTarget, sheet, style,
       onPointerCancel={own(drag.onPointerCancel)}
     >
       {sheet && <div className="picker-sheet-head" data-sheet-handle="" aria-hidden="true">{title}</div>}
-      <div ref={scrollRef} className="floating-panel-scroll">{children}</div>
+      <div ref={scrollRef} className="floating-panel-scroll">
+        {children}
+        <span ref={highlight} className="floating-panel-highlight" aria-hidden="true" />
+      </div>
     </div>
   </>, portalTarget);
 }

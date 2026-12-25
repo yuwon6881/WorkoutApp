@@ -270,12 +270,13 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
         />
       </div>
     </div>
-    <ChipScroller ariaLabel="Filter exercises by muscle" resetKey={muscles.join('|')}
+    <ChipScroller ariaLabel="Filter exercises by muscle" resetKey={muscles.join('|')} markerKey={muscle}
       leftLabel="Scroll muscle filters left" rightLabel="Scroll muscle filters right">
         {muscles.map(m => (
           <Button
             presentation="plain"
             key={m}
+            data-selection-key={m}
             className={`filter-chip ${muscle === m ? 'active' : ''}`}
             onClick={() => setMuscle(m)}
           >

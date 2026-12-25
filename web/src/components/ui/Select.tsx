@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Button } from './Button';
 import { FloatingPanel } from './FloatingPanel';
@@ -52,6 +52,10 @@ function SelectTrigger({ list, accessibleLabel, title, icon, disabled, text, isP
   sizer?: string;
 }) {
   const valueId = `${list.id}-value`;
+  // Another value slides into the field (motion.css); the one it opened with is simply there.
+  const [shown, setShown] = useState(text);
+  const [changed, setChanged] = useState(false);
+  if (typeof text === 'string' && text !== shown) { setShown(text); setChanged(true); }
   return <Button
     ref={list.triggerRef}
     presentation="plain"
@@ -64,7 +68,8 @@ function SelectTrigger({ list, accessibleLabel, title, icon, disabled, text, isP
   >
     <span className="custom-select-content">
       {icon && <span className="custom-select-icon" aria-hidden="true">{icon}</span>}
-      <span id={valueId} className={`custom-select-text ${isPlaceholder ? 'placeholder' : ''}`.trim()} data-sizer={sizer}>{text}</span>
+      <span key={typeof text === 'string' ? text : undefined} id={valueId} data-sizer={sizer}
+        className={['custom-select-text', isPlaceholder && 'placeholder', changed && 'value-arrives'].filter(Boolean).join(' ')}>{text}</span>
     </span>
     <ChevronDown size={16} className={`custom-select-chevron ${list.open ? 'rotated' : ''}`} aria-hidden="true" />
   </Button>;
@@ -94,7 +99,7 @@ function SelectList<T extends string | number>({ list, options, isSelected, labe
       {multiple && <span className="custom-select-box" aria-hidden="true">{selected && <Check size={13} strokeWidth={3} />}</span>}
       {option.icon && <span className="custom-select-item-icon" aria-hidden="true">{option.icon}</span>}
       <span className="custom-select-label">{option.label}</span>
-      {selected && !multiple && <Check size={16} className="custom-select-check" aria-hidden="true" />}
+      {selected && !multiple && <Check size={12} strokeWidth={3.4} className="custom-select-check" aria-hidden="true" />}
     </div>;
   };
 

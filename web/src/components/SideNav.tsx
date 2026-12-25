@@ -66,7 +66,7 @@ export function SideNav({
           onPointerEnter={() => prefetchView(action === 'start' ? 'workoutPreview' : 'workout')}
           onClick={onAction}
         >
-          <ActionIcon size={20} className="sidebar-action-icon" aria-hidden="true" />
+          <ActionIcon size={18} fill={action === 'choose' ? 'none' : 'currentColor'} className={`sidebar-action-icon ${action === 'choose' ? '' : 'icon-disc'}`.trim()} aria-hidden="true" />
           <span className="sidebar-action-label">{DOCK_ACTION_LABEL[action]}</span>
         </Button>
       </div>

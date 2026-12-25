@@ -37,7 +37,8 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
     offset, accountId, activeWorkoutId, refreshKey, weekFrom, weekTo, enabled: !unconfirmed
   });
   // Offline, a week that is not on this device is unknown rather than on its way.
-  const reading = initialLoading && !useServerOffline();
+  const serverOffline = useServerOffline();
+  const reading = initialLoading && !serverOffline;
   const [openError, setOpenError] = useState('');
   const calendarError = readError || openError;
   useEffect(() => setOpenError(''), [offset]);

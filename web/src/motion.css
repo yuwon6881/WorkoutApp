@@ -133,12 +133,52 @@
   }
 }
 
-/* A trailing arrow leans the way it points when its button is hovered. */
-@media (hover: hover) and (pointer: fine) {
-  .button:hover:not(:disabled) > .lucide-arrow-right,
-  .button:hover:not(:disabled) > .lucide-chevron-right {
-    transform: translateX(3px);
+/* A button's icon acts out what the button does, under the pointer and, on touch, for the length of
+   the press (lib/pressMotion.ts marks it): a plus turns, an arrow leans the way it points, a bin
+   tips. --go is 1 while that is happening. Each icon moves on rotate, translate or scale, so one that
+   also turns over with its menu (transform) keeps doing so. */
+:where(.button, .ui-menu-trigger, .ui-menu-item, .filter-nav-btn, .search-clear-btn) { --go: 0; }
+:where(.button, .ui-menu-trigger, .ui-menu-item, .filter-nav-btn, .search-clear-btn):hover:not(:disabled) { --go: 1; }
+:where(.button, .ui-menu-trigger, .ui-menu-item, .filter-nav-btn, .search-clear-btn)[data-pressed] { --go: 1; }
+:where(.button, .ui-menu-trigger, .ui-menu-item, .filter-nav-btn, .search-clear-btn) > :where(svg) {
+  transition: rotate var(--motion-panel) var(--motion-spring), translate var(--motion-panel) var(--motion-spring), scale var(--motion-panel) var(--motion-spring);
+}
+:where(.button, .search-clear-btn, .ui-menu-item) > :is(.lucide-plus, .lucide-x) { rotate: calc(var(--go) * 90deg); }
+.button > :is(.lucide-arrow-right, .lucide-chevron-right),
+.filter-nav-btn > .lucide-chevron-right { translate: calc(var(--go) * 3px); }
+.button > :is(.lucide-arrow-left, .lucide-chevron-left),
+.filter-nav-btn > .lucide-chevron-left { translate: calc(var(--go) * -3px); }
+:where(.button, .ui-menu-item) > :is(.lucide-log-out, .lucide-external-link) { translate: calc(var(--go) * 2px); }
+:where(.button, .ui-menu-item) > :is(.lucide-download, .lucide-arrow-down) { translate: 0 calc(var(--go) * 2px); }
+:where(.button, .ui-menu-item) > :is(.lucide-upload, .lucide-share-2, .lucide-arrow-up) { translate: 0 calc(var(--go) * -2px); }
+.button > .lucide-play { scale: calc(1 + var(--go) * .14); }
+.button > .lucide-settings { rotate: calc(var(--go) * 60deg); }
+.button > .lucide-sparkles { rotate: calc(var(--go) * 14deg); scale: calc(1 + var(--go) * .1); }
+:where(.button, .ui-menu-item) > :is(.lucide-refresh-cw, .lucide-rotate-cw) { rotate: calc(var(--go) * 90deg); }
+:where(.button, .ui-menu-item) > :is(.lucide-rotate-ccw, .lucide-undo-2, .lucide-history) { rotate: calc(var(--go) * -50deg); }
+:where(.button, .ui-menu-item) > :is(.lucide-trash-2, .lucide-pencil) { rotate: calc(var(--go) * -10deg); }
+
+/* A newly chosen value slides into its field. */
+@keyframes value-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+}
+.value-arrives { animation: value-arrive 260ms var(--motion-spring); }
+
+/* A fold opens and closes by its height where the browser can animate to it, and at once where not. */
+@supports (interpolate-size: allow-keywords) and selector(::details-content) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    /* Focus rings inside reach a little past the content. */
+    overflow-clip-margin: 6px;
+    opacity: 0;
+    transition: height var(--motion-panel) var(--motion-ease), opacity var(--motion-control) ease, content-visibility var(--motion-panel) allow-discrete;
   }
+  details[open]::details-content { height: auto; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content { transition: none; }
 }
 
 /* A toast rises into place with a slight overshoot instead of appearing. */

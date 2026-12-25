@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+// How the shared controls move. Everything else in the suite runs with motion reduced.
+test.use({ reducedMotion: 'no-preference' });
+
+const scaleOf = (control: Locator) => control.evaluate(element => getComputedStyle(element).scale);
+const centre = async (control: Locator) => {
+  const box = (await control.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
+};
+
+async function openExercises(page: Page) {
+  await page.goto('/exercises');
+  await expect(page.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
+  // The press motion loads once the page is up.
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('pressMotion')));
+  await page.waitForTimeout(400);
+}
+
+test('a button sinks under a press, springs back, and is still pressed at its very edge', async ({ page }) => {
+  await openExercises(page);
+  const create = page.getByRole('button', { name: 'Create exercise' });
+  const { x, y, box } = await centre(create);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect.poll(() => scaleOf(create)).toMatch(/^0\.9/);
+  await page.mouse.move(x, box.y + box.height + 60);
+  await page.mouse.up();
+  await expect.poll(() => scaleOf(create)).toBe('none');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Shrinking here would move the edge out from under the pointer and lose the click.
+  await page.mouse.move(box.x + 1, y);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  expect(await scaleOf(create)).toBe('none');
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Create custom exercise' })).toBeVisible();
+});
+
+test('nothing sinks for someone who asked for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openExercises(page);
+  const create = page.getByRole('button', { name: 'Create exercise' });
+  const { x, y } = await centre(create);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  expect(await scaleOf(create)).toBe('none');
+  await page.mouse.up();
+});
+
+test('one fill follows the pointed-at row of a dropdown and lands on it exactly', async ({ page }) => {
+  await openExercises(page);
+  await page.getByRole('button', { name: 'Filter exercise category' }).click();
+  const list = page.getByRole('listbox', { name: 'Filter exercise category' });
+  const fill = list.locator('.floating-panel-highlight');
+  await expect(list).toBeVisible();
+  const covers = (row: Locator) => expect.poll(async () => {
+    const [over, under] = [await fill.boundingBox(), await row.boundingBox()];
+    return Math.abs(over!.y - under!.y) < 1 && Math.abs(over!.height - under!.height) < 1 && Math.abs(over!.width - under!.width) < 1;
+  }).toBe(true);
+
+  await covers(list.getByRole('option', { selected: true }));
+  await list.getByRole('option').nth(3).hover();
+  await covers(list.getByRole('option').nth(3));
+  await page.keyboard.press('ArrowUp');
+  await covers(list.getByRole('option').nth(2));
+});
+
+test('a menu opened with the pointer offers no row until one is pointed at or reached by key', async ({ page }) => {
+  await page.goto('/workouts');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Add a workout or program' });
+  const fill = menu.locator('.floating-panel-highlight');
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await expect(fill).not.toHaveAttribute('data-shown');
+  await page.keyboard.press('ArrowDown');
+  await expect(fill).toHaveAttribute('data-shown');
+});
+
+test('the muscle filter\'s fill settles on the chosen chip', async ({ page }) => {
+  await openExercises(page);
+  const chip = page.getByRole('group', { name: 'Filter exercises by muscle' }).getByRole('button').nth(2);
+  await chip.click();
+  await expect.poll(async () => {
+    const [marker, chosen] = [await page.locator('.chip-marker').boundingBox(), await chip.boundingBox()];
+    return Math.abs(marker!.x - chosen!.x) < 1 && Math.abs(marker!.width - chosen!.width) < 1;
+  }).toBe(true);
+});

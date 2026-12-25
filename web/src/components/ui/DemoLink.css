@@ -38,10 +38,6 @@
   }
 }
 
-.exercise-demo-pill:active {
-  transform: scale(0.98);
-}
-
 .exercise-demo-pill:focus-visible {
   outline: none;
   border-color: var(--accent);
@@ -53,8 +49,7 @@
     transition: none;
     transform: none;
   }
-  .exercise-demo-pill:hover,
-  .exercise-demo-pill:active {
+  .exercise-demo-pill:hover {
     transform: none;
   }
 }

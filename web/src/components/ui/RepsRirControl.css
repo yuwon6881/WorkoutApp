@@ -61,10 +61,10 @@
   font-size: 24px !important;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  transition: background-color 120ms ease, transform 100ms ease;
+  transition: background-color 120ms ease;
 }
 .reps-entry-keypad .reps-key.button:hover:not(:disabled) { background: var(--surface-hover); }
-.reps-entry-keypad .reps-key.button:active:not(:disabled) { transform: scale(.95); background: var(--surface-hover); }
+.reps-entry-keypad .reps-key.button:active:not(:disabled) { background: var(--surface-hover); }
 .reps-entry-keypad .reps-key:nth-child(1) { grid-area: k1; }
 .reps-entry-keypad .reps-key:nth-child(2) { grid-area: k2; }
 .reps-entry-keypad .reps-key:nth-child(3) { grid-area: k3; }
@@ -95,6 +95,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .reps-entry-keypad .reps-key.button { transition: none; }
-  .reps-entry-keypad .reps-key.button:active:not(:disabled) { transform: none; }
 }
 .reps-rir-entry > p .reps-entry-hint { display: block; margin-top: 2px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }

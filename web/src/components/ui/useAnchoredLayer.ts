@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react';
+import { restingBox } from '../../lib/restingBox';
 
 export type AnchoredLayerOptions = {
   open: boolean;
@@ -170,7 +171,7 @@ export function useAnchoredLayer({
     const layer = layerRef.current;
     if (!trigger || !layer) return;
 
-    const triggerRect = trigger.getBoundingClientRect();
+    const triggerRect = restingBox(trigger);
     const viewportPadding = 8;
     const availableBelow = Math.max(0, window.innerHeight - triggerRect.bottom - viewportPadding);
     const availableAbove = Math.max(0, triggerRect.top - viewportPadding);

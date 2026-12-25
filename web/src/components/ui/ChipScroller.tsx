@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from './Button';
-import { useReducedMotion } from './Motion';
+import { useReducedMotion, useSelectionMarker } from './Motion';
 import { readHorizontalOverflow } from '../useHorizontalOverflow';
 
 /// Builds the nav wrapper classes so overflowing strips only show relevant arrows and fade hidden edges.
@@ -17,6 +17,7 @@ export function ChipScroller({
   children,
   resetKey = '',
   activeKey,
+  markerKey,
   role = 'group',
   leftLabel = 'Scroll filters left',
   rightLabel = 'Scroll filters right'
@@ -26,12 +27,17 @@ export function ChipScroller({
   resetKey?: string;
   /// The selected chip's identity: when it changes, the strip scrolls just far enough to show it.
   activeKey?: string | number;
+  /// Fills the chip whose `data-selection-key` this is with one marker that glides between chips,
+  /// instead of each chip filling itself.
+  markerKey?: string;
   role?: 'group' | 'tablist';
   leftLabel?: string;
   rightLabel?: string;
 }) {
   const chipsRef = useRef<HTMLDivElement>(null);
+  const markerRef = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
+  useSelectionMarker(chipsRef, markerRef, markerKey, reducedMotion);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
@@ -85,7 +91,7 @@ export function ChipScroller({
     const element = chipsRef.current;
     if (!element) return;
     const view = element.getBoundingClientRect();
-    const chips = [...element.children].map(chip => chip.getBoundingClientRect());
+    const chips = [...element.children].filter(chip => chip !== markerRef.current).map(chip => chip.getBoundingClientRect());
     const page = Math.max(element.clientWidth * 0.85, 120);
     let delta = direction === 'right' ? page : -page;
     if (direction === 'right') {
@@ -107,6 +113,7 @@ export function ChipScroller({
     </Button>
     <div className="filter-chips" ref={chipsRef} role={role} aria-label={ariaLabel}>
       {children}
+      {markerKey !== undefined && <span ref={markerRef} className="selection-indicator-marker chip-marker" aria-hidden="true" />}
     </div>
     <Button presentation="plain" className="filter-nav-btn" aria-label={rightLabel}
       disabled={!canScrollRight} onClick={() => scroll('right')}>

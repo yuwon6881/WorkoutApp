@@ -41,7 +41,7 @@ export function PlannedWorkoutHero({ name, eyebrow, counts, muscles, plan, onSta
         <WorkoutFigure muscles={muscles} />
         {plan}
         <Button variant="primary" className="hero-action-btn hero-start" aria-label={`Start workout, ${name}`} onClick={onStart}>
-          <Play size={18} fill="currentColor" aria-hidden="true" />Start workout
+          <Play size={13} fill="currentColor" className="icon-disc" aria-hidden="true" />Start workout
         </Button>
       </div>
     </section>

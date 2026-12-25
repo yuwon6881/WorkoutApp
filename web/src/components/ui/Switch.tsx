@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import './Switch.css';
 
 /// An on/off preference. It is a button with the switch role rather than a checkbox so it keeps the
@@ -20,7 +21,7 @@ export function Switch({ checked, onChange, label, describedBy, disabled = false
       disabled={disabled}
       onClick={() => onChange(!checked)}
     >
-      <span className="switch-track" aria-hidden="true"><span className="switch-thumb" /></span>
+      <span className="switch-track" aria-hidden="true"><span className="switch-thumb"><Check size={12} strokeWidth={3.4} /></span></span>
     </button>
   );
 }

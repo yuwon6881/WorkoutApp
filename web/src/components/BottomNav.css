@@ -49,7 +49,6 @@
   /* The marker spans the whole tab so it can follow it; only the bar on the top edge is drawn. */
   background: transparent;
   pointer-events: none;
-  transition: transform var(--motion-panel) var(--motion-ease), width var(--motion-panel) var(--motion-ease), height var(--motion-panel) var(--motion-ease);
 }
 
 .bottom-nav .selection-indicator-marker::before {
@@ -63,8 +62,6 @@
   border-radius: 0 0 3px 3px;
   background: var(--accent);
 }
-
-[data-motion-reduced] .bottom-nav .selection-indicator-marker { transition: none; }
 
 .bottom-nav-track > .bottom-nav-item.button {
   position: relative;
@@ -132,8 +129,6 @@
   border-radius: 17px;
   box-shadow: none;
 }
-
-.bottom-nav-track > .bottom-nav-action.button:active:not(:disabled) { transform: scale(0.94); }
 
 /* The top bar's Ask AI and Settings icons mark their open screen the way the tabs below do. */
 .topbar .settings-icon.selected,

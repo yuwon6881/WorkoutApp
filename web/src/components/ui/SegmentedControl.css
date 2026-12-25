@@ -52,6 +52,7 @@
   color: var(--text);
   font-weight: 700;
 }
+.segmented > .button.is-selected > svg { color: var(--accent); }
 
 @media (max-width: 1023px) {
   .segmented > .button { min-height: 44px; }

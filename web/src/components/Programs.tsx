@@ -198,7 +198,7 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
       <div className="page-heading">
         <h1 data-page-heading tabIndex={-1}>Workouts</h1>
         <div className="heading-actions">
-          {onStartEmpty && !hasActiveWorkout && <Button onClick={onStartEmpty}><Play size={16} />Empty workout</Button>}
+          {onStartEmpty && !hasActiveWorkout && <Button onClick={onStartEmpty}><Play size={15} fill="currentColor" />Empty workout</Button>}
           <MenuButton label="Add a workout or program" text="New" variant="primary" icon={<Plus size={17} />}>
             <MenuItem onClick={() => open()}><Dumbbell size={14} />New workout</MenuItem>
             <MenuItem onClick={() => setBuilding(true)}><Plus size={14} />New program</MenuItem>

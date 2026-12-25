@@ -16,6 +16,9 @@
 }
 
 .set-type-select.custom-select-wrap {
+  --chevron-disc: 0px;
+  --chevron-fill: transparent;
+  --chevron-open: currentColor;
   display: inline-flex;
   flex: 0 0 auto;
   justify-self: start;

@@ -20,6 +20,7 @@
 /* The scrollbar's own width stands in for the trailing padding, so a list that scrolls is exactly as
    wide as one that does not and its rows never sit off centre. */
 .floating-panel-scroll {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   padding: 6px 0 6px 6px;
@@ -55,10 +56,36 @@
   mask-image: linear-gradient(to bottom, transparent, #000 26px, #000 calc(100% - 26px), transparent);
 }
 
-/* It opens with a short lift away from its trigger, whichever side of it there was room on. */
-.floating-panel:not(.picker-sheet) { animation: menu-lift var(--motion-control) var(--motion-ease); }
+/* The one fill behind whichever row is pointed at (usePanelHighlight.ts). */
+.floating-panel-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 9px;
+  background: var(--surface-hover);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-control) ease, background-color var(--motion-control) ease;
+}
+.floating-panel-highlight[data-shown] { opacity: 1; }
+.floating-panel-highlight[data-destructive] { background: var(--red-soft); }
+
+/* It opens out of the corner it shares with its trigger, whichever side of it there was room on,
+   and its first rows follow one after another. */
+.floating-panel:not(.picker-sheet) { animation: menu-lift 260ms var(--motion-spring); }
 @keyframes menu-lift {
-  from { opacity: 0; transform: translateY(var(--layer-lift, -4px)) scale(.98); }
+  from { opacity: 0; transform: translateY(var(--layer-lift, -4px)) scale(.92); }
+  45% { opacity: 1; }
+}
+.floating-panel-scroll > :nth-child(-n+9):not(.floating-panel-highlight) { animation: row-arrive 240ms var(--motion-ease) backwards; }
+.floating-panel-scroll > :nth-child(2) { animation-delay: 16ms; }
+.floating-panel-scroll > :nth-child(3) { animation-delay: 32ms; }
+.floating-panel-scroll > :nth-child(4) { animation-delay: 46ms; }
+.floating-panel-scroll > :nth-child(5) { animation-delay: 58ms; }
+.floating-panel-scroll > :nth-child(n+6) { animation-delay: 68ms; }
+@keyframes row-arrive {
+  from { opacity: 0; transform: translateY(calc(var(--layer-lift, -4px) * 1.5)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .floating-panel:not(.picker-sheet) { animation: none; }

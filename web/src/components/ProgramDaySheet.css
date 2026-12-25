@@ -218,6 +218,9 @@
   border-top: 1px solid var(--border);
 }
 .gym-switcher-quiet .custom-select-wrap.custom-select-wrap {
+  --chevron-disc: 0px;
+  --chevron-fill: transparent;
+  --chevron-open: var(--accent);
   width: 100%;
   min-width: 0;
   max-width: 100%;
