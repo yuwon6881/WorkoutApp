@@ -1,5 +1,5 @@
 import type { Exercise, LoggedSet, Session, SessionExercise, SetPrescription, Unit } from '../types';
-import { loadEntryFor, type LoadEntry } from './resistanceVariant';
+import { isExternalAssisted, loadEntryFor, type LoadEntry } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { effortPatch, effortValue, isUnplannedWorkout, loadIsEditable } from './workoutDraft';
 import { setKind, type SetKind } from './workoutSetTypes';
@@ -203,7 +203,8 @@ export function withLiveAdjustment(
   const exercise = draft.exercises[exerciseIndex];
   if (!exercise || isUnplannedWorkout(draft) || isTimedExercise(exercise)) return draft;
   if (setIndex !== null && (!(exercise.sets[setIndex]?.done || unlogged) || !steerable(exercise, setIndex))) return draft;
-  const entry = loadEntryFor(exercise);
+  // An external assisted machine adjusts reps only; its help value is never re-aimed automatically.
+  const entry: LoadEntry = isExternalAssisted(exercise) ? 'none' : loadEntryFor(exercise);
   const reading: Reading = { entry, referenceKg: draft.bodyWeight?.referenceKg, trackRir };
   const axis = loadAxisFor(entry, reading.referenceKg, grid);
   // A changed increment (regrid) moves untouched sets onto the new step: each set is aimed

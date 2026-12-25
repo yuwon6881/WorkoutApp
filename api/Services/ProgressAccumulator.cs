@@ -49,7 +49,7 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
                     // Timed work counts as a set, but seconds are neither reps nor load volume.
                     if (set.DurationSeconds is not null) continue;
                     var load = exercise.LoadModel == LoadModels.FullBodyweight ? set.SystemLoadKg
-                        : exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null ? set.WeightKg : null;
+                        : exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null && !IsExternalHelp(exercise, set) ? set.WeightKg : null;
                     if (load is { } value && set.Reps is { } reps)
                     {
                         var volume = value * reps;
@@ -78,6 +78,9 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
         weekWorkingSets
     };
 
+    private static bool IsExternalHelp(SessionExercise exercise, CompletedSet set)
+        => exercise.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(exercise.LoadModel, set.ResistanceMode, exercise.NameSnapshot);
+
     private sealed class ExerciseAggregate(Guid? id, string name)
     {
         public int Sessions;
@@ -91,7 +94,7 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
 
         public void AddVolume(SessionExercise exercise, CompletedSet set)
         {
-            if (exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null && set.WeightKg is { } load)
+            if (exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null && !IsExternalHelp(exercise, set) && set.WeightKg is { } load)
             {
                 externalCount++;
                 if (set.Reps is { } reps)
@@ -107,6 +110,11 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
         {
             AddVolume(exercise, set);
             if (set.Reps is { } reps) repPr = Math.Max(repPr ?? reps, reps);
+            if (IsExternalHelp(exercise, set))
+            {
+                if (set.WeightKg is { } help) assistance = Math.Min(assistance ?? help, help);
+                return;
+            }
             if (exercise.LoadModel == LoadModels.External && set.SystemLoadKg is null && set.WeightKg is { } load)
             {
                 if (heaviest == null || load > heaviest || load == heaviest && (set.Reps ?? int.MinValue) > (heaviestReps ?? int.MinValue))

@@ -41,12 +41,12 @@ public sealed partial class WorkoutService
             var previous = histories.GetValueOrDefault(historyKey) ?? [];
             var lastTrained = ProgressionLayoff.Newest(previous.Values.SelectMany(exposures => exposures));
             var step = plan.ExerciseId is { } id2 && info.TryGetValue(id2, out var found) ? found.StepKg : Progression.DefaultStep(userUnit);
-            if (previewLoads is not null && loadModel == LoadModels.External)
+            if (previewLoads is not null && loadModel == LoadModels.External && !ResistanceVariant.LoadIsHelp(loadModel, ResistanceModes.External, resolvedName))
             {
                 var available = plan.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null;
                 previewLoads.Add(exercise.Id, new LoadOptions(step, AvailableLoadsKg: available));
             }
-            var oneRepMax = OneRepMaxFor(prescription, loadModel, previous.Values.SelectMany(rows => rows));
+            var oneRepMax = OneRepMaxFor(prescription, loadModel, resolvedName, previous.Values.SelectMany(rows => rows));
             var workingOrdinal = 0;
             // Timed holds are measured in seconds; the rep-based progression has nothing honest to suggest.
             var isTimed = plan.ExerciseId is { } timedId && timed.ContainsKey(timedId);
@@ -76,7 +76,8 @@ public sealed partial class WorkoutService
                 {
                     var timedLoad = NoHeavierThanBefore(planSet, resistanceMode,
                         TimedStartLoad(planSet, exposures, resistanceMode, lastTrained,
-                            TimedGrid(plan.ExerciseId is { } timedLoadId ? info.GetValueOrDefault(timedLoadId) : null)), previousTimed);
+                            TimedGrid(plan.ExerciseId is { } timedLoadId ? info.GetValueOrDefault(timedLoadId) : null), loadModel, resolvedName),
+                        previousTimed, ResistanceVariant.LoadIsHelp(loadModel, resistanceMode, resolvedName));
                     previousTimed = new TimedLoad(planSet, resistanceMode, timedLoad);
                     db.Sets.Add(new CompletedSet
                     {
@@ -89,8 +90,8 @@ public sealed partial class WorkoutService
                 var availableLoads = plan.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null;
                 var suggestion = Progression.ForPrescription(planSet, NoHeavierThanBefore(planSet,
                     PlanWorkingSet(planSet, previous, workingOrdinal, contextResult.Mode, step, contextResult, resistanceMode,
-                        loadModel, bodyWeight, availableLoads, lastTrained, oneRepMax, straightPlan, straightSuggestion),
-                    previousOfKind));
+                        loadModel, bodyWeight, availableLoads, lastTrained, oneRepMax, straightPlan, straightSuggestion, resolvedName),
+                    previousOfKind, ResistanceVariant.LoadIsHelp(loadModel, resistanceMode, resolvedName)));
                 if (SetTechniques.Of(planSet) is null) (straightSuggestion, straightPlan) = (suggestion, planSet);
                 previousOfKind[KindOf(planSet)] = new PlannedSuggestion(planSet, suggestion);
                 firstSuggestion ??= suggestion;

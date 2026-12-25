@@ -337,6 +337,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         summary.HasIndex(x => new { x.UserId, x.ExerciseId, x.FinishedAt });
         summary.HasIndex(x => new { x.UserId, x.SessionId });
         summary.Property(x => x.RowRir).HasMaxLength(4);
+        summary.Property(x => x.LoadModel).HasMaxLength(32).HasDefaultValue(LoadModels.External);
         var repBest = m.Entity<ExerciseSessionRepBest>();
         repBest.HasKey(x => new { x.UserId, x.ExerciseId, x.Target, x.SessionId });
         repBest.HasQueryFilter(x => x.UserId == CurrentUser);

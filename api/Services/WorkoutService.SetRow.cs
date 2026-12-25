@@ -39,9 +39,9 @@ public sealed partial class WorkoutService
     /// since more assistance is easier, and loadless sets keep their own reps (a later set aiming
     /// for more reps than a fatigued earlier one is how carried-over fatigue is answered).
     private static SetProgressionSuggestion NoHeavierThanBefore(SetPrescription prescription, SetProgressionSuggestion own,
-        IReadOnlyDictionary<string, PlannedSuggestion> previousOfKind)
+        IReadOnlyDictionary<string, PlannedSuggestion> previousOfKind, bool loadIsHelp = false)
     {
-        if (!previousOfKind.TryGetValue(KindOf(prescription), out var earlier)) return own;
+        if (loadIsHelp || !previousOfKind.TryGetValue(KindOf(prescription), out var earlier)) return own;
         var previous = earlier.Suggestion;
         if (own.ResistanceMode != previous.ResistanceMode || !CappableMode(own.ResistanceMode) ||
             own.SuggestedLoadKg is not { } load || previous.SuggestedLoadKg is not { } before || load < before ||
@@ -102,8 +102,8 @@ public sealed partial class WorkoutService
 
     /// The timed counterpart: a loaded hold or carry starts no heavier than the like-prescribed
     /// timed set before it in the row.
-    private static double? NoHeavierThanBefore(SetPrescription prescription, string resistanceMode, double? load, TimedLoad? previous)
-        => previous is { LoadKg: { } before } && load is { } own && own > before && previous.ResistanceMode == resistanceMode &&
+    private static double? NoHeavierThanBefore(SetPrescription prescription, string resistanceMode, double? load, TimedLoad? previous, bool loadIsHelp = false)
+        => !loadIsHelp && previous is { LoadKg: { } before } && load is { } own && own > before && previous.ResistanceMode == resistanceMode &&
            CappableMode(resistanceMode) && PrescribedAlike(previous.Plan, prescription)
             ? before : load;
 

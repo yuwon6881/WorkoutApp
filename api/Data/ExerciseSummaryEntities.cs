@@ -14,6 +14,8 @@ public sealed class ExerciseSessionSummary
     /// the workout marks it pending, which rewrites this copy.
     public DateTime FinishedAt { get; set; }
     public int Version { get; set; }
+    /// The load model the workout was logged with, so records only read summaries matching the exercise's current model.
+    public string LoadModel { get; set; } = Domain.LoadModels.External;
     /// Completed working sets; a row with none is kept only for the clearable-set count.
     public int WorkingSets { get; set; }
     /// Every set of the exercise in the workout, logged or not, warm-ups included.

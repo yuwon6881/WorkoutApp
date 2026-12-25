@@ -52,7 +52,8 @@ public sealed partial class WorkoutService
                 var timedPlan = timedPrescriptions.ElementAtOrDefault(set.Position) ?? new SetPrescription(null, null, null, null, null, null, null);
                 if (!set.Done)
                     set.WeightKg = NoHeavierThanBefore(timedPlan, set.ResistanceMode, TimedStartLoad(timedPlan,
-                        timedHistory.GetValueOrDefault(timedOrdinal) ?? [], set.ResistanceMode, timedLast, timedLoads), previousTimed);
+                        timedHistory.GetValueOrDefault(timedOrdinal) ?? [], set.ResistanceMode, timedLast, timedLoads, loadModel, exercise.NameSnapshot),
+                        previousTimed, ResistanceVariant.LoadIsHelp(loadModel, set.ResistanceMode, exercise.NameSnapshot));
                 previousTimed = new TimedLoad(timedPlan, set.ResistanceMode, set.WeightKg);
             }
             return;
@@ -67,7 +68,7 @@ public sealed partial class WorkoutService
         var step = exercise.ExerciseId is { } id && info.TryGetValue(id, out var found) ? found.StepKg : Progression.DefaultStep(userUnit);
         var histories = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct, session.GymProfileId);
         var lastTrained = ProgressionLayoff.Newest(histories.Values.SelectMany(exposures => exposures));
-        var oneRepMax = OneRepMaxFor(prescriptions, exercise.LoadModel, histories.Values.SelectMany(rows => rows));
+        var oneRepMax = OneRepMaxFor(prescriptions, exercise.LoadModel, exercise.NameSnapshot, histories.Values.SelectMany(rows => rows));
         var workingOrdinal = 0; SetProgressionSuggestion? first = null; SetProgressionSuggestion? straight = null;
         SetPrescription? straightPlan = null;
         var previousOfKind = new Dictionary<string, PlannedSuggestion>();
@@ -83,8 +84,8 @@ public sealed partial class WorkoutService
             var availableLoads = exercise.ExerciseId is { } loadId ? info.GetValueOrDefault(loadId)?.AvailableLoadsKg : null;
             var suggestion = Progression.ForPrescription(prescription, NoHeavierThanBefore(prescription,
                 PlanWorkingSet(prescription, histories, workingOrdinal, result.Mode, step, result, mode, loadModel, bodyWeight,
-                    availableLoads, lastTrained, oneRepMax, straightPlan, straight),
-                previousOfKind));
+                    availableLoads, lastTrained, oneRepMax, straightPlan, straight, exercise.NameSnapshot),
+                previousOfKind, ResistanceVariant.LoadIsHelp(loadModel, mode, exercise.NameSnapshot)));
             if (SetTechniques.Of(prescription) is null) (straight, straightPlan) = (suggestion, prescription);
             previousOfKind[KindOf(prescription)] = new PlannedSuggestion(prescription, suggestion);
             set.WeightKg = suggestion.SuggestedLoadKg; set.SystemLoadKg = suggestion.SuggestedSystemLoadKg;
@@ -103,8 +104,9 @@ public sealed partial class WorkoutService
 
     /// The one-rep max a percentage-based plan needs, or null when no set of it prints a percentage, so
     /// ordinary programs never pay for the estimate.
-    private static double? OneRepMaxFor(IEnumerable<SetPrescription> plan, string loadModel, IEnumerable<SetExposure> history)
-        => loadModel == LoadModels.External && plan.Any(set => !set.Warmup && !PercentageLoad.IsRelative(set) && PercentageLoad.Parse(set.LoadText) is not null)
+    private static double? OneRepMaxFor(IEnumerable<SetPrescription> plan, string loadModel, string exerciseName, IEnumerable<SetExposure> history)
+        => loadModel == LoadModels.External && !ResistanceVariant.LoadIsHelp(loadModel, ResistanceModes.External, exerciseName)
+            && plan.Any(set => !set.Warmup && !PercentageLoad.IsRelative(set) && PercentageLoad.Parse(set.LoadText) is not null)
             ? PercentageLoad.EstimateOneRepMax(history, DateTime.UtcNow)
             : null;
 
@@ -116,13 +118,13 @@ public sealed partial class WorkoutService
         Dictionary<int, List<SetExposure>> histories, int workingOrdinal, string mode, double step,
         NutritionContextResult context, string resistanceMode, string loadModel, BodyWeightSnapshot? bodyWeight,
         IReadOnlyList<double>? availableLoads, DateTime? lastTrained, double? oneRepMax,
-        SetPrescription? straightPlan, SetProgressionSuggestion? straightSuggestion)
+        SetPrescription? straightPlan, SetProgressionSuggestion? straightSuggestion, string exerciseName = "")
     {
         var exposures = histories.GetValueOrDefault(workingOrdinal) ?? [];
         var suggestion = AddedSet(prescription,
             FollowStraightLoad(prescription, FollowStraightSets(prescription, straightSuggestion,
                 MakeSuggestion(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight,
-                    availableLoads, lastTrained, oneRepMax)), straightPlan, straightSuggestion),
+                    availableLoads, lastTrained, oneRepMax, exerciseName)), straightPlan, straightSuggestion),
             straightPlan, straightSuggestion);
         if (suggestion.SourceSessionId is not null || suggestion.SourceDate is not null ||
             workingOrdinal <= 1 || PercentageLoad.IsRelative(prescription) || PercentageLoad.Parse(prescription.LoadText) is not null)
@@ -130,7 +132,7 @@ public sealed partial class WorkoutService
         var fallback = EarlierOrdinalExposures(histories, workingOrdinal, prescription, resistanceMode, loadModel);
         if (fallback is null) return suggestion;
         return MakeSuggestion(prescription, fallback, mode, step, context, resistanceMode, loadModel, bodyWeight,
-            availableLoads, lastTrained, oneRepMax);
+            availableLoads, lastTrained, oneRepMax, exerciseName);
     }
 
     private static List<SetExposure>? EarlierOrdinalExposures(Dictionary<int, List<SetExposure>> histories,
@@ -155,18 +157,23 @@ public sealed partial class WorkoutService
     private SetProgressionSuggestion MakeSuggestion(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
         string mode, double step, NutritionContextResult context, string resistanceMode, string loadModel,
         BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads = null, DateTime? lastTrained = null,
-        double? oneRepMax = null)
-        => PercentageLoad.Apply(prescription, Suggest(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight, availableLoads, lastTrained),
+        double? oneRepMax = null, string exerciseName = "")
+    {
+        var suggested = Suggest(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight, availableLoads, lastTrained, exerciseName);
+        if (loadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(loadModel, resistanceMode, exerciseName))
+            return suggested;
+        return PercentageLoad.Apply(prescription, suggested,
             oneRepMax, new LoadOptions(step, AvailableLoadsKg: availableLoads), ProgressionLayoff.Days(lastTrained, DateTime.UtcNow));
+    }
 
     private SetProgressionSuggestion Suggest(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
         string mode, double step, NutritionContextResult context, string resistanceMode, string loadModel,
-        BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads, DateTime? lastTrained)
+        BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads, DateTime? lastTrained, string exerciseName)
     {
-        var own = OwnSuggestion(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight, availableLoads, lastTrained);
+        var own = OwnSuggestion(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight, availableLoads, lastTrained, exerciseName);
         if (SetTechniques.Of(prescription) is null or SetTechniques.Pause or SetTechniques.Tempo || own.SourceSessionId is not null || own.SourceDate is not null) return own;
         var straight = OwnSuggestion(prescription with { Notes = null }, exposures, mode, step, context, resistanceMode, loadModel,
-            bodyWeight, availableLoads, lastTrained);
+            bodyWeight, availableLoads, lastTrained, exerciseName);
         return straight.SuggestedLoadKg is null && straight.SuggestedSystemLoadKg is null
             ? own
             : FollowStraightSets(prescription, straight, own);
@@ -174,13 +181,16 @@ public sealed partial class WorkoutService
 
     private SetProgressionSuggestion OwnSuggestion(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
         string mode, double step, NutritionContextResult context, string resistanceMode, string loadModel,
-        BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads, DateTime? lastTrained)
+        BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads, DateTime? lastTrained, string exerciseName)
     {
         if (loadModel == LoadModels.FullBodyweight)
             return BodyweightProgression.Suggest(prescription, exposures, mode, step, context.Context?.Revision,
                 resistanceMode, bodyWeight?.ReferenceKg, availableLoads, DateTime.UtcNow, lastTrained);
 
         exposures = exposures.Where(exposure => exposure.ResistanceMode == resistanceMode).ToList();
+        if (loadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(loadModel, resistanceMode, exerciseName))
+            return AssistedExternalProgression.Suggest(prescription, exposures, mode, new LoadOptions(step, AvailableLoadsKg: availableLoads),
+                context.Context?.Revision, resistanceMode, DateTime.UtcNow, lastTrained);
         var policyMode = loadModel is LoadModels.BodyweightContextOnly or LoadModels.RepsOnly ? ResistanceModes.RepsOnly : resistanceMode;
         return Progression.Suggest(prescription, exposures, mode, new LoadOptions(step, AvailableLoadsKg: availableLoads),
             context.Context?.Revision, policyMode,
@@ -195,7 +205,7 @@ public sealed partial class WorkoutService
     /// A held load from history is where the hold starts, in the gym the lifter is in now: it lands on
     /// a weight this gym has (never heavier for a load, never less help for assistance).
     private static double? TimedStartLoad(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
-        string resistanceMode, DateTime? lastTrained, LoadOptions? loads)
+        string resistanceMode, DateTime? lastTrained, LoadOptions? loads, string loadModel = LoadModels.External, string exerciseName = "")
     {
         if (resistanceMode is not (ResistanceModes.External or ResistanceModes.Added or ResistanceModes.Assistance)) return null;
         if (ProgressionLayoff.Days(lastTrained, DateTime.UtcNow) is >= ProgressionLayoff.ReduceDays) return null;
@@ -203,7 +213,7 @@ public sealed partial class WorkoutService
         var goal = ProgressionEvidence.Reserve(prescription.Rir, prescription.TargetRpe);
         var load = ProgressionHistory.OnePerSession(loaded, prescription.RepMin, prescription.RepMax ?? prescription.RepMin, goal)
             .FirstOrDefault()?.LoadKg;
-        return load is { } kg ? OnGymGrid(kg, resistanceMode, loads) : null;
+        return load is { } kg ? OnGymGrid(kg, resistanceMode, loads, ResistanceVariant.LoadIsHelp(loadModel, resistanceMode, exerciseName)) : null;
     }
 
     /// Only a grid the lifter set (a weight list, or their own or their equipment's step) moves a held
@@ -211,12 +221,12 @@ public sealed partial class WorkoutService
     private static LoadOptions? TimedGrid(ExerciseLoadInfo? info) => info is null || info.Source == LoadSources.App
         ? null : new LoadOptions(info.StepKg, AvailableLoadsKg: info.AvailableLoadsKg);
 
-    private static double OnGymGrid(double kg, string resistanceMode, LoadOptions? loads)
+    private static double OnGymGrid(double kg, string resistanceMode, LoadOptions? loads, bool loadIsHelp = false)
     {
         if (loads is null || !loads.Adjustable || kg <= 0) return kg;
         var below = loads.AtMost(kg);
         var tol = loads.AvailableLoadsKg is { Count: > 0 } ? .00051 : Math.Min(.00051, loads.StepKg / 4);
-        if (resistanceMode != ResistanceModes.Assistance || below >= kg - tol) return below;
+        if ((!loadIsHelp && resistanceMode != ResistanceModes.Assistance) || below >= kg - tol) return below;
         var above = loads.Next(below);
         return above > below ? above : below;
     }

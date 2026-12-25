@@ -45,8 +45,9 @@ public sealed partial class WorkoutService
                     var evidence = movement.SelectMany(exercise =>
                     {
                         var techniques = SetTechniques.ByPosition(exercise.PrescriptionJson);
-                        return sets.Where(s => s.SessionExerciseId == exercise.Id &&
-                            SetTechniques.IsStrengthEvidence(techniques, s.Position))
+                        return sets.Where(s => s.SessionExerciseId == exercise.Id
+                                && SetTechniques.IsStrengthEvidence(techniques, s.Position)
+                                && !(exercise.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(exercise.LoadModel, s.ResistanceMode, exercise.NameSnapshot)))
                             .Select(s => new PreviousSet(LoadModels.ComparableLoad(exercise.LoadModel, s.WeightKg, s.SystemLoadKg),
                                 s.Reps, s.Rpe, s.Rir));
                     });

@@ -251,6 +251,10 @@ fun resolveLoadEntry(exercise: WorkoutExercise, set: WorkoutSet?, warmup: Boolea
     }
 }
 
+/** Mirrors `ResistanceVariant.LoadIsHelp` on the server: whether the entered number is help taken off the lift. */
+fun loadIsHelp(loadModel: String, resistanceMode: String?, name: String): Boolean =
+    resistanceMode == "assistance" || (loadModel == "external" && ASSISTED_REGEX.containsMatchIn(name))
+
 /** The live re-aim of an exercise's unlogged working sets, keyed by set index (see [LiveAim]). */
 fun liveAim(snapshot: WorkoutSnapshot, exercise: WorkoutExercise): Map<Int, AimedInputs> =
     if (snapshot.session.isAdHoc) emptyMap()

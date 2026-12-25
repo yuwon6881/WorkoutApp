@@ -24,6 +24,8 @@ describe('recommendedWarmupCount', () => {
   it('offers none for reps-only or assisted movements', () => {
     expect(recommendedWarmupCount(context({ entry: 'none' }))).toBe(0);
     expect(recommendedWarmupCount(context({ entry: 'assistance' }))).toBe(0);
+    expect(warmupSteps(context({ entry: 'none' }), 2)).toEqual([]);
+    expect(warmupSteps(context({ entry: 'assistance' }), 2)).toEqual([]);
   });
 
   it('reads heaviness from fixed loads without a bodyweight', () => {

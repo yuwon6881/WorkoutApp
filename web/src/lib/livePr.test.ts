@@ -14,6 +14,23 @@ describe('bodyweight strength eligibility', () => {
     expect(setEstimate(row, row.sets[0])).toBeNull();
     expect(checkLivePr(row, 0)).toBeNull();
   });
+
+  it('never estimates strength for an external assisted machine, while keeping lowest assistance and rep records', () => {
+    const base = exercise(
+      [set({ weightKg: 40, reps: 10, rpe: 8, resistanceMode: 'external' })],
+      30,
+      { '40': 8 },
+      'external'
+    );
+    const machine = { ...base, name: 'Assisted Dip Machine' };
+    expect(setEstimate(machine, machine.sets[0])).toBeNull();
+    const repPr = checkLivePr(machine, 0);
+    expect(repPr).toEqual({ kind: 'reps', e1rm: null, reps: 10, heaviest: false, longest: false });
+
+    const lessHelp = { ...machine, sets: [set({ weightKg: 35, reps: 8, rpe: 8, resistanceMode: 'external' })] };
+    const lowest = checkLivePr(lessHelp, 0);
+    expect(lowest).toEqual({ kind: null, e1rm: null, reps: null, heaviest: true, longest: false });
+  });
 });
 
 function set(patch: Partial<LoggedSet>): LoggedSet {

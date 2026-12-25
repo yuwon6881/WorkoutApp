@@ -174,8 +174,12 @@ public sealed class BodyweightSemanticsTests
         var before = await new ExerciseService(h.Db).Insight(id, "all", 0, 20, default);
         await h.Seed(new SeedExercise("movement", "Pull-Up", "Back", "Bodyweight", null, 2.5, LoadModels.RepsOnly));
         var after = await new ExerciseService(h.Db).Insight(id, "all", 0, 20, default);
-        Assert.Equal(before.Estimated1RmKg, after.Estimated1RmKg);
-        Assert.Equal(before.LargestSessionVolumeKg, after.LargestSessionVolumeKg);
+        Assert.NotNull(before.Estimated1RmKg);
+        Assert.NotNull(before.LargestSessionVolumeKg);
+        Assert.Null(after.Estimated1RmKg);
+        Assert.Null(after.LargestSessionVolumeKg);
+        Assert.Equal(1, after.Sessions);
+        Assert.Single(after.History);
         Assert.Equal(LoadModels.RepsOnly, (await h.Workouts.Start(template, null, default)).Exercises.Single().LoadModel);
     }
 

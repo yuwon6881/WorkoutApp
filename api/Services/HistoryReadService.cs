@@ -23,24 +23,39 @@ public static class HistoryReadService
         var rows = await query.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Take(size + 1).WithoutSnapshots().ToListAsync(ct);
         var selected = rows.Take(size).ToList();
         var ids = selected.Select(x => x.Id).ToList();
-        var totals = ids.Count == 0 ? new Dictionary<Guid, HistoryTotals>()
+        var rowsForTotals = ids.Count == 0 ? []
             : await (from set in db.Sets.AsNoTracking()
             join exercise in db.SessionExercises.AsNoTracking() on set.SessionExerciseId equals exercise.Id
             where ids.Contains(exercise.SessionId) && set.Done
-            let externalVolume = !set.Warmup && set.DurationSeconds == null && set.Reps != null &&
-                exercise.LoadModel == LoadModels.External && set.SystemLoadKg == null && set.WeightKg != null
-            let systemVolume = !set.Warmup && set.DurationSeconds == null && set.Reps != null &&
-                exercise.LoadModel == LoadModels.FullBodyweight && set.SystemLoadKg != null
-            group new { set, externalVolume, systemVolume } by exercise.SessionId into groupRows
             select new
             {
-                Id = groupRows.Key,
-                Totals = new HistoryTotals(
-                    groupRows.Count(x => !x.set.Warmup), groupRows.Count(x => x.set.Warmup),
-                    groupRows.Count(x => x.externalVolume), groupRows.Count(x => x.systemVolume),
-                    groupRows.Where(x => x.externalVolume).Sum(x => x.set.WeightKg * x.set.Reps),
-                    groupRows.Where(x => x.systemVolume).Sum(x => x.set.SystemLoadKg * x.set.Reps))
-            }).ToDictionaryAsync(x => x.Id, x => x.Totals, ct);
+                exercise.SessionId, exercise.LoadModel, exercise.NameSnapshot,
+                set.Warmup, set.DurationSeconds, set.Reps, set.WeightKg, set.SystemLoadKg, set.ResistanceMode
+            }).ToListAsync(ct);
+        var totals = rowsForTotals.GroupBy(row => row.SessionId).ToDictionary(group => group.Key, group =>
+        {
+            var working = 0; var warmup = 0; var externalCount = 0; var systemCount = 0;
+            double volume = 0; double systemVolume = 0;
+            foreach (var row in group)
+            {
+                if (row.Warmup) { warmup++; continue; }
+                working++;
+                if (row.DurationSeconds is not null || row.Reps is not { } reps) continue;
+                if (row.LoadModel == LoadModels.External && row.SystemLoadKg is null && row.WeightKg is { } weight
+                    && !ResistanceVariant.LoadIsHelp(row.LoadModel, row.ResistanceMode, row.NameSnapshot))
+                {
+                    externalCount++;
+                    volume += weight * reps;
+                }
+                else if (row.LoadModel == LoadModels.FullBodyweight && row.SystemLoadKg is { } systemLoad)
+                {
+                    systemCount++;
+                    systemVolume += systemLoad * reps;
+                }
+            }
+            return new HistoryTotals(working, warmup, externalCount, systemCount,
+                externalCount > 0 ? volume : null, systemCount > 0 ? systemVolume : null);
+        });
         var prs = await WorkoutPrReadService.Get(db, selected, ct);
         var sessions = selected.Select(row =>
         {

@@ -10,7 +10,8 @@ namespace Workout.Api.Services;
 internal static class ExerciseSessionSummaryBuilder
 {
     // Version 2: records read the PR floor estimate (RecordEstimated1RmKg). Version 3: longest and heaviest hold.
-    public const int Version = 3;
+    // Version 4: stores LoadModel and excludes external assisted machines from volume, 1RM, heaviest load, and rep maxes.
+    public const int Version = 4;
 
     public sealed record Row(Guid Id, Guid SessionId, Guid ExerciseId, string Name, string LoadModel, string PrescriptionJson);
 
@@ -27,7 +28,12 @@ internal static class ExerciseSessionSummaryBuilder
     {
         var byRow = rows.ToDictionary(x => x.Id);
         var techniques = rows.ToDictionary(x => x.Id, x => SetTechniques.ByPosition(x.PrescriptionJson));
-        double? Load(Set set) => LoadModels.ComparableLoad(byRow[set.SessionExerciseId].LoadModel, set.WeightKg, set.SystemLoadKg);
+        bool IsExternalHelp(Set set)
+        {
+            var row = byRow[set.SessionExerciseId];
+            return row.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(row.LoadModel, set.ResistanceMode, row.Name);
+        }
+        double? Load(Set set) => IsExternalHelp(set) ? null : LoadModels.ComparableLoad(byRow[set.SessionExerciseId].LoadModel, set.WeightKg, set.SystemLoadKg);
         // Row then position: ties below resolve to the set logged first, on every rebuild.
         var sets = allSets.Where(x => x.Done && !x.Warmup).OrderBy(x => x.SessionExerciseId).ThenBy(x => x.Position).ToList();
         // Technique sets (partials, myo-reps, drop sets) count as work and volume, but their load
@@ -38,7 +44,7 @@ internal static class ExerciseSessionSummaryBuilder
             byRow[x.SessionExerciseId].LoadModel, x.ResistanceMode, byRow[x.SessionExerciseId].Name)).ToList();
         var longest = HoldRecords.Longest(holds);
         var heaviest = HoldRecords.Heaviest(holds);
-        var partial = sets.Any(x => x.DurationSeconds is null
+        var partial = sets.Any(x => x.DurationSeconds is null && !IsExternalHelp(x)
             && byRow[x.SessionExerciseId].LoadModel is LoadModels.External or LoadModels.FullBodyweight && Load(x) is null);
         var volumes = sets.Where(x => x.DurationSeconds is null).Select(x => (Load: Load(x), x.Reps))
             .Where(x => x.Load is not null && x.Reps is not null).Select(x => x.Load!.Value * x.Reps!.Value).ToList();
@@ -53,6 +59,7 @@ internal static class ExerciseSessionSummaryBuilder
         var summary = new ExerciseSessionSummary
         {
             UserId = userId, ExerciseId = exerciseId, SessionId = sessionId, FinishedAt = finishedAt, Version = Version,
+            LoadModel = rows[0].LoadModel,
             WorkingSets = sets.Count,
             AllSets = allSets.Count,
             Estimated1RmKg = Max(estimates),
@@ -67,10 +74,12 @@ internal static class ExerciseSessionSummaryBuilder
             LargestSetVolumeKg = Max(loaded.Select(x => Load(x)!.Value * x.Reps!.Value)),
             MaxReps = MaxInt(strength.Where(x => x.Reps is > 0).Select(x => x.Reps!.Value)),
             MaxLoadedReps = MaxInt(loaded.Select(x => x.Reps!.Value)),
-            ExternalLoadMaxKg = Max(strength.Where(x => byRow[x.SessionExerciseId].LoadModel == LoadModels.External)
+            ExternalLoadMaxKg = Max(strength.Where(x => byRow[x.SessionExerciseId].LoadModel == LoadModels.External && !IsExternalHelp(x))
                 .Select(x => x.WeightKg).OfType<double>()),
             AddedLoadMaxKg = Max(bodyweight.Where(x => x.ResistanceMode == ResistanceModes.Added).Select(x => x.WeightKg).OfType<double>()),
-            AssistanceMinKg = Min(bodyweight.Where(x => x.ResistanceMode == ResistanceModes.Assistance).Select(x => x.WeightKg).OfType<double>()),
+            AssistanceMinKg = Min(bodyweight.Where(x => x.ResistanceMode == ResistanceModes.Assistance)
+                .Concat(strength.Where(IsExternalHelp))
+                .Select(x => x.WeightKg).OfType<double>()),
             SystemLoadMaxKg = Max(bodyweight.Select(x => x.SystemLoadKg).OfType<double>()),
             LongestHoldSeconds = longest?.Seconds,
             LongestHoldWeightKg = longest?.WeightKg,

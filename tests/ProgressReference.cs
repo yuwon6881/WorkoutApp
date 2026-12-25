@@ -18,10 +18,13 @@ internal static class ProgressReference
         var exerciseById = exercises.ToDictionary(exercise => exercise.Id);
         var setsByExerciseId = sets.GroupBy(set => set.SessionExerciseId)
             .ToDictionary(group => group.Key, group => group.ToList());
+        static bool IsExternalHelp(SessionExercise exercise, CompletedSet set)
+            => exercise.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(exercise.LoadModel, set.ResistanceMode, exercise.NameSnapshot);
         var volumeRows = sets.Select(set =>
         {
             var exercise = exerciseById[set.SessionExerciseId];
-            var load = exercise.LoadModel == LoadModels.FullBodyweight ? set.SystemLoadKg : exercise.LoadModel == LoadModels.External ? set.WeightKg : null;
+            var load = exercise.LoadModel == LoadModels.FullBodyweight ? set.SystemLoadKg
+                : exercise.LoadModel == LoadModels.External && !IsExternalHelp(exercise, set) ? set.WeightKg : null;
             return new { Set = set, Exercise = exercise, Load = load };
         }).Where(row => row.Load is not null && row.Set.Reps is not null).ToList();
         var totalVolume = volumeRows.Sum(row => row.Load!.Value * row.Set.Reps!.Value);
@@ -48,14 +51,16 @@ internal static class ProgressReference
                     foreach (var set in exerciseSets)
                         logged.Add((exercise, set, sessionById[exercise.SessionId]));
             // An unknown load cannot be a heaviest set; it is left out rather than counted as zero.
-            var external = logged.Where(row => row.Exercise.LoadModel == LoadModels.External && row.Set.WeightKg != null).ToList();
+            var external = logged.Where(row => row.Exercise.LoadModel == LoadModels.External && !IsExternalHelp(row.Exercise, row.Set) && row.Set.WeightKg != null).ToList();
             var heaviest = external.Select(row => new { row.Set.WeightKg, row.Set.Reps })
                 .OrderByDescending(row => row.WeightKg).ThenByDescending(row => row.Reps).FirstOrDefault();
             var fullBodyweight = logged.Where(row => row.Exercise.LoadModel == LoadModels.FullBodyweight).ToList();
             var systemLoads = fullBodyweight.Where(row => row.Set.SystemLoadKg is not null).Select(row => row.Set.SystemLoadKg!.Value).ToList();
             var addedLoads = fullBodyweight.Where(row => row.Set.ResistanceMode == ResistanceModes.Added && row.Set.WeightKg is not null)
                 .Select(row => row.Set.WeightKg!.Value).ToList();
-            var assistanceLoads = fullBodyweight.Where(row => row.Set.ResistanceMode == ResistanceModes.Assistance && row.Set.WeightKg is not null)
+            var assistanceLoads = logged.Where(row =>
+                    (row.Exercise.LoadModel == LoadModels.FullBodyweight && row.Set.ResistanceMode == ResistanceModes.Assistance
+                        || IsExternalHelp(row.Exercise, row.Set)) && row.Set.WeightKg is not null)
                 .Select(row => row.Set.WeightKg!.Value).ToList();
             var systemEstimateRows = fullBodyweight.Select(row => new { row.Session.FinishedAt, Estimate = Progression.Estimate1Rm(row.Set.SystemLoadKg, row.Set.Reps, row.Set.Rpe, row.Set.Rir) })
                 .Where(row => row.Estimate is not null).ToList();

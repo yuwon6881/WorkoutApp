@@ -309,6 +309,18 @@ describe('withLiveAdjustment', () => {
       expect(adjust(logged(draft, 0, { reps: 6, rpe: 10, rir: '0' }))[1].weightKg).toBeGreaterThan(30);
     });
 
+    it('changes reps only, never help, on an external assisted machine', () => {
+      const draft = draftWith([set('a', 0, 40, 10), set('b', 1, 40, 10)]);
+      draft.exercises[0] = { ...draft.exercises[0], name: 'Assisted Dip Machine', loadModel: 'external' };
+      const withBw = { ...draft, bodyWeight: { referenceKg: 80 } } as Session;
+      const harder = adjust(logged(withBw, 0, { reps: 6, rpe: 10, rir: '0' }))[1];
+      expect(harder.weightKg).toBe(40);
+      expect(harder.reps).toBeLessThan(10);
+      const easier = adjust(logged(withBw, 0, { reps: 12, rpe: 6, rir: '4' }))[1];
+      expect(easier.weightKg).toBe(40);
+      expect(easier.reps).toBeGreaterThan(10);
+    });
+
     it('moves reps alone when no bodyweight is known, or the movement has no load to set', () => {
       const unknown = bodyweight('Weighted dip', [set('a', 0, 20, 10), set('b', 1, 20, 10)], null);
       expect(adjust(logged(unknown, 0, { reps: 8, rpe: 10, rir: '0' }))[1]).toMatchObject({ weightKg: 20, reps: 6 });

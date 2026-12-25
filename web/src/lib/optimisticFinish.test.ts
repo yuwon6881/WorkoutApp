@@ -94,6 +94,20 @@ describe('optimisticFinish', () => {
     expect(optimistic.systemVolumeKg).toBeNull();
   });
 
+  it('excludes external assisted machines from volume', () => {
+    const assisted = {
+      ...makeDraft().exercises[0],
+      id: 'ex-assist',
+      name: 'Assisted Dip Machine',
+      loadModel: 'external' as const,
+      sets: [{ id: 'sa-1', position: 0, weightKg: 40, reps: 10, rpe: 8, done: true, warmup: false, resistanceMode: 'external' as const }]
+    };
+    const optimistic = buildOptimisticFinishedSession(makeDraft({ exercises: [assisted] }), '2026-12-12T06:45:00.000Z');
+    expect(optimistic.completedSets).toBe(1);
+    expect(optimistic.volumeKg).toBeNull();
+    expect(optimistic.systemVolumeKg).toBeNull();
+  });
+
   it('upgrades an open optimistic completion modal in place when server data arrives', () => {
     const optimistic = buildOptimisticFinishedSession(makeDraft(), '2026-12-12T06:45:00.000Z');
     const authoritative = { ...optimistic, revision: 5, prCount: 2 };

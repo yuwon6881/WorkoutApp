@@ -373,7 +373,9 @@ public sealed partial class WorkoutService(
         {
             var techniques = SetTechniques.ByPosition(e.PrescriptionJson);
             return (e.ExerciseId, e.NameSnapshot,
-                sets.Where(s => s.SessionExerciseId == e.Id && s.Done && !s.Warmup && s.DurationSeconds == null && SetTechniques.IsStrengthEvidence(techniques, s.Position))
+                sets.Where(s => s.SessionExerciseId == e.Id && s.Done && !s.Warmup && s.DurationSeconds == null
+                        && SetTechniques.IsStrengthEvidence(techniques, s.Position)
+                        && !(e.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(e.LoadModel, s.ResistanceMode, e.NameSnapshot)))
                     .OrderBy(s => s.Position)
                     .Select(s => new PreviousSet(LoadModels.ComparableLoad(e.LoadModel, s.WeightKg, s.SystemLoadKg), s.Reps, s.Rpe, s.Rir)).ToList());
         }).ToList(), ct);

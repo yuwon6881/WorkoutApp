@@ -1,4 +1,5 @@
 import type { Session } from '../types';
+import { loadIsHelp } from './resistanceVariant';
 
 export type FinishOptions = {
   /** Finish is durable on this device while server sync completes in the background. */
@@ -27,7 +28,7 @@ export function buildOptimisticFinishedSession(draft: Session, finishedAt: strin
       }
       completedSets += 1;
       if (set.durationSeconds != null || set.reps == null) continue;
-      if (model === 'external' && set.weightKg != null && set.systemLoadKg == null) {
+      if (model === 'external' && set.weightKg != null && set.systemLoadKg == null && !loadIsHelp(model, set.resistanceMode, exercise.name)) {
         externalVolume += set.weightKg * set.reps;
         hasExternalVolume = true;
       } else if (model === 'full_bodyweight' && set.systemLoadKg != null) {

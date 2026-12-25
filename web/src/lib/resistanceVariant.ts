@@ -16,6 +16,22 @@ export function resistanceModeFor(loadModel: Exercise['loadModel'] | undefined, 
   return loadModel === 'bodyweight_context_only' || loadModel === 'reps_only' ? 'reps_only' : 'external';
 }
 
+/// Whether the number entered is help taken off the lift, so a bigger number is an easier set.
+/// Mirrors ResistanceVariant.LoadIsHelp on the server: full-bodyweight assistance rows, or a custom
+/// exercise logged as a plain (external) load whose name names assistance.
+export function loadIsHelp(
+  loadModel: Exercise['loadModel'] | undefined,
+  resistanceMode: LoggedSet['resistanceMode'] | undefined,
+  name: string
+): boolean {
+  return resistanceMode === 'assistance' || ((loadModel ?? 'external') === 'external' && ASSISTED.test(name));
+}
+
+export function isExternalAssisted(exercise: Named): boolean {
+  const model = exercise.loadModel ?? 'external';
+  return model === 'external' && loadIsHelp(model, undefined, exercise.name);
+}
+
 /// How the load field reads. An assisted machine logged as an external load still gets the
 /// assistance treatment, since a bigger number there also means an easier set.
 export type LoadEntry = 'external' | 'added' | 'assistance' | 'bodyweight' | 'none';
@@ -23,7 +39,7 @@ export type LoadEntry = 'external' | 'added' | 'assistance' | 'bodyweight' | 'no
 export function loadEntryFor(exercise: Named): LoadEntry {
   const mode = resistanceModeFor(exercise.loadModel ?? 'external', exercise.name);
   if (mode === 'reps_only') return 'none';
-  if (mode === 'external') return ASSISTED.test(exercise.name) ? 'assistance' : 'external';
+  if (mode === 'external') return loadIsHelp(exercise.loadModel, mode, exercise.name) ? 'assistance' : 'external';
   return mode;
 }
 

@@ -20,12 +20,18 @@ public sealed partial class ExerciseService
         await ExerciseSummaryStore.Refresh(db, id, ct);
         var all = db.ExerciseSessionSummaries.AsNoTracking().Where(x => x.ExerciseId == id);
         var logged = all.Where(x => x.WorkingSets > 0);
+        // Records and chart points compare only summaries logged with the exercise's current load model;
+        // History and session totals continue to keep workouts from earlier load models.
+        var matching = logged.Where(x => x.LoadModel == meta.LoadModel);
         var totals = await all.GroupBy(x => x.ExerciseId).Select(g => new
         {
             Sessions = g.Count(x => x.WorkingSets > 0),
             Sets = g.Sum(x => x.WorkingSets),
-            AllSets = g.Sum(x => x.AllSets),
-            Partial = g.Count(x => x.WorkingSets > 0 && x.Partial),
+            AllSets = g.Sum(x => x.AllSets)
+        }).SingleOrDefaultAsync(ct);
+        var modelTotals = await matching.GroupBy(x => x.ExerciseId).Select(g => new
+        {
+            Partial = g.Count(x => x.Partial),
             External = g.Max(x => x.ExternalLoadMaxKg),
             Added = g.Max(x => x.AddedLoadMaxKg),
             Assistance = g.Min(x => x.AssistanceMinKg),
@@ -33,23 +39,24 @@ public sealed partial class ExerciseService
         }).SingleOrDefaultAsync(ct);
         // The record reads the same floor estimate as record badges, so a set past the 12-rep cap
         // (or at 5+ RIR) that earned a badge is also the exercise's record.
-        var bestE = await Earliest(logged.Where(x => x.RecordEstimated1RmKg != null).OrderByDescending(x => x.RecordEstimated1RmKg), ct);
-        var heaviest = await Earliest(logged.Where(x => x.BestLoadKg != null)
+        var bestE = await Earliest(matching.Where(x => x.RecordEstimated1RmKg != null).OrderByDescending(x => x.RecordEstimated1RmKg), ct);
+        var heaviest = await Earliest(matching.Where(x => x.BestLoadKg != null)
             .OrderByDescending(x => x.BestLoadKg).ThenByDescending(x => x.BestLoadReps ?? -1), ct);
-        var largestSet = await Earliest(logged.Where(x => x.LargestSetVolumeKg != null).OrderByDescending(x => x.LargestSetVolumeKg), ct);
-        var largestSession = await Earliest(logged.Where(x => x.VolumeKg != null).OrderByDescending(x => x.VolumeKg), ct);
-        var repsOnly = meta.LoadModel is LoadModels.RepsOnly or LoadModels.BodyweightContextOnly;
+        var largestSet = await Earliest(matching.Where(x => x.LargestSetVolumeKg != null).OrderByDescending(x => x.LargestSetVolumeKg), ct);
+        var largestSession = await Earliest(matching.Where(x => x.VolumeKg != null).OrderByDescending(x => x.VolumeKg), ct);
+        var externalHelp = meta.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(meta.LoadModel, ResistanceModes.External, meta.Name);
+        var repsOnly = meta.LoadModel is LoadModels.RepsOnly or LoadModels.BodyweightContextOnly || externalHelp;
         var mostReps = repsOnly
-            ? await Earliest(logged.Where(x => x.MaxReps != null).OrderByDescending(x => x.MaxReps), ct)
-            : await Earliest(logged.Where(x => x.MaxLoadedReps != null).OrderByDescending(x => x.MaxLoadedReps), ct);
-        var longestHold = await Earliest(logged.Where(x => x.LongestHoldSeconds != null)
+            ? await Earliest(matching.Where(x => x.MaxReps != null).OrderByDescending(x => x.MaxReps), ct)
+            : await Earliest(matching.Where(x => x.MaxLoadedReps != null).OrderByDescending(x => x.MaxLoadedReps), ct);
+        var longestHold = await Earliest(matching.Where(x => x.LongestHoldSeconds != null)
             .OrderByDescending(x => x.LongestHoldSeconds).ThenByDescending(x => x.LongestHoldHardnessKg ?? double.MinValue), ct);
-        var heaviestHold = await Earliest(logged.Where(x => x.HeaviestHoldKg != null)
+        var heaviestHold = await Earliest(matching.Where(x => x.HeaviestHoldKg != null)
             .OrderByDescending(x => x.HeaviestHoldKg).ThenByDescending(x => x.HeaviestHoldSeconds), ct);
         var last = await logged.OrderByDescending(x => x.FinishedAt).ThenByDescending(x => x.SessionId)
             .Select(x => (DateTime?)x.FinishedAt).FirstOrDefaultAsync(ct);
         // Rep maxes name a load, so they read only movements whose entered load is the load moved.
-        var repMaxes = meta.LoadModel == LoadModels.External ? await RepMaxes(id, zone, ct) : [];
+        var repMaxes = meta.LoadModel == LoadModels.External && !externalHelp ? await RepMaxes(id, meta.LoadModel, zone, ct) : [];
         var clears = await db.ExerciseHistoryClears.AsNoTracking().Where(x => x.ExerciseId == id).OrderByDescending(x => x.ClearedAt)
             .Take(10).Select(x => new ExerciseHistoryClearView(x.ClearedAt, x.RemovedSets, x.AffectedWorkouts)).ToListAsync(ct);
         DateOnly? Day(ExerciseSessionSummary? row) => row is null ? null : LocalDay(row.FinishedAt, zone);
@@ -61,8 +68,8 @@ public sealed partial class ExerciseService
             bestE?.RecordEstimated1RmKg, Day(bestE), heaviest?.BestLoadKg, heaviest?.BestLoadReps, Day(heaviest),
             largestSet?.LargestSetVolumeKg, Day(largestSet), largestSession?.VolumeKg, Day(largestSession),
             repsOnly ? mostReps?.MaxReps : mostReps?.MaxLoadedReps, Day(mostReps),
-            last is { } lastAt ? LocalDay(lastAt, zone) : null, (totals?.Partial ?? 0) > 0, [], [], 0, sessions, sessions,
-            totals?.External, totals?.Added, totals?.Assistance, totals?.System, clears,
+            last is { } lastAt ? LocalDay(lastAt, zone) : null, (modelTotals?.Partial ?? 0) > 0, [], [], 0, sessions, sessions,
+            modelTotals?.External, modelTotals?.Added, modelTotals?.Assistance, modelTotals?.System, clears,
             meta.Category, meta.WeightBasis, meta.TrackingMode, meta.SecondaryMuscles, repMaxes, null,
             longestHold?.LongestHoldSeconds, longestHold?.LongestHoldWeightKg, Day(longestHold),
             heaviestHold?.HeaviestHoldKg, heaviestHold?.HeaviestHoldSeconds, Day(heaviestHold));
@@ -74,12 +81,16 @@ public sealed partial class ExerciseService
 
     /// Each target's heaviest qualifying set across every workout; a tie at the same load and reps
     /// names the most recent set, as the rep-max list always has.
-    private async Task<List<RepMaxRecord>> RepMaxes(Guid id, TimeZoneInfo zone, CancellationToken ct)
+    private async Task<List<RepMaxRecord>> RepMaxes(Guid id, string loadModel, TimeZoneInfo zone, CancellationToken ct)
     {
+        var matchingSessions = db.ExerciseSessionSummaries.AsNoTracking()
+            .Where(s => s.ExerciseId == id && s.WorkingSets > 0 && s.LoadModel == loadModel)
+            .Select(s => s.SessionId);
         var bests = new List<(Guid, RepMaxRecord)>();
         foreach (var target in ExerciseRepMaxes.Targets)
         {
-            var top = await db.ExerciseSessionRepBests.AsNoTracking().Where(x => x.ExerciseId == id && x.Target == target)
+            var top = await db.ExerciseSessionRepBests.AsNoTracking()
+                .Where(x => x.ExerciseId == id && x.Target == target && matchingSessions.Contains(x.SessionId))
                 .OrderByDescending(x => x.LoadKg).ThenByDescending(x => x.Reps).ThenByDescending(x => x.FinishedAt).ThenBy(x => x.SessionId)
                 .FirstOrDefaultAsync(ct);
             if (top is not null)
@@ -104,7 +115,7 @@ public sealed partial class ExerciseService
             _ => today.AddMonths(-3)
         };
         var logged = db.ExerciseSessionSummaries.AsNoTracking().Where(x => x.ExerciseId == lifetime.Id && x.WorkingSets > 0);
-        var inRangeRows = logged;
+        var inRangeRows = logged.Where(x => x.LoadModel == lifetime.LoadModel);
         // Local days are cut in memory; a day of margin covers every zone's offset from UTC.
         if (cutoff != DateOnly.MinValue)
         {

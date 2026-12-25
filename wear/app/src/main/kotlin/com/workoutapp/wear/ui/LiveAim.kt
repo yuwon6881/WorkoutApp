@@ -31,7 +31,8 @@ data class AimedInputs(val weightKg: Double?, val reps: Int?, val rpe: Double?, 
 object LiveAim {
     fun aimedSets(exercise: WorkoutExercise, trackRir: Boolean, referenceKg: Double?, unit: String): Map<Int, AimedInputs> {
         if (exercise.trackingMode == "duration") return emptyMap()
-        val entry = resolveLoadEntry(exercise, null, false)
+        val externalAssisted = exercise.loadModel == "external" && loadIsHelp(exercise.loadModel, null, exercise.name)
+        val entry = if (externalAssisted) "none" else resolveLoadEntry(exercise, null, false)
         val reading = Reading(entry, referenceKg, trackRir)
         val axis = loadAxisFor(entry, referenceKg, loadGrid(exercise, unit))
         val baselines = firstTimeBaselines(exercise, reading)

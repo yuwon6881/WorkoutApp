@@ -7,8 +7,8 @@ namespace Workout.Api.Services;
 
 public static class RebuildableReadCache
 {
-    // Volume availability and the latest bodyweight strength estimate changed.
-    private const int ProgressVersion = 5;
+    // Version 6: external assisted machines are excluded from external volume, heaviest load, and 1RM totals.
+    private const int ProgressVersion = 6;
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
     private sealed record Snapshot(string Date, JsonElement Value);
 

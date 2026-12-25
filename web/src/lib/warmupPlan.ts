@@ -100,7 +100,7 @@ function snapDown(value: number, grid: LoadGrid, floor: number, origin: number):
  * asked for. Added-load movements (weighted pull-ups and dips) start from bodyweight alone.
  */
 export function warmupSteps(context: WarmupContext, count: number): WarmupStep[] {
-  if (count <= 0 || context.workingKg <= 0) return [];
+  if (count <= 0 || context.workingKg <= 0 || context.entry === 'none' || context.entry === 'assistance') return [];
   const schedule = SCHEDULES[Math.min(count, 5)];
   const bar = context.entry === 'external' ? emptyBarKg(context.equipment, context.unit) : null;
   const floor = context.entry === 'added' ? 0 : bar ?? (context.grid.stepKg > 0 ? context.grid.stepKg : EPSILON);

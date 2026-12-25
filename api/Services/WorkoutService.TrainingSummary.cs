@@ -54,7 +54,8 @@ public sealed partial class WorkoutService
         var exerciseIdsForSets = exercises.Select(exercise => exercise.Id).ToList();
         var allSets = await db.Sets.AsNoTracking().Where(set => exerciseIdsForSets.Contains(set.SessionExerciseId) && set.Done && !set.Warmup)
             .Select(set => new CompletedSet { SessionExerciseId = set.SessionExerciseId, Done = set.Done, Warmup = set.Warmup,
-                WeightKg = set.WeightKg, SystemLoadKg = set.SystemLoadKg, Reps = set.Reps, Rpe = set.Rpe, Rir = set.Rir, DurationSeconds = set.DurationSeconds }).ToListAsync(ct);
+                WeightKg = set.WeightKg, SystemLoadKg = set.SystemLoadKg, Reps = set.Reps, Rpe = set.Rpe, Rir = set.Rir,
+                DurationSeconds = set.DurationSeconds, ResistanceMode = set.ResistanceMode }).ToListAsync(ct);
         var bySession = exercises.ToLookup(exercise => exercise.SessionId);
         var byExercise = allSets.ToLookup(set => set.SessionExerciseId);
         var muscleIds = exercises.Where(e => e.ExerciseId is not null)
@@ -78,10 +79,11 @@ public sealed partial class WorkoutService
             var sessionExercises = bySession[session.Id].ToList();
             var sets = sessionExercises.SelectMany(exercise => byExercise[exercise.Id]).ToList();
             var volume = WorkoutAccounting.Volume(sessionExercises, sets);
-            var models = sessionExercises.ToDictionary(e => e.Id, e => e.LoadModel);
+            var byId = sessionExercises.ToDictionary(e => e.Id);
             var repSets = sets.Where(s => s.Reps != null).ToArray();
-            var externalSets = repSets.Where(s => models[s.SessionExerciseId] == LoadModels.External && s.SystemLoadKg == null).ToArray();
-            var systemSets = repSets.Where(s => models[s.SessionExerciseId] == LoadModels.FullBodyweight).ToArray();
+            var externalSets = repSets.Where(s => byId[s.SessionExerciseId] is var row && row.LoadModel == LoadModels.External
+                && s.SystemLoadKg == null && !ResistanceVariant.LoadIsHelp(row.LoadModel, s.ResistanceMode, row.NameSnapshot)).ToArray();
+            var systemSets = repSets.Where(s => byId[s.SessionExerciseId].LoadModel == LoadModels.FullBodyweight).ToArray();
             var rpes = trackEffort ? sets.Select(s => s.Rpe ?? Progression.RpeFromRir(s.Rir)).OfType<double>().ToList() : [];
             var exerciseIds = sessionExercises.Where(e => e.ExerciseId is not null).Select(e => e.ExerciseId!.Value).Distinct().ToList();
             var muscles = exerciseIds.Select(id => musclesById.GetValueOrDefault(id, ""))

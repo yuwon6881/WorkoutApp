@@ -126,6 +126,19 @@ class LiveAimTest {
     }
 
     @Test
+    fun externalAssistedMachineChangesRepsOnlyNeverHelp() {
+        val help = history.copy(suggestedLoadKg = 40.0, suggestedReps = 10)
+        val machinePlan = SetPrescription(repMin = 8, repMax = 12, rir = "2")
+        val sets = listOf(
+            set(0, weightKg = 40.0, reps = 6, rpe = 9.0, rir = "1", done = true, suggestion = help),
+            set(1, weightKg = 40.0, reps = 10, suggestion = help)
+        )
+        val aimed = aim(exercise(sets, prescription = listOf(machinePlan, machinePlan), loadModel = "external", name = "Assisted Dip Machine"), referenceKg = 80.0)
+        assertEquals(40.0, aimed.getValue(1).weightKg!!, 0.0)
+        assertTrue(aimed.getValue(1).reps!! < 10)
+    }
+
+    @Test
     fun aSetTheLifterAlreadyChangedKeepsTheirValues() {
         val aimed = aim(exercise(listOf(set(0, reps = 6, rpe = 9.0, rir = "1", done = true), set(1, weightKg = 95.0))))
         assertTrue(aimed.isEmpty())

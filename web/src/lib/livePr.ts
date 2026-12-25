@@ -1,6 +1,6 @@
 import type { LoggedSet, PreviousRepRecord, SessionExercise, Unit } from '../types';
 import { normalizeSearchText } from './exerciseSearch';
-import { loadEntryFor, resistanceModeFor } from './resistanceVariant';
+import { isExternalAssisted, loadEntryFor, resistanceModeFor } from './resistanceVariant';
 import { isStrengthSet } from './setTechnique';
 import { sameLoadKg, toDisplay } from './training';
 import { showExerciseWeight, weightUnit } from './weightBasis';
@@ -26,7 +26,7 @@ const isHold = (set: LoggedSet): boolean => set.durationSeconds != null;
 // Technique sets (partials, myo-reps, drop sets) are not straight-set strength, so they neither
 // announce a record nor count as one, matching the server.
 export function setEstimate(exercise: SessionExercise, set: LoggedSet): number | null {
-  if (!isStrengthSet(exercise, set) || isHold(set)) return null;
+  if (!isStrengthSet(exercise, set) || isHold(set) || isExternalAssisted(exercise)) return null;
   const load = exercise.loadModel === 'full_bodyweight' ? set.systemLoadKg ?? null
     : exercise.loadModel === 'bodyweight_context_only' || exercise.loadModel === 'reps_only' ? null : set.weightKg;
   return prEstimate(load, set.reps, set.rpe, set.rir);

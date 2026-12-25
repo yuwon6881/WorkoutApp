@@ -268,7 +268,8 @@ public static class WorkoutViewBuilder
                     e.SwapGroupKey, e.IsReplacement, e.OriginalExerciseId, e.OriginalNameSnapshot, e.SourcePage, canRestore, e.RestSeconds,
                     e.DemoUrl is { Length: > 0 } demoUrl ? demoUrl : null,
                     isExPr, prE1rmKg,
-                    previousBests != null && previousBests.TryGetValue(StrengthKey(e.ExerciseId, e.NameSnapshot, e.LoadModel), out var previousBest) ? previousBest : null,
+                    previousBests != null && !(e.LoadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(e.LoadModel, ResistanceModes.External, e.NameSnapshot))
+                        && previousBests.TryGetValue(StrengthKey(e.ExerciseId, e.NameSnapshot, e.LoadModel), out var previousBest) ? previousBest : null,
                     exPrKind, exPrReps,
                     previousRecords?.PreviousByExercise.GetValueOrDefault(key), previousRecords?.HoldsByExercise.GetValueOrDefault(key),
                     e.ExerciseId is { } trackedId && trackingModes?.GetValueOrDefault(trackedId) is { } mode ? mode : TrackingModes.Reps,

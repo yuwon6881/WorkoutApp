@@ -912,6 +912,13 @@ namespace Workout.Api.Data.Migrations
                     b.Property<double?>("LargestSetVolumeKg")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("LoadModel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("external");
+
                     b.Property<double?>("LongestHoldHardnessKg")
                         .HasColumnType("double precision");
 
