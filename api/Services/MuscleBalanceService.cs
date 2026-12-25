@@ -16,6 +16,10 @@ public record MuscleBalanceView(string Range, DateOnly From, DateOnly To, double
 
 public sealed class MuscleBalanceService(AppDb db, CatalogService catalog, IMemoryCache cache)
 {
+    /// Days in each range; null for "all", which runs from the first finished workout.
+    public static readonly IReadOnlyList<(string Range, int? Days)> Ranges =
+        [("1w", 7), ("1m", 30), ("3m", 91), ("6m", 182), ("1y", 365), ("all", null)];
+
     public async Task<MuscleBalanceView> Balance(string? range, string? timeZone, CancellationToken ct)
     {
         var (rangeValue, fixedDays) = ParseRange(range);
@@ -130,20 +134,11 @@ public sealed class MuscleBalanceService(AppDb db, CatalogService catalog, IMemo
         return result;
     }
 
-    /// Days in the range; null for "all", which runs from the first finished workout.
     private static (string Range, int? Days) ParseRange(string? range)
     {
         var value = string.IsNullOrWhiteSpace(range) ? "1w" : range.Trim();
-        return value switch
-        {
-            "1w" => (value, 7),
-            "1m" => (value, 30),
-            "3m" => (value, 91),
-            "6m" => (value, 182),
-            "1y" => (value, 365),
-            "all" => (value, null),
-            _ => throw new DomainException("Choose a muscle range of 1w, 1m, 3m, 6m, 1y, or all.", 400)
-        };
+        var index = Ranges.ToList().FindIndex(known => known.Range == value);
+        return index >= 0 ? Ranges[index] : throw new DomainException("Choose a muscle range of 1w, 1m, 3m, 6m, 1y, or all.", 400);
     }
 
     private static DateOnly LocalDate(DateTime utc, TimeZoneInfo zone)

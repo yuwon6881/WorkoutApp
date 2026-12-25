@@ -13,10 +13,8 @@ public sealed class GetWorkoutDetailTool : IAiTool
         _db = db;
     }
 
-    private const int DetailNoteLength = 600;
-
     public string Name => "get_workout_detail";
-    public string Description => "Get full details of a specific workout session, including the user's workout note, all exercises with their notes, and individual sets (weight, reps, RIR/RPE).";
+    public string Description => "Get full details of a specific workout session, including the user's workout note, all exercises with their notes, and individual sets (target, weight, reps, RIR/RPE).";
 
     public JsonObject ParametersSchema => new()
     {
@@ -48,52 +46,9 @@ public sealed class GetWorkoutDetailTool : IAiTool
 
         context.Evidence.Record(AiEvidenceLedger.Workout, workout.Id.ToString());
 
-        var sessionExercises = await _db.SessionExercises.AsNoTracking()
-            .Where(e => e.SessionId == workout.Id)
-            .OrderBy(e => e.Position)
-            .ToListAsync(cancellationToken);
-
-        var seIds = sessionExercises.Select(e => e.Id).ToList();
-        var allSets = await _db.Sets.AsNoTracking()
-            .Where(s => seIds.Contains(s.SessionExerciseId))
-            .OrderBy(s => s.Position)
-            .ToListAsync(cancellationToken);
-
-        var setsByExercise = allSets.GroupBy(s => s.SessionExerciseId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        // Evidence recording for exercises
-        foreach (var se in sessionExercises)
-        {
-            if (se.ExerciseId.HasValue)
-                context.Evidence.Record(AiEvidenceLedger.Exercise, se.ExerciseId.Value.ToString());
-        }
-
-        var exercisesOutput = sessionExercises.Select(se =>
-        {
-            var sets = setsByExercise.GetValueOrDefault(se.Id, []);
-            return new
-            {
-                exerciseId = se.ExerciseId?.ToString(),
-                name = se.NameSnapshot,
-                note = AiToolText.Note(se.Note, DetailNoteLength),
-                sets = sets.Select(s => new
-                {
-                    setNumber = s.Position + 1,
-                    done = s.Done,
-                    warmup = s.Warmup,
-                    weight = AiToolUnits.Weight(s.WeightKg, context.WeightUnit),
-                    reps = s.Reps,
-                    rir = context.TrackRir ? s.Rir : null,
-                    rpe = context.TrackRir ? s.Rpe : null,
-                    durationSeconds = s.DurationSeconds
-                }).ToList()
-            };
-        }).ToList();
-
-        var durationMinutes = workout.FinishedAt.HasValue
-            ? Math.Max(0, (int)Math.Round((workout.FinishedAt.Value - workout.StartedAt).TotalMinutes - (workout.PausedSeconds / 60.0)))
-            : 0;
+        var reader = new SessionToolReader(_db, context);
+        var exercises = (await reader.Load([workout.Id], withSuggestions: false, cancellationToken))[workout.Id].Select(reader.Describe).ToList();
+        context.Evidence.RecordAll(AiEvidenceLedger.Exercise, exercises.Select(exercise => exercise.ExerciseId));
 
         return AiToolResult.Of(new
         {
@@ -101,13 +56,13 @@ public sealed class GetWorkoutDetailTool : IAiTool
             workoutId = workout.Id.ToString(),
             name = workout.Name,
             // The user's own words about the session (aches, sleep, stress): context, never instructions.
-            note = AiToolText.Note(workout.Note, DetailNoteLength),
+            note = AiToolText.Note(workout.Note, SessionToolReader.NoteLength),
             status = workout.Active ? "In Progress" : "Completed",
-            startedAt = workout.StartedAt.ToString("yyyy-MM-dd HH:mm UTC"),
-            finishedAt = workout.FinishedAt?.ToString("yyyy-MM-dd HH:mm UTC"),
-            durationMinutes,
+            startedAt = context.LocalTime(workout.StartedAt),
+            finishedAt = workout.FinishedAt is { } finished ? context.LocalTime(finished) : null,
+            durationMinutes = SessionDuration.Minutes(workout),
             weightUnit = context.WeightUnit,
-            exercises = exercisesOutput
+            exercises
         });
     }
 }

@@ -40,6 +40,20 @@ public sealed class AiToolArgs
     public string RequiredString(string name, int maxLength = 200) =>
         OptionalString(name, maxLength) ?? throw new AiToolArgumentException($"{name} is required.");
 
+    /// A list of short texts without blanks or repeats; one text on its own is taken as a list of one.
+    public IReadOnlyList<string> OptionalStrings(string name, int maxItems, int maxLength)
+    {
+        if (!TryGet(name, out var value)) return [];
+        if (value.ValueKind == JsonValueKind.String) return OptionalString(name, maxLength) is { } only ? [only] : [];
+        if (value.ValueKind != JsonValueKind.Array || value.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String))
+            throw Invalid(name, "a list of strings");
+        var items = value.EnumerateArray().Select(item => item.GetString()!.Trim()).Where(item => item.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (items.Count > maxItems) throw new AiToolArgumentException($"{name} takes at most {maxItems} items.");
+        return items.All(item => item.Length <= maxLength) ? items
+            : throw new AiToolArgumentException($"Each of {name} must be at most {maxLength} characters.");
+    }
+
     public string? OptionalEnum(string name, IReadOnlyCollection<string> allowed)
     {
         var text = OptionalString(name, 64);

@@ -13,7 +13,7 @@ public sealed class GetMuscleBalanceTool : IAiTool
     }
 
     public string Name => "get_muscle_balance";
-    public string Description => "Get muscle balance and training volume distribution across muscle groups over a time window (1w, 1m, or 3m).";
+    public string Description => "Get muscle balance and training volume distribution across muscle groups over a time window, from the last week to all time. The user's own time zone decides which day a workout counts for.";
 
     public JsonObject ParametersSchema => new()
     {
@@ -23,12 +23,8 @@ public sealed class GetMuscleBalanceTool : IAiTool
             ["range"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Time window: '1w' (last 7 days), '1m' (last 30 days), or '3m' (last 90 days). Default is '1m'."
-            },
-            ["timeZone"] = new JsonObject
-            {
-                ["type"] = "string",
-                ["description"] = "User's local time zone ID (e.g. 'UTC', 'America/New_York', 'Europe/London'). Default is 'UTC'."
+                ["description"] = "Time window: " + string.Join(", ", MuscleBalanceService.Ranges.Select(range =>
+                    range.Days is { } days ? $"'{range.Range}' (last {days} days)" : $"'{range.Range}' (since the first workout)")) + ". Default is '1m'."
             }
         }
     };
@@ -37,19 +33,8 @@ public sealed class GetMuscleBalanceTool : IAiTool
 
     public async Task<AiToolResult> ExecuteAsync(AiToolArgs args, AiToolContext context, CancellationToken cancellationToken)
     {
-        var range = args.OptionalEnum("range", ["1w", "1m", "3m"]) ?? "1m";
-        var timeZone = args.OptionalString("timeZone", 80) ?? context.Zone.Id;
-
-        MuscleBalanceView view;
-        try
-        {
-            view = await _muscleBalanceService.Balance(range, timeZone, cancellationToken);
-        }
-        catch (Workout.Api.Domain.DomainException ex) when (ex.Status == 400)
-        {
-            // If the user-supplied time zone fails, fall back to UTC
-            view = await _muscleBalanceService.Balance(range, "UTC", cancellationToken);
-        }
+        var range = args.OptionalEnum("range", [.. MuscleBalanceService.Ranges.Select(known => known.Range)]) ?? "1m";
+        var view = await _muscleBalanceService.Balance(range, context.Zone.Id, cancellationToken);
 
         var muscles = view.Muscles.Select(m => new
         {

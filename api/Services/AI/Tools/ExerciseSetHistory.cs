@@ -80,7 +80,7 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
 
     private List<SetRow> Describe(IEnumerable<CompletedSet> sets, string prescriptionJson, int? setNumber, bool withReasons, bool timed)
     {
-        var prescriptions = string.IsNullOrWhiteSpace(prescriptionJson) ? [] : Json.Read<List<SetPrescription>>(prescriptionJson);
+        var prescriptions = AiSetText.Prescriptions(prescriptionJson);
         var earlier = new List<SetEffort>();
         var output = new List<SetRow>();
         var legacyOrdinal = 0;
@@ -93,39 +93,15 @@ internal sealed class ExerciseSetHistory(AppDb db, AiToolContext context)
             // Only a logged set can have tired the ones after it.
             if (set.Done) earlier.Add(new SetEffort(set.Rir, set.Rpe, prescription?.Rir, prescription?.TargetRpe));
             if (setNumber is { } wanted && ordinal != wanted) continue;
-            var suggestion = string.IsNullOrWhiteSpace(set.SuggestionJson) ? null : Json.Read<SetProgressionSuggestion>(set.SuggestionJson);
+            var suggestion = AiSetText.Suggestion(set.SuggestionJson);
             output.Add(new SetRow(ordinal, SetTechniques.Of(prescription),
                 AiToolUnits.Weight(set.WeightKg, context.WeightUnit), set.Reps,
-                context.TrackRir ? set.Rir ?? ReserveText(set.Rpe) : null, set.DurationSeconds, set.Done,
-                Target(prescription, timed),
+                AiSetText.Reserve(set.Rir, set.Rpe, context.TrackRir), set.DurationSeconds, set.Done,
+                AiSetText.Target(prescription, timed, context.TrackRir),
                 AiToolUnits.Weight(suggestion?.SuggestedLoadKg, context.WeightUnit), suggestion?.SuggestedReps,
                 withReasons ? suggestion?.Reason : null,
                 context.TrackRir && before.Overshoot is >= 1 ? before.Overshoot : null));
         }
         return output;
     }
-
-    private string? Target(SetPrescription? prescription, bool timed)
-    {
-        if (prescription is null) return null;
-        if (timed) return prescription.RepMin is not { } seconds ? null
-            : prescription.RepMax is { } upper && upper != seconds ? $"{seconds}-{upper} seconds" : $"{seconds} seconds";
-        var reps = Progression.HasOpenReps(prescription.RepsText) ? "as many reps as possible"
-            : prescription.RepMin is not { } min ? null
-            : prescription.RepMax is { } max && max != min ? $"{min}-{max} reps" : $"{min} reps";
-        var reserve = context.TrackRir ? ReserveTarget(prescription) : null;
-        return (reps, reserve) switch
-        {
-            (null, null) => null,
-            (null, _) => reserve,
-            (_, null) => reps,
-            _ => $"{reps} at {reserve}"
-        };
-    }
-
-    private static string? ReserveTarget(SetPrescription prescription)
-        => !string.IsNullOrWhiteSpace(prescription.Rir) ? $"{prescription.Rir} RIR"
-            : prescription.TargetRpe is { } rpe ? $"RPE {rpe:0.#}" : null;
-
-    private static string? ReserveText(double? rpe) => rpe is { } effort ? $"{Math.Max(0, 10 - effort):0.#}" : null;
 }

@@ -37,8 +37,8 @@ public sealed class AiAgentEngine
         var tools = _registry.Definitions
             .Append(new AiFunctionTool(
                 AiAgentPrompt.ProposeActionsTool,
-                "Propose app actions for the user to review: open a screen, prepare add/edit drafts, or ask the app to " +
-                "confirm a change. Returns accepted or rejected with a reason for each action.",
+                "Offer to open one screen of the app, which the user accepts or dismisses. It never changes, saves or starts " +
+                "anything. Returns accepted or rejected with a reason.",
                 request.ActionProposer.ParametersSchema))
             .ToList();
         var input = new List<JsonObject>(request.PriorInput) { AiInputItems.Message("user", request.UserMessage) };

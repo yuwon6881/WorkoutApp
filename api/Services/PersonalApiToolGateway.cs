@@ -28,7 +28,9 @@ public sealed class PersonalApiToolGateway(AppDb db, AiToolRegistry registry, Ai
 
     public static IReadOnlyDictionary<string, string> Excluded { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["get_nutrition_summary"] = "Calls the Nutrition app on the user's behalf, which a Workout token must not trigger."
+        ["get_nutrition_summary"] = "Calls the Nutrition app on the user's behalf, which a Workout token must not trigger.",
+        ["get_next_workout"] = "A token already reads the same plan at GET /api/personal-api/next-workout.",
+        ["get_training_trends"] = "A token already reads the same trends at GET /api/personal-api/trends."
     };
 
     public static int StatusFor(AiToolFailureKind kind) => kind switch

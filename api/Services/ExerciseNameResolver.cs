@@ -21,6 +21,7 @@ internal sealed class ExerciseNameResolver
 
     public Dictionary<string, Guid> Library { get; }
     public string? GymName => gym?.Name;
+    public IReadOnlyCollection<CatalogExercise> Listed => listed.Values;
 
     private ExerciseNameResolver(Dictionary<string, Guid> library, IReadOnlyDictionary<string, Guid> remembered,
         List<CatalogExercise> exercises, IReadOnlyDictionary<Guid, SeedMetadata> seeded, GymProfileView? gym)

@@ -15,7 +15,7 @@ public sealed record PersonalExerciseTrend(Guid ExerciseId, string Name, string 
 public sealed record PersonalTrends(string Range, string Bucket, DateOnly From, DateOnly To,
     List<PersonalExerciseTrend> Exercises, MuscleBalanceView Muscles);
 
-/// Longer-range trends for the personal API, assembled from the app's own reads: each exercise
+/// Longer-range trends for the personal API and Ask AI, assembled from the app's own reads: each exercise
 /// from its cached whole-history insight (the chart the app draws) and muscle balance from
 /// MuscleBalanceService, so no figure is computed a second way.
 public sealed class PersonalTrendsService(AppDb db, ExerciseService exercises, MuscleBalanceService balance)
@@ -23,7 +23,8 @@ public sealed class PersonalTrendsService(AppDb db, ExerciseService exercises, M
     public const int DefaultExercises = 8;
     public const int MaxExercises = 10;
 
-    public async Task<PersonalTrends> Get(string? range, string? timeZone, IReadOnlyList<Guid>? exerciseIds, CancellationToken ct)
+    public async Task<PersonalTrends> Get(string? range, string? timeZone, IReadOnlyList<Guid>? exerciseIds, CancellationToken ct,
+        int mostTrained = DefaultExercises)
     {
         var value = string.IsNullOrWhiteSpace(range) ? "6m" : range.Trim();
         Validation.Require(value is "6m" or "1y" or "all", "Choose a trend range of 6m, 1y, or all.");
@@ -32,7 +33,7 @@ public sealed class PersonalTrendsService(AppDb db, ExerciseService exercises, M
         var requested = (exerciseIds ?? []).Distinct().ToList();
         Validation.Require(requested.Count <= MaxExercises, $"Ask for at most {MaxExercises} exercises at a time.");
         var muscles = await balance.Balance(value, timeZone, ct);
-        var ids = requested.Count > 0 ? requested : await MostTrained(muscles.From, ct);
+        var ids = requested.Count > 0 ? requested : await MostTrained(muscles.From, mostTrained, ct);
         var bucket = value == "6m" ? "week" : "month";
         var trends = new List<PersonalExerciseTrend>(ids.Count);
         foreach (var id in ids)
@@ -46,17 +47,19 @@ public sealed class PersonalTrendsService(AppDb db, ExerciseService exercises, M
             trends.OrderByDescending(trend => trend.Sessions).ThenBy(trend => trend.Name).ToList(), muscles);
     }
 
-    /// The library exercises with the most finished sessions since the range began.
-    private async Task<List<Guid>> MostTrained(DateOnly from, CancellationToken ct)
+    /// The library exercises with the most finished sessions since the range began. One that was planned and left undone
+    /// was not trained in that session.
+    private async Task<List<Guid>> MostTrained(DateOnly from, int count, CancellationToken ct)
     {
         var since = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
         return await db.SessionExercises.AsNoTracking()
             .Where(row => row.ExerciseId != null && db.Workouts.Any(workout => workout.Id == row.SessionId &&
-                workout.FinishedAt != null && workout.FinishedAt >= since))
+                workout.FinishedAt != null && workout.FinishedAt >= since) &&
+                db.Sets.Any(set => set.SessionExerciseId == row.Id && set.Done && !set.Warmup))
             .GroupBy(row => row.ExerciseId!.Value)
             .Select(group => new { Id = group.Key, Sessions = group.Select(row => row.SessionId).Distinct().Count() })
             .OrderByDescending(row => row.Sessions).ThenBy(row => row.Id)
-            .Take(DefaultExercises).Select(row => row.Id).ToListAsync(ct);
+            .Take(count).Select(row => row.Id).ToListAsync(ct);
     }
 
     private static PersonalExerciseTrend Trend(ExerciseInsight insight, string bucket)

@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Workout.Api.Data;
 using Workout.Api.Domain;
-using Workout.Api.Services;
 
 namespace Workout.Api.Services.AI.Tools;
 
@@ -35,7 +34,8 @@ public sealed class GetExerciseProgressTool : IAiTool
         "Get the progression of one exercise set by set: each working set's weight, reps, and RIR across recent sessions, " +
         "its target, the app's suggestion and reason, effort carried over from earlier sets, the live suggestion in a workout " +
         "in progress, the estimated 1RM trend, and all-time records (best estimated 1RM, heaviest set, most reps, " +
-        "best session volume, longest and heaviest timed hold, each dated). Pass setNumber to focus on one working set across more sessions.";
+        "best session volume, longest and heaviest timed hold, each dated). Pass setNumber to focus on one working set across more sessions. " +
+        "When no exercise has the name, found is false and closest lists what the user may mean.";
 
     public JsonObject ParametersSchema => new()
     {
@@ -45,7 +45,7 @@ public sealed class GetExerciseProgressTool : IAiTool
             ["exercise"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "The exercise name or slug (e.g., 'Bench Press', 'barbell-bench-press')."
+                ["description"] = "The exercise name, slug or id (e.g., 'Bench Press', 'barbell-bench-press')."
             },
             ["setNumber"] = new JsonObject
             {
@@ -65,77 +65,43 @@ public sealed class GetExerciseProgressTool : IAiTool
     {
         var input = args.RequiredString("exercise", 160).Trim();
         var setNumber = args.OptionalInt("setNumber", 1, MaxSetNumber);
-        var normalized = CatalogService.Normalize(input);
-
-        // Try to match catalog exercise by slug or name
-        var catalogEx = await _db.Exercises.AsNoTracking()
-            .Where(e => e.Slug == input.ToLowerInvariant() || e.Name.ToLower() == input.ToLower())
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (catalogEx == null)
-        {
-            // Try alias
-            var alias = await _db.Aliases.AsNoTracking()
-                .Where(a => a.Normalized == normalized)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (alias != null)
-            {
-                catalogEx = await _db.Exercises.AsNoTracking()
-                    .FirstOrDefaultAsync(e => e.Id == alias.ExerciseId, cancellationToken);
-            }
-        }
-
-        CustomExercise? customEx = null;
-        if (catalogEx == null)
-        {
-            var customId = input.StartsWith("custom-", StringComparison.OrdinalIgnoreCase)
-                && Guid.TryParse(input[7..], out var parsedId) ? parsedId : Guid.Empty;
-            customEx = await _db.CustomExercises.AsNoTracking()
-                .Where(c => (c.Id == customId || c.Name.ToLower() == input.ToLower()) && !c.Archived)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
-
-        var exerciseId = catalogEx?.Id ?? customEx?.Id;
-        var exerciseName = catalogEx?.Name ?? customEx?.Name ?? input;
-        var slug = catalogEx?.Slug ?? (customEx == null ? normalized : $"custom-{customEx.Id:N}");
-
-        if (exerciseId.HasValue)
-        {
-            context.Evidence.Record(AiEvidenceLedger.Exercise, exerciseId.Value.ToString());
-        }
-        if (exerciseId.HasValue) context.Evidence.Record(AiEvidenceLedger.Exercise, slug);
-
-        // Find progress row
-        ExerciseProgress? progress = null;
-        if (exerciseId.HasValue)
-        {
-            progress = await _db.Progress.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.ExerciseId == exerciseId.Value && p.NameKey == "", cancellationToken);
-        }
-        if (progress == null)
-        {
-            progress = await _db.Progress.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.ExerciseId == Guid.Empty && p.NameKey == normalized, cancellationToken);
-        }
+        var match = await (await AiExerciseLookup.Load(_db, cancellationToken)).Find(input, cancellationToken);
+        var known = match.Exercise;
+        var exerciseId = known?.Id;
+        var exerciseName = known?.Name ?? input;
 
         var history = new ExerciseSetHistory(_db, context);
         var (sessions, more) = await history.Completed(exerciseId, exerciseName, setNumber,
             setNumber is null ? SessionLimit : FocusedSessionLimit, cancellationToken);
         var current = await history.Active(exerciseId, exerciseName, setNumber, cancellationToken);
+        // A movement the library never knew can still have been trained, under the name it was written with.
+        if (known is null && sessions.Count == 0 && current is null)
+        {
+            context.Evidence.RecordAll(AiEvidenceLedger.Exercise, match.Closest.Select(exercise => exercise.ExerciseId));
+            return AiToolResult.Of(new { found = false, exercise = input, message = match.Reason, closest = match.Closest });
+        }
+        if (known is not null) context.Evidence.RecordAll(AiEvidenceLedger.Exercise, [known.Id.ToString(), known.Slug]);
         context.Evidence.RecordAll(AiEvidenceLedger.Workout, sessions.Select(session => session.WorkoutId));
-        if (current != null) context.Evidence.Record(AiEvidenceLedger.Workout, current.WorkoutId);
+        context.Evidence.Record(AiEvidenceLedger.Workout, current?.WorkoutId);
+
+        var nameKey = CatalogService.Normalize(input);
+        var progress = await _db.Progress.AsNoTracking().FirstOrDefaultAsync(row => known != null
+            ? row.ExerciseId == known.Id && row.NameKey == ""
+            : row.ExerciseId == Guid.Empty && row.NameKey == nameKey, cancellationToken);
         // Name-only history has no exercise identity, so it has no record set to read.
         var records = exerciseId is { } id
-            ? await ExerciseRecordsSummary.Read(_exercises, id, context.WeightUnit, cancellationToken)
+            ? await ExerciseRecordsSummary.Read(_exercises, id, context.WeightUnit, context.Zone, cancellationToken)
             : null;
 
         return AiToolResult.Of(new
         {
+            found = true,
             exercise = exerciseName,
-            slug,
-            muscle = catalogEx?.Muscle ?? customEx?.Muscle ?? "Unknown",
+            exerciseId,
+            slug = known?.Slug,
+            muscle = known?.Muscle,
             weightUnit = context.WeightUnit,
-            weightBasis = catalogEx?.WeightBasis ?? customEx?.WeightBasis ?? "total",
+            weightBasis = known?.WeightBasis ?? WeightBases.Total,
             rirTracked = context.TrackRir,
             setNumber,
             progression = progress == null ? null : new

@@ -138,7 +138,7 @@ public sealed class ExerciseHoldRecordTests
         public Task<ExerciseInsight> Insight() => new ExerciseService(harness.Db).Insight(exercise, "all", 0, 20, default);
 
         public async Task<ExerciseRecordsSummary.Records> AskAi()
-            => (await ExerciseRecordsSummary.Read(new ExerciseService(harness.Db), exercise, "kg", default))!;
+            => (await ExerciseRecordsSummary.Read(new ExerciseService(harness.Db), exercise, "kg", TimeZoneInfo.Utc, default))!;
 
         public ValueTask DisposeAsync() => harness.DisposeAsync();
     }

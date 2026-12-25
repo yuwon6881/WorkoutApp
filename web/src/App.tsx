@@ -351,6 +351,7 @@ export default function App() {
           break;
         case 'openActiveWorkout':
           if (openWorkout) setTraining(true);
+          else setActionError('No workout is in progress.');
           break;
         // Ask AI only ever opens a screen: a session starts from a Start button the lifter taps.
         case 'openAddWorkoutDraft':

@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Workout.Api.Data;
-using Workout.Api.Domain;
 
 namespace Workout.Api.Services.AI.Tools;
 
@@ -15,7 +14,7 @@ public sealed class GetActiveWorkoutTool : IAiTool
     }
 
     public string Name => "get_active_workout";
-    public string Description => "Get the status and details of the user's currently active workout session, if one is in progress.";
+    public string Description => "Get the workout in progress, if there is one: every exercise and set with its target, what is logged so far, and the app's suggested weight and reps. A suggestionReason holds for the sets after it until another is given.";
 
     public JsonObject ParametersSchema => new()
     {
@@ -42,61 +41,9 @@ public sealed class GetActiveWorkoutTool : IAiTool
 
         context.Evidence.Record(AiEvidenceLedger.Workout, activeWorkout.Id.ToString());
 
-        var exercises = await _db.SessionExercises.AsNoTracking()
-            .Where(e => e.SessionId == activeWorkout.Id)
-            .OrderBy(e => e.Position)
-            .ToListAsync(cancellationToken);
-
-        var seIds = exercises.Select(e => e.Id).ToList();
-        var sets = await _db.Sets.AsNoTracking()
-            .Where(s => seIds.Contains(s.SessionExerciseId))
-            .OrderBy(s => s.Position)
-            .ToListAsync(cancellationToken);
-
-        var setsByExercise = sets.GroupBy(s => s.SessionExerciseId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        foreach (var e in exercises)
-        {
-            if (e.ExerciseId.HasValue)
-                context.Evidence.Record(AiEvidenceLedger.Exercise, e.ExerciseId.Value.ToString());
-        }
-
-        var exercisesOutput = exercises.Select(e =>
-        {
-            var exerciseSets = setsByExercise.GetValueOrDefault(e.Id, []);
-            var doneCount = exerciseSets.Count(s => s.Done);
-            return new
-            {
-                exerciseId = e.ExerciseId?.ToString(),
-                name = e.NameSnapshot,
-                totalSets = exerciseSets.Count,
-                completedSets = doneCount,
-                sets = exerciseSets.Select(s =>
-                {
-                    // The suggestion fixed when the session started is the live recommendation for that set.
-                    var suggestion = string.IsNullOrWhiteSpace(s.SuggestionJson)
-                        ? null : Json.Read<SetProgressionSuggestion>(s.SuggestionJson);
-                    return new
-                    {
-                        setNumber = s.Position + 1,
-                        workingSet = s.WorkingSetOrdinal,
-                        warmup = s.Warmup,
-                        done = s.Done,
-                        weight = AiToolUnits.Weight(s.WeightKg, context.WeightUnit),
-                        reps = s.Reps,
-                        rir = context.TrackRir ? s.Rir : null,
-                        durationSeconds = s.DurationSeconds,
-                        suggestedWeight = AiToolUnits.Weight(suggestion?.SuggestedLoadKg, context.WeightUnit),
-                        suggestedReps = suggestion?.SuggestedReps,
-                        suggestionReason = suggestion?.Reason
-                    };
-                }).ToList()
-            };
-        }).ToList();
-
-        var elapsedMinutes = (int)Math.Max(0,
-            ((activeWorkout.PausedAt ?? DateTime.UtcNow) - activeWorkout.StartedAt).TotalMinutes - activeWorkout.PausedSeconds / 60.0);
+        var reader = new SessionToolReader(_db, context);
+        var exercises = (await reader.Load([activeWorkout.Id], withSuggestions: true, cancellationToken))[activeWorkout.Id].Select(reader.Describe).ToList();
+        context.Evidence.RecordAll(AiEvidenceLedger.Exercise, exercises.Select(exercise => exercise.ExerciseId));
 
         return AiToolResult.Of(new
         {
@@ -104,10 +51,11 @@ public sealed class GetActiveWorkoutTool : IAiTool
             weightUnit = context.WeightUnit,
             workoutId = activeWorkout.Id.ToString(),
             name = activeWorkout.Name,
-            startedAt = activeWorkout.StartedAt.ToString("o"),
-            elapsedMinutes,
+            note = AiToolText.Note(activeWorkout.Note, SessionToolReader.NoteLength),
+            startedAt = context.LocalTime(activeWorkout.StartedAt),
+            elapsedMinutes = SessionDuration.Minutes(activeWorkout),
             restStatus = activeWorkout.RestStatus,
-            exercises = exercisesOutput
+            exercises
         });
     }
 }

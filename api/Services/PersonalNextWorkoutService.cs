@@ -26,7 +26,7 @@ public sealed record PersonalNextWorkoutPlan(Guid TemplateId, string Name, strin
 public sealed record PersonalNextWorkout(string Status, string Message, string Unit, string? Source,
     PersonalNextProgram? Program, PersonalActiveWorkout? ActiveWorkout, PersonalNextWorkoutPlan? Workout);
 
-/// The personal API's next-workout read: the same next day the app's launch view names, planned
+/// The next-workout read of the personal API and Ask AI: the same next day the app's launch view names, planned
 /// by the start preview's own pass (`WorkoutService.PlannedPreview`), so an agent sees
 /// the working loads, reps and effort Start would pre-fill alongside warm-up guidance.
 public sealed class PersonalNextWorkoutService(AppDb db, ProgramService programs, WorkoutService workouts)

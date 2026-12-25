@@ -14,9 +14,9 @@ internal static class ExerciseRecordsSummary
         Dated? MostReps, Dated? BestSessionVolume, bool PartialVolume,
         Hold? LongestHold = null, Hold? HeaviestHold = null);
 
-    public static async Task<Records?> Read(ExerciseService exercises, Guid exerciseId, string unit, CancellationToken ct)
+    public static async Task<Records?> Read(ExerciseService exercises, Guid exerciseId, string unit, TimeZoneInfo zone, CancellationToken ct)
     {
-        var insight = await exercises.Insight(exerciseId, "all", 0, 1, ct);
+        var insight = await exercises.Insight(exerciseId, "all", 0, 1, ct, zone.Id);
         if (insight.Sessions == 0) return null;
         return new Records(
             insight.Sessions,

@@ -55,9 +55,6 @@
       "properties": {
         "range": {
           "type": "string"
-        },
-        "timeZone": {
-          "type": "string"
         }
       }
     }

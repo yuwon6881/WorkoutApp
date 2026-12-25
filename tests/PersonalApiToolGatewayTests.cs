@@ -117,6 +117,8 @@ public sealed class PersonalApiToolGatewayTests
     [Theory]
     [InlineData("no_such_tool")]
     [InlineData("get_nutrition_summary")]
+    [InlineData("get_next_workout")]
+    [InlineData("get_training_trends")]
     public async Task Unknown_and_excluded_tools_are_not_found(string name)
     {
         using var app = await PersonalApiGatewayApp.Create();

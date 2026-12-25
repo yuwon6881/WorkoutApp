@@ -112,7 +112,7 @@ public sealed class PersonalApiBoundaryTests
         Assert.Empty(allowed.Intersect(excluded.Keys));
         Assert.Equal(registered.Order(), allowed.Concat(excluded.Keys).Order());
         Assert.All(excluded, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Value)));
-        Assert.Equal(["get_nutrition_summary"], excluded.Keys);
+        Assert.Equal(["get_next_workout", "get_nutrition_summary", "get_training_trends"], excluded.Keys.Order());
     }
 
     private static JsonNode WithoutDescriptions(JsonNode node)

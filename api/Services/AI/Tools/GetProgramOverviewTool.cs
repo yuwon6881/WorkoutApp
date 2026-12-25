@@ -14,7 +14,7 @@ public sealed class GetProgramOverviewTool : IAiTool
     }
 
     public string Name => "get_program_overview";
-    public string Description => "Read the active training slot: standalone workout, or program including finished-run state, current week, phases and templates.";
+    public string Description => "Read the active training slot: standalone workout, or program including finished-run state, current week, phases, and the week's days with each one's status (completed, skipped, pending) and which is next.";
 
     public JsonObject ParametersSchema => new()
     {
@@ -45,10 +45,7 @@ public sealed class GetProgramOverviewTool : IAiTool
 
         context.Evidence.Record(AiEvidenceLedger.Program, program.Id.ToString());
 
-        var currentRun = await _db.ProgramRuns.AsNoTracking()
-            .Where(r => r.ProgramId == program.Id)
-            .OrderByDescending(r => r.Number)
-            .FirstOrDefaultAsync(cancellationToken);
+        var week = await ProgramService.CurrentWeek(_db, program.Id, cancellationToken);
 
         var phases = await _db.ProgramPhases.AsNoTracking()
             .Where(p => p.ProgramId == program.Id)
@@ -63,25 +60,16 @@ public sealed class GetProgramOverviewTool : IAiTool
             })
             .ToListAsync(cancellationToken);
 
-        var currentWeek = currentRun?.CurrentWeek ?? 1;
-
-        var templates = await _db.Templates.AsNoTracking()
-            .Where(t => t.ProgramId == program.Id && t.Week == currentWeek)
-            .OrderBy(t => t.Position)
-            .Select(t => new
-            {
-                id = t.Id.ToString(),
-                name = t.Name,
-                focus = t.Focus,
-                isRestDay = t.IsRestDay,
-                position = t.Position
-            })
-            .ToListAsync(cancellationToken);
-
-        foreach (var t in templates)
+        var templates = week.Days.Select(day => new
         {
-            context.Evidence.Record(AiEvidenceLedger.Template, t.id);
-        }
+            id = day.Id.ToString(),
+            name = day.Name,
+            focus = day.Focus,
+            isRestDay = day.IsRestDay,
+            position = day.Position,
+            status = week.Statuses.FirstOrDefault(state => state.TemplateId == day.Id)?.Status
+        }).ToList();
+        context.Evidence.RecordAll(AiEvidenceLedger.Template, templates.Select(day => day.id));
 
         return AiToolResult.Of(new
         {
@@ -90,10 +78,11 @@ public sealed class GetProgramOverviewTool : IAiTool
             programName = program.Name,
             totalWeeks = program.Weeks,
             lifecycleStatus = program.LifecycleStatus,
-            runCompleted = currentRun?.CompletedAt != null,
+            runCompleted = week.Run?.CompletedAt != null,
             activeStandalone = standalone,
-            currentWeek,
-            runNumber = currentRun?.Number ?? 1,
+            currentWeek = week.Week,
+            runNumber = week.Run?.Number ?? 1,
+            nextTemplateId = week.Next?.Id.ToString(),
             phases,
             currentWeekTemplates = templates
         });

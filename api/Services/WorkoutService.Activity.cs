@@ -74,19 +74,12 @@ public sealed partial class WorkoutService
         foreach (var w in rows)
         {
             var isCompleted = w.FinishedAt != null;
-            var timestamp = isCompleted ? w.FinishedAt!.Value : w.StartedAt;
             var localDateTime = TimeZoneInfo.ConvertTimeFromUtc(w.StartedAt, zone);
             var localDate = DateOnly.FromDateTime(localDateTime);
             if (localDate < start || localDate > end) continue;
 
             var status = isCompleted ? "completed" : "in_progress";
-            int? minutes = null;
-            if (isCompleted)
-            {
-                var paused = w.PausedSeconds + (w.PausedAt is { } at
-                    ? Math.Max(0, (long)Math.Round((timestamp - at).TotalSeconds)) : 0);
-                minutes = Math.Max(1, (int)Math.Round(Math.Max(0, (timestamp - w.StartedAt).TotalSeconds - paused) / 60));
-            }
+            int? minutes = isCompleted ? SessionDuration.Minutes(w) : null;
             items.Add(new ActivityEntry(new WorkoutActivityItem(w.Id, w.Name, status, localDate,
                 isCompleted ? workingSets.GetValueOrDefault(w.Id) : null, minutes), w.StartedAt));
         }

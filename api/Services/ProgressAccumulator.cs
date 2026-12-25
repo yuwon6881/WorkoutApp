@@ -22,8 +22,7 @@ internal sealed class ProgressAccumulator(IReadOnlyList<ExerciseProgress> states
         foreach (var session in batch)
         {
             var ended = session.FinishedAt!.Value;
-            var paused = session.PausedSeconds + (session.PausedAt is { } at ? Math.Max(0, (long)Math.Round((ended - at).TotalSeconds)) : 0);
-            trainingMinutes += Math.Max(1, (int)Math.Round(Math.Max(0, (ended - session.StartedAt).TotalSeconds - paused) / 60));
+            trainingMinutes += SessionDuration.Minutes(session, ended);
             if (ended >= recentCutoff) weekSessions++;
         }
         foreach (var group in rows.GroupBy(x => ProgressionService.Key(x.ExerciseId, x.NameSnapshot)))

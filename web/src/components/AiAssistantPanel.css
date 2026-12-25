@@ -299,20 +299,7 @@
   color: var(--on-accent);
 }
 
-.ai-chat-action-detail {
-  display: inline-block;
-  margin-top: 8px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-size: var(--font-secondary);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.ai-chat-review > small:not(.ai-chat-action-detail) {
+.ai-chat-review > small {
   display: block;
   margin-top: 8px;
   color: var(--muted);

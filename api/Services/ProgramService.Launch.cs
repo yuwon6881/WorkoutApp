@@ -56,30 +56,39 @@ public sealed partial class ProgramService
         await lifecycle.EnsureActiveRun(program.Id, ct);
         program = await db.Programs.AsNoTracking().SingleAsync(row => row.Id == program.Id, ct);
         if (!program.Active) return (null, null);
-        var run = await db.ProgramRuns.AsNoTracking().Where(row => row.ProgramId == program.Id)
-            .OrderByDescending(row => row.Number).FirstOrDefaultAsync(ct);
+        var week = await CurrentWeek(db, program.Id, ct);
         NextWorkoutView? next = null;
         ProgramProgressView? progress = null;
-        if (run is { CompletedAt: null })
+        if (week.Run is { CompletedAt: null } run)
         {
-            var weekTemplates = await db.Templates.AsNoTracking()
-                .Where(day => day.ProgramId == program.Id && day.Week == run.CurrentWeek)
-                .OrderBy(day => day.Position).ThenBy(day => day.Id).ToListAsync(ct);
-            var statuses = await db.ProgramDayProgresses.AsNoTracking()
-                .Where(state => state.RunId == run.Id && state.Attempt == run.CurrentAttempt && state.Week == run.CurrentWeek)
-                .ToListAsync(ct);
-            progress = CreateProgressView(run, weekTemplates, statuses, await FinishedSessions(statuses, ct));
-
-            var nextTemplate = weekTemplates.FirstOrDefault(day => !day.IsRestDay &&
-                statuses.Any(state => state.TemplateId == day.Id && state.Status == ProgramDayStatus.Pending));
-            if (nextTemplate != null)
+            progress = CreateProgressView(run, week.Days, week.Statuses, await FinishedSessions(week.Statuses, ct));
+            if (week.Next is { } day)
             {
-                var exerciseCount = await db.TemplateExercises.CountAsync(exercise => exercise.TemplateId == nextTemplate.Id, ct);
-                next = new NextWorkoutView(nextTemplate.Id, nextTemplate.Name, nextTemplate.Focus, nextTemplate.Week, nextTemplate.Position, exerciseCount);
+                var exerciseCount = await db.TemplateExercises.CountAsync(exercise => exercise.TemplateId == day.Id, ct);
+                next = new NextWorkoutView(day.Id, day.Name, day.Focus, day.Week, day.Position, exerciseCount);
             }
         }
         var summary = new ProgramLaunchView(program.Id, program.Name, program.Weeks, program.Active, program.Revision,
             program.SourceImportId, next?.Id, program.LifecycleStatus, program.CompletedAt, progress);
         return (summary, next);
     }
+
+    /// The newest run's current week as it is saved: its days in order, what became of each, and the day the app offers
+    /// next. It only reads, so the assistant can ask on every turn without taking the account's lock.
+    internal static async Task<ProgramWeekState> CurrentWeek(AppDb db, Guid programId, CancellationToken ct)
+    {
+        var run = await db.ProgramRuns.AsNoTracking().Where(row => row.ProgramId == programId)
+            .OrderByDescending(row => row.Number).FirstOrDefaultAsync(ct);
+        var week = run?.CurrentWeek ?? 1;
+        var days = await db.Templates.AsNoTracking().Where(day => day.ProgramId == programId && day.Week == week)
+            .OrderBy(day => day.Position).ThenBy(day => day.Id).ToListAsync(ct);
+        var statuses = run is null ? [] : await db.ProgramDayProgresses.AsNoTracking()
+            .Where(state => state.RunId == run.Id && state.Attempt == run.CurrentAttempt && state.Week == run.CurrentWeek)
+            .ToListAsync(ct);
+        var next = run is not { CompletedAt: null } ? null : days.FirstOrDefault(day => !day.IsRestDay &&
+            statuses.Any(state => state.TemplateId == day.Id && state.Status == ProgramDayStatus.Pending));
+        return new ProgramWeekState(run, week, days, statuses, next);
+    }
 }
+
+internal sealed record ProgramWeekState(ProgramRun? Run, int Week, List<WorkoutTemplate> Days, List<ProgramDayProgress> Statuses, WorkoutTemplate? Next);

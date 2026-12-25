@@ -23,11 +23,6 @@ export function AiActionReview({ batch, disabled, onResolve }: Props) {
       <span className="ai-chat-review-icon" aria-hidden="true"><ArrowUpRight size={16} /></span>
       <p>{batch.actions.map(action => actionLabels[action.type]).join(', ')}</p>
     </div>
-    {batch.actions.map((action, index) => {
-      const detail = [action.payload.query, action.payload.date, action.payload.time]
-        .filter(value => typeof value === 'string').join(' · ');
-      return detail ? <small className="ai-chat-action-detail" key={index}>{detail}</small> : null;
-    })}
     <small>Opens the existing screen. Changes still need your confirmation there.</small>
     <div className="ai-chat-actions">
       <Button disabled={disabled} onClick={() => onResolve('dismissed')}>Dismiss</Button>

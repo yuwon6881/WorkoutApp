@@ -19,7 +19,7 @@ public sealed class AiActionProposer(AiToolContext toolContext) : IAiActionPropo
             ["actions"] = new JsonObject
             {
                 ["type"] = "array", ["maxItems"] = 1,
-                ["description"] = "One user-requested action to review. Never saves data.",
+                ["description"] = "One screen the user asked to open. Never saves data.",
                 ["items"] = new JsonObject
                 {
                     ["type"] = "object",
@@ -27,7 +27,7 @@ public sealed class AiActionProposer(AiToolContext toolContext) : IAiActionPropo
                     {
                         ["type"] = new JsonObject { ["type"] = "string",
                             ["enum"] = new JsonArray(AllowedTypes.Select(t => (JsonNode?)JsonValue.Create(t)).ToArray()) },
-                        ["payload"] = new JsonObject { ["type"] = "object", ["description"] = "workoutId for openWorkout, slug or exerciseId for openExercise, optional programId for openProgram, templateId for openAddWorkoutDraft (opens the Workouts screen; does not start a session or select a template). Other fields are ignored." }
+                        ["payload"] = new JsonObject { ["type"] = "object", ["description"] = "workoutId for openWorkout, slug or exerciseId for openExercise, templateId for openAddWorkoutDraft (opens the Workouts screen; does not start a session or select a template). openProgram opens the Programs screen, openHistory the overview with the calendar and past workouts, openActiveWorkout the workout in progress; they take no fields. Other fields are ignored." }
                     },
                     ["required"] = new JsonArray("type", "payload")
                 }
@@ -70,9 +70,6 @@ public sealed class AiActionProposer(AiToolContext toolContext) : IAiActionPropo
                         var slug = args.OptionalString("slug", 160);
                         AddEvidence(args, payload, slug != null ? "slug" : "exerciseId", AiEvidenceLedger.Exercise, required: true);
                         if (slug != null) AddEvidence(args, payload, "exerciseId", AiEvidenceLedger.Exercise);
-                        break;
-                    case "openProgram":
-                        AddEvidence(args, payload, "programId", AiEvidenceLedger.Program);
                         break;
                     case "openAddWorkoutDraft":
                         AddEvidence(args, payload, "templateId", AiEvidenceLedger.Template, required: true);

@@ -25,6 +25,9 @@ public sealed class AiToolContext
     public bool TrackRir { get; }
     public DateOnly LocalDate(DateTime utc) => DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone));
+    /// A moment on the user's own clock, with its offset, so it can never be read as another zone's.
+    public string LocalTime(DateTime utc) => TimeZoneInfo.ConvertTime(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), Zone)
+        .ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
     public DateTime DayStartUtc(DateOnly date) => TimeZoneInfo.ConvertTimeToUtc(
         date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Zone);
 }
@@ -37,7 +40,6 @@ public sealed class AiEvidenceLedger
     public const string Exercise = "exercise";
     public const string Program = "program";
     public const string Template = "template";
-    public const string CustomExercise = "customExercise";
 
     private readonly HashSet<(string Kind, string Id)> _records = [];
 

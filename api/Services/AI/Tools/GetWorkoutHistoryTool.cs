@@ -69,16 +69,7 @@ public sealed class GetWorkoutHistoryTool : IAiTool
         var workouts = await query
             .OrderByDescending(w => w.FinishedAt).ThenByDescending(w => w.Id)
             .Take(limit)
-            .Select(w => new
-            {
-                w.Id,
-                w.Name,
-                w.StartedAt,
-                w.FinishedAt,
-                w.PausedSeconds,
-                w.Note
-            })
-            .ToListAsync(cancellationToken);
+            .WithoutSnapshots().ToListAsync(cancellationToken);
 
         if (workouts.Count == 0)
         {
@@ -88,45 +79,13 @@ public sealed class GetWorkoutHistoryTool : IAiTool
         var workoutIds = workouts.Select(w => w.Id).ToList();
         context.Evidence.RecordAll(AiEvidenceLedger.Workout, workoutIds.Select(id => id.ToString()));
 
-        var exercises = await _db.SessionExercises.AsNoTracking()
-            .Where(e => workoutIds.Contains(e.SessionId))
-            .OrderBy(e => e.Position)
-            .Select(e => new
-            {
-                e.Id,
-                e.SessionId,
-                e.ExerciseId,
-                e.NameSnapshot,
-                e.Position
-            })
-            .ToListAsync(cancellationToken);
-
-        var sessionExerciseIds = exercises.Select(e => e.Id).ToList();
-        var sets = await _db.Sets.AsNoTracking()
-            .Where(s => sessionExerciseIds.Contains(s.SessionExerciseId) && s.Done && !s.Warmup)
-            .Select(s => new
-            {
-                s.SessionExerciseId,
-                s.WeightKg,
-                s.Reps,
-                s.Rir,
-                s.Rpe,
-                s.DurationSeconds
-            })
-            .ToListAsync(cancellationToken);
-
-        var setsByExercise = sets.GroupBy(s => s.SessionExerciseId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-        var weightBases = await ExerciseWeightBasis.Read(_db, exercises.Select(e => e.ExerciseId), cancellationToken);
-        var exercisesBySession = exercises.GroupBy(e => e.SessionId)
-            .ToDictionary(g => g.Key, g => g.ToList());
+        var exercisesBySession = await new SessionToolReader(_db, context).Load(workoutIds, withSuggestions: false, cancellationToken);
 
         var result = workouts.Select(w =>
         {
-            var sessionExercises = exercisesBySession.GetValueOrDefault(w.Id, []);
-            var exerciseSummaries = sessionExercises.Select(e =>
+            var exerciseSummaries = exercisesBySession[w.Id].Select(e =>
             {
-                var doneSets = setsByExercise.GetValueOrDefault(e.Id, []);
+                var doneSets = e.Working.Where(set => set.Done).ToList();
                 // Bodyweight and unloaded sets tie at zero tonnage; the most reps (or longest hold) is their top set.
                 var topSet = doneSets
                     .OrderByDescending(s => (s.WeightKg ?? 0) * (s.Reps ?? 0))
@@ -136,23 +95,19 @@ public sealed class GetWorkoutHistoryTool : IAiTool
 
                 return new
                 {
-                    name = e.NameSnapshot,
-                    weightBasis = e.ExerciseId is { } id ? weightBases.GetValueOrDefault(id, "total") : "total",
+                    name = e.Exercise.NameSnapshot,
+                    weightBasis = e.WeightBasis,
                     completedSets = doneSets.Count,
                     topSet = topSet == null ? null : new
                     {
                         weight = AiToolUnits.Weight(topSet.WeightKg, context.WeightUnit),
                         reps = topSet.Reps,
-                        rir = context.TrackRir ? topSet.Rir : null,
+                        rir = AiSetText.Reserve(topSet.Rir, topSet.Rpe, context.TrackRir),
                         rpe = context.TrackRir ? topSet.Rpe : null,
                         durationSeconds = topSet.DurationSeconds
                     }
                 };
             }).ToList();
-
-            var durationMinutes = w.FinishedAt.HasValue
-                ? Math.Max(0, (int)Math.Round((w.FinishedAt.Value - w.StartedAt).TotalMinutes - (w.PausedSeconds / 60.0)))
-                : 0;
 
             return new
             {
@@ -160,9 +115,9 @@ public sealed class GetWorkoutHistoryTool : IAiTool
                 name = w.Name,
                 date = context.LocalDate(w.FinishedAt!.Value).ToString("yyyy-MM-dd"),
                 startedDate = context.LocalDate(w.StartedAt).ToString("yyyy-MM-dd"),
-                durationMinutes,
+                durationMinutes = SessionDuration.Minutes(w),
                 note = AiToolText.Note(w.Note, HistoryNoteLength),
-                exerciseCount = sessionExercises.Count,
+                exerciseCount = exerciseSummaries.Count,
                 exercises = exerciseSummaries
             };
         }).ToList();

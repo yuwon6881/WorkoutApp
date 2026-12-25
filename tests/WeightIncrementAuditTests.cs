@@ -165,7 +165,7 @@ public sealed class WeightIncrementAuditTests
 
         var ctx = new AiToolContext("kg", DateOnly.FromDateTime(DateTime.UtcNow));
         var detail = JsonSerializer.SerializeToElement((await new GetWorkoutDetailTool(h.Db).ExecuteAsync(
-            AiToolArgs.Parse(JsonSerializer.Serialize(new { workoutId = session.Id.ToString() })), ctx, default)).Data);
+            AiToolArgs.Parse(JsonSerializer.Serialize(new { workoutId = session.Id.ToString() })), ctx, default)).Data, Json.Options);
         Assert.Equal(1.25, detail.GetProperty("exercises")[0].GetProperty("sets")[0].GetProperty("weight").GetDouble());
 
         var history = JsonSerializer.SerializeToElement((await new GetWorkoutHistoryTool(h.Db).ExecuteAsync(

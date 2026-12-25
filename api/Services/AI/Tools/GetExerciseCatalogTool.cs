@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Workout.Api.Data;
+using Workout.Api.Domain;
 
 namespace Workout.Api.Services.AI.Tools;
 
@@ -23,17 +24,17 @@ public sealed class GetExerciseCatalogTool : IAiTool
             ["query"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Search text for exercise name (e.g. 'squat', 'curl', 'press')."
+                ["description"] = "Words from the exercise's name, in any order (e.g. 'squat', 'incline dumbbell press')."
             },
             ["muscle"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Filter by primary muscle group (e.g. 'Chest', 'Back', 'Quads', 'Hamstrings', 'Shoulders', 'Triceps', 'Biceps')."
+                ["description"] = $"Filter by the muscle trained: {string.Join(", ", MuscleRegions.All)}. Exercises that train it directly come first."
             },
             ["equipment"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Filter by equipment (e.g. 'Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight')."
+                ["description"] = "Filter by equipment (e.g. 'Barbell', 'Dumbbell', 'Cable', 'Machine', 'Smith Machine', 'Bodyweight')."
             },
             ["category"] = new JsonObject
             {
@@ -58,32 +59,14 @@ public sealed class GetExerciseCatalogTool : IAiTool
         var category = args.OptionalString("category", 60);
         var limit = args.OptionalInt("limit", 1, 25) ?? 10;
 
-        // Use the app's canonical catalog, including account-owned exercises and normalized metadata.
-        IEnumerable<CatalogExercise> catalogQuery = await new CatalogService(_db).All(cancellationToken);
+        // The app's canonical catalog, including account-owned exercises and normalized metadata.
+        var catalog = await new CatalogService(_db).All(cancellationToken);
+        var filtered = muscle is null ? catalog.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList() : ExerciseCatalogSearch.Training(catalog, muscle);
+        if (equipment is not null) filtered = [.. filtered.Where(e => e.Equipment.Equals(equipment, StringComparison.OrdinalIgnoreCase))];
+        if (category is not null) filtered = [.. filtered.Where(e => e.Category.Equals(category, StringComparison.OrdinalIgnoreCase))];
+        var found = query is null ? new ExerciseCatalogSearch.Result(filtered, false) : ExerciseCatalogSearch.Find(filtered, query);
 
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            var q = CatalogService.Normalize(query);
-            catalogQuery = catalogQuery.Where(e => CatalogService.Normalize(e.Name).Contains(q)
-                || CatalogService.Normalize(e.Slug).Contains(q)
-                || e.Aliases.Any(a => CatalogService.Normalize(a).Contains(q)));
-        }
-        if (!string.IsNullOrWhiteSpace(muscle))
-        {
-            catalogQuery = catalogQuery.Where(e => e.Muscle.Equals(muscle, StringComparison.OrdinalIgnoreCase)
-                || e.SecondaryMuscles?.Any(m => m.Equals(muscle, StringComparison.OrdinalIgnoreCase)) == true);
-        }
-        if (!string.IsNullOrWhiteSpace(equipment))
-        {
-            catalogQuery = catalogQuery.Where(e => e.Equipment.Equals(equipment, StringComparison.OrdinalIgnoreCase));
-        }
-        if (!string.IsNullOrWhiteSpace(category))
-            catalogQuery = catalogQuery.Where(e => e.Category.Equals(category, StringComparison.OrdinalIgnoreCase));
-
-        var matches = catalogQuery
-            .OrderBy(e => e.Name)
-            .Take(limit + 1).ToList();
-        var results = matches.Take(limit)
+        var results = found.Exercises.Take(limit)
             .Select(e => new
             {
                 id = e.Id.ToString(),
@@ -108,7 +91,24 @@ public sealed class GetExerciseCatalogTool : IAiTool
         return AiToolResult.Of(new
         {
             count = results.Count,
-            exercises = results
-        }, truncated: matches.Count > limit);
+            exercises = results,
+            message = results.Count == 0 ? Nothing(catalog, muscle, equipment, category)
+                : found.Closest ? "No exercise has all of these words. These are the closest names." : null
+        }, truncated: found.Exercises.Count > limit, approximate: found.Closest);
+    }
+
+    /// A filter value the library does not use would otherwise read as "you have no such exercise".
+    private static string Nothing(List<CatalogExercise> catalog, string? muscle, string? equipment, string? category)
+    {
+        static string? Unknown(string filter, string? value, IEnumerable<string> known)
+        {
+            var values = known.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            return value is null || values.Contains(value, StringComparer.OrdinalIgnoreCase) ? null
+                : $"'{value}' is not a {filter} the library uses. Use one of: {string.Join(", ", values)}.";
+        }
+        return Unknown("muscle", muscle, MuscleRegions.All.Concat(catalog.Select(e => e.Muscle)))
+            ?? Unknown("kind of equipment", equipment, catalog.Select(e => e.Equipment).Order())
+            ?? Unknown("category", category, ExerciseCategories.All)
+            ?? "No exercise matches this search.";
     }
 }

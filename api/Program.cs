@@ -111,6 +111,8 @@ builder.Services.AddScoped<IAiTool, GetExerciseCatalogTool>();
 builder.Services.AddScoped<IAiTool, GetProgramOverviewTool>();
 builder.Services.AddScoped<IAiTool, GetMuscleBalanceTool>();
 builder.Services.AddScoped<IAiTool, GetActiveWorkoutTool>();
+builder.Services.AddScoped<IAiTool, GetNextWorkoutTool>();
+builder.Services.AddScoped<IAiTool, GetTrainingTrendsTool>();
 builder.Services.AddScoped<NutritionSummaryService>();
 builder.Services.AddScoped<IAiTool, GetNutritionSummaryTool>();
 builder.Services.AddScoped<AiToolRegistry>();
