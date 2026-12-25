@@ -21,7 +21,7 @@ public sealed partial class WorkoutService
     private sealed record PlanEdit(SessionExercise Exercise, TemplateExercise Home, WorkoutTemplate Day,
         PrescriptionDelta Sets, bool Library, bool Note, bool Rest);
     private sealed record FinishPlan(List<PlanEdit> Edits, TrainingProgram? Program, List<WorkoutTemplate> Days,
-        List<TemplateExercise> Rows, FinishPlanPreview Preview, ProgramLockState Locks, PairReview? Pairs);
+        List<TemplateExercise> Rows, FinishPlanPreview Preview, ProgramLockState Locks, Dictionary<string, PairReview> Pairs);
 
     public async Task<FinishPlanPreview> PreviewFinishPlan(Guid id, CancellationToken ct)
     {
@@ -76,10 +76,11 @@ public sealed partial class WorkoutService
         var hash = Fingerprint(edits.Select(e => new { SessionExerciseId = e.Exercise.Id, HomeId = e.Home.Id, e.Exercise.ExerciseId,
             e.Exercise.NameSnapshot, e.Exercise.Note, e.Exercise.RestSeconds, e.Exercise.PrescriptionJson }).ToList());
         var options = Choices(edits, days, rows, locks).Select(c => c.option).ToList();
-        var pairs = ReviewPairs(exercises, days, rows, locks);
-        if (pairs != null) options.Add(pairs.Option);
+        var pairReviews = ReviewPairs(exercises, days, rows, locks);
+        var pairs = pairReviews.ToDictionary(p => p.Option.Key);
+        foreach (var pair in pairReviews) options.Add(pair.Option);
         var affectedDays = new HashSet<Guid>(edits.Select(e => e.Day.Id));
-        if (pairs != null) affectedDays.UnionWith(pairs.Writes.Keys);
+        foreach (var pair in pairReviews) affectedDays.UnionWith(pair.Writes.Keys);
         var targetIds = options.SelectMany(o => o.Targets).Select(t => t.Id).ToHashSet();
         affectedDays.UnionWith(rows.Where(r => targetIds.Contains(r.Id)).Select(r => r.TemplateId));
         // Counts are the rows the review can actually reach, for the summary line.
@@ -115,16 +116,17 @@ public sealed partial class WorkoutService
         var owner = new Dictionary<Guid, Guid>();
         var byExercise = new Dictionary<Guid, (SessionExercise Exercise, Dictionary<Guid, (TemplateExercise Row, List<PlanEdit> Parts)> Targets)>();
         var exerciseOrder = new List<Guid>();
+        var pairedDays = new HashSet<Guid>();
         foreach (var (key, ids) in (input.Selected ?? []).OrderBy(pair => order.GetValueOrDefault(pair.Key, -1)))
         {
-            if (key == "pairs")
+            if (key == "pairs" || key.StartsWith("pairs/", StringComparison.Ordinal))
             {
-                Validation.Require(ids != null && ids.All(id => plan.Pairs?.Writes.ContainsKey(id) == true), "Review the pairings again.", 409);
+                Validation.Require(plan.Pairs.TryGetValue(key, out var pair) && ids != null && ids.All(id => pair.Writes.ContainsKey(id)), "Review the pairings again.", 409);
                 foreach (var id in ids!.Distinct())
                 {
-                    var writes = plan.Pairs!.Writes[id];
-                    foreach (var row in plan.Rows.Where(r => writes.ContainsKey(r.Id))) row.SequenceGroup = writes[row.Id];
+                    ApplyPairWrites(plan.Rows.Where(r => r.TemplateId == id).ToList(), pair!.Writes[id]);
                     changed.Add(id);
+                    pairedDays.Add(id);
                 }
                 continue;
             }
@@ -179,8 +181,8 @@ public sealed partial class WorkoutService
             foreach (var signature in groupOrder)
                 updates.Add(new(exercise.NameSnapshot, groups[signature].Changes, groups[signature].Count));
         }
-        if (input.Selected?.GetValueOrDefault("pairs") is { Count: > 0 } paired)
-            updates.Add(new("Supersets", ["Updated exercise pairings"], paired.Distinct().Count()));
+        if (pairedDays.Count > 0)
+            updates.Add(new("Supersets", ["Updated exercise pairings"], pairedDays.Count));
         foreach (var day in plan.Days.Where(d => changed.Contains(d.Id))) day.Revision++;
         if (changed.Count > 0 && plan.Program is not null) plan.Program.Revision++;
         return updates;

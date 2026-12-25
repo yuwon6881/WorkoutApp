@@ -142,6 +142,86 @@ class RestPolicyTest {
         assertTrue(RestPolicy.shouldRestAfter(session, "curl", "curl-1"))
     }
 
+    @Test
+    fun `superset finishes A warm-ups then pairs working rounds by working-set number`() {
+        val a = withWarmups("A", "A1", 0, warmups = 2, working = 3)
+        val b = withWarmups("B", "A2", 1, warmups = 0, working = 3)
+        assertEquals(
+            listOf("A:W1", "A:W2", "rest", "A:1", "B:1", "rest", "A:2", "B:2", "rest", "A:3", "B:3"),
+            walk(listOf(a, b))
+        )
+    }
+
+    @Test
+    fun `superset runs equal warm-ups together before round 1`() {
+        val a = withWarmups("A", "A1", 0, warmups = 2, working = 2)
+        val b = withWarmups("B", "A2", 1, warmups = 2, working = 2)
+        assertEquals(
+            listOf("A:W1", "A:W2", "B:W1", "B:W2", "rest", "A:1", "B:1", "rest", "A:2", "B:2"),
+            walk(listOf(a, b))
+        )
+    }
+
+    @Test
+    fun `superset handles uneven working-set counts`() {
+        val a = withWarmups("A", "A1", 0, warmups = 1, working = 4)
+        val b = withWarmups("B", "A2", 1, warmups = 0, working = 2)
+        assertEquals(
+            listOf("A:W1", "rest", "A:1", "B:1", "rest", "A:2", "B:2", "rest", "A:3", "rest", "A:4"),
+            walk(listOf(a, b))
+        )
+    }
+
+    @Test
+    fun `superset handles three partners with warm-ups and uneven sets`() {
+        val a = withWarmups("A", "A1", 0, warmups = 2, working = 2)
+        val b = withWarmups("B", "A2", 1, warmups = 1, working = 3)
+        val c = withWarmups("C", "A3", 2, warmups = 0, working = 2)
+        assertEquals(
+            listOf("A:W1", "A:W2", "B:W1", "rest", "A:1", "B:1", "C:1", "rest", "A:2", "B:2", "C:2", "rest", "B:3"),
+            walk(listOf(a, b, c))
+        )
+    }
+
+    @Test
+    fun `superset never points past an earlier unlogged warm-up in a partner`() {
+        val a = withWarmups("A", "A1", 0, warmups = 0, working = 2)
+        val b = withWarmups("B", "A2", 1, warmups = 1, working = 2)
+        val session = session(a.copy(sets = a.sets.mapIndexed { i, s -> if (i == 0) s.copy(done = true) else s }), b)
+        assertEquals("B:W1", RestPolicy.nextSet(session, "A", "A:1")?.set?.id)
+        assertTrue(RestPolicy.shouldRestAfter(session, "A", "A:1"))
+    }
+
+    private fun withWarmups(id: String, group: String, position: Int, warmups: Int, working: Int): WorkoutExercise {
+        val flags = List(warmups) { true } + List(working) { false }
+        val sets = flags.mapIndexed { i, warm ->
+            val label = if (warm) "W${i + 1}" else "${i - warmups + 1}"
+            WorkoutSet(id = "$id:$label", position = i, done = false, warmup = warm)
+        }
+        val prescriptions = flags.map { warm -> SetPrescription(if (warm) 5 else 8, if (warm) 5 else 10, warmup = warm) }
+        return WorkoutExercise(id = id, name = id, position = position, sequenceGroup = group, prescription = prescriptions, sets = sets)
+    }
+
+    private fun walk(initial: List<WorkoutExercise>): List<String> {
+        var exercises = initial
+        val out = mutableListOf<String>()
+        var currentEx = exercises[0]
+        var currentSet = currentEx.sets[0]
+        repeat(40) {
+            exercises = exercises.map { ex ->
+                if (ex.id != currentEx.id) ex
+                else ex.copy(sets = ex.sets.map { s -> if (s.id == currentSet.id) s.copy(done = true) else s })
+            }
+            out += currentSet.id
+            val currentSession = WorkoutSession(exercises = exercises)
+            val next = RestPolicy.nextSet(currentSession, currentEx.id, currentSet.id) ?: return out
+            if (RestPolicy.shouldRestAfter(currentSession, currentEx.id, currentSet.id)) out += "rest"
+            currentEx = next.exercise
+            currentSet = next.set
+        }
+        return out
+    }
+
     private fun session(vararg exercises: WorkoutExercise) = WorkoutSession(exercises = exercises.toList())
 
     private fun exercise(

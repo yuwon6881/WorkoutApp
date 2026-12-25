@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjacentSupersets, getSupersetGroup, getSupersetPartners, moveLine, pairExercises, pairLines, removeLine, supersetLayout, unlinkExercise, unlinkLine } from './supersets';
+import { adjacentSupersets, getSupersetGroup, getSupersetPartners, moveLine, pairExercises, pairLines, pairSessionExercises, removeLine, removeSessionExercise, supersetLayout, unlinkExercise, unlinkLine, unlinkSessionExercise } from './supersets';
 
 describe('supersets logic', () => {
   it('extracts superset group correctly', () => {
@@ -170,5 +170,21 @@ describe('regrouping supersets', () => {
     expect(unlinkLine(rows('A1', 'A2', 'A3', ''), '2').map(row => row.lineId + row.sequenceGroup)).toEqual(['1A1', '3A2', '2', '4']);
     expect(unlinkLine(rows('A1', 'A2', 'A3'), '1').map(row => row.lineId + row.sequenceGroup)).toEqual(['1', '2A1', '3A2']);
     expect(removeLine(rows('A1', 'A2', 'A3'), '2').map(row => row.lineId + row.sequenceGroup)).toEqual(['1A1', '3A2']);
+  });
+
+  it('gathers, unlinks, and removes session exercises by id without temporary fields', () => {
+    const items = ['1', '2', '3', '4'].map(id => ({ id, sequenceGroup: '' }));
+    const paired = pairSessionExercises(items, '1', '3');
+    expect(paired.map(row => row.id + row.sequenceGroup)).toEqual(['1A1', '3A2', '2', '4']);
+    expect(paired.every(row => !('lineId' in row))).toBe(true);
+
+    const tripled = pairSessionExercises(paired, '1', '4');
+    expect(tripled.map(row => row.id + row.sequenceGroup)).toEqual(['1A1', '3A2', '4A3', '2']);
+
+    const unlinkedMiddle = unlinkSessionExercise(tripled, '3');
+    expect(unlinkedMiddle.map(row => row.id + row.sequenceGroup)).toEqual(['1A1', '4A2', '3', '2']);
+
+    const removedPartner = removeSessionExercise(unlinkedMiddle, '1');
+    expect(removedPartner.map(row => row.id + row.sequenceGroup)).toEqual(['4', '3', '2']);
   });
 });

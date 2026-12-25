@@ -25,10 +25,20 @@ export function estimateWorkoutMinutes(exercises: DraftExercise[], defaultRestSe
     groups.set(key, group);
   });
 
-  const steps = [...groups.values()].flatMap(group =>
-    group.sort((a, b) => getSupersetOrder(a.sequenceGroup, a.position) - getSupersetOrder(b.sequenceGroup, b.position))
-      .flatMap(exercise => exercise.prescription.map((prescription, setIndex) => ({ exercise, prescription, setIndex })))
-      .sort((a, b) => a.setIndex - b.setIndex));
+  const steps = [...groups.values()].flatMap(group => {
+    const ordered = group.sort((a, b) => getSupersetOrder(a.sequenceGroup, a.position) - getSupersetOrder(b.sequenceGroup, b.position));
+    const entries = ordered.flatMap((exercise, partnerIndex) => {
+      let working = 0;
+      return exercise.prescription.map((prescription, setIndex) => {
+        const round = prescription.warmup ? 0 : ++working;
+        return { exercise, prescription, setIndex, partnerIndex, round };
+      });
+    });
+    const warmups = entries.filter(entry => entry.round === 0);
+    const work = entries.filter(entry => entry.round > 0)
+      .sort((a, b) => a.round - b.round || a.partnerIndex - b.partnerIndex);
+    return [...warmups, ...work];
+  });
   if (!steps.length) return null;
 
   let seconds = 0;

@@ -26,6 +26,7 @@ final class RemoteNextUp {
     static final class Focus {
         static final Focus NONE = new Focus(-1, Collections.emptySet(), -1, false);
         final int exercise;
+        final int setIndex;
         final Set<String> loggedSetIds;
         /// The exercise the page was showing, used until a set logged elsewhere says where the lifter is.
         final int here;
@@ -33,14 +34,19 @@ final class RemoteNextUp {
         final boolean known;
 
         Focus(int exercise, Set<String> loggedSetIds) {
-            this(exercise, loggedSetIds, -1, true);
+            this(exercise, loggedSetIds, -1, true, -1);
         }
 
         Focus(int exercise, Set<String> loggedSetIds, int here, boolean known) {
+            this(exercise, loggedSetIds, here, known, -1);
+        }
+
+        Focus(int exercise, Set<String> loggedSetIds, int here, boolean known, int setIndex) {
             this.exercise = exercise;
             this.loggedSetIds = loggedSetIds;
             this.here = here;
             this.known = known;
+            this.setIndex = setIndex;
         }
     }
 
@@ -84,47 +90,134 @@ final class RemoteNextUp {
         boolean firstRead = !previous.known;
         Set<String> logged = new HashSet<>();
         int newest = -1;
+        int newestSet = -1;
         int lastWithLogged = -1;
+        int lastWithLoggedSet = -1;
         for (int i = 0; i < exercises.length(); i++) {
             JSONArray sets = setsOf(exercises, i);
             for (int j = 0; j < sets.length(); j++) {
                 JSONObject set = sets.optJSONObject(j);
                 if (set == null || !set.optBoolean("done", false)) continue;
                 lastWithLogged = i;
+                lastWithLoggedSet = j;
                 String id = set.optString("id", "");
                 if (id.isEmpty()) continue;
                 logged.add(id);
-                if (!firstRead && !previous.loggedSetIds.contains(id)) newest = i;
+                if (!firstRead && !previous.loggedSetIds.contains(id)) {
+                    newest = i;
+                    newestSet = j;
+                }
             }
         }
         int current = newest >= 0 ? newest
                 : previous.exercise >= 0 && previous.exercise < exercises.length() ? previous.exercise
                 : -1;
+        int currentSet = newest >= 0 ? newestSet
+                : current >= 0 && current == previous.exercise ? previous.setIndex
+                : -1;
         int here = current < 0 && previous.here >= 0 && previous.here < exercises.length()
                 && pendingSet(exercises, previous.here) >= 0 ? previous.here : -1;
-        if (current < 0 && here < 0) current = lastWithLogged;
-        int next = here >= 0 ? here : nextExercise(exercises, current);
+        if (current < 0 && here < 0) {
+            current = lastWithLogged;
+            currentSet = lastWithLoggedSet;
+        } else if (current >= 0 && currentSet < 0) {
+            currentSet = lastDoneSet(exercises, current);
+        }
+        int next = here >= 0 ? here : nextExercise(exercises, current, currentSet);
         String text = next < 0 ? null : describe(exercises.optJSONObject(next), unit);
-        return new Choice(text, new Focus(current, logged, here, true));
+        return new Choice(text, new Focus(current, logged, here, true, currentSet));
     }
 
-    private static int nextExercise(JSONArray exercises, int current) {
+    private static int nextExercise(JSONArray exercises, int current, int currentSet) {
         int count = exercises.length();
         if (current < 0) return firstPending(exercises, 0, count);
         String group = supersetGroup(exercises.optJSONObject(current));
         if (!group.isEmpty()) {
-            // The partner after this one comes next, round the group, this one last.
-            for (int step = 1; step <= count; step++) {
-                int index = (current + step) % count;
-                JSONObject exercise = exercises.optJSONObject(index);
-                if (exercise != null && group.equals(supersetGroup(exercise)) && pendingSet(exercises, index) >= 0) {
-                    return index;
+            java.util.List<int[]> partners = new java.util.ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                JSONObject exercise = exercises.optJSONObject(i);
+                if (exercise != null && group.equals(supersetGroup(exercise))) {
+                    partners.add(new int[]{supersetOrder(exercise, i), i});
                 }
+            }
+            partners.sort((a, b) -> a[0] != b[0] ? Integer.compare(a[0], b[0]) : Integer.compare(a[1], b[1]));
+            if (partners.size() > 1) {
+                if (currentSet >= 0 && isWarmupAt(exercises, current, currentSet)) {
+                    int ownNext = pendingSet(exercises, current);
+                    if (ownNext >= 0 && isWarmupAt(exercises, current, ownNext)) return current;
+                    for (int[] partner : partners) {
+                        int fi = pendingSet(exercises, partner[1]);
+                        if (fi >= 0 && isWarmupAt(exercises, partner[1], fi)) return partner[1];
+                    }
+                } else if (currentSet >= 0) {
+                    int partnerIndex = -1;
+                    for (int k = 0; k < partners.size(); k++) {
+                        if (partners.get(k)[1] == current) { partnerIndex = k; break; }
+                    }
+                    int currentRound = workingNumber(exercises, current, currentSet);
+                    for (int k = partnerIndex + 1; k < partners.size(); k++) {
+                        int p = partners.get(k)[1];
+                        int fi = pendingSet(exercises, p);
+                        if (fi >= 0 && !isWarmupAt(exercises, p, fi) && workingNumber(exercises, p, fi) == currentRound) {
+                            return p;
+                        }
+                    }
+                }
+                int bestEx = -1;
+                int bestRound = Integer.MAX_VALUE;
+                for (int[] partner : partners) {
+                    int p = partner[1];
+                    int fi = pendingSet(exercises, p);
+                    if (fi < 0) continue;
+                    int round = isWarmupAt(exercises, p, fi) ? 0 : workingNumber(exercises, p, fi);
+                    if (round < bestRound) {
+                        bestRound = round;
+                        bestEx = p;
+                    }
+                }
+                if (bestEx >= 0) return bestEx;
             }
         }
         if (pendingSet(exercises, current) >= 0) return current;
         int after = firstPending(exercises, current + 1, count);
         return after >= 0 ? after : firstPending(exercises, 0, current);
+    }
+
+    private static int supersetOrder(JSONObject exercise, int position) {
+        if (exercise != null) {
+            String label = exercise.optString("sequenceGroup", "").trim();
+            java.util.regex.Matcher matcher = Pattern.compile("\\d+").matcher(label);
+            if (matcher.find()) {
+                try { return Integer.parseInt(matcher.group()); } catch (NumberFormatException ignored) { }
+            }
+        }
+        return position + 1;
+    }
+
+    private static boolean isWarmupAt(JSONArray exercises, int exIndex, int setIndex) {
+        JSONObject set = setsOf(exercises, exIndex).optJSONObject(setIndex);
+        return set != null && set.optBoolean("warmup", false);
+    }
+
+    private static int workingNumber(JSONArray exercises, int exIndex, int setIndex) {
+        if (isWarmupAt(exercises, exIndex, setIndex)) return 0;
+        JSONArray sets = setsOf(exercises, exIndex);
+        int working = 0;
+        for (int j = 0; j <= setIndex && j < sets.length(); j++) {
+            JSONObject set = sets.optJSONObject(j);
+            if (set != null && !set.optBoolean("warmup", false)) working++;
+        }
+        return working;
+    }
+
+    private static int lastDoneSet(JSONArray exercises, int exIndex) {
+        JSONArray sets = setsOf(exercises, exIndex);
+        int last = -1;
+        for (int j = 0; j < sets.length(); j++) {
+            JSONObject set = sets.optJSONObject(j);
+            if (set != null && set.optBoolean("done", false)) last = j;
+        }
+        return last;
     }
 
     /// The superset a row belongs to is its leading letters (A1 and A2 are group A), as

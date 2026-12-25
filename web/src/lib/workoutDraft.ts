@@ -2,6 +2,7 @@ import type { Exercise, LoggedSet, Session, SessionExercise } from '../types';
 import { loadEntryFor, resistanceModeFor } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { serverNow } from './serverClock';
+import { getSupersetGroup, pairSessionExercises, regroup, removeSessionExercise, unlinkSessionExercise } from './supersets';
 
 export type RemovedSet = {
   exerciseId: string;
@@ -132,14 +133,77 @@ export function withSetRestored(draft: Session, removed: RemovedSet): Session | 
   }));
 }
 
-// The lifter's order for what is left of the session. Superset pairings travel with each exercise.
+const withPositions = (exercises: SessionExercise[]): SessionExercise[] =>
+  exercises.map((exercise, position) => ({ ...exercise, position }));
+
+export function withExercisesPaired(draft: Session, idA: string, idB: string): Session {
+  return { ...draft, exercises: withPositions(pairSessionExercises(draft.exercises, idA, idB)) };
+}
+
+export function withExerciseUnlinked(draft: Session, id: string): Session {
+  return { ...draft, exercises: withPositions(unlinkSessionExercise(draft.exercises, id)) };
+}
+
+export function withExerciseRemoved(draft: Session, exerciseIndex: number): Session {
+  const target = draft.exercises[exerciseIndex];
+  if (!target) return draft;
+  return { ...draft, exercises: withPositions(removeSessionExercise(draft.exercises, target.id)) };
+}
+
+/// Keeps the open exercise open by id across reorder, pair, unlink, or remove.
+export function activeIndexForNext(before: Session, after: Session, active: number): number {
+  const openId = before.exercises[active]?.id;
+  if (openId) {
+    const found = after.exercises.findIndex(exercise => exercise.id === openId);
+    if (found >= 0) return found;
+  }
+  return indexAfterRemoval(active, after.exercises.length);
+}
+
+// The lifter's order for the session. Supersets stay intact: dragging inside a group reorders and
+// renumbers it, dragging a partner outside moves the whole group, and dropping onto a group lands
+// before or after it without splitting partners apart.
 export function withExerciseMoved(draft: Session, from: number, to: number): Session {
-  const count = draft.exercises.length;
+  const exercises = draft.exercises;
+  const count = exercises.length;
   if (from === to || from < 0 || to < 0 || from >= count || to >= count) return draft;
-  const exercises = [...draft.exercises];
-  const [moved] = exercises.splice(from, 1);
-  exercises.splice(to, 0, moved);
-  return { ...draft, exercises: exercises.map((exercise, position) => ({ ...exercise, position })) };
+
+  const groupSize = (list: SessionExercise[], group: string) =>
+    group ? list.filter(exercise => getSupersetGroup(exercise.sequenceGroup) === group).length : 0;
+  const fromGroup = getSupersetGroup(exercises[from].sequenceGroup);
+  const movingGroup = groupSize(exercises, fromGroup) >= 2 ? fromGroup : '';
+  const targetGroup = getSupersetGroup(exercises[to].sequenceGroup);
+
+  let next: SessionExercise[];
+  if (movingGroup && targetGroup === movingGroup) {
+    next = [...exercises];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    next = regroup(next, movingGroup);
+  } else {
+    const moving = movingGroup
+      ? exercises.filter(exercise => getSupersetGroup(exercise.sequenceGroup) === movingGroup)
+      : [exercises[from]];
+    const movingIds = new Set(moving.map(exercise => exercise.id));
+    const rest = exercises.filter(exercise => !movingIds.has(exercise.id));
+    const target = exercises[to];
+    const targetIndex = rest.findIndex(exercise => exercise.id === target.id);
+    if (targetIndex < 0) return draft;
+
+    let insertAt = to > from ? targetIndex + 1 : targetIndex;
+    if (groupSize(rest, targetGroup) >= 2) {
+      const start = rest.findIndex(exercise => getSupersetGroup(exercise.sequenceGroup) === targetGroup);
+      let end = start;
+      while (end + 1 < rest.length && getSupersetGroup(rest[end + 1].sequenceGroup) === targetGroup) end++;
+      insertAt = to > from ? end + 1 : start;
+    }
+    next = [...rest.slice(0, insertAt), ...moving, ...rest.slice(insertAt)];
+    if (movingGroup) next = regroup(next, movingGroup);
+  }
+
+  const unchanged = next.length === exercises.length && next.every((exercise, index) =>
+    exercise.id === exercises[index].id && exercise.sequenceGroup === exercises[index].sequenceGroup);
+  return unchanged ? draft : { ...draft, exercises: withPositions(next) };
 }
 
 /// Where the exercise on screen sits after a move, so reordering never changes which one is open.

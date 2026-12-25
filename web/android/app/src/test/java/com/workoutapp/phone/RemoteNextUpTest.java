@@ -153,4 +153,82 @@ public class RemoteNextUpTest {
         assertEquals("Plank · set 1 · BW · 1:30",
                 first("{\"name\":\"Plank\",\"loadModel\":\"full_bodyweight\",\"sets\":[{\"id\":\"t1\",\"done\":false,\"durationSeconds\":90}]}"));
     }
+
+    private static String typedSet(String id, boolean done, boolean warmup, int reps) {
+        return "{\"id\":\"" + id + "\",\"done\":" + done + ",\"warmup\":" + warmup + ",\"weightKg\":60,\"reps\":" + reps + "}";
+    }
+
+    private static JSONArray buildSuperset(String[] names, String[] groups, int[] warmups, int[] working, java.util.Set<String> doneIds) throws JSONException {
+        StringBuilder sb = new StringBuilder("[");
+        for (int e = 0; e < names.length; e++) {
+            if (e > 0) sb.append(",");
+            sb.append("{\"name\":\"").append(names[e]).append("\",\"sequenceGroup\":\"").append(groups[e]).append("\",\"sets\":[");
+            int idx = 0;
+            for (int w = 1; w <= warmups[e]; w++, idx++) {
+                if (idx > 0) sb.append(",");
+                String id = names[e] + ":W" + w;
+                sb.append(typedSet(id, doneIds.contains(id), true, 5));
+            }
+            for (int k = 1; k <= working[e]; k++, idx++) {
+                if (idx > 0) sb.append(",");
+                String id = names[e] + ":" + k;
+                sb.append(typedSet(id, doneIds.contains(id), false, 8));
+            }
+            sb.append("]}");
+        }
+        sb.append("]");
+        return new JSONArray(sb.toString());
+    }
+
+    private static java.util.List<String> walkSuperset(String[] names, String[] groups, int[] warmups, int[] working) throws JSONException {
+        java.util.Set<String> done = new java.util.HashSet<>();
+        java.util.List<String> order = new java.util.ArrayList<>();
+        RemoteNextUp.Choice choice = RemoteNextUp.choose(buildSuperset(names, groups, warmups, working, done), "kg", RemoteNextUp.Focus.NONE);
+        while (choice.text != null && order.size() < 40) {
+            String[] parts = choice.text.split(" · ");
+            String exName = parts[0];
+            String setPart = parts[1];
+            String id = setPart.startsWith("warm-up ")
+                    ? exName + ":W" + setPart.substring("warm-up ".length())
+                    : exName + ":" + setPart.substring("set ".length());
+            order.add(id);
+            done.add(id);
+            choice = RemoteNextUp.choose(buildSuperset(names, groups, warmups, working, done), "kg", choice.focus);
+        }
+        return order;
+    }
+
+    @Test
+    public void supersetMatchesWorkingRoundsInsteadOfListIndex() throws JSONException {
+        assertEquals(
+                java.util.Arrays.asList("A:W1", "A:W2", "A:1", "B:1", "A:2", "B:2", "A:3", "B:3"),
+                walkSuperset(new String[]{"A", "B"}, new String[]{"A1", "A2"}, new int[]{2, 0}, new int[]{3, 3}));
+    }
+
+    @Test
+    public void supersetWithEqualWarmupsRunsAllWarmupsBeforeWorkingSets() throws JSONException {
+        assertEquals(
+                java.util.Arrays.asList("A:W1", "A:W2", "B:W1", "B:W2", "A:1", "B:1", "A:2", "B:2"),
+                walkSuperset(new String[]{"A", "B"}, new String[]{"A1", "A2"}, new int[]{2, 2}, new int[]{2, 2}));
+    }
+
+    @Test
+    public void supersetWithUnevenSetsAndThreePartnersFollowsWorkingRounds() throws JSONException {
+        assertEquals(
+                java.util.Arrays.asList("A:W1", "A:1", "B:1", "A:2", "B:2", "A:3", "A:4"),
+                walkSuperset(new String[]{"A", "B"}, new String[]{"A1", "A2"}, new int[]{1, 0}, new int[]{4, 2}));
+        assertEquals(
+                java.util.Arrays.asList("A:W1", "A:W2", "B:W1", "A:1", "B:1", "C:1", "A:2", "B:2", "C:2", "B:3"),
+                walkSuperset(new String[]{"A", "B", "C"}, new String[]{"A1", "A2", "A3"}, new int[]{2, 1, 0}, new int[]{2, 3, 2}));
+    }
+
+    @Test
+    public void supersetNeverSkipsAPartnersUnloggedWarmup() throws JSONException {
+        java.util.Set<String> done = new java.util.HashSet<>();
+        JSONArray start = buildSuperset(new String[]{"A", "B"}, new String[]{"A1", "A2"}, new int[]{0, 1}, new int[]{2, 2}, done);
+        RemoteNextUp.Choice first = RemoteNextUp.choose(start, "kg", RemoteNextUp.Focus.NONE);
+        done.add("A:1");
+        JSONArray afterA1 = buildSuperset(new String[]{"A", "B"}, new String[]{"A1", "A2"}, new int[]{0, 1}, new int[]{2, 2}, done);
+        assertEquals("B · warm-up 1 · 60 kg × 5", RemoteNextUp.choose(afterA1, "kg", first.focus).text);
+    }
 }

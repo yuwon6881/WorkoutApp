@@ -322,3 +322,86 @@ describe('isWarmupStep', () => {
     expect(isWarmupStep({ exercise: ex, setIndex: 0, set: null, prescription: ex.prescription[0] })).toBe(true);
   });
 });
+
+describe('superset rounds by working-set number', () => {
+  const withWarmups = (id: string, sequenceGroup: string, position: number, warmups: number, working: number): SessionExercise => {
+    const flags = [...Array.from({ length: warmups }, () => true), ...Array.from({ length: working }, () => false)];
+    const prescription: SetPrescription[] = flags.map(warmup => ({
+      repMin: warmup ? 5 : 8, repMax: warmup ? 5 : 10, targetRpe: warmup ? null : 8, restSeconds: 90,
+      tempo: null, loadText: null, notes: null, repsText: null, restText: null, rir: null, warmup,
+      repsSource: 'extracted', rpeSource: 'extracted', restSource: 'extracted'
+    }));
+    return {
+      id, exerciseId: id, name: id, position, note: '', sequenceGroup, substitutions: [], progression: null,
+      prescription,
+      sets: flags.map((warmup, i) => {
+        const idx = warmup ? i + 1 : i - warmups + 1;
+        return { id: `${id}:${warmup ? 'W' : ''}${idx}`, position: i, weightKg: 60, reps: 8, rpe: 8, done: false, warmup };
+      })
+    };
+  };
+
+  function walk(exercises: SessionExercise[], startEi: number, startSi: number): string[] {
+    const out: string[] = [];
+    let ei = startEi;
+    let si = startSi;
+    for (let guard = 0; guard < 40; guard++) {
+      const ex = exercises[ei];
+      const set = ex.sets[si];
+      set.done = true;
+      out.push(set.id);
+      const next = findNextStep(exercises, ei, si);
+      if (!next) break;
+      const currentStep: WorkoutStep = { exercise: ex, setIndex: si, set, prescription: ex.prescription[si] };
+      if (restAppliesAfter(currentStep, next)) out.push('rest');
+      ei = exercises.findIndex(item => item.id === next.exercise.id);
+      si = next.setIndex;
+    }
+    return out;
+  }
+
+  it('finishes A warm-ups, rests, then pairs working rounds A1/B1, A2/B2, A3/B3', () => {
+    const a = withWarmups('A', 'A1', 0, 2, 3);
+    const b = withWarmups('B', 'A2', 1, 0, 3);
+    expect(walk([a, b], 0, 0)).toEqual([
+      'A:W1', 'A:W2', 'rest', 'A:1', 'B:1', 'rest', 'A:2', 'B:2', 'rest', 'A:3', 'B:3'
+    ]);
+  });
+
+  it('runs equal warm-ups together before round 1 of working sets', () => {
+    const a = withWarmups('A', 'A1', 0, 2, 2);
+    const b = withWarmups('B', 'A2', 1, 2, 2);
+    expect(walk([a, b], 0, 0)).toEqual([
+      'A:W1', 'A:W2', 'B:W1', 'B:W2', 'rest', 'A:1', 'B:1', 'rest', 'A:2', 'B:2'
+    ]);
+  });
+
+  it('handles uneven working-set counts', () => {
+    const a = withWarmups('A', 'A1', 0, 1, 4);
+    const b = withWarmups('B', 'A2', 1, 0, 2);
+    expect(walk([a, b], 0, 0)).toEqual([
+      'A:W1', 'rest', 'A:1', 'B:1', 'rest', 'A:2', 'B:2', 'rest', 'A:3', 'rest', 'A:4'
+    ]);
+  });
+
+  it('handles three partners with warm-ups and uneven sets', () => {
+    const a = withWarmups('A', 'A1', 0, 2, 2);
+    const b = withWarmups('B', 'A2', 1, 1, 3);
+    const c = withWarmups('C', 'A3', 2, 0, 2);
+    expect(walk([a, b, c], 0, 0)).toEqual([
+      'A:W1', 'A:W2', 'B:W1', 'rest', 'A:1', 'B:1', 'C:1', 'rest', 'A:2', 'B:2', 'C:2', 'rest', 'B:3'
+    ]);
+  });
+
+  it('never points past an earlier unlogged set in a partner exercise', () => {
+    const a = withWarmups('A', 'A1', 0, 0, 2);
+    const b = withWarmups('B', 'A2', 1, 1, 2);
+    a.sets[0].done = true;
+    const next = findNextStep([a, b], 0, 0);
+    expect(next?.set?.id).toBe('B:W1');
+    expect(restAppliesAfter(
+      { exercise: a, setIndex: 0, set: a.sets[0], prescription: a.prescription[0] },
+      next
+    )).toBe(true);
+  });
+});

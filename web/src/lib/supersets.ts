@@ -13,7 +13,7 @@ function freeGroup(used: ReadonlySet<string>): string {
 }
 
 /// Numbers a group's members in the order they are done. One left on its own is no longer paired.
-function regroup<T extends { sequenceGroup?: string | null }>(exercises: T[], group: string): T[] {
+export function regroup<T extends { sequenceGroup?: string | null }>(exercises: T[], group: string): T[] {
   const alone = exercises.filter(exercise => getSupersetGroup(exercise.sequenceGroup) === group).length < 2;
   let position = 1;
   return exercises.map(exercise => getSupersetGroup(exercise.sequenceGroup) === group
@@ -69,47 +69,96 @@ export function unlinkExercise<T extends ExerciseWithGroup>(
   return regroup(exercises.map(e => (e.id === targetId ? { ...e, sequenceGroup: '' } : e)), group);
 }
 
-/// Pairing for an editor's exercises, which are known by their line rather than an id.
-const byLine = <T extends ExerciseLine>(exercises: T[], change: (rows: (T & { id: string })[]) => (T & { id: string })[]): T[] => {
-  const groups = new Map(change(exercises.map(exercise => ({ ...exercise, id: exercise.lineId }))).map(row => [row.id, row.sequenceGroup]));
-  return exercises.map(exercise => ({ ...exercise, sequenceGroup: groups.get(exercise.lineId) ?? '' }));
-};
+/// Applies an id-based pairing helper to exercises keyed by `keyOf`, without temporary fields.
+function applyByKey<T extends { sequenceGroup: string }>(
+  exercises: T[],
+  keyOf: (exercise: T) => string,
+  change: (rows: ExerciseWithGroup[]) => ExerciseWithGroup[]
+): T[] {
+  const groups = new Map(
+    change(exercises.map(exercise => ({ id: keyOf(exercise), sequenceGroup: exercise.sequenceGroup })))
+      .map(row => [row.id, row.sequenceGroup ?? ''])
+  );
+  return exercises.map(exercise => ({ ...exercise, sequenceGroup: groups.get(keyOf(exercise)) ?? '' }));
+}
 
 /// Brings a superset's members together where its first one stands, since they are trained back to
 /// back. One that is `joining` goes last, wherever it came from.
-function gathered<T extends ExerciseLine>(exercises: T[], group: string, joining?: string): T[] {
+function gatheredBy<T extends { sequenceGroup: string }>(
+  exercises: T[],
+  keyOf: (exercise: T) => string,
+  group: string,
+  joining?: string
+): T[] {
   const inGroup = (exercise: T) => getSupersetGroup(exercise.sequenceGroup) === group;
-  const settled = exercises.filter(exercise => inGroup(exercise) && exercise.lineId !== joining);
+  const settled = exercises.filter(exercise => inGroup(exercise) && keyOf(exercise) !== joining);
   if (!settled.length) return exercises;
   const from = exercises.indexOf(settled[0]);
   const outside = (list: T[]) => list.filter(exercise => !inGroup(exercise));
-  return regroup([...outside(exercises.slice(0, from)), ...settled,
-    ...exercises.filter(exercise => exercise.lineId === joining), ...outside(exercises.slice(from))], group);
+  return regroup([
+    ...outside(exercises.slice(0, from)),
+    ...settled,
+    ...exercises.filter(exercise => keyOf(exercise) === joining),
+    ...outside(exercises.slice(from))
+  ], group);
+}
+
+function pairOrderedBy<T extends { sequenceGroup: string }>(
+  exercises: T[],
+  keyOf: (exercise: T) => string,
+  keyA: string,
+  keyB: string
+): T[] {
+  const groupOf = (list: T[], key: string) => getSupersetGroup(list.find(exercise => keyOf(exercise) === key)?.sequenceGroup);
+  const [before, other] = [groupOf(exercises, keyA), groupOf(exercises, keyB)];
+  if (before && before === other) return exercises;
+  const paired = applyByKey(exercises, keyOf, rows => pairExercises(rows, keyA, keyB));
+  const group = groupOf(paired, keyA);
+  if (!group) return exercises;
+  return gatheredBy(paired, keyOf, group, before ? keyB : other ? keyA : undefined);
+}
+
+function unlinkOrderedBy<T extends { sequenceGroup: string }>(
+  exercises: T[],
+  keyOf: (exercise: T) => string,
+  key: string
+): T[] {
+  const group = getSupersetGroup(exercises.find(exercise => keyOf(exercise) === key)?.sequenceGroup);
+  const unlinked = applyByKey(exercises, keyOf, rows => unlinkExercise(rows, key));
+  return group ? gatheredBy(unlinked, keyOf, group) : unlinked;
+}
+
+function removeOrderedBy<T extends { sequenceGroup: string }>(
+  exercises: T[],
+  keyOf: (exercise: T) => string,
+  key: string
+): T[] {
+  return unlinkOrderedBy(exercises, keyOf, key).filter(exercise => keyOf(exercise) !== key);
 }
 
 /// Pairs two of an editor's exercises. The one joining goes straight after the superset it joins;
 /// where neither was paired, the later one moves up to follow the earlier.
-export function pairLines<T extends ExerciseLine>(exercises: T[], lineA: string, lineB: string): T[] {
-  const groupOf = (list: T[], line: string) => getSupersetGroup(list.find(exercise => exercise.lineId === line)?.sequenceGroup);
-  const [before, other] = [groupOf(exercises, lineA), groupOf(exercises, lineB)];
-  if (before && before === other) return exercises;
-  const paired = byLine(exercises, rows => pairExercises(rows, lineA, lineB));
-  const group = groupOf(paired, lineA);
-  if (!group) return exercises;
-  return gathered(paired, group, before ? lineB : other ? lineA : undefined);
-}
+export const pairLines = <T extends ExerciseLine>(exercises: T[], lineA: string, lineB: string): T[] =>
+  pairOrderedBy(exercises, exercise => exercise.lineId, lineA, lineB);
 
 /// Takes an exercise out of its superset. One from the middle goes after the partners that stay
 /// paired, so they are still next to each other.
-export function unlinkLine<T extends ExerciseLine>(exercises: T[], line: string): T[] {
-  const group = getSupersetGroup(exercises.find(exercise => exercise.lineId === line)?.sequenceGroup);
-  const unlinked = byLine(exercises, rows => unlinkExercise(rows, line));
-  return group ? gathered(unlinked, group) : unlinked;
-}
+export const unlinkLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
+  unlinkOrderedBy(exercises, exercise => exercise.lineId, line);
 
 /// Takes an exercise out, leaving no partner behind paired with nothing.
 export const removeLine = <T extends ExerciseLine>(exercises: T[], line: string): T[] =>
-  unlinkLine(exercises, line).filter(exercise => exercise.lineId !== line);
+  removeOrderedBy(exercises, exercise => exercise.lineId, line);
+
+/// Session-exercise equivalents sharing the exact gather/renumber logic without temporary fields.
+export const pairSessionExercises = <T extends { id: string; sequenceGroup: string }>(exercises: T[], idA: string, idB: string): T[] =>
+  pairOrderedBy(exercises, exercise => exercise.id, idA, idB);
+
+export const unlinkSessionExercise = <T extends { id: string; sequenceGroup: string }>(exercises: T[], id: string): T[] =>
+  unlinkOrderedBy(exercises, exercise => exercise.id, id);
+
+export const removeSessionExercise = <T extends { id: string; sequenceGroup: string }>(exercises: T[], id: string): T[] =>
+  removeOrderedBy(exercises, exercise => exercise.id, id);
 
 /// Moves an exercise one place up or down. A superset stays in one piece: a partner changes places
 /// inside it, at its edge the whole superset moves, and an exercise beside it steps over all of it.

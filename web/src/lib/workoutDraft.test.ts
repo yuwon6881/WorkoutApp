@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LoggedSet, Session, SessionExercise } from '../types';
-import { addedSessionExercise, blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, isUnplannedWorkout, withAdjustedDuration, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
+import { activeIndexForNext, addedSessionExercise, blankPrescription, earlierPendingSet, setOrderProblem, effortPatch, effortValue, exerciseListChanged, nextPendingSet, setNumberLabel, indexAfterRemoval, isUnplannedWorkout, withAdjustedDuration, withExerciseMoved, withExerciseRemoved, withExerciseUnlinked, withExercisesPaired, withSetAdded, withSetRemoved, withServerFlags, withSetRestored, workoutEventIso } from './workoutDraft';
 import { exerciseRestSeconds, restSecondsAfter, withExerciseRestSeconds } from './restRules';
 
 describe('isUnplannedWorkout', () => {
@@ -237,5 +237,43 @@ describe('workout timing helpers', () => {
     const paused = withAdjustedDuration({ ...base, pausedAt: '2026-09-21T10:00:00.000Z' }, 60 * 60, '2026-09-21T11:00:00.000Z');
     expect(paused.startedAt).toBe(base.startedAt);
     expect(paused.pausedSeconds).toBe(60 * 60);
+  });
+});
+
+describe('superset ordering and positions in a workout', () => {
+  const workoutWith = (groups: Array<[string, string]>): Session => ({
+    ...session,
+    exercises: groups.map(([id, sequenceGroup], position) => ({ ...exercise(id, [loggedSet(`${id}-1`)]), sequenceGroup, position }))
+  });
+  const shape = (draft: Session) => draft.exercises.map(ex => `${ex.position}:${ex.id}:${ex.sequenceGroup}`);
+
+  it('gathers paired exercises, renumbers positions, and clears orphan labels on unlink/remove', () => {
+    const start = workoutWith([['e1', ''], ['e2', ''], ['e3', ''], ['e4', '']]);
+    const paired = withExercisesPaired(start, 'e1', 'e3');
+    expect(shape(paired)).toEqual(['0:e1:A1', '1:e3:A2', '2:e2:', '3:e4:']);
+    expect(activeIndexForNext(start, paired, 2)).toBe(1);
+
+    const tripled = withExercisesPaired(paired, 'e1', 'e4');
+    expect(shape(tripled)).toEqual(['0:e1:A1', '1:e3:A2', '2:e4:A3', '3:e2:']);
+
+    const unlinked = withExerciseUnlinked(tripled, 'e3');
+    expect(shape(unlinked)).toEqual(['0:e1:A1', '1:e4:A2', '2:e3:', '3:e2:']);
+    expect(activeIndexForNext(tripled, unlinked, 1)).toBe(2);
+
+    const removed = withExerciseRemoved(unlinked, 0);
+    expect(shape(removed)).toEqual(['0:e4:', '1:e3:', '2:e2:']);
+    expect(activeIndexForNext(unlinked, removed, 0)).toBe(0);
+    expect(activeIndexForNext(unlinked, removed, 2)).toBe(1);
+  });
+
+  it('reorders and renumbers inside a group, moves the whole group outside, and never splits a group on drop', () => {
+    const group = workoutWith([['a', 'A1'], ['b', 'A2'], ['c', 'A3'], ['d', '']]);
+    expect(shape(withExerciseMoved(group, 2, 0))).toEqual(['0:c:A1', '1:a:A2', '2:b:A3', '3:d:']);
+    expect(shape(withExerciseMoved(group, 0, 3))).toEqual(['0:d:', '1:a:A1', '2:b:A2', '3:c:A3']);
+
+    const outside = workoutWith([['x', ''], ['a', 'A1'], ['b', 'A2'], ['c', 'A3'], ['y', '']]);
+    expect(shape(withExerciseMoved(outside, 0, 2))).toEqual(['0:a:A1', '1:b:A2', '2:c:A3', '3:x:', '4:y:']);
+    expect(shape(withExerciseMoved(outside, 4, 2))).toEqual(['0:x:', '1:y:', '2:a:A1', '3:b:A2', '4:c:A3']);
+    expect(activeIndexForNext(outside, withExerciseMoved(outside, 0, 2), 1)).toBe(0);
   });
 });

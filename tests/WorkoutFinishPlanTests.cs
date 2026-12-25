@@ -141,13 +141,13 @@ public sealed class WorkoutFinishPlanTests
                 [new SetInput(60, 8, 8, true, Id: e.Sets[0].Id)], SequenceGroup: $"A{i + 1}", Id: e.Id)).ToList(),
             session.Revision, null), default);
         var preview = await h.Workouts.PreviewFinishPlan(session.Id, default);
-        var option = Assert.Single(preview.Options!, o => o.Key == "pairs");
+        var option = Assert.Single(preview.Options!, o => o.Key.StartsWith("pairs/"));
         var target = Assert.Single(option.Targets, t => t.Repeat && !t.Skipped);
         Assert.Contains("A2", target.Label);
         await h.Workouts.Finish(session.Id, session.Revision, default, planUpdate:
             new("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions, new() { [option.Key] = [target.Id] }));
         var rows = await h.Db.TemplateExercises.Where(r => r.TemplateId == target.Id).OrderBy(r => r.Position).ToListAsync();
-        Assert.Equal(["A2", "A1"], rows.Select(r => r.SequenceGroup));
+        Assert.Equal(["A1", "A2"], rows.Select(r => r.SequenceGroup));
         Assert.All(await h.Db.TemplateExercises.Where(r => r.TemplateId != target.Id).ToListAsync(), r => Assert.Empty(r.SequenceGroup));
     }
 

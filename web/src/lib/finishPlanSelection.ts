@@ -17,15 +17,16 @@ export function applicableOptions(options?: FinishPlanOption[]): Array<{ option:
     .filter(item => item.targets.length > 0);
 }
 
-/// An option's key is `<source exercise row>/<change>`; superset pairing is the one day-level key.
-const sourceOf = (key: string) => key === 'pairs' ? 'pairs' : key.split('/')[0];
+/// An option's key is `<source exercise row>/<change>`; superset pairings use `pairs/<n>` (or legacy `pairs`).
+const isPairsKey = (key: string) => key === 'pairs' || key.startsWith('pairs/');
+const sourceOf = (key: string) => isPairsKey(key) ? key : key.split('/')[0];
 
 /// Targets that two changed exercises would both rewrite. The server refuses such a selection, so
 /// the review names them first and the lifter picks which exercise wins for that day.
 export function selectionConflicts(options: FinishPlanOption[], selected: Record<string, string[]>): string[] {
   const owners = new Map<string, Set<string>>();
   for (const [key, ids] of Object.entries(selected)) {
-    if (key === 'pairs') continue;
+    if (isPairsKey(key)) continue;
     for (const id of ids) owners.set(id, (owners.get(id) ?? new Set()).add(sourceOf(key)));
   }
   const labels = new Map(options.flatMap(option => option.targets.map(target => [target.id, target.label] as const)));

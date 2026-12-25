@@ -39,13 +39,26 @@ public sealed partial class WorkoutService
         {
             var own = sets[exercise.Id].OrderBy(s => s.Position).ToList();
             if (!string.IsNullOrEmpty(exercise.BaselineJson))
+            {
                 changed |= await RestoreToBaseline(session, exercise, own, ct);
+                var baseline = Json.Read<SessionExerciseBaseline>(exercise.BaselineJson);
+                if (exercise.SequenceGroup != baseline.SequenceGroup)
+                {
+                    exercise.SequenceGroup = baseline.SequenceGroup;
+                    changed = true;
+                }
+            }
             else if (!own.Any(s => s.Done))
             {
                 db.Sets.RemoveRange(own);
                 db.SessionExercises.Remove(exercise);
                 changed = true;
                 continue;
+            }
+            else if (!string.IsNullOrEmpty(exercise.SequenceGroup))
+            {
+                exercise.SequenceGroup = "";
+                changed = true;
             }
             kept.Add(exercise);
         }
@@ -70,6 +83,17 @@ public sealed partial class WorkoutService
             if (ordered[position].Position == position) continue;
             ordered[position].Position = position;
             changed = true;
+        }
+        var groupCounts = ordered.Select(e => SupersetGroupLetter(e.SequenceGroup))
+            .Where(g => g.Length > 0).GroupBy(g => g).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var row in ordered)
+        {
+            var group = SupersetGroupLetter(row.SequenceGroup);
+            if (group.Length > 0 && groupCounts.GetValueOrDefault(group) < 2 && !string.IsNullOrEmpty(row.SequenceGroup))
+            {
+                row.SequenceGroup = "";
+                changed = true;
+            }
         }
 
         if (!changed)

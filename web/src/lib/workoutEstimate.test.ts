@@ -40,6 +40,15 @@ describe('estimateWorkoutMinutes', () => {
     expect(estimateWorkoutMinutes([a, b], 90)).toBe(10);
   });
 
+  it('keeps superset warm-ups together before matching working rounds', () => {
+    const warm = { ...set(600), warmup: true };
+    const a = { ...exercise([warm, warm, set(180), set(180), set(180)], 180), sequenceGroup: 'A1' };
+    const b = { ...exercise([set(180), set(180), set(180)], 180), sequenceGroup: 'A2' };
+    // 8 sets × 40s = 320s + 3 rests (after A W2, B1, B2) × 180s = 540s -> 860s ≈ 14.3 min -> 15 min.
+    // Buggy index-pairing adds extra rests between warm-ups and working sets (≈ 20+ min).
+    expect(estimateWorkoutMinutes([a, b], 90)).toBe(15);
+  });
+
   it('uses the preceding exercise rest between exercises and ignores empty rows', () => {
     expect(estimateWorkoutMinutes([exercise([set()], 600), exercise([]), exercise([set()])], 90)).toBe(10);
   });

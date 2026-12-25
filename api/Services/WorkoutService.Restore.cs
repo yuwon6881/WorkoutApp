@@ -109,7 +109,6 @@ public sealed partial class WorkoutService
 
         sourceRow.ExerciseId = baseline.ExerciseId;
         sourceRow.NameSnapshot = baseline.NameSnapshot;
-        sourceRow.SequenceGroup = baseline.SequenceGroup;
         sourceRow.SubstitutionsJson = baseline.SubstitutionsJson;
         sourceRow.LoadModel = baseline.LoadModel;
         sourceRow.ProgressionJson = baseline.ProgressionJson;

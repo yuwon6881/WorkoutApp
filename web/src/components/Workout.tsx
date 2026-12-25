@@ -9,7 +9,7 @@ import { exerciseLoadGrid, withLoadGrid } from '../lib/exerciseLoadGrid';
 import { useLoadGridChanges } from './useLoadGridChanges';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import { useTrackRir } from '../lib/trackRir';
-import { exerciseListChanged, indexAfterMove, indexAfterRemoval, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withServerFlags } from '../lib/workoutDraft';
+import { activeIndexForNext, exerciseListChanged, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withExerciseRemoved, withServerFlags } from '../lib/workoutDraft';
 import { exerciseSetCounts } from '../lib/workoutShare';
 import { nextUpSet, type AdvanceOptions } from '../lib/workoutLogging';
 import { initialActiveIndex } from '../lib/workoutFocus';
@@ -165,18 +165,20 @@ export function Workout({
     next = withSessionSystemLoads(next);
     const validationError = validateSessionDraft(next);
     if (expectedDraft && validationError) { setError(validationError); return false; }
+    const nextIndex = activeIndexForNext(draft, next, activeIndex);
     setDraft(next);
+    if (nextIndex !== activeIndex) setActiveIndex(nextIndex);
     if (validationError) {
       setError(validationError);
-      try { reportRecovery(await whileSaving(next, () => persistDraftOnly(accountId, next, { activeIndex }))); }
+      try { reportRecovery(await whileSaving(next, () => persistDraftOnly(accountId, next, { activeIndex: nextIndex }))); }
       catch { setLocalStatus('This unfinished edit could not be saved on the device.'); }
       return false;
     }
     setError('');
     setLocalStatus('Saving on this device…');
     const persist = whileSaving(next, () => changedSet
-      ? enqueueSetEdits(accountId, next, { activeIndex }, restMutation, restState, changedSet.setId, expectedDraft)
-      : enqueueSave(accountId, next, { activeIndex }));
+      ? enqueueSetEdits(accountId, next, { activeIndex: nextIndex }, restMutation, restState, changedSet.setId, expectedDraft)
+      : enqueueSave(accountId, next, { activeIndex: nextIndex }));
     try {
       const record = await persist;
       reportRecovery(record);
@@ -347,25 +349,16 @@ export function Workout({
     onRecoveryChange: reportRecovery, onDiscard, setBusy, setConfirm, setError });
 
   function removeExercise(ei: number) {
-    const remaining = draft.exercises.filter((_, i) => i !== ei);
-    // change() refuses an exercise-list edit offline or once finishing, so the open tab must stay put then.
-    const accepted = online && !finishIntentAt && !onlineFallback.hasPendingFinish();
-    void change({ ...draft, exercises: remaining });
-    if (accepted && activeIndex >= remaining.length) selectExercise(indexAfterRemoval(activeIndex, remaining.length));
+    void change(withExerciseRemoved(draft, ei));
   }
 
   const paused = Boolean(draft.pausedAt);
   const done = completedSets(draft).length;
   const unit = preferences.unit;
 
-  // The open exercise stays open when the order changes. A reorder is an exercise-list change, so
-  // offline it is refused by change() and the open exercise must not move either.
   function moveExercise(from: number, to: number) {
     const next = withExerciseMoved(draft, from, to);
-    if (next === draft) return;
-    const accepted = online && !finishIntentAt && !onlineFallback.hasPendingFinish();
-    void change(next);
-    if (accepted) selectExercise(indexAfterMove(activeIndex, from, to));
+    if (next !== draft) void change(next);
   }
 
   const resolveConflict = useWorkoutConflictResolution({

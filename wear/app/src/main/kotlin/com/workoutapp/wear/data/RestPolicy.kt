@@ -18,11 +18,14 @@ object RestPolicy {
         // An empty workout adds each set by hand, so its last set so far still rests, as on the phone.
         val next = nextSet(session, exerciseId, setId) ?: return session.isAdHoc
         if (isWarmup(currentExercise, currentSet, currentSetIndex)) return !isWarmup(next.exercise, next.set)
+        if (isWarmup(next.exercise, next.set)) return true
         val currentGroup = supersetGroup(currentExercise.sequenceGroup)
         val nextGroup = supersetGroup(next.exercise.sequenceGroup)
         val nextSetIndex = next.exercise.sets.indexOfFirst { it.id == next.set.id }
+        val currentRound = workingSetNumber(currentExercise, currentSetIndex)
+        val nextRound = workingSetNumber(next.exercise, nextSetIndex)
         return !(currentGroup.isNotEmpty() && currentGroup == nextGroup && currentExercise.id != next.exercise.id &&
-            currentSetIndex == nextSetIndex &&
+            currentRound != null && currentRound == nextRound &&
             supersetOrder(currentExercise.sequenceGroup, currentExercise.position) <
             supersetOrder(next.exercise.sequenceGroup, next.exercise.position))
     }
@@ -81,17 +84,38 @@ object RestPolicy {
                 .sortedBy { supersetOrder(it.sequenceGroup, it.position) }
             val partnerIndex = partners.indexOfFirst { it.id == currentExercise.id }
             if (partners.size > 1) {
-                for (partner in partners.drop(partnerIndex + 1)) {
-                    val candidate = partner.sets.getOrNull(setIndex)?.takeIf { !it.done }
-                    if (candidate != null) return NextSet(partner, candidate)
+                fun firstOpen(partner: WorkoutExercise): Int =
+                    partner.sets.indexOfFirst { !it.done && it.id != setId }
+                fun isWarm(partner: WorkoutExercise, idx: Int): Boolean =
+                    isWarmup(partner, partner.sets[idx], idx)
+                fun roundOf(partner: WorkoutExercise, idx: Int): Int =
+                    workingSetNumber(partner, idx) ?: 0
+
+                if (isWarm(currentExercise, setIndex)) {
+                    val ownNext = firstOpen(currentExercise)
+                    if (ownNext >= 0 && isWarm(currentExercise, ownNext)) {
+                        return NextSet(currentExercise, currentExercise.sets[ownNext])
+                    }
+                    for (partner in partners) {
+                        val idx = firstOpen(partner)
+                        if (idx >= 0 && isWarm(partner, idx)) return NextSet(partner, partner.sets[idx])
+                    }
+                } else {
+                    val currentRound = roundOf(currentExercise, setIndex)
+                    for (partner in partners.drop(partnerIndex + 1)) {
+                        val idx = firstOpen(partner)
+                        if (idx >= 0 && !isWarm(partner, idx) && roundOf(partner, idx) == currentRound) {
+                            return NextSet(partner, partner.sets[idx])
+                        }
+                    }
                 }
 
-                // Finish the group in round order, even if some sets were skipped or removed.
-                val pending = partners.mapNotNull { partner ->
-                    val index = partner.sets.indexOfFirst { !it.done && it.id != setId }
-                    if (index < 0) null else index to NextSet(partner, partner.sets[index])
-                }.minByOrNull { it.first }
-                if (pending != null) return pending.second
+                // Finish the group in round order (warm-ups first), never pointing past an earlier open set.
+                val pending = partners.mapIndexedNotNull { groupIndex, partner ->
+                    val index = firstOpen(partner)
+                    if (index < 0) null else Triple(roundOf(partner, index), groupIndex, NextSet(partner, partner.sets[index]))
+                }.minWithOrNull(compareBy({ it.first }, { it.second }))
+                if (pending != null) return pending.third
             }
         }
 
@@ -137,6 +161,12 @@ object RestPolicy {
 
     private fun supersetOrder(value: String?, position: Int): Int =
         value?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() } ?: (position + 1)
+
+    private fun workingSetNumber(exercise: WorkoutExercise, setIndex: Int): Int? {
+        if (setIndex < 0 || setIndex >= exercise.sets.size) return null
+        if (isWarmup(exercise, exercise.sets[setIndex], setIndex)) return null
+        return (0..setIndex).count { !isWarmup(exercise, exercise.sets[it], it) }
+    }
 
     private fun isWarmup(exercise: WorkoutExercise, set: WorkoutSet, setIndex: Int? = null): Boolean {
         val index = setIndex ?: exercise.sets.indexOfFirst { it.id == set.id }.takeIf { it >= 0 } ?: set.position

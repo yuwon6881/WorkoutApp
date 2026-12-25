@@ -21,6 +21,7 @@ describe('finish review selection', () => {
   it('allows several changes from one exercise on a workout but flags two exercises reaching the same one', () => {
     expect(selectionConflicts(options, { 'squat/rest': ['row-3'], 'squat/note': ['row-3'] })).toEqual([]);
     expect(selectionConflicts(options, { 'squat/rest': ['row-3'], 'squat2/rest': ['row-3'] })).toEqual(['Week 3 · row-3']);
+    expect(selectionConflicts(options, { 'pairs/0': ['day-2'], 'pairs/1': ['day-2'] })).toEqual([]);
   });
 
   it('groups every selected change by the workout it changes, with before and after values', () => {
