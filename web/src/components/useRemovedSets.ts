@@ -22,15 +22,48 @@ export type RemovedPlaceholder = {
   leaving: boolean;
 };
 
+function restoreIndexFor(exercise: SessionExercise, placeholder: Pick<RemovedPlaceholder, 'anchorId'>): number {
+  const anchorAt = placeholder.anchorId === null ? -1 : exercise.sets.findIndex(set => set.id === placeholder.anchorId);
+  return placeholder.anchorId !== null && anchorAt < 0 ? exercise.sets.length : anchorAt + 1;
+}
+
+/// An unlogged warm-up cannot be brought back once a later set is logged.
+export function canUndoRemoved(exercise: SessionExercise, placeholder: Pick<RemovedPlaceholder, 'removal' | 'anchorId'>): boolean {
+  if (placeholder.removal.set.done) return true;
+  if (!placeholder.removal.set.warmup && !placeholder.removal.prescription?.warmup) return true;
+  const index = restoreIndexFor(exercise, placeholder);
+  return !exercise.sets.some((set, i) => i >= index && set.done);
+}
+
 /**
  * The placeholders shown where sets were removed, each with its own Undo for a few seconds before it
- * collapses. The removal itself is saved at once; Undo puts the same set back where it was.
+ * collapses. The removal itself is saved at once; Undo puts the same set back (respecting log order).
  */
-export function useRemovedSets(draft: Session, exerciseIndex: number, change: (next: Session) => void) {
+export function useRemovedSets(
+  draft: Session,
+  exerciseIndex: number,
+  change: (next: Session) => void,
+  restore: (draft: Session, removed: RemovedSet) => Session | null = withSetRestored
+) {
   const [placeholders, setPlaceholders] = useState<RemovedPlaceholder[]>([]);
   const reduced = useReducedMotion();
   const timers = useRef(new Map<string, number>());
+  const currentExercise = draft.exercises[exerciseIndex];
   useEffect(() => () => timers.current.forEach(timer => window.clearTimeout(timer)), []);
+
+  // Drop warm-up Undo placeholders immediately once a later set is logged.
+  useEffect(() => {
+    if (!currentExercise) return;
+    setPlaceholders(current => {
+      const blocked = current.filter(item => !canUndoRemoved(currentExercise, item));
+      if (!blocked.length) return current;
+      blocked.forEach(item => {
+        window.clearTimeout(timers.current.get(item.key));
+        timers.current.delete(item.key);
+      });
+      return current.filter(item => canUndoRemoved(currentExercise, item));
+    });
+  }, [currentExercise]);
 
   function expire(key: string) {
     setPlaceholders(current => current.map(item => item.key === key ? { ...item, leaving: true } : item));
@@ -57,10 +90,9 @@ export function useRemovedSets(draft: Session, exerciseIndex: number, change: (n
   function undo(key: string) {
     const placeholder = placeholders.find(item => item.key === key);
     const exercise = draft.exercises[exerciseIndex];
-    if (!placeholder || !exercise) return;
-    const anchorAt = placeholder.anchorId === null ? -1 : exercise.sets.findIndex(set => set.id === placeholder.anchorId);
-    const index = placeholder.anchorId !== null && anchorAt < 0 ? exercise.sets.length : anchorAt + 1;
-    const restored = withSetRestored(draft, { ...placeholder.removal, index });
+    if (!placeholder || !exercise || !canUndoRemoved(exercise, placeholder)) return;
+    const index = restoreIndexFor(exercise, placeholder);
+    const restored = restore(draft, { ...placeholder.removal, index });
     if (!restored) return;
     window.clearTimeout(timers.current.get(key));
     timers.current.delete(key);
@@ -74,9 +106,10 @@ export function useRemovedSets(draft: Session, exerciseIndex: number, change: (n
   }
 
   /** The placeholders to show after a set (or before the first, for null), and any whose set is gone. */
-  const after = (anchorId: string | null) => placeholders.filter(item => item.anchorId === anchorId);
+  const visible = (item: RemovedPlaceholder) => !currentExercise || canUndoRemoved(currentExercise, item);
+  const after = (anchorId: string | null) => placeholders.filter(item => item.anchorId === anchorId && visible(item));
   const orphaned = (exercise: SessionExercise) =>
-    placeholders.filter(item => item.anchorId !== null && !exercise.sets.some(set => set.id === item.anchorId));
+    placeholders.filter(item => item.anchorId !== null && !exercise.sets.some(set => set.id === item.anchorId) && visible(item));
 
   function dismiss(key: string) {
     window.clearTimeout(timers.current.get(key));

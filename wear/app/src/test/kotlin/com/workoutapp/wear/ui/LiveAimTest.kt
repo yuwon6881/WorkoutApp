@@ -63,6 +63,20 @@ class LiveAimTest {
     }
 
     @Test
+    fun pauseAndTempoSetsKeepTheirOwnLoadWhileOtherTechniquesFollow() {
+        val hard = set(0, reps = 6, rpe = 9.0, rir = "1", done = true)
+        for (note in listOf("Drop set", "Myo-reps", "Lengthened partials")) {
+            val aimed = aim(exercise(listOf(hard, set(1), set(2)), listOf(plan, plan, plan.copy(notes = note))))
+            assertAim(AimedInputs(92.5, 8, 8.0, "2"), aimed[2])
+        }
+        for (note in listOf("Pause set", "Tempo set")) {
+            val aimed = aim(exercise(listOf(hard, set(1), set(2)), listOf(plan, plan, plan.copy(notes = note))))
+            assertAim(AimedInputs(92.5, 8, 8.0, "2"), aimed[1])
+            assertTrue(note, 2 !in aimed)
+        }
+    }
+
+    @Test
     fun aSetForMaxRepsMovesWithTheStraightSetsItStartedLevelWith() {
         val open = SetPrescription(repMin = 0, repMax = 0, repsText = "AMRAP", rir = "0")
         val plans = listOf(plan, plan, open)

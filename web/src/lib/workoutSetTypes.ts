@@ -1,4 +1,8 @@
 import type { LoggedSet, Session, SessionExercise, SetPrescription } from '../types';
+import type { AmrapTargetsLog } from './fillProvenance';
+import { targetReserve } from './liveAdjustment';
+import { isTimedExercise } from './setDuration';
+import { nearbyEffort } from './setEditing';
 import { applySetType, getSetType, setTypeOptions, type SetType } from './setTypes';
 import { blankPrescription } from './workoutDraft';
 
@@ -78,13 +82,36 @@ export function allowedSetTypes(exercise: TypedExercise, setIndex: number): SetT
   return placementFor(exercise, setIndex, 'warmup') ? ALL_SET_TYPES : WORKING_SET_TYPES;
 }
 
-/// The set's prescription as `type` writes it. Only a failure/AMRAP set is a statement about effort;
-/// every other change leaves the printed effort target and where it came from as they were, so
-/// switching a set to another type and back is not a change to the program and finishing the workout
-/// does not offer to carry one forward.
-function livePrescriptionFor(plan: SetPrescription, type: SetType): SetPrescription {
+/// The set's prescription as `type` writes it. Switching to AMRAP remembers the set's original
+/// effort and rep text so switching back restores them verbatim; when nothing is remembered,
+/// leaving AMRAP follows the builder's `setEditing.ts` rule (nearby effort, clearing open reps).
+/// Changes between non-AMRAP types leave the printed effort target and source untouched, so
+/// switching a set to another type and back does not offer to carry a program change forward.
+function livePrescriptionFor(
+  prescription: SetPrescription[],
+  from: number,
+  setId: string,
+  prevType: SetType,
+  type: SetType,
+  timed: boolean,
+  amrapTargets?: AmrapTargetsLog
+): SetPrescription {
+  const plan = prescription[from];
+  if (prevType !== 'amrap' && type === 'amrap' && amrapTargets && !amrapTargets.has(setId)) {
+    amrapTargets.set(setId, { targetRpe: plan.targetRpe, rir: plan.rir ?? null, rpeSource: plan.rpeSource, repsText: plan.repsText ?? null });
+  }
   const written = { ...plan, ...applySetType(plan, type) };
   if (type === 'amrap') return written;
+  if (prevType === 'amrap') {
+    const saved = amrapTargets?.get(setId);
+    if (saved) {
+      amrapTargets?.delete(setId);
+      return { ...written, targetRpe: saved.targetRpe, rir: saved.rir, rpeSource: saved.rpeSource, repsText: saved.repsText };
+    }
+    if (type === 'warmup') return { ...written, targetRpe: plan.targetRpe, rir: plan.rir, rpeSource: plan.rpeSource };
+    if (timed) return { ...written, targetRpe: null, rir: null };
+    if (targetReserve(plan) === 0) return { ...written, ...nearbyEffort(prescription, from) };
+  }
   return { ...written, targetRpe: plan.targetRpe, rir: plan.rir, rpeSource: plan.rpeSource };
 }
 
@@ -92,7 +119,9 @@ function livePrescriptionFor(plan: SetPrescription, type: SetType): SetPrescript
 /// the warm-up flag on both the plan and the logged set, so the ordinary save carries it; a set
 /// turned into a warm-up drops its recorded effort, which warm-ups never keep. A change between
 /// warm-up and working moves the set to keep the warm-up block leading (see `placementFor`).
-export function withSetType(draft: Session, exerciseIndex: number, setIndex: number, type: SetType): Session {
+export function withSetType(
+  draft: Session, exerciseIndex: number, setIndex: number, type: SetType, amrapTargets?: AmrapTargetsLog
+): Session {
   return {
     ...draft,
     exercises: draft.exercises.map((exercise, index) => {
@@ -108,11 +137,13 @@ export function withSetType(draft: Session, exerciseIndex: number, setIndex: num
       }
       const warmup = type === 'warmup';
       const targetPlan = prescription[from];
+      const prevType = sessionSetType(exercise.sets[from], targetPlan);
+      const nextPlan = livePrescriptionFor(prescription, from, exercise.sets[from].id, prevType, type, isTimedExercise(exercise), amrapTargets);
       const addedWarmup = warmup && (from !== setIndex ||
         (!exercise.sets[from].suggestion && targetPlan.repsSource === 'userEdited' && targetPlan.rpeSource === 'userEdited'));
       prescription[from] = addedWarmup
-        ? { ...livePrescriptionFor(targetPlan, type), repMin: null, repMax: null, repsText: null, targetRpe: null, rir: null }
-        : livePrescriptionFor(targetPlan, type);
+        ? { ...nextPlan, repMin: null, repMax: null, repsText: null, targetRpe: null, rir: null }
+        : nextPlan;
       const sets = exercise.sets.map((set, si) => si !== from ? set
         : warmup ? { ...set, warmup, rpe: null, rir: null } : { ...set, warmup });
       if (from === to) return { ...exercise, prescription, sets };

@@ -1,4 +1,4 @@
-import type { LoggedSet } from '../types';
+import type { LoggedSet, SetPrescription } from '../types';
 import type { CopiedLoadsLog } from './emptyLoadFill';
 import type { FilledInputs } from './liveAdjustmentAim';
 
@@ -7,14 +7,24 @@ import type { FilledInputs } from './liveAdjustmentAim';
 export type ManualField = 'weightKg' | 'reps' | 'rpe' | 'rir';
 export type ManualFieldsLog = Map<string, Set<ManualField>>;
 
+/** Original effort and rep text saved when a set switches to AMRAP, restored when switching back. */
+export type PriorAmrapTargets = Pick<SetPrescription, 'targetRpe' | 'rir' | 'rpeSource' | 'repsText'>;
+export type AmrapTargetsLog = Map<string, PriorAmrapTargets>;
+
 /** Who wrote each pending set's inputs: the live adjustment's last fill, a load copied from an
- * earlier set, or the lifter. Kept with the workout's device recovery so a restart keeps it. */
-export type FillProvenance = { filled: Map<string, FilledInputs>; copied: CopiedLoadsLog; manual: ManualFieldsLog };
-export type StoredFillProvenance = { filled: Record<string, FilledInputs>; copied: Record<string, number>; manual: Record<string, ManualField[]> };
+ * earlier set, the lifter, or targets remembered before switching to AMRAP. Kept with the workout's
+ * device recovery so a restart keeps it. */
+export type FillProvenance = { filled: Map<string, FilledInputs>; copied: CopiedLoadsLog; manual: ManualFieldsLog; amrap: AmrapTargetsLog };
+export type StoredFillProvenance = {
+  filled: Record<string, FilledInputs>;
+  copied: Record<string, number>;
+  manual: Record<string, ManualField[]>;
+  amrap?: Record<string, PriorAmrapTargets>;
+};
 
 const FIELDS: ManualField[] = ['weightKg', 'reps', 'rpe', 'rir'];
 
-export const emptyProvenance = (): FillProvenance => ({ filled: new Map(), copied: new Map(), manual: new Map() });
+export const emptyProvenance = (): FillProvenance => ({ filled: new Map(), copied: new Map(), manual: new Map(), amrap: new Map() });
 
 /** A typed edit (not a log or untick, which carry the set's values with them) marks its fields. */
 export function markTyped(manual: ManualFieldsLog, setId: string, patch: Partial<LoggedSet>): void {
@@ -33,10 +43,12 @@ const kept = <T>(entries: Iterable<[string, T]>, setIds: Set<string>) =>
   Object.fromEntries([...entries].filter(([id]) => setIds.has(id)));
 
 export function storedProvenance(log: FillProvenance, setIds: Set<string>): StoredFillProvenance {
+  const amrap = kept(log.amrap, setIds);
   return {
     filled: kept(log.filled, setIds),
     copied: kept(log.copied, setIds),
-    manual: kept([...log.manual].map(([id, fields]) => [id, [...fields]] as [string, ManualField[]]), setIds)
+    manual: kept([...log.manual].map(([id, fields]) => [id, [...fields]] as [string, ManualField[]]), setIds),
+    ...(Object.keys(amrap).length ? { amrap } : {})
   };
 }
 
@@ -46,6 +58,7 @@ export function restoredProvenance(stored: StoredFillProvenance | undefined, set
   return {
     filled: new Map(entries(stored.filled)),
     copied: new Map(entries(stored.copied)),
-    manual: new Map(entries(stored.manual).map(([id, fields]) => [id, new Set(fields.filter(field => FIELDS.includes(field)))]))
+    manual: new Map(entries(stored.manual).map(([id, fields]) => [id, new Set(fields.filter(field => FIELDS.includes(field)))])),
+    amrap: new Map(entries(stored.amrap))
   };
 }

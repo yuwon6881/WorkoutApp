@@ -3,6 +3,7 @@ import { loadEntryFor, resistanceModeFor } from './resistanceVariant';
 import { isTimedExercise } from './setDuration';
 import { serverNow } from './serverClock';
 import { getSupersetGroup, pairSessionExercises, regroup, removeSessionExercise, unlinkSessionExercise } from './supersets';
+import { getSetType } from './setTypes';
 
 export type RemovedSet = {
   exerciseId: string;
@@ -77,6 +78,48 @@ export function withSetAdded(draft: Session, exerciseIndex: number): Session {
     const prevSet = item.sets.at(-1);
     const prevPlan = item.prescription.at(-1);
     const timed = isTimedExercise(item);
+    // Adding after an AMRAP set copies load and targets from the closest earlier straight, non-AMRAP
+    // working set; without one, reps and effort stay empty rather than repeating a 1-rep / 0 RIR stub.
+    if (prevPlan && !prevSet?.warmup && getSetType(prevPlan) === 'amrap') {
+      let sourceIndex = -1;
+      for (let i = item.sets.length - 2; i >= 0; i -= 1) {
+        const candidatePlan = item.prescription[i];
+        if (!item.sets[i].warmup && !candidatePlan?.warmup && (!candidatePlan || getSetType(candidatePlan) === 'normal')) {
+          sourceIndex = i;
+          break;
+        }
+      }
+      const sourceSet = sourceIndex >= 0 ? item.sets[sourceIndex] : undefined;
+      const sourcePlan = sourceIndex >= 0 ? item.prescription[sourceIndex] : undefined;
+      const mode = sourceSet?.resistanceMode ?? prevSet?.resistanceMode ?? sourcePlan?.resistanceMode ?? prevPlan.resistanceMode;
+      return {
+        ...item,
+        sets: [
+          ...item.sets,
+          {
+            id: crypto.randomUUID(), position: item.sets.length,
+            weightKg: sourceSet ? sourceSet.weightKg ?? null : prevSet?.weightKg ?? null,
+            reps: timed || !sourceSet ? null : sourceSet.reps ?? null,
+            durationSeconds: null, rpe: null, done: false, warmup: false, resistanceMode: mode
+          }
+        ],
+        prescription: [
+          ...item.prescription,
+          {
+            ...sourcePlan,
+            repMin: sourcePlan ? sourcePlan.repMin : null,
+            repMax: sourcePlan ? sourcePlan.repMax : null,
+            targetRpe: timed || !sourcePlan ? null : sourcePlan.targetRpe,
+            restSeconds: sourcePlan?.restSeconds ?? prevPlan.restSeconds ?? 90,
+            tempo: null, loadText: null, notes: null,
+            repsText: timed ? sourcePlan?.repsText ?? null : null,
+            restText: null,
+            rir: timed || !sourcePlan ? null : sourcePlan.rir ?? null,
+            warmup: false, repsSource: 'userEdited', rpeSource: 'userEdited', restSource: 'userEdited', resistanceMode: mode
+          }
+        ]
+      };
+    }
     const mode = prevSet?.resistanceMode ?? prevPlan?.resistanceMode;
     return {
       ...item,
@@ -106,27 +149,38 @@ export function withSetAdded(draft: Session, exerciseIndex: number): Session {
   });
 }
 
+const withSetPositions = (sets: LoggedSet[]): LoggedSet[] =>
+  sets.map((set, position) => set.position === position ? set : { ...set, position });
+
 export function withSetRemoved(draft: Session, exerciseIndex: number, setIndex: number): { next: Session; removed: RemovedSet } | null {
   const exercise = draft.exercises[exerciseIndex];
   const set = exercise?.sets[setIndex];
   if (!exercise || !set || exercise.sets.length <= 1) return null;
   const next = mapExercise(draft, exerciseIndex, item => ({
     ...item,
-    sets: item.sets.filter((_, j) => j !== setIndex),
+    sets: withSetPositions(item.sets.filter((_, j) => j !== setIndex)),
     prescription: item.prescription.filter((_, j) => j !== setIndex)
   }));
   return { next, removed: { exerciseId: exercise.id, index: setIndex, set, prescription: exercise.prescription[setIndex] } };
 }
 
-// Undo puts the same set back, with its identity and logged values, where it was taken from.
+// Undo puts the same set back, with its identity and logged values. An unlogged working set that
+// would land before a logged set goes right after the last logged set; an unlogged warm-up is not
+// brought back once a later set is logged; a logged set always returns to its original place.
 export function withSetRestored(draft: Session, removed: RemovedSet): Session | null {
   const exerciseIndex = draft.exercises.findIndex(item => item.id === removed.exerciseId);
   const exercise = draft.exercises[exerciseIndex];
   if (!exercise || exercise.sets.length >= 24 || exercise.sets.some(set => set.id === removed.set.id)) return null;
-  const at = Math.min(removed.index, exercise.sets.length);
+  let at = Math.max(0, Math.min(removed.index, exercise.sets.length));
+  if (!removed.set.done) {
+    const lastLogged = exercise.sets.reduce((last, set, index) => set.done ? index : last, -1);
+    const warmup = Boolean(removed.set.warmup || removed.prescription?.warmup);
+    if (warmup && lastLogged >= at) return null;
+    if (!warmup && at <= lastLogged) at = lastLogged + 1;
+  }
   return mapExercise(draft, exerciseIndex, item => ({
     ...item,
-    sets: [...item.sets.slice(0, at), removed.set, ...item.sets.slice(at)],
+    sets: withSetPositions([...item.sets.slice(0, at), removed.set, ...item.sets.slice(at)]),
     prescription: removed.prescription && item.prescription.length >= at
       ? [...item.prescription.slice(0, at), removed.prescription, ...item.prescription.slice(at)]
       : item.prescription

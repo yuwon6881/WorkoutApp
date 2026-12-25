@@ -22,7 +22,15 @@ export function setTechnique(prescription: Pick<SetPrescription, 'notes' | 'warm
 }
 
 /// Whether a logged set may count as straight-set strength: a warm-up never does, and neither
-/// does a set its prescription gave a technique.
-export function isStrengthSet(exercise: Pick<SessionExercise, 'prescription'>, set: Pick<LoggedSet, 'position' | 'warmup'>): boolean {
-  return !set.warmup && setTechnique(exercise.prescription[set.position]) === null;
+/// does a set its prescription gave a technique. Looks up the prescription by the set's place in
+/// `exercise.sets` when provided, so a stale `set.position` never reads the wrong row.
+export function isStrengthSet(
+  exercise: Pick<SessionExercise, 'prescription'> & { sets?: ReadonlyArray<Pick<LoggedSet, 'id'>> },
+  set: Pick<LoggedSet, 'position' | 'warmup'> & { id?: string }
+): boolean {
+  const index = exercise.sets
+    ? exercise.sets.findIndex(item => item === set || (set.id !== undefined && item.id === set.id))
+    : -1;
+  const plan = exercise.prescription[index >= 0 ? index : set.position];
+  return !set.warmup && setTechnique(plan) === null;
 }

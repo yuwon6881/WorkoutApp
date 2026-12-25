@@ -9,7 +9,7 @@ namespace Workout.Tests;
 public sealed class WorkoutDefaultsTests
 {
     [Fact]
-    public void Restore_reinserts_a_missing_warmup_without_reclassifying_logged_work()
+    public void Restore_skips_a_missing_warmup_before_logged_work_without_reclassifying_sets()
     {
         var row = new SessionExercise
         {
@@ -23,14 +23,14 @@ public sealed class WorkoutDefaultsTests
             new() { Done = true, Position = 1, Rir = "1", Reps = 8 },
         ];
 
-        var restore = SessionPlanRestore.Apply(Json.Read<SessionExerciseBaseline>(baseline), current);
+        var parsed = Json.Read<SessionExerciseBaseline>(baseline);
+        var restore = SessionPlanRestore.Apply(parsed, current);
         var result = SessionPlanRestore.ApplyTo(restore, Guid.NewGuid(), row.Id, _ => {});
 
-        Assert.Equal(3, result.Count);
-        Assert.True(result[0].Warmup);
-        Assert.False(result[0].Done);
-        Assert.Equal(new[] { "2", "1" }, result.Skip(1).Select(set => set.Rir));
-        Assert.All(result.Skip(1), set => Assert.False(set.Warmup));
+        Assert.Equal(2, result.Count);
+        Assert.Equal(new[] { "2", "1" }, result.Select(set => set.Rir));
+        Assert.All(result, set => Assert.False(set.Warmup));
+        Assert.False(SessionPlanRestore.PlanDiffers(parsed, Json.Write(restore.Prescription), result));
     }
 
     private static SessionExerciseInput Keep(SessionExerciseView exercise) => new(

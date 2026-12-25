@@ -38,15 +38,13 @@ public sealed class SessionRestoreTests
         var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), _ => { });
 
         Assert.Equal([edited, extraEmpty], result.Removed);
-        Assert.Equal(3, result.Prescription.Count);
-        Assert.True(result.Prescription[0].Warmup);
-        Assert.False(result.Prescription[2].Warmup);
-        Assert.True(rows[0].Warmup);
-        Assert.False(rows[0].Done);
-        Assert.Equal([logged, extraLogged], rows.Skip(1));
+        Assert.Equal(2, result.Prescription.Count);
+        Assert.All(result.Prescription, plan => Assert.False(plan.Warmup));
+        Assert.Equal([logged, extraLogged], rows);
         Assert.False(logged.Warmup);
         Assert.Equal((40d, 10, (double?)7), (logged.WeightKg!.Value, logged.Reps!.Value, logged.Rpe));
-        Assert.Equal([null, 1, 2], rows.Select(row => row.WorkingSetOrdinal));
+        Assert.Equal([1, 2], rows.Select(row => row.WorkingSetOrdinal));
+        Assert.False(SessionPlanRestore.PlanDiffers(baseline, Json.Write(result.Prescription), rows));
     }
 
     [Fact]
@@ -57,10 +55,12 @@ public sealed class SessionRestoreTests
             "", "[]", LoadModels.External, "", [new BaselineSetSnapshot(0, 1, 60, 8, null, false, "{}", ResistanceModes.External, null, "5+")]);
         var edited = new CompletedSet { Position = 0, Done = false, WeightKg = 80, Reps = 3, Rir = "0", Rpe = 10 };
 
-        SessionPlanRestore.ApplyTo(SessionPlanRestore.Apply(baseline, [edited]), Guid.NewGuid(), Guid.NewGuid(), _ => { });
+        var result = SessionPlanRestore.Apply(baseline, [edited]);
+        var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), _ => { });
 
         Assert.Equal("5+", edited.Rir);
         Assert.Null(edited.Rpe);
+        Assert.False(SessionPlanRestore.PlanDiffers(baseline, Json.Write(result.Prescription), rows));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class SessionRestoreTests
         => Assert.Null(Json.Read<BaselineSetSnapshot>("""{"position":0,"workingSetOrdinal":1,"weightKg":60,"reps":8,"rpe":null,"warmup":false,"suggestionJson":"","resistanceMode":"external","systemLoadKg":null}""")!.Rir);
 
     [Fact]
-    public void Plan_restore_brings_back_a_removed_warmup_without_borrowing_the_logged_working_set()
+    public void Plan_restore_does_not_reinsert_a_removed_warmup_before_a_logged_working_set()
     {
         var baseline = new SessionExerciseBaseline(null, "Bench", "", Json.Write(new List<SetPrescription> { Warmup(), Harness.Set(8, 10) }),
             "", "[]", LoadModels.External, "", [
@@ -82,19 +82,107 @@ public sealed class SessionRestoreTests
         var created = new List<CompletedSet>();
         var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), created.Add);
 
-        Assert.Equal(2, rows.Count);
-        var restored = Assert.Single(created);
-        Assert.Same(restored, rows[0]);
-        Assert.Same(logged, rows[1]);
-        Assert.True(restored.Warmup);
-        Assert.False(restored.Done);
-        Assert.Equal((null, 5), (restored.WeightKg, restored.Reps));
+        Assert.Empty(created);
+        Assert.Single(rows);
+        Assert.Same(logged, rows[0]);
         Assert.False(logged.Warmup);
         Assert.True(logged.Done);
         Assert.Equal((82.5, 6, 8d), (logged.WeightKg!.Value, logged.Reps!.Value, logged.Rpe!.Value));
+        Assert.Equal([1], rows.Select(row => row.WorkingSetOrdinal));
+        Assert.Single(result.Prescription);
+        Assert.False(result.Prescription[0].Warmup);
+        Assert.False(SessionPlanRestore.PlanDiffers(baseline, Json.Write(result.Prescription), rows));
+    }
+
+    [Fact]
+    public void Plan_restore_brings_back_a_removed_warmup_when_nothing_is_logged()
+    {
+        var baseline = new SessionExerciseBaseline(null, "Bench", "", Json.Write(new List<SetPrescription> { Warmup(), Harness.Set(8, 10) }),
+            "", "[]", LoadModels.External, "", [
+                new BaselineSetSnapshot(0, null, null, 5, null, true, "", ResistanceModes.Bodyweight, null),
+                new BaselineSetSnapshot(1, 1, 60, 8, null, false, "{}", ResistanceModes.External, null)
+            ]);
+        var working = new CompletedSet { Position = 0, Done = false, WeightKg = 65, Reps = 8, Warmup = false };
+
+        var result = SessionPlanRestore.Apply(baseline, [working]);
+        var created = new List<CompletedSet>();
+        var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), created.Add);
+
+        Assert.Equal(2, rows.Count);
+        var restored = Assert.Single(created);
+        Assert.Same(restored, rows[0]);
+        Assert.Same(working, rows[1]);
+        Assert.True(restored.Warmup);
+        Assert.False(restored.Done);
         Assert.Equal([null, 1], rows.Select(row => row.WorkingSetOrdinal));
-        Assert.True(result.Prescription[0].Warmup);
-        Assert.False(result.Prescription[1].Warmup);
+        Assert.Equal([true, false], result.Prescription.Select(plan => plan.Warmup));
+        Assert.False(SessionPlanRestore.PlanDiffers(baseline, Json.Write(result.Prescription), rows));
+    }
+
+    [Fact]
+    public void Plan_restore_aligns_logged_sets_to_earliest_matching_planned_slot_and_is_idempotent()
+    {
+        var baseline = new SessionExerciseBaseline(null, "Bench", "", Json.Write(new List<SetPrescription> { Harness.Set(5, 5), Harness.Set(6, 6) }),
+            "", "[]", LoadModels.External, "", [
+                new BaselineSetSnapshot(0, 1, 100, 5, null, false, "{}", ResistanceModes.External, null),
+                new BaselineSetSnapshot(1, 2, 90, 6, null, false, "{}", ResistanceModes.External, null)
+            ]);
+        // Set 1 was turned into a warm-up and logged, then set 2 was logged as a working set.
+        var loggedWarmup = new CompletedSet { Position = 0, Done = true, WeightKg = 60, Reps = 5, Warmup = true };
+        var loggedWorking = new CompletedSet { Position = 1, Done = true, WeightKg = 100, Reps = 5, Warmup = false };
+
+        var result = SessionPlanRestore.Apply(baseline, [loggedWarmup, loggedWorking]);
+        var created = new List<CompletedSet>();
+        var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), created.Add);
+
+        Assert.Equal(3, rows.Count);
+        Assert.Same(loggedWarmup, rows[0]);
+        Assert.Same(loggedWorking, rows[1]);
+        var open = Assert.Single(created);
+        Assert.Same(open, rows[2]);
+        Assert.False(open.Done);
+        Assert.False(open.Warmup);
+        Assert.Equal([null, 1, 2], rows.Select(row => row.WorkingSetOrdinal));
+        Assert.Equal([true, false, false], result.Prescription.Select(plan => plan.Warmup));
+        Assert.Equal([5, 6], result.Prescription.Where(plan => !plan.Warmup).Select(plan => plan.RepMin!.Value));
+        Assert.False(SessionPlanRestore.PlanDiffers(baseline, Json.Write(result.Prescription), rows));
+
+        var second = SessionPlanRestore.Apply(baseline, rows);
+        Assert.Empty(second.Removed);
+        Assert.All(second.Sets, step => Assert.NotNull(step.Existing));
+        Assert.Equal(result.Prescription.Select(plan => (plan.Warmup, plan.RepMin)), second.Prescription.Select(plan => (plan.Warmup, plan.RepMin)));
+    }
+
+    [Fact]
+    public void Plan_restore_places_a_created_working_set_after_the_last_logged_set()
+    {
+        var baseline = new SessionExerciseBaseline(null, "Bench", "", Json.Write(new List<SetPrescription> { Harness.Set(5, 5), Harness.Set(6, 6) }),
+            "", "[]", LoadModels.External, "", [
+                new BaselineSetSnapshot(0, 1, 100, 5, null, false, "{}", ResistanceModes.External, null),
+                new BaselineSetSnapshot(1, 2, 90, 6, null, false, "{}", ResistanceModes.External, null)
+            ]);
+        // Set 1 was turned into a warm-up and logged; set 2 was removed.
+        var loggedWarmup = new CompletedSet { Position = 0, Done = true, WeightKg = 60, Reps = 5, Warmup = true };
+
+        var result = SessionPlanRestore.Apply(baseline, [loggedWarmup]);
+        var created = new List<CompletedSet>();
+        var rows = SessionPlanRestore.ApplyTo(result, Guid.NewGuid(), Guid.NewGuid(), created.Add);
+
+        Assert.Equal(3, rows.Count);
+        Assert.Same(loggedWarmup, rows[0]);
+        Assert.Equal(2, created.Count);
+        Assert.Same(created[0], rows[1]);
+        Assert.Same(created[1], rows[2]);
+        Assert.All(created, row =>
+        {
+            Assert.False(row.Done);
+            Assert.False(row.Warmup);
+        });
+        Assert.Equal([100d, 90d], created.Select(row => row.WeightKg!.Value));
+        Assert.Equal([null, 1, 2], rows.Select(row => row.WorkingSetOrdinal));
+        Assert.Equal([true, false, false], result.Prescription.Select(plan => plan.Warmup));
+        Assert.Equal([5, 6], result.Prescription.Where(plan => !plan.Warmup).Select(plan => plan.RepMin!.Value));
+        Assert.False(SessionPlanRestore.PlanDiffers(baseline, Json.Write(result.Prescription), rows));
     }
 
     [Fact]

@@ -447,7 +447,7 @@ export function Workout({
       {startRefusal && <PendingStartBanner session={draft} unit={unit} status={startRefusal.status} message={startRefusal.message}
         online={connected} busy={busy} onRetry={retryPendingStart} />}
 
-      <WorkoutEditor draft={loadBand.shown} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online}
+      <WorkoutEditor draft={loadBand.shown} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online} provenance={written}
         finishIntentAt={finishIntentAt} recoveryConflict={recoveryConflict}
         picker={picker} onPicker={open => { setPicker(open); if (open) loadCatalog(); }}
         onAddExercise={() => online && !finishIntentAt ? (setPicker(true), loadCatalog()) : setError('Connect before adding an exercise.')}

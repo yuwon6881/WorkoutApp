@@ -10,7 +10,7 @@ const effortOf = ({ targetRpe, rir }: DraftSet): Effort => ({ targetRpe, rir });
 
 /// The effort a set gets when it has none of its own to go back to: what the closest straight
 /// working set asks for, the one before it first. A plan that leaves effort unstated stays unstated.
-function nearbyEffort(sets: DraftSet[], index: number): Effort {
+export function nearbyEffort(sets: DraftSet[], index: number): Effort {
   const nearest = sets
     .map((set, position) => ({ set, distance: Math.abs(position - index), after: position > index ? 1 : 0 }))
     .filter(({ set, distance }) => distance > 0 && !set.warmup && getSetType(set) !== 'amrap')

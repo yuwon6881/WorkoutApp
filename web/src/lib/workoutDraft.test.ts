@@ -67,6 +67,65 @@ describe('set removal and undo', () => {
     expect(withSetRestored(restored, removal.removed)).toBeNull();
     expect(withSetRestored({ ...removal.next, exercises: [removal.next.exercises[1]] }, removal.removed)).toBeNull();
   });
+
+  it('renumbers set positions after removal and undo', () => {
+    const ordered = exercise('pos', [
+      loggedSet('p0', { position: 0, warmup: true }),
+      loggedSet('p1', { position: 1 }),
+      loggedSet('p2', { position: 2 })
+    ]);
+    const draft = { ...session, exercises: [ordered] };
+    const removal = withSetRemoved(draft, 0, 0)!;
+    expect(removal.next.exercises[0].sets.map(set => set.position)).toEqual([0, 1]);
+    const restored = withSetRestored(removal.next, removal.removed)!;
+    expect(restored.exercises[0].sets.map(set => set.position)).toEqual([0, 1, 2]);
+  });
+
+  it('puts a restored unlogged working set after the last logged set when its place is before one', () => {
+    const row = exercise('order', [
+      loggedSet('s0', { position: 0, done: false }),
+      loggedSet('s1', { position: 1, done: false }),
+      loggedSet('s2', { position: 2, done: false })
+    ]);
+    const draft = { ...session, exercises: [row] };
+    const removal = withSetRemoved(draft, 0, 0)!;
+    const withLaterLogged: Session = {
+      ...removal.next,
+      exercises: [{ ...removal.next.exercises[0], sets: removal.next.exercises[0].sets.map((s, i) => i === 0 ? { ...s, done: true } : s) }]
+    };
+    const restored = withSetRestored(withLaterLogged, removal.removed)!;
+    expect(restored.exercises[0].sets.map(s => s.id)).toEqual(['s1', 's0', 's2']);
+    expect(restored.exercises[0].sets.map(s => s.position)).toEqual([0, 1, 2]);
+  });
+
+  it('does not restore an unlogged warm-up once a later set is logged, but restores it when none is', () => {
+    const row = exercise('warm-order', [
+      loggedSet('w0', { position: 0, warmup: true, done: false }),
+      loggedSet('s1', { position: 1, done: false })
+    ]);
+    row.prescription[0] = { ...blankPrescription(), warmup: true };
+    const draft = { ...session, exercises: [row] };
+    const removal = withSetRemoved(draft, 0, 0)!;
+    expect(withSetRestored(removal.next, removal.removed)?.exercises[0].sets.map(s => s.id)).toEqual(['w0', 's1']);
+
+    const afterLogging: Session = {
+      ...removal.next,
+      exercises: [{ ...removal.next.exercises[0], sets: [{ ...removal.next.exercises[0].sets[0], done: true }] }]
+    };
+    expect(withSetRestored(afterLogging, removal.removed)).toBeNull();
+  });
+
+  it('restores a logged set to its original place even when later sets are logged', () => {
+    const row = exercise('logged-order', [
+      loggedSet('s0', { position: 0, done: true }),
+      loggedSet('s1', { position: 1, done: true })
+    ]);
+    const draft = { ...session, exercises: [row] };
+    const removal = withSetRemoved(draft, 0, 0)!;
+    const restored = withSetRestored(removal.next, removal.removed)!;
+    expect(restored.exercises[0].sets.map(s => s.id)).toEqual(['s0', 's1']);
+    expect(restored.exercises[0].sets.map(s => s.position)).toEqual([0, 1]);
+  });
 });
 
 describe('adding a set', () => {
@@ -127,6 +186,38 @@ describe('adding a set', () => {
     expect(added.sets).toHaveLength(4);
     expect(added.sets[3]).toMatchObject({ weightKg: 60, reps: 8, rpe: null, done: false, warmup: false });
     expect(added.prescription).toHaveLength(4);
+  });
+
+  it('copies load and targets from the closest earlier straight, non-AMRAP working set when adding after AMRAP', () => {
+    const row = exercise('amrap-copy', [
+      loggedSet('w1', { position: 0, weightKg: 40, reps: 5, warmup: true }),
+      loggedSet('s1', { position: 1, weightKg: 80, reps: 8 }),
+      loggedSet('d1', { position: 2, weightKg: 60, reps: 12 }),
+      loggedSet('a1', { position: 3, weightKg: 70, reps: 10, rpe: 10, rir: '0' })
+    ]);
+    row.prescription = [
+      { ...blankPrescription(), warmup: true, repMin: 5, repMax: 5, rir: null, targetRpe: null },
+      { ...blankPrescription(), repMin: 6, repMax: 8, targetRpe: null, rir: '2', restSeconds: 150 },
+      { ...blankPrescription(), repMin: 10, repMax: 12, notes: 'Dropset', targetRpe: null, rir: '1', restSeconds: 60 },
+      { ...blankPrescription(), repMin: 1, repMax: 1, repsText: 'AMRAP', notes: 'To failure / AMRAP', targetRpe: 10, rir: '0', restSeconds: 90 }
+    ];
+    const added = withSetAdded({ ...session, exercises: [row] }, 0).exercises[0];
+    expect(added.sets[4]).toMatchObject({ weightKg: 80, reps: 8, rpe: null, done: false, warmup: false });
+    expect(added.prescription[4]).toMatchObject({ repMin: 6, repMax: 8, targetRpe: null, rir: '2', restSeconds: 150, notes: null, repsText: null, warmup: false });
+  });
+
+  it('leaves reps and effort empty when adding after AMRAP with no earlier straight working set', () => {
+    const row = exercise('amrap-only', [
+      loggedSet('w1', { position: 0, weightKg: 40, reps: 5, warmup: true }),
+      loggedSet('a1', { position: 1, weightKg: 70, reps: 1, rpe: 10, rir: '0' })
+    ]);
+    row.prescription = [
+      { ...blankPrescription(), warmup: true, repMin: 5, repMax: 5, rir: null, targetRpe: null },
+      { ...blankPrescription(), repMin: 1, repMax: 1, repsText: 'AMRAP', notes: 'To failure / AMRAP', targetRpe: 10, rir: '0', restSeconds: 90 }
+    ];
+    const added = withSetAdded({ ...session, exercises: [row] }, 0).exercises[0];
+    expect(added.sets[2]).toMatchObject({ weightKg: 70, reps: null, rpe: null, done: false, warmup: false });
+    expect(added.prescription[2]).toMatchObject({ repMin: null, repMax: null, repsText: null, targetRpe: null, rir: null, restSeconds: 90, notes: null, warmup: false });
   });
 });
 

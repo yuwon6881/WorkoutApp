@@ -61,4 +61,18 @@ describe('fill provenance', () => {
     expect(stored).toEqual({ filled: {}, copied: {}, manual: { a: ['reps'] } });
     expect(restoredProvenance(undefined, new Set(['a'])).manual.size).toBe(0);
   });
+
+  it('persists and restores remembered AMRAP targets only for sets in this workout', () => {
+    const log = emptyProvenance();
+    log.amrap.set('a', { targetRpe: null, rir: '2', rpeSource: 'extracted', repsText: '8-10' });
+    log.amrap.set('gone', { targetRpe: 8, rir: null, rpeSource: 'extracted', repsText: null });
+    const stored = JSON.parse(JSON.stringify(storedProvenance(log, new Set(['a']))));
+    expect(stored).toEqual({
+      filled: {}, copied: {}, manual: {},
+      amrap: { a: { targetRpe: null, rir: '2', rpeSource: 'extracted', repsText: '8-10' } }
+    });
+    const restored = restoredProvenance(stored, new Set(['a']));
+    expect(restored.amrap.get('a')).toEqual({ targetRpe: null, rir: '2', rpeSource: 'extracted', repsText: '8-10' });
+    expect(restored.amrap.has('gone')).toBe(false);
+  });
 });

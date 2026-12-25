@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Dumbbell, Plus } from 'lucide-react';
 import type { Exercise, LoggedSet, Session, Unit } from '../types';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
+import type { FillProvenance } from '../lib/fillProvenance';
 import type { RestMode } from '../lib/restRange';
 import { addedSessionExercise } from '../lib/workoutDraft';
 import { Button } from './ui/Button';
@@ -18,7 +19,7 @@ export function WorkoutEditor({
   draft, unit, exercises, activeIndex, finishIntentAt, recoveryConflict, online,
   picker, onPicker, onAddExercise, onChange, onSaveExerciseNote, onEditSet, onToggleSet, onSelectExercise, onMoveExercise,
   onSwap, onRestore, onRemoveExercise, onWeightSettingsSaved,
-  onCatalogNeeded, onOpenExercise, restMode = 'balanced', defaultRestSeconds = 90
+  onCatalogNeeded, onOpenExercise, restMode = 'balanced', defaultRestSeconds = 90, provenance
 }: {
   draft: Session; unit: Unit; exercises: Exercise[]; activeIndex: number; online: boolean;
   finishIntentAt: string | null; recoveryConflict: boolean;
@@ -34,6 +35,7 @@ export function WorkoutEditor({
   onOpenExercise?: (exerciseId: string) => void;
   restMode?: RestMode;
   defaultRestSeconds?: number;
+  provenance?: { current: FillProvenance };
 }) {
   // The exercise page is animated, and dialogs opened from inside it must not live in it.
   const [modalHost, setModalHost] = useState<HTMLDivElement | null>(null);
@@ -59,7 +61,7 @@ export function WorkoutEditor({
           <WorkoutActiveExercise key={currentExercise.id} exercise={currentExercise} index={currentIndex}
             unit={unit} draft={draft} exercises={exercises} change={onChange} onSaveExerciseNote={onSaveExerciseNote} editSet={onEditSet} toggle={onToggleSet}
             onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onWeightSettingsSaved={onWeightSettingsSaved} onCatalogNeeded={onCatalogNeeded}
-            onOpenExercise={onOpenExercise} restMode={restMode} defaultRestSeconds={defaultRestSeconds} />
+            onOpenExercise={onOpenExercise} restMode={restMode} defaultRestSeconds={defaultRestSeconds} provenance={provenance} />
         </div>
       ) : (
         <div className="empty-message"><Dumbbell size={30} /><h3>No exercises in this workout</h3>

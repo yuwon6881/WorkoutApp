@@ -26,8 +26,10 @@ import { ProgressionChangeBadge } from './ProgressionChangeBadge';
 import { MuscleFill } from './MuscleFill';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { WorkoutSupersetControl, WorkoutSupersetDialog } from './WorkoutSupersetDialog';
-import { earlierPendingSet, isUnplannedWorkout, setNumberLabel, setOrderProblem, withSetAdded, withSetRemoved } from '../lib/workoutDraft';
-import { allowedSetTypes, withSetType } from '../lib/workoutSetTypes';
+import { earlierPendingSet, isUnplannedWorkout, setNumberLabel, setOrderProblem, withSetAdded } from '../lib/workoutDraft';
+import { allowedSetTypes, type withSetType } from '../lib/workoutSetTypes';
+import { withSetRemovedAndReaim, withSetRestoredAndReaim, withSetTypeAndReaim } from '../lib/setListEdits';
+import type { FillProvenance } from '../lib/fillProvenance';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { WorkoutExerciseNote } from './WorkoutExerciseNote';
@@ -74,7 +76,7 @@ export function WorkoutActiveExercise({
   onWeightSettingsSaved,
   onCatalogNeeded,
   onOpenExercise,
-  restMode = 'balanced', defaultRestSeconds = 90
+  restMode = 'balanced', defaultRestSeconds = 90, provenance
 }: {
   exercise: SessionExercise;
   index: number;
@@ -94,6 +96,7 @@ export function WorkoutActiveExercise({
   onOpenExercise?: (exerciseId: string) => void;
   restMode?: RestMode;
   defaultRestSeconds?: number;
+  provenance?: { current: FillProvenance };
 }) {
   const trackRir = useTrackRir();
   const [swapOpen, setSwapOpen] = useState(false);
@@ -143,7 +146,8 @@ export function WorkoutActiveExercise({
     setSupersetOpen(false);
   }
 
-  const removedSets = useRemovedSets(draft, index, change);
+  const removedSets = useRemovedSets(draft, index, change, (currentDraft, removed) =>
+    withSetRestoredAndReaim(currentDraft, removed, exercises, unit, trackRir, provenance?.current));
 
   const prescription = exercise.prescription;
   const loadEntry = loadEntryFor(exercise);
@@ -153,7 +157,7 @@ export function WorkoutActiveExercise({
     : fixedLoad;
 
   function removeSet(setIndex: number) {
-    const removal = withSetRemoved(draft, index, setIndex);
+    const removal = withSetRemovedAndReaim(draft, index, setIndex, exercises, unit, trackRir, provenance?.current);
     if (!removal) return;
     // Measured before the change, so the placeholder takes exactly the row's height.
     const row = document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(exercise.sets[setIndex].id)}"]`);
@@ -181,8 +185,8 @@ export function WorkoutActiveExercise({
   [exercise.id, exercise.name, exercise.loadModel, exercise.trackingMode, exercise.weightBasis]);
   const openWeights = () => { setWeightsOpen(true); loadCatalog(); };
   const canSetWeights = Boolean(exercise.exerciseId) && loadAdjustable(exercise);
-  const liveActions = useRef({ editSet, toggle, removeSet, change, draft, index, openWeights });
-  liveActions.current = { editSet, toggle, removeSet, change, draft, index, openWeights };
+  const liveActions = useRef({ editSet, toggle, removeSet, change, draft, index, openWeights, exercises, unit, trackRir, provenance });
+  liveActions.current = { editSet, toggle, removeSet, change, draft, index, openWeights, exercises, unit, trackRir, provenance };
   const rowActions = useMemo(() => ({
     openWeights: () => liveActions.current.openWeights(),
     editSet: (...args: Parameters<typeof editSet>) => liveActions.current.editSet(...args),
@@ -200,7 +204,7 @@ export function WorkoutActiveExercise({
     onRemoveSet: (si: number) => liveActions.current.removeSet(si),
     onSetType: (si: number, type: Parameters<typeof withSetType>[3]) => {
       const current = liveActions.current;
-      current.change(withSetType(current.draft, current.index, si, type));
+      current.change(withSetTypeAndReaim(current.draft, current.index, si, type, current.exercises, current.unit, current.trackRir, current.provenance?.current));
     }
   }), []);
   const unplanned = isUnplannedWorkout(draft);

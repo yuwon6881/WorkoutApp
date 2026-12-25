@@ -16,8 +16,9 @@ data class AimedInputs(val weightKg: Double?, val reps: Int?, val rpe: Double?, 
  * a workout logged from the wrist steers its later sets the same way: each kind of working set (straight
  * sets together, each technique with its own) learns how far its logged sets landed from their plan,
  * and its session fade, and every later set still holding the server's prefill is re-aimed to the load,
- * reps and reserve closest to its target. A technique set with none of its kind logged follows the
- * straight set before it, and so does a set for as many reps as possible that starts at that set's load.
+ * reps and reserve closest to its target. A drop set, myo-rep or partials set with none of its kind
+ * logged follows the straight set before it (pause and tempo sets keep their own load), and so does a
+ * set for as many reps as possible that starts at that set's load.
  * A movement with no history steers from its first logged set.
  *
  * The phone tracks which inputs its own fill wrote; the watch cannot, so here a set is the app's to
@@ -66,7 +67,7 @@ object LiveAim {
                 val projected = clampReps(base.reps, target) + target.goal + carriedDeviation(last.reps) +
                     (trends[kind] ?: 0.0) * (place - last.position)
                 aimedInputs(base, target, projected, axis, trackRir)
-            } else if (kind == STRAIGHT) {
+            } else if (kind == STRAIGHT || kind == PAUSE || kind == TEMPO) {
                 base
             } else {
                 followStraightLoad(exercise, current, index, base, trackRir)
@@ -377,6 +378,8 @@ object LiveAim {
     private fun roundTo4(value: Double): Double = Math.round(value * 10_000.0) / 10_000.0
 
     private const val STRAIGHT = "straight"
+    private const val PAUSE = "pause"
+    private const val TEMPO = "tempo"
     private const val DEFAULT_RESERVE = 2.0
     private const val EPSILON = 1e-6
     private const val MAX_DROP_PER_SET = 3.0

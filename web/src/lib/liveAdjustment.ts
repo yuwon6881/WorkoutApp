@@ -165,8 +165,9 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
 /// learns from the logged sets of its own kind: how far they landed from their plan today, and
 /// their fade across the session (a drop faster than planned is carried forward), so a lifter who
 /// went 2 RIR then 1 RIR at the same reps is shown one rep fewer next, then another fewer, or a
-/// lighter load where that is closer to the target. A technique set with none of its kind logged
-/// yet follows the load of the straight set before it, as the server starts it, and so does a set for
+/// lighter load where that is closer to the target. A drop set, myo-rep or partials set with none of
+/// its kind logged yet follows the load of the straight set before it, as the server starts it (pause
+/// and tempo sets keep their own load), and so does a set for
 /// as many reps as possible that starts at that load. Barbells and
 /// machines, weighted and assisted bodyweight movements (through the session's frozen bodyweight),
 /// and reps-only movements all take part; warm-ups and timed holds, which record no effort to read
@@ -176,7 +177,7 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
 /// are still blank (or hold a load copied into them, or this adjustment's last fill).
 export function withLiveAdjustment(
   draft: Session, exerciseIndex: number, setIndex: number | null, grid: LoadGrid, trackRir: boolean, filled: FilledInputsLog,
-  copied: CopiedLoadsLog = new Map(), unlogged = false, manual: ManualFieldsLog = new Map()
+  copied: CopiedLoadsLog = new Map(), unlogged = false, manual: ManualFieldsLog = new Map(), regrid = setIndex === null
 ): Session {
   const exercise = draft.exercises[exerciseIndex];
   if (!exercise || isUnplannedWorkout(draft) || isTimedExercise(exercise)) return draft;
@@ -184,10 +185,10 @@ export function withLiveAdjustment(
   const entry = loadEntryFor(exercise);
   const reading: Reading = { entry, referenceKg: draft.bodyWeight?.referenceKg, trackRir };
   const axis = loadAxisFor(entry, reading.referenceKg, grid);
-  // A changed increment (no set index) moves untouched sets onto the new step: each set is aimed
+  // A changed increment (regrid) moves untouched sets onto the new step: each set is aimed
   // over whole multiples of that step, so a load left over from the old step is never kept.
-  const regrid = setIndex === null && !grid.availableLoadsKg?.length && grid.stepKg > 0;
-  const axisFor = (planned: number | null) => regrid && planned !== null
+  const regridStep = regrid && !grid.availableLoadsKg?.length && grid.stepKg > 0;
+  const axisFor = (planned: number | null) => regridStep && planned !== null
     ? loadAxisFor(entry, reading.referenceKg, { stepKg: grid.stepKg, availableLoadsKg: stepMultiplesNear(planned, grid.stepKg) })
     : axis;
   const baselines = firstTimeBaselines(exercise, reading);
@@ -244,11 +245,11 @@ export function withLiveAdjustment(
       const projected = clampReps(base.reps, target) + target.goal + carriedDeviation(last.reps) + (trends.get(kind) ?? 0) * (place - last.position);
       next = aimedInputs(base, target, projected, axisFor(base.weightKg), trackRir);
     } else {
-      next = kind === 'straight' ? base : followStraightLoad(exercise, sets, index, base, trackRir);
+      next = kind === 'straight' || kind === 'pause' || kind === 'tempo' ? base : followStraightLoad(exercise, sets, index, base, trackRir);
     }
     const nextWeight = next?.weightKg;
     const snapAxis = nextWeight == null ? null : axisFor(nextWeight);
-    if (!last && snapAxis && next && nextWeight != null && (grid.availableLoadsKg?.length || regrid) &&
+    if (!last && snapAxis && next && nextWeight != null && (grid.availableLoadsKg?.length || regridStep) &&
         !snapAxis.candidates(nextWeight).some(load => Math.abs(load - nextWeight) < 1e-4)) {
       next = aimedInputs(next, target, (next.reps ?? target.low) + target.goal, snapAxis, trackRir);
     }
@@ -281,8 +282,9 @@ function isBlank(set: LoggedSet, copied: CopiedLoadsLog, effortTyped = false): b
   return set.weightKg === null || (copiedLoad !== undefined && Math.abs(copiedLoad - set.weightKg) < 1e-4);
 }
 
-/// A technique set that starts at the load of the straight set before it keeps doing so when that
-/// straight set was logged or re-aimed at another load; its own reps and effort stay as planned.
+/// A drop set, myo-rep or partials set that starts at the load of the straight set before it keeps
+/// doing so when that straight set was logged or re-aimed at another load; its own reps and effort
+/// stay as planned. Pause and tempo sets are excluded by the caller and keep their own load.
 function followStraightLoad(exercise: SessionExercise, sets: LoggedSet[], index: number, base: FilledInputs, trackRir: boolean): FilledInputs | null {
   const plan = exercise.prescription[index];
   if (isPercentLoad(plan?.loadText, plan?.notes)) return base;

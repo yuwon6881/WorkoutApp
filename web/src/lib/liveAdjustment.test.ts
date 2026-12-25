@@ -347,6 +347,23 @@ describe('withLiveAdjustment', () => {
       expect(sets[1].weightKg).toBeLessThan(60);
       expect(sets[2]).toMatchObject({ weightKg: sets[1].weightKg, reps: 10 });
     });
+
+    it('keeps pause and tempo sets on their own load while drop, myo-rep, and partial sets follow', () => {
+      const hard = { reps: 8, rpe: 10, rir: '0' };
+      const followNotes = ['Drop set', 'Myo-reps', 'Lengthened partials'];
+      for (const note of followNotes) {
+        const draft = withPlans([set('a', 0, 60, 10), set('b', 1, 60, 10), set('c', 2, 60, 10)], [plan(), plan(), plan({ notes: note })]);
+        const sets = adjust(logged(draft, 0, hard));
+        expect(sets[2].weightKg, note).toBe(sets[1].weightKg);
+        expect(sets[2].weightKg, note).toBeLessThan(60);
+      }
+      for (const note of ['Pause set', 'Tempo set']) {
+        const draft = withPlans([set('a', 0, 60, 10), set('b', 1, 60, 10), set('c', 2, 60, 10)], [plan(), plan(), plan({ notes: note })]);
+        const sets = adjust(logged(draft, 0, hard));
+        expect(sets[1].weightKg, note).toBeLessThan(60);
+        expect(sets[2], note).toMatchObject({ weightKg: 60, reps: 10 });
+      }
+    });
   });
 
   describe('near the smallest load the equipment can be set to', () => {

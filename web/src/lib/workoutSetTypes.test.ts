@@ -156,4 +156,32 @@ describe('active workout set types', () => {
     expect(next.prescription[4]).toMatchObject({ warmup: false, repMin: 2, repMax: 2, rir: '1' });
     expect(plannedRirChoices(next.prescription[4])).toEqual([1]);
   });
+
+  it('remembers and restores original targets when switching to AMRAP and back, even after persistence', async () => {
+    const { emptyProvenance, restoredProvenance, storedProvenance } = await import('./fillProvenance');
+    const item = exercise([false, false]);
+    const original = plan({ targetRpe: null, rir: '2', rpeSource: 'extracted', repsText: '8-10', notes: null });
+    item.prescription[1] = { ...original };
+    const log = emptyProvenance();
+    const amrap = withSetType(draft(item), 0, 1, 'amrap', log.amrap);
+    expect(amrap.exercises[0].prescription[1]).toMatchObject({ targetRpe: 10, rir: '0' });
+
+    const setIds = new Set(amrap.exercises[0].sets.map(s => s.id));
+    const reloaded = restoredProvenance(JSON.parse(JSON.stringify(storedProvenance(log, setIds))), setIds);
+    const back = withSetType(amrap, 0, 1, 'normal', reloaded.amrap).exercises[0];
+    expect(back.prescription[1]).toEqual(original);
+    expect(reloaded.amrap.has(item.sets[1].id)).toBe(false);
+  });
+
+  it('uses nearby effort and clears open reps when leaving AMRAP with nothing remembered', () => {
+    const item = exercise([false, false]);
+    item.prescription[0] = plan({ targetRpe: null, rir: '3', rpeSource: 'extracted' });
+    item.prescription[1] = plan({ targetRpe: 10, rir: '0', repsText: 'AMRAP', notes: 'To failure / AMRAP', rpeSource: 'extracted' });
+    const back = withSetType(draft(item), 0, 1, 'normal').exercises[0];
+    expect(back.prescription[1]).toMatchObject({ targetRpe: null, rir: '3', repsText: null, rpeSource: 'userEdited' });
+
+    const solo = exercise([false]);
+    solo.prescription[0] = plan({ targetRpe: 10, rir: '0', repsText: 'AMRAP', notes: 'To failure / AMRAP' });
+    expect(withSetType(draft(solo), 0, 0, 'normal').exercises[0].prescription[0]).toMatchObject({ targetRpe: 8, rir: null, repsText: null });
+  });
 });
