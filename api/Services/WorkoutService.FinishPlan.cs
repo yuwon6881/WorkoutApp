@@ -20,8 +20,8 @@ public sealed partial class WorkoutService
 {
     private sealed record PlanEdit(SessionExercise Exercise, TemplateExercise Home, WorkoutTemplate Day,
         PrescriptionDelta Sets, bool Library, bool Note, bool Rest);
-    private sealed record FinishPlan(List<PlanEdit> Edits, List<WorkoutTemplate> Days, List<TemplateExercise> Rows,
-        FinishPlanPreview Preview, ProgramLockState Locks, PairReview? Pairs);
+    private sealed record FinishPlan(List<PlanEdit> Edits, TrainingProgram? Program, List<WorkoutTemplate> Days,
+        List<TemplateExercise> Rows, FinishPlanPreview Preview, ProgramLockState Locks, PairReview? Pairs);
 
     public async Task<FinishPlanPreview> PreviewFinishPlan(Guid id, CancellationToken ct)
     {
@@ -68,11 +68,11 @@ public sealed partial class WorkoutService
             var before = Json.Read<List<SetPrescription>>(baseline.PrescriptionJson);
             var after = Json.Read<List<SetPrescription>>(exercise.PrescriptionJson);
             // Identical sets cannot be told apart by their values, so the set identities the
-            // workout kept say which planned sets went; older snapshots may lack them.
+            // workout kept say which planned sets went or moved; older snapshots may lack them.
             var originalIds = baseline.PlannedSets.Select(s => s.SetId).ToList();
             var remaining = liveSets[exercise.Id].Select(id => (Guid?)id).ToList();
-            var removals = originalIds.Count == before.Count && remaining.Count == after.Count ? KnownRemovals(originalIds, remaining) : null;
-            var sets = PrescriptionDelta.Between(before, after, planned: true, knownRemovals: removals);
+            var sets = PrescriptionDelta.BetweenByIds(before, after, originalIds, remaining, planned: true)
+                ?? PrescriptionDelta.Between(before, after, planned: true);
             var library = baseline.ExerciseId != exercise.ExerciseId;
             var note = baseline.Note != exercise.Note;
             var rest = baseline.RestSeconds != exercise.RestSeconds;
@@ -105,7 +105,7 @@ public sealed partial class WorkoutService
         var preview = new FinishPlanPreview(edits.Select(e => DescribeEdit(e, e.Library, e.Note, e.Rest, e.Sets)).ToList(),
             counts, changes.ToList(), hash, program?.Revision ?? 0,
             days.Where(d => affectedDays.Contains(d.Id)).ToDictionary(d => d.Id, d => d.Revision), options);
-        return new(edits, days, rows, preview, locks, pairs);
+        return new(edits, program, days, rows, preview, locks, pairs);
     }
 
     private async Task<List<FinishPlanEditView>> ApplyFinishPlan(WorkoutSession session, FinishPlanUpdateInput input, CancellationToken ct)
@@ -125,9 +125,10 @@ public sealed partial class WorkoutService
         var ordered = Choices(plan.Edits, plan.Days, plan.Rows, plan.Locks).ToList();
         var choices = ordered.ToDictionary(c => c.option.Key);
         var order = ordered.Select((c, i) => (c.option.Key, i)).ToDictionary(x => x.Key, x => x.i);
-        var reached = new List<(PlanEdit edit, List<TemplateExercise> rows)>();
-        // Each target row may take changes from one changed exercise only; two would overwrite each other.
+        // Group all selected parts per target row so every part checks against the row's original sets.
         var owner = new Dictionary<Guid, Guid>();
+        var byExercise = new Dictionary<Guid, (SessionExercise Exercise, Dictionary<Guid, (TemplateExercise Row, List<PlanEdit> Parts)> Targets)>();
+        var exerciseOrder = new List<Guid>();
         foreach (var (key, ids) in (input.Selected ?? []).OrderBy(pair => order.GetValueOrDefault(pair.Key, -1)))
         {
             if (key == "pairs")
@@ -150,92 +151,119 @@ public sealed partial class WorkoutService
             {
                 var first = owner.TryAdd(row.Id, edit.Exercise.Id) || owner[row.Id] == edit.Exercise.Id;
                 Validation.Require(first, $"Two changed exercises would both update {row.SourceName} in the same workout. Choose one of them for that day.", 409);
+                if (!byExercise.TryGetValue(edit.Exercise.Id, out var group))
+                {
+                    group = (edit.Exercise, new());
+                    byExercise[edit.Exercise.Id] = group;
+                    exerciseOrder.Add(edit.Exercise.Id);
+                }
+                if (!group.Targets.TryGetValue(row.Id, out var entry))
+                    group.Targets[row.Id] = entry = (row, []);
+                entry.Parts.Add(edit);
             }
-            reached.Add((edit, selectedRows));
         }
         var trackingModes = await CatalogService.TrackingModesFor(db,
-            reached.SelectMany(item => item.rows.Select(row => item.edit.Library ? item.edit.Exercise.ExerciseId : row.ExerciseId)), ct);
+            exerciseOrder.SelectMany(id => byExercise[id].Targets.Values.Select(entry =>
+                entry.Parts.Any(p => p.Library) ? byExercise[id].Exercise.ExerciseId : entry.Row.ExerciseId)), ct);
         var updates = new List<FinishPlanEditView>();
-        foreach (var (edit, rows) in reached)
+        foreach (var exerciseId in exerciseOrder)
         {
+            var (exercise, targets) = byExercise[exerciseId];
             var details = new HashSet<string>();
             var occurrences = 0;
-            foreach (var row in rows)
+            foreach (var (row, parts) in targets.Values)
             {
-                var exerciseId = edit.Library ? edit.Exercise.ExerciseId : row.ExerciseId;
-                if (edit.Sets.Changed)
-                    Validation.Require(Fits(edit, row) && OwnProgression(edit, row).Count == 0, "These set changes conflict. Review the selected days.", 409);
-                var applied = ApplyPlanEdit(edit, row, exerciseId is { } id && trackingModes.ContainsKey(id));
+                var before = Json.Read<List<SetPrescription>>(row.SetsJson);
+                var source = SourceSets(parts[0]);
+                foreach (var part in parts.Where(p => p.Sets.Changed))
+                    Validation.Require(part.Sets.Fits(source, before) && part.Sets.OwnProgression(source, before).Count == 0,
+                        "These set changes conflict. Review the selected days.", 409);
+                var targetExerciseId = parts.Any(p => p.Library) ? exercise.ExerciseId : row.ExerciseId;
+                var applied = ApplyMergedPlanEdit(exercise, parts, row, before, source, targetExerciseId is { } tid && trackingModes.ContainsKey(tid));
                 if (applied.Changes.Count == 0) continue;
                 details.UnionWith(applied.Changes);
                 occurrences++;
                 changed.Add(row.TemplateId);
             }
-            if (occurrences > 0) updates.Add(new(edit.Exercise.NameSnapshot, details.ToList(), occurrences));
+            if (occurrences > 0) updates.Add(new(exercise.NameSnapshot, details.ToList(), occurrences));
         }
         if (input.Selected?.GetValueOrDefault("pairs") is { Count: > 0 } paired)
             updates.Add(new("Supersets", ["Updated exercise pairings"], paired.Distinct().Count()));
         foreach (var day in plan.Days.Where(d => changed.Contains(d.Id))) day.Revision++;
+        if (changed.Count > 0 && plan.Program is not null) plan.Program.Revision++;
         return updates;
     }
 
-    private static FinishPlanEditView ApplyPlanEdit(PlanEdit edit, TemplateExercise row, bool timed)
+    private static FinishPlanEditView ApplyMergedPlanEdit(
+        SessionExercise exercise,
+        List<PlanEdit> parts,
+        TemplateExercise row,
+        List<SetPrescription> before,
+        List<SetPrescription> source,
+        bool timed)
     {
-        var library = edit.Library && (row.ExerciseId != edit.Exercise.ExerciseId || row.SourceName != edit.Exercise.NameSnapshot
-            || row.SubstitutionsJson != edit.Exercise.SubstitutionsJson);
-        var note = edit.Note && row.Note != edit.Exercise.Note;
-        var rest = edit.Rest && row.RestSeconds != edit.Exercise.RestSeconds;
+        var library = parts.Any(p => p.Library) && (row.ExerciseId != exercise.ExerciseId || row.SourceName != exercise.NameSnapshot
+            || row.SubstitutionsJson != exercise.SubstitutionsJson);
+        var note = parts.Any(p => p.Note) && row.Note != exercise.Note;
+        var rest = parts.Any(p => p.Rest) && row.RestSeconds != exercise.RestSeconds;
         if (library)
         {
-            row.ExerciseId = edit.Exercise.ExerciseId;
-            row.SourceName = edit.Exercise.NameSnapshot;
+            row.ExerciseId = exercise.ExerciseId;
+            row.SourceName = exercise.NameSnapshot;
             row.DemoUrl = DemoLinks.ForName(Json.Read<Dictionary<string, string>>(row.DemoLinksJson), row.SourceName) ?? "";
-            row.SubstitutionsJson = edit.Exercise.SubstitutionsJson;
+            row.SubstitutionsJson = exercise.SubstitutionsJson;
         }
-        if (note) row.Note = edit.Exercise.Note;
+        var workingBefore = before;
+        if (note) row.Note = exercise.Note;
         if (rest)
         {
-            row.RestSeconds = edit.Exercise.RestSeconds;
+            row.RestSeconds = exercise.RestSeconds;
             // Clear printed rest ranges so an explicit exercise rest equal to the old range's
             // midpoint is never overridden by minimal/maximal mode next session.
-            if (edit.Exercise.RestSeconds is not null)
-            {
-                var sets = Json.Read<List<SetPrescription>>(row.SetsJson);
-                if (sets.Any(s => s.RestText is not null))
-                    row.SetsJson = Json.Write(sets.Select(s => s.RestText is not null
-                        ? s with { RestText = null, RestSource = "userEdited" } : s).ToList());
-            }
+            if (exercise.RestSeconds is not null && workingBefore.Any(s => s.RestText is not null))
+                workingBefore = workingBefore.Select(s => s.RestText is not null
+                    ? s with { RestText = null, RestSource = "userEdited" } : s).ToList();
         }
-        PrescriptionDelta? applied = null;
-        var prescriptionsChanged = false;
-        if (edit.Sets.Changed)
+        var setParts = parts.Where(p => p.Sets.Changed).Select(p => p.Sets).ToList();
+        var after = setParts.Count > 0
+            ? PrescriptionDelta.ApplyParts(setParts, workingBefore, source, timed)
+            : workingBefore;
+        var prescriptionsChanged = !before.SequenceEqual(after);
+        if (prescriptionsChanged) row.SetsJson = Json.Write(after);
+
+        var changes = DescribeChanges(exercise, library, note, rest, setParts, before);
+        if (prescriptionsChanged && changes.Count == 0) changes.Add("Updated the set plan");
+        return new(exercise.NameSnapshot, changes);
+    }
+
+    private static List<string> DescribeChanges(
+        SessionExercise exercise, bool library, bool note, bool rest,
+        List<PrescriptionDelta> setParts, List<SetPrescription> before)
+    {
+        var changes = new List<string>();
+        if (library) changes.Add("Changed the linked exercise");
+        if (note) changes.Add(string.IsNullOrWhiteSpace(exercise.Note) ? "Removed exercise notes" : "Updated exercise notes");
+        if (rest) changes.Add(exercise.RestSeconds is { } seconds ? $"Set rest timer to {seconds} sec" : "Reset the rest timer to default");
+        if (setParts.Any(p => p.Replace))
         {
-            var before = Json.Read<List<SetPrescription>>(row.SetsJson);
-            var after = Fits(edit, row) ? edit.Sets.Apply(before, timed, SourceSets(edit)) : before;
-            applied = PrescriptionDelta.Between(before, after, planned: true);
-            prescriptionsChanged = !before.SequenceEqual(after);
-            if (prescriptionsChanged) row.SetsJson = Json.Write(after);
+            changes.Add("Replaced the set plan");
+            return changes;
         }
-        var details = DescribeEdit(edit, library, note, rest, applied);
-        if (prescriptionsChanged && applied is { Changed: false }) details.Changes.Add("Updated the set plan");
-        return details;
+        var removedIndices = setParts.SelectMany(p => p.Removed).Select(r => r.Index).Distinct().ToList();
+        var warmups = removedIndices.Count(i => i < before.Count && before[i].Warmup);
+        var removed = removedIndices.Count - warmups;
+        if (warmups > 0) changes.Add($"Removed {warmups} warm-up {(warmups == 1 ? "set" : "sets")}");
+        if (removed > 0) changes.Add($"Removed {removed} {(removed == 1 ? "set" : "sets")}");
+        var addedWarmups = setParts.Sum(p => p.AddedWarmups?.Count ?? 0);
+        if (addedWarmups > 0) changes.Add($"Added {addedWarmups} warm-up {(addedWarmups == 1 ? "set" : "sets")}");
+        var added = setParts.Sum(p => p.Appended.Count);
+        if (added > 0) changes.Add($"Added {added} {(added == 1 ? "set" : "sets")}");
+        var patched = setParts.SelectMany(p => p.Patches.Keys).Distinct().Count();
+        if (patched > 0) changes.Add($"Updated prescriptions for {patched} {(patched == 1 ? "set" : "sets")}");
+        return changes;
     }
 
     private static FinishPlanEditView DescribeEdit(PlanEdit edit, bool library, bool note, bool rest,
         PrescriptionDelta? sets)
-    {
-        var changes = new List<string>();
-        if (library) changes.Add("Changed the linked exercise");
-        if (note) changes.Add(string.IsNullOrWhiteSpace(edit.Exercise.Note) ? "Removed exercise notes" : "Updated exercise notes");
-        if (rest) changes.Add(edit.Exercise.RestSeconds is { } seconds ? $"Set rest timer to {seconds} sec" : "Reset the rest timer to default");
-        var warmups = sets?.Removed.Count(set => set.Warmup) ?? 0;
-        var removed = (sets?.Removed.Count ?? 0) - warmups;
-        if (warmups > 0) changes.Add($"Removed {warmups} warm-up {(warmups == 1 ? "set" : "sets")}");
-        if (removed > 0) changes.Add($"Removed {removed} {(removed == 1 ? "set" : "sets")}");
-        var added = sets?.Appended.Count ?? 0;
-        var types = sets?.Patches.Count ?? 0;
-        if (added > 0) changes.Add($"Added {added} {(added == 1 ? "set" : "sets")}");
-        if (types > 0) changes.Add($"Updated prescriptions for {types} {(types == 1 ? "set" : "sets")}");
-        return new(edit.Exercise.NameSnapshot, changes);
-    }
+        => new(edit.Exercise.NameSnapshot, DescribeChanges(edit.Exercise, library, note, rest, sets is { Changed: true } ? [sets] : [], SourceSets(edit)));
 }

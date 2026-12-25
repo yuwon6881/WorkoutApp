@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Workout.Api.Data;
 using Workout.Api.Domain;
 
@@ -98,24 +100,47 @@ public sealed partial class WorkoutService
         if (edit.Library) return $"{row.SourceName} → {edit.Exercise.NameSnapshot}";
         if (!edit.Sets.Changed) return null;
         var sets = Json.Read<List<SetPrescription>>(row.SetsJson);
-        if (edit.Sets.Removed.Count > 0) return $"{sets.Count} → {sets.Count - edit.Sets.Removed.Count} sets";
-        if (edit.Sets.Appended.Count > 0) return $"{sets.Count} → {sets.Count + edit.Sets.Appended.Count} sets";
+        if (edit.Sets.Replace)
+        {
+            var replacement = (edit.Sets.AddedWarmups ?? []).Concat(edit.Sets.Appended).ToList();
+            return sets.Count == 1 && replacement.Count == 1
+                ? $"Replaces set 1 ({Planned(sets[0])} → {Planned(replacement[0])})"
+                : $"Replaces {sets.Count} {(sets.Count == 1 ? "set" : "sets")} with {replacement.Count} {(replacement.Count == 1 ? "set" : "sets")}";
+        }
+        if (edit.Sets.Removed.Count > 0)
+        {
+            var removal = edit.Sets.Removed[0];
+            return edit.Sets.Removed.Count == 1 && removal.Index < sets.Count
+                ? $"Removes set {removal.Index + 1} ({Planned(sets[removal.Index])})"
+                : $"Removes {edit.Sets.Removed.Count} sets";
+        }
+        if (edit.Sets.AddedWarmups is { Count: > 0 } warmups)
+        {
+            var detail = WarmupDetail(warmups[0]);
+            return detail is null ? "Adds a warm-up set" : $"Adds a warm-up ({detail})";
+        }
+        if (edit.Sets.Appended.Count > 0) return $"Adds a set ({Planned(edit.Sets.Appended[0])})";
         var (index, patch) = edit.Sets.Patches.First();
         if (index >= sets.Count) return null;
-        var patched = System.Text.Json.JsonSerializer.SerializeToNode(sets[index], Json.Options)!.AsObject();
-        foreach (var pair in patch) patched[pair.Key] = pair.Value?.DeepClone();
-        var after = System.Text.Json.JsonSerializer.Deserialize<SetPrescription>(patched, Json.Options)!;
+        var after = ApplyPatchPreview(sets[index], patch);
         return $"Set {index + 1}: {Planned(sets[index])} → {Planned(after)}";
+    }
+
+    private static SetPrescription ApplyPatchPreview(SetPrescription set, JsonObject patch)
+    {
+        var patched = JsonSerializer.SerializeToNode(set, Json.Options)!.AsObject();
+        foreach (var pair in patch) patched[pair.Key] = pair.Value?.DeepClone();
+        return patched.Deserialize<SetPrescription>(Json.Options)!;
     }
 
     private static string Seconds(int? seconds) => seconds is { } value ? $"{value} sec" : "default";
 
-    private static bool BlankJsonText(System.Text.Json.Nodes.JsonNode? node)
-        => node is null || (node is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var text) && string.IsNullOrWhiteSpace(text));
+    private static bool BlankJsonText(JsonNode? node)
+        => node is null || (node is JsonValue value && value.TryGetValue<string>(out var text) && string.IsNullOrWhiteSpace(text));
 
     // Editing the exercise's rest timer updates every set prescription to match, so a set's rest
     // fields that only repeat that exercise-level rest are not a set change of their own.
-    private static bool EchoesExerciseRest(PlanEdit edit, System.Text.Json.Nodes.JsonObject fields)
+    private static bool EchoesExerciseRest(PlanEdit edit, JsonObject fields)
         => edit.Rest && edit.Exercise.RestSeconds is int exerciseRest &&
             BlankJsonText(fields["restText"]) && fields["restSeconds"]?.GetValue<int?>() == exerciseRest;
 
@@ -123,8 +148,17 @@ public sealed partial class WorkoutService
 
     /// True when the sets changed in more than the rest the exercise-level rest edit already carries.
     private static bool SetsChangedBeyondRest(PlanEdit edit)
-        => edit.Sets.Removed.Count > 0 || edit.Sets.Appended.Count > 0 || edit.Sets.Patches.Values.Any(patch =>
-            patch.Any(pair => !RestFields.Contains(pair.Key)) || !EchoesExerciseRest(edit, patch));
+        => edit.Sets.Replace || edit.Sets.Removed.Count > 0 || edit.Sets.Appended.Count > 0 || edit.Sets.AddedWarmups is { Count: > 0 }
+            || edit.Sets.Patches.Values.Any(patch => patch.Any(pair => !RestFields.Contains(pair.Key)) || !EchoesExerciseRest(edit, patch));
+
+    private static string? WarmupDetail(SetPrescription set)
+    {
+        var reps = set.RepsText is { Length: > 0 } text ? text : set.RepMin is { } min ? (set.RepMax is { } max && max != min ? $"{min}–{max}" : $"{min}") : null;
+        var load = string.IsNullOrWhiteSpace(set.LoadText) ? null : $"@ {set.LoadText}";
+        if (reps is null && load is null) return null;
+        if (reps is null) return load;
+        return load is null ? $"{reps} reps" : $"{reps} reps {load}";
+    }
 
     private static string Planned(SetPrescription set)
     {
@@ -145,7 +179,15 @@ public sealed partial class WorkoutService
         if (original.Rest) yield return ("rest", blank with { Rest = true },
             original.Exercise.RestSeconds is int seconds ? $"Rest {seconds} sec" : "Reset rest timer");
         var source = SourceSets(original);
-        var updated = Json.Read<List<SetPrescription>>(original.Exercise.PrescriptionJson);
+        if (original.Sets.Replace)
+        {
+            var replacement = (original.Sets.AddedWarmups ?? []).Concat(original.Sets.Appended).ToList();
+            var label = source.Count == 1 && replacement.Count == 1
+                ? $"Replace set 1 ({Planned(source[0])} → {Planned(replacement[0])})"
+                : $"Replace {source.Count} {(source.Count == 1 ? "set" : "sets")} with {replacement.Count} {(replacement.Count == 1 ? "set" : "sets")}";
+            yield return ("replace", blank with { Sets = original.Sets }, label);
+            yield break;
+        }
         var positions = Enumerable.Range(0, source.Count).ToList();
         var removed = new List<(int Position, int[]? Ties)>();
         foreach (var removal in original.Sets.Removed)
@@ -156,16 +198,19 @@ public sealed partial class WorkoutService
         foreach (var (index, patch) in original.Sets.Patches)
         {
             var position = positions[index];
+            var becomingWarmup = PrescriptionDelta.IsBecomingWarmup(patch);
             foreach (var group in patch.GroupBy(p => p.Key switch {
-                "repMin" or "repMax" or "repsText" => "reps", "loadText" => "load",
-                "restSeconds" or "restText" => "rest", _ => "type"
+                "restSeconds" or "restText" => "rest",
+                "repMin" or "repMax" or "repsText" when !becomingWarmup => "reps",
+                "loadText" when !becomingWarmup => "load",
+                _ => "type"
             }))
             {
-                var fields = new System.Text.Json.Nodes.JsonObject();
+                var fields = new JsonObject();
                 foreach (var pair in group) fields[pair.Key] = pair.Value?.DeepClone();
                 if (group.Key == "rest" && EchoesExerciseRest(original, fields)) continue;
                 var values = string.Join("–", group.Where(p => p.Value != null).Select(p => p.Value!.ToString()).Distinct());
-                if (group.Key == "type") values = Planned(updated[index]).Split(',')[0];
+                if (group.Key == "type") values = Planned(ApplyPatchPreview(source[position], fields)).Split(',')[0];
                 if (group.Key == "rest" && fields["restSeconds"] != null) values = fields["restText"]?.ToString() ?? $"{fields["restSeconds"]} sec";
                 var noun = group.Key == "type" ? "set type" : group.Key;
                 yield return ($"set/{position}/{group.Key}", blank with { Sets = new([], new() { [position] = fields }, []) },
@@ -178,11 +223,21 @@ public sealed partial class WorkoutService
             yield return ($"remove/{position}", blank with { Sets = new([new(position, warm, ties is { Length: > 0 } ? ties : null)], [], []) },
                 $"Remove set {position + 1} ({Planned(source[position])})");
         }
+        var addedWarmups = original.Sets.AddedWarmups ?? [];
+        for (var i = 0; i < addedWarmups.Count; i++)
+        {
+            var set = addedWarmups[i];
+            var detail = WarmupDetail(set);
+            var label = addedWarmups.Count == 1
+                ? (detail is null ? "Add warm-up" : $"Add warm-up ({detail})")
+                : (detail is null ? $"Add warm-up {i + 1}" : $"Add warm-up {i + 1} ({detail})");
+            yield return ($"add-warmup/{i}", blank with { Sets = new([], [], [], [set]) }, label);
+        }
         for (var i = 0; i < original.Sets.Appended.Count; i++)
         {
             var set = original.Sets.Appended[i];
             yield return ($"add/{i}", blank with { Sets = new([], [], [set]) },
-                $"Add set {positions.Count + i + 1} ({Planned(set)})");
+                $"Add set {positions.Count + addedWarmups.Count + i + 1} ({Planned(set)})");
         }
     }
 }
