@@ -1,13 +1,13 @@
 import { Suspense, type ComponentType } from 'react';
 import { MUSCLE_BREAKDOWN_NOTE } from '../lib/muscleBreakdownNote';
-import type { BodySide } from './BodyMapPlatesSkeleton';
+import type { BodySide } from '../lib/muscleFocus';
 import { BODY_MAP_VIEW_BOX, SILHOUETTE } from './bodyMapSilhouette';
 import { Skeleton } from './ui/Skeleton';
 
 const NAMES = ['52px', '60px', '56px', '78px', '64px', '58px', '70px'];
 
 const TOTALS = ['Workouts', 'Total sets', 'Trained groups', 'Top muscle'];
-const SIDES: BodySide[] = ['Front', 'Back'];
+const SIDES: { side: BodySide; label: string }[] = [{ side: 'front', label: 'Front' }, { side: 'back', label: 'Back' }];
 
 /// The Muscles page under its heading: four totals, the body map and the list of muscles. Drawn while
 /// the page's code arrives (ViewSkeleton.tsx) and again while its figures are read, so the two waits
@@ -25,9 +25,9 @@ export function MuscleCoverageSkeleton({ plates: Plates }: { plates: ComponentTy
           <Skeleton className="view-skeleton-legend" />
         </div>
         <div className="view-skeleton-bodies">
-          {SIDES.map(side => (
+          {SIDES.map(({ side, label }) => (
             <div key={side} className="view-skeleton-anatomy">
-              <span>{side}</span>
+              <span>{label}</span>
               <svg viewBox={BODY_MAP_VIEW_BOX} focusable="false">
                 <path className="view-skeleton-skin" d={SILHOUETTE} />
                 <Suspense fallback={null}><Plates side={side} /></Suspense>

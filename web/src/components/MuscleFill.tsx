@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { focusViewBox, formatViewBox, MUSCLE_SIDE, parseViewBox } from '../lib/muscleFocus';
-import { BACK_PARTS, BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_PARTS, FRONT_REGIONS, SILHOUETTE } from './bodyMapPaths';
+import { BODY_MAP_VIEW_BOX, FIGURES } from './bodyMapPaths';
+import { RestingBody } from './RestingBody';
 import './MuscleThumb.css';
 import './MuscleFill.css';
 
@@ -20,18 +21,15 @@ export function MuscleFill({ muscle, progress, aspect = 1, className }: {
   className?: string;
 }) {
   const clip = useId();
-  const front = !muscle || MUSCLE_SIDE[muscle] === 'front';
-  const regions = front ? FRONT_REGIONS : BACK_REGIONS;
-  const focus = muscle ? regions[muscle] : undefined;
+  const side = (muscle && MUSCLE_SIDE[muscle]) || 'front';
+  const focus = muscle ? FIGURES[side].regions[muscle] : undefined;
   const viewBox = muscle && focus
     ? formatViewBox(focusViewBox(muscle, focus, aspect, FRAME, { centered: true }))
     : BODY_MAP_VIEW_BOX;
   const share = Math.min(1, Math.max(0, progress));
   return (
     <svg className={`muscle-thumb muscle-fill ${className ?? ''}`.trim()} viewBox={viewBox} aria-hidden="true" focusable="false">
-      <path className="muscle-thumb-silhouette" d={SILHOUETTE} />
-      <path className="muscle-thumb-part" d={front ? FRONT_PARTS : BACK_PARTS} />
-      {Object.entries(regions).map(([name, path]) => name === muscle ? null : <path key={name} className="muscle-thumb-region" d={path} />)}
+      <RestingBody side={side} />
       {focus && <>
         <path className="muscle-fill-base" d={focus} />
         <clipPath id={clip} clipPathUnits="objectBoundingBox">

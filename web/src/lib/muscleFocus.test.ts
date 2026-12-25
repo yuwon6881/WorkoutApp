@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_REGIONS } from '../components/bodyMapPaths';
+import { BODY_MAP_VIEW_BOX, FIGURES } from '../components/bodyMapPaths';
 import { focusViewBox, MUSCLE_SIDE, parseViewBox, type ViewBox, figureViewBox } from './muscleFocus';
 
 const frame = parseViewBox(BODY_MAP_VIEW_BOX);
-const regionsFor = (muscle: string) => (MUSCLE_SIDE[muscle] === 'front' ? FRONT_REGIONS : BACK_REGIONS);
+const FRONT_REGIONS = FIGURES.front.regions;
+const BACK_REGIONS = FIGURES.back.regions;
+const regionsFor = (muscle: string) => FIGURES[MUSCLE_SIDE[muscle]].regions;
 
 function contains(box: ViewBox, x: number, y: number): boolean {
   return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
@@ -12,8 +14,7 @@ function contains(box: ViewBox, x: number, y: number): boolean {
 describe('muscle focus crop', () => {
   it('gives every canonical muscle a side that actually draws it', () => {
     for (const [muscle, side] of Object.entries(MUSCLE_SIDE)) {
-      const regions = side === 'front' ? FRONT_REGIONS : BACK_REGIONS;
-      expect(regions[muscle], `${muscle} has no ${side} plate`).toBeDefined();
+      expect(FIGURES[side].regions[muscle], `${muscle} has no ${side} plate`).toBeDefined();
     }
   });
 
@@ -32,22 +33,22 @@ describe('muscle focus crop', () => {
 
   it('frames one limb rather than both arms', () => {
     const box = focusViewBox('Biceps', FRONT_REGIONS.Biceps, 4 / 3, frame);
-    expect(contains(box, 56, 135)).toBe(true);
-    expect(contains(box, 144, 135)).toBe(false);
+    expect(contains(box, 93, 306)).toBe(true);
+    expect(contains(box, 307, 306)).toBe(false);
   });
 
   it('frames both sides of a muscle that meets at the midline', () => {
     const box = focusViewBox('Chest', FRONT_REGIONS.Chest, 4 / 3, frame);
-    expect(contains(box, 72, 100)).toBe(true);
-    expect(contains(box, 128, 100)).toBe(true);
+    expect(contains(box, 150, 230)).toBe(true);
+    expect(contains(box, 250, 230)).toBe(true);
   });
 
   it('frames both limbs centered at the midline when centered is true', () => {
     const box = focusViewBox('Shoulders', FRONT_REGIONS.Shoulders, 4 / 3, frame, { centered: true });
     expect(box.x).toBe(0);
     expect(box.width).toBe(frame.width);
-    expect(contains(box, 56, 100)).toBe(true);
-    expect(contains(box, 144, 100)).toBe(true);
+    expect(contains(box, 90, 220)).toBe(true);
+    expect(contains(box, 310, 220)).toBe(true);
   });
 
   it('falls back to the whole figure for a missing plate', () => {
@@ -62,7 +63,7 @@ describe('figureViewBox', () => {
     expect(upper.width).toBe(frame.width);
     expect(upper.height).toBe(lower.height);
     expect(upper.y).toBeLessThan(lower.y);
-    expect(contains(upper, 100, 100)).toBe(true);
+    expect(contains(upper, 200, 230)).toBe(true);
   });
 
   it('shows the whole figure for a day that trains more than one crop holds, or nothing known', () => {

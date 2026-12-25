@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import type { MuscleBalanceRow } from '../types';
 import { formatSets, shadeFor } from '../lib/muscleBalance';
 import './BodyMap.css';
-import { BACK_PARTS, BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_PARTS, FRONT_REGIONS, SILHOUETTE } from './bodyMapPaths';
+import { BACK_FIBRES, FRONT_FIBRES } from './bodyMapFibres';
+import { BODY_MAP_VIEW_BOX, FIGURES, SILHOUETTE } from './bodyMapPaths';
 
 type BodyMapProps = {
   muscles: MuscleBalanceRow[];
@@ -34,16 +35,20 @@ function makeAccessibleLabel(view: string, regions: Record<string, string>, musc
   return `${view} body heat map. Most trained: ${top}. Not trained: ${untrained.join(', ') || 'none'}.`;
 }
 
-function BodyFigure({ view, regions, parts, muscles, peak, activeMuscle, onHoverMuscle, onSelectMuscle }: {
-  view: 'Front' | 'Back';
-  regions: Record<string, string>;
-  parts: string;
+const VIEWS = {
+  Front: { ...FIGURES.front, fibres: FRONT_FIBRES },
+  Back: { ...FIGURES.back, fibres: BACK_FIBRES }
+};
+
+function BodyFigure({ view, muscles, peak, activeMuscle, onHoverMuscle, onSelectMuscle }: {
+  view: keyof typeof VIEWS;
   muscles: MuscleBalanceRow[];
   peak: number;
   activeMuscle?: string | null;
   onHoverMuscle?: (muscle: string | null) => void;
   onSelectMuscle?: (muscle: string) => void;
 }) {
+  const { regions, parts, fibres } = VIEWS[view];
   const values = new Map(muscles.map(muscle => [muscle.muscle, muscle.sets]));
 
   return (
@@ -85,6 +90,7 @@ function BodyFigure({ view, regions, parts, muscles, peak, activeMuscle, onHover
             />
           );
         })}
+        <path className="body-map-fibres" d={fibres} aria-hidden="true" />
       </svg>
     </figure>
   );
@@ -95,8 +101,6 @@ export function BodyMap({ muscles, peak, activeMuscle, onHoverMuscle, onSelectMu
     <div className="body-map-pair">
       <BodyFigure
         view="Front"
-        regions={FRONT_REGIONS}
-        parts={FRONT_PARTS}
         muscles={muscles}
         peak={peak}
         activeMuscle={activeMuscle}
@@ -105,8 +109,6 @@ export function BodyMap({ muscles, peak, activeMuscle, onHoverMuscle, onSelectMu
       />
       <BodyFigure
         view="Back"
-        regions={BACK_REGIONS}
-        parts={BACK_PARTS}
         muscles={muscles}
         peak={peak}
         activeMuscle={activeMuscle}

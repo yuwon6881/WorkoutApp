@@ -73,7 +73,7 @@
 .view-skeleton-anatomy > span { color: var(--muted); font-size: var(--font-secondary); font-weight: 650; letter-spacing: -0.01em; }
 .view-skeleton-anatomy > svg { display: block; width: 100%; height: auto; max-height: 470px; }
 .view-skeleton-skin { fill: var(--surface-raised); }
-.view-skeleton-plates { fill: color-mix(in srgb, var(--muted) 20%, var(--surface)); stroke: var(--surface-raised); stroke-width: 1.6; stroke-linejoin: round; }
+.view-skeleton-plates { fill: color-mix(in srgb, var(--muted) 20%, var(--surface)); }
 /* The breath of every loading block (.skeleton::after), here in the shape of the plates. */
 .view-skeleton-plates.is-lit { fill: color-mix(in srgb, var(--muted) 30%, var(--surface)); opacity: 0; animation: skeleton-shimmer 1.8s ease-in-out infinite; }
 .view-skeleton-map-detail { height: 52px; margin-top: -4px; }

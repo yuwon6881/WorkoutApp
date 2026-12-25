@@ -3,7 +3,7 @@ import { Skeleton } from './ui/Skeleton';
 import { SkeletonText } from './ui/SkeletonText';
 import type { Tab } from '../app/useTabNavigation';
 import { useSkeletonHandoff } from '../lib/skeletonHandoff';
-import type { BodySide } from './BodyMapPlatesSkeleton';
+import type { BodySide } from '../lib/muscleFocus';
 import { ExerciseCardsSkeleton } from './ExerciseCardsSkeleton';
 import { MuscleCoverageSkeleton } from './MuscleCoverageSkeleton';
 import { OverviewLoadingContent } from './OverviewLoadingContent';

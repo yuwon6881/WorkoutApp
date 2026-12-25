@@ -1,14 +1,11 @@
 import type { CSSProperties } from 'react';
 import { figureViewBox, formatViewBox, MUSCLE_SIDE, parseViewBox, type BodySide } from '../lib/muscleFocus';
-import { BACK_PARTS, BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_PARTS, FRONT_REGIONS, SILHOUETTE } from './bodyMapPaths';
+import { BODY_MAP_VIEW_BOX, FIGURES } from './bodyMapPaths';
+import { RestingBody } from './RestingBody';
 import './MuscleThumb.css';
 import './WorkoutFigure.css';
 
 const FRAME = parseViewBox(BODY_MAP_VIEW_BOX);
-const FIGURES: Record<BodySide, { regions: Record<string, string>; parts: string }> = {
-  front: { regions: FRONT_REGIONS, parts: FRONT_PARTS },
-  back: { regions: BACK_REGIONS, parts: BACK_PARTS }
-};
 
 const sideSets = (muscles: { muscle: string; sets: number }[], side: BodySide) =>
   muscles.reduce((total, entry) => (MUSCLE_SIDE[entry.muscle] ?? 'front') === side ? total + entry.sets : total, 0);
@@ -33,13 +30,11 @@ export function WorkoutFigure({ muscles }: { muscles: { muscle: string; sets: nu
     <div className="workout-figure" aria-hidden="true">
       {sides.map(side => (
         <svg key={side} className="muscle-thumb" viewBox={viewBox} focusable="false">
-          <path className="muscle-thumb-silhouette" d={SILHOUETTE} />
-          <path className="muscle-thumb-part" d={FIGURES[side].parts} />
+          <RestingBody side={side} />
           {Object.entries(FIGURES[side].regions).map(([name, path]) => {
             const depth = share.get(name);
-            return <path key={name} d={path}
-              className={`muscle-thumb-region${depth === undefined ? '' : ' is-highlighted'}`}
-              style={depth === undefined ? undefined : { '--muscle-shade': `${Math.round(40 + 60 * depth)}%` } as CSSProperties} />;
+            return depth === undefined ? null : <path key={name} d={path} className="muscle-thumb-region is-highlighted"
+              style={{ '--muscle-shade': `${Math.round(40 + 60 * depth)}%` } as CSSProperties} />;
           })}
         </svg>
       ))}

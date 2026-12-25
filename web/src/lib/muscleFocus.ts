@@ -17,8 +17,6 @@ export const MUSCLE_SIDE: Record<string, BodySide> = {
 /// whole torso, so these frame the figure's left limb alone.
 const ONE_LIMB = new Set(['Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Calves']);
 
-const CENTRE_X = 100;
-
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
 function boundsOf(path: string): Bounds | null {
@@ -46,22 +44,22 @@ function merge(left: Bounds | null, right: Bounds | null): Bounds | null {
 // Plates are fixed artwork, so each muscle's crop is parsed once; hovering re-renders every thumb.
 const regionBoundsCache = new Map<string, Bounds | null>();
 
-function regionBounds(muscle: string, path: string, centered = false): Bounds | null {
+function regionBounds(muscle: string, path: string, centreX: number, centered = false): Bounds | null {
   const key = `${muscle}|${centered ? 1 : 0}|${path}`;
   if (regionBoundsCache.has(key)) return regionBoundsCache.get(key) ?? null;
-  const bounds = measureRegion(muscle, path, centered);
+  const bounds = measureRegion(muscle, path, centreX, centered);
   regionBoundsCache.set(key, bounds);
   return bounds;
 }
 
-function measureRegion(muscle: string, path: string, centered: boolean): Bounds | null {
+function measureRegion(muscle: string, path: string, centreX: number, centered: boolean): Bounds | null {
   const subpaths = path.split('M').slice(1).map(part => `M${part}`);
   const limb = centered ? false : ONE_LIMB.has(muscle);
   let bounds: Bounds | null = null;
   for (const subpath of subpaths) {
     const part = boundsOf(subpath);
     if (!part) continue;
-    if (limb && part.minX >= CENTRE_X) continue;
+    if (limb && part.minX >= centreX) continue;
     bounds = merge(bounds, part);
   }
   return bounds;
@@ -69,13 +67,14 @@ function measureRegion(muscle: string, path: string, centered: boolean): Bounds 
 
 /**
  * A view box around the muscle with breathing room, widened to `aspect` (width / height) and never
- * smaller than `minSize` on its short edge, so small plates are shown with enough surrounding body
+ * smaller than `minShare` of the figure's width on its short edge, so small plates are shown with enough surrounding body
  * to be recognisable. When `centered` is true, frames the full horizontal body width centered at
  * the midline, showing both limbs and ~1/3 to 1/2 of the body height.
  */
 export function focusViewBox(muscle: string, path: string, aspect: number, frame: ViewBox,
-  { padding = 0.35, minSize = 64, centered = false }: { padding?: number; minSize?: number; centered?: boolean } = {}): ViewBox {
-  const bounds = regionBounds(muscle, path, centered);
+  { padding = 0.35, minShare = 0.32, centered = false }: { padding?: number; minShare?: number; centered?: boolean } = {}): ViewBox {
+  const bounds = regionBounds(muscle, path, middleOf(frame), centered);
+  const minSize = frame.width * minShare;
   if (!bounds) return frame;
 
   if (centered) {
@@ -110,13 +109,15 @@ export function focusViewBox(muscle: string, path: string, aspect: number, frame
  * than the crop shows the whole figure.
  */
 export function figureViewBox(paths: readonly string[], aspect: number, frame: ViewBox): ViewBox {
-  const bounds = paths.reduce<Bounds | null>((all, path) => merge(all, regionBounds('figure', path, true)), null);
+  const bounds = paths.reduce<Bounds | null>((all, path) => merge(all, regionBounds('figure', path, middleOf(frame), true)), null);
   if (!bounds) return frame;
   const height = Math.min(frame.height, frame.width / aspect);
   if (bounds.maxY - bounds.minY > height) return frame;
   const y = Math.min(Math.max((bounds.minY + bounds.maxY - height) / 2, frame.y), frame.y + frame.height - height);
   return { x: frame.x, y: round(y), width: round(frame.width), height: round(height) };
 }
+
+const middleOf = (frame: ViewBox) => frame.x + frame.width / 2;
 
 const round = (value: number) => Math.round(value * 10) / 10;
 

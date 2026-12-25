@@ -1,13 +1,10 @@
 import type { CSSProperties } from 'react';
-import { focusViewBox, formatViewBox, MUSCLE_SIDE, parseViewBox, type BodySide } from '../lib/muscleFocus';
-import { BACK_PARTS, BACK_REGIONS, BODY_MAP_VIEW_BOX, FRONT_PARTS, FRONT_REGIONS, SILHOUETTE } from './bodyMapPaths';
+import { focusViewBox, formatViewBox, MUSCLE_SIDE, parseViewBox } from '../lib/muscleFocus';
+import { BODY_MAP_VIEW_BOX, FIGURES } from './bodyMapPaths';
+import { RestingBody } from './RestingBody';
 import './MuscleThumb.css';
 
 const FRAME = parseViewBox(BODY_MAP_VIEW_BOX);
-
-const figureFor = (side: BodySide) => side === 'front'
-  ? { regions: FRONT_REGIONS, parts: FRONT_PARTS }
-  : { regions: BACK_REGIONS, parts: BACK_PARTS };
 
 /// One accent hue at a depth proportional to the muscle's share of the busiest muscle.
 const shadeStyle = (shade: number) => ({ '--muscle-shade': `${Math.round(35 + 60 * shade)}%` } as CSSProperties);
@@ -25,17 +22,12 @@ export function MuscleThumb({ muscle, shade, aspect, className }: {
   className?: string;
 }) {
   const side = MUSCLE_SIDE[muscle] ?? 'front';
-  const { regions, parts } = figureFor(side);
-  const focus = regions[muscle];
+  const focus = FIGURES[side].regions[muscle];
   const viewBox = focus ? formatViewBox(focusViewBox(muscle, focus, aspect, FRAME, { centered: true })) : BODY_MAP_VIEW_BOX;
   return (
     <svg className={`muscle-thumb ${className ?? ''}`.trim()} viewBox={viewBox} aria-hidden="true" focusable="false">
-      <path className="muscle-thumb-silhouette" d={SILHOUETTE} />
-      <path className="muscle-thumb-part" d={parts} />
-      {Object.entries(regions).map(([name, path]) => (
-        <path key={name} className={`muscle-thumb-region${name === muscle ? ' is-highlighted' : ''}`}
-          style={name === muscle ? shadeStyle(shade) : undefined} d={path} />
-      ))}
+      <RestingBody side={side} />
+      {focus && <path className="muscle-thumb-region is-highlighted" style={shadeStyle(shade)} d={focus} />}
     </svg>
   );
 }
