@@ -71,6 +71,27 @@ function baseInputs(set: LoggedSet, plan: SetPrescription | undefined, trackRir:
   return { weightKg: suggestion.suggestedLoadKg, reps: suggestion.suggestedReps, rpe: effort.rpe, rir: effort.rir ?? null };
 }
 
+/// Whether an unlogged working set still holds only what the app put there (its starting prefill
+/// or the last live-adjustment fill) with nothing typed into load, reps or effort. An open set
+/// starts with blank reps rather than the suggestion's rep count.
+export function isUntouchedAutoSet(
+  set: LoggedSet,
+  plan: SetPrescription | undefined,
+  trackRir: boolean,
+  filled: FilledInputsLog,
+  manual: ManualFieldsLog
+): boolean {
+  if (set.done || set.warmup || plan?.warmup) return false;
+  if (typedLoadOrReps(manual, set.id) || typedEffort(manual, set.id)) return false;
+  const current = inputsOf(set);
+  const lastFilled = filled.get(set.id);
+  if (lastFilled && holds(current, lastFilled)) return true;
+  const prefill = baseInputs(set, plan, trackRir);
+  if (!prefill) return false;
+  const expected = repPlan(plan) ? prefill : { ...prefill, reps: null };
+  return holds(current, expected);
+}
+
 
 /// The rep range a straight working set aims for, null when it states no rep count to steer by
 /// (an AMRAP set's stored one-rep bound is a placeholder, not a target).

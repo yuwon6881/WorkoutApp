@@ -1,8 +1,8 @@
 import type { Exercise, Session, Unit } from '../types';
 import type { FillProvenance } from './fillProvenance';
-import { exerciseLoadGrid, withLiveAdjustment, type LoadGrid } from './liveAdjustment';
+import { exerciseLoadGrid, isUntouchedAutoSet, targetReserve, withLiveAdjustment, type LoadGrid } from './liveAdjustment';
 import type { SetType } from './setTypes';
-import { withSetRemoved, withSetRestored, type RemovedSet } from './workoutDraft';
+import { effortPatch, withSetRemoved, withSetRestored, type RemovedSet } from './workoutDraft';
 import { withSetType } from './workoutSetTypes';
 
 /// Runs the same live-adjustment pass as logging a set (without regridding onto a new increment),
@@ -45,9 +45,36 @@ export function withSetTypeAndReaim(
   provenance?: FillProvenance,
   loadGrid?: LoadGrid
 ): Session {
+  const oldExercise = draft.exercises[exerciseIndex];
+  const oldSet = oldExercise?.sets[setIndex];
+  const oldPlan = oldExercise?.prescription[setIndex];
+  const untouched = Boolean(
+    oldSet && provenance && isUntouchedAutoSet(oldSet, oldPlan, trackRir, provenance.filled, provenance.manual)
+  );
   const changed = withSetType(draft, exerciseIndex, setIndex, type, provenance?.amrap);
   if (changed === draft) return draft;
-  return withExerciseReaimed(changed, exerciseIndex, catalog, unit, trackRir, provenance, loadGrid);
+  let prepared = changed;
+  if (oldSet && provenance && untouched) {
+    const nextExercise = changed.exercises[exerciseIndex];
+    const nextIndex = nextExercise?.sets.findIndex(set => set.id === oldSet.id) ?? -1;
+    const nextSet = nextIndex >= 0 ? nextExercise.sets[nextIndex] : undefined;
+    const nextPlan = nextIndex >= 0 ? nextExercise.prescription[nextIndex] : undefined;
+    if (nextSet && !nextSet.done && !nextSet.warmup && !nextPlan?.warmup && targetReserve(oldPlan) !== targetReserve(nextPlan)) {
+      const effort = trackRir ? effortPatch(Math.round(targetReserve(nextPlan))) : { rpe: nextSet.rpe, rir: nextSet.rir ?? null };
+      const updatedSet = { ...nextSet, rpe: effort.rpe, rir: effort.rir ?? null };
+      provenance.filled.set(updatedSet.id, {
+        weightKg: updatedSet.weightKg, reps: updatedSet.reps, rpe: updatedSet.rpe, rir: updatedSet.rir ?? null
+      });
+      prepared = {
+        ...changed,
+        exercises: changed.exercises.map((exercise, i) => i !== exerciseIndex ? exercise : {
+          ...exercise,
+          sets: exercise.sets.map((set, si) => si === nextIndex ? updatedSet : set)
+        })
+      };
+    }
+  }
+  return withExerciseReaimed(prepared, exerciseIndex, catalog, unit, trackRir, provenance, loadGrid);
 }
 
 /// Removes a set and re-aims untouched later sets from the remaining logged sets.

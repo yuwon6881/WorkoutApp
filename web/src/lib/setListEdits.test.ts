@@ -85,3 +85,74 @@ describe('setListEdits re-aiming', () => {
     expect(roundTrip.exercises[0].prescription[0]).toEqual(original);
   });
 });
+
+describe('type changes keep untouched sets following live adjustment (Fix A & Fix B)', () => {
+  const threeSets = (lastPlan: Partial<SetPrescription> = {}, lastSet: Partial<LoggedSet> = {}) => makeDraft(
+    [makeSet('s1', 0), makeSet('s2', 1), makeSet('s3', 2, 60, 10, lastSet)],
+    [plan(), plan(), plan(lastPlan)]
+  );
+  const logHeavy = (draft: Session, provenance: ReturnType<typeof emptyProvenance>) =>
+    withLoggedSetEdit(draft, 0, 0, { done: true, weightKg: 75, reps: 11, rpe: 8, rir: '2' }, [], 'kg', true,
+      provenance.filled, provenance.copied, grid, provenance.manual)!;
+  const changeLast = (draft: Session, type: 'normal' | 'amrap', provenance: ReturnType<typeof emptyProvenance>) =>
+    withSetTypeAndReaim(draft, 0, 2, type, [], 'kg', true, provenance, grid);
+
+  it('normal -> AMRAP stays untouched and reaches 72.5 x 12 @ 0 RIR in both orders', () => {
+    const p1 = emptyProvenance();
+    const changedFirst = changeLast(threeSets(), 'amrap', p1);
+    expect(changedFirst.exercises[0].sets[2]).toMatchObject({ weightKg: 60, reps: 10, rpe: 10, rir: '0' });
+    const result1 = logHeavy(changedFirst, p1).exercises[0].sets[2];
+
+    const p2 = emptyProvenance();
+    const result2 = changeLast(logHeavy(threeSets(), p2), 'amrap', p2).exercises[0].sets[2];
+
+    expect(result1).toMatchObject({ weightKg: 72.5, reps: 12, rpe: 10, rir: '0' });
+    expect(result2).toMatchObject({ weightKg: 72.5, reps: 12, rpe: 10, rir: '0' });
+    expect(result1).toEqual(result2);
+  });
+
+  it('AMRAP 8-12 @ 0 RIR -> normal reaches 72.5 x 12 @ 2 RIR in both orders', () => {
+    const amrapPlan = { notes: 'To failure / AMRAP', targetRpe: 10, rir: '0' };
+    const amrapSet = { rpe: 10, rir: '0' };
+
+    const p1 = emptyProvenance();
+    const result1 = logHeavy(changeLast(threeSets(amrapPlan, amrapSet), 'normal', p1), p1).exercises[0].sets[2];
+
+    const p2 = emptyProvenance();
+    const result2 = changeLast(logHeavy(threeSets(amrapPlan, amrapSet), p2), 'normal', p2).exercises[0].sets[2];
+
+    expect(result1).toMatchObject({ weightKg: 72.5, reps: 12, rpe: 8, rir: '2' });
+    expect(result2).toMatchObject({ weightKg: 72.5, reps: 12, rpe: 8, rir: '2' });
+    expect(result1).toEqual(result2);
+  });
+
+  it('leaves a typed effort alone when changing normal -> AMRAP', () => {
+    const provenance = emptyProvenance();
+    const typed = withLoggedSetEdit(threeSets(), 0, 2, { rpe: 7, rir: '3' }, [], 'kg', true,
+      provenance.filled, provenance.copied, grid, provenance.manual)!;
+    const changed = changeLast(typed, 'amrap', provenance);
+    expect(changed.exercises[0].sets[2]).toMatchObject({ weightKg: 60, reps: 10, rpe: 7, rir: '3' });
+  });
+
+  it.each([
+    ['placeholder 1-1 bounds', { repMin: 1, repMax: 1 }],
+    ['null bounds', { repMin: null, repMax: null }]
+  ])('clears open AMRAP %s on leaving AMRAP and moves to 72.5 x blank @ 2 RIR in both orders', (_label, bounds) => {
+    const openPlan = { ...bounds, repsText: 'AMRAP', notes: 'To failure / AMRAP', targetRpe: 10, rir: '0' };
+    const openSet = { weightKg: 60, reps: null, rpe: 10, rir: '0' };
+
+    const p1 = emptyProvenance();
+    const changedFirst = changeLast(threeSets(openPlan, openSet), 'normal', p1);
+    expect(changedFirst.exercises[0].prescription[2]).toMatchObject({ repMin: null, repMax: null, repsText: null });
+    const result1 = logHeavy(changedFirst, p1).exercises[0].sets[2];
+
+    const p2 = emptyProvenance();
+    const loggedFirst = changeLast(logHeavy(threeSets(openPlan, openSet), p2), 'normal', p2);
+    expect(loggedFirst.exercises[0].prescription[2]).toMatchObject({ repMin: null, repMax: null, repsText: null });
+    const result2 = loggedFirst.exercises[0].sets[2];
+
+    expect(result1).toMatchObject({ weightKg: 72.5, reps: null, rpe: 8, rir: '2' });
+    expect(result2).toMatchObject({ weightKg: 72.5, reps: null, rpe: 8, rir: '2' });
+    expect(result1).toEqual(result2);
+  });
+});

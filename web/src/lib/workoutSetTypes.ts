@@ -3,7 +3,7 @@ import type { AmrapTargetsLog } from './fillProvenance';
 import { targetReserve } from './liveAdjustment';
 import { isTimedExercise } from './setDuration';
 import { nearbyEffort } from './setEditing';
-import { applySetType, getSetType, setTypeOptions, type SetType } from './setTypes';
+import { applySetType, getSetType, hasOpenReps, setTypeOptions, type SetType } from './setTypes';
 import { blankPrescription } from './workoutDraft';
 
 const ALL_SET_TYPES = setTypeOptions.map(option => option.value as SetType);
@@ -103,14 +103,16 @@ function livePrescriptionFor(
   const written = { ...plan, ...applySetType(plan, type) };
   if (type === 'amrap') return written;
   if (prevType === 'amrap') {
+    const open = hasOpenReps(plan) ? { repMin: null, repMax: null } : {};
     const saved = amrapTargets?.get(setId);
     if (saved) {
       amrapTargets?.delete(setId);
-      return { ...written, targetRpe: saved.targetRpe, rir: saved.rir, rpeSource: saved.rpeSource, repsText: saved.repsText };
+      return { ...written, ...open, targetRpe: saved.targetRpe, rir: saved.rir, rpeSource: saved.rpeSource, repsText: saved.repsText };
     }
-    if (type === 'warmup') return { ...written, targetRpe: plan.targetRpe, rir: plan.rir, rpeSource: plan.rpeSource };
-    if (timed) return { ...written, targetRpe: null, rir: null };
-    if (targetReserve(plan) === 0) return { ...written, ...nearbyEffort(prescription, from) };
+    if (type === 'warmup') return { ...written, ...open, targetRpe: plan.targetRpe, rir: plan.rir, rpeSource: plan.rpeSource };
+    if (timed) return { ...written, ...open, targetRpe: null, rir: null };
+    if (targetReserve(plan) === 0) return { ...written, ...open, ...nearbyEffort(prescription, from) };
+    return { ...written, ...open };
   }
   return { ...written, targetRpe: plan.targetRpe, rir: plan.rir, rpeSource: plan.rpeSource };
 }
