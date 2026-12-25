@@ -81,12 +81,40 @@ test('a menu opened with the pointer offers no row until one is pointed at or re
   await expect(fill).toHaveAttribute('data-shown');
 });
 
+const muscleChip = (page: Page, index: number) =>
+  page.getByRole('group', { name: 'Filter exercises by muscle' }).getByRole('button').nth(index);
+
+const markerCovers = (page: Page, chip: Locator) => expect.poll(async () => {
+  const [marker, chosen] = [await page.locator('.chip-marker').boundingBox(), await chip.boundingBox()];
+  return Math.abs(marker!.x - chosen!.x) < 1 && Math.abs(marker!.width - chosen!.width) < 1;
+}).toBe(true);
+
 test('the muscle filter\'s fill settles on the chosen chip', async ({ page }) => {
   await openExercises(page);
-  const chip = page.getByRole('group', { name: 'Filter exercises by muscle' }).getByRole('button').nth(2);
-  await chip.click();
-  await expect.poll(async () => {
-    const [marker, chosen] = [await page.locator('.chip-marker').boundingBox(), await chip.boundingBox()];
-    return Math.abs(marker!.x - chosen!.x) < 1 && Math.abs(marker!.width - chosen!.width) < 1;
-  }).toBe(true);
+  await muscleChip(page, 2).click();
+  await markerCovers(page, muscleChip(page, 2));
+});
+
+test('a chosen chip has its final width at once, so its fill is measured right', async ({ page }) => {
+  await openExercises(page);
+  // Chosen without a pointer, so nothing but the choice itself can change the chip's box.
+  const [atOnce, settled] = await muscleChip(page, 2).evaluate(async chip => {
+    const width = () => chip.getBoundingClientRect().width;
+    (chip as HTMLElement).click();
+    while (!chip.classList.contains('active')) await new Promise(requestAnimationFrame);
+    const first = width();
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return [first, width()];
+  });
+  expect(atOnce).toBeCloseTo(settled, 3);
+});
+
+test('the fill stays on its chip when a chip before it, or its own, grows', async ({ page }) => {
+  await openExercises(page);
+  await muscleChip(page, 2).click();
+  await markerCovers(page, muscleChip(page, 2));
+  for (const index of [1, 2]) {
+    await muscleChip(page, index).evaluate(chip => { chip.style.paddingInline = '30px'; });
+    await markerCovers(page, muscleChip(page, 2));
+  }
 });

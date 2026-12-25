@@ -227,39 +227,42 @@ export function MotionPanel({
 const GLIDE_MS = 360;
 
 /// Keeps a marker on the chosen one of its container's items. Choosing another glides it there
-/// (lib/glide.ts); a change of layout (a resize, returning from another app) puts it straight on its
-/// item, so a transient measurement never visibly bounces.
-export function useSelectionMarker(root: RefObject<HTMLElement | null>, marker: RefObject<HTMLElement | null>, active: string | undefined, reduced: boolean) {
-  const placed = useRef(false);
+/// (lib/glide.ts); a change of layout (a resize, returning from another app, an item before it growing)
+/// puts it straight on its item, so a transient measurement never visibly bounces. A caller whose items
+/// come and go passes what they are as `items`, since a new one can push the chosen one along.
+export function useSelectionMarker(root: RefObject<HTMLElement | null>, marker: RefObject<HTMLElement | null>, active: string | undefined, reduced: boolean, items = '') {
+  const placedOn = useRef<string | undefined>(undefined);
 
   useLayoutEffect(() => {
     const container = root.current;
     const indicator = marker.current;
     if (!container || !indicator) return;
 
+    const choices = () => [...container.querySelectorAll<HTMLElement>('[data-selection-key]')];
+    const chosenBox = () => {
+      const selected = choices().find(element => element.dataset.selectionKey === active);
+      return selected && { left: selected.offsetLeft, top: selected.offsetTop, width: selected.offsetWidth, height: selected.offsetHeight };
+    };
     const measure = (glide: boolean) => {
-      const selected = [...container.querySelectorAll<HTMLElement>('[data-selection-key]')].find(
-        (element) => element.dataset.selectionKey === active
-      );
-      indicator.hidden = !selected;
-      if (!selected) { placed.current = false; return; }
-      const box = { left: selected.offsetLeft, top: selected.offsetTop, width: selected.offsetWidth, height: selected.offsetHeight };
-      glideTo(indicator, box, glide && placed.current && !reduced ? GLIDE_MS : null);
-      placed.current = true;
+      const box = chosenBox();
+      indicator.hidden = !box;
+      if (!box) { placedOn.current = undefined; return; }
+      glideTo(indicator, box, glide && placedOn.current !== undefined && placedOn.current !== active && !reduced ? GLIDE_MS : null);
+      placedOn.current = active;
     };
     // The observer also reports once on being attached, which must not cut a glide short.
-    const sizeNow = () => `${container.offsetWidth}x${container.offsetHeight}`;
-    let measured = sizeNow();
+    const layoutNow = () => JSON.stringify([container.offsetWidth, container.offsetHeight, chosenBox()]);
+    let measured = layoutNow();
     let frame = 0;
     const scheduleMeasure = () => {
-      if (sizeNow() === measured) return;
-      measured = sizeNow();
+      if (layoutNow() === measured) return;
+      measured = layoutNow();
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(false); });
     };
 
     measure(true);
     const observer = new ResizeObserver(scheduleMeasure);
-    observer.observe(container);
+    for (const element of [container, ...choices()]) observer.observe(element, { box: 'border-box' });
     window.addEventListener('resize', scheduleMeasure);
 
     return () => {
@@ -267,7 +270,7 @@ export function useSelectionMarker(root: RefObject<HTMLElement | null>, marker: 
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', scheduleMeasure);
     };
-  }, [active, marker, reduced, root]);
+  }, [active, items, marker, reduced, root]);
 }
 
 export function SelectionIndicator({

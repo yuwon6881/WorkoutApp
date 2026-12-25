@@ -37,7 +37,7 @@ export function ChipScroller({
   const chipsRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
-  useSelectionMarker(chipsRef, markerRef, markerKey, reducedMotion);
+  useSelectionMarker(chipsRef, markerRef, markerKey, reducedMotion, resetKey);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
