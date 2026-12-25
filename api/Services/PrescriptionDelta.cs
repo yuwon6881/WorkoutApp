@@ -52,6 +52,23 @@ internal sealed record PrescriptionDelta(
             .ToHashSet();
 
         var keptSurvivors = survivors.Where(s => !movedToWarmup.Contains(s.Orig)).ToDictionary(s => s.Orig, s => s.After);
+
+        // Pair added sets with removed original sets that have the exact same prescription (for
+        // example a set removed and brought back by Restore with a new ID), treating them as kept.
+        var survivorOrigSet = survivors.Select(s => s.Orig).ToHashSet();
+        var unmatchedOrig = Enumerable.Range(0, before.Count).Where(i => !survivorOrigSet.Contains(i)).ToList();
+        var pairedAfter = new HashSet<int>();
+        for (var j = 0; j < after.Count; j++)
+        {
+            if (remainingIds[j] is { } id && origById.ContainsKey(id)) continue;
+            var matchIdx = unmatchedOrig.FindIndex(i => SameSet(before[i], after[j]));
+            if (matchIdx < 0) continue;
+            var orig = unmatchedOrig[matchIdx];
+            unmatchedOrig.RemoveAt(matchIdx);
+            keptSurvivors[orig] = j;
+            pairedAfter.Add(j);
+        }
+
         var removedOrig = Enumerable.Range(0, before.Count)
             .Where(i => !keptSurvivors.ContainsKey(i))
             .OrderByDescending(i => i)
@@ -61,6 +78,7 @@ internal sealed record PrescriptionDelta(
         var appended = new List<SetPrescription>();
         for (var j = 0; j < after.Count; j++)
         {
+            if (pairedAfter.Contains(j)) continue;
             if (remainingIds[j] is { } id && origById.TryGetValue(id, out var orig))
             {
                 if (movedToWarmup.Contains(orig))
@@ -92,19 +110,11 @@ internal sealed record PrescriptionDelta(
         return new(removed, patches, appended, addedWarmups.Count > 0 ? addedWarmups : null);
     }
 
-    /// Known removals (set identities the workout kept) are applied first, whatever the final
-    /// count, so removing one set and adding another is read as exactly that. Positions are only
-    /// inferred for removals the identities do not explain.
-    public static PrescriptionDelta Between(List<SetPrescription> before, List<SetPrescription> after, bool planned = false, Queue<int>? knownRemovals = null)
+    /// Position-based fallback for older snapshots without saved set identities.
+    public static PrescriptionDelta Between(List<SetPrescription> before, List<SetPrescription> after, bool planned = false)
     {
         var working = before.ToList();
         var removed = new List<RemovedPrescription>();
-        while (knownRemovals is { Count: > 0 })
-        {
-            var index = knownRemovals.Dequeue();
-            removed.Add(new(index, working[index].Warmup));
-            working.RemoveAt(index);
-        }
         while (working.Count > after.Count)
         {
             var scores = Enumerable.Range(0, working.Count)
@@ -266,48 +276,12 @@ internal sealed record PrescriptionDelta(
         return own;
     }
 
-    /// Applies a single delta. Given the source's original sets, a progression value the target
-    /// plans for itself is left alone, so a later week's own reps are never flattened to this one's.
-    public List<SetPrescription> Apply(List<SetPrescription> current, bool timed = false, List<SetPrescription>? source = null)
-    {
-        if (Replace)
-        {
-            var replaced = (AddedWarmups ?? []).Concat(Appended).ToList();
-            Validation.Prescriptions(replaced, timed: timed);
-            return replaced;
-        }
-        var entries = current.Select(s => (WasWarmup: s.Warmup, Set: s)).ToList();
-        var original = source?.ToList();
-        foreach (var removal in Removed)
-        {
-            if (removal.Index < entries.Count && entries.Count > 1) entries.RemoveAt(removal.Index);
-            if (original is not null && removal.Index < original.Count) original.RemoveAt(removal.Index);
-        }
-        foreach (var (index, patch) in Patches)
-        {
-            if (index >= entries.Count) continue;
-            var row = Node(entries[index].Set);
-            var theirs = original is not null && index < original.Count ? Node(original[index]) : null;
-            var clearWarmup = IsBecomingWarmup(patch);
-            foreach (var field in patch)
-            {
-                if (!clearWarmup && theirs is not null && ProgressionFields.Contains(field.Key) && !Same(field.Key, row[field.Key], theirs[field.Key])) continue;
-                row[field.Key] = field.Value?.DeepClone();
-            }
-            entries[index] = (entries[index].WasWarmup, row.Deserialize<SetPrescription>(Json.Options)!);
-        }
-        var next = PlaceSets(entries, AddedWarmups ?? [], Appended);
-        if (next.Count > 24) next = next.Take(24).ToList();
-        Validation.Prescriptions(next, timed: timed);
-        return next;
-    }
-
     /// Applies all selected parts for one target row against its ORIGINAL positions:
     /// patches first, then removals from highest to lowest, then new warm-ups, then appended sets.
-    public static List<SetPrescription> ApplyParts(
+    public static List<SetPrescription> Apply(
         IReadOnlyList<PrescriptionDelta> parts,
         List<SetPrescription> current,
-        List<SetPrescription> source,
+        List<SetPrescription>? source = null,
         bool timed = false)
     {
         if (parts.Any(p => p.Replace))
@@ -319,14 +293,7 @@ internal sealed record PrescriptionDelta(
             Validation.Prescriptions(replaced, timed: timed);
             return replaced;
         }
-        var mergedPatches = new Dictionary<int, JsonObject>();
-        foreach (var part in parts)
-            foreach (var (index, patch) in part.Patches)
-            {
-                if (!mergedPatches.TryGetValue(index, out var target))
-                    mergedPatches[index] = target = new JsonObject();
-                foreach (var pair in patch) target[pair.Key] = pair.Value?.DeepClone();
-            }
+        var mergedPatches = MergePatches(parts);
         var removals = parts.SelectMany(p => p.Removed).Select(r => r.Index).Distinct().OrderByDescending(i => i).ToList();
         var newWarmups = parts.SelectMany(p => p.AddedWarmups ?? []).ToList();
         var appended = parts.SelectMany(p => p.Appended).ToList();
@@ -335,15 +302,8 @@ internal sealed record PrescriptionDelta(
         foreach (var (index, patch) in mergedPatches.OrderBy(p => p.Key))
         {
             if (index >= entries.Count) continue;
-            var row = Node(entries[index].Set);
-            var theirs = index < source.Count ? Node(source[index]) : null;
-            var clearWarmup = IsBecomingWarmup(patch);
-            foreach (var field in patch)
-            {
-                if (!clearWarmup && theirs is not null && ProgressionFields.Contains(field.Key) && !Same(field.Key, row[field.Key], theirs[field.Key])) continue;
-                row[field.Key] = field.Value?.DeepClone();
-            }
-            entries[index] = (entries[index].WasWarmup, row.Deserialize<SetPrescription>(Json.Options)!);
+            var theirs = source is not null && index < source.Count ? source[index] : null;
+            entries[index] = (entries[index].WasWarmup, ApplyPatch(entries[index].Set, patch, theirs));
         }
         foreach (var index in removals)
             if (index < entries.Count) entries.RemoveAt(index);
@@ -353,6 +313,46 @@ internal sealed record PrescriptionDelta(
             "These set changes conflict. Review the selected days.", 409);
         Validation.Prescriptions(next, timed: timed);
         return next;
+    }
+
+    internal static int ChangedPatchCount(IReadOnlyList<PrescriptionDelta> parts, List<SetPrescription> current, List<SetPrescription>? source = null)
+    {
+        var mergedPatches = MergePatches(parts);
+        var removed = parts.SelectMany(p => p.Removed).Select(r => r.Index).ToHashSet();
+        var count = 0;
+        foreach (var (index, patch) in mergedPatches)
+        {
+            if (removed.Contains(index) || index >= current.Count) continue;
+            var theirs = source is not null && index < source.Count ? source[index] : null;
+            if (!SameSet(current[index], ApplyPatch(current[index], patch, theirs))) count++;
+        }
+        return count;
+    }
+
+    private static Dictionary<int, JsonObject> MergePatches(IReadOnlyList<PrescriptionDelta> parts)
+    {
+        var merged = new Dictionary<int, JsonObject>();
+        foreach (var part in parts)
+            foreach (var (index, patch) in part.Patches)
+            {
+                if (!merged.TryGetValue(index, out var target))
+                    merged[index] = target = new JsonObject();
+                foreach (var pair in patch) target[pair.Key] = pair.Value?.DeepClone();
+            }
+        return merged;
+    }
+
+    private static SetPrescription ApplyPatch(SetPrescription current, JsonObject patch, SetPrescription? source)
+    {
+        var row = Node(current);
+        var theirs = source is not null ? Node(source) : null;
+        var clearWarmup = IsBecomingWarmup(patch);
+        foreach (var field in patch)
+        {
+            if (!clearWarmup && theirs is not null && ProgressionFields.Contains(field.Key) && !Same(field.Key, row[field.Key], theirs[field.Key])) continue;
+            row[field.Key] = field.Value?.DeepClone();
+        }
+        return row.Deserialize<SetPrescription>(Json.Options)!;
     }
 
     private static List<SetPrescription> PlaceSets(

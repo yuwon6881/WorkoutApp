@@ -49,7 +49,7 @@ public sealed class PrescriptionDeltaTests
     {
         var delta = PrescriptionDelta.Between([Set(), Set()], [Set(notes: "Myo-reps", rpeSource: "userEdited"), Set()]);
 
-        var patched = delta.Apply([Set(reps: 6), Set(reps: 6)]);
+        var patched = PrescriptionDelta.Apply([delta], [Set(reps: 6), Set(reps: 6)]);
 
         Assert.Equal("extracted", patched[0].RpeSource);
         Assert.Equal("Myo-reps", patched[0].Notes);
@@ -66,7 +66,7 @@ public sealed class PrescriptionDeltaTests
 
         // Another week prints its own targets for the set; only the technique reaches it.
         var other = Set(reps: 5) with { RepMax = 6, TargetRpe = 9, Rir = "1", RestSeconds = 180, LoadText = "100 kg" };
-        var patched = delta.Apply([other])[0];
+        var patched = PrescriptionDelta.Apply([delta], [other])[0];
 
         Assert.Equal("Myo-reps", patched.Notes);
         Assert.Equal(other with { Notes = "Myo-reps" }, patched);
@@ -76,14 +76,14 @@ public sealed class PrescriptionDeltaTests
     public void Becoming_a_warm_up_or_an_amrap_set_carries_the_effort_that_type_sets()
     {
         var warmup = PrescriptionDelta.Between([Set()], [Set(reps: 12) with { Warmup = true, TargetRpe = null, Rir = null }]);
-        var asWarmup = warmup.Apply([Set(reps: 5) with { TargetRpe = 9 }])[0];
+        var asWarmup = PrescriptionDelta.Apply([warmup], [Set(reps: 5) with { TargetRpe = 9 }])[0];
         Assert.True(asWarmup.Warmup);
         Assert.Null(asWarmup.Rir);
         Assert.Null(asWarmup.TargetRpe);
         Assert.Equal(5, asWarmup.RepMin);
 
         var amrap = PrescriptionDelta.Between([Set()], [Set(notes: "To failure / AMRAP", reps: 12) with { TargetRpe = 10, Rir = "0" }]);
-        var asAmrap = amrap.Apply([Set(reps: 5)])[0];
+        var asAmrap = PrescriptionDelta.Apply([amrap], [Set(reps: 5)])[0];
         Assert.Equal("0", asAmrap.Rir);
         Assert.Equal(10, asAmrap.TargetRpe);
         Assert.Equal(5, asAmrap.RepMin);

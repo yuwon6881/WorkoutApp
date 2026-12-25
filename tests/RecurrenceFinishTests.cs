@@ -201,12 +201,8 @@ public sealed class RecurrenceFinishTests
     public void Known_set_identities_read_a_removal_and_an_addition_as_exactly_that()
     {
         Guid? a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid(), added = Guid.NewGuid();
-        Assert.Equal([0], WorkoutService.KnownRemovals([a, b, c], [b, c, added])!.ToArray());
-        Assert.Null(WorkoutService.KnownRemovals([a, b, c], [c, b]));
-        Assert.Null(WorkoutService.KnownRemovals([a, null, c], [a, c]));
-
         SetPrescription Set(int reps) => new(reps, reps, null, 90, null, null, null);
-        var delta = PrescriptionDelta.Between([Set(8), Set(8), Set(8)], [Set(8), Set(8), Set(12)], planned: true, knownRemovals: new([0]));
+        var delta = PrescriptionDelta.BetweenByIds([Set(8), Set(8), Set(8)], [Set(8), Set(8), Set(12)], [a, b, c], [b, c, added], planned: true)!;
         Assert.Equal(0, Assert.Single(delta.Removed).Index);
         Assert.Equal(12, Assert.Single(delta.Appended).RepMin);
         Assert.Empty(delta.Patches);

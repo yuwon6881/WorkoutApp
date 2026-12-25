@@ -33,20 +33,6 @@ public sealed partial class WorkoutService
         return plan.Preview;
     }
 
-    /// The planned sets the workout removed, in removal order, when the surviving set identities
-    /// say exactly which ones: each original survivor still in order and any new set after them.
-    /// Otherwise null, and positions are inferred only where that is unambiguous.
-    internal static Queue<int>? KnownRemovals(IReadOnlyList<Guid?> originalIds, IReadOnlyList<Guid?> remaining)
-    {
-        if (originalIds.Count == 0 || originalIds.Any(id => id is null)) return null;
-        var survivors = remaining.Where(originalIds.Contains).ToList();
-        var additions = remaining.Count - survivors.Count;
-        if (!originalIds.Where(survivors.Contains).SequenceEqual(survivors)) return null;
-        if (!remaining.Take(survivors.Count).SequenceEqual(survivors)) return null;
-        if (survivors.Count == originalIds.Count) return additions >= 0 ? new() : null;
-        return new(Enumerable.Range(0, originalIds.Count).Where(i => !survivors.Contains(originalIds[i])).Reverse());
-    }
-
     private async Task<FinishPlan> ReadFinishPlan(WorkoutSession session, CancellationToken ct)
     {
         var program = session.ProgramId is { } id ? await db.Programs.SingleOrDefaultAsync(p => p.Id == id, ct) : null;
@@ -169,8 +155,8 @@ public sealed partial class WorkoutService
         foreach (var exerciseId in exerciseOrder)
         {
             var (exercise, targets) = byExercise[exerciseId];
-            var details = new HashSet<string>();
-            var occurrences = 0;
+            var groups = new Dictionary<string, (List<string> Changes, int Count)>();
+            var groupOrder = new List<string>();
             foreach (var (row, parts) in targets.Values)
             {
                 var before = Json.Read<List<SetPrescription>>(row.SetsJson);
@@ -181,11 +167,17 @@ public sealed partial class WorkoutService
                 var targetExerciseId = parts.Any(p => p.Library) ? exercise.ExerciseId : row.ExerciseId;
                 var applied = ApplyMergedPlanEdit(exercise, parts, row, before, source, targetExerciseId is { } tid && trackingModes.ContainsKey(tid));
                 if (applied.Changes.Count == 0) continue;
-                details.UnionWith(applied.Changes);
-                occurrences++;
+                var signature = string.Join("\0", applied.Changes);
+                if (!groups.TryGetValue(signature, out var existing))
+                {
+                    groups[signature] = (applied.Changes, 1);
+                    groupOrder.Add(signature);
+                }
+                else groups[signature] = (existing.Changes, existing.Count + 1);
                 changed.Add(row.TemplateId);
             }
-            if (occurrences > 0) updates.Add(new(exercise.NameSnapshot, details.ToList(), occurrences));
+            foreach (var signature in groupOrder)
+                updates.Add(new(exercise.NameSnapshot, groups[signature].Changes, groups[signature].Count));
         }
         if (input.Selected?.GetValueOrDefault("pairs") is { Count: > 0 } paired)
             updates.Add(new("Supersets", ["Updated exercise pairings"], paired.Distinct().Count()));
@@ -226,19 +218,20 @@ public sealed partial class WorkoutService
         }
         var setParts = parts.Where(p => p.Sets.Changed).Select(p => p.Sets).ToList();
         var after = setParts.Count > 0
-            ? PrescriptionDelta.ApplyParts(setParts, workingBefore, source, timed)
+            ? PrescriptionDelta.Apply(setParts, workingBefore, source, timed)
             : workingBefore;
         var prescriptionsChanged = !before.SequenceEqual(after);
         if (prescriptionsChanged) row.SetsJson = Json.Write(after);
 
-        var changes = DescribeChanges(exercise, library, note, rest, setParts, before);
+        var changes = DescribeChanges(exercise, library, note, rest, prescriptionsChanged ? setParts : [], workingBefore,
+            prescriptionsChanged && setParts.Count > 0 ? PrescriptionDelta.ChangedPatchCount(setParts, workingBefore, source) : 0);
         if (prescriptionsChanged && changes.Count == 0) changes.Add("Updated the set plan");
         return new(exercise.NameSnapshot, changes);
     }
 
     private static List<string> DescribeChanges(
         SessionExercise exercise, bool library, bool note, bool rest,
-        List<PrescriptionDelta> setParts, List<SetPrescription> before)
+        List<PrescriptionDelta> setParts, List<SetPrescription> before, int patched)
     {
         var changes = new List<string>();
         if (library) changes.Add("Changed the linked exercise");
@@ -258,12 +251,11 @@ public sealed partial class WorkoutService
         if (addedWarmups > 0) changes.Add($"Added {addedWarmups} warm-up {(addedWarmups == 1 ? "set" : "sets")}");
         var added = setParts.Sum(p => p.Appended.Count);
         if (added > 0) changes.Add($"Added {added} {(added == 1 ? "set" : "sets")}");
-        var patched = setParts.SelectMany(p => p.Patches.Keys).Distinct().Count();
         if (patched > 0) changes.Add($"Updated prescriptions for {patched} {(patched == 1 ? "set" : "sets")}");
         return changes;
     }
 
     private static FinishPlanEditView DescribeEdit(PlanEdit edit, bool library, bool note, bool rest,
         PrescriptionDelta? sets)
-        => new(edit.Exercise.NameSnapshot, DescribeChanges(edit.Exercise, library, note, rest, sets is { Changed: true } ? [sets] : [], SourceSets(edit)));
+        => new(edit.Exercise.NameSnapshot, DescribeChanges(edit.Exercise, library, note, rest, sets is { Changed: true } ? [sets] : [], SourceSets(edit), sets?.Patches.Count ?? 0));
 }
