@@ -890,19 +890,22 @@ public class WorkoutSessionTests
         await Complete(h, session, 60, 10, 8);
         await h.Workouts.Finish(session.Id, null, default);
         var entity = await h.Db.Workouts.SingleAsync(w => w.Id == session.Id);
-        entity.StartedAt = entity.FinishedAt!.Value.AddHours(-1);
+        // Midday, so the hour it lasted stays on one date whenever the test runs.
+        var trained = today.AddDays(-1);
+        entity.StartedAt = trained.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
+        entity.FinishedAt = entity.StartedAt.AddHours(1);
         entity.PausedSeconds = 600;
         entity.PausedAt = entity.FinishedAt.Value.AddMinutes(-10);
         var sets = await h.Db.Sets.OrderBy(s => s.Position).ToListAsync();
         sets[0].Warmup = true;
         sets[1].DurationSeconds = 45;
         await h.Db.SaveChangesAsync();
-        var finished = Assert.Single(await h.Workouts.Activity(today, today, "UTC", default));
+        var finished = Assert.Single(await h.Workouts.Activity(trained, trained, "UTC", default));
         Assert.Equal(1, finished.WorkingSets);
         Assert.Equal(40, finished.TrainingMinutes);
         sets[1].Done = false;
         await h.Db.SaveChangesAsync();
-        Assert.Equal(0, Assert.Single(await h.Workouts.Activity(today, today, "UTC", default)).WorkingSets);
+        Assert.Equal(0, Assert.Single(await h.Workouts.Activity(trained, trained, "UTC", default)).WorkingSets);
     }
 
     [Fact] public async Task Activity_dates_a_workout_that_runs_past_midnight_by_the_day_it_started()
