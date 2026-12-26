@@ -79,4 +79,40 @@ public sealed class SwapRepFillTests
 
     private static SetInput Keep(SetView set, int? reps = null)
         => new(set.WeightKg, reps ?? set.Reps, set.Rpe, set.Done, set.Warmup, set.ResistanceMode, set.Id);
+
+    [Fact]
+    public async Task Swapped_warmup_resistance_modes_match_a_workout_started_on_the_replacement()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(
+            new SeedExercise("bench", "Bench Press", "Chest", "Barbell", null, 2.5, Workout.Api.Domain.LoadModels.External),
+            new SeedExercise("row", "Cable Row", "Back", "Cable", null, 2.5, Workout.Api.Domain.LoadModels.External),
+            new SeedExercise("wpullup", "Weighted Pull-Up", "Back", "Bodyweight", null, 2.5, Workout.Api.Domain.LoadModels.FullBodyweight),
+            new SeedExercise("apullup", "Assisted Pull-Up", "Back", "Machine", null, 2.5, Workout.Api.Domain.LoadModels.FullBodyweight),
+            new SeedExercise("crunch", "Cable Crunch", "Core", "Cable", null, 2.5, Workout.Api.Domain.LoadModels.RepsOnly));
+
+        var benchId = await h.ExerciseId("bench");
+        var warmup = Harness.Set(8, 8) with { Warmup = true };
+        var working = Harness.Set(8, 10);
+        var startTemplate = await h.Templates.Create(Harness.Template("Push", Harness.Exercise(benchId, "Bench Press", warmup, working)), null, 1, 0, default);
+
+        foreach (var (slug, name) in new[] {
+            ("row", "Cable Row"),
+            ("wpullup", "Weighted Pull-Up"),
+            ("apullup", "Assisted Pull-Up"),
+            ("crunch", "Cable Crunch") })
+        {
+            var repId = await h.ExerciseId(slug);
+            var directTemplate = await h.Templates.Create(Harness.Template($"Direct-{slug}", Harness.Exercise(repId, name, warmup, working)), null, 1, 0, default);
+            var direct = await h.Workouts.Start(directTemplate.Id, null, default);
+            var expectedModes = direct.Exercises.Single().Sets.Select(s => s.ResistanceMode).ToList();
+            await h.Workouts.Discard(direct.Id, default);
+
+            var session = await h.Workouts.Start(startTemplate.Id, null, default);
+            var swapped = await h.Workouts.Swap(session.Id, new SessionSubstitutionInput(session.Exercises[0].Id, repId, name, session.Revision, null), default);
+            Assert.Equal(expectedModes, swapped.Exercises.Single().Sets.Select(s => s.ResistanceMode).ToList());
+            await h.Workouts.Discard(swapped.Id, default);
+        }
+    }
 }

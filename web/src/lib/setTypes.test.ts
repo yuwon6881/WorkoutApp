@@ -68,4 +68,16 @@ describe('setTypes', () => {
     });
     expect(applySetType(prescription, 'normal').notes).toBeNull();
   });
+
+  it.each([
+    ['AMRAP', 'amrap'],
+    ['To failure / AMRAP', 'amrap'],
+    ['Last set to failure', 'amrap'],
+    ['2 reps shy of failure', 'normal'],
+    ['close to failure', 'normal'],
+    ['not to failure', 'normal'],
+    ['stop short of failure', 'normal']
+  ] as const)('classifies AMRAP wording "%s" as %s', (notes, expected) => {
+    expect(getSetType(set({ notes }))).toBe(expected);
+  });
 });

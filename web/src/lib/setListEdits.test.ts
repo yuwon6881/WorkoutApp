@@ -155,4 +155,28 @@ describe('type changes keep untouched sets following live adjustment (Fix A & Fi
     expect(result2).toMatchObject({ weightKg: 72.5, reps: null, rpe: 8, rir: '2' });
     expect(result1).toEqual(result2);
   });
+
+  it('round-trips a program AMRAP set through warmup with its starting effort restored', () => {
+    const openPlan = {
+      repMin: 1, repMax: 1, repsText: 'AMRAP', notes: 'Last set to failure',
+      targetRpe: 10, rir: '0', repsSource: 'extracted' as const, rpeSource: 'extracted' as const, restSource: 'extracted' as const
+    };
+    const openSet = { weightKg: 60, reps: null, rpe: 10, rir: '0' };
+    const base = threeSets(openPlan, openSet);
+    const expectedPlan = { ...base.exercises[0].prescription[2] };
+    const expectedIds = base.exercises[0].sets.map(s => s.id);
+    const amrapId = expectedIds[2];
+
+    const provenance = emptyProvenance();
+    const asWarmup = withSetTypeAndReaim(base, 0, 2, 'warmup', [], 'kg', true, provenance, grid);
+    const warmIndex = asWarmup.exercises[0].sets.findIndex(s => s.id === amrapId);
+    expect(warmIndex).toBe(0);
+    expect(asWarmup.exercises[0].sets[0]).toMatchObject({ warmup: true, rpe: null, rir: null });
+
+    const back = withSetTypeAndReaim(asWarmup, 0, warmIndex, 'amrap', [], 'kg', true, provenance, grid);
+    const ex = back.exercises[0];
+    expect(ex.sets.map(s => s.id)).toEqual(expectedIds);
+    expect(ex.prescription[2]).toEqual(expectedPlan);
+    expect(ex.sets[2]).toMatchObject({ warmup: false, rpe: 10, rir: '0' });
+  });
 });

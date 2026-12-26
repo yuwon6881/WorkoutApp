@@ -184,4 +184,31 @@ describe('active workout set types', () => {
     solo.prescription[0] = plan({ targetRpe: 10, rir: '0', repsText: 'AMRAP', notes: 'To failure / AMRAP' });
     expect(withSetType(draft(solo), 0, 0, 'normal').exercises[0].prescription[0]).toMatchObject({ targetRpe: 8, rir: null, repsText: null });
   });
+
+  it('round-trips a program AMRAP set through normal, dropset, and warmup back to the exact original', async () => {
+    const { emptyProvenance, restoredProvenance, storedProvenance } = await import('./fillProvenance');
+    const item = exercise([false, false, false]);
+    const working = plan({ repMin: 8, repMax: 12, targetRpe: null, rir: '2', repsSource: 'extracted', rpeSource: 'extracted', restSource: 'extracted', notes: null });
+    const originalAmrap = plan({
+      repMin: 1, repMax: 1, repsText: 'AMRAP', targetRpe: 10, rir: '0',
+      notes: 'Last set to failure', repsSource: 'extracted', rpeSource: 'extracted', restSource: 'extracted'
+    });
+    item.prescription = [{ ...working }, { ...working }, { ...originalAmrap }];
+    item.sets = item.sets.map((s, position) => ({ ...s, position, rpe: position === 2 ? 10 : 8, rir: position === 2 ? '0' : '2' }));
+    const amrapId = item.sets[2].id;
+    const base = draft(item);
+
+    for (const via of ['normal', 'dropset', 'warmup'] as const) {
+      const log = emptyProvenance();
+      const away = withSetType(base, 0, 2, via, log.amrap);
+      const setIds = new Set(away.exercises[0].sets.map(s => s.id));
+      const reloaded = restoredProvenance(JSON.parse(JSON.stringify(storedProvenance(log, setIds))), setIds);
+      const awayIndex = away.exercises[0].sets.findIndex(s => s.id === amrapId);
+      const back = withSetType(away, 0, awayIndex, 'amrap', reloaded.amrap).exercises[0];
+      expect(back.sets.map(s => s.id), via).toEqual(item.sets.map(s => s.id));
+      expect(back.sets.map(s => s.position), via).toEqual([0, 1, 2]);
+      expect(back.prescription[2], via).toEqual(originalAmrap);
+      expect(reloaded.amrap.has(amrapId), via).toBe(false);
+    }
+  });
 });

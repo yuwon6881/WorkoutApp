@@ -1,6 +1,7 @@
 import type { DraftSet } from '../types';
 import { MAX_SETS_PER_EXERCISE } from './programLimits';
 import { setTechnique } from './setTechnique';
+import { isAmrapNote } from './setTypes';
 
 export type SetChange = {
   /// Indices removed, in the order they apply to a copy of the other occurrence's sets.
@@ -20,7 +21,7 @@ export function setRole(set: Pick<DraftSet, 'warmup' | 'notes'>): string {
   const technique = setTechnique({ warmup: false, notes: set.notes });
   if (technique) return technique;
   const notes = set.notes ?? '';
-  if (/\bamrap\b/i.test(notes)) return 'amrap';
+  if (isAmrapNote(notes)) return 'amrap';
   if (/\btop\s?set\b/i.test(notes)) return 'top';
   if (/\bback[- ]?off\b/i.test(notes)) return 'backoff';
   return 'working';

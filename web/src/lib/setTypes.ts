@@ -22,14 +22,32 @@ const PARTIAL_TECHNIQUE_LABELS: Partial<Record<SetType, string>> = {
   integratedPartials: 'Integrated partials'
 };
 
+const AMRAP_CLAUSE = /[,;.\n—–/]+/;
+const AMRAP_TAG = /\bamrap\b/i;
+const FAILURE_TARGET = /(?:^|\b(?:to|until)\s+(?:(?:muscular|mechanical|technical|true|absolute|momentary)\s+)?)failure\b/i;
+const NOT_TO_FAILURE = /\b(?:not|never|no|avoid(?:ing)?|without|don['’]t|do\s+not|close|near|approaching|short|shy|before|from|away)\b/i;
+
+/// Mirrors `PrescriptionDelta.IsAmrap` on the server: positive AMRAP or to-failure instructions
+/// count as AMRAP, while cautions ("2 reps shy of failure", "close to failure", "not to failure") do not.
+export function isAmrapNote(notes: string | null | undefined): boolean {
+  if (!notes) return false;
+  for (const raw of notes.split(AMRAP_CLAUSE)) {
+    const clause = raw.trim();
+    if (!clause) continue;
+    if (AMRAP_TAG.test(clause)) return true;
+    const match = FAILURE_TARGET.exec(clause);
+    if (match && !NOT_TO_FAILURE.test(clause.slice(0, match.index))) return true;
+  }
+  return false;
+}
+
 export function getSetType(set: DraftSet): SetType {
   if (set.warmup) return 'warmup';
   // The technique comes first, read by the server's own patterns: a partial, myo-rep, or drop set
   // taken to failure is still progressed and compared as that technique, not as a straight AMRAP set.
   const technique = setTechnique(set);
   if (technique) return technique;
-  const notes = (set.notes ?? '').toLowerCase();
-  if (notes.includes('amrap') || notes.includes('failure')) return 'amrap';
+  if (isAmrapNote(set.notes)) return 'amrap';
   return 'normal';
 }
 

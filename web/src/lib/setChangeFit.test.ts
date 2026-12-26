@@ -33,6 +33,18 @@ describe('set change compatibility', () => {
     expect(setRole({ warmup: false, notes: null })).toBe('working');
   });
 
+  it.each([
+    ['AMRAP', 'amrap'],
+    ['To failure / AMRAP', 'amrap'],
+    ['Last set to failure', 'amrap'],
+    ['2 reps shy of failure', 'working'],
+    ['close to failure', 'working'],
+    ['not to failure', 'working'],
+    ['stop short of failure', 'working']
+  ] as const)('matches AMRAP wording rule for setRole "%s" -> %s', (notes, expected) => {
+    expect(setRole({ warmup: false, notes })).toBe(expected);
+  });
+
   it('keeps a later week’s own planned reps instead of flattening them to this week’s new value', () => {
     const week1 = [set({ repMin: 5 }), set({ repMin: 5 })];
     const change = diffSets(week1, [set({ repMin: 6 }), set({ repMin: 5 })])!;

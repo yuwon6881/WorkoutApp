@@ -321,7 +321,7 @@ public sealed partial class WorkoutService(
     {
         set.WeightKg = null; set.SystemLoadKg = null; set.SuggestionJson = "";
         set.Rpe = null; set.Rir = null;
-        set.ResistanceMode = ResolveResistanceMode(replacementModel, replacementName);
+        set.ResistanceMode = set.Warmup ? WarmupResistanceMode(replacementModel, replacementName) : ResolveResistanceMode(replacementModel, replacementName);
     }
 
     /// Finishing keeps only completed sets, so an untouched suggestion never becomes history.

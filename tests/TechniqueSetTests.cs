@@ -19,6 +19,11 @@ public sealed class TechniqueSetTests
     [InlineData("DROP SET. DROP WEIGHT BY ~50%", SetTechniques.DropSet)]
     [InlineData("To failure / AMRAP", null)]
     [InlineData("Pause 1 second at the bottom", null)]
+    [InlineData("Full ROM, no partials", null)]
+    [InlineData("Avoid partial reps", null)]
+    [InlineData("Not a drop set", null)]
+    [InlineData("No lengthened partials", null)]
+    [InlineData("No rest, then drop set", SetTechniques.DropSet)]
     [InlineData(null, null)]
     public void Techniques_are_read_from_the_set_notes(string? notes, string? expected)
     {

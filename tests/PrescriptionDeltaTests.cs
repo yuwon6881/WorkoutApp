@@ -95,4 +95,17 @@ public sealed class PrescriptionDeltaTests
         Assert.True(PrescriptionDelta.Between([Set()], [Set(), Set(reps: 12)]).Changed);
         Assert.True(PrescriptionDelta.Between([Set(), Set(reps: 12)], [Set()]).Changed);
     }
+
+    [Theory]
+    [InlineData("AMRAP", "amrap")]
+    [InlineData("To failure / AMRAP", "amrap")]
+    [InlineData("Last set to failure", "amrap")]
+    [InlineData("2 reps shy of failure", "working")]
+    [InlineData("close to failure", "working")]
+    [InlineData("not to failure", "working")]
+    [InlineData("stop short of failure", "working")]
+    public void Amrap_wording_matches_frontend_rule(string notes, string expected)
+    {
+        Assert.Equal(expected, PrescriptionDelta.Kind(Set(notes: notes)));
+    }
 }

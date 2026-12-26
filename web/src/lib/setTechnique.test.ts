@@ -20,6 +20,17 @@ describe('setTechnique', () => {
     expect(setTechnique(undefined)).toBeNull();
   });
 
+  it.each([
+    ['Full ROM, no partials', null],
+    ['Avoid partial reps', null],
+    ['Not a drop set', null],
+    ['No lengthened partials', null],
+    ['No rest, then drop set', 'dropset'],
+    ['Lengthened partials', 'lengthenedPartials']
+  ] as const)('handles negated technique note "%s" as %s', (notes, expected) => {
+    expect(setTechnique({ notes, warmup: false })).toBe(expected);
+  });
+
   it('uses list position instead of stale set.position after deleting a warm-up', () => {
     const makeSet = (id: string, position: number, warmup = false, done = false): LoggedSet => ({
       id, position, weightKg: 100, reps: 8, rpe: 9, rir: '1', done, warmup, resistanceMode: 'external'

@@ -52,11 +52,17 @@ function keepsLogOrder(exercise: TypedExercise, { from, to }: Placement): boolea
 /// working set drops to the start of the working block. When the first working set is the one turned
 /// into a warm-up, the last unlogged set of its kind (typically the "one more set" just added) stands
 /// in for it, so the first working set keeps the real prescription instead of handing it to a warm-up.
-function placementFor(exercise: TypedExercise, setIndex: number, type: SetType): Placement | null {
+function placementFor(exercise: TypedExercise, setIndex: number, type: SetType, amrapTargets?: AmrapTargetsLog): Placement | null {
   const warmupNow = typeAt(exercise, setIndex) === 'warmup';
   if (warmupNow === (type === 'warmup')) return { from: setIndex, to: setIndex };
   const lead = leadingWarmupCount(exercise);
   if (warmupNow) {
+    const saved = type === 'amrap' ? amrapTargets?.get(exercise.sets[setIndex].id) : undefined;
+    if (saved?.direction === 'fromAmrap' && saved.originIndex != null) {
+      const desired = Math.min(Math.max(lead - 1, saved.originIndex), exercise.sets.length - 1);
+      const restored = { from: setIndex, to: desired };
+      if (keepsLogOrder(exercise, restored)) return restored;
+    }
     const placement = { from: setIndex, to: Math.max(setIndex, lead - 1) };
     return keepsLogOrder(exercise, placement) ? placement : null;
   }
@@ -82,9 +88,9 @@ export function allowedSetTypes(exercise: TypedExercise, setIndex: number): SetT
   return placementFor(exercise, setIndex, 'warmup') ? ALL_SET_TYPES : WORKING_SET_TYPES;
 }
 
-/// The set's prescription as `type` writes it. Switching to AMRAP remembers the set's original
-/// effort and rep text so switching back restores them verbatim; when nothing is remembered,
-/// leaving AMRAP follows the builder's `setEditing.ts` rule (nearby effort, clearing open reps).
+/// The set's prescription as `type` writes it. Switching to or from AMRAP remembers the set's
+/// original fields so switching back restores them verbatim; when nothing is remembered, leaving
+/// AMRAP follows the builder's `setEditing.ts` rule (nearby effort, clearing open reps).
 /// Changes between non-AMRAP types leave the printed effort target and source untouched, so
 /// switching a set to another type and back does not offer to carry a program change forward.
 function livePrescriptionFor(
@@ -97,17 +103,55 @@ function livePrescriptionFor(
   amrapTargets?: AmrapTargetsLog
 ): SetPrescription {
   const plan = prescription[from];
-  if (prevType !== 'amrap' && type === 'amrap' && amrapTargets && !amrapTargets.has(setId)) {
-    amrapTargets.set(setId, { targetRpe: plan.targetRpe, rir: plan.rir ?? null, rpeSource: plan.rpeSource, repsText: plan.repsText ?? null });
-  }
   const written = { ...plan, ...applySetType(plan, type) };
-  if (type === 'amrap') return written;
+  if (type === 'amrap') {
+    const saved = amrapTargets?.get(setId);
+    if (prevType !== 'amrap' && saved?.direction === 'fromAmrap') {
+      amrapTargets?.delete(setId);
+      return {
+        ...written,
+        warmup: false,
+        repMin: saved.repMin ?? null,
+        repMax: saved.repMax ?? null,
+        repsText: saved.repsText ?? null,
+        repsSource: saved.repsSource ?? plan.repsSource,
+        targetRpe: saved.targetRpe,
+        rir: saved.rir ?? null,
+        rpeSource: saved.rpeSource ?? plan.rpeSource,
+        notes: saved.notes ?? null
+      };
+    }
+    if (prevType !== 'amrap' && amrapTargets && !saved) {
+      amrapTargets.set(setId, {
+        direction: 'fromNonAmrap',
+        targetRpe: plan.targetRpe,
+        rir: plan.rir ?? null,
+        rpeSource: plan.rpeSource,
+        repsText: plan.repsText ?? null
+      });
+    }
+    return written;
+  }
   if (prevType === 'amrap') {
     const open = hasOpenReps(plan) ? { repMin: null, repMax: null } : {};
     const saved = amrapTargets?.get(setId);
-    if (saved) {
+    if (saved && saved.direction !== 'fromAmrap') {
       amrapTargets?.delete(setId);
-      return { ...written, ...open, targetRpe: saved.targetRpe, rir: saved.rir, rpeSource: saved.rpeSource, repsText: saved.repsText };
+      return { ...written, ...open, targetRpe: saved.targetRpe, rir: saved.rir ?? null, rpeSource: saved.rpeSource ?? plan.rpeSource, repsText: saved.repsText ?? null };
+    }
+    if (amrapTargets && !saved) {
+      amrapTargets.set(setId, {
+        direction: 'fromAmrap',
+        repMin: plan.repMin,
+        repMax: plan.repMax,
+        repsText: plan.repsText ?? null,
+        repsSource: plan.repsSource,
+        targetRpe: plan.targetRpe,
+        rir: plan.rir ?? null,
+        rpeSource: plan.rpeSource,
+        notes: plan.notes ?? null,
+        originIndex: from
+      });
     }
     if (type === 'warmup') return { ...written, ...open, targetRpe: plan.targetRpe, rir: plan.rir, rpeSource: plan.rpeSource };
     if (timed) return { ...written, ...open, targetRpe: null, rir: null };
@@ -130,7 +174,7 @@ export function withSetType(
       if (index !== exerciseIndex || !exercise.sets[setIndex]) return exercise;
       if (typeAt(exercise, setIndex) === type) return exercise;
       if (!allowedSetTypes(exercise, setIndex).includes(type)) return exercise;
-      const placement = placementFor(exercise, setIndex, type);
+      const placement = placementFor(exercise, setIndex, type, amrapTargets);
       if (!placement) return exercise;
       const { from, to } = placement;
       const prescription = [...exercise.prescription];

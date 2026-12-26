@@ -184,8 +184,24 @@ internal sealed record PrescriptionDelta(
             && next.All(pair => Same(pair.Key, old[pair.Key], pair.Value));
     }
 
+    private static readonly Regex AmrapClause = new(@"[,;.\n—–/]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex AmrapTag = new(@"\bamrap\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex FailureTarget = new(@"(?:^|\b(?:to|until)\s+(?:(?:muscular|mechanical|technical|true|absolute|momentary)\s+)?)failure\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex NotToFailure = new(@"\b(?:not|never|no|avoid(?:ing)?|without|don['’]t|do\s+not|close|near|approaching|short|shy|before|from|away)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static bool IsAmrap(SetPrescription set)
-        => set.Notes?.Contains("AMRAP", StringComparison.OrdinalIgnoreCase) == true;
+    {
+        if (string.IsNullOrWhiteSpace(set.Notes)) return false;
+        foreach (var raw in AmrapClause.Split(set.Notes))
+        {
+            var clause = raw.Trim();
+            if (clause.Length == 0) continue;
+            if (AmrapTag.IsMatch(clause)) return true;
+            var match = FailureTarget.Match(clause);
+            if (match.Success && !NotToFailure.IsMatch(clause[..match.Index])) return true;
+        }
+        return false;
+    }
 
     /// A set's job within its exercise, mirrored by `setRole` in `web/src/lib/setChangeFit.ts`.
     public static string Kind(SetPrescription set)

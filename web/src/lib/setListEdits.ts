@@ -1,6 +1,7 @@
 import type { Exercise, Session, Unit } from '../types';
 import type { FillProvenance } from './fillProvenance';
 import { exerciseLoadGrid, isUntouchedAutoSet, targetReserve, withLiveAdjustment, type LoadGrid } from './liveAdjustment';
+import { hasStartingTarget } from './setTarget';
 import type { SetType } from './setTypes';
 import { effortPatch, withSetRemoved, withSetRestored, type RemovedSet } from './workoutDraft';
 import { withSetType } from './workoutSetTypes';
@@ -54,12 +55,15 @@ export function withSetTypeAndReaim(
   const changed = withSetType(draft, exerciseIndex, setIndex, type, provenance?.amrap);
   if (changed === draft) return draft;
   let prepared = changed;
-  if (oldSet && provenance && untouched) {
+  if (oldSet && provenance) {
     const nextExercise = changed.exercises[exerciseIndex];
     const nextIndex = nextExercise?.sets.findIndex(set => set.id === oldSet.id) ?? -1;
     const nextSet = nextIndex >= 0 ? nextExercise.sets[nextIndex] : undefined;
     const nextPlan = nextIndex >= 0 ? nextExercise.prescription[nextIndex] : undefined;
-    if (nextSet && !nextSet.done && !nextSet.warmup && !nextPlan?.warmup && targetReserve(oldPlan) !== targetReserve(nextPlan)) {
+    const returnedFromWarmup = oldSet.warmup && nextSet && !nextSet.warmup && !nextPlan?.warmup && !nextSet.done
+      && trackRir && !provenance.manual.get(nextSet.id)?.has('rpe') && !provenance.manual.get(nextSet.id)?.has('rir')
+      && nextSet.rpe === null && nextSet.rir === null && nextSet.suggestion && hasStartingTarget(nextSet.suggestion, nextPlan);
+    if (nextSet && !nextSet.done && !nextSet.warmup && !nextPlan?.warmup && (returnedFromWarmup || (untouched && targetReserve(oldPlan) !== targetReserve(nextPlan)))) {
       const effort = trackRir ? effortPatch(Math.round(targetReserve(nextPlan))) : { rpe: nextSet.rpe, rir: nextSet.rir ?? null };
       const updatedSet = { ...nextSet, rpe: effort.rpe, rir: effort.rir ?? null };
       provenance.filled.set(updatedSet.id, {

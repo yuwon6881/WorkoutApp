@@ -39,11 +39,22 @@ public static class SetTechniques
     public static string? Of(SetPrescription? prescription)
         => prescription is null || prescription.Warmup ? null : Of(prescription.Notes);
 
+    private static readonly Regex ClauseSplit = new(@"[,;.\n—–]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex NegatedPrefix = new(@"\b(?:no|not|never|avoid(?:ing)?|without|don['’]t|do\s+not|skip(?:ping)?)\s+(?:(?:a|an|the|any|doing|using|do|use|more|extra|added|lengthened|long[- ]length|integrated)\s+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static bool HasUnnegatedMatch(string clause, Regex pattern)
+    {
+        foreach (Match match in pattern.Matches(clause))
+            if (!NegatedPrefix.IsMatch(clause[..match.Index])) return true;
+        return false;
+    }
+
     public static string? Of(string? notes)
     {
         if (string.IsNullOrWhiteSpace(notes)) return null;
+        var clauses = ClauseSplit.Split(notes).Select(clause => clause.Trim()).Where(clause => clause.Length > 0).ToList();
         foreach (var (technique, pattern) in Patterns)
-            if (pattern.IsMatch(notes)) return technique;
+            if (clauses.Any(clause => HasUnnegatedMatch(clause, pattern))) return technique;
         return null;
     }
 

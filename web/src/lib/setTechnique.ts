@@ -16,9 +16,21 @@ const PATTERNS: Array<[SetTechnique, RegExp]> = [
   ['tempo', /\btempo set\b/i]
 ];
 
+const CLAUSE_SPLIT = /[,;.\n—–]+/;
+const NEGATED_PREFIX = /\b(?:no|not|never|avoid(?:ing)?|without|don['’]t|do\s+not|skip(?:ping)?)\s+(?:(?:a|an|the|any|doing|using|do|use|more|extra|added|lengthened|long[- ]length|integrated)\s+)*$/i;
+
+function hasUnnegatedMatch(clause: string, pattern: RegExp): boolean {
+  const global = new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
+  for (const match of clause.matchAll(global)) {
+    if (!NEGATED_PREFIX.test(clause.slice(0, match.index))) return true;
+  }
+  return false;
+}
+
 export function setTechnique(prescription: Pick<SetPrescription, 'notes' | 'warmup'> | null | undefined): SetTechnique | null {
   if (!prescription || prescription.warmup || !prescription.notes) return null;
-  return PATTERNS.find(([, pattern]) => pattern.test(prescription.notes!))?.[0] ?? null;
+  const clauses = prescription.notes.split(CLAUSE_SPLIT).map(clause => clause.trim()).filter(Boolean);
+  return PATTERNS.find(([, pattern]) => clauses.some(clause => hasUnnegatedMatch(clause, pattern)))?.[0] ?? null;
 }
 
 /// Whether a logged set may count as straight-set strength: a warm-up never does, and neither

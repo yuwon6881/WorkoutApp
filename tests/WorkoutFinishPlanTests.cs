@@ -171,4 +171,38 @@ public sealed class WorkoutFinishPlanTests
             [new SessionExerciseInput(id, exercise.Name, "Workout note", exercise.Prescription,
                 [new SetInput(60, 8, 8, true, Id: exercise.Sets[0].Id)], Id: exercise.Id)], session.Revision, null), default);
     }
+
+    [Fact]
+    public async Task Amrap_set_round_tripped_back_to_original_keeps_can_restore_false_and_offers_no_finish_change()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(new SeedExercise("bench", "Bench", "Chest", "Barbell", null));
+        var id = await h.ExerciseId("bench");
+        var working = Harness.Set(8, 12) with { Rir = "2", RepsSource = "extracted", RpeSource = "extracted", RestSource = "extracted" };
+        var amrap = new SetPrescription(1, 1, 10, 90, null, null, "Last set to failure",
+            RepsSource: "extracted", RpeSource: "extracted", RestSource: "extracted", Rir: "0", RepsText: "AMRAP");
+        var program = await h.Programs.Create(new ProgramInput("AmrapProgram", [
+            new ProgramWorkoutInput(1, "First", "Push", null, [Harness.Exercise(id, "Bench", working, working, amrap)]),
+            new ProgramWorkoutInput(2, "Second", "Push", null, [Harness.Exercise(id, "Bench", working, working, amrap)])
+        ]), true, null, default);
+        var session = await h.Workouts.Start(program.Workouts.Single(d => d.Week == 1).Id, null, default);
+        var ex = session.Exercises.Single();
+
+        // Save the restored AMRAP prescription with exact original fields after switching away and back.
+        var restoredPrescription = ex.Prescription.Select((p, i) => i == 2
+            ? p with { RepMin = 1, RepMax = 1, RepsText = "AMRAP", TargetRpe = 10, Rir = "0", Notes = "Last set to failure", RepsSource = "extracted", RpeSource = "extracted" }
+            : p).ToList();
+        var saved = await h.Workouts.Save(session.Id, new SessionInput(null, [
+            new SessionExerciseInput(ex.ExerciseId, ex.Name, ex.Note, restoredPrescription, [
+                new SetInput(60, 10, 8, true, Id: ex.Sets[0].Id, Rir: "2"),
+                new SetInput(60, 10, 8, true, Id: ex.Sets[1].Id, Rir: "2"),
+                new SetInput(60, 12, 10, true, Id: ex.Sets[2].Id, Rir: "0")
+            ], Id: ex.Id)
+        ], session.Revision, null), default);
+
+        Assert.False(saved.Exercises.Single().CanRestore);
+        var preview = await h.Workouts.PreviewFinishPlan(saved.Id, default);
+        Assert.Empty(preview.Options ?? []);
+    }
 }

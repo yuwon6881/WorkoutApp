@@ -7,8 +7,19 @@ import type { FilledInputs } from './liveAdjustmentAim';
 export type ManualField = 'weightKg' | 'reps' | 'rpe' | 'rir';
 export type ManualFieldsLog = Map<string, Set<ManualField>>;
 
-/** Original effort and rep text saved when a set switches to AMRAP, restored when switching back. */
-export type PriorAmrapTargets = Pick<SetPrescription, 'targetRpe' | 'rir' | 'rpeSource' | 'repsText'>;
+/** Original targets saved when switching to or from AMRAP, restored verbatim when switching back. */
+export type PriorAmrapTargets = {
+  direction?: 'fromNonAmrap' | 'fromAmrap';
+  targetRpe: SetPrescription['targetRpe'];
+  rir?: SetPrescription['rir'];
+  rpeSource?: SetPrescription['rpeSource'];
+  repsText?: SetPrescription['repsText'];
+  repMin?: SetPrescription['repMin'];
+  repMax?: SetPrescription['repMax'];
+  repsSource?: SetPrescription['repsSource'];
+  notes?: SetPrescription['notes'];
+  originIndex?: number;
+};
 export type AmrapTargetsLog = Map<string, PriorAmrapTargets>;
 
 /** Who wrote each pending set's inputs: the live adjustment's last fill, a load copied from an
