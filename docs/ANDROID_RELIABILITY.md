@@ -25,6 +25,10 @@ The activity handles renderer termination separately from network errors. It det
 
 Native Back consumes app-owned history and top sheets. At the document root it calls `App.minimizeApp()`, preserving the activity and workout. A new document establishes its own history boundary so authentication and notification entry cannot reopen obsolete WebView entries.
 
+## Returning from sign-in
+
+Android does not offer the target of a redirect to `shouldInterceptRequest`, so the redirect that ends a Fitness Account sign-in would load the website's page, whose scripts the APK does not hold, and the opening logo would stay up. `BundledPages` reopens such an app page as its own navigation, which the APK answers.
+
 ## Installed version
 
 Settings end with an About card naming the web version and, in the Android app, the APK version and build. There is no in-app diagnostics disclosure or update check.
