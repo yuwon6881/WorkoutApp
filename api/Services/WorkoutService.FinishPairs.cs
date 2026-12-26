@@ -64,20 +64,22 @@ public sealed partial class WorkoutService
             .ThenBy(c => c.Letters[0], StringComparer.Ordinal)
             .ToList();
 
+        var byDay = rows.ToLookup(r => r.TemplateId);
         var reviews = new List<PairReview>();
         foreach (var component in components)
         {
             var source = component.Members.Select(e => rows.SingleOrDefault(r => r.Id == e.SourceTemplateExerciseId)).ToList();
             if (source.Any(r => r == null)) continue;
             var home = days.Single(d => d.Id == source[0]!.TemplateId);
+            var otherDays = OtherDays(home, days, byDay);
             var targets = new List<FinishTarget>();
             var writes = new Dictionary<Guid, Dictionary<Guid, string>>();
             foreach (var day in days.OrderBy(d => d.Week).ThenBy(d => d.Position))
             {
                 if (day.Week < home.Week || day.Week == home.Week && day.Position <= home.Position || locks.IsLocked(day)) continue;
                 var same = !string.IsNullOrWhiteSpace(home.RepeatGroup) && home.RepeatGroup == day.RepeatGroup;
-                // A different linked workout day is never paired by movement name: the same rule as every other finish change.
-                if (!same && !string.IsNullOrWhiteSpace(home.RepeatGroup) && !string.IsNullOrWhiteSpace(day.RepeatGroup)) continue;
+                // A different workout day is never paired by movement name: the same rule as every other finish change.
+                if (otherDays.Contains(day.Id)) continue;
                 var slots = rows.Where(r => r.TemplateId == day.Id).ToList();
                 var mapped = new Dictionary<Guid, string>();
                 var labels = new List<string>();
@@ -99,7 +101,7 @@ public sealed partial class WorkoutService
                 var skip = mapped.Count != component.Members.Count || slots.Any(r => !mapped.ContainsKey(r.Id) && occupied.Contains(SupersetGroupLetter(r.SequenceGroup)));
                 if (skip && !same) continue;
                 if (!skip) writes.Add(day.Id, mapped);
-                targets.Add(new(day.Id, $"Week {day.Week} · {day.Name} · " + (skip ? "ambiguous or conflicting pairing" : string.Join(", ", labels)), repeat, skip));
+                targets.Add(new(day.Id, $"Week {day.Week} · {day.Name} · " + (skip ? "ambiguous or conflicting pairing" : string.Join(", ", labels)), repeat, skip, Week: day.Week, Workout: day.Name));
             }
             var key = $"pairs/{reviews.Count}";
             var label = component.Letters.Count > 0 ? $"Superset {string.Join(" & ", component.Letters)} changes" : "Superset changes";

@@ -48,6 +48,15 @@ internal static class ExerciseSlots
         return numbered.Success ? $"Block {numbered.Groups["number"].Value}" : value;
     }
 
+    /// Whether two days are the same workout when neither carries a repeat group: the same title
+    /// (ignoring week numbers) and at least half of their movements in common.
+    public static bool SameDay(string? name, IEnumerable<string> movements, string? otherName, IEnumerable<string> otherMovements)
+    {
+        if (DayIdentity(name) != DayIdentity(otherName)) return false;
+        var (one, other) = (movements.ToHashSet(), otherMovements.ToHashSet());
+        return one.Count > 0 && one.Intersect(other).Count() * 2 >= one.Union(other).Count();
+    }
+
     /// A day's name without the week it falls in. "Week 3 day 2" is the same session as "Week 4
     /// day 2", so the week a title carries must not split one recurring slot into one per week.
     private static string DayIdentity(string? name)

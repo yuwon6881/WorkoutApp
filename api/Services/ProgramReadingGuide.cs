@@ -20,8 +20,8 @@ internal static class ProgramReadingGuide
           {"weeks":[1,2,3],"name":"Upper A","block":"Block 1","phase":"Build","repeatGroup":"upper-a","exercises":[
             {"sourceName":"Bench press","repeatRole":"bench","notes":"Pause the first rep.","substitutions":["Dumbbell press"],"sets":[
               {"type":"warmup","count":2},{"count":3,"repMin":6,"repMax":8,"rir":"2","restSeconds":180}]},
-            {"sourceName":"Cable row","sequenceGroup":"A","sets":[{"count":3,"repMin":10,"repMax":12,"targetRpe":8,"restSeconds":90}]},
-            {"sourceName":"Face pull","sequenceGroup":"A","sets":[{"count":3,"repsText":"AMRAP","type":"amrap","restText":"1-2 min"}]}]},
+            {"sourceName":"Cable row","repeatRole":"cable-row","sequenceGroup":"A","sets":[{"count":3,"repMin":10,"repMax":12,"targetRpe":8,"restSeconds":90}]},
+            {"sourceName":"Face pull","repeatRole":"face-pull","sequenceGroup":"A","sets":[{"count":3,"repsText":"AMRAP","type":"amrap","restText":"1-2 min"}]}]},
           {"weeks":[1,2,3],"name":"Rest","isRestDay":true,"exercises":[]}]}}
         """;
 
@@ -56,7 +56,7 @@ internal static class ProgramReadingGuide
         Document
         - Root: version ({{{ProgramDocumentLimits.Version}}}), program, requestId (a new UUID for each program; repeat it when you retry, so a lost reply cannot create two) and optional keepAsWritten. The Idempotency-Key header can carry the same UUID instead of requestId.
         - program: name, days and optional sourceWeekDays.
-        - day: week or weeks, name, exercises, and optional focus, notes, block, phase, isRestDay, repeatGroup. A rest day has an empty exercises list.
+        - day: week or weeks, name, exercises, repeatGroup (required on training days in programs longer than a week), and optional focus, notes, block, phase, isRestDay. A rest day has an empty exercises list.
         - exercise: sourceName, sets, and optional exerciseId, rememberLink, notes, sequenceGroup, substitutions, restSeconds, demoUrl, demoLinks, repeatRole.
         - set: any of count, type, repMin, repMax, targetRpe, rir, restSeconds, tempo, loadText, notes, repsText, restText. Leave out what the source does not say.
         - Limits: {{{ProgramDocumentLimits.MaxDays}}} days counting repeats, {{{ProgramDocumentLimits.MaxWeek}}} weeks, 40 exercises a day, {{{ProgramDocumentLimits.MaxSetsPerExercise}}} sets an exercise, {{{Validation.MaxSubstitutions}}} substitutions. Characters: name 120, sourceName 160, exercise notes 1000, day notes 2000, set notes 400, repsText 40, restText 24, tempo 24, loadText 60, sequenceGroup 8.
@@ -68,7 +68,13 @@ internal static class ProgramReadingGuide
         - A cycle longer than seven days, rest days included, is one week with sourceWeekDays set to its length (up to {{{ProgramDocumentLimits.MaxCycleDays}}}).
         - Add a rest day only where the source prints or describes one. A day with any exercise, such as mobility work, is a training day.
         - Include deload, test and optional weeks as printed, and write Optional in the day name or exercise notes.
-        - repeatGroup names the same training day across weeks when its details change, such as upper-a in weeks 1, 3 and 5. Inside a group, give each exercise a repeatRole that always means the same movement. Leave both out when you are not sure, and on deload, test and other exceptional days: a change to a linked day can be carried to every day of its group.
+        - repeatGroup says which training day a day is, and every training day needs one in a program longer than a week. When the user replaces an exercise, the app follows it to the next time that day comes.
+        - Same repeatGroup in every week the day comes back, also when its sets, reps or exercises change and when it skips weeks. Example: push, pull, legs in weeks 1, 3, 5 and upper, lower in weeks 2, 4, 6.
+        - Go by what the day trains, not by its number: "Day 1" can be push in week 1 and upper in week 2. Two different push days in a week are push-a and push-b.
+        - A day that does not come back, such as a test day, gets a name of its own. So does a deload day, such as push-deload.
+        - If the source does not make clear which days are the same, ask the user.
+        - repeatRole names an exercise's place in its group. Give every exercise one, the same one every week. An exercise on a day twice needs one for each, such as bench-top-set and bench-back-off. Never one repeatRole for two different exercises.
+        - Within a repeatGroup, write an exercise's name the same way every week, using the first spelling, even when the source varies it.
 
         Exercises and sets
         - "X or Y", or a printed substitution list: the first movement is the exercise, with only its own name in sourceName, and the others go in substitutions. The app has its own swap button, so do not repeat them in notes; only those past the limit go there.

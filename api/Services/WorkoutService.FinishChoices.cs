@@ -20,6 +20,15 @@ public sealed partial class WorkoutService
     private static List<(int Index, string Field)> OwnProgression(PlanEdit edit, TemplateExercise row)
         => edit.Sets.OwnProgression(SourceSets(edit), Json.Read<List<SetPrescription>>(row.SetsJson));
 
+    private static HashSet<Guid> OtherDays(WorkoutTemplate source, List<WorkoutTemplate> days, ILookup<Guid, TemplateExercise> byDay)
+    {
+        IEnumerable<string> Movements(WorkoutTemplate d) => byDay[d.Id].Select(r => ExerciseSlots.MovementKey(r.SourceName, r.Id));
+        bool Linked(WorkoutTemplate d) => !string.IsNullOrWhiteSpace(source.RepeatGroup) && !string.IsNullOrWhiteSpace(d.RepeatGroup);
+        var same = days.Where(d => d.Id != source.Id && (Linked(d) ? d.RepeatGroup == source.RepeatGroup
+            : ExerciseSlots.SameDay(source.Name, Movements(source), d.Name, Movements(d)))).Select(d => d.Id).ToHashSet();
+        return days.Where(d => d.Id != source.Id && !same.Contains(d.Id) && (Linked(d) || same.Count > 0)).Select(d => d.Id).ToHashSet();
+    }
+
     private static IEnumerable<(PlanEdit edit, FinishOption option)> Choices(List<PlanEdit> edits,
         List<WorkoutTemplate> days, List<TemplateExercise> rows, ProgramLockState locks)
     {
@@ -29,6 +38,10 @@ public sealed partial class WorkoutService
             var home = original.Home;
             var source = original.Day;
             var homeKey = ExerciseSlots.MovementKey(home.SourceName, home.Id);
+            var otherDays = OtherDays(source, days, byDay);
+            var sourceSameMovement = byDay[source.Id].OrderBy(r => r.Position)
+                .Where(r => ExerciseSlots.MovementKey(r.SourceName, r.Id) == homeKey).ToList();
+            var sourceOrder = sourceSameMovement.Count > 1 ? sourceSameMovement.FindIndex(r => r.Id == home.Id) : -1;
             foreach (var (field, edit, description) in Parts(original))
             {
                 var targets = new List<FinishTarget>();
@@ -44,16 +57,17 @@ public sealed partial class WorkoutService
                     bool Role(TemplateExercise r) => !string.IsNullOrWhiteSpace(home.RepeatRole) && r.RepeatRole == home.RepeatRole;
                     var unique = same && slots.Count(Role) == 1 && byDay[source.Id].Count(Role) == 1;
                     if (same && !string.IsNullOrWhiteSpace(home.RepeatRole) && !slots.Any(Role))
-                        targets.Add(new(day.Id, label + " · no matching exercise", false, true, Reason: "This day has no exercise linked to this one."));
+                        targets.Add(new(day.Id, label + " · no matching exercise", false, true, Reason: "This day has no exercise linked to this one.", Week: day.Week, Workout: day.Name));
+                    var targetSameMovement = slots.Where(r => ExerciseSlots.MovementKey(r.SourceName, r.Id) == homeKey).ToList();
                     foreach (var row in slots)
                     {
                         var sameMovement = ExerciseSlots.MovementKey(row.SourceName, row.Id) == homeKey;
                         var rowLabel = $"{label} · {row.SourceName} (exercise {slots.IndexOf(row) + 1})";
-                        if (linked && !same)
+                        if (otherDays.Contains(day.Id))
                         {
                             if (!sameMovement) continue;
                             if (specific) { excluded.Add($"{rowLabel}: a different workout day"); continue; }
-                            targets.Add(Target(edit, row, rowLabel + " · different workout day", false));
+                            targets.Add(Target(edit, row, day, rowLabel + " · different workout day", false));
                             continue;
                         }
                         if (same && Role(row) && !sameMovement)
@@ -68,8 +82,13 @@ public sealed partial class WorkoutService
                         }
                         if (!sameMovement) continue;
                         var repeat = unique && Role(row);
+                        if (sourceOrder >= 0 && !repeat && targetSameMovement.FindIndex(r => r.Id == row.Id) != sourceOrder)
+                        {
+                            excluded.Add($"{rowLabel}: a different job on this day");
+                            continue;
+                        }
                         if (same && Role(row) && !unique) rowLabel += " · linked twice on one day";
-                        targets.Add(Target(edit, row, rowLabel, repeat));
+                        targets.Add(Target(edit, row, day, rowLabel, repeat));
                     }
                 }
                 yield return (edit, new($"{home.Id}/{field}", home.SourceName + " · " + description, targets,
@@ -78,18 +97,18 @@ public sealed partial class WorkoutService
         }
     }
 
-    private static FinishTarget Target(PlanEdit edit, TemplateExercise row, string label, bool repeat)
+    private static FinishTarget Target(PlanEdit edit, TemplateExercise row, WorkoutTemplate day, string label, bool repeat)
     {
         if (edit.Sets.Changed && !Fits(edit, row))
-            return new(row.Id, label, repeat, true, Reason: "Its set plan differs, so these set changes would land on a set with another job.");
+            return new(row.Id, label, repeat, true, Reason: "Its set plan differs, so these set changes would land on a set with another job.", Week: day.Week, Workout: day.Name);
         var own = edit.Sets.Changed ? OwnProgression(edit, row) : [];
         if (own.Count > 0)
         {
             var target = Json.Read<List<SetPrescription>>(row.SetsJson)[own[0].Index];
             return new(row.Id, label, repeat, true, Change: $"Set {own[0].Index + 1} stays {Planned(target)}",
-                Reason: "It plans its own reps, load or effort, so the program's progression is kept.");
+                Reason: "It plans its own reps, load or effort, so the program's progression is kept.", Week: day.Week, Workout: day.Name);
         }
-        return new(row.Id, label, repeat, false, Change: Proposed(edit, row));
+        return new(row.Id, label, repeat, false, Change: Proposed(edit, row), Week: day.Week, Workout: day.Name);
     }
 
     /// The target's current value next to the one it would get.

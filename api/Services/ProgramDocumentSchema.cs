@@ -20,7 +20,7 @@ internal static class ProgramDocumentSchema
         ["alternativeGroups"] = "A document holds one version of the program. Ask the user which version to follow, then send only its days.",
         ["uncertainty"] = "Ask the user about an unclear detail. If it stays unclear, say so in notes, starting with \"Check:\".",
         ["warmup"] = "Mark a warm-up set with \"type\": \"warmup\".",
-        ["repeatUncertain"] = "Leave repeatGroup out when you are not sure that a day repeats another."
+        ["repeatUncertain"] = "Ask the user whether the days are the same training day, then give both days a repeatGroup."
     };
 
     private static readonly Shape Set = new("set", Fields(

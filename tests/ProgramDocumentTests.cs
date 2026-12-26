@@ -86,10 +86,10 @@ public sealed class ProgramDocumentTests
         const string squat = """{"sourceName":"Squat","sets":[{"repMin":5,"repMax":5,"targetRpe":8,"restSeconds":120}]}""";
         // Grouped by weekday, so the second block's weeks come before the first block's second day.
         var program = await Created(h, ProgramDocumentFixture.Program(string.Join(",",
-            $$"""{"weeks":[1,2],"name":"Bench","block":"Block 1","exercises":[{{bench}}]}""",
-            $$"""{"weeks":[3,4],"name":"Bench","block":"Block 2","exercises":[{{bench}}]}""",
-            $$"""{"weeks":[1,2],"name":"Squat","block":"Block 1","exercises":[{{squat}}]}""",
-            $$"""{"weeks":[3,4],"name":"Squat","block":"Block 2","exercises":[{{squat}}]}""")));
+            $$"""{"weeks":[1,2],"name":"Bench","repeatGroup":"bench","block":"Block 1","exercises":[{{bench}}]}""",
+            $$"""{"weeks":[3,4],"name":"Bench","repeatGroup":"bench","block":"Block 2","exercises":[{{bench}}]}""",
+            $$"""{"weeks":[1,2],"name":"Squat","repeatGroup":"squat","block":"Block 1","exercises":[{{squat}}]}""",
+            $$"""{"weeks":[3,4],"name":"Squat","repeatGroup":"squat","block":"Block 2","exercises":[{{squat}}]}""")));
 
         Assert.Equal(4, program.Weeks);
         Assert.Equal(["1 Bench", "1 Squat", "2 Bench", "2 Squat", "3 Bench", "3 Squat", "4 Bench", "4 Squat"],
@@ -220,7 +220,7 @@ public sealed class ProgramDocumentTests
         const string exercise = """
         {"sourceName":"Bench press","notes":"Take all sets and go to failure.","sets":[{"type":"warmup","count":2},{"repMin":8,"repMax":10,"rir":"2","restSeconds":120,"count":3}]}
         """;
-        var document = ProgramDocumentFixture.Program($$"""{"weeks":[1,2,3],"name":"A","exercises":[{{exercise}}]}""");
+        var document = ProgramDocumentFixture.Program($$"""{"weeks":[1,2,3],"name":"A","repeatGroup":"a","exercises":[{{exercise}}]}""");
         var refused = await h.Documents().Create(document, Guid.NewGuid(), default);
 
         Assert.Null(refused.Created);
@@ -264,5 +264,63 @@ public sealed class ProgramDocumentTests
         Assert.Contains(expected, error!.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(await h.Programs.List(default));
         Assert.Empty(await h.Db.Receipts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Multi_week_programs_require_repeat_group_on_every_training_day_with_week_and_weeks()
+    {
+        await using var h = await Ready();
+        const string ex = """{"sourceName":"Bench press","sets":[{"repMin":6,"repMax":8}]}""";
+        var byWeek = new List<string>();
+        for (var week = 1; week <= 6; week++)
+            byWeek.Add(week % 2 == 1
+                ? $$"""{"week":{{week}},"name":"Push","exercises":[{{ex}}]}"""
+                : $$"""{"week":{{week}},"name":"Upper","exercises":[{{ex}}]}""");
+        byWeek.Add("""{"week":1,"name":"Rest","isRestDay":true,"exercises":[]}""");
+
+        var refusedWeek = await h.Documents().Check(ProgramDocumentFixture.Program(string.Join(",", byWeek)), default);
+        Assert.False(refusedWeek.Ready);
+        Assert.Equal(
+            Enumerable.Range(0, 6).Select(i => $"$.program.days[{i}].repeatGroup"),
+            refusedWeek.Errors.Select(e => e.Path));
+        Assert.Contains("Say which training day Push is.", refusedWeek.Errors[0].Message);
+
+        var byWeeks = string.Join(",",
+            $$"""{"weeks":[1,3,5],"name":"Push","exercises":[{{ex}}]}""",
+            $$"""{"weeks":[2,4,6],"name":"Upper","exercises":[{{ex}}]}""",
+            """{"weeks":[1,2,3,4,5,6],"name":"Rest","isRestDay":true,"exercises":[]}""");
+        var refusedWeeks = await h.Documents().Check(ProgramDocumentFixture.Program(byWeeks), default);
+        Assert.False(refusedWeeks.Ready);
+        Assert.Equal(["$.program.days[0].repeatGroup", "$.program.days[1].repeatGroup"], refusedWeeks.Errors.Select(e => e.Path));
+
+        var labelled = string.Join(",",
+            $$"""{"weeks":[1,3,5],"name":"Push","repeatGroup":"push","exercises":[{{ex}}]}""",
+            $$"""{"weeks":[2,4,6],"name":"Upper","repeatGroup":"upper","exercises":[{{ex}}]}""",
+            """{"weeks":[1,2,3,4,5,6],"name":"Rest","isRestDay":true,"exercises":[]}""");
+        var created = await Created(h, ProgramDocumentFixture.Program(labelled));
+        Assert.Equal(6, created.Weeks);
+
+        var oneWeek = await Created(h, ProgramDocumentFixture.Program($$"""{"week":1,"name":"Push","exercises":[{{ex}}]}"""));
+        Assert.Equal(1, oneWeek.Weeks);
+    }
+
+    [Fact]
+    public async Task Duplicate_movement_on_a_multi_week_day_requires_repeat_role_on_each_row()
+    {
+        await using var h = await Ready();
+        const string bench = """{"sourceName":"Bench press","sets":[{"repMin":6,"repMax":8}]}""";
+        var missing = ProgramDocumentFixture.Program(
+            $$"""{"weeks":[1,2],"name":"Push","repeatGroup":"push","exercises":[{{bench}},{{bench}}]}""");
+        var refused = await h.Documents().Check(missing, default);
+        Assert.False(refused.Ready);
+        Assert.Equal(
+            ["$.program.days[0].exercises[0].repeatRole", "$.program.days[0].exercises[1].repeatRole"],
+            refused.Errors.Select(e => e.Path));
+        Assert.Contains("Bench press is on this day more than once.", refused.Errors[0].Message);
+
+        var ok = ProgramDocumentFixture.Program(
+            """{"weeks":[1,2],"name":"Push","repeatGroup":"push","exercises":[{"sourceName":"Bench press","repeatRole":"bench-top-set","sets":[{"repMin":6,"repMax":8}]},{"sourceName":"Bench press","repeatRole":"bench-back-off","sets":[{"repMin":8,"repMax":10}]}]}""");
+        var created = await Created(h, ok);
+        Assert.Equal(2, created.Weeks);
     }
 }

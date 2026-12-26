@@ -207,4 +207,159 @@ public sealed class RecurrenceFinishTests
         Assert.Equal(12, Assert.Single(delta.Appended).RepMin);
         Assert.Empty(delta.Patches);
     }
+
+    private static List<FinishTarget> OfferedTargets(FinishOption option)
+    {
+        var eligible = option.Targets.Where(t => !t.Skipped).ToList();
+        var repeats = eligible.Where(t => t.Repeat).ToList();
+        if (repeats.Count > 0) return repeats;
+        if (option.Targets.Any(t => t.Repeat)) return [];
+        return eligible.Where(t => !t.Label.Contains("· different workout day")).ToList();
+    }
+
+    [Theory]
+    [InlineData("labelled")]
+    [InlineData("unlabelled-names")]
+    [InlineData("unlabelled-same-name")]
+    public async Task Replacing_bench_on_push_reaches_only_weeks_three_and_five_then_week_five(string mode)
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(
+            new SeedExercise("bench", "Bench Press", "Chest", "Barbell", null),
+            new SeedExercise("incline", "Incline Press", "Chest", "Barbell", null),
+            new SeedExercise("ohp", "Overhead Press", "Shoulders", "Barbell", null),
+            new SeedExercise("lat", "Lateral Raise", "Shoulders", "Dumbbell", null),
+            new SeedExercise("tri", "Tricep Pushdown", "Triceps", "Cable", null),
+            new SeedExercise("row", "Barbell Row", "Back", "Barbell", null),
+            new SeedExercise("pull", "Pull-Up", "Back", "Bodyweight", null),
+            new SeedExercise("curl", "Bicep Curl", "Biceps", "Dumbbell", null));
+        async Task<TemplateExerciseInput> Ex(string slug, string name, string? role = null)
+            => Harness.Exercise(await h.ExerciseId(slug), name, Harness.Set(8, 10)) with { RepeatRole = mode == "labelled" ? role : null };
+
+        var days = new List<ProgramWorkoutInput>();
+        for (var week = 1; week <= 6; week++)
+        {
+            if (week % 2 == 1)
+                days.Add(new(week, mode == "unlabelled-same-name" ? "Day 1" : "Push", null, null,
+                    [await Ex("bench", "Bench Press", "bench"), await Ex("ohp", "Overhead Press", "ohp"),
+                     await Ex("lat", "Lateral Raise", "lat"), await Ex("tri", "Tricep Pushdown", "tri")],
+                    RepeatGroup: mode == "labelled" ? "push" : null));
+            else
+                days.Add(new(week, mode == "unlabelled-same-name" ? "Day 1" : "Upper", null, null,
+                    [await Ex("bench", "Bench Press", "bench"), await Ex("row", "Barbell Row", "row"),
+                     await Ex("pull", "Pull-Up", "pull"), await Ex("curl", "Bicep Curl", "curl")],
+                    RepeatGroup: mode == "labelled" ? "upper" : null));
+        }
+        var program = await h.Programs.Create(new ProgramInput("PPL/UL", days), true, null, default);
+        var inclineId = await h.ExerciseId("incline");
+        var benchId = await h.ExerciseId("bench");
+
+        async Task<FinishOption> ReplaceBench(int week, Guid replacementId, string replacementName, bool finishWithTargets)
+        {
+            var day = program.Workouts.Single(d => d.Week == week);
+            var s = await h.Workouts.Start(day.Id, null, default);
+            var bench = s.Exercises[0];
+            var swapped = await h.Workouts.Swap(s.Id, new SessionSubstitutionInput(bench.Id, replacementId, replacementName, s.Revision, null), default);
+            var ex = swapped.Exercises[0];
+            var saved = await h.Workouts.Save(s.Id, new SessionInput(null, [
+                new SessionExerciseInput(ex.ExerciseId, ex.Name, ex.Note, ex.Prescription, Logged(ex), Id: ex.Id),
+                .. swapped.Exercises.Skip(1).Select(o => new SessionExerciseInput(o.ExerciseId, o.Name, o.Note, o.Prescription, Logged(o), Id: o.Id))
+            ], swapped.Revision, null), default);
+            var preview = await h.Workouts.PreviewFinishPlan(saved.Id, default);
+            var option = Assert.Single(preview.Options!, o => o.Key.EndsWith("/swap"));
+            if (finishWithTargets)
+            {
+                var ids = OfferedTargets(option).Select(t => t.Id).ToList();
+                await h.Workouts.Finish(saved.Id, saved.Revision, default,
+                    planUpdate: new FinishPlanUpdateInput("selected", preview.ChangesHash, preview.ProgramRevision, preview.DayRevisions,
+                        new Dictionary<string, List<Guid>> { [option.Key] = ids }));
+            }
+            else await h.Workouts.Finish(saved.Id, saved.Revision, default);
+            return option;
+        }
+
+        var firstSwap = await ReplaceBench(1, inclineId, "Incline Press", finishWithTargets: true);
+        var firstTargets = OfferedTargets(firstSwap);
+        Assert.Equal([3, 5], firstTargets.Select(t => t.Week));
+        var expectedName = mode == "unlabelled-same-name" ? "Day 1" : "Push";
+        Assert.All(firstTargets, t => Assert.Equal(expectedName, t.Workout));
+
+        // Finish week 2 so week 3 is the current program week.
+        var week2Day = program.Workouts.Single(d => d.Week == 2);
+        var week2Session = await h.Workouts.Start(week2Day.Id, null, default);
+        var week2Saved = await h.Workouts.Save(week2Session.Id, new SessionInput(null,
+            week2Session.Exercises.Select(o => new SessionExerciseInput(o.ExerciseId, o.Name, o.Note, o.Prescription, Logged(o), Id: o.Id)).ToList(),
+            week2Session.Revision, null), default);
+        await h.Workouts.Finish(week2Session.Id, week2Saved.Revision, default);
+
+        var secondSwap = await ReplaceBench(3, benchId, "Bench Press", finishWithTargets: false);
+        var secondTargets = OfferedTargets(secondSwap);
+        Assert.Equal([5], secondTargets.Select(t => t.Week));
+        Assert.All(secondTargets, t => Assert.Equal(expectedName, t.Workout));
+    }
+
+    [Fact]
+    public async Task Unlabelled_duplicate_bench_on_push_replaces_only_the_same_order_row()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(
+            new SeedExercise("bench", "Bench Press", "Chest", "Barbell", null),
+            new SeedExercise("incline", "Incline Press", "Chest", "Barbell", null),
+            new SeedExercise("row", "Barbell Row", "Back", "Barbell", null));
+        var benchId = await h.ExerciseId("bench");
+        var inclineId = await h.ExerciseId("incline");
+        var rowId = await h.ExerciseId("row");
+        TemplateExerciseInput Bench() => Harness.Exercise(benchId, "Bench Press", Harness.Set(8, 10));
+        TemplateExerciseInput Row() => Harness.Exercise(rowId, "Barbell Row", Harness.Set(8, 10));
+        var program = await h.Programs.Create(new ProgramInput("Dup", [
+            new(1, "Push", null, null, [Bench(), Bench()]),
+            new(2, "Pull", null, null, [Row()]),
+            new(3, "Push", null, null, [Bench(), Bench()]),
+            new(4, "Pull", null, null, [Row()]),
+            new(5, "Push", null, null, [Bench(), Bench()])
+        ]), true, null, default);
+
+        var s = await h.Workouts.Start(program.Workouts.Single(d => d.Week == 1).Id, null, default);
+        var swapped = await h.Workouts.Swap(s.Id, new SessionSubstitutionInput(s.Exercises[0].Id, inclineId, "Incline Press", s.Revision, null), default);
+        var preview = await h.Workouts.PreviewFinishPlan(swapped.Id, default);
+        var option = Assert.Single(preview.Options!, o => o.Key.EndsWith("/swap"));
+        Assert.Equal([3, 5], option.Targets.Select(t => t.Week));
+        Assert.All(option.Targets, t => Assert.Contains("exercise 1", t.Label));
+        Assert.Equal(2, option.Excluded!.Count(line => line.Contains("exercise 2") && line.Contains("a different job on this day")));
+    }
+
+    [Fact]
+    public async Task Unlabelled_superset_change_on_push_never_reaches_upper_days()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Seed(
+            new SeedExercise("bench", "Bench Press", "Chest", "Barbell", null),
+            new SeedExercise("fly", "Cable Fly", "Chest", "Cable", null),
+            new SeedExercise("row", "Barbell Row", "Back", "Barbell", null));
+        var benchId = await h.ExerciseId("bench");
+        var flyId = await h.ExerciseId("fly");
+        var rowId = await h.ExerciseId("row");
+        TemplateExerciseInput Ex(Guid id, string name) => Harness.Exercise(id, name, Harness.Set(8, 10));
+        var program = await h.Programs.Create(new ProgramInput("Pairs", [
+            new(1, "Push", null, null, [Ex(benchId, "Bench Press"), Ex(flyId, "Cable Fly")]),
+            new(2, "Upper", null, null, [Ex(benchId, "Bench Press"), Ex(flyId, "Cable Fly"), Ex(rowId, "Barbell Row")]),
+            new(3, "Push", null, null, [Ex(benchId, "Bench Press"), Ex(flyId, "Cable Fly")]),
+            new(4, "Upper", null, null, [Ex(benchId, "Bench Press"), Ex(flyId, "Cable Fly"), Ex(rowId, "Barbell Row")]),
+            new(5, "Push", null, null, [Ex(benchId, "Bench Press"), Ex(flyId, "Cable Fly")])
+        ]), true, null, default);
+
+        var s = await h.Workouts.Start(program.Workouts.Single(d => d.Week == 1).Id, null, default);
+        var saved = await h.Workouts.Save(s.Id, new SessionInput(null,
+            s.Exercises.Select((e, i) => new SessionExerciseInput(e.ExerciseId, e.Name, e.Note, e.Prescription, Logged(e),
+                SequenceGroup: $"A{i + 1}", Id: e.Id)).ToList(),
+            s.Revision, null), default);
+        var preview = await h.Workouts.PreviewFinishPlan(saved.Id, default);
+        var pair = Assert.Single(preview.Options!, o => o.Key.StartsWith("pairs/"));
+        Assert.Equal([3, 5], pair.Targets.Select(t => t.Week));
+        Assert.All(pair.Targets, t => Assert.Equal("Push", t.Workout));
+        Assert.DoesNotContain(pair.Targets, t => t.Label.Contains("Upper"));
+    }
 }

@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import type { FinishPlanUpdate } from './useFinishPlanUpdate';
 import type { FinishPlanOption, FinishPlanTarget } from '../lib/finishPlanContract';
-import { applicableOptions, selectionPreview } from '../lib/finishPlanSelection';
+import { applicableOptions, selectionPreview, targetWorkoutsSummary } from '../lib/finishPlanSelection';
 import './ExerciseScopeOptions.css';
 import { CardFeedback } from './ui/CardFeedback';
 import {InlineError} from './ui/InlineError';
@@ -13,6 +13,7 @@ function OptionReview({ option, targets, ids, choose }: {
   choose: (ids: string[]) => void;
 }) {
   const updating = ids.length > 0;
+  const { count, summary } = targetWorkoutsSummary(targets);
   return <fieldset className="exercise-scope-options finish-plan-option">
     <legend>{option.label}</legend>
     <label className="checkbox-row exercise-scope-option">
@@ -21,7 +22,10 @@ function OptionReview({ option, targets, ids, choose }: {
     </label>
     <label className="checkbox-row exercise-scope-option">
       <input type="radio" name={option.key} checked={updating} onChange={() => choose(targets.map(t => t.id))} />
-      <span>Matching future workouts · {targets.length}</span>
+      <span>
+        Matching future workouts · {count}
+        {summary && <small>{summary}</small>}
+      </span>
     </label>
   </fieldset>;
 }

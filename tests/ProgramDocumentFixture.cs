@@ -13,8 +13,12 @@ internal static class ProgramDocumentFixture
     public static string Program(string daysJson, string programName = "Hypertrophy block", string extra = "")
         => $$$"""{"version":2,"program":{"name":"{{{programName}}}"{{{extra}}},"days":[{{{daysJson}}}]}}""";
 
-    public static string Day(int week, string exercises = BenchExercise, string name = "Day A", string extra = "")
-        => $$"""{"week":{{week}},"name":"{{name}}"{{extra}},"exercises":[{{exercises}}]}""";
+    public static string Day(int week, string exercises = BenchExercise, string name = "Day A", string extra = "", string? repeatGroup = null)
+    {
+        var group = repeatGroup ?? name;
+        var groupJson = group.Length > 0 ? $",\"repeatGroup\":\"{group}\"" : "";
+        return $$"""{"week":{{week}},"name":"{{name}}"{{groupJson}}{{extra}},"exercises":[{{exercises}}]}""";
+    }
 
     /// One training day holding the given exercises, in a one-week program.
     public static string OneDay(string exercises = BenchExercise, string programName = "Hypertrophy block")

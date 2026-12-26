@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FinishPlanOption } from './finishPlanContract';
-import { applicableOptions, applicableTargets, selectionConflicts, selectionInput, selectionPreview } from './finishPlanSelection';
+import { applicableOptions, applicableTargets, selectionConflicts, selectionInput, selectionPreview, targetWorkoutsSummary } from './finishPlanSelection';
 
 const option = (key: string, label: string, targets: [string, string][]): FinishPlanOption => ({
   key, label, targets: targets.map(([id, change]) => ({ id, label: `Week 3 · ${id}`, repeat: true, skipped: false, change }))
@@ -60,5 +60,36 @@ describe('finish review selection', () => {
     expect(applicableTargets(unlinked).map(t => t.id)).toEqual(['r4']);
     expect(applicableOptions([allSkipped, differentDayOnly, linkedWithOther, unlinked]).map(item => item.option.key))
       .toEqual(['bench/note', 'row/rest']);
+  });
+
+  it('summarizes distinct workout counts and names for the finish choice', () => {
+    expect(targetWorkoutsSummary([
+      { id: 'r1', label: 'Week 3 · Push · Bench', repeat: true, skipped: false, week: 3, workout: 'Push' },
+      { id: 'r2', label: 'Week 5 · Push · Bench', repeat: true, skipped: false, week: 5, workout: 'Push' }
+    ])).toEqual({ count: 2, summary: 'Push in weeks 3 and 5' });
+
+    expect(targetWorkoutsSummary([
+      { id: 'r1', label: 'Week 3 · Push · Bench 1', repeat: false, skipped: false, week: 3, workout: 'Push' },
+      { id: 'r2', label: 'Week 3 · Push · Bench 2', repeat: false, skipped: false, week: 3, workout: 'Push' }
+    ])).toEqual({ count: 1, summary: 'Push in week 3' });
+
+    expect(targetWorkoutsSummary([
+      { id: '1', label: 'a', repeat: false, skipped: false, week: 2, workout: 'Push' },
+      { id: '2', label: 'b', repeat: false, skipped: false, week: 2, workout: 'Pull' },
+      { id: '3', label: 'c', repeat: false, skipped: false, week: 2, workout: 'Legs' },
+      { id: '4', label: 'd', repeat: false, skipped: false, week: 2, workout: 'Upper' }
+    ])).toEqual({ count: 4, summary: 'Push in week 2, Pull in week 2, Legs in week 2, Upper in week 2' });
+
+    expect(targetWorkoutsSummary([
+      { id: '1', label: 'a', repeat: false, skipped: false, week: 2, workout: 'Push' },
+      { id: '2', label: 'b', repeat: false, skipped: false, week: 2, workout: 'Pull' },
+      { id: '3', label: 'c', repeat: false, skipped: false, week: 2, workout: 'Legs' },
+      { id: '4', label: 'd', repeat: false, skipped: false, week: 2, workout: 'Upper' },
+      { id: '5', label: 'e', repeat: false, skipped: false, week: 2, workout: 'Lower' }
+    ])).toEqual({ count: 5, summary: 'Push in week 2, Pull in week 2, Legs in week 2 and 2 more' });
+
+    expect(targetWorkoutsSummary([
+      { id: 'r1', label: 'Week 3 · Push', repeat: true, skipped: false }
+    ])).toEqual({ count: 1, summary: null });
   });
 });

@@ -48,7 +48,7 @@ test('a program an agent creates with a token arrives in the open app', async ({
   let programId: string | undefined;
   try {
     const document = { version: 2, requestId: randomUUID(), program: { name, days: [
-      { weeks: [1, 2], name: 'Push', exercises: [{ sourceName: 'Barbell bench press', sets: [{ count: 3, repMin: 6, repMax: 8, rir: '2' }] }] },
+      { weeks: [1, 2], name: 'Push', repeatGroup: 'push', exercises: [{ sourceName: 'Barbell bench press', sets: [{ count: 3, repMin: 6, repMax: 8, rir: '2' }] }] },
       { weeks: [1, 2], name: 'Rest', isRestDay: true, exercises: [] }
     ] } };
     const checked = await (await agent.post('/api/personal-api/programs/check', { data: document })).json();

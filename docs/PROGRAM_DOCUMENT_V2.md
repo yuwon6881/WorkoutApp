@@ -25,8 +25,8 @@ A creation needs a request ID: a GUID in `requestId`, or in the `Idempotency-Key
 The root holds `version` (2), `program`, and optional `requestId` and `keepAsWritten`. Unknown fields are refused rather than dropped, so a prescription cannot disappear silently. Fields of the retired version 1 each say what replaced them.
 
 - **Program**: `name`, `days`, optional `sourceWeekDays` (1–14) for a cycle that is not seven days.
-- **Day**: `week` or `weeks`, `name`, `exercises`, optional `focus`, `notes`, `block`, `phase`, `isRestDay`, `repeatGroup`. `weeks` repeats an identical day. Days keep the order they are sent in; rest days have no exercises. Weeks start at 1 and have no gaps.
-- **Exercise**: `sourceName`, `sets`, optional `exerciseId`, `rememberLink`, `notes`, `sequenceGroup`, `substitutions` (up to six), `restSeconds`, `demoUrl`, `demoLinks`, `repeatRole`.
+- **Day**: `week` or `weeks`, `name`, `exercises`, `repeatGroup` (required on training days in programs longer than a week), optional `focus`, `notes`, `block`, `phase`, `isRestDay`. `weeks` repeats an identical day. Days keep the order they are sent in; rest days have no exercises. Weeks start at 1 and have no gaps.
+- **Exercise**: `sourceName`, `sets`, optional `exerciseId`, `rememberLink`, `notes`, `sequenceGroup`, `substitutions` (up to six), `restSeconds`, `demoUrl`, `demoLinks`, `repeatRole` (required on each row when a movement appears more than once on a day in a multi-week program).
 - **Set**: optional `count`, `type`, `repMin`, `repMax`, `targetRpe`, `rir`, `restSeconds`, `tempo`, `loadText`, `notes`, `repsText`, `restText`. `count` repeats an identical set. A value the source does not state is left out and stays unknown.
 
 Limits: 8 MiB, 400 days after repeats, 104 weeks, 40 exercises a day, 24 sets an exercise. All saved-program limits apply as well.
@@ -38,7 +38,7 @@ Limits: 8 MiB, 400 days after repeats, 104 weeks, 40 exercises a day, 24 sets an
 - **Set types.** Capitals, spaces, hyphens and underscores in `type` are ignored. Printed `AMRAP` reps get the AMRAP type and a printed tempo gets the tempo type, unless another type is stated. Coaching that pauses every rep makes the working sets pause sets.
 - **Effort and rest.** An RPE below 6 is kept as reps in reserve, and the reply says so. A rest given only as text is read into seconds; a range gives the middle.
 - **Supersets.** Consecutive exercises that share a `sequenceGroup` are one superset; `A1` and `A2` read as group A. A group with one member is an error.
-- **Repeats.** `repeatGroup` and `repeatRole` link the same training day and movement across weeks. Links that cannot be told apart are dropped and reported in `notes`.
+- **Repeats.** `repeatGroup` says which training day a day is (required on every training day in a program longer than a week; ask the user when unsure) and `repeatRole` names each exercise's place inside that group (required when the same movement appears more than once on a day in a multi-week program). Links that cannot be told apart are dropped and reported in `notes`.
 
 ## Contradictions
 

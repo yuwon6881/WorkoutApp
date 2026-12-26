@@ -23,6 +23,7 @@ internal static class ProgramDocumentFindings
                 errors.Add(program.Day(weeks[index].First().LineId).Path,
                     $"{(missing.Count == 1 ? "Week" : "Weeks")} {string.Join(", ", missing)} {(missing.Count == 1 ? "has" : "have")} no days. Add the missing days, or renumber the weeks after them.");
         }
+        if (weeks.Count > 1) RepeatLabels(program.DocumentDays, errors);
         var limit = Math.Clamp(draft.SourceWeekDays ?? ProgramLimits.StandardDaysPerWeek, ProgramLimits.StandardDaysPerWeek, ProgramLimits.MaxDaysPerWeek);
         foreach (var week in weeks.Where(week => week.Count() > limit))
             errors.Add(program.Day(week.ElementAt(limit).LineId).Path, $"Week {week.Key} has {week.Count()} days, more than {limit}. Move the extra days to their own week, "
@@ -77,6 +78,21 @@ internal static class ProgramDocumentFindings
         var next = day.Exercises.IndexOf(exercise) + 1;
         return !string.IsNullOrWhiteSpace(exercise.SequenceGroup) && next < day.Exercises.Count
             && string.Equals(day.Exercises[next].SequenceGroup, exercise.SequenceGroup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void RepeatLabels(IReadOnlyList<ConvertedDay> days, ProgramDocumentErrors errors)
+    {
+        foreach (var day in days)
+        {
+            if (day.Draft.IsRestDay) continue;
+            if (string.IsNullOrWhiteSpace(day.Draft.RepeatGroup))
+                errors.Add($"{day.Path}.repeatGroup",
+                    $"Say which training day {day.Draft.Name} is. Give every week in which this day comes back the same repeatGroup, and a day that never comes back a name of its own.");
+            foreach (var group in day.Exercises.GroupBy(ex => ExerciseSlots.MovementKey(ex.Draft.SourceName, ex.Draft.LineId)).Where(g => g.Count() > 1))
+                foreach (var ex in group.Where(e => string.IsNullOrWhiteSpace(e.Draft.RepeatRole)))
+                    errors.Add($"{ex.Path}.repeatRole",
+                        $"{ex.Draft.SourceName} is on this day more than once. Give each one its own repeatRole, such as top-set and back-off, and use the same ones every week.");
+        }
     }
 
     private static string Sets(int count) => count == 1 ? "1 working set has" : $"{count} working sets have";

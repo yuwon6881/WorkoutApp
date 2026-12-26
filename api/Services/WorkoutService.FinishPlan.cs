@@ -8,7 +8,7 @@ namespace Workout.Api.Services;
 /// "program" scopes were retired because they matched by name and could reach unrelated days.
 public record FinishPlanUpdateInput(string Scope, string ChangesHash, int ProgramRevision, Dictionary<Guid, int> DayRevisions, Dictionary<string, List<Guid>>? Selected = null);
 /// Change names the target's current and proposed value; Reason says why a skipped row is left alone.
-public record FinishTarget(Guid Id, string Label, bool Repeat, bool Skipped, string? Change = null, string? Reason = null);
+public record FinishTarget(Guid Id, string Label, bool Repeat, bool Skipped, string? Change = null, string? Reason = null, int? Week = null, string? Workout = null);
 /// Source names the workout the change came from; Excluded names same-movement rows left out, and why.
 public record FinishOption(string Key, string Label, List<FinishTarget> Targets, string? Source = null, List<string>? Excluded = null);
 public record FinishPlanCounts(int Block, int Program);

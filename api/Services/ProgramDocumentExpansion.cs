@@ -8,6 +8,7 @@ internal sealed class ExpandedProgram
     private readonly Dictionary<Guid, ConvertedExercise> exercises = [];
 
     public required string Name { get; init; }
+    public IReadOnlyList<ConvertedDay> DocumentDays { get; private set; } = [];
     public List<DraftWorkout> Workouts { get; private set; } = [];
 
     public ConvertedDay Day(Guid lineId) => days[lineId];
@@ -20,7 +21,7 @@ internal sealed class ExpandedProgram
 
     public static ExpandedProgram From(DocumentProgram program, List<ConvertedDay> converted, ProgramDocumentErrors errors)
     {
-        var expanded = new ExpandedProgram { Name = program.Name };
+        var expanded = new ExpandedProgram { Name = program.Name, DocumentDays = converted };
         foreach (var day in converted)
         foreach (var week in day.Weeks)
         {

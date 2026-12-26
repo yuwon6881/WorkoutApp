@@ -53,3 +53,31 @@ export function selectionPreview(options: FinishPlanOption[], selected: Record<s
   }
   return [...byTarget.values()];
 }
+
+/// Distinct workout count and compact names for the finish choice, e.g. "Push in weeks 3 and 5".
+/// More than 4 workout names show the first 3 and "and N more".
+export function targetWorkoutsSummary(targets: FinishPlanTarget[]): { count: number; summary: string | null } {
+  if (targets.some(target => target.week == null || !target.workout?.trim())) {
+    return { count: new Set(targets.map(target => target.id)).size, summary: null };
+  }
+  const seenWorkouts = new Set<string>();
+  const byName = new Map<string, number[]>();
+  for (const target of targets) {
+    const name = target.workout!.trim();
+    const week = target.week!;
+    const dayKey = `${week}\u001f${name}`;
+    if (!seenWorkouts.has(dayKey)) seenWorkouts.add(dayKey);
+    const weeks = byName.get(name) ?? [];
+    if (!weeks.includes(week)) weeks.push(week);
+    byName.set(name, weeks);
+  }
+  const formatted = [...byName.entries()].map(([name, weeks]) => {
+    const sorted = [...weeks].sort((a, b) => a - b);
+    if (sorted.length === 1) return `${name} in week ${sorted[0]}`;
+    return `${name} in weeks ${sorted.slice(0, -1).join(', ')} and ${sorted.at(-1)}`;
+  });
+  const summary = formatted.length > 4
+    ? `${formatted.slice(0, 3).join(', ')} and ${formatted.length - 3} more`
+    : formatted.join(', ');
+  return { count: seenWorkouts.size, summary };
+}

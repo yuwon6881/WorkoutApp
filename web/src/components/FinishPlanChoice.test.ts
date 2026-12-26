@@ -86,4 +86,29 @@ describe('FinishPlanChoice', () => {
 
     expect(markup).toContain('2 future workouts will be updated.');
   });
+
+  it('names matching future workouts on a muted second line when week and workout are present', () => {
+    const withNames = render([
+      {
+        key: 'bench/swap',
+        label: 'Bench Press · Swap to Incline Press',
+        targets: [
+          { id: 't2', label: 'Week 3 · Push · Bench Press', repeat: true, skipped: false, week: 3, workout: 'Push' },
+          { id: 't3', label: 'Week 5 · Push · Bench Press', repeat: true, skipped: false, week: 5, workout: 'Push' }
+        ]
+      }
+    ]);
+    expect(withNames).toContain('Matching future workouts · 2');
+    expect(withNames).toContain('<small>Push in weeks 3 and 5</small>');
+
+    const withoutNames = render([
+      {
+        key: 'bench/swap',
+        label: 'Bench Press · Swap to Incline Press',
+        targets: [{ id: 't2', label: 'Week 3 · Push · Bench Press', repeat: true, skipped: false }]
+      }
+    ]);
+    expect(withoutNames).toContain('Matching future workouts · 1');
+    expect(withoutNames).not.toContain('<small>');
+  });
 });
