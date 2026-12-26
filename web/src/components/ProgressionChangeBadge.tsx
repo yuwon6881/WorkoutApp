@@ -2,6 +2,7 @@ import { Minus, Plus, Repeat, TrendingDown, TrendingUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { SessionExercise, Unit } from '../types';
 import { progressionChange, type ProgressionChange } from '../lib/progressionChange';
+import { isExternalAssisted } from '../lib/resistanceVariant';
 import { showWeight } from '../lib/training';
 import { showExerciseWeight, weightUnit } from '../lib/weightBasis';
 
@@ -39,7 +40,7 @@ export function describeProgressionChange(change: ProgressionChange, unit: Unit)
 export function ProgressionChangeBadge({ exercise, unit }: { exercise: SessionExercise; unit: Unit }) {
   const working = exercise.sets.filter(set => !set.warmup);
   const current = working.find(set => !set.done && set.suggestion) ?? working.find(set => set.suggestion);
-  const change = progressionChange(current?.suggestion);
+  const change = progressionChange(current?.suggestion, isExternalAssisted(exercise));
   if (!change || (exercise.trackingMode === 'duration' && (change.kind === 'reps-up' || change.kind === 'reps-down'))) return null;
   const { icon: Icon, text, spoken, tone } = describeProgressionChange(change, unit);
   const reason = current?.suggestion?.reason ?? '';

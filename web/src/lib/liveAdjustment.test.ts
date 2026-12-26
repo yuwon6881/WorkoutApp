@@ -450,3 +450,22 @@ describe('targetReserve', () => {
       expect(targetReserve(plan({ rir, targetRpe: rpe }))).toBe(expected);
     });
 });
+
+describe('external assisted machines', () => {
+  const assistedDraft = (first: Partial<LoggedSet>): Session => {
+    const draft = draftWith([set('a', 0, 40, 10), set('b', 1, 40, 10), set('c', 2, 40, 10)], plan({ repMin: 8, repMax: 12 }));
+    draft.exercises[0] = { ...draft.exercises[0], name: 'Assisted Dip Machine', loadModel: 'external' };
+    return logged(draft, 0, first);
+  };
+
+  it('ignores a logged set whose help differs from its planned help and still adjusts at the same help', () => {
+    for (const different of [{ weightKg: 20, reps: 6, rpe: 8, rir: '2' }, { weightKg: 50, reps: 15, rpe: 8, rir: '2' }]) {
+      const result = adjust(assistedDraft(different));
+      expect(result[1], String(different.weightKg)).toMatchObject({ weightKg: 40, reps: 10, rir: '2' });
+      expect(result[2], String(different.weightKg)).toMatchObject({ weightKg: 40, reps: 10, rir: '2' });
+    }
+    const sameHelp = adjust(assistedDraft({ weightKg: 40, reps: 6, rpe: 8, rir: '2' }));
+    expect(sameHelp[1]).toMatchObject({ weightKg: 40, reps: 6, rir: '2' });
+    expect(sameHelp[2]).toMatchObject({ weightKg: 40, reps: 6, rir: '2' });
+  });
+});

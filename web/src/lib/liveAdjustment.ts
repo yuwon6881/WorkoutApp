@@ -113,12 +113,17 @@ function movedLoad(entry: LoadEntry, referenceKg: number | null | undefined, ent
   return null;
 }
 
-type Reading = { entry: LoadEntry; referenceKg: number | null | undefined; trackRir: boolean };
+type Reading = { entry: LoadEntry; referenceKg: number | null | undefined; trackRir: boolean; externalAssisted?: boolean };
 
 /// How many reps the lifter could have done at a set's planned load, from what they logged:
 /// load moved × (reps + reserve + 30) is held constant across loads, as the server reads it.
 function repsToFailureAtPlan(set: LoggedSet, plannedKg: number | null, goal: number, reading: Reading): number | null {
   if (set.reps === null || set.reps <= 0) return null;
+  if (reading.externalAssisted) {
+    const sameHelp = set.weightKg === null ? plannedKg === null
+      : plannedKg !== null && Math.abs(set.weightKg - plannedKg) < 1e-4;
+    if (!sameHelp) return null;
+  }
   const reserve = reading.trackRir ? effortValue(set) ?? goal : goal;
   const actual = movedLoad(reading.entry, reading.referenceKg, set.weightKg);
   const planned = movedLoad(reading.entry, reading.referenceKg, plannedKg);
@@ -204,8 +209,9 @@ export function withLiveAdjustment(
   if (!exercise || isUnplannedWorkout(draft) || isTimedExercise(exercise)) return draft;
   if (setIndex !== null && (!(exercise.sets[setIndex]?.done || unlogged) || !steerable(exercise, setIndex))) return draft;
   // An external assisted machine adjusts reps only; its help value is never re-aimed automatically.
-  const entry: LoadEntry = isExternalAssisted(exercise) ? 'none' : loadEntryFor(exercise);
-  const reading: Reading = { entry, referenceKg: draft.bodyWeight?.referenceKg, trackRir };
+  const externalAssisted = isExternalAssisted(exercise);
+  const entry: LoadEntry = externalAssisted ? 'none' : loadEntryFor(exercise);
+  const reading: Reading = { entry, referenceKg: draft.bodyWeight?.referenceKg, trackRir, externalAssisted };
   const axis = loadAxisFor(entry, reading.referenceKg, grid);
   // A changed increment (regrid) moves untouched sets onto the new step: each set is aimed
   // over whole multiples of that step, so a load left over from the old step is never kept.

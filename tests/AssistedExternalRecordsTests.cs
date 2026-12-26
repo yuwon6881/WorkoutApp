@@ -201,4 +201,33 @@ public sealed class AssistedExternalRecordsTests
         Assert.Equal(4, rebuilt.Version);
         Assert.Equal(LoadModels.External, rebuilt.LoadModel);
     }
+
+    [Fact]
+    public async Task Get_exercise_progress_tool_hides_old_1rm_trend_for_external_assisted_machine_without_deleting_it()
+    {
+        await using var h = await Harness.Create();
+        var user = await h.SignIn();
+        var custom = await new ExerciseService(h.Db).Create(new CustomExerciseInput(
+            "Assisted Dip Machine", "Chest", "Machine", 5.0, LoadModels.External), default);
+        h.Db.Progress.Add(new ExerciseProgress
+        {
+            UserId = user.Id,
+            ExerciseId = custom.Id,
+            NameKey = "",
+            TrendE1rmKg = 56,
+            LastE1rmKg = 56
+        });
+        await h.Db.SaveChangesAsync();
+
+        var tool = new Workout.Api.Services.AI.Tools.GetExerciseProgressTool(h.Db);
+        var result = await tool.ExecuteAsync(
+            Workout.Api.Services.AI.Tools.AiToolArgs.Parse(System.Text.Json.JsonSerializer.Serialize(new { exercise = custom.Name })),
+            new Workout.Api.Services.AI.Tools.AiToolContext("kg", new DateOnly(2026, 12, 26)),
+            default);
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(result.Data, Json.Options);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, json.GetProperty("progression").ValueKind);
+
+        var stored = await h.Db.Progress.SingleAsync(p => p.ExerciseId == custom.Id);
+        Assert.Equal(56, stored.TrendE1rmKg);
+    }
 }

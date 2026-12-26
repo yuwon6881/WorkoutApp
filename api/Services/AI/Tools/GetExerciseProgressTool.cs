@@ -85,7 +85,9 @@ public sealed class GetExerciseProgressTool : IAiTool
         context.Evidence.Record(AiEvidenceLedger.Workout, current?.WorkoutId);
 
         var nameKey = CatalogService.Normalize(input);
-        var progress = await _db.Progress.AsNoTracking().FirstOrDefaultAsync(row => known != null
+        var loadModel = known?.LoadModel ?? LoadModels.External;
+        var externalHelp = loadModel == LoadModels.External && ResistanceVariant.LoadIsHelp(loadModel, ResistanceModes.External, exerciseName);
+        var progress = externalHelp ? null : await _db.Progress.AsNoTracking().FirstOrDefaultAsync(row => known != null
             ? row.ExerciseId == known.Id && row.NameKey == ""
             : row.ExerciseId == Guid.Empty && row.NameKey == nameKey, cancellationToken);
         // Name-only history has no exercise identity, so it has no record set to read.

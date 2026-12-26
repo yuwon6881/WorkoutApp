@@ -47,4 +47,54 @@ public sealed class ExerciseLastPerformedTests
         Assert.Equal(9, row.Reps);
         Assert.Equal(start.AddDays(1).AddHours(1), row.FinishedAt, TimeSpan.FromSeconds(1));
     }
+
+    [Fact]
+    public async Task Assisted_exercises_report_the_set_with_the_least_help_then_most_reps()
+    {
+        await using var h = await Harness.Create();
+        var user = await h.SignIn();
+        var exercises = new ExerciseService(h.Db);
+        var ext = await exercises.Create(new CustomExerciseInput(
+            "Assisted Dip Machine", "Chest", "Machine", 5.0, Workout.Api.Domain.LoadModels.External), default);
+        await h.Seed(new SeedExercise("assisted-pullup", "Assisted Pull-Up", "Back", "Machine", null, 5.0,
+            Workout.Api.Domain.LoadModels.FullBodyweight));
+        var bwId = await h.ExerciseId("assisted-pullup");
+        var finishedAt = DateTime.UtcNow.AddDays(-1);
+
+        void LogAssisted(Guid exerciseId, string name, string loadModel, string mode)
+        {
+            var session = new WorkoutSession
+            {
+                UserId = user.Id, Name = name, StartedAt = finishedAt.AddHours(-1), Active = false, FinishedAt = finishedAt
+            };
+            var ex = new SessionExercise
+            {
+                UserId = user.Id, SessionId = session.Id, ExerciseId = exerciseId, NameSnapshot = name, LoadModel = loadModel
+            };
+            h.Db.Workouts.Add(session);
+            h.Db.SessionExercises.Add(ex);
+            h.Db.Sets.Add(new CompletedSet
+            {
+                UserId = user.Id, SessionExerciseId = ex.Id, Position = 0, WeightKg = 45, Reps = 10,
+                Done = true, Warmup = false, ResistanceMode = mode
+            });
+            h.Db.Sets.Add(new CompletedSet
+            {
+                UserId = user.Id, SessionExerciseId = ex.Id, Position = 1, WeightKg = 35, Reps = 8,
+                Done = true, Warmup = false, ResistanceMode = mode
+            });
+        }
+
+        LogAssisted(ext.Id, ext.Name, Workout.Api.Domain.LoadModels.External, Workout.Api.Domain.ResistanceModes.External);
+        LogAssisted(bwId, "Assisted Pull-Up", Workout.Api.Domain.LoadModels.FullBodyweight, Workout.Api.Domain.ResistanceModes.Assistance);
+        await h.Db.SaveChangesAsync();
+
+        var rows = await exercises.LastPerformed(default);
+        var extRow = Assert.Single(rows, r => r.ExerciseId == ext.Id);
+        Assert.Equal(35, extRow.WeightKg);
+        Assert.Equal(8, extRow.Reps);
+        var bwRow = Assert.Single(rows, r => r.ExerciseId == bwId);
+        Assert.Equal(35, bwRow.WeightKg);
+        Assert.Equal(8, bwRow.Reps);
+    }
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Workout.Api.Data;
+using Workout.Api.Domain;
 
 namespace Workout.Api.Services.AI.Tools;
 
@@ -7,7 +8,7 @@ namespace Workout.Api.Services.AI.Tools;
 /// uploaded program, so "Incline Dumbbell Press" means the same exercise to the assistant as it does everywhere else.
 internal sealed class AiExerciseLookup
 {
-    public sealed record Known(Guid Id, string Slug, string Name, string Muscle, string WeightBasis);
+    public sealed record Known(Guid Id, string Slug, string Name, string Muscle, string WeightBasis, string LoadModel = LoadModels.External);
     public sealed record Closest(string ExerciseId, string Name, string Muscle, string Equipment);
     public sealed record Answer(Known? Exercise, string Reason, List<Closest> Closest);
 
@@ -36,7 +37,7 @@ internal sealed class AiExerciseLookup
             [.. match.Candidates.Select(candidate => new Closest(candidate.ExerciseId.ToString(), candidate.Name, candidate.Muscle, candidate.Equipment))]);
     }
 
-    private static Known Of(CatalogExercise exercise) => new(exercise.Id, exercise.Slug, exercise.Name, exercise.Muscle, exercise.WeightBasis);
+    private static Known Of(CatalogExercise exercise) => new(exercise.Id, exercise.Slug, exercise.Name, exercise.Muscle, exercise.WeightBasis, exercise.LoadModel);
 
     private static bool Names(Guid id, string slug, string written)
         => slug.Equals(written, StringComparison.OrdinalIgnoreCase) || Guid.TryParse(written, out var parsed) && parsed == id;
@@ -48,7 +49,7 @@ internal sealed class AiExerciseLookup
         var lowered = written.ToLowerInvariant();
         return await db.Exercises.AsNoTracking()
             .Where(exercise => exercise.Id == id || exercise.Slug == lowered || exercise.Name.ToLower() == lowered)
-            .Select(exercise => new Known(exercise.Id, exercise.Slug, exercise.Name, exercise.Muscle, exercise.WeightBasis))
+            .Select(exercise => new Known(exercise.Id, exercise.Slug, exercise.Name, exercise.Muscle, exercise.WeightBasis, exercise.LoadModel))
             .FirstOrDefaultAsync(ct);
     }
 }

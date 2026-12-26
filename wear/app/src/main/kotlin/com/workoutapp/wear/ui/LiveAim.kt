@@ -33,7 +33,7 @@ object LiveAim {
         if (exercise.trackingMode == "duration") return emptyMap()
         val externalAssisted = exercise.loadModel == "external" && loadIsHelp(exercise.loadModel, null, exercise.name)
         val entry = if (externalAssisted) "none" else resolveLoadEntry(exercise, null, false)
-        val reading = Reading(entry, referenceKg, trackRir)
+        val reading = Reading(entry, referenceKg, trackRir, externalAssisted)
         val axis = loadAxisFor(entry, referenceKg, loadGrid(exercise, unit))
         val baselines = firstTimeBaselines(exercise, reading)
         val deviations = loggedDeviations(exercise, reading, baselines)
@@ -99,7 +99,7 @@ object LiveAim {
         return plan?.targetRpe?.let { max(0.0, 10 - it) } ?: DEFAULT_RESERVE
     }
 
-    private data class Reading(val entry: String, val referenceKg: Double?, val trackRir: Boolean)
+    private data class Reading(val entry: String, val referenceKg: Double?, val trackRir: Boolean, val externalAssisted: Boolean = false)
     internal data class RepPlan(val low: Int, val high: Int, val goal: Double)
     internal data class Deviation(val position: Int, val reps: Double)
     private class LoadAxis(
@@ -169,6 +169,10 @@ object LiveAim {
 
     private fun repsToFailureAtPlan(set: WorkoutSet, plannedKg: Double?, goal: Double, reading: Reading): Double? {
         val reps = set.reps?.takeIf { it > 0 } ?: return null
+        if (reading.externalAssisted) {
+            val sameHelp = if (set.weightKg == null) plannedKg == null else plannedKg != null && abs(set.weightKg - plannedKg) < 1e-4
+            if (!sameHelp) return null
+        }
         val reserve = if (reading.trackRir) effortValue(set) ?: goal else goal
         val actual = movedLoad(reading.entry, reading.referenceKg, set.weightKg)
         val planned = movedLoad(reading.entry, reading.referenceKg, plannedKg)

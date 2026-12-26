@@ -123,7 +123,7 @@ public sealed partial class WorkoutService
     /// time goes up or down with them. Its own history has no top of a range to earn a step from, so it
     /// would otherwise stay behind at the old weight. One done at another load keeps its own.
     private static SetProgressionSuggestion FollowStraightLoad(SetPrescription prescription, SetProgressionSuggestion own,
-        SetPrescription? straightPlan, SetProgressionSuggestion? straight)
+        SetPrescription? straightPlan, SetProgressionSuggestion? straight, bool loadIsHelp = false)
     {
         if (SetTechniques.Of(prescription) is not null || !IsOpen(prescription) || straightPlan is null || IsOpen(straightPlan) ||
             straight is not { SuggestedLoadKg: { } load, PreviousLoadKg: { } straightLast } ||
@@ -133,11 +133,12 @@ public sealed partial class WorkoutService
             own.SourceSessionId is null || own.SourceSessionId != straight.SourceSessionId ||
             !ProgressionEvidence.SameLoad(last, straightLast) || ProgressionEvidence.SameLoad(load, current))
             return own;
+        var harder = loadIsHelp ? load < current : load > current;
         return own with
         {
             SuggestedLoadKg = load,
             SuggestedSystemLoadKg = straight.SuggestedSystemLoadKg,
-            Reason = load > current
+            Reason = harder
                 ? "Moves up with the straight sets before it."
                 : "Eases off with the straight sets before it."
         };

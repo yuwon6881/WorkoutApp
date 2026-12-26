@@ -39,7 +39,7 @@ public static class AssistedExternalProgression
         var comparable = ProgressionHistory.Prepare(
             history.Where(exposure => exposure.Technique == technique && exposure.Reps is not null
                 && exposure.LoadKg is not null && exposure.ResistanceMode == resistanceMode).ToList(),
-            min, max, goal);
+            min, max, goal, loadIsHelp: true);
         var source = comparable.FirstOrDefault();
         var currentHelp = source?.LoadKg;
 

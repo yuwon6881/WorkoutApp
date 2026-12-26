@@ -40,4 +40,32 @@ public sealed class SqliteCompatibilityTests
             "SELECT name AS \"Value\" FROM sqlite_master WHERE type = 'index' AND tbl_name = 'PreparedWorkouts'").ToListAsync();
         Assert.Contains(indexes, name => name.Contains("ExpiresAt"));
     }
+
+    [Fact]
+    public async Task Adds_load_model_to_existing_exercise_session_summaries_without_losing_rows()
+    {
+        await using var h = await Harness.Create();
+        var user = await h.SignIn();
+        var session = new WorkoutSession { UserId = user.Id, Name = "Existing", StartedAt = DateTime.UtcNow.AddHours(-1), FinishedAt = DateTime.UtcNow };
+        h.Db.Workouts.Add(session);
+        var summary = new ExerciseSessionSummary
+        {
+            UserId = user.Id,
+            ExerciseId = Guid.NewGuid(),
+            SessionId = session.Id,
+            FinishedAt = DateTime.UtcNow,
+            Version = 4,
+            LoadModel = Workout.Api.Domain.LoadModels.FullBodyweight,
+            WorkingSets = 1,
+            AllSets = 1
+        };
+        h.Db.ExerciseSessionSummaries.Add(summary);
+        await h.Db.SaveChangesAsync();
+        await h.Db.Database.ExecuteSqlRawAsync("ALTER TABLE \"ExerciseSessionSummaries\" DROP COLUMN \"LoadModel\"");
+        await SqliteCompatibility.EnsureEffortCapability(h.Db, default);
+        await SqliteCompatibility.EnsureEffortCapability(h.Db, default);
+        h.Db.ChangeTracker.Clear();
+        var restored = await h.Db.ExerciseSessionSummaries.SingleAsync(item => item.SessionId == summary.SessionId);
+        Assert.Equal(Workout.Api.Domain.LoadModels.External, restored.LoadModel);
+    }
 }

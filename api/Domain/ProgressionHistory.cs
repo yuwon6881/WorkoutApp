@@ -8,7 +8,7 @@ internal static class ProgressionHistory
     // Heavy/light days alternate within roughly a week; anything older is a past program phase.
     private const double MatchWindowDays = 14;
 
-    public static IReadOnlyList<SetExposure> Prepare(IReadOnlyList<SetExposure> history, int? min, int? max, double? goal)
+    public static IReadOnlyList<SetExposure> Prepare(IReadOnlyList<SetExposure> history, int? min, int? max, double? goal, bool loadIsHelp = false)
     {
         history = OnePerSession(history, min, max, goal);
         var working = history.Where(exposure => !ProgressionEvidence.IsDeload(exposure, goal)).ToList();
@@ -21,8 +21,9 @@ internal static class ProgressionHistory
         // A different printed range can still demonstrate today's exact target. Use
         // the demonstrated load while retaining the matching days for context.
         var latest = working[0];
+        var harder = loadIsHelp ? latest.LoadKg < matched[0].LoadKg : latest.LoadKg > matched[0].LoadKg;
         if (latest.ResistanceMode == ResistanceModes.External && matched[0].ResistanceMode == ResistanceModes.External &&
-            latest.LoadKg > matched[0].LoadKg && latest.Reps is { } reps && reps >= min && reps <= max &&
+            harder && latest.Reps is { } reps && reps >= min && reps <= max &&
             goal is { } target && ProgressionEvidence.Reserve(latest.Rir, latest.Rpe) >= target &&
             ProgressionEvidence.Reserve(latest) >= target)
             return [latest, .. matched];

@@ -124,7 +124,8 @@ public sealed partial class WorkoutService
         var suggestion = AddedSet(prescription,
             FollowStraightLoad(prescription, FollowStraightSets(prescription, straightSuggestion,
                 MakeSuggestion(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight,
-                    availableLoads, lastTrained, oneRepMax, exerciseName)), straightPlan, straightSuggestion),
+                    availableLoads, lastTrained, oneRepMax, exerciseName)), straightPlan, straightSuggestion,
+                ResistanceVariant.LoadIsHelp(loadModel, resistanceMode, exerciseName)),
             straightPlan, straightSuggestion);
         if (suggestion.SourceSessionId is not null || suggestion.SourceDate is not null ||
             workingOrdinal <= 1 || PercentageLoad.IsRelative(prescription) || PercentageLoad.Parse(prescription.LoadText) is not null)

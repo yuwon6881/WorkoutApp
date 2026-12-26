@@ -218,4 +218,27 @@ class LiveAimTest {
         assertAim(AimedInputs(195.0, 12, 8.0, "2"), aimed[1])
         assertAim(AimedInputs(195.0, 12, 8.0, "2"), aimed[2])
     }
+
+    @Test
+    fun externalAssistedMachineIgnoresLoggedSetAtDifferentHelpAndAdjustsAtSameHelp() {
+        val assistedPlan = SetPrescription(repMin = 8, repMax = 12, rir = "2")
+        val assistedHistory = SetSuggestion(suggestedLoadKg = 40.0, suggestedReps = 10, sourceSessionId = "s0", sourceDate = "2026-12-01")
+        fun assisted(weightKg: Double, reps: Int) = exercise(
+            sets = listOf(
+                set(0, weightKg = weightKg, reps = reps, rpe = 8.0, rir = "2", done = true, suggestion = assistedHistory),
+                set(1, weightKg = 40.0, reps = 10, rpe = 8.0, rir = "2", suggestion = assistedHistory),
+                set(2, weightKg = 40.0, reps = 10, rpe = 8.0, rir = "2", suggestion = assistedHistory)
+            ),
+            prescription = List(3) { assistedPlan },
+            loadModel = "external",
+            name = "Assisted Dip Machine"
+        )
+
+        assertTrue(aim(assisted(20.0, 6)).isEmpty())
+        assertTrue(aim(assisted(50.0, 15)).isEmpty())
+
+        val sameHelp = aim(assisted(40.0, 6))
+        assertAim(AimedInputs(40.0, 6, 8.0, "2"), sameHelp[1])
+        assertAim(AimedInputs(40.0, 6, 8.0, "2"), sameHelp[2])
+    }
 }

@@ -55,4 +55,11 @@ describe('progressionChange', () => {
   it('ignores floating-point noise between equal loads', () => {
     expect(progressionChange(suggestion({ suggestedLoadKg: 80.0000001, previousLoadKg: 80 }))).toEqual({ kind: 'repeat' });
   });
+
+  it('labels external assisted machine load changes as less or more assistance', () => {
+    expect(progressionChange(suggestion({ resistanceMode: 'external', suggestedLoadKg: 35, previousLoadKg: 40 }), true))
+      .toEqual({ kind: 'less-assistance', deltaKg: 5 });
+    expect(progressionChange(suggestion({ resistanceMode: 'external', suggestedLoadKg: 40, previousLoadKg: 35 }), true))
+      .toEqual({ kind: 'more-assistance', deltaKg: 5 });
+  });
 });
