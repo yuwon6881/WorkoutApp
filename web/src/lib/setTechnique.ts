@@ -17,7 +17,7 @@ const PATTERNS: Array<[SetTechnique, RegExp]> = [
 ];
 
 const CLAUSE_SPLIT = /[,;.\n—–]+/;
-const NEGATED_PREFIX = /\b(?:no|not|never|avoid(?:ing)?|without|don['’]t|do\s+not|skip(?:ping)?)\s+(?:(?:a|an|the|any|doing|using|do|use|more|extra|added|lengthened|long[- ]length|integrated)\s+)*$/i;
+const NEGATED_PREFIX = /\b(?:no|not|never|avoid(?:ing)?|without|don['’]t|do\s+not)\s+(?:(?:a|an|the|any|doing|using|do|use|more|extra|added|lengthened|long[- ]length|integrated)\s+)*$/i;
 
 function hasUnnegatedMatch(clause: string, pattern: RegExp): boolean {
   const global = new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);

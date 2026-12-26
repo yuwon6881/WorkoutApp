@@ -185,9 +185,9 @@ internal sealed record PrescriptionDelta(
     }
 
     private static readonly Regex AmrapClause = new(@"[,;.\n—–/]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-    private static readonly Regex AmrapTag = new(@"\bamrap\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex FailureTarget = new(@"(?:^|\b(?:to|until)\s+(?:(?:muscular|mechanical|technical|true|absolute|momentary)\s+)?)failure\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex NotToFailure = new(@"\b(?:not|never|no|avoid(?:ing)?|without|don['’]t|do\s+not|close|near|approaching|short|shy|before|from|away)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AmrapWord = new(@"\b(?:amrap|failure)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AmrapCautionBefore = new(@"\b(?:close|near(?:ly|ing)?|almost|approach(?:ing)?|short\s+of|shy\s+of|reps?\s+of|from|before|no|not|never|avoid(?:ing)?|without|rather\s+than|instead\s+of|cannot|[a-z]+n['’]t)\s+(?:(?:to|you|we|go(?:ing)?|get(?:ting)?|train(?:ing)?|tak(?:e|ing)|push(?:ing)?|work(?:ing)?|reach(?:ing)?|hit(?:ting)?|quite|all\s+the\s+way|be|it|this|these|any|every|each|sets?|the|a|an|muscular|muscle|mechanical|technical|form|concentric|positive|complete|total|true|absolute|momentary)\s+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AmrapCautionAfter = new(@"^\s+(?:(?:is|was)\s+not\b|not\s+(?:needed|required|necessary|allowed|the\s+goal)\b|isn['’]t\b|should\s+(?:not\s+)?be\s+avoided\b)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static bool IsAmrap(SetPrescription set)
     {
@@ -196,9 +196,9 @@ internal sealed record PrescriptionDelta(
         {
             var clause = raw.Trim();
             if (clause.Length == 0) continue;
-            if (AmrapTag.IsMatch(clause)) return true;
-            var match = FailureTarget.Match(clause);
-            if (match.Success && !NotToFailure.IsMatch(clause[..match.Index])) return true;
+            foreach (Match match in AmrapWord.Matches(clause))
+                if (!AmrapCautionBefore.IsMatch(clause[..match.Index]) && !AmrapCautionAfter.IsMatch(clause[(match.Index + match.Length)..]))
+                    return true;
         }
         return false;
     }

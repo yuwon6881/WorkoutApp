@@ -40,7 +40,7 @@ public static class SetTechniques
         => prescription is null || prescription.Warmup ? null : Of(prescription.Notes);
 
     private static readonly Regex ClauseSplit = new(@"[,;.\n—–]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-    private static readonly Regex NegatedPrefix = new(@"\b(?:no|not|never|avoid(?:ing)?|without|don['’]t|do\s+not|skip(?:ping)?)\s+(?:(?:a|an|the|any|doing|using|do|use|more|extra|added|lengthened|long[- ]length|integrated)\s+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex NegatedPrefix = new(@"\b(?:no|not|never|avoid(?:ing)?|without|don['’]t|do\s+not)\s+(?:(?:a|an|the|any|doing|using|do|use|more|extra|added|lengthened|long[- ]length|integrated)\s+)*$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static bool HasUnnegatedMatch(string clause, Regex pattern)
     {

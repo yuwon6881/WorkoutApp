@@ -73,10 +73,27 @@ describe('setTypes', () => {
     ['AMRAP', 'amrap'],
     ['To failure / AMRAP', 'amrap'],
     ['Last set to failure', 'amrap'],
+    ['To muscle failure', 'amrap'],
+    ['To concentric failure', 'amrap'],
+    ['Muscular failure', 'amrap'],
+    ['Last set failure', 'amrap'],
+    ['Last set: failure', 'amrap'],
+    ['RPE 10 (failure)', 'amrap'],
+    ['Close grip to failure', 'amrap'],
+    ['No rest then to failure', 'amrap'],
+    ['Until you reach failure', 'amrap'],
+    ['Don\'t stop until failure', 'amrap'],
     ['2 reps shy of failure', 'normal'],
     ['close to failure', 'normal'],
     ['not to failure', 'normal'],
-    ['stop short of failure', 'normal']
+    ['stop short of failure', 'normal'],
+    ['Almost to failure', 'normal'],
+    ['Within 2 reps of failure', 'normal'],
+    ['1 rep from failure', 'normal'],
+    ['Don\'t go to failure', 'normal'],
+    ['Avoid going to failure', 'normal'],
+    ['Failure is not the goal', 'normal'],
+    ['Not AMRAP', 'normal']
   ] as const)('classifies AMRAP wording "%s" as %s', (notes, expected) => {
     expect(getSetType(set({ notes }))).toBe(expected);
   });

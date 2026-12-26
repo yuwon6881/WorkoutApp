@@ -31,7 +31,8 @@ public static class WorkoutPrReadService
     // Version 9: rep records compare the weight as entered (so a bodyweight set needs no scale weight),
     // a heavier set with as many reps already beats a lighter one, and a renamed exercise keeps its records.
     // Version 10: the heaviest weight and the longest hold are records too.
-    private const int Version = 10;
+    // Version 11: negated technique notes (such as "Full ROM, no partials") count as straight-set strength evidence.
+    private const int Version = 11;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
 

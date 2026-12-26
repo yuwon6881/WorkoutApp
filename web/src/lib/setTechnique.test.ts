@@ -26,6 +26,7 @@ describe('setTechnique', () => {
     ['Not a drop set', null],
     ['No lengthened partials', null],
     ['No rest, then drop set', 'dropset'],
+    ['Do not skip the drop set', 'dropset'],
     ['Lengthened partials', 'lengthenedPartials']
   ] as const)('handles negated technique note "%s" as %s', (notes, expected) => {
     expect(setTechnique({ notes, warmup: false })).toBe(expected);

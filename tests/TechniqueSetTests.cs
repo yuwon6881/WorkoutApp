@@ -24,6 +24,7 @@ public sealed class TechniqueSetTests
     [InlineData("Not a drop set", null)]
     [InlineData("No lengthened partials", null)]
     [InlineData("No rest, then drop set", SetTechniques.DropSet)]
+    [InlineData("Do not skip the drop set", SetTechniques.DropSet)]
     [InlineData(null, null)]
     public void Techniques_are_read_from_the_set_notes(string? notes, string? expected)
     {

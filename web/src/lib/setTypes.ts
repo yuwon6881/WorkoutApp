@@ -23,9 +23,9 @@ const PARTIAL_TECHNIQUE_LABELS: Partial<Record<SetType, string>> = {
 };
 
 const AMRAP_CLAUSE = /[,;.\n—–/]+/;
-const AMRAP_TAG = /\bamrap\b/i;
-const FAILURE_TARGET = /(?:^|\b(?:to|until)\s+(?:(?:muscular|mechanical|technical|true|absolute|momentary)\s+)?)failure\b/i;
-const NOT_TO_FAILURE = /\b(?:not|never|no|avoid(?:ing)?|without|don['’]t|do\s+not|close|near|approaching|short|shy|before|from|away)\b/i;
+const AMRAP_WORD = /\b(?:amrap|failure)\b/gi;
+const CAUTION_BEFORE = /\b(?:close|near(?:ly|ing)?|almost|approach(?:ing)?|short\s+of|shy\s+of|reps?\s+of|from|before|no|not|never|avoid(?:ing)?|without|rather\s+than|instead\s+of|cannot|[a-z]+n['’]t)\s+(?:(?:to|you|we|go(?:ing)?|get(?:ting)?|train(?:ing)?|tak(?:e|ing)|push(?:ing)?|work(?:ing)?|reach(?:ing)?|hit(?:ting)?|quite|all\s+the\s+way|be|it|this|these|any|every|each|sets?|the|a|an|muscular|muscle|mechanical|technical|form|concentric|positive|complete|total|true|absolute|momentary)\s+)*$/i;
+const CAUTION_AFTER = /^\s+(?:(?:is|was)\s+not\b|not\s+(?:needed|required|necessary|allowed|the\s+goal)\b|isn['’]t\b|should\s+(?:not\s+)?be\s+avoided\b)/i;
 
 /// Mirrors `PrescriptionDelta.IsAmrap` on the server: positive AMRAP or to-failure instructions
 /// count as AMRAP, while cautions ("2 reps shy of failure", "close to failure", "not to failure") do not.
@@ -34,9 +34,11 @@ export function isAmrapNote(notes: string | null | undefined): boolean {
   for (const raw of notes.split(AMRAP_CLAUSE)) {
     const clause = raw.trim();
     if (!clause) continue;
-    if (AMRAP_TAG.test(clause)) return true;
-    const match = FAILURE_TARGET.exec(clause);
-    if (match && !NOT_TO_FAILURE.test(clause.slice(0, match.index))) return true;
+    for (const match of clause.matchAll(AMRAP_WORD)) {
+      if (!CAUTION_BEFORE.test(clause.slice(0, match.index)) && !CAUTION_AFTER.test(clause.slice(match.index + match[0].length))) {
+        return true;
+      }
+    }
   }
   return false;
 }

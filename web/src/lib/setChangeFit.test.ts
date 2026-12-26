@@ -37,10 +37,27 @@ describe('set change compatibility', () => {
     ['AMRAP', 'amrap'],
     ['To failure / AMRAP', 'amrap'],
     ['Last set to failure', 'amrap'],
+    ['To muscle failure', 'amrap'],
+    ['To concentric failure', 'amrap'],
+    ['Muscular failure', 'amrap'],
+    ['Last set failure', 'amrap'],
+    ['Last set: failure', 'amrap'],
+    ['RPE 10 (failure)', 'amrap'],
+    ['Close grip to failure', 'amrap'],
+    ['No rest then to failure', 'amrap'],
+    ['Until you reach failure', 'amrap'],
+    ['Don\'t stop until failure', 'amrap'],
     ['2 reps shy of failure', 'working'],
     ['close to failure', 'working'],
     ['not to failure', 'working'],
-    ['stop short of failure', 'working']
+    ['stop short of failure', 'working'],
+    ['Almost to failure', 'working'],
+    ['Within 2 reps of failure', 'working'],
+    ['1 rep from failure', 'working'],
+    ['Don\'t go to failure', 'working'],
+    ['Avoid going to failure', 'working'],
+    ['Failure is not the goal', 'working'],
+    ['Not AMRAP', 'working']
   ] as const)('matches AMRAP wording rule for setRole "%s" -> %s', (notes, expected) => {
     expect(setRole({ warmup: false, notes })).toBe(expected);
   });
