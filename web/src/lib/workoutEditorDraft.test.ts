@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../types';
 import { mockTemplate } from '../components/nextWorkoutHeroTestFixtures';
 import { pairLines } from './supersets';
-import { editWorkoutDraft, libraryExercise, newWorkoutDraft, withRestoredExercise, workoutDraftInput, workoutDraftSnapshot } from './workoutEditorDraft';
+import { editWorkoutDraft, holdsDraft, libraryExercise, newWorkoutDraft, withRestoredExercise, workoutDraftInput, workoutDraftSnapshot } from './workoutEditorDraft';
 
 function template() {
   const base = mockTemplate();
@@ -32,6 +32,29 @@ describe('a saved workout in the editor', () => {
     const next = withRestoredExercise(draft, saved, 'a');
     expect(next.exercises.map(exercise => exercise.notes)).toEqual(['Default cue', 'edited b']);
     expect(next).toMatchObject({ revision: 5, restorable: [] });
+  });
+});
+
+describe('what a workout carries besides its exercises', () => {
+  it('keeps the note it came with, which the editor does not show', () => {
+    expect(workoutDraftInput(editWorkoutDraft({ ...template(), note: 'Belt from set three' })).note).toBe('Belt from set three');
+    expect(workoutDraftInput(editWorkoutDraft({ ...template(), note: '' })).note).toBeNull();
+  });
+});
+
+describe('a save whose answer was lost', () => {
+  it('is recognised when the server already holds the draft, however it writes the gaps', () => {
+    const draft = editWorkoutDraft(template());
+    const chosen = { id: 'curl', name: 'Curl', loadModel: 'external', aliases: [] } as unknown as Exercise;
+    const added = libraryExercise(chosen);
+    const edited = { ...draft, name: 'Upper ', exercises: [...draft.exercises, added] };
+    const stored = { ...template(), name: 'Upper', revision: 5, exercises: [...template().exercises, {
+      id: 'new', exerciseId: 'curl', name: 'Curl', sourceName: 'Curl', note: '', position: 2, sequenceGroup: '', substitutions: [], restSeconds: 90, slotKey: 'slot-9',
+      sets: added.sets.map(set => ({ ...set, resistanceMode: 'external' as const, sourcePage: null }))
+    }] };
+    expect(holdsDraft(stored, edited)).toBe(true);
+    expect(holdsDraft({ ...stored, name: 'Upper B' }, edited)).toBe(false);
+    expect(holdsDraft({ ...stored, exercises: stored.exercises.slice(0, 2) }, edited)).toBe(false);
   });
 });
 

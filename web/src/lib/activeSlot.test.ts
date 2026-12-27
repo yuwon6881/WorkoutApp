@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Program, ProgramSummary, SetPrescription, Template } from '../types';
-import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, programToDraft, templateExerciseInput, templateToDraft } from './activeSlot';
+import { firstWeekDays, hasSlotProgress, isSlotItemFinished, optimisticRunProgress, programToDraft, slotLayout, slotMoveSettled, templateExerciseInput, templateToDraft } from './activeSlot';
 
 const set: SetPrescription = {
   repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90, tempo: null, loadText: null, notes: null, repsText: null, restText: null,
@@ -112,5 +112,62 @@ describe('a saved exercise shown under its library name', () => {
     const swapped = { ...shown(), exerciseId: 'incline', sourceName: 'Incline press' };
     expect(templateExerciseInput(swapped).sourceName).toBe('Incline press');
     expect(templateExerciseInput({ ...swapped, exerciseId: 'bench', sourceName: 'Bench press' }).sourceName).toBe('Bench');
+  });
+});
+
+describe('one active slot for programs and workouts', () => {
+  const block = program({ id: 'p1', active: true });
+  const other = program({ id: 'p2', name: 'Next block', active: false, progress: null });
+  const push = template({ id: 't1', active: false });
+  const legs = template({ id: 't2', name: 'Legs', active: true });
+  const ids = (items: readonly { id: string }[]) => items.map(item => item.id);
+
+  it('keeps what is active out of the library, whichever kind it is', () => {
+    const withProgram = slotLayout([block, other], [push], null);
+    expect(withProgram.holder).toEqual({ kind: 'program', program: block });
+    expect([ids(withProgram.libraryPrograms), ids(withProgram.libraryTemplates)]).toEqual([['p2'], ['t1']]);
+    const withWorkout = slotLayout([other], [push, legs], null);
+    expect(withWorkout.holder).toEqual({ kind: 'template', template: legs });
+    expect([ids(withWorkout.libraryPrograms), ids(withWorkout.libraryTemplates)]).toEqual([['p2'], ['t1']]);
+  });
+
+  it('puts the program that held the slot back in the library as soon as a workout takes it', () => {
+    const layout = slotLayout([block, other], [push], { type: 'set-active', item: { kind: 'template', template: push } });
+    expect(layout.holder).toEqual({ kind: 'template', template: push });
+    expect([ids(layout.libraryPrograms), ids(layout.libraryTemplates)]).toEqual([['p1', 'p2'], []]);
+  });
+
+  it('puts the workout that held the slot back in the library as soon as a program takes it', () => {
+    const layout = slotLayout([other], [push, legs], { type: 'set-active', item: { kind: 'program', program: other } });
+    expect(layout.holder).toEqual({ kind: 'program', program: other });
+    expect([ids(layout.libraryPrograms), ids(layout.libraryTemplates)]).toEqual([[], ['t1', 't2']]);
+  });
+
+  it('empties the slot while its holder goes back to the library', () => {
+    const layout = slotLayout([block], [push], { type: 'set-library', item: { kind: 'program', program: block } });
+    expect(layout.holder).toBeNull();
+    expect(ids(layout.libraryPrograms)).toEqual(['p1']);
+  });
+
+  it('waits for both lists before letting go of a move, since one can arrive before the other', () => {
+    const move = { type: 'set-active', item: { kind: 'template', template: push } } as const;
+    const pushActive = template({ id: 't1', active: true });
+    expect(slotMoveSettled([block], [push], move)).toBe(false);
+    // The workouts are new and the programs still old: the old program must not flash back.
+    expect(slotMoveSettled([block], [pushActive], move)).toBe(false);
+    expect(slotMoveSettled([program({ id: 'p1', active: false })], [push], move)).toBe(false);
+    expect(slotMoveSettled([program({ id: 'p1', active: false })], [pushActive], move)).toBe(true);
+    const back = { type: 'set-library', item: { kind: 'program', program: block } } as const;
+    expect(slotMoveSettled([block], [], back)).toBe(false);
+    expect(slotMoveSettled([program({ id: 'p1', active: false })], [], back)).toBe(true);
+  });
+
+  it("names a program's first week by its days", () => {
+    const days = program().days;
+    const week = program({ days: [
+      { ...days[0], id: 'c', name: '', position: 2 }, { ...days[0], id: 'a', name: 'Day 1 Push', position: 0 },
+      { ...days[0], id: 'b', name: 'Rest day', isRestDay: true, position: 1 }, { ...days[1], week: 2 }
+    ] });
+    expect(firstWeekDays(week).map(day => day.name)).toEqual(['Push', 'Rest', 'Day 3']);
   });
 });

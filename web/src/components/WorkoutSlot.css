@@ -10,7 +10,6 @@
   border-radius: var(--radius);
 }
 
-.template-slot-tick,
 .slot-card-grip {
   display: inline-flex;
   align-items: center;
@@ -42,25 +41,28 @@
 .slot-library-zone {
   border: 1.5px dashed transparent;
   border-radius: 12px;
+  /* The drop border waits outside the cards, so they line up with the active plan above. */
+  margin-inline: -1.5px;
 }
 
 .slot-library-zone.slot-zone-over {
   padding: 8px;
-  margin: -10px;
+  margin: -8px -9.5px 16px;
 }
 
 .slot-library-list {
   display: grid;
   gap: 10px;
-  margin-bottom: 20px;
 }
 
-/* Cards */
+/* Cards. The active plan and the library share one side inset, so their grips, names and menus stand
+   in line down the page. */
 
 .panel.slot-card {
+  --slot-card-inset: 20px;
   display: grid;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 18px var(--slot-card-inset);
   margin-bottom: 0;
   border-radius: var(--radius);
   border: 1px solid var(--card-border);
@@ -69,15 +71,7 @@
   overflow: hidden;
 }
 
-.slot-library-list .panel.slot-card {
-  padding: 14px 16px;
-}
-
-/* The menu's dots line up with the card's edge, as its rows and Start do; the target reaches past it.
-   Narrower screens keep it in, clear of the page's scroll handle. */
-@media (min-width: 1024px) {
-  .slot-library-zone .slot-card-controls { margin-right: -14px; }
-}
+.slot-library-list .panel.slot-card { padding-block: 14px; }
 
 /* The active plan is the page's subject, so its name is set larger than a library card's. */
 .active-slot-zone .slot-card-title h3 {
@@ -92,45 +86,49 @@
   gap: 8px;
 }
 
-.active-slot-zone .slot-card-controls {
-  margin: -6px -10px 0 0;
-}
+.active-slot-zone .slot-card-controls { margin-top: -6px; }
 
+/* The header is one control, open or folded, so it answers the same way in both: the whole band takes
+   the fill and the arrow never takes one of its own. Open, the band runs down to the rule that its
+   content starts under. */
 .slot-card-header.is-clickable {
   cursor: pointer;
-  margin: -18px -20px 0 -20px;
-  padding: 18px 20px 14px 20px;
-  border-radius: var(--radius) var(--radius) 0 0;
+  margin: -18px calc(-1 * var(--slot-card-inset));
+  padding: 18px var(--slot-card-inset);
+  border-radius: var(--radius);
   transition: background-color var(--motion-control) var(--motion-ease);
 }
 
-/* A folded card is one target, so all of it answers. Over an open card's header only the arrow does:
-   a tinted band there would stop short of the rule beneath it. */
-@media (hover: hover) {
-  .panel.slot-card:not(.expanded) .slot-card-header.is-clickable:hover { background: var(--surface-hover); }
-  .panel.slot-card:not(.expanded) .slot-card-header.is-clickable:hover .program-week-meter-track { background: var(--border-hover); }
-  .slot-card-header.is-clickable:hover .slot-card-toggle.button { color: var(--text); }
-  .panel.slot-card.expanded .slot-card-header.is-clickable:hover:not(:has(.slot-card-menu-trigger:hover, .slot-card-grip:hover)) .slot-card-toggle.button { background: var(--surface-hover); }
-}
-
-.panel.slot-card.collapsed .slot-card-header.is-clickable,
-.panel.slot-card:not(.expanded) .slot-card-header.is-clickable {
-  margin: -18px -20px;
-  padding: 18px 20px;
-  border-radius: var(--radius);
-}
-
-.slot-library-list .panel.slot-card.collapsed .slot-card-header.is-clickable,
-.slot-library-list .panel.slot-card:not(.expanded) .slot-card-header.is-clickable {
-  margin: -14px -16px;
-  padding: 14px 16px;
-  border-radius: var(--radius);
-}
-
-.slot-library-list .panel.slot-card.expanded .slot-card-header.is-clickable {
-  margin: -14px -16px 0 -16px;
-  padding: 14px 16px 12px 16px;
+.panel.slot-card.expanded .slot-card-header.is-clickable {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border);
   border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.slot-library-list .slot-card .slot-card-header.is-clickable {
+  margin-block: -14px;
+  padding-block: 14px;
+}
+
+.slot-library-list .panel.slot-card.expanded .slot-card-header.is-clickable { margin-bottom: 0; }
+
+/* The menu and the grip sit on the band but do something else, so over them it lets go. */
+.slot-card-header.is-clickable:hover:not(:has(.slot-card-menu-trigger:hover, .slot-card-grip:hover)),
+.slot-card-header.is-clickable:active:not(:has(.slot-card-menu-trigger:active, .slot-card-grip:active)) {
+  background: var(--surface-hover);
+}
+
+.slot-card-header.is-clickable:hover:not(:has(.slot-card-menu-trigger:hover, .slot-card-grip:hover)) .slot-card-toggle.button {
+  color: var(--text);
+}
+
+.slot-card-header.is-clickable:hover:not(:has(.slot-card-menu-trigger:hover, .slot-card-grip:hover)) .program-week-meter-track {
+  background: var(--border-hover);
+}
+
+.slot-card-header .slot-card-toggle.button:hover:not(:disabled),
+.slot-card-header .slot-card-toggle.button:active:not(:disabled) {
+  background: transparent;
 }
 
 [data-slot-dragging='true'] {
@@ -154,13 +152,8 @@
 .slot-card-header {
   display: flex;
   align-items: center;
-  gap: 12px 14px;
+  gap: 12px;
   min-width: 0;
-}
-
-.active-slot-zone .slot-card-header,
-.panel.program-card .slot-card-header {
-  column-gap: 12px;
 }
 
 .slot-card-grip {
@@ -209,13 +202,20 @@
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
 }
+.slot-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+/* A row of its own under the name and the controls, from one edge of the card to the other. */
+.slot-card-header:has(> .slot-card-detail) { flex-wrap: wrap; }
+.slot-card-detail { flex: 1 0 100%; min-width: 0; }
 
+/* The menu's dots end where the rows' arrows do, still clear of a phone's scroll handle; the target
+   reaches past them. */
 .slot-card-controls {
   display: flex;
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
   align-self: flex-start;
+  margin-right: -14px;
 }
 
 .slot-card-toggle,
@@ -293,58 +293,6 @@
   color: var(--muted);
   font-size: var(--font-secondary);
   line-height: 1.45;
-}
-
-/* A standalone workout in the active slot reads as a one-day program. */
-
-.template-slot-day {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-raised);
-}
-
-.template-slot-day.completed-slot {
-  opacity: .85;
-}
-
-.template-slot-day.in-progress {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-
-.template-slot-day-copy span {
-  font-size: var(--font-secondary);
-  line-height: 1.45;
-}
-
-/* The exercise list wraps to two lines and then ends in an ellipsis, never a word cut in half. */
-.template-slot-day-copy .template-slot-exercises {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--text);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.template-slot-day-copy .template-slot-hint {
-  color: var(--muted);
-}
-
-.template-slot-tick {
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid var(--border-hover);
-  border-radius: var(--radius-pill);
-}
-
-.template-slot-tick.ticked {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 /* Soft-pill week chips inside slot cards with current week on the accent */

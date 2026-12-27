@@ -164,3 +164,22 @@ export function getPlannedMuscleCredits(
 
   return { muscles, unattributedExercises };
 }
+
+/**
+ * The exercises to step back while a muscle is chosen: the ones that do not train it. Null when none
+ * is chosen, and when nothing trains it any more, as after its last exercise is removed or swapped.
+ */
+export function exercisesNotTraining(
+  items: readonly (PlannedExercise & { lineId: string })[],
+  muscle: string | null | undefined,
+  catalog: readonly Exercise[]
+): ReadonlySet<string> | null {
+  if (!muscle) return null;
+  const byId = new Map(catalog.map(exercise => [exercise.id, exercise]));
+  const byName = new Map(catalog.map(exercise => [exercise.name.toLowerCase().trim(), exercise]));
+  const others = items.filter(item => {
+    const exercise = item.exerciseId ? byId.get(item.exerciseId) : byName.get(item.sourceName.toLowerCase().trim());
+    return !exerciseCredits(item.name || item.sourceName, exercise).has(muscle);
+  });
+  return others.length < items.length ? new Set(others.map(item => item.lineId)) : null;
+}

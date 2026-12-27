@@ -34,7 +34,6 @@ export function ExerciseEditor({ exercise: saved, open, onToggle, exercises, all
     allExercises={allDayExercises}
     rememberedRepWidths={rememberedRepWidths}
     onRemove={onRemove}
-    canRemove={allDayExercises.length > 1}
     onMove={onMove}
     onPairExercises={onPairExercises}
     onUnlinkExercise={onUnlinkExercise}

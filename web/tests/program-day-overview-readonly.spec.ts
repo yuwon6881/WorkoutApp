@@ -49,7 +49,7 @@ test('program days preview loads before and during training, and exercise notes 
     await expect(dialog.getByRole('spinbutton')).toHaveCount(0);
     await expect.poll(() => previewRequests).toBe(1);
     await expect(dialog.locator('.readonly-set-load').first()).toHaveText('at 72.5 kg');
-    const hamstringsLabel = dialog.locator('.program-muscle-tile strong', { hasText: 'Hamstrings' });
+    const hamstringsLabel = dialog.locator('.day-muscle-name', { hasText: 'Hamstrings' });
     await expect(hamstringsLabel).toBeVisible();
     const muscleLabelsStayOnOneLine = await hamstringsLabel.evaluate(element => {
       const range = document.createRange();
@@ -57,23 +57,29 @@ test('program days preview loads before and during training, and exercise notes 
       return range.getClientRects().length === 1;
     });
     expect(muscleLabelsStayOnOneLine).toBe(true);
-    const tileWidthsMatch = await dialog.locator('.program-muscle-grid > li').evaluateAll(items => {
-      const widths = items.map(item => item.getBoundingClientRect().width);
-      return widths.every(width => Math.abs(width - widths[0]) < 1);
-    });
-    expect(tileWidthsMatch).toBe(true);
-    // The exercises are a section of their own: a rule and a heading part them from the muscles, and
-    // both sections' pictures share one left edge.
+    expect(await hamstringsLabel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    // The day leads with its size, then the body it trains, then the exercises under a heading of their own.
+    await expect(dialog.getByRole('group', { name: 'Workout summary' })).toContainText('Working sets');
     const section = dialog.getByRole('region', { name: 'Exercises', exact: true });
     await expect(section.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
-    await expect(section).toHaveCSS('border-top-width', '1px');
-    const left = async (selector: string) => (await dialog.locator(selector).first().boundingBox())!.x;
-    expect(Math.abs(await left('.program-muscle-figure') - await left('.readonly-exercise-thumb'))).toBeLessThan(1);
+    const box = async (selector: string) => (await dialog.locator(selector).first().boundingBox())!;
+    expect(Math.abs((await box('.day-muscles')).x - (await box('.readonly-exercise-thumb')).x)).toBeLessThan(1);
+    expect((await box('.day-muscles')).y).toBeLessThan((await box('.day-exercises')).y);
     // Choosing a muscle says how many exercises train it, since those may be further down.
     await dialog.getByRole('button', { name: /^Hamstrings,/ }).click();
     await expect(section.getByRole('status')).toHaveText('1 of 2 trains Hamstrings');
+    const steppedBack = dialog.locator('.readonly-exercise.exercise-dimmed');
+    await expect(steppedBack).toHaveCount(1);
+    await expect(steppedBack).toContainText(bench.name);
     await dialog.getByRole('button', { name: /^Hamstrings,/ }).click();
-    await expect(section.getByRole('status')).toHaveText('2 sets');
+    await expect(section.getByRole('status')).toHaveText('');
+    await expect(steppedBack).toHaveCount(0);
+    // The body answers a press as the list does.
+    const lit = dialog.locator('.workout-figure .muscle-thumb-region.is-highlighted').first();
+    await lit.dispatchEvent('click');
+    await expect(section.getByRole('status')).toHaveText(/^\d of 2 trains? /);
+    await lit.dispatchEvent('click');
+    await expect(section.getByRole('status')).toHaveText('');
     await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
     await card.getByRole('button', { name: 'View Original day', exact: true }).click();
     await expect(page.locator('.day-detail-modal .readonly-set-load').first()).toHaveText('at 75 kg');

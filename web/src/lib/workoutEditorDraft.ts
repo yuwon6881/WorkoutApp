@@ -10,6 +10,8 @@ export type WorkoutDraft = {
   name: string;
   /** The label an older version of the app let a workout carry. It is no longer shown or edited, only kept. */
   focus: string;
+  /** Not shown in the editor either; what the workout came with is kept. */
+  note: string;
   revision: number | null;
   exercises: DraftExercise[];
   /** The exercises whose own default can be brought back. */
@@ -25,13 +27,14 @@ export function libraryExercise(chosen: Exercise): DraftExercise {
 }
 
 export const newWorkoutDraft = (): WorkoutDraft =>
-  ({ id: null, name: '', focus: '', revision: null, exercises: [], restorable: [] });
+  ({ id: null, name: '', focus: '', note: '', revision: null, exercises: [], restorable: [] });
 
 export function editWorkoutDraft(template: Template): WorkoutDraft {
   return {
     id: template.id,
     name: template.name,
     focus: template.focus,
+    note: template.note,
     revision: template.revision,
     exercises: templateToDraft(template).exercises,
     restorable: template.exercises.filter(exercise => exercise.canRestore).map(exercise => exercise.id),
@@ -61,9 +64,31 @@ export function withRestoredExercise(draft: WorkoutDraft, saved: Template, exerc
 /// What Save sends. A retry of a create must send the same body, so nothing here is generated.
 export function workoutDraftInput(draft: WorkoutDraft) {
   return {
-    name: draft.name.trim(), focus: draft.focus.trim(), note: null, revision: draft.revision,
+    name: draft.name.trim(), focus: draft.focus.trim(), note: draft.note.trim() || null, revision: draft.revision,
     exercises: draft.exercises.map(templateExerciseInput)
   };
+}
+
+/// A value without what is empty in it and without the order of its fields, since the server writes
+/// out what a draft leaves unsaid.
+function plain(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(plain);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, entry]) => entry != null && entry !== '' && !(key === 'resistanceMode' && entry === 'external'))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, entry]) => [key, plain(entry)]));
+}
+
+/// Whether the server already holds exactly what this draft would save. A save whose answer was lost is
+/// refused as a conflict when it is sent again; this tells that apart from another device's change.
+export function holdsDraft(stored: Template, draft: WorkoutDraft): boolean {
+  const contents = (source: WorkoutDraft) => {
+    const { name, exercises } = workoutDraftInput(source);
+    // The server gives a new exercise its own key, and a swapped one its own demo.
+    return JSON.stringify(plain({ name, exercises: exercises.map(exercise => ({ ...exercise, slotKey: null, demoUrl: null, demoLinks: null })) }));
+  };
+  return contents(editWorkoutDraft(stored)) === contents(draft);
 }
 
 /// What the lifter can change, as one comparable value.

@@ -34,11 +34,9 @@ describe('WorkoutPreviewSummary', () => {
     expect(html).not.toContain('sr-only');
   });
 
-  it('is reserved by the start preview skeleton only when asked for', () => {
-    const withSummary = renderToStaticMarkup(React.createElement(WorkoutDaySkeleton, { label: 'Loading', summary: true }));
-    expect(withSummary.match(/workout-day-skeleton-figure/g)).toHaveLength(3);
-    const without = renderToStaticMarkup(React.createElement(WorkoutDaySkeleton, { label: 'Loading' }));
-    expect(without).not.toContain('workout-preview-summary');
+  it('is reserved by the skeleton of the day it leads', () => {
+    const html = renderToStaticMarkup(React.createElement(WorkoutDaySkeleton, { label: 'Loading' }));
+    expect(html.match(/workout-day-skeleton-figure/g)).toHaveLength(3);
   });
 
   it('renders an optional footer inside the summary', () => {

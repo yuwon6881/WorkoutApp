@@ -1,0 +1,87 @@
+/* A single workout in the active slot (ActiveTemplateCard.tsx). It is one session, so nothing on it is
+   ticked off or counted in weeks: what is in it, in order, then its one action. Its rows run the full
+   width of the card and keep the program's columns, so a name starts where the title does. */
+.template-slot-exercises {
+  display: grid;
+  margin: 6px calc(-1 * var(--slot-card-inset)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-slot-exercises > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px var(--slot-card-inset);
+  border-top: 1px solid var(--border);
+}
+
+.template-slot-exercises > .template-slot-rest {
+  min-height: 40px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+}
+.template-slot-rest::before { content: ''; }
+
+.template-slot-place {
+  color: var(--faint);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.template-slot-exercise {
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.template-slot-exercises small {
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What is left out, or why it cannot start yet, reads on the left; Start keeps the trailing edge. */
+.template-slot-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: -12px calc(-1 * var(--slot-card-inset)) -18px;
+  padding: 14px var(--slot-card-inset);
+  border-top: 1px solid var(--border);
+}
+
+.template-slot-note { min-width: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.4; }
+
+/* The indent keeps it under the names. The reason is a sentence, so it takes a line of its own before
+   it would break into a column of words beside the button. */
+.template-slot-foot > .template-slot-note { padding-inline-start: 34px; }
+.template-slot-foot > .template-slot-note.is-reason { flex: 1 1 14em; }
+
+.slot-start-btn.button {
+  flex: none;
+  min-height: 44px;
+  margin-left: auto;
+  font-size: var(--font-secondary);
+  font-weight: 650;
+}
+
+@media (min-width: 1024px) {
+  .slot-start-btn.button { min-height: 40px; }
+}
+
+.template-slot-card > .slot-finished {
+  margin: -12px calc(-1 * var(--slot-card-inset)) 0;
+  padding: 16px var(--slot-card-inset) 0;
+  border-top: 1px solid var(--border);
+}

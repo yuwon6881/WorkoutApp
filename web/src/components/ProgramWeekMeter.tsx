@@ -1,8 +1,7 @@
 import './ProgramWeekMeter.css';
 
 /// The active program's place in its run, under the program name: the week and this week's passed
-/// day count on one clean line, over a slim track filled by those days. Keeping the bar beneath
-/// both labels prevents the count from wrapping awkwardly beside "Week 4 of 5".
+/// day count on one line, over a slim track filled by those days.
 export function ProgramWeekMeter({ week, weeks, passedDays, totalDays }: {
   week: number;
   weeks: number;

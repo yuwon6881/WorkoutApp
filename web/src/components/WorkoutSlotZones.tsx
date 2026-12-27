@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { FileText, Pin, Plus } from 'lucide-react';
-import { slotItemName, type SlotItem } from '../lib/activeSlot';
+import { slotItemName, slotKindLabel, type SlotItem } from '../lib/activeSlot';
 import { ActiveSlotEmpty } from './ActiveSlotEmpty';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
@@ -24,7 +24,7 @@ export function ActiveSlotDropZone({ carried, over, occupied, hasLibrary, onNewW
   if (occupied) {
     return <div className={`active-slot-zone occupied ${over ? 'slot-zone-over' : ''}`} data-slot-zone="active">
       {children}
-      {over && <p className="active-slot-replace" role="status">Drop to make this your active workout</p>}
+      {over && <p className="active-slot-replace" role="status">Drop to make this your active plan</p>}
     </div>;
   }
 
@@ -49,7 +49,7 @@ export function SlotDragGhost({ drag }: { drag: SlotDragState }) {
   return <div className={`slot-drag-ghost ${drag.returning ? 'returning' : ''}`} aria-hidden="true"
     style={{ width: Math.min(drag.width, 420), transform: `translate(${drag.x - Math.min(drag.offsetX, 400)}px, ${drag.y - drag.offsetY}px)` }}>
     <strong>{slotItemName(drag.item)}</strong>
-    <span>{drag.item.kind === 'program' ? 'Program' : 'Workout'}</span>
+    <span>{slotKindLabel(drag.item.kind)}</span>
   </div>;
 }
 

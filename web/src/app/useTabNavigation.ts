@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backStack } from '../lib/backStack';
 import { haptic } from '../lib/platform';
+import { leaveThen } from '../lib/leaveGuard';
 import { APP_LINK_EVENT, appLinkTab } from '../lib/appLinks';
 import { initialSettingsSection, SETTINGS_PATH, settingsPath, settingsSectionFromPath, type SettingsSectionId } from '../lib/settingsSections';
 
@@ -66,13 +67,14 @@ export function useTabNavigation() {
     // The stack is shared for the page's lifetime; subscribing once is intended.
   }, []);
 
-  const go = useCallback((next: Place) => {
+  // A page with unsaved work is asked first, whichever way another one was opened.
+  const go = useCallback((next: Place) => leaveThen(() => {
     backStack()?.navigate(next.section ? settingsPath(next.section) : TAB_PATHS[next.tab]);
     haptic('tick');
     setPlace(next);
     // A new tab opens at its top rather than halfway down, where the last tab was left.
     window.scrollTo({ top: 0 });
-  }, []);
+  }), []);
 
   const setSettingsSection = useCallback((section: SettingsSectionId | null) => {
     if (current.current.section === section) return;

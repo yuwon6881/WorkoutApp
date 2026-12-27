@@ -1,4 +1,5 @@
 import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft } from '../types';
+import { placeName } from './dayNames';
 
 export type Week = {
   week: number;
@@ -122,21 +123,23 @@ export function cloneWeekDays(days: DraftWorkout[], week: number, weekId = crypt
   }));
 }
 
+/// A workout day waiting for its exercises, called by its place until it is given a name.
 export function emptyWeekDay(
   week: number,
   latest: Week | undefined,
-  weekId = crypto.randomUUID(),
-  phaseWeek = latest?.days[0]?.phaseWeek ?? 1
+  weekId: string = crypto.randomUUID(),
+  phaseWeek = latest?.days[0]?.phaseWeek ?? 1,
+  place = 0
 ): DraftWorkout {
   return {
     lineId: crypto.randomUUID(),
     week,
     weekId,
     blockId: latest?.blockId ?? crypto.randomUUID(),
-    name: 'New day',
+    name: placeName(place),
     focus: null,
     notes: null,
-    exercises: [blankExercise()],
+    exercises: [],
     block: latest?.block ?? 'Program',
     phase: latest?.phases[0] ?? null,
     phaseWeek,
@@ -172,7 +175,6 @@ export function createEmptyProgramDraft(): ProgramDraft {
   };
   const day = {
     ...emptyWeekDay(1, firstWeek, weekId),
-    name: 'Day 1',
     blockId,
     weekId,
     block: blockName

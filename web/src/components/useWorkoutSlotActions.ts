@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, api } from '../lib/api';
 import { activeSlotApi } from '../lib/api/activeSlot';
-import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, slotItemId, slotItemName, type SlotItem } from '../lib/activeSlot';
+import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, slotItemId, slotItemName, type SlotItem, type SlotMove } from '../lib/activeSlot';
 import type { SlotZone } from './useWorkoutSlotDrag';
 
 export type SlotConfirmation = {
@@ -12,11 +12,6 @@ export type SlotConfirmation = {
   movingId: string | null;
   run: () => Promise<unknown>;
 };
-
-export type SlotOptimisticState =
-  | { type: 'set-active'; item: SlotItem }
-  | { type: 'set-library'; item: SlotItem }
-  | null;
 
 /// Every way a workout enters or leaves the active slot — drag, card menu, or the finished-card
 /// buttons — goes through here, so the progress confirmation is asked the same way each time.
@@ -29,7 +24,7 @@ export function useWorkoutSlotActions({ holder, onChanged, onTemplateDeleted }: 
   const busyRef = useRef(false);
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState<SlotConfirmation | null>(null);
-  const [optimistic, setOptimistic] = useState<SlotOptimisticState>(null);
+  const [optimistic, setOptimistic] = useState<SlotMove | null>(null);
 
   const perform = useCallback(async (run: () => Promise<unknown>) => {
     if (busyRef.current) return;
@@ -37,11 +32,17 @@ export function useWorkoutSlotActions({ holder, onChanged, onTemplateDeleted }: 
     setBusy(true);
     setError('');
     try {
-      await run();
-      await onChanged();
-    } catch (failure) {
-      setOptimistic(null);
-      setError(failure instanceof ApiError ? failure.message : 'Could not update your workouts. Try again.');
+      try {
+        await run();
+      } catch (failure) {
+        setOptimistic(null);
+        setError(failure instanceof ApiError ? failure.message : 'Could not update your workouts. Try again.');
+        // A refusal usually means this page is behind what is saved, so the next try starts from that.
+        await onChanged().catch(() => undefined);
+        return;
+      }
+      // From here the change is saved: a page that cannot refresh keeps showing it, and says only that.
+      await onChanged().catch(() => setError('Your change is saved, but this page could not refresh.'));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -68,7 +69,7 @@ export function useWorkoutSlotActions({ holder, onChanged, onTemplateDeleted }: 
     if (holder && hasSlotProgress(holder)) {
       setConfirmation({
         title: `Replace ${slotItemName(holder)}?`,
-        body: `${slotItemName(item)} becomes your active workout. The progress in ${slotItemName(holder)} will be forgotten, though finished sessions stay in your history.`,
+        body: `${slotItemName(item)} becomes your active plan. The progress in ${slotItemName(holder)} will be forgotten, though finished sessions stay in your history.`,
         action: 'Replace and forget progress',
         movingId: null,
         run: async () => {

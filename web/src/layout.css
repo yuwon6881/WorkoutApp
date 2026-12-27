@@ -14,6 +14,8 @@
   margin: 0 0 4px;
   text-align: right;
 }
+/* On a phone it wraps, and a wrapped sentence reads from the left. */
+@media (max-width: 639px) { .modal-actions-error.inline-error { justify-content: flex-start; text-align: left; } }
 
 /* A page title with its own action keeps both on one line: the action sits on the trailing edge
    instead of dropping below the title on phones. */

@@ -43,7 +43,11 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
-.exercise-fold-plan > span:not(:last-child)::after { content: "·"; margin-inline: 6px; }
+/* The dot stands in the gap before a part and is clipped where that part starts a line, so none is
+   left hanging. */
+.exercise-fold-plan { column-gap: 16px; overflow-x: clip; }
+.exercise-fold-plan > span { position: relative; }
+.exercise-fold-plan > span + span::before { content: "·"; position: absolute; left: -10px; }
 .exercise-fold-status {
   display: inline-flex;
   align-items: center;

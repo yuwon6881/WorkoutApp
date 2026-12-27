@@ -377,7 +377,7 @@ export default function App() {
     {preview && <Suspense fallback={null}><WorkoutPreviewModal key={`${data.account.id}:${preview.id}`}
       templateId={preview.id} name={preview.name} exercises={data.exercises} onClose={() => setPreview(null)}
       savedWorkout={prepared?.templateId === preview.id ? prepared : null} live={connected}
-      outdated={outdated} unit={data.preferences.unit} defaultRestSeconds={data.preferences.restSeconds ?? 90}
+      outdated={outdated} unit={data.preferences.unit}
       onStart={(id, useSavedPlan) => { setPreview(null); void start(id, useSavedPlan); }} /></Suspense>}
     {connectingWorkout}
     {!training && recovery && (recovery.pendingStart !== undefined || recovery.operations.length > 0) && <Suspense fallback={null}><BackgroundWorkoutSync app={app}
@@ -423,6 +423,7 @@ export default function App() {
             {tab === 'program' && <Programs data={data} exercises={data.exercises} onStart={start} onStartEmpty={() => { void start(null); }} onPreview={previewWorkout} onAddFromPdf={() => setSettingsSection('connections')} onChanged={app.reload} onSession={setDetail}
               ensureResources={app.ensureResources}
               onTemplateSaved={saved => { app.setData(current => acknowledgeTemplate(current, saved.id, saved)); setToast(`${saved.name} saved.`); }}
+              onTemplateStored={stored => app.setData(current => acknowledgeTemplate(current, stored.id, stored))} notify={setToast}
               onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}
             {tab === 'body' && <MuscleBalanceView accountId={data.account.id} unconfirmed={!connected} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
             {tab === 'exercises' && <ExerciseLibrary exercises={data.exercises} unit={data.preferences.unit} onOpen={setExerciseDetail} onChanged={app.reload} />}

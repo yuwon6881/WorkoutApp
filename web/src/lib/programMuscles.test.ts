@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, SetPrescription, TemplateExercise } from '../types';
-import { exerciseCredits, getPlannedMuscleCredits } from './programMuscles';
+import { exerciseCredits, exercisesNotTraining, getPlannedMuscleCredits } from './programMuscles';
 
 function catalogExercise(id: string, muscle: string, secondaryMuscles: string[] = []): Exercise {
   return {
@@ -137,5 +137,24 @@ describe('getPlannedMuscleCredits', () => {
   it('reads an apostrophe as the server does, so Farmer\'s Walk credits Forearms on both sides', () => {
     expect([...exerciseCredits("Farmer's Walk", undefined).keys()]).toContain('Forearms');
     expect([...exerciseCredits('Farmers Walk', undefined).keys()]).toContain('Forearms');
+  });
+});
+
+describe('exercisesNotTraining', () => {
+  const catalog = [catalogExercise('press', 'Shoulders', ['Triceps']), catalogExercise('pushdown', 'Triceps'), catalogExercise('squat', 'Quads')];
+  const items = [
+    { lineId: 'a', exerciseId: 'press', sourceName: 'Overhead work', sets: [set()] },
+    { lineId: 'b', exerciseId: 'pushdown', sourceName: 'Rope work', sets: [set()] },
+    { lineId: 'c', exerciseId: null, sourceName: ' Squat ', sets: [set()] }
+  ];
+
+  it('steps back only what does not train the muscle, a lighter share included', () => {
+    expect([...exercisesNotTraining(items, 'Triceps', catalog)!]).toEqual(['c']);
+    expect([...exercisesNotTraining(items, 'Quads', catalog)!]).toEqual(['a', 'b']);
+  });
+
+  it('steps nothing back with no muscle chosen, or once nothing trains it', () => {
+    expect(exercisesNotTraining(items, null, catalog)).toBeNull();
+    expect(exercisesNotTraining(items.slice(2), 'Triceps', catalog)).toBeNull();
   });
 });

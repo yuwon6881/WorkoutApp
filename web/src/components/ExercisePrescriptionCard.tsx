@@ -31,11 +31,13 @@ const DEFAULT_REST = -1;
 /// One planned exercise, the same in the workout editor and in a program day: a line saying what it
 /// plans, which opens to its movement and rest, its sets, and its note. Whoever shows it holds the
 /// edits and decides when they are saved.
-export function ExercisePrescriptionCard({ exercise, onChange, edited = false, open, onToggle, exercises, allExercises, rememberedRepWidths, onRemove, canRemove = true, onMove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, onRestore }: {
+export function ExercisePrescriptionCard({ exercise, onChange, edited = false, dimmed = false, open, onToggle, exercises, allExercises, rememberedRepWidths, onRemove, onMove, onPairExercises, onUnlinkExercise, onCustomExerciseCreated, onRestore }: {
   exercise: DraftExercise;
   onChange: (exercise: DraftExercise) => void;
   /** Marks an exercise holding edits its owner has not saved yet. */
   edited?: boolean;
+  /** Steps back while a muscle it does not train is chosen. */
+  dimmed?: boolean;
   /** Folded, the exercise is one line saying what it plans. */
   open: boolean;
   onToggle: (heading: HTMLElement) => void;
@@ -44,7 +46,6 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
   allExercises: DraftExercise[];
   rememberedRepWidths: Map<number, number>;
   onRemove?: () => void;
-  canRemove?: boolean;
   /** One place up (-1) or down (1) in the workout. */
   onMove: (by: -1 | 1) => void;
   onPairExercises: (targetLineId: string) => void;
@@ -107,7 +108,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
   const canUseDefaultRest = plannedRestSeconds({ sets: exercise.sets }) === null;
   const place = allExercises.findIndex(e => e.lineId === exercise.lineId);
 
-  return <div className={`import-exercise iex-card ${open ? 'iex-open' : ''} ${isPaired ? 'exercise-card-superset-active' : ''}`}
+  return <div className={`import-exercise iex-card ${open ? 'iex-open' : ''} ${dimmed ? 'exercise-dimmed' : ''} ${isPaired ? 'exercise-card-superset-active' : ''}`}
     data-exercise-card data-import-exercise={exercise.lineId}>
     <ExerciseFold
       name={title}
@@ -176,7 +177,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, o
             </MenuItem>
           )}
           {onRemove && (
-            <MenuItem destructive disabled={!canRemove || isRestoring}
+            <MenuItem destructive disabled={isRestoring}
               onClick={() => isExerciseEmpty(exercise) ? onRemove() : setRemoveOpen(true)}>
               <Trash2 size={14} />
               <span>Delete exercise</span>

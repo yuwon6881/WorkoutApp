@@ -16,6 +16,7 @@ import { BackButton } from './ui/BackButton';
 import { CardFeedback } from './ui/CardFeedback';
 import { InfoTooltip } from './ui/InfoTooltip';
 import { Modal } from './ui/Modal';
+import { useLeaveGuard } from './useLeaveGuard';
 import { ProgramOutlineSkeleton } from './ProgramOutlineSkeleton';
 import './ProgramTimeline.css';
 import './ProgramStructureBar.css';
@@ -31,7 +32,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   /// The day the open workout started from; it cannot be removed or moved while the workout is open.
   activeTemplateId: string | null;
   onBack: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (name: string) => Promise<void> | void;
   onCustomExerciseCreated?: () => Promise<void>;
 }) {
   const [program, setProgram] = useState<Program | null>(null);
@@ -42,7 +43,6 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   const [notice, setNotice] = useState('');
   const [saveError, setSaveError] = useState<{ message: string; conflict: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [leaveOpen, setLeaveOpen] = useState(false);
   const [reloadOpen, setReloadOpen] = useState(false);
   const requestId = useRef(crypto.randomUUID());
   const unanswered = useRef<UnansweredSave | null>(null);
@@ -69,15 +69,8 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   const knownDayIds = useMemo(() => new Set(program?.workouts.map(day => day.id) ?? []), [program]);
   const edited = !!original && !!draft && isEdited(original, draft);
 
-  useEffect(() => {
-    if (!edited) return undefined;
-    const protect = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', protect);
-    return () => window.removeEventListener('beforeunload', protect);
-  }, [edited]);
+  const { leave, question } = useLeaveGuard({ unsaved: edited, onBack, title: 'Leave without saving?',
+    body: 'Your changes to this program have not been saved. Leaving discards them.' });
 
   /// Every change, from any control, passes through here: one that would alter a passed day or
   /// week is refused with the reason instead of being applied.
@@ -137,7 +130,9 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
       const input = draftToProgramEdit(next, revision, known, requestId.current);
       unanswered.current = { input, dayLines: daysInOrder(next).map(day => day.lineId) };
       await send(input);
-      await onSaved();
+      unanswered.current = null;
+      // Saved: a list that cannot refresh behind it is not a save that failed.
+      await Promise.resolve(onSaved(next.programName.trim())).catch(() => undefined);
       onBack();
     } catch (failure) {
       if (!mayBeStored(failure)) unanswered.current = null;
@@ -150,7 +145,6 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
     }
   }, [draft, issue, knownDayIds, locks, onBack, onSaved, original, program]);
 
-  const leave = () => (edited ? setLeaveOpen(true) : onBack());
   const reload = () => (edited ? setReloadOpen(true) : void load());
 
   return <div className="program-builder-page ptl-builder-page">
@@ -189,15 +183,7 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
       </div>}
     </>}
 
-    {leaveOpen && <Modal title="Leave without saving?" onClose={() => setLeaveOpen(false)}>
-      <div className="modal-body">
-        <p>Your changes to this program have not been saved. Leaving discards them.</p>
-      </div>
-      <div className="modal-actions">
-        <Button variant="tertiary" onClick={() => setLeaveOpen(false)}>Keep editing</Button>
-        <Button variant="destructive" onClick={onBack}>Leave and discard</Button>
-      </div>
-    </Modal>}
+    {question}
     {reloadOpen && <Modal title="Reload this program?" onClose={() => setReloadOpen(false)}>
       <div className="modal-body">
         <p>Your changes here have not been saved. Reloading replaces them with the newer version from your other device.</p>

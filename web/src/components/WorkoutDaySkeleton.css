@@ -1,13 +1,22 @@
-/* Sizes for WorkoutDaySkeleton. The real figure row, muscle tile and exercise row classes carry the
-   geometry; these only size the placeholders to the text they stand in for. */
-.workout-day-skeleton { display: grid; gap: 20px; }
+/* Sizes for WorkoutDaySkeleton. The real figure row, muscle and exercise classes carry the geometry;
+   these only size the placeholders to what they stand in for. */
+.workout-day-skeleton { display: grid; gap: 15px; }
+.workout-day-skeleton > .day-context { display: flex; align-items: center; height: 20px; }
 
-.workout-day-skeleton-tile { cursor: default; pointer-events: none; }
-.workout-day-skeleton-copy { display: grid; gap: 8px; min-width: 0; }
 .workout-day-skeleton-line { width: 70%; height: 14px; border-radius: 6px; }
 .workout-day-skeleton-line-short { width: 90%; height: 12px; margin-block: 3px; }
 .workout-day-skeleton-figure { height: 22px; border-radius: 6px; }
 
-.workout-day-skeleton-name { flex: 0 0 52%; height: 15px; margin-inline-end: 40%; border-radius: 6px; }
+.workout-day-skeleton .day-muscle-row { pointer-events: none; }
+/* The two sides of the body, at the size WorkoutFigure draws them in this panel. */
+.workout-day-skeleton-body { width: 80px; height: 180px; border-radius: var(--radius-control); }
+@container (max-width: 304.98px) {
+  .workout-day-skeleton-body { width: 100px; height: 225px; }
+  .workout-day-skeleton-body + .workout-day-skeleton-body { display: none; }
+}
+@container (min-width: 340px) { .workout-day-skeleton-body { width: 88px; height: 198px; } }
+@container (min-width: 560px) { .workout-day-skeleton-body { width: 116px; height: 261px; } }
+
+.workout-day-skeleton-name { flex: 0 0 52%; height: 16px; margin-inline-end: 40%; border-radius: 6px; }
 .workout-day-skeleton-rest { flex: 0 0 76px; height: 12px; margin-top: 5px; border-radius: 6px; }
-.workout-day-skeleton-set { width: 46%; height: 14px; margin-block: 7px; border-radius: 6px; }
+.workout-day-skeleton-set { width: 46%; height: 14px; margin-block: 11px; border-radius: 6px; }

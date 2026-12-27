@@ -1,0 +1,59 @@
+/* An exercise's planned sets (SetLines.tsx). Every line starts with a mark for each of its sets, so a
+   ramp up to the working weight and the work itself can be told apart before a number is read. */
+.readonly-exercise-sets { display: grid; margin: 0; padding: 0; list-style: none; }
+.readonly-exercise-sets > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.readonly-exercise-sets > li + li { border-top: 1px solid var(--border); }
+
+/* Marks keep one column, however many sets a line has. */
+.readonly-set-marks { display: flex; flex: 0 0 40px; gap: 3px; }
+.readonly-set-marks > i { flex: 0 0 4px; height: 16px; border-radius: 2px; background: var(--accent); }
+.readonly-set-marks.is-many > i { flex: 1; height: 6px; border-radius: 3px; }
+.is-warmup .readonly-set-marks > i { background: none; box-shadow: inset 0 0 0 1px var(--border-hover); }
+
+.readonly-set-plan {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.35;
+}
+.readonly-set-count { color: var(--muted); font-size: var(--font-secondary); white-space: nowrap; }
+.readonly-set-target { min-width: 0; color: var(--text); font-size: 16px; font-weight: 620; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.readonly-set-effort,
+.readonly-warmup-label { margin-inline-start: 4px; color: var(--muted); font-size: var(--font-secondary); white-space: nowrap; }
+.is-warmup .readonly-set-target { font-weight: 520; }
+
+/* The load Start will pre-fill. */
+.readonly-set-load {
+  flex: none;
+  max-width: 45%;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.readonly-set-load small { font-size: var(--font-secondary); font-weight: 500; letter-spacing: 0; }
+.is-warmup .readonly-set-load { color: var(--muted); font-size: 16px; font-weight: 600; }
+
+/* The narrowest phones keep the target, its effort and the load on one line by closing up around them. */
+@media (max-width: 359px) {
+  .readonly-exercise-sets > li { gap: 8px; }
+  .readonly-set-marks { flex-basis: 28px; gap: 2px; }
+  .readonly-set-marks > i { flex-basis: 3px; }
+  .readonly-set-plan { gap: 0 5px; }
+  .readonly-set-effort,
+  .readonly-warmup-label { margin-inline-start: 1px; }
+  .readonly-set-load { font-size: 18px; }
+}

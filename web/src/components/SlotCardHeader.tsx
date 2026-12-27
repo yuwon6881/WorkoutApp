@@ -6,10 +6,13 @@ import { MenuButton } from './ui/MenuButton';
 /// The top row every workout card shares: a grip to drag it between the active slot and the
 /// library, the name and a one-line summary, an optional collapse toggle, and the card menu.
 /// The grip is pointer-only; the menu offers the same moves to keyboard and screen readers.
-export function SlotCardHeader({ title, meta, badge, expanded, onToggle, menuLabel, menu }: {
+export function SlotCardHeader({ title, meta, badge, detail, expanded, onToggle, menuLabel, menu }: {
   title: string;
   meta?: ReactNode;
+  /** The card's state. It shares the summary's line, so it never takes width from the name. */
   badge?: ReactNode;
+  /** A row of its own under the name, inside the part that opens the card. */
+  detail?: ReactNode;
   expanded?: boolean;
   onToggle?: () => void;
   menuLabel: string;
@@ -24,13 +27,13 @@ export function SlotCardHeader({ title, meta, badge, expanded, onToggle, menuLab
     onToggle();
   };
 
+  const line = meta && <p className="slot-card-meta">{meta}</p>;
   return <div className={`slot-card-header ${onToggle ? 'is-clickable' : ''}`} onClick={handleHeaderClick}>
     <span className="slot-card-grip" data-slot-grip aria-hidden="true"><GripVertical size={16} /></span>
     <div className="slot-card-title">
       <h3>{title}</h3>
-      {meta && <p className="slot-card-meta">{meta}</p>}
+      {badge ? <div className="slot-card-status">{badge}{line}</div> : line}
     </div>
-    {badge}
     <div className="slot-card-controls">
       {onToggle && <Button variant="tertiary" className="slot-card-toggle" aria-expanded={expanded}
         aria-label={expanded ? `Collapse ${title}` : `Expand ${title}`} onClick={e => { e.stopPropagation(); onToggle(); }}>
@@ -38,5 +41,6 @@ export function SlotCardHeader({ title, meta, badge, expanded, onToggle, menuLab
       </Button>}
       <MenuButton label={menuLabel} triggerClassName="slot-card-menu-trigger">{menu}</MenuButton>
     </div>
+    {detail && <div className="slot-card-detail">{detail}</div>}
   </div>;
 }

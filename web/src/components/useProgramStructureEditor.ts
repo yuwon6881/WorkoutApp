@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftWorkout, ProgramDraft } from '../types';
 import {
-  blankExercise,
   cloneExercise,
   cloneWeekDays,
   emptyRestDay,
@@ -15,6 +14,7 @@ import {
   type Week
 } from '../lib/programDraftWeeks';
 import { renumberBlockNames } from '../lib/blockNames';
+import { placeName, renumberDayNames } from '../lib/dayNames';
 import type { AddWeekMode } from './AddWeekModal';
 import { MAX_DAYS_PER_WEEK } from '../lib/programLimits';
 import { NO_LOCKS, hasLocks, type ProgramEditLocks } from '../lib/programEditLocks';
@@ -238,13 +238,18 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     void onDraftChange(renumberDraft(normalizedDraft, renumberBlockNames(remainingWeeks, blockPositionFixed)));
   }, [blockPositionFixed, canDeleteWeek, normalizedDraft, onDraftChange, weeks]);
 
+  /// Applies days that were moved, added or removed; the ones called only by their place follow it.
+  const commitDays = useCallback((ordered: Week[]) =>
+    void onDraftChange(renumberDraft(normalizedDraft, renumberDayNames(weeks, ordered, isDayLocked))),
+  [isDayLocked, normalizedDraft, onDraftChange, weeks]);
+  const replaceDays = useCallback((weekId: string, days: DraftWorkout[]) =>
+    commitDays(weeks.map(entry => entry.weekId === weekId ? { ...entry, days } : entry)), [commitDays, weeks]);
+
   const addDay = useCallback((restDay: boolean) => {
     if (!week || weekSealed(week) || week.days.length >= MAX_DAYS_PER_WEEK || totalDayCount >= 400) return;
-    const created = restDay ? emptyRestDay(week.week, week) : emptyWeekDay(week.week, week);
-    const days = [...week.days, { ...created, block: week.block, blockId: week.blockId, weekId: week.weekId }];
-    void onDraftChange(renumberDraft(normalizedDraft, weeks.map(entry =>
-      entry.weekId === week.weekId ? { ...entry, days } : entry)));
-  }, [normalizedDraft, onDraftChange, totalDayCount, week, weekSealed, weeks]);
+    const created = restDay ? emptyRestDay(week.week, week) : emptyWeekDay(week.week, week, week.weekId, undefined, week.days.length);
+    replaceDays(week.weekId, [...week.days, { ...created, block: week.block, blockId: week.blockId, weekId: week.weekId }]);
+  }, [replaceDays, totalDayCount, week, weekSealed]);
 
   const duplicateDay = useCallback((lineId: string) => {
     if (!week || week.days.length >= MAX_DAYS_PER_WEEK || totalDayCount >= 400) return;
@@ -255,14 +260,14 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     const duplicate: DraftWorkout = {
       ...source,
       lineId: crypto.randomUUID(),
+      name: source.name === placeName(sourceIndex) ? placeName(sourceIndex + 1) : source.name,
       exercises: source.exercises.map(cloneExercise),
       sourcePage: null
     };
     const days = [...week.days];
     days.splice(sourceIndex + 1, 0, duplicate);
-    void onDraftChange(renumberDraft(normalizedDraft, weeks.map(entry =>
-      entry.weekId === week.weekId ? { ...entry, days } : entry)));
-  }, [normalizedDraft, onDraftChange, totalDayCount, week, weekSealed, weeks]);
+    replaceDays(week.weekId, days);
+  }, [replaceDays, totalDayCount, week, weekSealed]);
 
   /// Places a day at an absolute position inside its week. Drag-and-drop and the keyboard fallback
   /// share this so a dropped day and an arrow-key move land identically.
@@ -275,9 +280,8 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     const days = [...week.days];
     const [moved] = days.splice(index, 1);
     days.splice(target, 0, moved);
-    void onDraftChange(renumberDraft(normalizedDraft, weeks.map(entry =>
-      entry.weekId === week.weekId ? { ...entry, days } : entry)));
-  }, [isDayLocked, normalizedDraft, onDraftChange, week, weekSealed, weeks]);
+    replaceDays(week.weekId, days);
+  }, [isDayLocked, replaceDays, week, weekSealed]);
 
   const reorderDay = useCallback((lineId: string, direction: -1 | 1) => {
     if (!week) return;
@@ -290,15 +294,15 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
     if (!week || week.days.length <= 1 || isDayLocked(lineId) || locks.pinnedDayIds.has(lineId)) return;
     const days = week.days.filter(day => day.lineId !== lineId);
     setDeleteConfirmDay(null);
-    void onDraftChange(renumberDraft(normalizedDraft, weeks.map(entry =>
-      entry.weekId === week.weekId ? { ...entry, days } : entry)));
-  }, [isDayLocked, locks.pinnedDayIds, normalizedDraft, onDraftChange, week, weeks]);
+    replaceDays(week.weekId, days);
+  }, [isDayLocked, locks.pinnedDayIds, replaceDays, week]);
 
   const changeDayKind = useCallback((day: DraftWorkout) => {
     if (isDayLocked(day.lineId) || locks.pinnedDayIds.has(day.lineId)) return;
-    if (day.isRestDay) void onDayChange({ ...day, isRestDay: false, name: 'New day', exercises: [blankExercise()] });
+    const place = week?.days.findIndex(entry => entry.lineId === day.lineId) ?? 0;
+    if (day.isRestDay) void onDayChange({ ...day, isRestDay: false, name: placeName(Math.max(0, place)), exercises: [] });
     else setRestConfirmDay(day.lineId);
-  }, [isDayLocked, locks.pinnedDayIds, onDayChange]);
+  }, [isDayLocked, locks.pinnedDayIds, onDayChange, week?.days]);
 
   const confirmRestConversion = useCallback(() => {
     const day = week?.days.find(entry => entry.lineId === restConfirmDay);
@@ -332,8 +336,8 @@ export function useProgramStructureEditor({ draft, onDraftChange, onDayChange, l
         ? { ...entry, days: [...entry.days, moved] }
         : entry).filter(entry => entry.days.length > 0);
     setSelectedWeek(ordered.findIndex(entry => entry.weekId === targetWeek.weekId) + 1);
-    void onDraftChange(renumberDraft(normalizedDraft, ordered));
-  }, [isDayLocked, locks.pinnedDayIds, moveTargets, normalizedDraft, onDraftChange, weekSealed, weeks]);
+    commitDays(ordered);
+  }, [commitDays, isDayLocked, locks.pinnedDayIds, moveTargets, weekSealed, weeks]);
 
   return {
     locks, weekSealed, weekLockReason, blockHasHistory, isDayLocked, canAddWeekAfter,

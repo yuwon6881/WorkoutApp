@@ -466,19 +466,6 @@ test('one weight unit switch sticks and shows that unit\'s gym steps', async ({ 
   }
 });
 
-/// Saves an exercise's held edits. When the movement appears elsewhere the editor asks where the
-/// change should go; the default (the same block) is what a mapping always did before.
-async function saveExerciseChanges(page: Page, within: Locator, shot?: string) {
-  await within.getByRole('button', { name: 'Save changes', exact: true }).click();
-  const scope = page.getByRole('dialog', { name: /Save changes to \d+ exercises?/ });
-  const asked = await scope.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false);
-  if (asked) {
-    if (shot) await page.screenshot({ path: join(screenshotsDirectory, shot) });
-    await scope.getByRole('button', { name: /Save \d+ exercises?/ }).click();
-    await expect(scope).toBeHidden({ timeout: 30000 });
-  }
-}
-
 const screenshotsDirectory = process.env.WORKOUT_TEST_SCREENSHOTS || 'artifacts';
 
 
@@ -1207,9 +1194,9 @@ test('create a custom multi-block program and cap each week at fourteen schedule
 
     const turnNewDayIntoRest = async (week: number) => {
       await page.getByRole('tab', { name: `Week ${week}`, exact: true }).click();
-      const entry = page.locator('.program-day-entry').filter({ hasText: 'New day' });
+      const entry = page.locator('.program-day-entry').filter({ hasText: 'Day 1' });
       await page.getByRole('button', { name: 'Add rest day', exact: true }).click();
-      await entry.getByRole('button', { name: 'Actions for New day', exact: true }).click();
+      await entry.getByRole('button', { name: 'Actions for Day 1', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Delete day', exact: true }).click();
       const confirm = page.getByRole('dialog', { name: 'Delete this day?', exact: true });
       await confirm.getByRole('button', { name: 'Delete day', exact: true }).click();
@@ -1267,19 +1254,21 @@ test('create a custom multi-block program and cap each week at fourteen schedule
       send('pointermove', dropY);
       send('pointerup', dropY);
     });
-    await expect(entries.nth(1).getByRole('button', { name: firstDayName, exact: true })).toBeVisible();
-    await entries.nth(1).getByRole('button', { name: /^Reorder Day 1/ }).press('ArrowUp');
+    // Called only by its place, the day takes the number of the place it lands on.
+    await expect(entries.nth(1).getByRole('button', { name: 'Day 2', exact: true })).toBeVisible();
+    await entries.nth(1).getByRole('button', { name: /^Reorder Day 2/ }).press('ArrowUp');
     await expect(entries.first().getByRole('button', { name: firstDayName, exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Day 1', exact: true }).click();
-    await page.getByRole('button', { name: 'Library exercise for New exercise', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: /Choose (?:a library )?exercise for New exercise/ });
-    await picker.getByRole('button', { name: 'Map Barbell bench press', exact: true }).click();
+    // Asking for the program too early opens the day that has nothing in it.
+    await page.getByRole('button', { name: 'Create program', exact: true }).click();
+    const firstDay = page.locator('.day-detail-modal');
+    await expect(firstDay.getByText('No exercises added yet')).toBeVisible();
+    await firstDay.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    const picker = page.getByRole('dialog', { name: 'Add exercises to Day 1', exact: true });
+    await picker.getByRole('button', { name: 'Add Barbell bench press', exact: true }).click();
+    await expect(picker.getByRole('button', { name: 'Barbell bench press added', exact: true })).toBeDisabled();
+    await picker.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(picker).toBeHidden();
-    // The pick is held until saved, so the day stays unmapped as far as the program is concerned.
-    await expect(page.locator('.day-detail-modal').getByRole('button', { name: 'Save changes', exact: true })).toBeVisible();
-    await saveExerciseChanges(page, page.locator('.day-detail-modal'));
-    await expect(page.locator('.day-detail-modal').getByRole('button', { name: 'Save changes', exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Library exercise for Barbell bench press', exact: true })).toBeVisible();
     await page.locator('.day-detail-modal').getByRole('button', { name: 'Close dialog', exact: true }).click();
 
@@ -1290,10 +1279,10 @@ test('create a custom multi-block program and cap each week at fourteen schedule
     await createdCard.getByRole('button', { name: `Expand ${name}`, exact: true }).click();
     await createdCard.locator('.draft-day:not(.rest-day) .draft-day-summary').first().click();
     const createdDayModal = page.locator('.day-detail-modal');
-    await expect(createdDayModal.locator('.program-muscle-preview')).toBeVisible();
-    await expect(createdDayModal.locator('.program-muscle-tile').filter({ hasText: 'Chest' })).toBeVisible();
+    await expect(createdDayModal.locator('.day-muscles')).toBeVisible();
+    await expect(createdDayModal.locator('.day-muscle-row').filter({ hasText: 'Chest' })).toBeVisible();
     await createdDayModal.getByRole('button', { name: 'Close dialog', exact: true }).click();
-    await expect(createdCard.locator('.rest-day .program-muscle-preview')).toHaveCount(0);
+    await expect(createdCard.locator('.rest-day .day-muscles')).toHaveCount(0);
     await createdCard.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Delete program', exact: true }).click();
     await page.getByRole('dialog', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete', exact: true }).click();
@@ -1376,6 +1365,16 @@ test('a saved workout edits in the program day layout, with every control on its
     const editor = page.getByRole('dialog', { name: 'Edit workout', exact: true });
     await expect(editor.locator('.exercise-fold')).toHaveCount(3);
     await expect(editor.getByText('Focus', { exact: true })).toHaveCount(0);
+    // Pressing a muscle steps back the exercises that do not train it, and pressing it again lets go.
+    const tile = editor.locator('.program-muscle-tile').first();
+    const note = editor.getByRole('region', { name: 'Exercises', exact: true }).getByRole('status');
+    await tile.click();
+    await expect(tile).toHaveAttribute('aria-pressed', 'true');
+    await expect(note).toHaveText(/^[123] of 3 trains? /);
+    await expect(editor.locator('.iex-card.exercise-dimmed')).toHaveCount(3 - Number((await note.innerText())[0]));
+    await tile.click();
+    await expect(note).toHaveText('6 sets');
+    await expect(editor.locator('.iex-card.exercise-dimmed')).toHaveCount(0);
     await editor.locator('.exercise-fold').nth(1).click();
     await expect(editor.locator('.exercise-fold').nth(1)).toHaveAttribute('aria-expanded', 'true');
     for (const size of width < 640 ? [width, 320] : [width]) {

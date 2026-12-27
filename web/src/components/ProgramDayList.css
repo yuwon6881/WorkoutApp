@@ -352,7 +352,8 @@
   overflow: hidden;
 }
 .pdl-day-count {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  max-width: 100%;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   font-size: var(--font-secondary, 13px);
@@ -409,13 +410,13 @@
   .pdl-add-actions { width: 100%; margin-top: 10px; }
   .program-day-add-buttons.pdl-add-buttons,
   .pdl-add-buttons {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     width: 100%;
   }
   .pdl-add-btn {
-    width: 100%;
+    flex: 1 0 auto;
     min-height: 44px;
     justify-content: center;
     padding-inline: 10px;
@@ -435,11 +436,15 @@
    names to a single letter, so the names take a line of their own — still a single line. */
 @media (max-width: 479px) {
   .pdl-day-meta { flex-wrap: wrap; row-gap: 0; }
+  /* "Rest done" already says what it is, and both marks would cut the day's name to a letter. */
+  .pdl-rest-badge:has(+ .pdl-lock-tag) { display: none; }
 }
 
 /* A day the active run has already passed: visible, but marked as history. */
 .pdl-lock-tag {
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
   font-size: var(--font-secondary);

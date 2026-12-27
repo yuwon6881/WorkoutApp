@@ -210,8 +210,7 @@ test('a name being typed is kept when the day closes, and an exercise can be mad
 
     await openDay(page, 'Push heavy');
     await day.getByRole('button', { name: 'Add exercise', exact: true }).click();
-    await day.getByRole('button', { name: 'Library exercise for New exercise', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: 'Choose exercise for New exercise', exact: true });
+    const picker = page.getByRole('dialog', { name: 'Add exercises to Push heavy', exact: true });
     await picker.getByRole('button', { name: 'Create custom exercise', exact: true }).click();
     const form = page.getByRole('dialog', { name: 'Create custom exercise', exact: true });
     await form.getByRole('textbox', { name: 'Name', exact: true }).fill(custom);
@@ -219,7 +218,7 @@ test('a name being typed is kept when the day closes, and an exercise can be mad
     await form.getByRole('button', { name: 'Create and map exercise', exact: true }).click();
     customId = (await (await made).json()).id;
     await expect(form).toBeHidden();
-    await day.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await picker.getByRole('button', { name: 'Done', exact: true }).click();
     // The library the rest of the page reads has it too, so it can be found and shows its own name.
     await expect(day.getByRole('button', { name: `Library exercise for ${custom}`, exact: true })).toBeVisible();
     await day.getByRole('button', { name: `Library exercise for ${custom}`, exact: true }).click();

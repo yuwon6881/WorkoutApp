@@ -5,8 +5,9 @@ import { hasFinePointer } from '../lib/inputModality';
 import { scrollBehavior } from '../lib/motion';
 import { revealInScroller } from '../lib/revealInList';
 
-/// A field of the draft that stands in the way: the day's name, or an exercise's library link.
-export type DraftFieldTarget = { workoutLineId: string; exerciseLineId?: string; field: 'name' | 'library' };
+/// A control of the draft that something is asked of: a day's name, its first exercise or its links, or
+/// an exercise's library link.
+export type DraftFieldTarget = { workoutLineId: string; exerciseLineId?: string; field: 'name' | 'add' | 'repeats' | 'library' };
 
 const RETRY_MS = 20;
 const MAX_ATTEMPTS = 30;

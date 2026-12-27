@@ -199,20 +199,22 @@ test('workouts move between the library and the active slot, forgetting progress
       return { active: parked.active, progress: parked.progress };
     }).toEqual({ active: false, progress: null });
 
-    // A standalone workout activated from its menu is a one-day run that ticks itself when done.
+    // A standalone workout activated from its menu is one session: it has no ticks or weeks, and says when it is done.
     const routine = library.locator('.routine-card').filter({ hasText: workoutName });
     await routine.getByRole('button', { name: `Actions for ${workoutName}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Make active', exact: true }).click();
     const activeWorkout = zone.locator('.template-slot-card').filter({ hasText: workoutName });
-    await expect(activeWorkout.getByRole('img', { name: 'Not completed yet' })).toBeVisible();
+    await expect(activeWorkout.getByRole('button', { name: `Start ${workoutName}`, exact: true })).toBeVisible();
+    await expect(activeWorkout.getByRole('checkbox')).toHaveCount(0);
+    await expect(activeWorkout).not.toContainText('Week');
     await finishWorkout(page.request, headers, templateId!);
     await page.reload();
-    await expect(activeWorkout.getByRole('img', { name: 'Completed' })).toBeVisible();
+    await expect(activeWorkout.getByText('Finished', { exact: true })).toBeVisible();
     await expect(activeWorkout.getByRole('status', { name: `${workoutName} completed`, exact: true })).toBeVisible();
     await expect(activeWorkout.getByRole('status', { name: `${workoutName} completed`, exact: true }).getByText('Completed', { exact: true })).toBeVisible();
     await page.screenshot({ path: join(screenshotsDirectory, `${info.project.name}-workout-slot-finished.png`), fullPage: true });
     await activeWorkout.getByRole('button', { name: 'Restart', exact: true }).click();
-    await expect(activeWorkout.getByRole('img', { name: 'Not completed yet' })).toBeVisible();
+    await expect(activeWorkout.getByRole('button', { name: `Start ${workoutName}`, exact: true })).toBeVisible();
     await activeWorkout.getByRole('button', { name: `Actions for ${workoutName}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Move to library', exact: true }).click();
     await expect(library.locator('.routine-card').filter({ hasText: workoutName })).toBeVisible();

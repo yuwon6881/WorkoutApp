@@ -103,22 +103,16 @@
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
-    padding: 16px 18px;
+    padding: 16px 20px;
     margin-bottom: 20px;
   }
 
   .active-slot-empty-copy { flex: none; }
 
+  .active-slot-empty-actions { flex-wrap: wrap-reverse; }
   .active-slot-empty-actions .button {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 1 0 auto;
     min-height: 44px;
     padding-inline: 10px;
   }
-}
-
-/* Two buttons with words this long do not share the narrowest screens. */
-@media (max-width: 374px) {
-  .active-slot-empty-actions { flex-direction: column-reverse; }
-  .active-slot-empty-actions .button { flex: none; }
 }

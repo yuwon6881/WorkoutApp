@@ -3,8 +3,11 @@
 .program-week-checklist {
   display: grid;
   gap: 12px;
-  margin: -6px 0 0;
+  /* The card's own gap is taken back: the first row starts at the rule under the header. */
+  margin: -12px 0 0;
 }
+
+.program-week-checklist > .program-week-note:first-child { padding-top: 14px; }
 
 .program-week-days {
   display: grid;
@@ -26,6 +29,8 @@
   border-top: 1px solid var(--border);
   transition: background-color var(--motion-control) ease;
 }
+
+.program-week-day:first-child { border-top: 0; }
 
 .program-week-day.rest {
   min-height: 52px;

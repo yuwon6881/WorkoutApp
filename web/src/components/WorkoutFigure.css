@@ -17,3 +17,10 @@
   .workout-figure > svg { width: 128px; height: 160px; }
   .workout-figure > svg + svg { display: block; }
 }
+
+/* Where a muscle can be chosen, its plates take a tap too (MuscleThumb.css turns pointers off). */
+.workout-figure.is-pressable > .muscle-thumb { pointer-events: auto; }
+.workout-figure.is-pressable .muscle-thumb-region {
+  cursor: pointer;
+  transition: fill var(--motion-panel) var(--motion-ease);
+}

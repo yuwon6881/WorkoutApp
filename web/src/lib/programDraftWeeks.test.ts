@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyProgramDraft, emptyWeekDay, groupWeeks, isBlockEmpty, landingSide, renumberDraft } from './programDraftWeeks';
+import { blankExercise, createEmptyProgramDraft, emptyWeekDay, groupWeeks, isBlockEmpty, landingSide, renumberDraft } from './programDraftWeeks';
 
 describe('emptyWeekDay progression index', () => {
   it('inherits the selected week index when adding another day', () => {
@@ -34,12 +34,14 @@ describe('emptyWeekDay progression index', () => {
 
     // If an exercise is renamed to a real name, it is not empty
     const customizedDraft = createEmptyProgramDraft();
+    customizedDraft.workouts[0].exercises = [blankExercise()];
+    expect(isBlockEmpty({ weeks: groupWeeks(customizedDraft) })).toBe(true);
     customizedDraft.workouts[0].exercises[0].sourceName = 'Bench Press';
     expect(isBlockEmpty({ weeks: groupWeeks(customizedDraft) })).toBe(false);
 
     // If an exercise has an exerciseId, it is not empty
     const mappedDraft = createEmptyProgramDraft();
-    mappedDraft.workouts[0].exercises[0].exerciseId = 'catalog-bench';
+    mappedDraft.workouts[0].exercises = [{ ...blankExercise(), exerciseId: 'catalog-bench' }];
     expect(isBlockEmpty({ weeks: groupWeeks(mappedDraft) })).toBe(false);
 
     // If a day has a custom name, it is not empty

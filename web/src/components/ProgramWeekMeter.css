@@ -33,12 +33,12 @@
   grid-row: 2;
 }
 
+/* Both read from the left, so nothing stands right under the card's two controls. */
 .program-week-meter-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 2px 8px;
   min-width: 0;
 }
 
@@ -62,6 +62,11 @@
   font-size: var(--font-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.program-week-meter-count::before {
+  content: '·';
+  margin-inline-end: 8px;
 }
 
 .program-week-meter-track {

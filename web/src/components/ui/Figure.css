@@ -39,6 +39,9 @@
   border-inline-start: 1px solid var(--border);
 }
 .figure-row > dl > div:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.figure-row > dl > div:last-child { padding-inline-end: 0; }
+/* On the narrowest phone a third label still reads on one line. */
+@container (max-width: 300px) { .figure-row > dl > div:not(:first-child) { padding-inline-start: 8px; } }
 .figure-row dt {
   color: var(--muted);
   font-size: var(--font-secondary);

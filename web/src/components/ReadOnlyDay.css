@@ -1,45 +1,87 @@
-/* A day as its program prints it (ReadOnlyDay.tsx), in the rows Overview's next workout uses: a
-   muscle crop, the name, then each group of sets with its load in the column a lifter scans. */
-.readonly-day-exercises { margin: 0; padding: 0; list-style: none; }
-.readonly-day-exercises > li { border-top: 1px solid var(--border); }
-.readonly-day-exercises > li:first-child { border-top: 0; }
+/* A day as its program prints it (ReadOnlyDay.tsx): its place in the plan and its size in figures, the
+   body it trains (DayMuscles.css), then the exercises as one path in the order they are done. */
+.day-context { margin: 0; color: var(--muted); font-size: var(--font-secondary); font-weight: 520; line-height: 1.4; overflow-wrap: anywhere; }
+.day-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The figures sit between the day's own words and its muscles, which need no rules around them. */
+.day-context + .workout-preview-summary { border-top: 0; }
+.day-context + .workout-preview-summary > dl { padding-top: 0; }
+.workout-preview-summary:has(+ .day-muscles) { border-bottom: 0; }
+.workout-preview-summary:has(+ .day-muscles) > dl:last-of-type { padding-bottom: 6px; }
+
+.day-muscles + .day-exercises { padding-top: 10px; }
+.readonly-day-exercises { display: grid; gap: 26px; margin: 0; padding: 8px 0 4px; list-style: none; }
+.readonly-day-exercises > li { min-width: 0; }
 
 .readonly-exercise {
+  --path: var(--border);
+  position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 8px 14px;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-content: start;
+  gap: 10px 14px;
   min-width: 0;
-  padding: 16px 0;
-  transition: opacity .18s ease;
+  transition: opacity var(--motion-panel) ease;
 }
-.readonly-day-exercises > li:first-child > .readonly-exercise:first-child { padding-top: 6px; }
-.readonly-day-exercises > li:last-child > .readonly-exercise:last-child { padding-bottom: 4px; }
-.readonly-exercise.exercise-dimmed { opacity: .35; }
-.readonly-exercise > :not(.readonly-exercise-thumb) { grid-column: 2; }
+.readonly-exercise.exercise-dimmed { opacity: .32; }
+.readonly-exercise > :not(.readonly-exercise-figure) { grid-column: 2; }
 
-.readonly-exercise-thumb {
-  grid-column: 1;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
+/* The line from one exercise's picture to the next: the order they are done in. */
+.readonly-exercise::before {
+  content: '';
+  position: absolute;
+  top: 64px;
+  bottom: -18px;
+  left: 27px;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--path);
+}
+.readonly-day-exercises > li:last-child > .readonly-exercise:last-child::before { display: none; }
+
+.readonly-exercise-figure { position: relative; grid-column: 1; grid-row: 1; width: 56px; height: 56px; }
+.readonly-exercise-thumb { width: 56px; height: 56px; border-radius: 16px; background: var(--surface-raised); }
+.readonly-exercise-place {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1;
 }
 .readonly-exercise-head {
   display: flex;
   flex-wrap: wrap;
   align-content: center;
   align-items: center;
-  gap: 2px 8px;
+  gap: 3px 16px;
   min-width: 0;
-  min-height: 44px;
+  min-height: 56px;
+  overflow-x: clip;
 }
 .readonly-exercise-name {
   flex: 1 0 100%;
   min-width: 0;
   color: var(--text);
-  font-size: 16px;
-  font-weight: 620;
-  letter-spacing: -0.015em;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -51,35 +93,15 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
-.readonly-exercise-rest { white-space: nowrap; }
-.readonly-exercise-last::before { content: '·'; margin-inline-end: 8px; }
-
-.readonly-exercise-sets { margin: 0; padding: 0; list-style: none; }
-.readonly-exercise-sets > li {
-  display: grid;
-  grid-template-columns: 34px minmax(0, auto) auto minmax(max-content, 1fr);
-  align-items: baseline;
-  min-height: 28px;
-  font-variant-numeric: tabular-nums;
-}
-.readonly-set-count { color: var(--muted); font-size: var(--font-secondary); }
-.readonly-set-target { color: var(--text); font-weight: 500; letter-spacing: -0.01em; }
-.readonly-warmup-label { grid-column: 3; grid-row: 1; margin-inline-start: 8px; color: var(--muted); font-size: var(--font-secondary); }
-.readonly-warmup-label.is-alone { grid-column: 2; margin-inline-start: 0; }
-/* The load Start will pre-fill. */
-.readonly-set-load {
-  grid-column: 4;
-  grid-row: 1;
-  padding-inline-start: 12px;
-  color: var(--text);
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  text-align: right;
-}
+.readonly-exercise-rest { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+/* The dot stands in the gap, and is clipped where the line has wrapped and none is needed. */
+.readonly-exercise-last { position: relative; }
+.readonly-exercise-last::before { content: '·'; position: absolute; left: -10px; }
 
 .readonly-exercise-note {
   margin: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--border);
   color: var(--muted);
   font-size: var(--font-secondary);
   line-height: 1.5;
@@ -87,17 +109,31 @@
   overflow-wrap: anywhere;
 }
 
-/* Paired exercises keep their rail and drop the wash: here they are read, not edited. */
-.readonly-day-exercises > .superset-block {
-  gap: 0;
-  margin: 0;
-  padding: 14px 0 0 16px;
-  border-radius: 0;
-  background: none;
+/* Paired exercises share one stretch of the path, in the accent, under the name of their pair. */
+.readonly-day-exercises > .is-superset { display: grid; gap: 22px; }
+/* Its link stands on the path, and its name where the exercises' names start. */
+.is-superset > .superset-heading { gap: 4px 0; margin: 0 0 -8px 14px; padding: 0; }
+.is-superset > .superset-heading > .superset-heading-icon { margin-inline-end: 28px; }
+.is-superset > .superset-heading > .superset-heading-subtitle { margin-inline-start: 5px; }
+.is-superset > .readonly-exercise { --path: var(--accent-border-strong); }
+.is-superset > .readonly-exercise:last-child { --path: var(--border); }
+.is-superset .readonly-exercise-place { background: var(--accent-soft); color: var(--accent); }
+
+/* On phones a pair's size stands under its name, not beside it where it would wrap below the link. */
+@media (max-width: 479px) {
+  .is-superset > .superset-heading > .superset-heading-subtitle { flex: 1 0 100%; margin: -6px 0 0 56px; }
+  .is-superset > .superset-heading .superset-heading-dot { display: none; }
 }
-.readonly-day-exercises > .superset-block::before { left: 0; bottom: 16px; }
-.superset-block > .readonly-exercise { padding: 10px 0; }
-.superset-block > .readonly-exercise:last-child { padding-bottom: 16px; }
+/* The narrowest give the plan the width of a smaller picture. */
+@media (max-width: 359px) {
+  .readonly-exercise { grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; }
+  .readonly-exercise::before { top: 56px; left: 23px; }
+  .readonly-exercise-figure, .readonly-exercise-thumb { width: 48px; height: 48px; }
+  .readonly-exercise-head { min-height: 48px; }
+  .is-superset > .superset-heading { margin-inline-start: 10px; }
+  .is-superset > .superset-heading > .superset-heading-icon { margin-inline-end: 22px; }
+  .is-superset > .superset-heading > .superset-heading-subtitle { margin-inline-start: 50px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .readonly-exercise { transition: none; }

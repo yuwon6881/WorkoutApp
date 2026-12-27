@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
-import type { DraftWorkout, Exercise } from '../types';
-import { exerciseCredits } from '../lib/programMuscles';
+import type { DraftExercise, DraftWorkout, Exercise } from '../types';
+import { exercisesNotTraining } from '../lib/programMuscles';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
-import { blankExercise } from '../lib/programDraftWeeks';
 import { MAX_EXERCISES_PER_WORKOUT } from '../lib/programLimits';
 import { moveLine, pairLines, removeLine, unlinkLine } from '../lib/supersets';
+import { AddExercisesModal, NoExercisesYet } from './AddExercisesModal';
 import { DayExercises } from './DayExercises';
 import { ExerciseEditor } from './ProgramExerciseEditor';
 import { ExerciseGroupList } from './ExerciseGroupList';
@@ -38,6 +38,7 @@ export function DayEditor({
 }) {
   const [draft, setDraft] = useState(day);
   const [saveError, setSaveError] = useState('');
+  const [adding, setAdding] = useState(false);
   useEffect(() => setDraft(day), [day]);
   const { openId, open, toggle } = useOpenExercise(day.exercises.map(exercise => exercise.lineId));
 
@@ -53,30 +54,16 @@ export function DayEditor({
   const saveTyped = () => { if (draft !== day) save(draft); };
 
   const handleRemoveExercise = (lineId: string) => {
-    if (draft.exercises.length <= 1) return;
     editing.unsaved.delete(lineId);
     save({ ...draft, exercises: removeLine(draft.exercises, lineId) });
   };
 
-  const handleAddExercise = () => {
-    const added = blankExercise();
+  const handleAddExercise = (added: DraftExercise, alone: boolean) => {
     save({ ...draft, exercises: [...draft.exercises, added] });
-    open(added.lineId);
+    open(alone ? added.lineId : null);
   };
 
-  // When a muscle tile is selected, compute which exercises contribute to it so non-contributing
-  // exercises are visually dimmed.
-  const catalogById = useMemo(() => new Map(exercises.map(e => [e.id, e])), [exercises]);
-  const dimSet = useMemo(() => {
-    if (!selectedMuscle) return null;
-    const dimmed = new Set<string>();
-    for (const ex of draft.exercises) {
-      const catalogExercise = ex.exerciseId ? catalogById.get(ex.exerciseId) : undefined;
-      const credits = exerciseCredits(ex.sourceName, catalogExercise);
-      if (!credits.has(selectedMuscle)) dimmed.add(ex.lineId);
-    }
-    return dimmed;
-  }, [selectedMuscle, draft.exercises, catalogById]);
+  const dimmed = useMemo(() => exercisesNotTraining(draft.exercises, selectedMuscle, exercises), [selectedMuscle, draft.exercises, exercises]);
 
   return (
     <div className="ids-day-editor day-editor">
@@ -93,12 +80,12 @@ export function DayEditor({
         />
       </div>
       {children}
-      <DayExercises exercises={draft.exercises} selectedMuscle={selectedMuscle} dimmed={dimSet}>
+      {draft.exercises.length === 0 ? <NoExercisesYet /> : <DayExercises exercises={draft.exercises} selectedMuscle={selectedMuscle} dimmed={dimmed}>
         <ExerciseGroupList exercises={draft.exercises}>{exercise => (
           <div
             key={exercise.lineId}
             data-exercise-line={exercise.lineId}
-            className={dimSet?.has(exercise.lineId) ? 'import-exercise-dim-wrap exercise-dimmed' : 'import-exercise-dim-wrap'}
+            className={dimmed?.has(exercise.lineId) ? 'import-exercise-dim-wrap exercise-dimmed' : 'import-exercise-dim-wrap'}
           >
             <ExerciseEditor
               exercise={exercise}
@@ -116,14 +103,15 @@ export function DayEditor({
             />
           </div>
         )}</ExerciseGroupList>
-      </DayExercises>
+      </DayExercises>}
       <div className="ids-add-exercise-row">
         <Button
           variant="secondary"
           className="ids-add-exercise-button day-add-exercise-button"
           disabled={draft.exercises.length >= MAX_EXERCISES_PER_WORKOUT}
           title={draft.exercises.length >= MAX_EXERCISES_PER_WORKOUT ? `A workout holds up to ${MAX_EXERCISES_PER_WORKOUT} exercises` : undefined}
-          onClick={handleAddExercise}
+          data-import-field="add"
+          onClick={() => setAdding(true)}
         >
           <Plus size={16} aria-hidden="true" />
           <span>Add exercise</span>
@@ -136,6 +124,8 @@ export function DayEditor({
         {draft.exercises.map((row, i) => <Field key={row.lineId} name={'role-' + row.lineId} label={i + 1 + '. ' + row.sourceName + ' link'} value={row.repeatRole ?? ''}
           onChange={e => setDraft({ ...draft, exercises: draft.exercises.map(item => item === row ? { ...item, repeatRole: e.target.value } : item) })} onBlur={saveTyped} />)}
       </details>
+      {adding && <AddExercisesModal title={`Add exercises to ${draft.name.trim() || 'this day'}`} planned={draft.exercises} exercises={exercises}
+        onAdd={handleAddExercise} onClose={() => setAdding(false)} onCustomExerciseCreated={onCustomExerciseCreated} />}
     </div>
   );
 }

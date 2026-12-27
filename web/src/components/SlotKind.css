@@ -1,0 +1,41 @@
+/* What tells a program from a single workout (SlotKind.tsx). By the active plan it is one word, in the
+   accent for a program and in neutral ink for a workout. */
+.slot-kind {
+  flex: none;
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  /* Of the ink itself: the raised surface all but vanishes on the light page. */
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+  font-size: var(--font-secondary);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.slot-kind.is-program { background: var(--accent-soft); color: var(--accent); }
+
+.library-group { display: grid; gap: 10px; min-width: 0; }
+.library-group + .library-group { margin-top: 12px; }
+.library-group-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.library-group-heading > strong { color: var(--text); font-size: var(--font-body); font-weight: 650; letter-spacing: -0.015em; }
+
+/* A folded program shows the days of its first week, which a single workout never has. */
+.library-program-days { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.library-program-days > li {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--font-secondary);
+  font-weight: 520;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-program-days > .is-rest { padding-inline: 4px; background: none; color: var(--muted); font-weight: 450; }
+/* The band under the pointer is the day's own fill, so the days step one shade away from it. */
+.slot-card-header.is-clickable:hover .library-program-days > li:not(.is-rest) { background: var(--surface); }

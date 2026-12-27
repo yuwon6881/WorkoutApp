@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { Pencil, Pin, Trash2 } from 'lucide-react';
 import type { Exercise, ProgramSummary } from '../types';
 import { api } from '../lib/api';
-import { programToDraft, slotItemSummary } from '../lib/activeSlot';
+import { firstWeekDays, programToDraft, slotItemSummary } from '../lib/activeSlot';
 import { MenuItem } from './ui/MenuButton';
 import { ProgramOutline } from './ProgramOutline';
 import { SlotCardHeader } from './SlotCardHeader';
@@ -10,7 +10,7 @@ import { useCachedViewRead } from './useCachedViewRead';
 import {InlineError} from './ui/InlineError';
 import { ProgramOutlineSkeleton } from './ProgramOutlineSkeleton';
 
-/// A saved program waiting in the library: one line until expanded, then the same block and
+/// A saved program waiting in the library: its size and first week until expanded, then the same block and
 /// week timeline the builder uses, view-only; Edit program opens it in the editor. It carries no
 /// run state, so nothing in it is locked; that only exists while a program holds the active slot.
 export function LibraryProgramCard({ program, exercises, busy, onActivate, onEdit, onDelete, dragProps, dragging }: {
@@ -42,6 +42,9 @@ export function LibraryProgramCard({ program, exercises, busy, onActivate, onEdi
   return <section {...dragProps} className={`panel slot-card library-program-card ${expanded ? 'expanded' : 'collapsed'}`} aria-busy={loading}>
     <SlotCardHeader title={program.name}
       meta={slotItemSummary({ kind: 'program', program })}
+      detail={!expanded && <ul className="library-program-days" aria-label="Days in the first week">
+        {firstWeekDays(program).map(day => <li key={day.id} className={day.isRestDay ? 'is-rest' : undefined}>{day.name}</li>)}
+      </ul>}
       expanded={expanded} onToggle={() => setExpanded(value => !value)}
       menuLabel={`Actions for ${program.name}`}
       menu={<>

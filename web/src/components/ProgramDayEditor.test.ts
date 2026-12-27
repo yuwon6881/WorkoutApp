@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DraftWorkout, Exercise } from '../types';
 import type { ExerciseEditing } from '../lib/exerciseEditScope';
+import { DefaultRestContext } from '../lib/defaultRest';
 import { DayEditor } from './ProgramDayEditor';
 import { ReadOnlyDay } from './ReadOnlyDay';
 
@@ -24,7 +25,7 @@ function makeExercise(override: Partial<Exercise> & { id: string; name: string; 
   };
 }
 
-function renderEditor(warmup = false, readOnly = false, restSeconds: number | null = 120, defaultRestSeconds?: number) {
+function renderEditor(warmup = false, readOnly = false, restSeconds: number | null = 120, defaultRestSeconds = 90) {
   const day: DraftWorkout = {
     lineId: 'day-line', week: 1, name: 'Week 1 Upper', focus: null, notes: null,
     exercises: [{
@@ -38,9 +39,8 @@ function renderEditor(warmup = false, readOnly = false, restSeconds: number | nu
     block: 'Block 1', phase: 'Base', phaseWeek: 1, isRestDay: false, sourcePage: 3
   };
 
-  if (readOnly) return renderToStaticMarkup(createElement(ReadOnlyDay, {
-    day, exercises: [], selectedMuscle: null, onMuscleSelect: () => {}, defaultRestSeconds
-  }));
+  if (readOnly) return renderToStaticMarkup(createElement(DefaultRestContext, { value: defaultRestSeconds },
+    createElement(ReadOnlyDay, { day, exercises: [], selectedMuscle: null, onMuscleSelect: () => {} })));
   return renderToStaticMarkup(createElement(DayEditor, {
     day, exercises: [], onChange: async () => {}, editing, getRepRangeMemory: () => new Map()
   }));
@@ -50,8 +50,8 @@ describe('import set review fields', () => {
   it('distinguishes fixed, disabled, and default rest in read-only workout plans', () => {
     expect(renderEditor(false, true, 240)).toContain('Rest 4m');
     expect(renderEditor(false, true, 0, 90)).toContain('No rest');
-    expect(renderEditor(false, true, null)).toContain('Uses default rest');
-    expect(renderEditor(false, true, null, 90)).toContain('Rest 1m 30s (default)');
+    expect(renderEditor(false, true, null)).toContain('Rest 1m 30s (default)');
+    expect(renderEditor(false, true, null, 150)).toContain('Rest 2m 30s (default)');
   });
 
   it('retains printed load and compound rep instructions in editable and saved day review', () => {

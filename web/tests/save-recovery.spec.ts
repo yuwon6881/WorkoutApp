@@ -16,12 +16,12 @@ test('a new program whose answer was lost is opened by the next press, with what
     await page.getByRole('menuitem', { name: 'New program', exact: true }).click();
     await page.getByLabel('Program name').fill(name);
     await page.getByRole('button', { name: 'Day 1', exact: true }).click();
-    await page.getByRole('button', { name: 'Library exercise for New exercise', exact: true }).click();
-    const picker = page.getByRole('dialog', { name: /Choose (?:a library )?exercise for New exercise/ });
-    await picker.getByRole('button', { name: 'Map Barbell bench press', exact: true }).click();
     const day = page.locator('.day-detail-modal');
-    await day.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(day.getByRole('button', { name: 'Save changes', exact: true })).toBeHidden();
+    await day.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    const picker = page.getByRole('dialog', { name: 'Add exercises to Day 1', exact: true });
+    await picker.getByRole('button', { name: 'Add Barbell bench press', exact: true }).click();
+    await picker.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(picker).toBeHidden();
     await day.getByRole('button', { name: 'Close dialog', exact: true }).click();
 
     // The server makes the program and its answer never arrives, twice.

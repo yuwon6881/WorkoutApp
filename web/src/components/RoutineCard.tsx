@@ -3,8 +3,7 @@ import { Pencil, Pin, Play, Trash2 } from 'lucide-react';
 import type { Exercise, Template } from '../types';
 import { slotItemSummary } from '../lib/activeSlot';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
-import { showTimedTarget } from '../lib/setDuration';
-import { showReps } from '../lib/training';
+import { plannedSetsLabel } from '../lib/plannedSets';
 import { Button } from './ui/Button';
 import { MenuItem } from './ui/MenuButton';
 import { MuscleThumb } from './MuscleThumb';
@@ -35,13 +34,11 @@ export function RoutineCard({ template, exercises, busy, onStart, onActivate, on
       </>} />
     <ol className="routine-card-exercises">
       {template.exercises.slice(0, LISTED_EXERCISES).map(e => {
-        const working = e.sets.filter(set => !set.warmup);
         const library = exercises.find(exercise => exercise.id === e.exerciseId);
-        const target = !working[0] ? '—' : library?.trackingMode === 'duration' ? showTimedTarget(working[0]) : showReps(working[0]);
         return <li key={e.id}>
           <MuscleThumb muscle={lineThumbMuscle(e.name, library) ?? ''} shade={1} aspect={1} className="routine-card-thumb" />
           <span className="routine-card-exercise">{e.name}</span>
-          <small>{working.length} × {target}</small>
+          <small>{plannedSetsLabel(e, library)}</small>
         </li>;
       })}
     </ol>

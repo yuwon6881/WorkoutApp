@@ -34,7 +34,7 @@ export function SupersetGroupHeader({
       </span>
       <span className="superset-heading-title">Superset {displayGroup}</span>
       <span className="superset-heading-subtitle">
-        · {count} {exerciseWord} · alternate sets
+        <span className="superset-heading-dot" aria-hidden="true">· </span>{count} {exerciseWord} · alternate sets
       </span>
     </div>
   );

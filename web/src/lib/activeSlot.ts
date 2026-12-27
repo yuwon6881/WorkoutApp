@@ -1,4 +1,5 @@
 import type { DraftExercise, DraftSet, DraftWorkout, ProgramDraft, Program, ProgramProgress, ProgramSummary, SetPrescription, Template } from '../types';
+import { dayTitle, isGenericDayTitle } from './dayTitle';
 
 /// The active slot holds one program or one standalone workout. Library items carry no run
 /// state: leaving the slot forgets progress, so only the active holder is ever "in progress".
@@ -22,6 +23,52 @@ export function slotItemSummary(item: SlotItem): string {
   const { exercises } = item.template;
   const sets = exercises.reduce((total, exercise) => total + exercise.sets.filter(set => !set.warmup).length, 0);
   return `${count(exercises.length, 'exercise')} · ${count(sets, 'set')}`;
+}
+
+export const slotKindLabel = (kind: SlotItem['kind']): string => kind === 'program' ? 'Program' : 'Workout';
+
+/// A move the page already shows while the server is still being told of it.
+export type SlotMove = { type: 'set-active' | 'set-library'; item: SlotItem };
+
+const savedHolder = (programs: readonly ProgramSummary[], templates: readonly Template[]): SlotItem | null => {
+  const program = programs.find(item => item.active);
+  if (program) return { kind: 'program', program };
+  const template = templates.find(item => item.active);
+  return template ? { kind: 'template', template } : null;
+};
+
+/// What stands in the active slot and what waits in the library. There is one slot for both kinds, so
+/// a move is applied across both lists: whatever held the slot, program or workout, goes back to the
+/// library the moment something else takes it, and nothing is in both places or in neither.
+export function slotLayout(programs: readonly ProgramSummary[], templates: readonly Template[], move: SlotMove | null) {
+  const saved = savedHolder(programs, templates);
+  const holder = move?.type === 'set-active' ? move.item
+    : move && saved && slotItemId(saved) === slotItemId(move.item) ? null : saved;
+  const waits = (kind: SlotItem['kind'], id: string) => holder?.kind !== kind || slotItemId(holder) !== id;
+  return {
+    holder,
+    libraryPrograms: programs.filter(program => waits('program', program.id)),
+    libraryTemplates: templates.filter(template => waits('template', template.id))
+  };
+}
+
+/// Whether both lists now say what the move did. They are read separately, so for a moment one can be
+/// new and the other old; until neither names another holder, the page keeps showing the move.
+export function slotMoveSettled(programs: readonly ProgramSummary[], templates: readonly Template[], move: SlotMove): boolean {
+  const active = [...programs, ...templates].filter(item => item.active).map(item => item.id);
+  const id = slotItemId(move.item);
+  return move.type === 'set-active' ? active.length === 1 && active[0] === id : !active.includes(id);
+}
+
+/// The days of a program's first week by the names they are known by, so a folded program shows what
+/// it is made of. A day without a name of its own is its place in the week.
+export function firstWeekDays(program: ProgramSummary): { id: string; name: string; isRestDay: boolean }[] {
+  const firstWeek = Math.min(...program.days.map(day => day.week));
+  return program.days.filter(day => day.week === firstWeek).sort((left, right) => left.position - right.position)
+    .map((day, index) => {
+      const title = dayTitle(day.name, index + 1);
+      return { id: day.id, name: day.isRestDay ? 'Rest' : isGenericDayTitle(title) ? `Day ${index + 1}` : title, isRestDay: day.isRestDay };
+    });
 }
 
 export function isProgramFinished(program: ProgramSummary): boolean {

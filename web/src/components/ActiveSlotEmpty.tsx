@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { slotItemName, slotItemSummary, type SlotItem } from '../lib/activeSlot';
+import { slotItemName, slotItemSummary, slotKindLabel, type SlotItem } from '../lib/activeSlot';
 import './ActiveSlotEmpty.css';
 
 /// The active slot while nothing holds it: a quiet card of words. With a workout to show, the only one
@@ -29,7 +29,7 @@ export function ActiveSlotEmpty({ title, help, offered = null, carried = null, o
         {/* The state is the heading, not the name: this workout is not the active plan yet. */}
         <h3>{over ? 'Let go to make it active' : carried ? 'Drop it here' : title}</h3>
         <strong className="active-slot-name">{slotItemName(shown)}</strong>
-        <p>{slotItemSummary(shown)}</p>
+        <p>{slotKindLabel(shown.kind)} · {slotItemSummary(shown)}</p>
       </div>}
     </div>
     {action && <div className="active-slot-empty-actions">{action}</div>}

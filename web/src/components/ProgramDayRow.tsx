@@ -100,7 +100,7 @@ export function DayRow({
               </div>
               <div className="pdl-day-meta">
                 <span className="tiny-label draft-day-count pdl-day-count">
-                  {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'}
+                  {day.exercises.length === 0 ? 'No exercises' : `${day.exercises.length} ${day.exercises.length === 1 ? 'exercise' : 'exercises'}`}
                 </span>
                 {previewNames.length > 0 && <DayExercisePreview names={previewNames} />}
               </div>

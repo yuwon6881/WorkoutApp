@@ -1,51 +1,43 @@
 import { Skeleton } from './ui/Skeleton';
 import './ui/Figure.css';
-import './ProgramMusclePreview.css';
+import './WorkoutFigure.css';
+import './DayMuscles.css';
 import './DayExercises.css';
 import './ReadOnlyDay.css';
+import './SetLines.css';
 import './WorkoutDaySkeleton.css';
 
-const MUSCLE_TILES = 6;
+const MUSCLE_ROWS = ['62%', '48%', '56%', '40%', '50%'];
 /// Set lines per exercise: a day is mostly exercises of one to three lines.
 const EXERCISE_ROWS = [2, 1, 2];
 
-/// The placeholder for a workout day whose details are still arriving: the "Muscles worked" tiles
-/// and the exercise rows with their set lines, built from the real classes so the sheet keeps its
-/// height and the content lands where its outline was. One polite status line names what loads;
-/// the shapes are hidden from assistive technology.
-export function WorkoutDaySkeleton({ label, summary = false }: {
-  label: string;
-  /** The start preview leads with its time, exercise and set figures; reserve that row too. */
-  summary?: boolean;
-}) {
+/// The placeholder for a workout day whose details are still arriving: its figures, the body beside
+/// its muscles and the exercise rows with their set lines, built from the real classes so the sheet
+/// keeps its height and the content lands where its outline was. One polite status line names what
+/// loads; the shapes are hidden from assistive technology.
+export function WorkoutDaySkeleton({ label }: { label: string }) {
   return (
     <div className="workout-day-skeleton" role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
-      {summary && <div className="figure-row workout-preview-summary" aria-hidden="true">
+      <div className="day-context" aria-hidden="true"><Skeleton className="workout-day-skeleton-line" style={{ width: '46%' }} /></div>
+      <div className="figure-row workout-preview-summary" aria-hidden="true">
         <dl>
           {['62%', '34%', '42%'].map(width => <div key={width}>
             <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
             <Skeleton className="workout-day-skeleton-figure" style={{ width }} />
           </div>)}
         </dl>
-      </div>}
-      <div className="draft-day-muscles" aria-hidden="true">
-        <div className="program-muscle-preview">
-          <div className="program-muscle-header">
-            <h3 className="program-muscle-heading">Muscles worked</h3>
+      </div>
+      <div className="day-muscles" aria-hidden="true">
+        <h3>Muscles worked</h3>
+        <div className="day-muscles-map">
+          <div className="workout-figure">
+            <Skeleton className="workout-day-skeleton-body" /><Skeleton className="workout-day-skeleton-body" />
           </div>
-          <div className="program-muscle-grid">
-            {Array.from({ length: MUSCLE_TILES }, (_, index) => (
-              <div key={index} className="program-muscle-item">
-                <div className="program-muscle-tile workout-day-skeleton-tile">
-                  <Skeleton className="program-muscle-figure" />
-                  <span className="workout-day-skeleton-copy">
-                    <Skeleton className="workout-day-skeleton-line" />
-                    <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="day-muscles-list">
+            {MUSCLE_ROWS.map(width => <div key={width} className="day-muscle-row">
+              <Skeleton className="workout-day-skeleton-line" style={{ width }} />
+            </div>)}
           </div>
         </div>
       </div>
@@ -54,7 +46,7 @@ export function WorkoutDaySkeleton({ label, summary = false }: {
         <div className="readonly-day-exercises">
           {EXERCISE_ROWS.map((lines, index) => (
             <div key={index} className="readonly-exercise workout-day-skeleton-card">
-              <Skeleton className="readonly-exercise-thumb" />
+              <span className="readonly-exercise-figure"><Skeleton className="readonly-exercise-thumb" /></span>
               <div className="readonly-exercise-head">
                 <Skeleton className="workout-day-skeleton-name" />
                 <Skeleton className="workout-day-skeleton-rest" />

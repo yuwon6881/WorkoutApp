@@ -2,8 +2,6 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { Play, WifiOff } from 'lucide-react';
 import type { Exercise, Session, Template, Unit } from '../types';
 import { lastPerformedLabel } from '../lib/lastPerformed';
-import { estimateWorkoutMinutes } from '../lib/workoutEstimate';
-import { draftRestRange } from '../lib/restRange';
 import { useLastPerformed } from './useLastPerformed';
 import { useStartPreviewLoads } from './useStartPreviewLoads';
 import { api, ApiError } from '../lib/api';
@@ -18,7 +16,6 @@ import { Modal } from './ui/Modal';
 import { ReadOnlyDay } from './ReadOnlyDay';
 import { WorkoutDaySkeleton } from './WorkoutDaySkeleton';
 import { GymSwitcher } from './GymSwitcher';
-import { WorkoutPreviewSummary } from './WorkoutPreviewSummary';
 import { GymAvailabilityContext, useGymAvailabilityCheck } from '../lib/gymAvailability';
 import './ProgramDaySheet.css';
 
@@ -27,8 +24,6 @@ const SLOW_PREVIEW_MS = 4000;
 type PreviewProps = {
   templateId: string;
   unit: Unit;
-  /** The account's rest when the plan names none. */
-  defaultRestSeconds: number;
   name: string;
   exercises: Exercise[];
   onClose: () => void;
@@ -55,15 +50,15 @@ function readCachedTemplate(scope: string | null, templateId: string): Template 
   return viewReadCache.get<Template>(key, 1) ?? viewReadCache.getStale<Template>(key) ?? null;
 }
 
-function SavedWorkoutPreview({ templateId, name, savedWorkout, outdated, exercises, unit, defaultRestSeconds, onClose, onStart }: PreviewProps) {
+function SavedWorkoutPreview({ templateId, name, savedWorkout, outdated, exercises, unit, onClose, onStart }: PreviewProps) {
   const scope = useViewReadScope();
   const cachedTemplate = useMemo(() => (savedWorkout ? null : readCachedTemplate(scope, templateId)), [savedWorkout, scope, templateId]);
   return <Modal title={cachedTemplate?.name ?? name} wide className="day-detail-modal" onClose={onClose}>
     <div className="modal-body day-detail-modal-body">
       {savedWorkout
-        ? <SavedWorkoutDetails workout={savedWorkout} outdated={outdated} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
+        ? <SavedWorkoutDetails workout={savedWorkout} outdated={outdated} exercises={exercises} unit={unit} />
         : cachedTemplate
-          ? <CachedTemplateDetails template={cachedTemplate} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
+          ? <CachedTemplateDetails template={cachedTemplate} exercises={exercises} unit={unit} />
           : <OfflineMessage>This workout loads here when you’re back online.</OfflineMessage>}
     </div>
     <div className="modal-actions">
@@ -75,62 +70,46 @@ function SavedWorkoutPreview({ templateId, name, savedWorkout, outdated, exercis
   </Modal>;
 }
 
-function CachedTemplateDetails({ template, exercises, unit, defaultRestSeconds }: {
-  template: Template; exercises: Exercise[]; unit: Unit; defaultRestSeconds: number;
+function CachedTemplateDetails({ template, exercises, unit }: {
+  template: Template; exercises: Exercise[]; unit: Unit;
 }) {
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
   const day = useMemo(() => templateToDraft(template), [template]);
   const { loads: setLoads } = useStartPreviewLoads(template.id, day, exercises, unit, 0, false);
-  const minutes = useMemo(() => estimateWorkoutMinutes(day.exercises, defaultRestSeconds, exercises), [day.exercises, defaultRestSeconds, exercises]);
-  const hasRange = useMemo(() => day.exercises.some(exercise => draftRestRange(exercise) !== null), [day.exercises]);
   return <>
     <p className="preview-offline-notice" role="status"><WifiOff size={15} aria-hidden="true" /><span>Connect to start this workout.</span></p>
-    <WorkoutPreviewSummary exercises={day.exercises} minutes={minutes} restRange={hasRange} />
-    {template.note && <p className="muted small-copy">{template.note}</p>}
     <ReadOnlyDay
       day={day}
       exercises={exercises}
       setLoads={setLoads}
-      defaultRestSeconds={defaultRestSeconds}
       selectedMuscle={selectedMuscle}
       onMuscleSelect={setSelectedMuscle}
-      showMuscles={exercises.length > 0} showSetTotal={false}
+      showMuscles={exercises.length > 0}
     />
   </>;
 }
 
-function SavedWorkoutDetails({ workout, outdated, exercises, unit, defaultRestSeconds }: {
-  workout: Session; outdated?: PreviewProps['outdated']; exercises: Exercise[]; unit: Unit; defaultRestSeconds: number;
+function SavedWorkoutDetails({ workout, outdated, exercises, unit }: {
+  workout: Session; outdated?: PreviewProps['outdated']; exercises: Exercise[]; unit: Unit;
 }) {
   const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
   const preview = useMemo(() => preparedSessionToPreview(workout, unit, exercises), [workout, unit, exercises]);
-  const minutes = useMemo(
-    () => estimateWorkoutMinutes(preview.day.exercises, defaultRestSeconds, preview.exercises),
-    [preview.day.exercises, defaultRestSeconds, preview.exercises]
-  );
-  const hasRange = useMemo(
-    () => preview.day.exercises.some(exercise => draftRestRange(exercise) !== null),
-    [preview.day.exercises]
-  );
   return <>
     <p className="preview-offline-notice" role="status"><WifiOff size={15} aria-hidden="true" /><span>
       Saved on this device{outdated === 'gym' ? ', with targets planned for another gym' : outdated === 'history' ? ', with targets from older history' : ''}. Ready to start.
     </span></p>
-    <WorkoutPreviewSummary exercises={preview.day.exercises} minutes={minutes} restRange={hasRange} />
-    {workout.note && <p className="muted small-copy">{workout.note}</p>}
     <ReadOnlyDay
       day={preview.day}
       exercises={preview.exercises}
       setLoads={preview.setLoads}
-      defaultRestSeconds={defaultRestSeconds}
       selectedMuscle={selectedMuscle}
       onMuscleSelect={setSelectedMuscle}
-      showMuscles={exercises.length > 0} showSetTotal={false}
+      showMuscles={exercises.length > 0}
     />
   </>;
 }
 
-function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeconds, onClose, onStart, savedWorkout }: PreviewProps) {
+function LiveWorkoutPreview({ templateId, name, exercises, unit, onClose, onStart, savedWorkout }: PreviewProps) {
   const checkGym = useGymAvailabilityCheck();
   const scope = useViewReadScope();
   // Without the catalog every exercise would read as available, so the preview waits for it.
@@ -153,8 +132,6 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
     }
     return labels;
   }, [lastPerformed, exercises, unit]);
-  const minutes = day ? estimateWorkoutMinutes(day.exercises, defaultRestSeconds, exercises) : null;
-  const hasRange = (day?.exercises ?? []).some(exercise => draftRestRange(exercise) !== null);
   const unavailable = (day?.exercises ?? []).map(exercise => checkGym(exercise.exerciseId)).filter(result => !result.available);
   const ready = Boolean(template && day && requirementsReady && loadsSettled);
   const showingSaved = Boolean(savedWorkout && (useSaved || (error && !ready)));
@@ -189,30 +166,24 @@ function LiveWorkoutPreview({ templateId, name, exercises, unit, defaultRestSeco
   return <Modal title={template?.name ?? fallbackCached?.name ?? name} wide className="day-detail-modal" onClose={onClose}>
     <div className="modal-body day-detail-modal-body">
       {showingSaved && savedWorkout ? (
-        <SavedWorkoutDetails workout={savedWorkout} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
+        <SavedWorkoutDetails workout={savedWorkout} exercises={exercises} unit={unit} />
       ) : fallbackCached ? (
-        <CachedTemplateDetails template={fallbackCached} exercises={exercises} unit={unit} defaultRestSeconds={defaultRestSeconds} />
-      ) : ready && template && day ? <>
-        <WorkoutPreviewSummary
-          exercises={day.exercises}
-          minutes={minutes}
-          restRange={hasRange}
-          footer={<GymSwitcher quiet />}
-        />
-        {template.note && <p className="muted small-copy">{template.note}</p>}
-        {unavailable[0] && !unavailable[0].available && <p className="workout-preview-gym-note small-copy" role="note">
-          {unavailable.length === 1 ? '1 exercise needs' : `${unavailable.length} exercises need`} something {unavailable[0].gymName} does
-          not have. You can swap {unavailable.length === 1 ? 'it' : 'them'} once the workout starts.
-        </p>}
-        <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads} defaultRestSeconds={defaultRestSeconds}
-          selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} showSetTotal={false} />
-      </> : error ? <CardFeedback title="Could not load workout preview" message={error}
+        <CachedTemplateDetails template={fallbackCached} exercises={exercises} unit={unit} />
+      ) : ready && template && day ? (
+        <ReadOnlyDay day={day} exercises={exercises} lastLabels={lastLabels} setLoads={setLoads}
+          selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle}
+          summaryFooter={<GymSwitcher quiet />}
+          notice={unavailable[0] && !unavailable[0].available && <p className="workout-preview-gym-note small-copy" role="note">
+            {unavailable.length === 1 ? '1 exercise needs' : `${unavailable.length} exercises need`} something {unavailable[0].gymName} does
+            not have. You can swap {unavailable.length === 1 ? 'it' : 'them'} once the workout starts.
+          </p>} />
+      ) : error ? <CardFeedback title="Could not load workout preview" message={error}
         action={{ label: 'Retry', onClick: () => setRetry(value => value + 1) }} />
         : <>
           {slow && savedWorkout && <CardFeedback tone="warning" title="Still connecting…"
             message="You can wait for the live plan, or open the copy saved on this device."
             action={{ label: 'Use saved copy', onClick: () => setUseSaved(true) }} />}
-          <WorkoutDaySkeleton label="Loading workout preview…" summary />
+          <WorkoutDaySkeleton label="Loading workout preview…" />
         </>}
     </div>
     <div className="modal-actions">

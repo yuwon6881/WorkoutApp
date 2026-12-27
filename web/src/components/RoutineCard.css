@@ -3,14 +3,13 @@
 .panel.slot-card.routine-card {
   grid-template-rows: auto 1fr auto;
   min-width: 0;
-  padding: 14px 16px;
 }
 
 .routine-card-exercises {
   display: grid;
   align-content: start;
   gap: 2px;
-  margin: 0 0 0 -4px;
+  margin: 0 0 0 -8px;
   padding: 0;
   list-style: none;
 }
@@ -20,7 +19,7 @@
   /* The figure sits under the grip, so the names start where the title does. */
   grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 40px;
   font-size: var(--font-secondary);
 }
@@ -56,6 +55,7 @@
 .routine-card-more {
   color: var(--muted);
   font-size: var(--font-secondary);
+  white-space: nowrap;
 }
 
 .routine-card-start.button {

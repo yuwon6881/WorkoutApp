@@ -194,6 +194,27 @@ describe('useWorkoutSlotActions', () => {
     });
   });
 
+  it('reads the lists again after a refusal, so the next try starts from what is saved', async () => {
+    vi.spyOn(activeSlotApi, 'setTemplateActive').mockRejectedValue(new ApiError('This workout changed on another device.', 409));
+    const onChanged = vi.fn(async () => undefined);
+    stateIndex = 0;
+    const actions = useWorkoutSlotActions({ holder: null, onChanged });
+    actions.activate({ kind: 'template', template: mockTemplate({ active: false }) });
+    await vi.waitFor(() => expect(stateHolders[0].value).toBe(false));
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(stateHolders[1].value).toBe('This workout changed on another device.');
+  });
+
+  it('keeps a saved move on screen when only the refresh after it fails', async () => {
+    vi.spyOn(activeSlotApi, 'setTemplateActive').mockResolvedValue(mockTemplate({ active: true }));
+    stateIndex = 0;
+    const actions = useWorkoutSlotActions({ holder: null, onChanged: async () => { throw new Error('offline'); } });
+    actions.activate({ kind: 'template', template: mockTemplate({ active: false }) });
+    await vi.waitFor(() => expect(stateHolders[0].value).toBe(false));
+    expect(stateHolders[1].value).toBe('Your change is saved, but this page could not refresh.');
+    expect(stateHolders[3].value).toMatchObject({ type: 'set-active' });
+  });
+
   it('guards overlapping actions via synchronous busy latch and ignores overlapping drop/activate', async () => {
     let signalChangedStart!: () => void;
     const changedStarted = new Promise<void>(resolve => { signalChangedStart = resolve; });

@@ -1,0 +1,125 @@
+/* What a planned day trains (DayMuscles.tsx): the whole body with its muscles filled in, beside the
+   list that names them. It is the one raised surface on the sheet, so it leads. */
+.day-muscles {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 16px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.day-muscles > h3 { margin: 0; color: var(--text); font-weight: 650; line-height: 1.3; }
+.day-muscles-map {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+/* The side the day trains most, then the other where there is room for both. */
+.day-muscles .workout-figure { --muscle-thumb-gap: var(--surface-raised); gap: 2px; }
+.day-muscles .workout-figure > svg { width: 100px; height: 225px; }
+
+.day-muscles-list { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.day-muscle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  align-content: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 8px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background-color var(--motion-control) ease;
+}
+.day-muscle-row:hover { background: var(--surface-hover); }
+.day-muscle-row.is-selected { background: var(--accent-soft); }
+.day-muscle-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-body);
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-muscle-sets { font-size: var(--font-body); font-variant-numeric: tabular-nums; font-weight: 650; }
+.day-muscle-row.is-selected .day-muscle-name,
+.day-muscle-row.is-selected .day-muscle-sets { color: var(--accent); }
+.day-muscle-share {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+.day-muscle-share > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+}
+.day-muscle-row:focus-visible,
+.day-muscle-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* What the day also trains a little, in one line that wraps. */
+.day-muscles-rest { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.day-muscle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 520;
+  transition: background-color var(--motion-control) ease;
+}
+.day-muscle-chip > span { color: var(--muted); }
+.day-muscle-chip:hover { background: var(--surface-hover); }
+.day-muscle-chip.is-selected { background: var(--accent-soft); color: var(--accent); }
+.day-muscle-chip.is-selected > span { color: inherit; }
+.day-muscles-note { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.5; }
+
+@media (min-width: 1024px) {
+  .day-muscle-row { min-height: 40px; }
+  .day-muscle-chip { min-height: 32px; padding-inline: 12px; }
+}
+
+/* Both sides as soon as the longest muscle name still has its room beside them. */
+@container (min-width: 305px) {
+  .day-muscles .workout-figure > svg { width: 80px; height: 180px; }
+  .day-muscles .workout-figure > svg + svg { display: block; }
+}
+@container (min-width: 340px) {
+  .day-muscles .workout-figure > svg { width: 88px; height: 198px; }
+}
+@container (min-width: 560px) {
+  .day-muscles-map { gap: 32px; padding-inline: 16px; }
+  .day-muscles .workout-figure { gap: 12px; }
+  .day-muscles .workout-figure > svg { width: 116px; height: 261px; }
+  .day-muscles .workout-figure > svg + svg { display: block; }
+}
+
+/* The body fills in and the shares run out to their length once, as the sheet settles. */
+@keyframes day-muscle-fill { from { fill: color-mix(in srgb, var(--muted) 42%, var(--surface)); } }
+@keyframes day-share-grow { from { transform: scaleX(0); } }
+.day-muscles .muscle-thumb-region.is-highlighted { animation: day-muscle-fill 700ms 120ms var(--motion-ease) backwards; }
+.day-muscle-share > span { animation: day-share-grow 600ms 120ms var(--motion-ease) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .day-muscles .muscle-thumb-region.is-highlighted,
+  .day-muscle-share > span { animation: none; }
+  .day-muscle-row, .day-muscle-chip, .workout-figure.is-pressable .muscle-thumb-region { transition: none; }
+}

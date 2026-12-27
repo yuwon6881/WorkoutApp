@@ -1,12 +1,9 @@
 import { formatSets } from '../lib/muscleBalance';
+import { muscleShare, rankMuscles } from '../lib/dayOverview';
 import type { PlannedMuscleSummary } from '../lib/programMuscles';
 import { Skeleton } from './ui/Skeleton';
 import { WorkoutFigure } from './WorkoutFigure';
 import './SessionMuscles.css';
-
-/// The busiest muscles get a row each; the rest follow in one line, so nothing a workout trained is
-/// left out and a full-body day still fits beside its figure.
-const RANKED = 5;
 
 /**
  * The muscles one session trained, filled in on the body map beside a ranked list. Credits follow
@@ -15,9 +12,9 @@ const RANKED = 5;
  */
 export function SessionMuscles({ summary, loading }: { summary: PlannedMuscleSummary | null; loading: boolean }) {
   const muscles = summary?.muscles ?? [];
-  // One muscle over the limit takes the line its "Also" would have taken.
-  const ranked = muscles.slice(0, muscles.length <= RANKED + 1 ? muscles.length : RANKED);
-  const rest = muscles.slice(ranked.length);
+  // The rest follow in one line, so nothing a workout trained is left out and a full-body day still
+  // fits beside its figure.
+  const { ranked, rest } = rankMuscles(muscles);
   const peak = muscles[0]?.sets ?? 0;
 
   return (
@@ -40,7 +37,7 @@ export function SessionMuscles({ summary, loading }: { summary: PlannedMuscleSum
               <li className="session-muscle-row" key={muscle}>
                 <span className="session-muscle-name">{muscle}</span>
                 <span className="session-muscle-sets"><strong>{formatSets(sets)}</strong> {sets === 1 ? 'set' : 'sets'}</span>
-                <span className="session-muscle-share" aria-hidden="true"><span style={{ width: `${peak > 0 ? Math.max(4, Math.round(sets / peak * 100)) : 0}%` }} /></span>
+                <span className="session-muscle-share" aria-hidden="true"><span style={{ width: `${muscleShare(sets, peak)}%` }} /></span>
               </li>
             ))}
             {rest.length > 0 && <li className="session-muscle-rest">
