@@ -10,57 +10,12 @@
   border-radius: var(--radius);
 }
 
-.active-slot-empty {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 68px;
-  padding: 16px 20px;
-  margin-bottom: 20px;
-  border: 1.5px dashed var(--border);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  text-align: left;
-  color: var(--muted);
-}
-
-.active-slot-empty.first-run {
-  flex-direction: row;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
-.active-slot-empty-icon,
 .template-slot-tick,
 .slot-card-grip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-}
-
-.active-slot-empty-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-
-.active-slot-empty-copy h3 {
-  margin: 0 0 4px;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 720;
-  letter-spacing: -0.02em;
-}
-
-.active-slot-empty-copy p {
-  margin: 0;
-  font-size: var(--font-secondary);
-  line-height: 1.5;
 }
 
 .active-slot-zone.slot-zone-over,
@@ -474,13 +429,6 @@
 }
 
 @media (max-width: 639px) {
-  .active-slot-empty {
-    flex-direction: column;
-    align-items: flex-start;
-    min-height: auto;
-    padding: 14px 16px;
-  }
-
   .slot-card-actions .button {
     flex: 1 1 auto;
     justify-content: center;

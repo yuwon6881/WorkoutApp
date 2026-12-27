@@ -14,130 +14,7 @@
 .pp-workouts-page .program-section > .section-heading { margin-bottom: 0; }
 
 /* =============================================================================
-   1. Active plan empty state (first run and drop target)
-   ============================================================================= */
-
-.active-slot-empty.pp-active-slot-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 20px;
-  padding: 18px 24px;
-  margin-bottom: 24px;
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  border: 1.5px dashed var(--border);
-  transition: border-color var(--motion-control) var(--motion-ease), background-color var(--motion-control) var(--motion-ease);
-}
-
-.active-slot-empty.pp-active-slot-card.slot-zone-over {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.pp-slot-content {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  flex: 1;
-}
-
-.pp-slot-icon-tile {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--accent);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  box-shadow: var(--shadow);
-}
-
-.pp-active-slot-drop-target .pp-slot-icon-tile {
-  color: var(--muted);
-}
-
-.active-slot-empty-copy.pp-slot-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.active-slot-empty-copy.pp-slot-copy h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 720;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-
-.active-slot-empty-copy.pp-slot-copy p {
-  margin: 0;
-  font-size: var(--font-secondary);
-  color: var(--muted);
-  line-height: 1.45;
-}
-
-.pp-slot-help-text {
-  text-wrap: pretty;
-}
-
-.pp-first-run-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.pp-first-run-actions .button {
-  min-height: 40px;
-}
-
-@media (max-width: 639px) {
-  .active-slot-empty.first-run.pp-active-slot-card {
-    flex-direction: column;
-    align-items: stretch;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding: 16px;
-    margin-bottom: 20px;
-  }
-
-  .pp-slot-content {
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .pp-slot-icon-tile {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    margin-top: 2px;
-  }
-
-  .pp-first-run-actions {
-    flex-direction: column-reverse;
-    width: 100%;
-    gap: 10px;
-  }
-
-  .pp-first-run-actions .button,
-  .pp-first-run-btn {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
-  }
-}
-
-/* =============================================================================
-   3. Workout library empty state
+   1. Workout library empty state
    ============================================================================= */
 
 .panel.pp-library-empty-card {
@@ -231,7 +108,7 @@
 }
 
 /* =============================================================================
-   4. Expanded layouts & card grids
+   2. Expanded layouts & card grids
    ============================================================================= */
 
 @media (min-width: 640px) {
@@ -241,12 +118,3 @@
   }
 
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .active-slot-empty.pp-active-slot-card {
-    transition: none;
-  }
-}
-.pp-sole-activate { margin-top: 14px; min-width: 0; max-width: 100%; }
-/* A long workout name wraps inside the card rather than widening the page. */
-.pp-sole-activate .button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }

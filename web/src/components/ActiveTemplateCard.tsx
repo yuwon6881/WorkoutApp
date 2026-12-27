@@ -1,8 +1,7 @@
 import type { HTMLAttributes } from 'react';
 import { Check, Library, Pencil, Play, RotateCcw, Trash2 } from 'lucide-react';
 import type { Template } from '../types';
-import { isTemplateFinished } from '../lib/activeSlot';
-import { showSetCount } from '../lib/training';
+import { isTemplateFinished, slotItemSummary } from '../lib/activeSlot';
 import { Button } from './ui/Button';
 import { MenuItem } from './ui/MenuButton';
 import { SlotCardHeader } from './SlotCardHeader';
@@ -25,12 +24,10 @@ export function ActiveTemplateCard({ template, onStart, onEdit, hasActiveWorkout
   const inProgress = activeTemplateId === template.id;
   // Only one workout can be open at a time; another one's card says so rather than just greying out.
   const startBlocked = hasActiveWorkout && !inProgress && !finished;
-  const setCount = template.exercises.reduce((total, exercise) => total + exercise.sets.filter(set => !set.warmup).length, 0);
-  const meta = `${template.exercises.length} ${template.exercises.length === 1 ? 'exercise' : 'exercises'} · ${showSetCount(setCount)}`;
 
   return <section {...dragProps} className={`panel slot-card template-slot-card ${finished ? 'slot-card-finished' : ''} ${moving ? 'slot-card-moving' : ''}`}
     aria-busy={actions.busy}>
-    <SlotCardHeader title={template.name} meta={meta}
+    <SlotCardHeader title={template.name} meta={slotItemSummary({ kind: 'template', template })}
       badge={finished ? <span className="tiny-label slot-finished-label">Finished</span>
         : inProgress ? <span className="tiny-label slot-progress-label">In progress</span> : undefined}
       menuLabel={`Actions for ${template.name}`}

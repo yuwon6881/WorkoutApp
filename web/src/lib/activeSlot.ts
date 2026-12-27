@@ -12,6 +12,18 @@ export function slotItemName(item: SlotItem): string {
   return item.kind === 'program' ? item.program.name : item.template.name;
 }
 
+/// How big a saved workout or program is, the one line under its name wherever it is shown whole.
+export function slotItemSummary(item: SlotItem): string {
+  const count = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
+  if (item.kind === 'program') {
+    const weeks = new Set(item.program.days.map(day => day.week)).size;
+    return `${count(weeks, 'week')} · ${count(item.program.days.filter(day => !day.isRestDay).length, 'workout day')}`;
+  }
+  const { exercises } = item.template;
+  const sets = exercises.reduce((total, exercise) => total + exercise.sets.filter(set => !set.warmup).length, 0);
+  return `${count(exercises.length, 'exercise')} · ${count(sets, 'set')}`;
+}
+
 export function isProgramFinished(program: ProgramSummary): boolean {
   return program.active && program.lifecycleStatus === 'completed';
 }

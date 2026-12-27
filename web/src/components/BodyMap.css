@@ -38,7 +38,8 @@
 }
 
 /* Plates on a body silhouette, which shows between them as skin: that is the only line separating
-   two muscles. Head, hands, elbows, knees, shins and feet are neutral plates that never fill. */
+   two muscles. Head, hands, elbows, the band down the outer thigh, knees, shins and feet are neutral
+   plates that never fill. */
 .body-map-silhouette{fill:var(--muscle-skin)}
 .body-map-part{fill:var(--muscle-empty)}
 /* The direction the fibres run, faint enough to give the big plates shape without breaking them up. */

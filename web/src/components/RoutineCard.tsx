@@ -1,9 +1,10 @@
 import type { HTMLAttributes } from 'react';
-import { Pencil, Play, Trash2, Zap } from 'lucide-react';
+import { Pencil, Pin, Play, Trash2 } from 'lucide-react';
 import type { Exercise, Template } from '../types';
+import { slotItemSummary } from '../lib/activeSlot';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { showTimedTarget } from '../lib/setDuration';
-import { showReps, showSetCount } from '../lib/training';
+import { showReps } from '../lib/training';
 import { Button } from './ui/Button';
 import { MenuItem } from './ui/MenuButton';
 import { MuscleThumb } from './MuscleThumb';
@@ -20,17 +21,15 @@ export function RoutineCard({ template, exercises, busy, onStart, onActivate, on
   hasActiveWorkout?: boolean; activeTemplateId?: string | null;
   dragProps?: HTMLAttributes<HTMLElement>;
 }) {
-  const setCount = template.exercises.reduce((total, exercise) => total + exercise.sets.filter(set => !set.warmup).length, 0);
-  const exerciseCount = template.exercises.length;
-  const hidden = exerciseCount - LISTED_EXERCISES;
+  const hidden = template.exercises.length - LISTED_EXERCISES;
   const inProgress = hasActiveWorkout && activeTemplateId === template.id;
 
   return <section {...dragProps} className="panel slot-card routine-card">
     <SlotCardHeader title={template.name}
-      meta={`${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} · ${showSetCount(setCount)}`}
+      meta={slotItemSummary({ kind: 'template', template })}
       menuLabel={`Actions for ${template.name}`}
       menu={<>
-        <MenuItem disabled={busy} onClick={onActivate}><Zap size={14} />Make active</MenuItem>
+        <MenuItem disabled={busy} onClick={onActivate}><Pin size={14} />Make active</MenuItem>
         <MenuItem disabled={busy} onClick={onEdit}><Pencil size={14} />Edit workout</MenuItem>
         <MenuItem destructive disabled={busy} onClick={onDelete}><Trash2 size={14} />Delete workout</MenuItem>
       </>} />

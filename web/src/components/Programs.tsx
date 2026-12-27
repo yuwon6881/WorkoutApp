@@ -3,7 +3,7 @@ import { Dumbbell, FileText, Play, Plus } from 'lucide-react';
 import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
 import { api } from '../lib/api';
 import { createEmptyProgramDraft } from '../lib/programDraftWeeks';
-import { slotItemId, slotItemName, type SlotItem } from '../lib/activeSlot';
+import { slotItemId, type SlotItem } from '../lib/activeSlot';
 import { editWorkoutDraft, newWorkoutDraft, workoutDraftInput, type WorkoutDraft } from '../lib/workoutEditorDraft';
 import { Button } from './ui/Button';
 import { CountTag } from './ui/CountTag';
@@ -210,9 +210,10 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
 
       <section className="program-section">
         <div className="section-heading"><h2>Active plan</h2></div>
-        <ActiveSlotDropZone over={drag?.overZone === 'active' && drag.from === 'library'} occupied={Boolean(displayHolder)}
+        <ActiveSlotDropZone carried={drag?.from === 'library' && !drag.returning ? drag.item : null}
+          over={drag?.overZone === 'active' && drag.from === 'library'} occupied={Boolean(displayHolder)}
           hasLibrary={libraryCount > 0} onNewWorkout={() => open()} onAddFromPdf={onAddFromPdf}
-          sole={soleItem ? { name: slotItemName(soleItem), busy: slot.busy, onActivate: () => slot.activate(soleItem) } : null}>
+          sole={soleItem ? { item: soleItem, busy: slot.busy, onActivate: () => slot.activate(soleItem) } : null}>
           {displayHolder?.kind === 'program' && <ActiveProgramCard key={displayHolder.program.id} program={displayHolder.program} exercises={exercises} unit={data.preferences.unit} onStart={onStart} onPreview={onPreview} onChanged={handleChanged} onSession={onSession}
             onEdit={() => setEditingProgramId(displayHolder.program.id)}
             hasActiveWorkout={hasActiveWorkout} activeTemplateId={activeTemplateId} actions={cardActions(displayHolder)} dragProps={dragProps(displayHolder, 'active')}

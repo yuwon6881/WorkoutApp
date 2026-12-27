@@ -94,7 +94,7 @@ test('workouts move between the library and the active slot, forgetting progress
     await page.goto('/workouts');
     const zone = page.locator('[data-slot-zone="active"]');
     const library = page.locator('[data-slot-zone="library"]');
-    await expect(zone.getByRole('heading', { name: 'Drag a workout here to activate it' })).toBeVisible();
+    await expect(zone.getByRole('heading', { name: 'Nothing active yet' })).toBeVisible();
     const libraryCard = library.locator('.library-program-card').filter({ hasText: programName });
     await expect(libraryCard.getByText(/PDF|passed/)).toHaveCount(0);
     const libraryWidth = (await library.locator('.slot-library-list').boundingBox())!.width;
@@ -191,7 +191,7 @@ test('workouts move between the library and the active slot, forgetting progress
     const parkedCard = library.locator('.library-program-card').filter({ hasText: programName });
     await expect(parkedCard).toBeVisible();
     await expect(parkedCard.getByRole('button', { name: `Expand ${programName}`, exact: true })).toBeVisible();
-    await expect(zone.getByRole('heading', { name: 'Drag a workout here to activate it' })).toBeVisible();
+    await expect(zone.getByRole('heading', { name: 'Nothing active yet' })).toBeVisible();
     await expect.poll(async () => {
       const response = await page.request.get(`/api/programs/${programId}`);
       if (!response.ok()) return null;

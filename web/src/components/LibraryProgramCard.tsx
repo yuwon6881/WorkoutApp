@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
-import { Pencil, Trash2, Zap } from 'lucide-react';
+import { Pencil, Pin, Trash2 } from 'lucide-react';
 import type { Exercise, ProgramSummary } from '../types';
 import { api } from '../lib/api';
-import { programToDraft } from '../lib/activeSlot';
+import { programToDraft, slotItemSummary } from '../lib/activeSlot';
 import { MenuItem } from './ui/MenuButton';
 import { ProgramOutline } from './ProgramOutline';
 import { SlotCardHeader } from './SlotCardHeader';
@@ -30,8 +30,6 @@ export function LibraryProgramCard({ program, exercises, busy, onActivate, onEdi
   const draft = useMemo(() => detail.value ? programToDraft(detail.value) : null, [detail.value]);
   const loading = expanded && detail.loading;
   const error = expanded ? detail.error : '';
-  const weekCount = new Set(program.days.map(day => day.week)).size;
-  const workoutDays = program.days.filter(day => !day.isRestDay).length;
 
   // A tall card is hard to carry across the page, so lifting it folds it down to its header.
   useEffect(() => { if (dragging) setExpanded(false); }, [dragging]);
@@ -43,11 +41,11 @@ export function LibraryProgramCard({ program, exercises, busy, onActivate, onEdi
 
   return <section {...dragProps} className={`panel slot-card library-program-card ${expanded ? 'expanded' : 'collapsed'}`} aria-busy={loading}>
     <SlotCardHeader title={program.name}
-      meta={`${weekCount} ${weekCount === 1 ? 'week' : 'weeks'} · ${workoutDays} workout ${workoutDays === 1 ? 'day' : 'days'}`}
+      meta={slotItemSummary({ kind: 'program', program })}
       expanded={expanded} onToggle={() => setExpanded(value => !value)}
       menuLabel={`Actions for ${program.name}`}
       menu={<>
-        <MenuItem disabled={busy} onClick={onActivate}><Zap size={14} />Make active</MenuItem>
+        <MenuItem disabled={busy} onClick={onActivate}><Pin size={14} />Make active</MenuItem>
         <MenuItem disabled={busy} onClick={onEdit}><Pencil size={14} />Edit program</MenuItem>
         <MenuItem destructive disabled={busy} onClick={onDelete}><Trash2 size={14} />Delete program</MenuItem>
       </>} />

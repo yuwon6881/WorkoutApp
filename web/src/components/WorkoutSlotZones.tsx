@@ -1,21 +1,24 @@
 import type { ReactNode } from 'react';
-import { Dumbbell, FileText, MousePointerClick, Plus, Zap } from 'lucide-react';
-import { slotItemName } from '../lib/activeSlot';
+import { FileText, Pin, Plus } from 'lucide-react';
+import { slotItemName, type SlotItem } from '../lib/activeSlot';
+import { ActiveSlotEmpty } from './ActiveSlotEmpty';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import type { SlotDragState } from './useWorkoutSlotDrag';
 import type { SlotConfirmation } from './useWorkoutSlotActions';
 
-/// The active slot. Empty, it is a dashed target inviting a library card to be dropped in; with
-/// nothing saved yet it offers the two ways to create a first workout instead. With exactly one
-/// workout or program in the library, dragging is not the only way in: one tap makes it active.
-export function ActiveSlotDropZone({ over, occupied, hasLibrary, onNewWorkout, onAddFromPdf, sole = null, children }: {
+/// The active slot. Empty, it says so and how to fill it; with nothing saved yet it offers the two
+/// ways to create a first workout instead. With exactly one workout or program in the library, one
+/// tap makes that one active.
+export function ActiveSlotDropZone({ carried, over, occupied, hasLibrary, onNewWorkout, onAddFromPdf, sole = null, children }: {
+  /** The library card being dragged, wherever on the page it is. */
+  carried: SlotItem | null;
   over: boolean;
   occupied: boolean;
   hasLibrary: boolean;
   onNewWorkout: () => void;
   onAddFromPdf: () => void;
-  sole?: { name: string; busy: boolean; onActivate: () => void } | null;
+  sole?: { item: SlotItem; busy: boolean; onActivate: () => void } | null;
   children: ReactNode;
 }) {
   if (occupied) {
@@ -26,35 +29,18 @@ export function ActiveSlotDropZone({ over, occupied, hasLibrary, onNewWorkout, o
   }
 
   if (!hasLibrary) {
-    return <section className="panel active-slot-zone active-slot-empty first-run pp-active-slot-card pp-first-run-card" data-slot-zone="active" aria-label="Active plan">
-      <div className="pp-slot-content">
-        <div className="pp-slot-icon-tile" aria-hidden="true">
-          <Dumbbell size={22} />
-        </div>
-        <div className="active-slot-empty-copy pp-slot-copy">
-          <h3>Ready for your first workout</h3>
-          <p className="pp-slot-help-text">Build one or add a program from a PDF, then drag it here from your library.</p>
-        </div>
-      </div>
-      <div className="slot-card-actions pp-first-run-actions">
-        <Button variant="secondary" onClick={onAddFromPdf} className="pp-first-run-btn"><FileText size={15} />Add from a PDF</Button>
-        <Button variant="primary" onClick={onNewWorkout} className="pp-first-run-btn"><Plus size={15} />Build a workout</Button>
-      </div>
-    </section>;
+    return <ActiveSlotEmpty title="Ready for your first workout" help="Build one, or add a program from a PDF." action={<>
+      <Button variant="secondary" onClick={onAddFromPdf}><FileText size={15} />Add from a PDF</Button>
+      <Button variant="primary" onClick={onNewWorkout}><Plus size={15} />Build a workout</Button>
+    </>} />;
   }
 
-  return <section className={`active-slot-zone active-slot-empty pp-active-slot-card pp-active-slot-drop-target ${over ? 'slot-zone-over' : ''}`} data-slot-zone="active" aria-label="Active plan">
-    <div className="pp-slot-content">
-      <span className="active-slot-empty-icon pp-slot-icon-tile" aria-hidden="true"><MousePointerClick size={22} /></span>
-      <div className="active-slot-empty-copy pp-slot-copy">
-        <h3>{over ? 'Drop to activate' : 'Drag a workout here to activate it'}</h3>
-        <p>Or choose <strong>Make active</strong> from a library card’s menu.</p>
-      </div>
-    </div>
-    {sole && !over && <div className="slot-card-actions pp-sole-activate">
-      <Button variant="primary" disabled={sole.busy} onClick={sole.onActivate}><Zap size={15} />Make {sole.name} active</Button>
-    </div>}
-  </section>;
+  return <ActiveSlotEmpty title="Nothing active yet"
+    help={<>Drag a workout up by its handle, or choose <strong>Make active</strong> in its menu.</>}
+    offered={sole?.item} carried={carried} over={over}
+    action={sole && <Button variant="primary" disabled={sole.busy} onClick={sole.onActivate}>
+      <Pin size={15} />Make active<span className="sr-only">: {slotItemName(sole.item)}</span>
+    </Button>} />;
 }
 
 /// The card following the pointer while it is dragged. It never takes pointer events, so the

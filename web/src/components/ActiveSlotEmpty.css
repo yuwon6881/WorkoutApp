@@ -1,0 +1,117 @@
+/* The active slot with nothing in it (ActiveSlotEmpty.tsx): the card a plan will sit on, in words. Dashes
+   appear only while a card is being carried, when they mean something. */
+.panel.active-slot-empty {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  outline: 1.5px dashed transparent;
+  outline-offset: -1px;
+}
+
+/* What it says at rest and what it says mid-drag share one place, tall enough for either. */
+.active-slot-empty-copy {
+  display: grid;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  min-height: 74px;
+}
+
+.active-slot-empty-copy > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.is-target .active-slot-resting { visibility: hidden; }
+
+.active-slot-empty-copy p {
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.active-slot-empty-copy strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.active-slot-resting h3 {
+  margin-bottom: 4px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+
+/* The name is set as the active card sets it (WorkoutSlot.css, up to the same !important over the page's
+   own heading size), so it does not change as it lands. */
+.active-slot-preview h3 {
+  margin: 4px 0 2px;
+  font-size: 22px !important;
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.active-slot-preview .active-slot-state { font-weight: 600; }
+
+.panel.active-slot-empty.is-target { outline-color: var(--accent-border-strong); }
+
+.panel.active-slot-empty.slot-zone-over {
+  outline-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.is-target .active-slot-state { color: var(--accent); }
+
+/* The carried card shows its full name; here one line keeps the slot's height. */
+.is-target .active-slot-resting + .active-slot-preview h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-slot-empty-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+.active-slot-empty-actions .button { font-size: var(--font-secondary); }
+
+/* The button cannot be pressed mid-drag; it keeps its place so nothing moves under the pointer. */
+.is-target .active-slot-empty-actions { visibility: hidden; }
+
+@media (max-width: 479px) {
+  .active-slot-preview h3 { font-size: 20px !important; }
+}
+
+@media (max-width: 639px) {
+  .panel.active-slot-empty {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+  }
+
+  .active-slot-empty-copy { flex: none; }
+
+  .active-slot-empty-actions .button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+}
+
+/* Two buttons with words this long do not share the narrowest screens. */
+@media (max-width: 374px) {
+  .active-slot-empty-actions { flex-direction: column-reverse; }
+  .active-slot-empty-actions .button { flex: none; }
+}
