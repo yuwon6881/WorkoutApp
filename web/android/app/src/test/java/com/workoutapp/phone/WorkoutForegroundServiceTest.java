@@ -5,12 +5,16 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.AlarmManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.database.sqlite.SQLiteOpenHelper;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -21,6 +25,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAlarmManager;
 import org.robolectric.shadows.ShadowService;
 
 @RunWith(RobolectricTestRunner.class)
@@ -187,5 +192,47 @@ public class WorkoutForegroundServiceTest {
         String title = shadow.getLastForegroundNotification().extras.getString(android.app.Notification.EXTRA_TITLE);
         assertFalse("Notification should leave resting state on skip, got: " + title,
                 title != null && title.startsWith("Resting"));
+    }
+
+    /// A service whose workout is resting and which Android will not let into the foreground.
+    private ShadowService refusedService(long now) {
+        store.saveRestSnapshotIfNewer(new RestSnapshot("workout-1", "gen-1", RestSnapshot.RUNNING, now + 60_000, 0,
+                now - 600_000, 0, 0, true, true, false, "page", 1, 90_000, null));
+        refused = Robolectric.buildService(WorkoutForegroundService.class).create().get();
+        ShadowService shadow = Shadows.shadowOf(refused);
+        shadow.setThrowInStartForeground(new IllegalStateException("Service.startForeground() not allowed"));
+        return shadow;
+    }
+
+    private WorkoutForegroundService refused;
+
+    private List<Long> alarms() {
+        return Shadows.shadowOf(context.getSystemService(AlarmManager.class)).getScheduledAlarms().stream()
+                .map(ShadowAlarmManager.ScheduledAlarm::getTriggerAtMs).sorted().collect(Collectors.toList());
+    }
+
+    @Test public void aRefusedRestartEndsQuietlyAndComesBackOnAnAlarm() {
+        long now = System.currentTimeMillis();
+        ShadowService shadow = refusedService(now);
+
+        // Android restarting the lost service itself, with the app off screen.
+        assertEquals(Service.START_NOT_STICKY, refused.onStartCommand(null, 0, 1));
+
+        assertTrue(shadow.isStoppedBySelf());
+        assertEquals("workout-1", store.getRestSnapshot().sessionId);
+        List<Long> alarms = alarms();
+        assertEquals("One alarm to come back with, one for the end of the rest", 2, alarms.size());
+        assertTrue(alarms.get(0) < now + 30_000);
+        assertEquals(now + 60_000, (long) alarms.get(1));
+    }
+
+    @Test public void refusedAgainOnItsReturnItWaitsForTheAppAndTheRestStillEndsOnTime() {
+        long now = System.currentTimeMillis();
+        ShadowService shadow = refusedService(now);
+
+        assertEquals(Service.START_NOT_STICKY, refused.onStartCommand(refreshIntent(context), 0, 1));
+
+        assertTrue(shadow.isStoppedBySelf());
+        assertEquals(Collections.singletonList(now + 60_000), alarms());
     }
 }

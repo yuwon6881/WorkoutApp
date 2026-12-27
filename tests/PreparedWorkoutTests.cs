@@ -86,6 +86,60 @@ public sealed class PreparedWorkoutTests
     }
 
     [Fact]
+    public async Task An_offline_start_replaces_the_empty_workout_left_by_a_start_nobody_got_an_answer_to()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        await h.Programs.Create(new ProgramInput("Training block",
+            [new ProgramWorkoutInput(1, "Day one", null, null,
+                [Harness.Exercise(null, "Practice exercise", Harness.Set(8, 8))])]), true, null, default);
+        var day = (await h.Programs.Launch(default)).Next!;
+        var prepared = await h.Workouts.PrepareWorkout(day.Id, default);
+        var lost = Guid.NewGuid();
+        var twin = await h.Workouts.Start(day.Id, null, default, lost);
+
+        var started = await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default, lost);
+
+        Assert.Equal(prepared.Session.Id, started.Id);
+        Assert.True(started.Active);
+        // It takes the program day over too, so finishing it still completes that day.
+        Assert.Equal(day.Id, started.TemplateId);
+        Assert.DoesNotContain(await h.Db.Workouts.AsNoTracking().ToListAsync(), row => row.Id == twin.Id);
+        Assert.Single(await h.Db.Workouts.AsNoTracking().ToListAsync());
+        Assert.Single(await h.Db.SessionExercises.AsNoTracking().ToListAsync());
+        // The same request again, after its own answer was lost, changes nothing.
+        Assert.Equal(started.Id, (await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default, lost)).Id);
+    }
+
+    [Fact]
+    public async Task An_offline_start_never_replaces_a_workout_that_was_used_or_started_by_something_else()
+    {
+        await using var h = await Harness.Create();
+        await h.SignIn();
+        var template = await Template(h);
+        var prepared = await h.Workouts.PrepareWorkout(template.Id, default);
+        var lost = Guid.NewGuid();
+        var open = await h.Workouts.Start(template.Id, null, default, lost);
+
+        async Task Refused(Guid? named)
+        {
+            var refusal = await Assert.ThrowsAsync<DomainException>(
+                () => h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default, named));
+            Assert.Equal(409, refusal.Status);
+            Assert.Equal(open.Id, (await h.Workouts.Active(default))!.Id);
+        }
+
+        await Refused(null);
+        await Refused(Guid.NewGuid());
+        // A set typed on the watch, even one not logged yet, makes it a workout somebody is doing.
+        var exercise = Assert.Single(open.Exercises);
+        await h.Workouts.Save(open.Id, new SessionInput(null,
+            [new SessionExerciseInput(null, exercise.Name, exercise.Note, exercise.Prescription,
+                [new SetInput(25, 8, 8, false, Id: exercise.Sets.Single().Id)], Id: exercise.Id)], open.Revision, Guid.NewGuid()), default);
+        await Refused(lost);
+    }
+
+    [Fact]
     public async Task Discarding_a_prepared_workout_before_start_prevents_a_delayed_sync_from_opening_it()
     {
         await using var h = await Harness.Create();

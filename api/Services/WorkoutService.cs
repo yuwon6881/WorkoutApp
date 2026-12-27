@@ -149,11 +149,13 @@ public sealed partial class WorkoutService(
     }
 
 
+    private const string StartOperation = "start-workout";
+
     /// Start-time snapshots are the contract: all set suggestions and Nutrition context are made
     /// once here, then saved on the session so later settings/history changes cannot rewrite them.
     public async Task<SessionView> Start(Guid? templateId, string? name, CancellationToken ct, Guid? mutationId = null)
     {
-        const string operation = "start-workout";
+        const string operation = StartOperation;
         var requestHash = mutationId is null ? "" : Fingerprint(new { templateId, name });
         // Nutrition is advisory and may require a peer HTTP/KMS round trip. Resolve it before
         // taking the account mutation lock so a slow provider cannot block saves, finishes, or

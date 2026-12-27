@@ -1,6 +1,8 @@
 package com.workoutapp.wear.data
 
+import java.net.SocketTimeoutException
 import java.util.UUID
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -14,7 +16,10 @@ data class UpNext(val workout: NextWorkout?)
  * Offers the next workout and starts it. Starting is the one thing that needs WorkoutApp there and then: the
  * loads and reps to aim for are worked out by the server as it starts.
  */
-internal class WorkoutStarter(private val newId: () -> String = { UUID.randomUUID().toString() }) {
+internal class WorkoutStarter(
+    private val pause: suspend (ms: Long) -> Unit = { delay(it) },
+    private val newId: () -> String = { UUID.randomUUID().toString() }
+) {
     private val next = MutableStateFlow<UpNext?>(null)
     /** The start that has had no answer yet, by workout, so pressing again asks for the same one. */
     private var attempt: Pair<String, String>? = null
@@ -46,13 +51,44 @@ internal class WorkoutStarter(private val newId: () -> String = { UUID.randomUUI
         val mutationId = attempt?.takeIf { it.first == workout.templateId }?.second ?: newId()
         attempt = workout.templateId to mutationId
         val answer = try {
-            ask(workout.templateId, mutationId)
+            whileWaking { ask(workout.templateId, mutationId) }
         } catch (refused: ApiFailure) {
-            if (refused.statusCode < 500) attempt = null
+            if (refused.statusCode < 500 && refused.statusCode != BUSY) attempt = null
             if (refused.statusCode != 409) throw refused
             return read() ?: throw refused
         }
         attempt = null
         return take(answer)
+    }
+
+    /**
+     * The first question of the day often finds WorkoutApp asleep: it answers late, or its host answers for it.
+     * Every try is the same start, so one whose answer was lost is never made twice. With no connection at all
+     * there is nothing to wake, and the lifter is told at once.
+     */
+    private suspend fun <T> whileWaking(ask: suspend () -> T): T {
+        var timedOut = false
+        for (wait in WAKING_MS) {
+            try {
+                return ask()
+            } catch (unreached: UnreachableException) {
+                // The host's page while WorkoutApp starts.
+            } catch (late: SocketTimeoutException) {
+                // This one takes half a minute to notice, so it gets one more try and no longer.
+                if (timedOut) throw late
+                timedOut = true
+            } catch (refused: ApiFailure) {
+                if (refused.statusCode < 500 && refused.statusCode != BUSY) throw refused
+            }
+            pause(wait)
+        }
+        return ask()
+    }
+
+    internal companion object {
+        /** Between the tries, about twenty seconds in all. */
+        val WAKING_MS = longArrayOf(1_500, 3_000, 6_000, 10_000)
+        /** Too many requests: the start was not looked at yet. */
+        private const val BUSY = 429
     }
 }

@@ -1356,7 +1356,7 @@ test('a saved workout edits in the program day layout, with every control on its
     expect(menu.x + menu.width).toBeLessThanOrEqual(frame.x + frame.width);
     const width = page.viewportSize()!.width;
     // The page's scroll handle owns the last 44 px of a narrow screen while it shows.
-    if (width < 1024) expect(menu.x + menu.width / 2, 'the menu is clear of the scroll handle').toBeLessThan(width - 44);
+    if (width < 1024) expect(menu.x + menu.width / 2, 'the middle of the menu is clear of the scroll handle').toBeLessThanOrEqual(width - 48);
     // The old label for a workout's emphasis is neither shown nor asked for.
     await expect(card.getByText('Push', { exact: true })).toHaveCount(0);
 

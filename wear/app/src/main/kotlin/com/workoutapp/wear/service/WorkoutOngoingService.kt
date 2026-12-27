@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
@@ -52,6 +54,9 @@ class WorkoutOngoingService : Service() {
     private var timerAlert: Runnable? = null
     @Volatile private var restWakeLock: PowerManager.WakeLock? = null
     private lateinit var quietCheck: QuietWorkoutCheck
+    private val screenOn = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = quietCheck.glance()
+    }
     private var sessionName = "Workout"
     private var lastNotificationKey: String? = null
     /** When this service last took in a changed workout, on the clock that keeps running through sleep. */
@@ -74,6 +79,7 @@ class WorkoutOngoingService : Service() {
             // Answered while the watch was up anyway, by the screen or by the polling here.
             if (!repository.readWithin(PhoneCheckTiming.HELD_POLL_MS + SCREEN_READ_MS)) repository.refresh()
         }
+        ContextCompat.registerReceiver(this, screenOn, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -82,6 +88,8 @@ class WorkoutOngoingService : Service() {
         // Foreground first: a start through startForegroundService must reach it even when it is about to stop.
         lastNotificationKey = notificationKey(snapshot)
         if (!startInForeground(buildNotification(snapshot))) {
+            // Without an intent Android restarted it by itself. Refused again on its return, it waits for the app.
+            if (intent == null) quietCheck.stopAndReturn()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -194,6 +202,7 @@ class WorkoutOngoingService : Service() {
 
     override fun onDestroy() {
         if (running === this) running = null
+        unregisterReceiver(screenOn)
         pollJob?.cancel()
         restAlert?.let(handler::removeCallbacks)
         timerAlert?.let(handler::removeCallbacks)

@@ -81,7 +81,7 @@ export async function drainWorkoutOutbox(
       if (!recovery || recovery.sessionId !== sessionId) return;
       if (recovery.conflict) throw new ApiError('This workout changed on another device. Review both versions before saving.', 409);
       if (recovery.pendingStart) {
-        const saved = await api.startPreparedWorkout(sessionId, recovery.serverSession.startedAt);
+        const saved = await api.startPreparedWorkout(sessionId, recovery.serverSession.startedAt, recovery.unansweredStart);
         const next = await acknowledgePreparedStart(accountId, saved);
         handlers.onSaved(saved, next);
         continue;

@@ -41,6 +41,7 @@ export type WorkoutRecoveryRecord = {
   conflict: boolean;
   /** The server has a prepared plan, but the device has not acknowledged session creation. */
   pendingStart?: boolean;
+  unansweredStart?: string; // An online start still unanswered when the saved copy was started (unansweredStart.ts).
   updatedAt: string;
   rest?: SessionRest | null;
   /** Timed sets still counting, so a hold survives the app closing or crashing mid-set. */

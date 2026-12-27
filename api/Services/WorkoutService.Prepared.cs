@@ -5,7 +5,9 @@ using Workout.Api.Domain;
 namespace Workout.Api.Services;
 
 public sealed record PreparedWorkoutView(SessionView Session, DateTime StartBy);
-public sealed record PreparedWorkoutStartInput(DateTime StartedAt);
+/// `UnansweredStart` is the mutation id of an online start of the same plan whose answer never reached the
+/// device, which then went on with the saved copy.
+public sealed record PreparedWorkoutStartInput(DateTime StartedAt, Guid? UnansweredStart = null);
 
 internal sealed record PreparedWorkoutSnapshot(WorkoutSession Session, List<SessionExercise> Exercises,
     List<CompletedSet> Sets, int TemplateRevision, Guid? RunId, int? Attempt);
@@ -66,7 +68,7 @@ public sealed partial class WorkoutService
         return new PreparedWorkoutView(view, now.AddDays(7));
     }
 
-    public async Task<SessionView> StartPreparedWorkout(Guid id, DateTime startedAt, CancellationToken ct)
+    public async Task<SessionView> StartPreparedWorkout(Guid id, DateTime startedAt, CancellationToken ct, Guid? unansweredStart = null)
     {
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var existing = await db.Workouts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
@@ -75,7 +77,15 @@ public sealed partial class WorkoutService
         var prepared = await db.PreparedWorkouts.SingleOrDefaultAsync(row => row.Id == id, ct);
         Validation.Require(prepared is not null && prepared.ExpiresAt > DateTime.UtcNow,
             "This saved workout is too old to sync. Your log is still on this device.", 410);
-        Validation.Require(!await db.Workouts.AnyAsync(row => row.Active, ct),
+        var open = await db.Workouts.SingleOrDefaultAsync(row => row.Active, ct);
+        if (open is not null && await IsUntouchedStart(open, unansweredStart, ct))
+        {
+            // Saved before the new session goes in, since an account holds one open workout at a time.
+            await Remove(open, ct);
+            await db.SaveChangesAsync(ct);
+            open = null;
+        }
+        Validation.Require(open is null,
             "Another workout is open. Finish it on the device where it was started, then retry sync here.", 409);
 
         var snapshot = Json.Read<PreparedWorkoutSnapshot>(prepared!.SnapshotJson);
@@ -96,6 +106,12 @@ public sealed partial class WorkoutService
         await gate.Commit(ct);
         return await Get(id, ct);
     }
+
+    /// True for the workout made by the start this device names, as long as nothing was changed in it: every
+    /// set, rest, timing and exercise change moves the revision. One that anybody has used is theirs to finish.
+    private async Task<bool> IsUntouchedStart(WorkoutSession open, Guid? unansweredStart, CancellationToken ct)
+        => unansweredStart is { } start && open.Revision == 0 &&
+            await db.Receipts.AnyAsync(row => row.Id == start && row.Operation == StartOperation && row.ResourceId == open.Id, ct);
 
     private async Task AttachPreparedProgramDay(PreparedWorkoutSnapshot snapshot, CancellationToken ct)
     {

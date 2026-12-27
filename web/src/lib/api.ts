@@ -171,7 +171,8 @@ export const api = {
   getTemplate: (id: string, signal?: AbortSignal) => call<Template>(`/api/templates/${id}`, 'GET', undefined, signal),
   startPreview: (id: string, signal?: AbortSignal) => call<StartPreviewExercise[]>(`/api/templates/${id}/start-preview`, 'GET', undefined, signal),
   prepareWorkout: (id: string, signal?: AbortSignal) => call<import('./preparedWorkout').PreparedWorkout>(`/api/workouts/prepare/${id}`, 'POST', undefined, signal),
-  startPreparedWorkout: (id: string, startedAt: string) => call<Session>(`/api/workouts/prepared/${id}/start`, 'POST', { startedAt }),
+  startPreparedWorkout: (id: string, startedAt: string, unansweredStart?: string) =>
+    call<Session>(`/api/workouts/prepared/${id}/start`, 'POST', { startedAt, unansweredStart }),
   createTemplate: (input: unknown) => call<Template>('/api/templates', 'POST', input),
   updateTemplate: (id: string, input: unknown) => call<Template>(`/api/templates/${id}`, 'PUT', input),
   restoreTemplate: (id: string, revision?: number) => call<Template>(`/api/templates/${id}/restore`, 'POST', { revision }),
@@ -199,8 +200,8 @@ export const api = {
   setWorkoutFocus: (id: string, input: { exerciseId: string; occurredAt?: string | null }) =>
     call<WorkoutFocusView>(`/api/workouts/${encodeURIComponent(id)}/focus`, 'POST', input),
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
-  startWorkout: (templateId: string | null, name?: string) =>
-    call<Session>('/api/workouts', 'POST', { templateId, name, mutationId: crypto.randomUUID() }),
+  startWorkout: (templateId: string | null, name?: string, mutationId: string = crypto.randomUUID()) =>
+    call<Session>('/api/workouts', 'POST', { templateId, name, mutationId }),
   saveWorkout: (id: string, input: unknown) => call<Session>(`/api/workouts/${id}`, 'PUT', input),
   patchWorkoutSet: (sessionId: string, setId: string, input: { revision: number; mutationId: string; weightKg?: number | null; reps?: number | null; rpe?: number | null; rir?: string | null; done?: boolean; warmup?: boolean; resistanceMode?: string; rest?: RestMutationInput | null }) => call<Session>(`/api/workouts/${sessionId}/sets/${setId}`, 'PATCH', input),
   mutateWorkoutRest: (sessionId: string, input: RestMutationInput) => call<Session>(`/api/workouts/${sessionId}/rest`, 'POST', input),

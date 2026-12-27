@@ -14,7 +14,7 @@ import { useWorkoutLinkRequest } from './app/useWorkoutLinkRequest';
 import { usePreparedWorkout } from './app/usePreparedWorkout';
 import { useStartupWait } from './app/useStartupWait';
 import { useSavedCopyHold } from './app/useSavedCopyHold';
-import { deviceWorkout } from './app/deviceWorkout';
+import { useSheetWorkout } from './app/useSheetWorkout';
 import { clearPreparedWorkout } from './lib/preparedWorkout';
 import { nextWorkout, planName } from './lib/nextWorkout';
 import { emptyWorkoutName } from './lib/emptyWorkoutName';
@@ -110,7 +110,9 @@ export default function App() {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
-  const { saved: recoverySession, session: workoutSession, open: openWorkout, finished: finishedHere } = deviceWorkout(data, recovery, reviewRecovery);
+  const { saved: recoverySession, session: workoutSession, open: openWorkout, finished: finishedHere } = useSheetWorkout(data, recovery, training, reviewRecovery);
+  /** A workout started offline and closed again leaves the server's own open one within reach beside it. */
+  const closeWorkout = () => { setTraining(false); if (recovery?.pendingStart) setReviewRecovery(false); };
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
   const finishSync = finishPending ? finishSyncState(Boolean(data) && connected, status, recovery?.conflict) : null;
   const detailSync = detail && recovery?.sessionId === detail.id ? finishSync : null;
@@ -146,8 +148,7 @@ export default function App() {
   // timer comes first in every screen below, so switching screens never remounts it.
   const [restState, setRestState] = useState<RestState | null>(null);
   const restTimerDriver = <Suspense key="rest-timer" fallback={null}>
-    <ShellRestTimer data={data} recovery={recovery} recoverySession={recoverySession} devicePreferences={app.devicePreferences}
-      setToast={setToast} onState={setRestState} />
+    <ShellRestTimer app={app} recoverySession={recoverySession} setToast={setToast} onState={setRestState} />
   </Suspense>;
   useEffect(() => {
     if (recovery && openedRecovery.current !== recovery.sessionId && (!data || data.account.id === recovery.accountId) &&
@@ -194,7 +195,7 @@ export default function App() {
     onReconnect={app.reconnect}
     workoutContent={training && workoutSession ? (
       <Suspense fallback={null}>
-        <Workout session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
+        <Workout key={workoutSession.id} session={workoutSession} accountId={recovery.accountId} preferences={recovery.preferences}
           exercises={[]} queue={app.queue} online={false} recovery={recovery} recoveryStore={app.recoveryStore} onRecoveryChange={app.setRecovery} isAccountCurrent={app.isAccountCurrent}
           advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
           notificationSetLogging={app.devicePreferences.notificationSetLogging} onSaved={() => undefined} onClose={() => setTraining(false)}
@@ -277,6 +278,8 @@ export default function App() {
     } catch (failure) {
       reportProblem(failure, 'Could not start that workout.');
       setStartingName(null);
+      // Another workout is open, maybe one this device asked for and never heard back about: show it.
+      if (failure instanceof ApiError && failure.conflict) void app.reload();
     }
     finally { setStarting(false); }
   }
@@ -445,12 +448,12 @@ export default function App() {
     {(startingName !== null || (training && workoutSession)) && (
       <Suspense fallback={null}>
         <WorkoutSheet title={training && workoutSession ? workoutSession.name : (startingName ?? '')} continues={sheetContinues}
-          onClose={() => { if (training) setTraining(false); else { startCancelled.current = true; setStartingName(null); } }}>
+          onClose={() => { if (training) closeWorkout(); else { startCancelled.current = true; setStartingName(null); } }}>
           {training && workoutSession ? (
-            <Workout session={workoutSession} wrapModal={false} continues={sheetContinues} accountId={data.account.id} isAccountCurrent={app.isAccountCurrent}
+            <Workout key={workoutSession.id} session={workoutSession} wrapModal={false} continues={sheetContinues} accountId={data.account.id} isAccountCurrent={app.isAccountCurrent}
               preferences={data.preferences} onCatalogNeeded={() => app.ensureResources(['catalog'], true)} exercises={data.exercises} queue={app.queue}
               online={connected} recovery={recovery?.sessionId === workoutSession.id ? recovery : null} recoveryStore={app.recoveryStore}
-              onRecoveryChange={record => { app.setRecovery(record); if (!record) setReviewRecovery(false); }} onSaved={completion.onWorkoutSaved} onClose={() => setTraining(false)}
+              onRecoveryChange={record => { app.setRecovery(record); if (!record) setReviewRecovery(false); }} onSaved={completion.onWorkoutSaved} onClose={closeWorkout}
               advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
               notificationSetLogging={app.devicePreferences.notificationSetLogging}
               onCatalogChanged={refreshCatalog} onOpenExercise={id => { void openExercise(id); }}

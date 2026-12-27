@@ -12,7 +12,9 @@ import android.os.Build;
 final class RestSchedule {
     private static final int REQUEST_REST = 201;
     private static final int REQUEST_TEST = 202;
+    private static final int REQUEST_RETURN = 203;
     static final long TEST_DELAY_MS = 5000L;
+    private static final long RETURN_DELAY_MS = 1000L;
 
     private RestSchedule() {}
 
@@ -58,6 +60,14 @@ final class RestSchedule {
                 .putExtra(RestAlarmReceiver.EXTRA_SOUND, sound)
                 .putExtra(RestAlarmReceiver.EXTRA_VIBRATE, vibrate);
         set(context, System.currentTimeMillis() + TEST_DELAY_MS, PendingIntent.getBroadcast(context, REQUEST_TEST, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    /// Brings back a workout notification Android has just refused to a service it restarted itself: what an
+    /// exact alarm starts may enter the foreground.
+    static void returnWorkout(Context context) {
+        Intent intent = new Intent(context, RestAlarmReceiver.class).putExtra(RestAlarmReceiver.EXTRA_RETURN, true);
+        set(context, System.currentTimeMillis() + RETURN_DELAY_MS, PendingIntent.getBroadcast(context, REQUEST_RETURN, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 

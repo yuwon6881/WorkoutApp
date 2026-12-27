@@ -3,15 +3,19 @@ package com.workoutapp.phone;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.util.Log;
 import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
 
 /// Keeps the active workout visible and its rest on time while the app is in the background. It
 /// holds no state of its own: every start reads the stored snapshot, so a restart after process
@@ -22,6 +26,7 @@ public class WorkoutForegroundService extends Service {
     // A deadline this recent still alerts when the service sees it; anything older is a rest that
     // already ended while nothing was running, and is shown as finished instead of replayed.
     static final long ALERT_GRACE_MS = 10_000L;
+    private static final String TAG = "WorkoutService";
     private static final long MAX_WAKE_LOCK_MS = 15 * 60 * 1000L;
     private static final long WAKE_LOCK_GRACE_MS = 5000L;
 
@@ -31,6 +36,13 @@ public class WorkoutForegroundService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable deadline = this::onDeadline;
     private final Runnable progress = this::onProgress;
+    /// The lock screen, the island and the rear display are only stale to somebody looking at them.
+    private final BroadcastReceiver screenOn = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (running && !MainActivity.isResumed()) backgroundSync.look();
+        }
+    };
     private PowerManager.WakeLock wakeLock;
     private WorkoutBackgroundSync backgroundSync;
     private int activeNotificationId;
@@ -43,6 +55,18 @@ public class WorkoutForegroundService extends Service {
         WorkoutForegroundService active = instance;
         if (active == null) return;
         active.handler.post(active::updateBackgroundSync);
+    }
+
+    /// Brings the stored workout's notification back when nothing shows it any more, as after Android
+    /// ended the process or the phone restarted. Only for callers Android lets start a foreground service:
+    /// an exact alarm, the end of a boot or update, the app on screen. Refused, it returns with the app.
+    static void restore(Context context) {
+        try {
+            RestSnapshot snapshot = WorkoutRecoveryStore.get(context).getRestSnapshot();
+            if (snapshot != null && !snapshot.isWorkoutPaused()) start(context);
+        } catch (RuntimeException refused) {
+            Log.w(TAG, "The workout notification returns when the app is opened.", refused);
+        }
     }
 
     /// Starts or refreshes the service. Android refuses a foreground start from the background;
@@ -66,6 +90,8 @@ public class WorkoutForegroundService extends Service {
         running = true;
         instance = this;
         RestAlerts.createChannels(this);
+        ContextCompat.registerReceiver(this, screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
         backgroundSync = new WorkoutBackgroundSync(new WorkoutBackgroundSync.Callback() {
             @Override
             public RestSnapshot currentSnapshot() {
@@ -126,7 +152,16 @@ public class WorkoutForegroundService extends Service {
             return START_NOT_STICKY;
         }
         long now = System.currentTimeMillis();
-        promote(snapshot, now);
+        if (!promote(snapshot, now)) {
+            // Android restarts a lost service while the app is off screen and may then refuse it the
+            // foreground. Left to throw, that ended the process again, and each restart did the same. The
+            // rest still ends on time: its alarm does not need the service.
+            RestSchedule.apply(this, snapshot);
+            if (intent == null) RestSchedule.returnWorkout(this);
+            dismissOngoing();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         apply(snapshot, now);
         updateBackgroundSync();
         return snapshot.isWorkoutPaused() ? START_NOT_STICKY : START_STICKY;
@@ -160,19 +195,26 @@ public class WorkoutForegroundService extends Service {
         RestAlerts.clearOngoing(this);
     }
 
-    private void promote(RestSnapshot snapshot) {
-        promote(snapshot, System.currentTimeMillis());
+    private boolean promote(RestSnapshot snapshot) {
+        return promote(snapshot, System.currentTimeMillis());
     }
 
-    private void promote(RestSnapshot snapshot, long now) {
+    /// Shows the snapshot in the foreground notification; false when Android refuses the foreground.
+    private boolean promote(RestSnapshot snapshot, long now) {
         boolean resting = LiveUpdateNotificationAdapter.isResting(snapshot, now);
         int id = resting ? RestAlerts.NOTIFICATION_ID_ONGOING_REST : RestAlerts.NOTIFICATION_ID_ONGOING;
         int otherId = resting ? RestAlerts.NOTIFICATION_ID_ONGOING : RestAlerts.NOTIFICATION_ID_ONGOING_REST;
         Notification notification = LiveUpdateNotificationAdapter.build(this, snapshot, now);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(id, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(id, notification);
+            }
+        } catch (IllegalStateException refused) {
+            // ForegroundServiceStartNotAllowedException, from Android 12.
+            Log.w(TAG, "Android refused the workout notification in the background.", refused);
+            return false;
         }
         // Switching between the ProgressStyle rest card and the plain training card under separate
         // IDs tears down the old card cleanly without leaving foreground, avoiding rear-display
@@ -182,6 +224,7 @@ public class WorkoutForegroundService extends Service {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) manager.cancel(otherId);
         }
+        return true;
     }
 
     private void apply(RestSnapshot snapshot, long now) {
@@ -289,6 +332,7 @@ public class WorkoutForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        unregisterReceiver(screenOn);
         if (backgroundSync != null) backgroundSync.stop();
         if (instance == this) instance = null;
         handler.removeCallbacks(deadline);

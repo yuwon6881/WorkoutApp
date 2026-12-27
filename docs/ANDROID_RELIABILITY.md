@@ -10,6 +10,22 @@ Projection starts from durable recovery, never from the native notification snap
 
 On startup, pending recovery's committed rest overrides the advisory local timer snapshot before native synchronization. A crash after import but before the display/localStorage write therefore restores the committed absolute deadline without applying the delta again.
 
+## A workout left half way
+
+Logged sets, the rest and the start time are in SQLite before anything shows them, so a crash, a swipe from Recents, a reboot or a forced stop loses none of them. What has to be put back is the notification, and with it the Super Island and the rear display:
+
+- Android restarts a lost service by itself but may refuse it the foreground while the app is off screen. The service then ends quietly, keeps the rest alarm, and sets one exact alarm a second ahead, whose start is allowed. Refused again, it waits for the app.
+- The rest alarm brings the notification back when it finds no service. `BootReceiver` does the same after a reboot or an update, for a workout that is not paused and was started less than six hours ago.
+- The page says nothing to Android until it knows whether a workout is open (`openWorkoutKnown`), so opening the app never takes down the notification of the workout it is about to reopen.
+- `WorkoutBackgroundSync` follows a workout for an hour after its last change. After that the screen coming on asks about it, at most every two minutes, so one finished on the watch or the web does not stay on the island.
+- A workout started without a connection is not followed until the server has it: until then "no such workout" would clear the island and the rest alarm of the one being trained.
+
+The watch does the same with `WorkoutReturn` and `QuietWorkoutCheck`.
+
+Whether HyperOS restarts an app that was swiped away depends on its Autostart permission and battery setting. Without them the island returns when the app is opened or, where the alarm survives, when the rest ends.
+
+Device check: start a workout and a rest; swipe the app away, then restart the phone, and see that the island and the rear display come back with the right time and the rest still chimes. Finish the workout on another device while the phone is locked and see that the island leaves within a glance or two. Start a workout in airplane mode, log a set, swipe the app away, reopen it and reconnect: one workout, with that set.
+
 ## Logging a set from the notification
 
 Notification set logging is controlled per device by **Log set from notification** in Settings (off by default, so the ongoing notification and Super Island stay focused on the workout timer and tapping the notification opens the app). When turned on while the active logger is open, **Log set** is offered for the first unlogged rep set with valid values on the selected exercise: the Android notification shows the set values alongside a single-use action (including on the lock screen where the system shows the notification), and tapping the card logs the offered set while no rest is running (so buttonless surfaces like the Xiaomi rear display can log too). Independently of that switch, surfaces that render no action buttons or chronometer (the Xiaomi rear display shows title, text and the rest bar only) get the seconds left in the rest title and text, redrawn every second (a paused rest shows its m:ss there too, and on HyperOS the training title carries the elapsed minutes), and an expired rest redraws into the training state instead of freezing at a full bar. The action waits until rest ends and uses the logger's durable save before starting the next rest. Timed sets use the regular logger. Offers expire when the logger closes or the app process is lost. A tap that cannot reach the page promptly is ignored.

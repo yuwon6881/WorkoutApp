@@ -41,6 +41,7 @@ internal class QuietWorkoutCheck(
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WorkoutWear:check").apply { setReferenceCounted(false) }
     private var armed = false
     private var stopped = false
+    private var askedAtMs: Long? = null
     private val onAlarm = AlarmManager.OnAlarmListener { check() }
     private val whileIdle = PendingIntent.getBroadcast(context, 0, Intent(context, Alarm::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -64,6 +65,13 @@ internal class QuietWorkoutCheck(
         if (!armed) scheduleAfter(0L)
     }
 
+    /** The screen came on over a workout nobody looks in on any more: one finished elsewhere leaves the watch face. */
+    fun glance() {
+        val asked = askedAtMs
+        if (armed || stopped || (asked != null && SystemClock.elapsedRealtime() - asked < GLANCE_EVERY_MS)) return
+        check()
+    }
+
     fun cancel() {
         armed = false
         alarms.cancel(onAlarm)
@@ -72,14 +80,26 @@ internal class QuietWorkoutCheck(
     }
 
     fun stop() {
+        if (!stopped) cancel()
         stopped = true
-        cancel()
         if (wakeLock.isHeld) wakeLock.release()
+    }
+
+    /**
+     * Ends this check with an alarm that starts the service afresh. Android has just refused the foreground to
+     * a service it restarted itself, but lets one started by an exact alarm have it.
+     */
+    fun stopAndReturn() {
+        stop()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + RETURN_MS, whileIdle)
+        }
     }
 
     private fun check() {
         armed = false
         if (stopped) return
+        askedAtMs = SystemClock.elapsedRealtime()
         wakeLock.acquire(AWAKE_MS)
         scope.launch {
             try {
@@ -97,10 +117,13 @@ internal class QuietWorkoutCheck(
         }
     }
 
-    /** Hands an idle-allowed alarm to the check that set it, holding the CPU until the check holds it. */
+    /**
+     * Hands an idle-allowed alarm to the check that set it, holding the CPU until the check holds it. With
+     * no check left, Android ended the process meanwhile: the workout's service is started again.
+     */
     class Alarm : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val check = armedCheck ?: return
+            val check = armedCheck ?: return WorkoutReturn.restore(context)
             val pending: PendingResult? = goAsync()
             check.handler.post {
                 try {
@@ -118,6 +141,8 @@ internal class QuietWorkoutCheck(
         @Volatile private var armedCheck: QuietWorkoutCheck? = null
         const val INTERVAL_MS = 60_000L
         const val FORGOTTEN_AFTER_MS = 60 * 60_000L
+        const val GLANCE_EVERY_MS = 5 * 60_000L
+        private const val RETURN_MS = 1_000L
         private const val ASK_MS = 15_000L
         private const val AWAKE_MS = 20_000L
         /** Waking more often than this costs more than a rest so short is worth. */

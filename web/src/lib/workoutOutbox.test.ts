@@ -69,6 +69,7 @@ describe('durable workout operation replay', () => {
   it('retries the same offline start before sending edits against the server revision', async () => {
     const record = mocks.record as import('./workoutRecovery').WorkoutRecoveryRecord;
     record.pendingStart = true;
+    record.unansweredStart = 'start-1';
     const saved = { ...session, revision: 13 };
     mocks.api.startPreparedWorkout.mockRejectedValueOnce(new Error('start reply lost')).mockResolvedValueOnce(saved);
     mocks.api.patchWorkoutSet.mockResolvedValueOnce({ ...saved, revision: 14 });
@@ -79,7 +80,8 @@ describe('durable workout operation replay', () => {
     expect(record.pendingStart).toBe(true);
     expect(mocks.api.patchWorkoutSet).not.toHaveBeenCalled();
     await drainWorkoutOutbox('account-1', session.id, () => baseline, handlers);
-    expect(mocks.api.startPreparedWorkout.mock.calls).toEqual([[session.id, session.startedAt], [session.id, session.startedAt]]);
+    expect(mocks.api.startPreparedWorkout.mock.calls).toEqual([
+      [session.id, session.startedAt, 'start-1'], [session.id, session.startedAt, 'start-1']]);
     expect(mocks.api.patchWorkoutSet).toHaveBeenCalledWith(session.id, 'set-1', { done: true, revision: 13, mutationId: 'mutation-1' });
     expect(record.pendingStart).toBe(false);
   });

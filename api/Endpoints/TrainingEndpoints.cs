@@ -175,7 +175,7 @@ public static class TrainingEndpoints
         app.MapPost("/api/workouts/prepare/{templateId:guid}", async (Guid templateId, WorkoutService workouts, CancellationToken ct)
             => await workouts.PrepareWorkout(templateId, ct));
         app.MapPost("/api/workouts/prepared/{id:guid}/start", async (Guid id, PreparedWorkoutStartInput input, WorkoutService workouts, CancellationToken ct)
-            => await workouts.StartPreparedWorkout(id, input.StartedAt, ct));
+            => await workouts.StartPreparedWorkout(id, input.StartedAt, ct, input.UnansweredStart));
         app.MapPost("/api/workouts", async (StartInput input, WorkoutService workouts, CancellationToken ct) =>
             await workouts.Start(input.TemplateId, input.Name, ct, input.MutationId));
         app.MapPut("/api/workouts/{id:guid}", async (Guid id, SessionInput input, WorkoutService workouts, CancellationToken ct) => await workouts.Save(id, input, ct));

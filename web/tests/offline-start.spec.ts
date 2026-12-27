@@ -442,3 +442,50 @@ test('a sleeping server: Start opens the saved copy and the workout registers on
     await page.request.delete(`/api/templates/${template.id}`, { headers });
   }
 });
+
+test('a workout opened elsewhere meanwhile never takes over the sheet of one being trained offline', async ({ page, context }, info) => {
+  await signIn(page);
+  const name = `Trained offline ${info.project.name}`;
+  const { headers, exercise, template, sessionId } = await preparedWorkout(page, name, 2);
+  let wake!: () => void;
+  const awake = new Promise<void>(resolve => { wake = resolve; });
+  let otherId: string | undefined;
+  try {
+    await page.route('**/api/**', async route => { await awake; await route.continue(); });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
+    await page.getByRole('dialog', { name: 'Start workout', exact: true }).getByRole('button', { name: 'Use saved copy', exact: true }).click({ timeout: 10000 });
+    const workout = page.getByRole('dialog', { name, exact: true });
+    await workout.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
+    await loggedSetIsSaved(page, sessionId);
+
+    // Another device starts one of its own while this one still waits for the server.
+    const other = await page.request.post('/api/workouts', { headers, data: { templateId: null, name: 'Started on the watch' } });
+    expect(other.ok(), await other.text()).toBeTruthy();
+    otherId = (await other.json()).id;
+    wake();
+    await expect(workout).toContainText('Another workout is open', { timeout: 30000 });
+    await expect(workout.getByRole('button', { name: `Unlog ${exercise.name} set 1`, exact: true })).toBeVisible();
+    await workout.getByRole('button', { name: `Log ${exercise.name} set 2`, exact: true }).click();
+    await expect.poll(async () => (await deviceCopy(page, sessionId))?.sets, { timeout: 15000 }).toEqual([true, true]);
+
+    // Once the other one is out of the way, both sets arrive in the workout they were logged in.
+    expect((await page.request.post(`/api/workouts/${otherId}/discard`, { headers })).ok()).toBeTruthy();
+    otherId = undefined;
+    await workout.getByRole('button', { name: 'Retry sync', exact: true }).click();
+    await expect.poll(async () => {
+      const saved = await page.request.get(`/api/workouts/${sessionId}`);
+      if (!saved.ok()) return null;
+      const session = await saved.json();
+      return { active: session.active, sets: session.exercises[0]?.sets.map((set: { done: boolean }) => set.done) };
+    }, { timeout: 30000 }).toEqual({ active: true, sets: [true, true] });
+  } finally {
+    wake();
+    await reconnectWithoutApp(page, context);
+    if (otherId) await page.request.post(`/api/workouts/${otherId}/discard`, { headers });
+    await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
+    await page.request.delete(`/api/workouts/${sessionId}`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});

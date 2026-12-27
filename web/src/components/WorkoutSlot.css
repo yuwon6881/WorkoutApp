@@ -207,15 +207,20 @@
 .slot-card-header:has(> .slot-card-detail) { flex-wrap: wrap; }
 .slot-card-detail { flex: 1 0 100%; min-width: 0; }
 
-/* The menu's dots end where the rows' arrows do, still clear of a phone's scroll handle; the target
-   reaches past them. */
+/* The menu's target reaches past its dots, but not under the page's scroll handle, which owns the last
+   44px of a narrower screen while it shows: the middle of the menu has to stay clear of that. */
 .slot-card-controls {
   display: flex;
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
   align-self: flex-start;
-  margin-right: -14px;
+  margin-right: -10px;
+}
+
+/* With no handle to clear, the dots end where the rows' arrows do. */
+@media (min-width: 1024px) {
+  .slot-card-controls { margin-right: -14px; }
 }
 
 .slot-card-toggle,

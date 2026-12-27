@@ -21,8 +21,10 @@ import org.json.JSONObject;
 
 /// Keeps the phone's ongoing workout notification in sync with edits made on the watch while the
 /// phone app is in the background and Android has paused the WebView. Holds no wake lock and stops
-/// immediately when MainActivity resumes (where useLiveWorkoutSync owns syncing).
-final class WorkoutBackgroundSync {
+/// immediately when MainActivity resumes (where useLiveWorkoutSync owns syncing). A workout nobody has
+/// changed for an hour is only asked about when the screen comes on, so one left open overnight does not
+/// keep the server up, and one finished elsewhere meanwhile still leaves the screen it is looked at on.
+class WorkoutBackgroundSync {
     static final int HOLD_WAIT_SECONDS = 15;
     static final long QUIET_AFTER_MS = 10 * 60_000L;
     static final long ABANDONED_AFTER_MS = 60 * 60_000L;
@@ -33,6 +35,10 @@ final class WorkoutBackgroundSync {
     static final long EARLY_RETRY_MS = 300L;
     static final int EARLY_RETRIES = 5;
     static final long REST_FALLBACK_POLL_MS = 5_000L;
+    /// How long an answer about a forgotten workout stands before the screen coming on asks again.
+    static final long LOOK_AGAIN_MS = 2 * 60_000L;
+    /// Below this the question just answered is not worth repeating because the screen came on.
+    private static final long NUDGE_AFTER_MS = 5_000L;
     private static final long FINISH_RECHECK_MS = 2_000L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 25_000;
@@ -71,16 +77,32 @@ final class WorkoutBackgroundSync {
     private AtomicBoolean running;
     // The last good measurement survives a slow answer and a restart of the sync thread.
     private volatile long serverOffsetMs;
+    private volatile long answeredAtMs = Long.MIN_VALUE / 2;
+    private final Object nap = new Object();
+    private boolean nudged;
 
     WorkoutBackgroundSync(Callback callback) {
         this.callback = callback;
     }
 
     synchronized void start() {
-        if (thread != null && thread.isAlive()) return;
+        if (!isFollowing()) begin(false);
+    }
+
+    /// The screen came on. A follow that is between two questions asks now, since the wait it is in may
+    /// have slept with the phone; one that had given the workout up asks once more, and takes it up again
+    /// if something changed.
+    synchronized void look() {
+        long sinceAnswerMs = SystemClock.elapsedRealtime() - answeredAtMs;
+        if (isFollowing()) {
+            if (sinceAnswerMs >= NUDGE_AFTER_MS) nudge();
+        } else if (sinceAnswerMs >= LOOK_AGAIN_MS) begin(true);
+    }
+
+    private void begin(boolean oneLook) {
         AtomicBoolean run = new AtomicBoolean(true);
         running = run;
-        thread = new Thread(() -> loop(run), "WorkoutBgSync");
+        thread = new Thread(() -> loop(run, oneLook), "WorkoutBgSync");
         thread.setDaemon(true);
         thread.start();
     }
@@ -99,8 +121,9 @@ final class WorkoutBackgroundSync {
         }
     }
 
-    private void loop(AtomicBoolean run) {
-        long lastChangeAt = SystemClock.elapsedRealtime();
+    private void loop(AtomicBoolean run, boolean oneLook) {
+        long lastChangeAt = SystemClock.elapsedRealtime() - (oneLook ? ABANDONED_AFTER_MS : 0);
+        boolean lookLeft = oneLook;
         int failures = 0;
         // What this run has already read, so an answer the store could not take is not asked for again at once.
         RestSnapshot previous = null;
@@ -118,7 +141,7 @@ final class WorkoutBackgroundSync {
                 earlyAnswers = 0;
                 seenRevision = 0;
                 focus = RemoteNextUp.fromPage(callback.pageRecovery(snapshot.sessionId));
-                lastChangeAt = now;
+                if (previous != null) lastChangeAt = now;
             } else if (snapshot.supersedes(previous)) {
                 // A page write can reject an in-flight native update. Ask against the new baseline.
                 seenRevision = 0;
@@ -127,16 +150,19 @@ final class WorkoutBackgroundSync {
             previous = snapshot;
             long quietMs = now - lastChangeAt;
             boolean resting = LiveUpdateNotificationAdapter.isResting(snapshot, System.currentTimeMillis());
-            if (quietMs >= ABANDONED_AFTER_MS && !resting) break;
+            if (quietMs >= ABANDONED_AFTER_MS && !resting) {
+                if (!lookLeft) break;
+                lookLeft = false;
+            }
             boolean hold = (quietMs < QUIET_AFTER_MS || resting) && failures == 0;
-            String cookie = readCookie(snapshot.origin);
-            if (cookie == null || cookie.isEmpty()) break;
 
             try {
                 int since = Math.max(snapshot.revision, seenRevision);
                 long askedAt = SystemClock.elapsedRealtime();
-                HttpResult response = fetchVersion(run, snapshot, since, cookie, hold);
+                HttpResult response = ask(run, snapshot, since, hold);
+                if (response == null) break;
                 if (!run.get() || MainActivity.isResumed()) break;
+                answeredAtMs = SystemClock.elapsedRealtime();
                 if (response.code == 401 || response.code == 403) break;
                 if (response.code >= 200 && response.code < 300 && response.body != null) {
                     failures = 0;
@@ -192,7 +218,22 @@ final class WorkoutBackgroundSync {
     }
 
     private void sleepQuietly(long ms) {
-        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        synchronized (nap) {
+            nudged = false;
+            long until = System.nanoTime() + ms * 1_000_000L;
+            try {
+                for (long left = ms; left > 0 && !nudged; left = (until - System.nanoTime()) / 1_000_000L) nap.wait(left);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private void nudge() {
+        synchronized (nap) {
+            nudged = true;
+            nap.notifyAll();
+        }
     }
 
     private static String readCookie(String origin) {
@@ -203,7 +244,17 @@ final class WorkoutBackgroundSync {
         }
     }
 
-    private static final class HttpResult {
+    /// One question to the server; null when nobody is signed in to ask it.
+    HttpResult ask(AtomicBoolean run, RestSnapshot snapshot, int sinceRevision, boolean hold) throws IOException {
+        String cookie = readCookie(snapshot.origin);
+        return cookie == null || cookie.isEmpty() ? null : fetchVersion(run, snapshot, sinceRevision, cookie, hold);
+    }
+
+    synchronized boolean isFollowing() {
+        return thread != null && thread.isAlive();
+    }
+
+    static final class HttpResult {
         final int code;
         final String body;
         final Long serverOffsetMs;

@@ -6,9 +6,12 @@ import { getWorkoutPushDeviceId } from '../lib/push/firebaseMessaging';
 import { setHapticsEnabled } from '../lib/platform';
 import { useRestAlertDelivery } from './useRestAlertDelivery';
 import { restAlertCancelNeeded, restAlertPushKey, type RestAlertPushAttempt } from '../lib/restAlertDelivery';
-import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
+import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { serverClockOffset, subscribeServerClock, toDeviceTime, toServerTime } from '../lib/serverClock';
 import { firstOpenExercise, nextUpText } from '../lib/workoutLogging';
+import type { AppState } from './useApp';
+
+type TimerApp = Pick<AppState, 'data' | 'recovery' | 'devicePreferences' | 'loading' | 'unconfirmed' | 'signedOut'>;
 
 export function shellTimerSessionId(
   data: Bootstrap | null,
@@ -20,16 +23,32 @@ export function shellTimerSessionId(
   return recoverySession?.id ?? data?.activeWorkout?.id ?? null;
 }
 
+/// Whether it is known if a workout is open here. An app just opened has neither read the workout saved on
+/// this device nor heard from the server, and "none" said then would take down the notification and the
+/// rest alarm of the very workout it is about to reopen.
+export function openWorkoutKnown({ data, recovery, loading, unconfirmed, signedOut }: Pick<TimerApp, 'data' | 'recovery' | 'loading' | 'unconfirmed' | 'signedOut'>): boolean {
+  return signedOut || !loading || recovery !== null || (data !== null && !unconfirmed);
+}
+
+/// What the Android service needs to follow this workout on the server while the page is hidden. Nothing
+/// for a workout started offline that the server has not heard of: it would answer that no such workout
+/// is open, which reads as finished and would take the notification and the rest alarm away mid-workout.
+export function workoutSyncMeta(recovery: WorkoutRecoveryRecord | null, session: Session, origin: string, unit: string) {
+  const unregistered = recovery?.sessionId === session.id && recovery.pendingStart === true;
+  return origin && !unregistered ? { origin, revision: session.revision, unit } : null;
+}
+
 /// The rest timer belongs to the shell, so minimizing the workout never stops its deadline, and
 /// the server-scheduled rest alert follows it: scheduled when a rest starts on this device,
 /// cancelled when it ends or moves, and answered from a visible window instead of a push.
-export function useShellRestTimer({ data, recovery, recoverySession, devicePreferences, setToast }: {
-  data: Bootstrap | null;
-  recovery: WorkoutRecoveryRecord | null;
+export function useShellRestTimer({ app, recoverySession, setToast }: {
+  app: TimerApp;
   recoverySession: Session | null;
-  devicePreferences: DevicePreferences;
   setToast: (message: string) => void;
 }) {
+  const { data, recovery, devicePreferences } = app;
+  // Until then the timer, and Android with it, keep what they have.
+  const known = openWorkoutKnown(app);
   // The timer belongs to the shell so minimizing the workout does not stop its deadline. The
   // saved timer is account and session scoped and the notification content stays generic.
   const timerAccountId = data?.account.id ?? recovery?.accountId ?? null;
@@ -45,6 +64,7 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
     operation.type === 'rest' || (operation.type === 'setPatch' && Boolean(operation.rest))) ?? false;
   const committedRest = localRestPending ? recovery?.rest : undefined;
   useEffect(() => {
+    if (!known) return;
     restTimer.setScope(timerAccountId, timerSessionId, {
       notifications: timerNotifications,
       sound: devicePreferences.sound,
@@ -53,7 +73,7 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
     }, committedRest);
     setHapticsEnabled(devicePreferences.vibration);
     return restTimer.attach();
-  }, [timerAccountId, timerSessionId, timerNotifications, devicePreferences, committedRest]);
+  }, [known, timerAccountId, timerSessionId, timerNotifications, devicePreferences, committedRest]);
   // The Android workout notification counts the workout's own elapsed time while training.
   const clockSession = recoverySession?.id === timerSessionId ? recoverySession
     : data?.activeWorkout?.id === timerSessionId ? data?.activeWorkout ?? null : null;
@@ -72,9 +92,8 @@ export function useShellRestTimer({ data, recovery, recoverySession, devicePrefe
   useEffect(() => {
     if (!clockSession) return;
     restTimer.setNextUp(clockSession.id, shellNextUp);
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    if (origin) restTimer.setSyncMeta(clockSession.id, { origin, revision: clockSession.revision, unit });
-  }, [clockSession?.id, clockSession?.revision, shellNextUp, unit]);
+    restTimer.setSyncMeta(clockSession.id, workoutSyncMeta(recovery, clockSession, window.location.origin, unit));
+  }, [clockSession?.id, clockSession?.revision, recovery?.pendingStart, shellNextUp, unit]);
   const clockOffset = useSyncExternalStore(subscribeServerClock, serverClockOffset);
   // A rest the server holds from another device (the watch) is taken over whenever this device
   // reads the workout, unless this device still has its own rest change to send.

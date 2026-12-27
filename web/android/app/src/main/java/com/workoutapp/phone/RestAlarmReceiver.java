@@ -12,6 +12,7 @@ public class RestAlarmReceiver extends BroadcastReceiver {
     static final String EXTRA_TEST = "test";
     static final String EXTRA_SOUND = "sound";
     static final String EXTRA_VIBRATE = "vibrate";
+    static final String EXTRA_RETURN = "return";
 
     // An idle phone may hold an inexact alarm back; a rest that ended long ago is not announced.
     private static final long LATE_LIMIT_MS = 10 * 60 * 1000L;
@@ -24,6 +25,10 @@ public class RestAlarmReceiver extends BroadcastReceiver {
                     intent.getBooleanExtra(EXTRA_VIBRATE, false), test::finish);
             return;
         }
+        if (intent.getBooleanExtra(EXTRA_RETURN, false)) {
+            WorkoutForegroundService.restore(context);
+            return;
+        }
         RestSnapshot snapshot = WorkoutRecoveryStore.get(context).getRestSnapshot();
         if (snapshot == null || !snapshot.isRunning()
                 || !snapshot.isCurrent(intent.getStringExtra(EXTRA_SESSION_ID), intent.getStringExtra(EXTRA_GENERATION))) return;
@@ -33,9 +38,8 @@ public class RestAlarmReceiver extends BroadcastReceiver {
         // reclaimed mid-chime when no service is running.
         PendingResult pending = goAsync();
         WorkoutForegroundService.alertOnce(context, snapshot, pending::finish);
-        // A running service redraws the notification from the countdown to the workout's time.
-        if (WorkoutForegroundService.isRunning()) {
-            try { WorkoutForegroundService.start(context); } catch (RuntimeException ignored) { /* the next app visit redraws it */ }
-        }
+        // The notification turns from the countdown to the workout's time. Where Android had ended the
+        // process mid-rest this also brings it back, which an exact alarm is allowed to do.
+        WorkoutForegroundService.restore(context);
     }
 }

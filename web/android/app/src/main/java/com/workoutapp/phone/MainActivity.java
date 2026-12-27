@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
     static final String EXTRA_WORKOUT_ID = "workout_id";
     static final String EXTRA_RETRY = "retry_webview";
     private static volatile boolean resumed;
+    private boolean seen;
 
     static boolean isResumed() {
         return resumed;
@@ -64,6 +65,10 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         resumed = true;
         WorkoutForegroundService.onActivityVisibilityChanged(this, true);
+        // Coming back to a page that is still open: it only tells Android about changes, so a notification
+        // refused or lost while it was away returns here. A page just opening tells the whole workout itself.
+        if (seen && !WorkoutForegroundService.isRunning()) WorkoutForegroundService.restore(this);
+        seen = true;
     }
 
     @Override
