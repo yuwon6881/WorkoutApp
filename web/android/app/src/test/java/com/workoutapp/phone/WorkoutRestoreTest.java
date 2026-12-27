@@ -7,8 +7,10 @@ import static org.junit.Assert.assertNull;
 import android.app.AlarmManager;
 import android.app.Application;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.os.Looper;
+import androidx.core.content.ContextCompat;
 import java.io.File;
 import java.lang.reflect.Field;
 import org.junit.After;
@@ -58,6 +60,16 @@ public class WorkoutRestoreTest {
                 startedAtMs, pausedAtMs, 0, false, false, false, "page", 1));
     }
 
+    /// Robolectric does not route an explicit broadcast to a manifest receiver without an intent filter, and the
+    /// receiver needs the pending result only a real delivery gives it.
+    private void alarm(Intent intent) {
+        RestAlarmReceiver receiver = new RestAlarmReceiver();
+        ContextCompat.registerReceiver(context, receiver, new IntentFilter("alarm"), ContextCompat.RECEIVER_NOT_EXPORTED);
+        context.sendBroadcast(intent.setAction("alarm").setPackage(context.getPackageName()));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        context.unregisterReceiver(receiver);
+    }
+
     private void assertRestored() {
         Intent started = context().getNextStartedService();
         assertNotNull("The workout notification should come back", started);
@@ -68,18 +80,15 @@ public class WorkoutRestoreTest {
         store.saveRestSnapshotIfNewer(new RestSnapshot("workout-1", "gen-1", RestSnapshot.RUNNING, now, 0,
                 now - 600_000, 0, 0, false, false, false, "page", 1, 90_000, null));
 
-        context.sendBroadcast(new Intent(context, RestAlarmReceiver.class)
-                .putExtra(RestAlarmReceiver.EXTRA_SESSION_ID, "workout-1")
+        alarm(new Intent().putExtra(RestAlarmReceiver.EXTRA_SESSION_ID, "workout-1")
                 .putExtra(RestAlarmReceiver.EXTRA_GENERATION, "gen-1"));
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertRestored();
     }
 
     @Test public void theAlarmSetByARefusedServiceBringsItBack() {
         open(now - HOUR_MS, 0);
-        context.sendBroadcast(new Intent(context, RestAlarmReceiver.class).putExtra(RestAlarmReceiver.EXTRA_RETURN, true));
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        alarm(new Intent().putExtra(RestAlarmReceiver.EXTRA_RETURN, true));
         assertRestored();
     }
 
@@ -87,10 +96,8 @@ public class WorkoutRestoreTest {
         store.saveRestSnapshotIfNewer(new RestSnapshot("workout-1", "gen-2", RestSnapshot.RUNNING, now, 0,
                 now - 600_000, 0, 0, false, false, false, "page", 1, 90_000, null));
 
-        context.sendBroadcast(new Intent(context, RestAlarmReceiver.class)
-                .putExtra(RestAlarmReceiver.EXTRA_SESSION_ID, "workout-1")
+        alarm(new Intent().putExtra(RestAlarmReceiver.EXTRA_SESSION_ID, "workout-1")
                 .putExtra(RestAlarmReceiver.EXTRA_GENERATION, "gen-1"));
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertNull(context().getNextStartedService());
     }
