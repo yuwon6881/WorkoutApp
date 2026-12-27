@@ -26,8 +26,9 @@ export function ActiveSlotEmpty({ title, help, offered = null, carried = null, o
         <p>{help}</p>
       </div>}
       {shown && <div className="active-slot-preview">
-        <p className="active-slot-state">{over ? 'Let go to make it active' : carried ? 'Drop it here' : title}</p>
-        <h3>{slotItemName(shown)}</h3>
+        {/* The state is the heading, not the name: this workout is not the active plan yet. */}
+        <h3>{over ? 'Let go to make it active' : carried ? 'Drop it here' : title}</h3>
+        <strong className="active-slot-name">{slotItemName(shown)}</strong>
         <p>{slotItemSummary(shown)}</p>
       </div>}
     </div>

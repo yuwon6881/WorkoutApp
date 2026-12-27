@@ -47,18 +47,25 @@
   letter-spacing: -0.02em;
 }
 
-/* The name is set as the active card sets it (WorkoutSlot.css, up to the same !important over the page's
-   own heading size), so it does not change as it lands. */
+/* A small line over the name; !important only to get under the page's own heading size (index.css). */
 .active-slot-preview h3 {
+  color: var(--muted);
+  font-size: var(--font-secondary) !important;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: inherit;
+}
+
+/* The name is set as the active card sets it (WorkoutSlot.css), so it does not change as it lands. */
+.active-slot-preview .active-slot-name {
+  display: block;
   margin: 4px 0 2px;
-  font-size: 22px !important;
+  font-size: 22px;
   font-weight: 680;
   line-height: 1.2;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
-
-.active-slot-preview .active-slot-state { font-weight: 600; }
 
 .panel.active-slot-empty.is-target { outline-color: var(--accent-border-strong); }
 
@@ -67,10 +74,10 @@
   background: var(--accent-soft);
 }
 
-.is-target .active-slot-state { color: var(--accent); }
+.is-target .active-slot-preview h3 { color: var(--accent); }
 
 /* The carried card shows its full name; here one line keeps the slot's height. */
-.is-target .active-slot-resting + .active-slot-preview h3 {
+.is-target .active-slot-resting + .active-slot-preview .active-slot-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -88,7 +95,7 @@
 .is-target .active-slot-empty-actions { visibility: hidden; }
 
 @media (max-width: 479px) {
-  .active-slot-preview h3 { font-size: 20px !important; }
+  .active-slot-preview .active-slot-name { font-size: 20px; }
 }
 
 @media (max-width: 639px) {

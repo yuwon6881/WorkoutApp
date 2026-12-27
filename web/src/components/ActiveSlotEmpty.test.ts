@@ -29,15 +29,16 @@ describe('the empty active slot', () => {
 
   it('shows the only saved workout by name and size, with one button that names it', () => {
     const markup = render({ sole: { item: push, busy: false, onActivate: () => {} } });
-    expect(markup).toContain('<h3>Push day</h3><p>1 exercise · 2 sets</p>');
-    expect(markup).toContain('Nothing active yet');
+    expect(markup).toContain('Push day</strong><p>1 exercise · 2 sets</p>');
+    // The library card below is the one headed by this name; two would read as two workouts.
+    expect(markup.match(/<h3>[^<]*/g)).toEqual(['<h3>Nothing active yet']);
     expect(markup).toContain('Make active<span class="sr-only">: Push day</span>');
   });
 
   it('takes on the carried program and says when to let go', () => {
     const carried = render({ carried: block });
-    expect(carried).toContain('Drop it here');
-    expect(carried).toContain('<h3>Hypertrophy block</h3><p>2 weeks · 2 workout days</p>');
+    expect(carried).toContain('<h3>Drop it here</h3>');
+    expect(carried).toContain('Hypertrophy block</strong><p>2 weeks · 2 workout days</p>');
     const over = render({ carried: block, over: true });
     expect(over).toContain('Let go to make it active');
     expect(over).toContain('is-target slot-zone-over');
