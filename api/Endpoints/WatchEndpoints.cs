@@ -70,7 +70,7 @@ public static class WatchEndpoints
             WorkoutService workouts, AppDb db, IServiceScopeFactory scopes, ILogger<WorkoutService> logger, HttpContext http, CancellationToken ct) =>
         {
             var finished = await workouts.Finish(id, input.Revision, ct,
-                retainExerciseSwaps: false, mutationId: input.MutationId, finishedAt: input.FinishedAt);
+                retainExerciseSwaps: false, mutationId: input.MutationId, finishedAt: input.FinishedAt, askLater: true);
             await IntegrationDispatch.AfterCommit(http,
                 () => db.GoogleHealthWorkoutSyncWork.AsNoTracking().AnyAsync(work =>
                     work.ProcessingState == "pending" || work.ProcessingState == "processing" || work.ProcessingState == "awaiting_operation", ct),

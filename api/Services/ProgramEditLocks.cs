@@ -37,6 +37,10 @@ public sealed class ProgramLockState
     public bool IsLocked(Guid dayId, int week)
         => RunFinished || (RunInProgress && (week < CurrentWeek || PassedTemplateIds.Contains(dayId)));
 
+    /// For a change made after the fact: a workout already under way keeps the plan it started with, so its day is passed too.
+    public ProgramLockState WithOpenDaysLocked() => OpenTemplateIds.Count == 0 ? this
+        : new(RunInProgress, RunFinished, CurrentWeek, PassedTemplateIds.Union(OpenTemplateIds).ToHashSet(), OpenTemplateIds);
+
     public bool IsPinned(Guid dayId) => OpenTemplateIds.Contains(dayId);
 
     public static async Task<ProgramLockState> Load(AppDb db, Guid programId, CancellationToken ct)

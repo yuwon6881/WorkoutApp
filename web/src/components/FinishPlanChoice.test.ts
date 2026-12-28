@@ -15,21 +15,20 @@ const preview = (options: FinishPlanOption[]): FinishPlanPreview => ({
   dayRevisions: {}
 });
 
-const render = (options: FinishPlanOption[], selected: Record<string, string[]> = {}) =>
-  renderToStaticMarkup(createElement(FinishPlanChoice, {
-    disabled: false,
-    update: {
-      status: 'ready',
-      summary: preview(options),
-      selected,
-      select: () => {},
-      conflicts: [],
-      error: '',
-      retry: () => {},
-      input: undefined,
-      apply: async () => true
-    } satisfies FinishPlanUpdate
-  }));
+const render = (options: FinishPlanOption[], selected: Record<string, string[]> = {}) => {
+  const update: FinishPlanUpdate = {
+    status: 'ready',
+    summary: preview(options),
+    selected,
+    select: () => {},
+    conflicts: [],
+    error: '',
+    retry: () => {},
+    input: undefined,
+    apply: async () => true
+  };
+  return renderToStaticMarkup(createElement(FinishPlanChoice, { disabled: false, update }));
+};
 
 describe('FinishPlanChoice', () => {
   it('renders nothing when no future workouts can be updated', () => {

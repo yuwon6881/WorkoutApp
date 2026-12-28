@@ -182,16 +182,15 @@ public sealed class CatalogService(AppDb db)
 
 
     public async Task RequireActive(Guid? id, CancellationToken ct)
+        => Validation.Require(await IsActive(id, ct), "That exercise is not in the library.", 400);
+
+    /// An exercise without a library link has nothing that could have left the library.
+    public async Task<bool> IsActive(Guid? id, CancellationToken ct)
     {
-        if (id == null) return;
+        if (id == null) return true;
         var shared = await CatalogMetadata.Read(db, ct);
-        if (shared.TryGetValue(id.Value, out var seed))
-        {
-            Validation.Require(seed.Active, "That exercise is not in the library.", 400);
-            return;
-        }
-        var custom = await db.CustomExercises.AsNoTracking().AnyAsync(x => x.Id == id && !x.Archived, ct);
-        Validation.Require(custom, "That exercise is not in the library.", 400);
+        return shared.TryGetValue(id.Value, out var seed) ? seed.Active
+            : await db.CustomExercises.AsNoTracking().AnyAsync(x => x.Id == id && !x.Archived, ct);
     }
 
     /// The set form of RequireActive: a workout, template, or program is checked against cached

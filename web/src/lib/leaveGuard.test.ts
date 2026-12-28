@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { guardLeaving, leaveThen } from './leaveGuard';
+import { guardLeaving, leaveThen, leavingGuarded, onLeaveGuardChange } from './leaveGuard';
 
 describe('leaving a page that may hold unsaved work', () => {
   it('goes at once when nothing stands in the way', () => {
@@ -29,5 +29,19 @@ describe('leaving a page that may hold unsaved work', () => {
     leaveThen(go);
     expect(go).not.toHaveBeenCalled();
     releaseSecond();
+  });
+
+  it('says whether an editor is open, and tells whoever waits for it to close', () => {
+    const heard = vi.fn();
+    const stop = onLeaveGuardChange(heard);
+    expect(leavingGuarded()).toBe(false);
+    const release = guardLeaving(() => {});
+    expect(leavingGuarded()).toBe(true);
+    release();
+    expect(leavingGuarded()).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(2);
+    stop();
+    guardLeaving(() => {})();
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 });

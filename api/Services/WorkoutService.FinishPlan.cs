@@ -33,18 +33,21 @@ public sealed partial class WorkoutService
         return plan.Preview;
     }
 
-    private async Task<FinishPlan> ReadFinishPlan(WorkoutSession session, CancellationToken ct)
+    /// `finished` is the plan as it stood when an already saved workout was finished; without it the workout is still open.
+    private async Task<FinishPlan> ReadFinishPlan(WorkoutSession session, CancellationToken ct, PlanReviewSnapshot? finished = null)
     {
         var program = session.ProgramId is { } id ? await db.Programs.SingleOrDefaultAsync(p => p.Id == id, ct) : null;
+        // A program that has since left the active slot has no upcoming workouts to update.
+        if (finished is not null && program is not { Active: true }) program = null;
         var days = program is null ? [] : await db.Templates.Where(t => t.ProgramId == program.Id && !t.IsRestDay).ToListAsync(ct);
         var dayIds = days.Select(d => d.Id).ToList();
         var rows = await db.TemplateExercises.Where(e => dayIds.Contains(e.TemplateId)).ToListAsync(ct);
         // Days the run has already passed are history; a finished workout never rewrites them.
         var locks = program is null ? ProgramLockState.Unlocked : await ProgramLockState.Load(db, program.Id, ct);
-        var exercises = await db.SessionExercises.Where(e => e.SessionId == session.Id).OrderBy(e => e.Position).ToListAsync(ct);
-        var exerciseIds = exercises.Select(e => e.Id).ToList();
-        var liveSets = (await db.Sets.Where(s => exerciseIds.Contains(s.SessionExerciseId)).OrderBy(s => s.Position)
-            .Select(s => new { s.SessionExerciseId, s.Id }).ToListAsync(ct)).ToLookup(s => s.SessionExerciseId, s => s.Id);
+        if (finished is not null) locks = locks.WithOpenDaysLocked();
+        var (exercises, liveSets) = finished is null ? await OpenPlan(session, ct) : (
+            finished.Exercises.Select(e => e.ToSessionExercise(session)).ToList(),
+            finished.Exercises.SelectMany(e => e.SetIds.Select(set => (Exercise: e.Id, Set: set))).ToLookup(s => s.Exercise, s => s.Set));
         var edits = new List<PlanEdit>();
         foreach (var exercise in exercises.Where(e => e.SourceTemplateExerciseId is not null && e.BaselineJson.Length > 0))
         {
@@ -59,7 +62,8 @@ public sealed partial class WorkoutService
             var remaining = liveSets[exercise.Id].Select(id => (Guid?)id).ToList();
             var sets = PrescriptionDelta.BetweenByIds(before, after, originalIds, remaining, planned: true)
                 ?? PrescriptionDelta.Between(before, after, planned: true);
-            var library = baseline.ExerciseId != exercise.ExerciseId;
+            // An exercise archived since the finish can no longer be planned.
+            var library = baseline.ExerciseId != exercise.ExerciseId && (finished is null || await catalog.IsActive(exercise.ExerciseId, ct));
             var note = baseline.Note != exercise.Note;
             var rest = baseline.RestSeconds != exercise.RestSeconds;
             if (library || note || rest || sets.Changed)
@@ -75,8 +79,8 @@ public sealed partial class WorkoutService
         }
         var hash = Fingerprint(edits.Select(e => new { SessionExerciseId = e.Exercise.Id, HomeId = e.Home.Id, e.Exercise.ExerciseId,
             e.Exercise.NameSnapshot, e.Exercise.Note, e.Exercise.RestSeconds, e.Exercise.PrescriptionJson }).ToList());
-        var options = Choices(edits, days, rows, locks).Select(c => c.option).ToList();
-        var pairReviews = ReviewPairs(exercises, days, rows, locks);
+        var options = Choices(edits, days, rows, locks, finished).Select(c => c.option).ToList();
+        var pairReviews = ReviewPairs(exercises, days, rows, locks, skipUnchanged: finished is not null);
         var pairs = pairReviews.ToDictionary(p => p.Option.Key);
         foreach (var pair in pairReviews) options.Add(pair.Option);
         var affectedDays = new HashSet<Guid>(edits.Select(e => e.Day.Id));
@@ -95,21 +99,31 @@ public sealed partial class WorkoutService
         return new(edits, program, days, rows, preview, locks, pairs);
     }
 
-    private async Task<List<FinishPlanEditView>> ApplyFinishPlan(WorkoutSession session, FinishPlanUpdateInput input, CancellationToken ct)
+    private async Task<(List<SessionExercise> Exercises, ILookup<Guid, Guid> Sets)> OpenPlan(WorkoutSession session, CancellationToken ct)
+    {
+        var exercises = await db.SessionExercises.Where(e => e.SessionId == session.Id).OrderBy(e => e.Position).ToListAsync(ct);
+        var exerciseIds = exercises.Select(e => e.Id).ToList();
+        var sets = await db.Sets.Where(s => exerciseIds.Contains(s.SessionExerciseId)).OrderBy(s => s.Position)
+            .Select(s => new { s.SessionExerciseId, s.Id }).ToListAsync(ct);
+        return (exercises, sets.ToLookup(s => s.SessionExerciseId, s => s.Id));
+    }
+
+    private async Task<List<FinishPlanEditView>> ApplyFinishPlan(WorkoutSession session, FinishPlanUpdateInput input, CancellationToken ct,
+        PlanReviewSnapshot? finished = null)
     {
         // Older clients and queued finishes may still carry a movement-wide "block" or "program"
         // scope. Those matched unrelated days by name, so the workout finishes and the program is
         // left as it is; failing the finish would strand a workout saved offline.
         Validation.Require(input.Scope is "block" or "program" or "selected", "Review the program changes again.");
         if (input.Scope != "selected") return [];
-        var plan = await ReadFinishPlan(session, ct);
+        var plan = await ReadFinishPlan(session, ct, finished);
         Validation.Require(plan.Preview.ChangesHash == input.ChangesHash && plan.Preview.ProgramRevision == input.ProgramRevision,
             "The workout or program changed. Review the program update again.", 409);
         Validation.Require(input.DayRevisions is not null && input.DayRevisions.Count == plan.Preview.DayRevisions.Count &&
             plan.Preview.DayRevisions.All(day => input.DayRevisions.TryGetValue(day.Key, out var revision) && revision == day.Value),
             "A program day changed. Review the program update again.", 409);
         var changed = new HashSet<Guid>();
-        var ordered = Choices(plan.Edits, plan.Days, plan.Rows, plan.Locks).ToList();
+        var ordered = Choices(plan.Edits, plan.Days, plan.Rows, plan.Locks, finished).ToList();
         var choices = ordered.ToDictionary(c => c.option.Key);
         var order = ordered.Select((c, i) => (c.option.Key, i)).ToDictionary(x => x.Key, x => x.i);
         // Group all selected parts per target row so every part checks against the row's original sets.

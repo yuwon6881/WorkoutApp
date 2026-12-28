@@ -44,6 +44,8 @@ public sealed class RetentionService(AppDb db, IConfiguration config)
         var receiptCutoff = now.AddDays(-Setting("ReceiptDays", 90));
         await db.Receipts.IgnoreQueryFilters().Where(receipt => receipt.Created < receiptCutoff).ExecuteDeleteAsync(ct);
         await db.PreparedWorkouts.IgnoreQueryFilters().Where(plan => plan.ExpiresAt <= now).ExecuteDeleteAsync(ct);
+        var askCutoff = now.AddDays(-WorkoutPlanReview.AskWithinDays);
+        await db.WorkoutPlanReviews.IgnoreQueryFilters().Where(review => review.CreatedAt < askCutoff).ExecuteDeleteAsync(ct);
     }
 
     private async Task SweepAi(DateTime now, CancellationToken ct)

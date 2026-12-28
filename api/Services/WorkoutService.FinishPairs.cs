@@ -18,7 +18,7 @@ public sealed partial class WorkoutService
     // Each connected superset change is reviewed separately (`pairs/0`, `pairs/1`, ...).
     // Groups that exchanged an exercise stay in one option so a swap never leaves half applied.
     private static List<PairReview> ReviewPairs(List<SessionExercise> exercises, List<WorkoutTemplate> days,
-        List<TemplateExercise> rows, ProgramLockState locks)
+        List<TemplateExercise> rows, ProgramLockState locks, bool skipUnchanged = false)
     {
         string BaselineGroup(SessionExercise e)
             => e.BaselineJson.Length > 0 ? Json.Read<SessionExerciseBaseline>(e.BaselineJson).SequenceGroup : "";
@@ -100,6 +100,7 @@ public sealed partial class WorkoutService
                     .Concat(mapped.Values.Select(SupersetGroupLetter)).Where(g => g.Length > 0).ToHashSet();
                 var skip = mapped.Count != component.Members.Count || slots.Any(r => !mapped.ContainsKey(r.Id) && occupied.Contains(SupersetGroupLetter(r.SequenceGroup)));
                 if (skip && !same) continue;
+                if (!skip && skipUnchanged && slots.All(r => !mapped.TryGetValue(r.Id, out var group) || group == r.SequenceGroup)) continue;
                 if (!skip) writes.Add(day.Id, mapped);
                 targets.Add(new(day.Id, $"Week {day.Week} · {day.Name} · " + (skip ? "ambiguous or conflicting pairing" : string.Join(", ", labels)), repeat, skip, Week: day.Week, Workout: day.Name));
             }

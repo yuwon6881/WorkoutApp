@@ -12,6 +12,8 @@ namespace Workout.Api.Services;
 /// every row left out for a reason is named in the option's Excluded list.
 public sealed partial class WorkoutService
 {
+    private const string DifferentDay = " · different workout day";
+
     private static List<SetPrescription> SourceSets(PlanEdit edit)
         => Json.Read<List<SetPrescription>>(Json.Read<SessionExerciseBaseline>(edit.Exercise.BaselineJson).PrescriptionJson);
 
@@ -30,7 +32,7 @@ public sealed partial class WorkoutService
     }
 
     private static IEnumerable<(PlanEdit edit, FinishOption option)> Choices(List<PlanEdit> edits,
-        List<WorkoutTemplate> days, List<TemplateExercise> rows, ProgramLockState locks)
+        List<WorkoutTemplate> days, List<TemplateExercise> rows, ProgramLockState locks, PlanReviewSnapshot? finished = null)
     {
         var byDay = rows.ToLookup(r => r.TemplateId);
         foreach (var original in edits)
@@ -65,9 +67,9 @@ public sealed partial class WorkoutService
                         var rowLabel = $"{label} · {row.SourceName} (exercise {slots.IndexOf(row) + 1})";
                         if (otherDays.Contains(day.Id))
                         {
-                            if (!sameMovement) continue;
+                            if (!sameMovement || !Applies(finished, edit, row, day)) continue;
                             if (specific) { excluded.Add($"{rowLabel}: a different workout day"); continue; }
-                            targets.Add(Target(edit, row, day, rowLabel + " · different workout day", false));
+                            targets.Add(Target(edit, row, day, rowLabel + DifferentDay, false));
                             continue;
                         }
                         if (same && Role(row) && !sameMovement)
@@ -80,7 +82,7 @@ public sealed partial class WorkoutService
                             if (sameMovement) excluded.Add($"{rowLabel}: a different job on this day");
                             continue;
                         }
-                        if (!sameMovement) continue;
+                        if (!sameMovement || !Applies(finished, edit, row, day)) continue;
                         var repeat = unique && Role(row);
                         if (sourceOrder >= 0 && !repeat && targetSameMovement.FindIndex(r => r.Id == row.Id) != sourceOrder)
                         {
@@ -96,6 +98,9 @@ public sealed partial class WorkoutService
             }
         }
     }
+
+    private static bool Applies(PlanReviewSnapshot? finished, PlanEdit edit, TemplateExercise row, WorkoutTemplate day)
+        => finished is null || finished.StillApplies(edit.Sets, edit.Library, edit.Note, edit.Rest, edit.Exercise, SourceSets(edit), row, day);
 
     private static FinishTarget Target(PlanEdit edit, TemplateExercise row, WorkoutTemplate day, string label, bool repeat)
     {

@@ -32,7 +32,12 @@ function OptionReview({ option, targets, ids, choose }: {
 
 /// The finish dialog's offer to carry this workout's plan changes into matching future workouts.
 /// Shown only when at least one future workout can be updated; every change defaults to this workout only.
-export function FinishPlanChoice({ update, disabled }: { update: FinishPlanUpdate; disabled: boolean }) {
+export function FinishPlanChoice({ update, disabled, titled = true }: {
+  update: Pick<FinishPlanUpdate, 'status' | 'summary' | 'selected' | 'select' | 'conflicts' | 'error' | 'retry'>;
+  disabled: boolean;
+  /** False where the dialog's own title already asks the question. */
+  titled?: boolean;
+}) {
   if (update.status === 'loading') return <p className="muted finish-plan-checking" role="status">
     <Loader2 size={14} className="spin" aria-hidden="true" />Checking future workouts…
   </p>;
@@ -46,8 +51,8 @@ export function FinishPlanChoice({ update, disabled }: { update: FinishPlanUpdat
   if (items.length === 0) return null;
   const affected = selectionPreview(summary.options, update.selected);
 
-  return <fieldset className="exercise-scope-options finish-plan-choice" disabled={disabled}>
-    <legend>Update future workouts?</legend>
+  return <fieldset className="exercise-scope-options finish-plan-choice" disabled={disabled} aria-label={titled ? undefined : 'Update future workouts?'}>
+    {titled && <legend>Update future workouts?</legend>}
     {items.map(({ option, targets }) => (
       <OptionReview key={option.key} option={option} targets={targets}
         ids={update.selected[option.key] ?? []}

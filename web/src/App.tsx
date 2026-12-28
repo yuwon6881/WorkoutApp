@@ -49,6 +49,8 @@ const AiAssistantPanel = lazy(() => import('./components/AiAssistantPanel').then
 const InstallAppCard = lazy(() => import('./components/InstallAppCard').then(module => ({ default: module.InstallAppCard })));
 const ConnectionRecovery = lazy(() => import('./components/ui/ConnectionRecovery').then(module => ({ default: module.ConnectionRecovery })));
 const OfflineRecoveryShell = lazy(() => import('./components/OfflineRecoveryShell').then(module => ({ default: module.OfflineRecoveryShell })));
+// Nobody asked for this question, so a download that fails leaves it for the next time the app is opened.
+const PlanReviewPrompt = lazy(() => import('./components/PlanReviewPrompt').catch(() => ({ default: () => null })));
 const StartupWorkoutDialog = lazy(() => import('./components/StartupWorkoutDialog'));
 import type { AiUiAction } from './lib/api/ai';
 import type { RestState } from './lib/restTimer';
@@ -475,6 +477,9 @@ export default function App() {
       <Button variant="primary" onClick={appUpdate.apply}>Reload</Button>
     </div>}
     </Suspense>
+    {Boolean(data.planReviews?.length) && !app.unconfirmed && !openWorkout && !recovery && !training && !starting && startingName === null && <Suspense fallback={null}>
+      <PlanReviewPrompt accountId={data.account.id} waiting={data.planReviews!} online={connected} onUpdated={app.reloadAfterChange} notify={setToast} />
+    </Suspense>}
     {toast && <ShellToast message={toast} />}
     {isAiOpen && <Suspense fallback={null}><AiAssistantPanel
       isOpen={isAiOpen}

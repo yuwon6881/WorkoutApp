@@ -206,6 +206,11 @@ public static class TrainingEndpoints
         });
         app.MapPost("/api/workouts/{id:guid}/finish/preview", async (Guid id, WorkoutService workouts, CancellationToken ct)
             => await workouts.PreviewFinishPlan(id, ct));
+        // A workout finished on the watch is asked about here once, by whichever phone or browser is opened first.
+        app.MapPost("/api/workouts/plan-reviews/next", async (WorkoutService workouts, CancellationToken ct)
+            => Results.Ok(await workouts.NextPlanReview(ct)));
+        app.MapPost("/api/workouts/{id:guid}/plan-review", async (Guid id, PlanReviewAnswerInput input, WorkoutService workouts, CancellationToken ct)
+            => await workouts.AnswerPlanReview(id, input, ct));
         app.MapPost("/api/workouts/{id:guid}/discard", async (Guid id, WorkoutService workouts, CancellationToken ct) =>
         { await workouts.Discard(id, ct); return Results.NoContent(); });
         app.MapGet("/api/workouts/{id:guid}", async (Guid id, WorkoutService workouts, CancellationToken ct) => await workouts.Get(id, ct)).AllowPersonalToken();

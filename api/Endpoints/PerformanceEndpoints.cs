@@ -24,6 +24,7 @@ public static class PerformanceEndpoints
                 workoutHero = await WorkoutHeroReadService.Get(db, next?.Id, activeWorkout, ct),
                 imports = RetiredImports.None,
                 gym,
+                planReviews = await workouts.WaitingPlanReviews(ct),
                 navigationCounts = new { programs = await db.Programs.CountAsync(ct), templates = await db.Templates.CountAsync(day => day.ProgramId == null, ct) }
             };
         });

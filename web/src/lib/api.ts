@@ -213,6 +213,11 @@ export const api = {
   adjustWorkoutDuration: (id: string, input: { revision: number; mutationId: string; durationSeconds: number; occurredAt: string }) => call<Session>(`/api/workouts/${id}/duration`, 'POST', input),
   previewFinishPlan: (id: string) => call<import('./finishPlanContract').FinishPlanPreview>(`/api/workouts/${id}/finish/preview`, 'POST'),
   finishWorkout: (id: string, input: { revision: number; mutationId?: string; finishedAt?: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput }) => call<Session>(`/api/workouts/${id}/finish`, 'POST', input),
+  /** The next workout finished on the watch whose changes a later workout could take, or null when nothing is left to ask. */
+  nextPlanReview: () => call<import('./planReview').PlanReview | null>('/api/workouts/plan-reviews/next', 'POST'),
+  /** Without a planUpdate the changes stay on that workout; either way it is not asked about again on any device. */
+  answerPlanReview: (id: string, input: { mutationId: string; planUpdate?: import('./finishPlanContract').FinishPlanUpdateInput }) =>
+    call<{ programUpdates: import('./finishPlanContract').FinishPlanEdit[] }>(`/api/workouts/${id}/plan-review`, 'POST', input),
   discardWorkout: (id: string) => call<void>(`/api/workouts/${id}/discard`, 'POST'),
   deleteWorkout: (id: string) => call<void>(`/api/workouts/${id}`, 'DELETE'),
   muscleBalance: (range: MuscleBalanceRange, timeZone: string, signal?: AbortSignal) => call<MuscleBalanceView>(`/api/progress/muscles?range=${encodeURIComponent(range)}&timeZone=${encodeURIComponent(timeZone)}`, 'GET', undefined, signal),

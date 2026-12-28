@@ -13,14 +13,26 @@ export type FinishPlanUpdate = {
   apply: () => Promise<boolean>;
 };
 
+/// Which changes go to which later workouts. Nothing is selected at first, so confirming without a choice
+/// changes only the workout itself.
+export function useFinishPlanSelection(summary: FinishPlanPreview | null) {
+  const [selected, setSelected] = useState<Record<string, string[]>>({});
+  return {
+    selected,
+    select: (key: string, ids: string[]) => setSelected(old => ({ ...old, [key]: ids })),
+    clear: () => setSelected({}),
+    conflicts: summary?.options ? selectionConflicts(summary.options, selected) : [],
+    input: selectionInput(summary, selected)
+  };
+}
+
 // Flush the durable workout before previewing. The server owns the changed-field deltas,
-// affected days and revisions, and applies them in the finish transaction. Nothing is selected
-// at first, so finishing without a choice changes only this workout. Offline there is no
+// affected days and revisions, and applies them in the finish transaction. Offline there is no
 // review, and an offline finish never changes the program.
 export function useFinishPlanUpdate(draft: Session, open: boolean, online: boolean, ensureSaved: () => Promise<void>): FinishPlanUpdate {
   const [summary, setSummary] = useState<FinishPlanPreview | null>(null);
   const [status, setStatus] = useState<FinishPlanUpdate['status']>('idle');
-  const [selected, setSelected] = useState<Record<string, string[]>>({});
+  const { selected, select, clear, conflicts, input } = useFinishPlanSelection(summary);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const save = useRef(ensureSaved);
@@ -29,7 +41,7 @@ export function useFinishPlanUpdate(draft: Session, open: boolean, online: boole
   // changed plan is saving. Always settle those saves before deciding whether to offer review.
   const worthChecking = open && online && Boolean(draft.programId);
   useEffect(() => {
-    setSelected({}); setError(''); setSummary(null);
+    clear(); setError(''); setSummary(null);
     if (!worthChecking) { setStatus('idle'); return; }
     let current = true;
     setStatus('loading');
@@ -44,11 +56,8 @@ export function useFinishPlanUpdate(draft: Session, open: boolean, online: boole
     });
     return () => { current = false; };
   }, [worthChecking, draft.id, attempt]);
-  const conflicts = summary?.options ? selectionConflicts(summary.options, selected) : [];
-  const input = selectionInput(summary, selected);
   return {
-    status, summary, selected, conflicts, error, input,
-    select: (key, ids) => setSelected(old => ({ ...old, [key]: ids })),
+    status, summary, selected, conflicts, error, input, select,
     retry: () => setAttempt(value => value + 1),
     apply: async () => status !== 'loading' && conflicts.length === 0
   };

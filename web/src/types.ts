@@ -107,7 +107,7 @@ export type HistoryPage = { total: number; page: number; size: number; sessions:
 export type HistorySummaryPage = { total: number | null; sessions: Session[]; nextBeforeAt: string | null; nextBeforeId: string | null; summaryOnly: boolean };
 export type AppResource = 'catalog' | 'programs' | 'templates';
 export type NextWorkoutSummary = Pick<ProgramDay, 'id' | 'name' | 'focus' | 'week' | 'position' | 'exerciseCount'>;
-export type ShellBootstrap = Pick<Bootstrap, 'account' | 'preferences' | 'activeWorkout' | 'activeProgram' | 'resourceVersions' | 'gym'> & {
+export type ShellBootstrap = Pick<Bootstrap, 'account' | 'preferences' | 'activeWorkout' | 'activeProgram' | 'resourceVersions' | 'gym' | 'planReviews'> & {
   workoutHero?: WorkoutHeroSummary;
   nextWorkout: NextWorkoutSummary | null; navigationCounts: { programs: number; templates: number };
 };
@@ -174,6 +174,8 @@ export type Bootstrap = {
   account: Account; preferences: Preferences; exercises: Exercise[]; templates: Template[];
   /** Null before the account's first gym exists; nothing is missing then. */
   gym?: GymLaunch | null;
+  /** Workouts finished on the watch that may still have plan changes to ask about, newest first; a new list with every launch read. */
+  planReviews?: string[];
   programs: ProgramSummary[]; activeProgram: ProgramSummary | null; activeWorkout: Session | null;
   history: HistoryPage; progress?: ProgressSummary;
   nextWorkout?: NextWorkoutSummary | null;

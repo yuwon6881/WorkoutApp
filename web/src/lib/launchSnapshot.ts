@@ -63,7 +63,7 @@ export function saveLaunchSnapshot(shell: ShellBootstrap, now = Date.now(), appV
     schema: schemaVersion,
     appVersion,
     savedAt: now,
-    shell: { ...shell, activeWorkout: null, imports: [] }
+    shell: { ...shell, activeWorkout: null, planReviews: undefined, imports: [] }
   };
   clearLaunchSnapshot();
   try {

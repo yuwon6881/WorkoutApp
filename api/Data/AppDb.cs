@@ -28,6 +28,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<TemplateExercise> TemplateExercises => Set<TemplateExercise>();
     public DbSet<WorkoutSession> Workouts => Set<WorkoutSession>();
     public DbSet<PreparedWorkout> PreparedWorkouts => Set<PreparedWorkout>();
+    public DbSet<WorkoutPlanReview> WorkoutPlanReviews => Set<WorkoutPlanReview>();
     public DbSet<SessionExercise> SessionExercises => Set<SessionExercise>();
     public DbSet<CompletedSet> Sets => Set<CompletedSet>();
     public DbSet<ExerciseProgress> Progress => Set<ExerciseProgress>();
@@ -173,6 +174,9 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         Configure<WorkoutSession>(m); Configure<SessionExercise>(m); Configure<CompletedSet>(m); Configure<ExerciseSubstitution>(m); Configure<AiImport>(m);
         Configure<PreparedWorkout>(m);
         m.Entity<PreparedWorkout>().HasIndex(row => row.ExpiresAt);
+        Configure<WorkoutPlanReview>(m);
+        m.Entity<WorkoutPlanReview>().HasIndex(row => row.CreatedAt);
+        m.Entity<WorkoutPlanReview>().HasOne<WorkoutSession>().WithMany().HasForeignKey(row => new { row.UserId, row.Id }).OnDelete(DeleteBehavior.Cascade);
         Configure<WatchDevice>(m);
         m.Entity<WatchDevice>().Property(x => x.DeviceId).HasMaxLength(200);
         m.Entity<WatchDevice>().Property(x => x.DeviceName).HasMaxLength(120);

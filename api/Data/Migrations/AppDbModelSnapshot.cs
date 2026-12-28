@@ -1982,6 +1982,32 @@ namespace Workout.Api.Data.Migrations
                     b.ToTable("WatchPairings");
                 });
 
+            modelBuilder.Entity("Workout.Api.Data.WorkoutPlanReview", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("WorkoutPlanReviews");
+                });
+
             modelBuilder.Entity("Workout.Api.Data.WorkoutPushDevice", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -2678,6 +2704,21 @@ namespace Workout.Api.Data.Migrations
                     b.HasOne("Workout.Api.Data.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Workout.Api.Data.WorkoutPlanReview", b =>
+                {
+                    b.HasOne("Workout.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Workout.Api.Data.WorkoutSession", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

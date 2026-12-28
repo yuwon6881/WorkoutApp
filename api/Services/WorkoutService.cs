@@ -326,9 +326,10 @@ public sealed partial class WorkoutService(
         set.ResistanceMode = set.Warmup ? WarmupResistanceMode(replacementModel, replacementName) : ResolveResistanceMode(replacementModel, replacementName);
     }
 
-    /// Finishing keeps only completed sets, so an untouched suggestion never becomes history.
+    /// Finishing keeps only completed sets, so an untouched suggestion never becomes history. `askLater` is for a device
+    /// that cannot ask about future workouts itself: the phone asks when it is next opened.
     public async Task<SessionView> Finish(Guid id, int? revision, CancellationToken ct, bool retainExerciseSwaps = false,
-        Guid? mutationId = null, DateTimeOffset? finishedAt = null, FinishPlanUpdateInput? planUpdate = null)
+        Guid? mutationId = null, DateTimeOffset? finishedAt = null, FinishPlanUpdateInput? planUpdate = null, bool askLater = false)
     {
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var session = await db.Workouts.SingleOrDefaultAsync(w => w.Id == id, ct);
@@ -357,6 +358,7 @@ public sealed partial class WorkoutService(
         Validation.Require(planUpdate is null || !retainExerciseSwaps, "Choose one program update method.");
         if (planUpdate is not null)
             session.ProgramUpdatesJson = Json.Write(await ApplyFinishPlan(session, planUpdate, ct));
+        else if (askLater) await HoldPlanReview(session, exercises, sets, ct);
         db.Sets.RemoveRange(sets.Where(s => !s.Done));
         foreach (var exercise in exercises.Where(e => !sets.Any(s => s.Done && s.SessionExerciseId == e.Id))) db.SessionExercises.Remove(exercise);
 
