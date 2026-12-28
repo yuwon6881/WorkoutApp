@@ -473,7 +473,8 @@ test('a workout opened elsewhere meanwhile never takes over the sheet of one bei
     // Once the other one is out of the way, both sets arrive in the workout they were logged in.
     expect((await page.request.post(`/api/workouts/${otherId}/discard`, { headers })).ok()).toBeTruthy();
     otherId = undefined;
-    await workout.getByRole('button', { name: 'Retry sync', exact: true }).click();
+    // Set 2 also sends itself a moment after it was logged; when that is the one to land, nothing is left to retry.
+    await workout.getByRole('button', { name: 'Retry sync', exact: true }).click({ timeout: 5000 }).catch(() => undefined);
     await expect.poll(async () => {
       const saved = await page.request.get(`/api/workouts/${sessionId}`);
       if (!saved.ok()) return null;
