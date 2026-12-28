@@ -49,7 +49,7 @@ public static class WatchEndpoints
                 return Results.StatusCode(StatusCodes.Status304NotModified);
             }
             http.Response.Headers.ETag = tag;
-            return Results.Ok(await live.Get(user, ct));
+            return Results.Ok(await live.Get(ct));
         });
         app.MapPost(WatchAuthentication.StartPath, async (WatchStartInput input, WatchLiveWorkoutService live, CancellationToken ct)
             => Results.Ok(await live.Start(input.TemplateId, input.MutationId, ct)));

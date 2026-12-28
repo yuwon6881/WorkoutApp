@@ -277,6 +277,35 @@ public class WorkoutRestStateTests
     }
 
     [Fact]
+    public async Task A_rest_that_arrives_after_the_pause_waits_with_the_workout()
+    {
+        var (h, templateId, _) = await Ready();
+        await using var _h = h;
+        var session = await h.Workouts.Start(templateId, null, default);
+        var set = session.Exercises.Single().Sets.First();
+        // Logged on the watch just before the phone paused, and sent after it.
+        var loggedAt = DateTimeOffset.UtcNow;
+        await Task.Delay(50);
+        var pausedAt = DateTimeOffset.UtcNow;
+        var paused = await h.Workouts.Pause(session.Id, new WorkoutTimingInput(
+            Revision: session.Revision, MutationId: Guid.NewGuid(), OccurredAt: pausedAt), default);
+        using var payload = JsonDocument.Parse($$"""
+            { "revision": {{paused.Revision}}, "mutationId": "{{Guid.NewGuid()}}", "weightKg": 60, "reps": 9, "done": true,
+              "rest": { "action": "start", "seconds": 90, "generation": "gen-watch", "occurredAt": "{{loggedAt:O}}" } }
+            """);
+
+        var logged = await h.Workouts.PatchSet(session.Id, set.Id, payload.RootElement.Clone(), default);
+
+        Assert.Equal("paused", logged.Rest!.Status);
+        Assert.Equal("gen-watch", logged.Rest.Generation);
+        Assert.Null(logged.Rest.DeadlineUtc);
+        Assert.InRange(logged.Rest.PausedRemainingMs ?? 0, 88_000, 89_999);
+        var resumed = await h.Workouts.Resume(session.Id, new WorkoutTimingInput(
+            Revision: logged.Revision, MutationId: Guid.NewGuid(), OccurredAt: DateTimeOffset.UtcNow), default);
+        Assert.Equal("running", resumed.Rest!.Status);
+    }
+
+    [Fact]
     public async Task Pausing_after_the_rest_ended_marks_it_elapsed()
     {
         var (h, templateId, _) = await Ready();

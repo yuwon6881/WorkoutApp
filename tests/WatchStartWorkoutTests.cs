@@ -92,7 +92,7 @@ public sealed class WatchStartWorkoutTests
     private static WatchLiveWorkoutService Live(Harness harness) => new(harness.Db, harness.Programs, harness.Workouts);
 
     private static async Task<WatchLiveWorkout> Read(Harness harness)
-        => await Live(harness).Get(await harness.Db.Users.AsNoTracking().SingleAsync(user => user.Id == harness.Db.CurrentUser), default);
+        => await Live(harness).Get(default);
 
     private static async Task<Harness> Ready()
     {

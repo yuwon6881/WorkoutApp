@@ -12,10 +12,12 @@ public sealed record WatchLiveWorkout(string Unit, int RestSeconds, bool TrackRi
 /// What a paired watch shows: the open workout, or the one it may start when none is open.
 public sealed class WatchLiveWorkoutService(AppDb db, ProgramService programs, WorkoutService workouts)
 {
-    public async Task<WatchLiveWorkout> Get(AppUser user, CancellationToken ct)
+    public async Task<WatchLiveWorkout> Get(CancellationToken ct)
     {
-        // Read before the workout: a setting changed in between then shows as a newer tag and is read again.
+        // The tag is read before everything it covers, the account included: a setting changed in between then
+        // shows as a newer tag and is read again. The other way round, an old unit would be kept under a new tag.
         var settings = await WatchActiveTag.Settings(db, await db.Workouts.AnyAsync(workout => workout.Active, ct), ct);
+        var user = await db.Users.AsNoTracking().SingleAsync(item => item.Id == db.CurrentUser, ct);
         // workouts.Active already attaches the active gym's resolved load rules via WithLoadGrids.
         var session = await workouts.Active(ct);
         return new WatchLiveWorkout(user.Unit, user.RestSeconds, user.TrackRir, settings, session, session is null ? await Next(ct) : null);
@@ -29,7 +31,7 @@ public sealed class WatchLiveWorkoutService(AppDb db, ProgramService programs, W
         var (_, next) = await programs.UpNext(ct);
         Validation.Require(next?.Id == templateId, "Your next workout changed. Check it and start again.", 409);
         await workouts.Start(templateId, null, ct, mutationId);
-        return await Get(await db.Users.AsNoTracking().SingleAsync(item => item.Id == db.CurrentUser, ct), ct);
+        return await Get(ct);
     }
 
     private async Task<WatchNextWorkout?> Next(CancellationToken ct)

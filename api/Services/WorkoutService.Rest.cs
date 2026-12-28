@@ -92,6 +92,10 @@ public sealed partial class WorkoutService
                 session.RestPausedRemainingMs = 0;
                 session.RestGeneration = NextGeneration();
                 session.RestOriginDeviceId = originDeviceId;
+                // A set logged on one device can arrive after another paused the workout. Its rest stops
+                // where the workout did, or it would run out during the pause.
+                if (session.PausedAt is { } pausedAt)
+                    ApplyRestTransition(session, "pause", null, session.RestGeneration, null, at > pausedAt ? at : pausedAt);
                 return true;
 
             case "extend":
