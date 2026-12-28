@@ -57,7 +57,7 @@ function setup(overrides: { offline?: boolean; unconfirmed?: boolean; recoverySe
     queue: { clear: queueClear } as never,
     setActiveWorkout: vi.fn(),
     setRecovery: vi.fn(),
-    reload: vi.fn(async () => undefined)
+    reloadAfterChange: vi.fn(async () => undefined)
   };
   const setTraining = vi.fn();
   const setReviewRecovery = vi.fn();
@@ -98,7 +98,7 @@ describe('useWorkoutCompletion', () => {
     // Durable recovery and queue stay intact until background sync confirms.
     expect(ctx.app.setRecovery).not.toHaveBeenCalled();
     expect(ctx.queueClear).not.toHaveBeenCalled();
-    expect(ctx.app.reload).not.toHaveBeenCalled();
+    expect(ctx.app.reloadAfterChange).not.toHaveBeenCalled();
     expect(ctx.setToast).toHaveBeenCalledWith('Workout finished. Saving…');
 
     // A late intermediate save reply while finish is still syncing must not resurrect activeWorkout.
@@ -116,7 +116,7 @@ describe('useWorkoutCompletion', () => {
     expect(cacheMock.cacheSessionDetail).toHaveBeenCalledWith(authoritative, 'account-1');
     expect(ctx.app.setRecovery).toHaveBeenCalledWith(null);
     expect(ctx.setToast).toHaveBeenCalledWith('Workout saved.');
-    expect(ctx.app.reload).toHaveBeenCalledTimes(1);
+    expect(ctx.app.reloadAfterChange).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the completion modal closed if the user dismissed it before background sync finished', async () => {
@@ -133,7 +133,7 @@ describe('useWorkoutCompletion', () => {
     expect(ctx.render().detail).toBeNull();
     expect(ctx.render().finishedId).toBeNull();
     expect(cacheMock.cacheSessionDetail).toHaveBeenCalledWith(authoritative, 'account-1');
-    expect(ctx.app.reload).toHaveBeenCalledTimes(1);
+    expect(ctx.app.reloadAfterChange).toHaveBeenCalledTimes(1);
   });
 
   it('opens the completion modal immediately when finishing offline, and leaves it to say so', async () => {
@@ -157,7 +157,7 @@ describe('useWorkoutCompletion', () => {
     expect(state.detail).toBeNull();
     expect(state.finishedId).toBeNull();
     expect(ctx.setToast).toHaveBeenCalledWith('Workout saved.');
-    expect(ctx.app.reload).toHaveBeenCalledTimes(1);
+    expect(ctx.app.reloadAfterChange).toHaveBeenCalledTimes(1);
   });
 
   it('closes a reopened pending-finish workout and shows its summary once the server confirms', async () => {

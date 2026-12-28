@@ -158,6 +158,26 @@ describe('sending a full save after the watch logged a set', () => {
   });
 });
 
+describe('a rest change the server had nothing to do for', () => {
+  it('still takes in the set the watch logged meanwhile', async () => {
+    const base = session(2, [false, false]);
+    const ended = { generation: null, status: 'idle', deadlineUtc: null, pausedRemainingMs: 0 } as unknown as Session['rest'];
+    await startRecovery({
+      accountId: 'account', displayName: 'Lifter', sessionId: 'workout-1', draft: base, serverSession: base,
+      preferences: { unit: 'kg', theme: 'dark', restAlerts: false }, activeIndex: 0
+    });
+    await enqueueRest('account', 'workout-1', { revision: 2, action: 'extend', seconds: 30, generation: 'phone' });
+    // The watch's set made revision 3; an extension of a rest already over adds none of its own.
+    server.mutateWorkoutRest.mockResolvedValueOnce({ ...session(3, [true, false]), rest: ended });
+
+    await drainWorkoutOutbox('account', 'workout-1', () => base, handlers());
+
+    const held = await getRecovery('account');
+    expect(doneSets(held!.draft)).toEqual([true, false]);
+    expect(held!.rest).toMatchObject({ generation: null, status: 'idle' });
+  });
+});
+
 describe('a rest changed right after logging its set', () => {
   it('is kept when the watch had started a different rest meanwhile', async () => {
     const restOf = (generation: string) => ({ status: 'running', generation, deadlineUtc: '2026-12-04T08:10:00.000Z', pausedRemainingMs: null }) as unknown as Session['rest'];

@@ -12,9 +12,8 @@ import { clearPreparedWorkout } from '../lib/preparedWorkout';
 import { deviceWasSignedIn, forgetSignedInDevice, markSignedInDevice } from '../lib/signedInDevice';
 import { defaultDevicePreferences, loadDevicePreferences, saveDevicePreferences as persistDevicePreferences } from '../lib/workoutDevicePreferences';
 import { getLastAccountId, getLastRecovery, getRecovery, setLastAccount } from '../lib/workoutRecoveryReads';
-import { sameWorkoutEdits } from '../lib/workoutRecoveryComparison';
 import { editStillSaving } from '../lib/savingDraft';
-import { clearRecovery, setConflict, startRecovery, reconcileReopenedWorkout } from '../lib/workoutRecoveryAccess';
+import { startRecovery, reconcileEndedWorkout, reconcileReopenedWorkout } from '../lib/workoutRecoveryAccess';
 import type { DevicePreferences, WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { forgetSessionDetail, setSessionDetailAccount } from '../lib/sessionDetailLoad';
 import { applyCachedResources, saveCachedResource } from '../lib/resourceReadCache';
@@ -235,26 +234,11 @@ export function useApp(): AppState {
       } else if (local && !next.activeWorkout?.active && local.operations.some(operation => operation.type === 'finish')) {
         // A prior finish may have reached the API before the browser closed. Replay its exact
         // mutation identity after the UI mounts; the server acknowledges an exact retry.
-      } else if (local && next.activeWorkout && local.sessionId !== next.activeWorkout.id && local.operations.length > 0) {
-        const previous = await api.getWorkout(local.sessionId).catch(() => null);
-        local = await waitForStartupStorage(setConflict(next.account.id, true, previous ?? undefined)) ?? local;
+      } else if (local) {
+        local = await reconcileEndedWorkout(local);
         if (epoch !== loadEpoch.current) return;
-      } else if (local && next.activeWorkout && local.sessionId !== next.activeWorkout.id && !sameWorkoutEdits(local.draft, local.serverSession)) {
-        const previous = await api.getWorkout(local.sessionId).catch(() => null);
-        local = await waitForStartupStorage(setConflict(next.account.id, true, previous ?? undefined)) ?? local;
-        if (epoch !== loadEpoch.current) return;
-      } else if (local && !next.activeWorkout?.active && !local.operations.some(operation => operation.type === 'finish')) {
-        if (!sameWorkoutEdits(local.draft, local.serverSession) || local.operations.length > 0) {
-          const previous = await api.getWorkout(local.sessionId).catch(() => null);
-          local = await waitForStartupStorage(setConflict(next.account.id, true, previous ?? local.serverSession)) ?? local;
-          if (epoch !== loadEpoch.current) return;
-        } else {
-          try { await waitForStartupStorage(clearRecovery(next.account.id, local.sessionId)); }
-          catch (failure) { if (failure instanceof StartupStorageTimeoutError) throw failure; }
-          if (epoch !== loadEpoch.current) return;
-          local = null;
-        }
-      } else if (next.activeWorkout && workoutVersion.current === workoutAtStart) {
+      }
+      if (!local && next.activeWorkout && workoutVersion.current === workoutAtStart) {
         try {
           const focus = resolveSessionFocus(next.activeWorkout);
           await waitForStartupStorage(startRecovery({

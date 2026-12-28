@@ -25,7 +25,15 @@ vi.mock('./platform', () => ({
     return true;
   }
 }));
-import { importNativeRestActions } from './nativeRestImport';
+const server = vi.hoisted(() => ({ getWorkout: vi.fn() }));
+vi.mock('./api', () => ({
+  api: server,
+  ApiError: class ApiError extends Error {
+    constructor(message: string, readonly status: number) { super(message); }
+  }
+}));
+import { ApiError } from './api';
+import { catchUpRestForNativeActions, importNativeRestActions } from './nativeRestImport';
 import { writeRecoveryMutation } from './workoutRecovery';
 
 beforeEach(() => {
@@ -40,6 +48,47 @@ beforeEach(() => {
   device.fail = false;
   device.stale = 0;
   device.commits = 0;
+});
+
+describe('a tap on a rest the watch started while the phone was locked', () => {
+  const watchRest = { generation: 'watch', status: 'running', deadlineUtc: new Date(200000).toISOString(), durationMs: 90000 };
+  const session = (revision: number, extra = {}) => ({ id: 'session', active: true, finishedAt: null, note: '', exercises: [], revision, ...extra });
+  const hold = (extra = {}) => device.records.set('account', { ...device.records.get('account')!,
+    draft: session(1), serverSession: session(1), ...extra } as unknown as WorkoutRecoveryRecord);
+  beforeEach(() => {
+    server.getWorkout.mockReset();
+    hold();
+    device.actions = [{ ...device.actions[0], generation: 'watch', resultingGeneration: 'watch-2' }];
+  });
+
+  it('lands on that rest once the server copy has been read', async () => {
+    server.getWorkout.mockResolvedValue(session(2, { rest: watchRest }));
+    const caughtUp = await catchUpRestForNativeActions('account', 'session');
+    expect(caughtUp).toMatchObject({ waiting: false, record: { rest: { generation: 'watch' } } });
+    const imported = await importNativeRestActions('account', 'session');
+    expect(imported?.rest).toMatchObject({ generation: 'watch-2', deadlineUtc: new Date(230000).toISOString() });
+  });
+
+  it('waits while the server cannot be reached, and leaves the tap on the device', async () => {
+    server.getWorkout.mockRejectedValue(new ApiError('Unreachable', 0));
+    expect(await catchUpRestForNativeActions('account', 'session')).toEqual({ record: null, waiting: true });
+    expect(device.actions).toHaveLength(1);
+  });
+
+  it('waits while an edit made here keeps the watch rest from being taken', async () => {
+    hold({ operations: [{ id: 'edit', type: 'setPatch', setId: 'set', patch: {}, revision: null }] });
+    server.getWorkout.mockResolvedValue(session(2, { rest: watchRest }));
+    expect(await catchUpRestForNativeActions('account', 'session')).toEqual({ record: null, waiting: true });
+  });
+
+  it('does not wait for a rest that is over, or a workout that is gone', async () => {
+    server.getWorkout.mockResolvedValueOnce(session(1, { rest: { generation: null, status: 'idle' } }));
+    expect(await catchUpRestForNativeActions('account', 'session')).toEqual({ record: null, waiting: false });
+    server.getWorkout.mockRejectedValueOnce(new ApiError('Gone', 404));
+    expect(await catchUpRestForNativeActions('account', 'session')).toEqual({ record: null, waiting: false });
+    server.getWorkout.mockResolvedValueOnce(session(2, { active: false }));
+    expect(await catchUpRestForNativeActions('account', 'session')).toEqual({ record: null, waiting: false });
+  });
 });
 
 describe('native action import coordination', () => {

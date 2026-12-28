@@ -39,19 +39,9 @@ export function selectionInput(summary: FinishPlanPreview | null, selected: Reco
   return { scope: 'selected', selected, changesHash: summary.changesHash, programRevision: summary.programRevision, dayRevisions: summary.dayRevisions };
 }
 
-/// Every selected row, with the change it gets, grouped by workout, so one list shows what confirming does.
-export function selectionPreview(options: FinishPlanOption[], selected: Record<string, string[]>): { label: string; changes: string[] }[] {
-  const byTarget = new Map<string, { label: string; changes: string[] }>();
-  for (const option of options) {
-    for (const id of selected[option.key] ?? []) {
-      const target = option.targets.find(item => item.id === id);
-      if (!target) continue;
-      const entry = byTarget.get(id) ?? { label: target.label, changes: [] };
-      entry.changes.push(target.change ?? option.label);
-      byTarget.set(id, entry);
-    }
-  }
-  return [...byTarget.values()];
+/// How many later workouts a choice changes, counting one once however many of its exercises change.
+export function updatedWorkouts(options: FinishPlanOption[], selected: Record<string, string[]>): number {
+  return targetWorkoutsSummary(options.flatMap(option => option.targets.filter(target => selected[option.key]?.includes(target.id)))).count;
 }
 
 /// Distinct workout count and compact names for the finish choice, e.g. "Push in weeks 3 and 5".

@@ -14,8 +14,9 @@ vi.mock('./recoveryStorage', () => ({
   })
 }));
 
-const { enqueueSetEdits, getRecovery, startRecovery } = await import('./workoutRecovery');
-const { reconcileReopenedWorkout } = await import('./launchRecovery');
+const { enqueueFinish, enqueueRest, enqueueSetEdits, getRecovery, persistDraftOnly, startRecovery } = await import('./workoutRecovery');
+const { reconcileEndedWorkout, reconcileReopenedWorkout } = await import('./launchRecovery');
+const { ApiError, api } = await import('./api');
 
 const account = { id: 'account', displayName: 'Lifter' };
 const preferences = { unit: 'kg' as const, theme: 'dark' as const, restAlerts: false };
@@ -43,6 +44,7 @@ async function reopen(server: Session) {
 
 beforeEach(async () => {
   stored.clear();
+  vi.restoreAllMocks();
   await startRecovery({
     accountId: account.id, displayName: account.displayName, sessionId: 'workout-1',
     draft: session(2, [false, false]), serverSession: session(2, [false, false]), preferences, activeIndex: 0
@@ -117,5 +119,69 @@ describe('reopening the workout this device holds', () => {
 
     expect(reopened.draft.exercises[0].sets[1].reps).toBe(8);
     expect(reopened.conflict).toBe(true);
+  });
+});
+
+describe('opening the app on a workout that ended on another device', () => {
+  const rest = { revision: 2, action: 'start' as const, seconds: 90, generation: 'rest-1', occurredAt: '2026-10-04T08:10:00.000Z' };
+  const finished = (done: [boolean, boolean]): Session => ({ ...session(4, done), active: false, finishedAt: '2026-10-04T09:00:00.000Z' });
+  const answers = (answer: Session | InstanceType<typeof ApiError>) => {
+    const read = vi.spyOn(api, 'getWorkout');
+    return answer instanceof ApiError ? read.mockRejectedValue(answer) : read.mockResolvedValue(answer);
+  };
+  const reconcile = async () => reconcileEndedWorkout((await getRecovery(account.id))!);
+  const typeHalfASet = async () => {
+    const typed = session(2, [false, false]);
+    typed.exercises[0].sets[0].reps = 3;
+    await persistDraftOnly(account.id, typed, { activeIndex: 0 });
+  };
+
+  it('lets go of a half-typed number and a rest once the watch finished the workout', async () => {
+    await typeHalfASet();
+    await enqueueRest(account.id, 'workout-1', rest);
+    answers(finished([true, true]));
+
+    expect(await reconcile()).toBeNull();
+    expect(await getRecovery(account.id)).toBeNull();
+  });
+
+  it('asks nothing of the server when nothing was waiting here', async () => {
+    const read = answers(finished([true, true]));
+    expect(await reconcile()).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('keeps a set logged only here for the lifter to decide about', async () => {
+    await enqueueSetEdits(account.id, session(2, [true, false]), { activeIndex: 0 });
+    answers(finished([false, false]));
+
+    expect(await reconcile()).toMatchObject({ conflict: true, serverSession: { active: false, finishedAt: '2026-10-04T09:00:00.000Z' } });
+  });
+
+  it('lets a discarded workout go, and never calls it open again when a set here would be lost', async () => {
+    await typeHalfASet();
+    answers(new ApiError('That workout no longer exists.', 404));
+    expect(await reconcile()).toBeNull();
+
+    await startRecovery({
+      accountId: account.id, displayName: account.displayName, sessionId: 'workout-1',
+      draft: session(2, [false, false]), serverSession: session(2, [false, false]), preferences, activeIndex: 0
+    });
+    await enqueueSetEdits(account.id, session(2, [true, false]), { activeIndex: 0 });
+    expect(await reconcile()).toMatchObject({ conflict: true, serverSession: { active: false, finishedAt: null } });
+  });
+
+  it('keeps a workout finished here though it was discarded elsewhere', async () => {
+    await enqueueFinish(account.id, '2026-10-04T09:00:00.000Z', session(2, [false, false]));
+    answers(new ApiError('That workout no longer exists.', 404));
+    expect(await reconcile()).toMatchObject({ conflict: true });
+  });
+
+  it('changes nothing while the server cannot say how it ended, or when it is open after all', async () => {
+    await enqueueRest(account.id, 'workout-1', rest);
+    for (const answer of [new ApiError('offline', 0), new ApiError('busy', 503), session(3, [true, false])]) {
+      answers(answer);
+      expect(await reconcile()).toMatchObject({ conflict: false, operations: [{ type: 'rest' }] });
+    }
   });
 });

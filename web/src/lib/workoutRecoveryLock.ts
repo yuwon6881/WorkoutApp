@@ -39,6 +39,27 @@ export function hasPendingTimingOperations(record: WorkoutRecoveryRecord): boole
   return record.operations.some(operation => operation.type === 'pause' || operation.type === 'resume' || operation.type === 'duration');
 }
 
+/// Whether a rest change made here is still waiting to be sent, on its own or with the set that starts it.
+export function hasPendingRest(record: WorkoutRecoveryRecord): boolean {
+  return record.operations.some(operation => operation.type === 'rest' || (operation.type === 'setPatch' && Boolean(operation.rest)));
+}
+
+const localLocks = new Map<string, Promise<void>>();
+
+export async function withRecoveryLock<T>(accountId: string, sessionId: string, action: () => Promise<T>): Promise<T> {
+  const name = `workout-recovery:${accountId}:${sessionId}`;
+  const locks = getRecoveryLockManager();
+  if (locks) return locks.request(name, { mode: 'exclusive' }, action);
+  const prior = localLocks.get(name) ?? Promise.resolve();
+  let unlock!: () => void;
+  const current = new Promise<void>(resolve => { unlock = resolve; });
+  const next = prior.then(() => current);
+  localLocks.set(name, next);
+  await prior;
+  try { return await action(); }
+  finally { unlock(); if (localLocks.get(name) === next) localLocks.delete(name); }
+}
+
 export function isStorageFailure(failure: unknown): boolean {
   return failure instanceof Error && /device|storage|quota|indexeddb|transaction/i.test(failure.message);
 }

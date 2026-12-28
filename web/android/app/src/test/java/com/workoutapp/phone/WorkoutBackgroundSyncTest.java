@@ -77,6 +77,18 @@ public class WorkoutBackgroundSyncTest {
     }
 
     @Test
+    public void aRestSkippedOnTheWatchLeavesNoGenerationBehind() {
+        String body = "{\"id\":\"sess-1\",\"revision\":5,\"session\":{\"id\":\"sess-1\",\"revision\":5,\"active\":true,"
+                + "\"rest\":{\"status\":\"idle\",\"generation\":null,\"deadlineUtc\":null},\"exercises\":[]}}";
+
+        WorkoutBackgroundSync.Result result = WorkoutBackgroundSync.parseRemoteUpdate(baseSnapshot(4), body, 0L, 0L);
+
+        assertNotNull(result.updated);
+        assertEquals("", result.updated.generation);
+        assertEquals(RestSnapshot.IDLE, result.updated.status);
+    }
+
+    @Test
     public void reportsFinishedWhenWatchEndsWorkout() {
         RestSnapshot current = baseSnapshot(4);
         String body = "{\"id\":null,\"revision\":null}";

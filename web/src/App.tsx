@@ -112,7 +112,8 @@ export default function App() {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [aiInvocation, setAiInvocation] = useState<AiInvocationRequest | null>(null);
   const recovery = app.recovery;
-  const { saved: recoverySession, session: workoutSession, open: openWorkout, finished: finishedHere } = useSheetWorkout(data, recovery, training, reviewRecovery);
+  const closeEmptySheet = useCallback(() => setTraining(false), []);
+  const { saved: recoverySession, session: workoutSession, open: openWorkout, finished: finishedHere } = useSheetWorkout(data, recovery, training, reviewRecovery, closeEmptySheet);
   /** A workout started offline and closed again leaves the server's own open one within reach beside it. */
   const closeWorkout = () => { setTraining(false); if (recovery?.pendingStart) setReviewRecovery(false); };
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
@@ -202,7 +203,7 @@ export default function App() {
           advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
           notificationSetLogging={app.devicePreferences.notificationSetLogging} onSaved={() => undefined} onClose={() => setTraining(false)}
           onFinish={completion.onWorkoutFinish} onFinishReview={handleFinishReview} onConflict={handleFinishConflict}
-          onDiscard={async () => { app.setRecovery(null); setTraining(false); await app.reload(); }} />
+          onDiscard={async () => { app.setRecovery(null); setTraining(false); await app.reloadAfterChange(); }} />
       </Suspense>
     ) : null}
   >
@@ -460,7 +461,7 @@ export default function App() {
               notificationSetLogging={app.devicePreferences.notificationSetLogging}
               onCatalogChanged={refreshCatalog} onOpenExercise={id => { void openExercise(id); }}
               onFinish={completion.onWorkoutFinish} onFinishReview={handleFinishReview} onConflict={handleFinishConflict}
-              onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); setTraining(false); await app.reload(); }} />
+              onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); setTraining(false); await app.reloadAfterChange(); }} />
           ) : null}
         </WorkoutSheet>
       </Suspense>

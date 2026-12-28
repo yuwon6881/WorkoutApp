@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FinishPlanOption } from './finishPlanContract';
-import { applicableOptions, applicableTargets, selectionConflicts, selectionInput, selectionPreview, targetWorkoutsSummary } from './finishPlanSelection';
+import { applicableOptions, applicableTargets, selectionConflicts, selectionInput, targetWorkoutsSummary, updatedWorkouts } from './finishPlanSelection';
 
 const option = (key: string, label: string, targets: [string, string][]): FinishPlanOption => ({
   key, label, targets: targets.map(([id, change]) => ({ id, label: `Week 3 · ${id}`, repeat: true, skipped: false, change }))
@@ -24,9 +24,13 @@ describe('finish review selection', () => {
     expect(selectionConflicts(options, { 'pairs/0': ['day-2'], 'pairs/1': ['day-2'] })).toEqual([]);
   });
 
-  it('groups every selected change by the workout it changes, with before and after values', () => {
-    expect(selectionPreview(options, { 'squat/rest': ['row-3'], 'squat/note': ['row-3'] }))
-      .toEqual([{ label: 'Week 3 · row-3', changes: ['Rest 120 sec → 180 sec', 'Replaces its note'] }]);
+  it('counts each changed workout once, however many of its exercises change', () => {
+    const change = (key: string, ...weeks: number[]): FinishPlanOption => ({
+      key, label: key, targets: weeks.map(week => ({ id: `${key}-${week}`, label: `Week ${week} · Upper`, repeat: false, skipped: false, week, workout: 'Upper' }))
+    });
+    const swaps = [change('bench/swap', 2, 3), change('row/swap', 3, 4)];
+    expect(updatedWorkouts(swaps, { 'bench/swap': ['bench/swap-2', 'bench/swap-3'], 'row/swap': ['row/swap-3'] })).toBe(2);
+    expect(updatedWorkouts(swaps, { 'bench/swap': [] })).toBe(0);
   });
 
   it('keeps only applicable future targets and hides skipped or unrelated-day options', () => {

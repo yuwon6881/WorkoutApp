@@ -46,9 +46,9 @@ export async function checkLiveWorkout(live: LiveWorkout, signal?: AbortSignal, 
         focusTried = key;
         const answer = await api.setWorkoutFocus(live.sessionId, sent).catch(() => null);
         const settled = answer && await settleSentFocus(live.accountId, live.sessionId, sent, answer);
-        if (settled && settled.draft.exercises[settled.activeIndex]?.id !== sent.exerciseId) {
-          return { kind: 'changed', session: settled.serverSession, recovery: settled, focusOnly: true };
-        }
+        // Also when only the stamp moved: a page left holding one ahead of the server's clock would
+        // ignore every exercise chosen on the watch until that moment had passed.
+        if (settled) return { kind: 'changed', session: settled.serverSession, recovery: settled, focusOnly: true };
       }
     }
     return { kind: 'none' };

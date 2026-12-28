@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { RestAction, RestMutationInput, Session, SessionRest } from '../types';
 import { hasNativeWorkoutStore, onNativeRestAction } from '../lib/platform';
 import { restTimer, type RestState } from '../lib/restTimer';
@@ -11,6 +11,7 @@ export function useWorkoutRest({
   accountId,
   draft,
   revision,
+  online,
   paused,
   finishIntentAt,
   recoveryConflict,
@@ -23,6 +24,7 @@ export function useWorkoutRest({
   accountId: string;
   draft: Session;
   revision: { current: number };
+  online: boolean;
   paused: boolean;
   finishIntentAt: string | null;
   recoveryConflict: boolean;
@@ -33,6 +35,7 @@ export function useWorkoutRest({
   onError: (message: string) => void;
 }) {
   const [rest, setRest] = useState<RestState>(restTimer.current);
+  const tapsWaiting = useRef(false);
 
   useEffect(() => {
     restTimer.setWorkoutVisible(true);
@@ -49,7 +52,7 @@ export function useWorkoutRest({
     if (paused || finishIntentAt || recoveryConflict) return;
     // Drain notification taps before an ordinary edit replaces their generation.
     if (hasNativeWorkoutStore()) {
-      try { await recoverNativeActions(); }
+      try { await recoverNativeActions(true); }
       catch (failure) { onError(failure instanceof Error ? failure.message : 'Notification changes could not be recovered.'); return; }
     }
     const gen = crypto.randomUUID();
@@ -120,9 +123,13 @@ export function useWorkoutRest({
     }
   });
 
-  async function recoverNativeActions() {
-    const caughtUp = await catchUpRestForNativeActions(accountId, draft.id);
-    if (caughtUp) onRecoveryChange(caughtUp);
+  /// `replacing` is for a rest change made in the app: it is the newer choice, so a tap whose rest is still
+  /// unknown gives way to it instead of holding it up.
+  async function recoverNativeActions(replacing = false) {
+    const { record, waiting } = await catchUpRestForNativeActions(accountId, draft.id);
+    if (record) onRecoveryChange(record);
+    tapsWaiting.current = waiting && !replacing;
+    if (tapsWaiting.current) return;
     const committed = await importNativeRestActions(accountId, draft.id);
     if (!committed) return;
     onRecoveryChange(committed);
@@ -140,6 +147,11 @@ export function useWorkoutRest({
       window.removeEventListener('workout:resume', take);
     };
   }, [accountId, draft.id, !!recovery, recoveryConflict]);
+
+  // A tap left waiting is taken up once the rest it was made on may have arrived.
+  useEffect(() => {
+    if (online && tapsWaiting.current) void applyNativeRestActions();
+  }, [online, recovery?.rest?.generation, recovery?.serverSession.rest?.generation]);
 
   return { rest, handleRestMutate };
 }

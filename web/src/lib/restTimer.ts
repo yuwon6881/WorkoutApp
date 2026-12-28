@@ -48,8 +48,6 @@ export class RestTimer {
   private nextUp: { sessionId: string; text: string | null } | null = null;
   private setCard: { sessionId: string; card: NativeSetCard } | null = null;
   private syncMeta: { sessionId: string; origin: string; revision: number; unit: string } | null = null;
-  // The last rest the server confirmed, so a skip made on another device can end the same rest here.
-  private serverGeneration: string | null = null;
   // Changes made here whose save is still on its way, for the workout in scope.
   private unsaved = new Set<object>();
 
@@ -70,7 +68,6 @@ export class RestTimer {
     releaseAlarm();
     this.accountId = accountId;
     this.sessionId = sessionId;
-    this.serverGeneration = null;
     this.unsaved.clear();
     this.storageKey = accountId && sessionId ? `${STORAGE_PREFIX}:${accountId}:${sessionId}` : null;
     if (accountId !== null && sessionId !== null) {
@@ -98,8 +95,6 @@ export class RestTimer {
   /// device still has its own rest change waiting to sync, so an unsent change is never replaced.
   adoptServerRest(rest: SessionRest | null | undefined): void {
     if (!rest || !this.sessionId || this.isOlder(rest.generation)) return;
-    const previous = this.serverGeneration;
-    this.serverGeneration = rest.generation;
     if (rest.generation && rest.generation === this.state.generation) { this.realign(rest); return; }
     if (rest.status === 'running' && rest.generation && rest.deadlineUtc) {
       const endsAt = toDeviceTime(Date.parse(rest.deadlineUtc));
@@ -109,8 +104,9 @@ export class RestTimer {
     } else if (rest.status === 'paused' && rest.generation && (rest.pausedRemainingMs ?? 0) > 0) {
       this.disarm();
       this.write({ endsAt: 0, totalSeconds: Math.round((rest.durationMs ?? 0) / 1000), announced: false, generation: rest.generation, pausedRemainingMs: rest.pausedRemainingMs! });
-    } else if (!rest.generation && previous && previous === this.state.generation) {
-      // The rest this device took from the server was skipped elsewhere.
+    } else if (!rest.generation && this.state.generation) {
+      // Every change made here has been sent, so a rest the server no longer has was skipped elsewhere. It
+      // need not be one this page saw on the server: a reopened page has only its own saved countdown.
       this.skip();
     }
   }

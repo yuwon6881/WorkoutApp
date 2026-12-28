@@ -162,11 +162,23 @@ describe('taking over a rest from another device', () => {
     rest.skip();
   });
 
-  it('keeps a local rest the server has never seen when the server reads idle', () => {
+  it('ends a rest this page has not seen on the server, such as one restored on reopening', () => {
+    const reopened = new RestTimer();
+    reopened.setScope('account-a', 'session-a', quiet, { generation: 'before-reload', status: 'running', deadlineUtc: inTwoMinutes(), pausedRemainingMs: null, durationMs: 120_000, originDeviceId: null });
+    expect(reopened.current.generation).toBe('before-reload');
+    reopened.adoptServerRest({ generation: null, status: 'idle', deadlineUtc: null, pausedRemainingMs: 0, durationMs: 0, originDeviceId: null });
+    expect(reopened.current.endsAt).toBe(0);
+  });
+
+  it('keeps a rest whose save is still on its way when the server reads idle', async () => {
     const rest = timer();
     rest.start(90, 'phone-unsent');
+    let saved = () => {};
+    const saving = rest.whileSaving(() => new Promise<void>(resolve => { saved = resolve; }));
     rest.adoptServerRest({ generation: null, status: 'idle', deadlineUtc: null, pausedRemainingMs: 0, durationMs: 0, originDeviceId: null });
     expect(rest.current.generation).toBe('phone-unsent');
+    saved();
+    await saving;
     rest.skip();
   });
 });

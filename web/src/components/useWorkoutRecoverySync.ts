@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { Preferences, Session } from '../types';
-import { isNewerFocus, resolveSessionFocus } from '../lib/workoutFocus';
+import { isNewerFocus, resolveSessionFocus, shownFocusAt } from '../lib/workoutFocus';
 import { newestDraft } from '../lib/savingDraft';
 import { draftWithStoredChanges, withAdoptedChanges } from '../lib/workoutLiveMerge';
 import { getRecovery, startRecovery, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
@@ -21,15 +21,14 @@ export function useWorkoutRecoverySync(args: {
   setLocalStatus: (status: string) => void;
 }) {
   const {
-    accountId, session, preferences, recovery, serverSession, revision,
+    accountId, session, preferences, recovery, activeIndex, serverSession, revision,
     onRecoveryChange, setRecoveryConflict, setFinishIntentAt, setDraft, setActiveIndex, setLocalStatus
   } = args;
   const lastAppliedRecovery = useRef<WorkoutRecoveryRecord | null>(recovery);
   const lastFocusAt = useRef<string | null>(recovery?.activeExerciseUpdatedAt ?? session.activeExerciseUpdatedAt ?? null);
   const reportRecovery = (record: WorkoutRecoveryRecord | null) => {
     lastAppliedRecovery.current = record;
-    if (record?.activeExerciseUpdatedAt && isNewerFocus(record.activeExerciseUpdatedAt, lastFocusAt.current))
-      lastFocusAt.current = record.activeExerciseUpdatedAt;
+    if (record) lastFocusAt.current = shownFocusAt(record, activeIndex, lastFocusAt.current);
     // Saving this page's edit may have taken in a set another device logged a moment before, which
     // the page had not shown yet.
     if (record && record.serverSession.revision > serverSession.current.revision) {
@@ -75,10 +74,9 @@ export function useWorkoutRecoverySync(args: {
     setFinishIntentAt(pendingFinish?.type === 'finish' ? pendingFinish.finishedAt : null);
     // A set logged on another device joins the page around an entry still being typed here.
     setDraft(current => draftWithStoredChanges(current, shownServer, recovery));
-    if (isNewerFocus(recovery.activeExerciseUpdatedAt, lastFocusAt.current)) {
-      lastFocusAt.current = recovery.activeExerciseUpdatedAt ?? null;
-      setActiveIndex(recovery.activeIndex);
-    }
+    const newer = isNewerFocus(recovery.activeExerciseUpdatedAt, lastFocusAt.current);
+    lastFocusAt.current = shownFocusAt(recovery, activeIndex, lastFocusAt.current);
+    if (newer) setActiveIndex(recovery.activeIndex);
   }, [recovery, session.id]);
 
   return reportRecovery;

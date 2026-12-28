@@ -359,7 +359,8 @@ class WorkoutBackgroundSync {
             JSONObject rest = session.optJSONObject("rest");
             if (rest != null) {
                 String rawStatus = rest.optString("status", RestSnapshot.IDLE);
-                restGeneration = rest.optString("generation", "");
+                // A skipped rest has a null generation, which optString would hand back as the text "null".
+                restGeneration = rest.isNull("generation") ? "" : rest.optString("generation", "");
                 restTotalMs = rest.isNull("durationMs") ? 0L : Math.max(0L, rest.optLong("durationMs", 0));
                 if (RestSnapshot.RUNNING.equals(rawStatus)) {
                     long deadlineServerMs = parseIsoUtcMs(rest.isNull("deadlineUtc") ? null : rest.optString("deadlineUtc", null));

@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import type { SaveQueue } from '../lib/queue';
 import { completedSets, plannedSets } from '../lib/training';
 import { withLiveAdjustment, withLoggedSetEdit } from '../lib/liveAdjustment';
+import { useAimedDraft } from './useAimedDraft';
 import { useFillProvenance } from './useFillProvenance';
 import { exerciseLoadGrid, withLoadGrid } from '../lib/exerciseLoadGrid';
 import { useLoadGridChanges } from './useLoadGridChanges';
@@ -89,7 +90,10 @@ export function Workout({
   const [storedDraft, setDraft] = useState(() => newestDraft(recovery?.sessionId === session.id ? recovery.draft : session));
   const latestDraft = useRef(storedDraft);
   latestDraft.current = storedDraft;
-  const draft = useMemo(() => withSessionSystemLoads(storedDraft), [storedDraft]);
+  const ownDraft = useMemo(() => withSessionSystemLoads(storedDraft), [storedDraft]);
+  const savedFills = useFillProvenance(accountId, session.id, recovery, ownDraft);
+  const trackRir = useTrackRir();
+  const { draft, written, keep: keepFills } = useAimedDraft(ownDraft, savedFills, exercises, preferences.unit, trackRir);
   const restMode = useRestMode(draft.exercises, preferences.restSeconds ?? 90);
   const loadBand = useLoadBand(draft, next => change(next));
   const [picker, setPicker] = useState(false);
@@ -119,8 +123,6 @@ export function Workout({
     setActiveIndex, reportRecovery
   });
   const setToggleGenerations = useRef(new Map<string, number>());
-  const written = useFillProvenance(accountId, session.id, recovery, draft);
-  const trackRir = useTrackRir();
   const { celebration, afterLog, dismissCelebration } = useAfterLog({
     unit: preferences.unit, advance, onAdvance: index => selectExercise(index)
   });
@@ -169,6 +171,7 @@ export function Workout({
     if (expectedDraft && validationError) { setError(validationError); return false; }
     const prevIndex = activeIndex;
     const nextIndex = activeIndexForNext(draft, next, prevIndex);
+    keepFills(next);
     latestDraft.current = next;
     setDraft(next);
     if (nextIndex !== prevIndex) setActiveIndex(nextIndex);
@@ -241,7 +244,7 @@ export function Workout({
 
   function saveExerciseNote(sessionExerciseId: string, note: string) {
     const exercises = draft.exercises.map(exercise => exercise.id === sessionExerciseId ? { ...exercise, note } : exercise);
-    return change({ ...draft, exercises }, undefined, undefined, undefined, draft);
+    return change({ ...draft, exercises }, undefined, undefined, undefined, ownDraft);
   }
 
   async function applyWeightSettings(exerciseId: string, settings: ExerciseLoadSettings) {
@@ -338,7 +341,7 @@ export function Workout({
   }
 
   const { togglePause, adjustDuration } = useWorkoutTiming({
-    accountId, draft, online, busy, finishIntentAt, recoveryConflict, recovery,
+    accountId, draft: ownDraft, online, busy, finishIntentAt, recoveryConflict, recovery,
     onlineFallback, setDraft, reportRecovery, setBusy, setError, setLocalStatus
   });
 
@@ -372,7 +375,7 @@ export function Workout({
 
   const resolveConflict = useWorkoutConflictResolution({
     accountId, queue, online, recovery, revision, serverSession,
-    setDraft, setFinishIntentAt, setRecoveryConflict, setError, onRecoveryChange: reportRecovery, onClose
+    setDraft, setFinishIntentAt, setRecoveryConflict, setError, onRecoveryChange: reportRecovery, onEnded: onDiscard
   });
 
   const currentExercise = draft.exercises[activeIndex] ?? draft.exercises[0];
@@ -381,7 +384,7 @@ export function Workout({
   const defaultRestSeconds = currentExercise ? restMode.exerciseSeconds(currentExercise) : restMode.accountDefault;
 
   const { rest, handleRestMutate } = useWorkoutRest({
-    accountId, draft, revision, paused, finishIntentAt, recoveryConflict, recovery, defaultRestSeconds, onRecoveryChange: reportRecovery,
+    accountId, draft: ownDraft, revision, online, paused, finishIntentAt, recoveryConflict, recovery, defaultRestSeconds, onRecoveryChange: reportRecovery,
     onError: setError,
     saveDirect: async mutation => {
       if (!online) throw new Error('Reconnect to share this rest change with your other devices.');

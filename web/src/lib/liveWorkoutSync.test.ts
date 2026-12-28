@@ -130,6 +130,19 @@ describe('following an open workout on another device', () => {
     expect(change.kind).toBe('reload');
   });
 
+  it('stops offering Restore once the server does, when the watch logs a set of a swapped exercise', async () => {
+    const swapped = (revision: number, done: boolean, canRestore: boolean) => {
+      const value = session(revision, [done, false]);
+      return { ...value, exercises: value.exercises.map(exercise => ({ ...exercise, canRestore })) };
+    };
+    await startRecovery({ accountId: 'account', displayName: 'Lifter', sessionId: 'workout-1', draft: swapped(2, false, true),
+      serverSession: swapped(2, false, true), preferences, activeIndex: 0 });
+    server.activeWorkoutVersion.mockResolvedValue({ id: 'workout-1', revision: 3 });
+    server.getWorkout.mockResolvedValue(swapped(3, true, false));
+    const change = await checkLiveWorkout(live);
+    expect(change).toMatchObject({ kind: 'changed', recovery: { draft: { exercises: [{ canRestore: false }] } } });
+  });
+
   it('keeps the next set\'s half-typed entry while taking in the watch\'s set', async () => {
     const typing = session(2, [false, false]);
     typing.exercises[0].sets[1].reps = 5;
@@ -301,7 +314,9 @@ describe('following an open workout on another device', () => {
     // The device clock ran ahead; the server keeps the focus at its own now.
     server.setWorkoutFocus.mockResolvedValue({ activeExerciseId: 'row', activeExerciseUpdatedAt: '2026-12-04T08:07:00.000Z' });
 
-    expect(await checkLiveWorkout(live)).toEqual({ kind: 'none' });
+    // The page is told too, or it would go on holding the stamp from ahead of the server's clock.
+    const change = await checkLiveWorkout(live);
+    expect(change).toMatchObject({ kind: 'changed', focusOnly: true, recovery: { activeIndex: 1, activeExerciseUpdatedAt: '2026-12-04T08:07:00.000Z' } });
     const settled = await getRecovery('account');
     expect(settled?.activeIndex).toBe(1);
     expect(settled?.activeExerciseUpdatedAt).toBe('2026-12-04T08:07:00.000Z');

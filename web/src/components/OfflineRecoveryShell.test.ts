@@ -139,4 +139,20 @@ describe('WorkoutRecoveryConflict', () => {
     expect(html).toContain('Use server copy');
     expect(html).toContain('Apply on-device copy');
   });
+
+  it('tells a workout discarded elsewhere apart from one saved in history', () => {
+    const ended = (finishedAt: string | null) => renderToStaticMarkup(createElement(WorkoutRecoveryConflict, {
+      recovery: sampleRecovery({
+        draft: sampleSession(2, true), serverSession: { ...sampleSession(1, true), active: false, finishedAt }, conflict: true
+      }),
+      online: true,
+      onResolve: vi.fn(),
+    }));
+
+    const discarded = ended(null);
+    expect(discarded).toContain('Discarded on another device');
+    expect(discarded).toContain('Discard it here too');
+    expect(discarded).not.toContain('history');
+    expect(ended('2026-10-04T09:00:00.000Z')).toContain('Keep the saved workout');
+  });
 });

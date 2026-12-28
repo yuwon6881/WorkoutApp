@@ -17,7 +17,7 @@ export function useWorkoutConflictResolution({
   setRecoveryConflict,
   setError,
   onRecoveryChange,
-  onClose
+  onEnded
 }: {
   accountId: string;
   queue: SaveQueue;
@@ -30,7 +30,8 @@ export function useWorkoutConflictResolution({
   setRecoveryConflict: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string>>;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
-  onClose: () => void;
+  /** The workout is over on the server too: the app stops showing it as open and reads itself again. */
+  onEnded: () => void;
 }) {
   /// The save that stopped for this review is settled by either choice, so its failure goes with it.
   return async function resolveConflict(choice: 'server' | 'local') {
@@ -44,7 +45,7 @@ export function useWorkoutConflictResolution({
           onRecoveryChange(null);
           queue.dismissFailure('workout');
           restTimer.skip();
-          onClose();
+          onEnded();
           return;
         }
         const next = await useServerWorkout(accountId, recovery.serverSession);

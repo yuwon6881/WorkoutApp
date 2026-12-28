@@ -9,7 +9,8 @@ import { formatPairingCode, isCompletePairingCode } from '../lib/watchPairingCod
 import './WatchPairingSettings.css';
 
 export function WatchPairingSettings({ accountId, notify }: { accountId: string; notify: (message: string) => void }) {
-  const [devices, setDevices] = useState<WatchDevice[]>([]);
+  /** Null until the first answer: not knowing yet is not the same as having no watch. */
+  const [devices, setDevices] = useState<WatchDevice[] | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,6 +47,8 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
     setError('');
     try {
       await api.revokeWatchDevice(device.id);
+      // Gone whatever the read that follows says; still listed, it would offer to be disconnected again.
+      setDevices(current => current && current.filter(item => item.id !== device.id));
       await reload();
       notify(`${device.deviceName} was disconnected.`);
     } catch (failure) {
@@ -71,7 +74,7 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
         </p>
       </form>
       {error && <CardFeedback className="watch-pairing-error" message={error} />}
-      {devices.length > 0 && <ul className="watch-device-list" aria-label="Connected Wear OS devices">
+      {devices && devices.length > 0 && <ul className="watch-device-list" aria-label="Connected Wear OS devices">
         {devices.map(device => (
           <li className="watch-device-row" key={device.id}>
             <span className="watch-device-icon" aria-hidden="true"><Watch size={18} /></span>
@@ -83,7 +86,7 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
           </li>
         ))}
       </ul>}
-      {devices.length === 0 && !error && (
+      {devices?.length === 0 && !error && (
         <p className="watch-device-empty"><Watch size={16} aria-hidden="true" /> No watches connected yet.</p>
       )}
     </div>

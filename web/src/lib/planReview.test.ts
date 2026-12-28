@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from './api';
 import type { FinishPlanOption, FinishPlanPreview } from './finishPlanContract';
-import { closedReviews, forgetClosedReview, nextPlanQuestion, rememberClosedReview, updatedWorkouts, type PlanReview } from './planReview';
+import { closedReviews, forgetClosedReview, nextPlanQuestion, rememberClosedReview, type PlanReview } from './planReview';
 
 const option = (key: string, ...weeks: number[]): FinishPlanOption => ({
   key, label: key, targets: weeks.map(week => ({ id: `${key}-${week}`, label: `Week ${week} · Upper`, repeat: false, skipped: false, week, workout: 'Upper' }))
@@ -78,10 +78,4 @@ describe('the next question', () => {
     vi.spyOn(api, 'nextPlanReview').mockResolvedValue(review('a', [skipped]));
     expect(await nextPlanQuestion('me', ['a'], new Set())).toBeNull();
   });
-});
-
-it('counts each changed workout once, however many of its exercises change', () => {
-  const options = [option('bench/swap', 2, 3), option('row/swap', 3, 4)];
-  expect(updatedWorkouts(options, { 'bench/swap': ['bench/swap-2', 'bench/swap-3'], 'row/swap': ['row/swap-3'] })).toBe(2);
-  expect(updatedWorkouts(options, { 'bench/swap': [] })).toBe(0);
 });

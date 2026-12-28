@@ -13,6 +13,11 @@ export function WorkoutRecoveryConflict({ recovery, online, onResolve }: {
   const timingConflict = hasPendingTimingOperations(recovery);
   const localSets = completedSets(recovery.draft).length;
   const serverSets = completedSets(recovery.serverSession).length;
+  // Discarded elsewhere: over without a finish, so there is no saved workout to compare with.
+  if (!recovery.serverSession.active && !recovery.serverSession.finishedAt) return <CardFeedback tone="warning" icon={GitCompareArrows}
+    className="workout-recovery-conflict" title="Discarded on another device"
+    message={`This device still holds ${localSets} logged ${localSets === 1 ? 'set' : 'sets'}, which a discarded workout cannot take.`}
+    actions={<Button variant="primary" onClick={() => onResolve('server')}>Discard it here too</Button>} />;
   const counts = <div className="recovery-conflict-compare" aria-label="Version comparison">
     <span>This device: <strong>{localSets} {localSets === 1 ? 'set' : 'sets'}</strong></span>
     <span>{recovery.serverSession.active ? 'Server' : 'History'}: <strong>{serverSets} {serverSets === 1 ? 'set' : 'sets'}</strong></span>

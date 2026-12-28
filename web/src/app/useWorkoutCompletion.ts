@@ -4,7 +4,7 @@ import { cacheSessionDetail } from '../lib/sessionDetailLoad';
 import { reconcileCompletedDetail, type FinishOptions } from '../lib/optimisticFinish';
 import type { AppState } from './useApp';
 
-type CompletionApp = Pick<AppState, 'data' | 'offline' | 'unconfirmed' | 'recovery' | 'queue' | 'setActiveWorkout' | 'setRecovery' | 'reload'>;
+type CompletionApp = Pick<AppState, 'data' | 'offline' | 'unconfirmed' | 'recovery' | 'queue' | 'setActiveWorkout' | 'setRecovery' | 'reloadAfterChange'>;
 
 /// Deterministic completion modal and navigation state. Opening the summary optimistically closes
 /// the workout sheet and shows the completion modal in the same render batch, while durable sync
@@ -62,7 +62,8 @@ export function useWorkoutCompletion({
     setDetail(current => reconcileCompletedDetail(current, session, wasOptimistic));
     if (!wasOptimistic) setFinishedId(session.id);
     setToast('Workout saved.');
-    await currentApp.reload();
+    // A launch read already on its way may have begun before the finish, and would leave it out of Overview.
+    await currentApp.reloadAfterChange();
   }, [markOpenedRecovery, setTraining, setToast]);
 
   const onWorkoutSaved = useCallback((saved: Session) => {

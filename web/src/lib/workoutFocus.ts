@@ -44,6 +44,16 @@ export function initialActiveIndex(session: Session, recovery: FocusRecordLike |
 }
 
 /**
+ * The stamp of the exercise a page is showing, once its stored copy has been read again. A newer choice
+ * brings its own; for the exercise already shown the stored stamp stands even when it is older, because
+ * the server moves one ahead of its clock back to now.
+ */
+export function shownFocusAt(record: Pick<FocusRecordLike, 'activeIndex' | 'activeExerciseUpdatedAt'>, shownIndex: number, shownAt: string | null): string | null {
+  const stored = record.activeExerciseUpdatedAt ?? null;
+  return stored && (record.activeIndex === shownIndex || isNewerFocus(stored, shownAt)) ? stored : shownAt;
+}
+
+/**
  * Takes the server's answer to a focus this device sent. The server keeps the newest focus but moves
  * a stamp ahead of its own clock back to now, so its stamp can be older than the one sent: while the
  * record still holds the focus it sent, the answer replaces it, or this device would go on seeing its

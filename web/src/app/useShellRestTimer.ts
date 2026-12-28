@@ -7,6 +7,7 @@ import { setHapticsEnabled } from '../lib/platform';
 import { useRestAlertDelivery } from './useRestAlertDelivery';
 import { restAlertCancelNeeded, restAlertPushKey, type RestAlertPushAttempt } from '../lib/restAlertDelivery';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
+import { hasPendingRest } from '../lib/workoutRecoveryLock';
 import { serverClockOffset, subscribeServerClock, toDeviceTime, toServerTime } from '../lib/serverClock';
 import { firstOpenExercise, nextUpText } from '../lib/workoutLogging';
 import type { AppState } from './useApp';
@@ -60,8 +61,7 @@ export function useShellRestTimer({ app, recoverySession, setToast }: {
   const pushDesired = useRef<{ accountId: string; sessionId: string; generation: string; deviceId: string } | null>(null);
   const pushAttempt = useRef<RestAlertPushAttempt | null>(null);
   const pushWork = useRef<Promise<void>>(Promise.resolve());
-  const localRestPending = recovery?.operations.some(operation =>
-    operation.type === 'rest' || (operation.type === 'setPatch' && Boolean(operation.rest))) ?? false;
+  const localRestPending = recovery !== null && hasPendingRest(recovery);
   const committedRest = localRestPending ? recovery?.rest : undefined;
   useEffect(() => {
     if (!known) return;

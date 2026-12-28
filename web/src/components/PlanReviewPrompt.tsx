@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { ApiError, api } from '../lib/api';
-import { nextPlanQuestion, rememberClosedReview, updatedWorkouts, type PlanReview } from '../lib/planReview';
+import { updatedWorkouts } from '../lib/finishPlanSelection';
+import { rememberClosedReview } from '../lib/planReview';
 import type { FinishPlanUpdateInput } from '../lib/finishPlanContract';
 import { PlanReviewDialog } from './PlanReviewDialog';
-import { useQuietScreen } from './ui/useQuietScreen';
+import { usePlanQuestion } from './usePlanQuestion';
 
 /// Asks about the plan changes of a workout finished on the watch, once the app is open and nothing else is.
 /// The shell mounts it only while no workout is under way; `waiting` is a new list with every launch read.
@@ -15,27 +16,8 @@ export default function PlanReviewPrompt({ accountId, waiting, online, onUpdated
   onUpdated: () => Promise<void>;
   notify: (message: string) => void;
 }) {
-  const [review, setReview] = useState<PlanReview | null>(null);
-  const [round, setRound] = useState(0);
-  const settled = useRef(new Set<string>());
-  const quiet = useQuietScreen();
-  // Opened once the screen is quiet, and kept open from then on: the dialog itself ends the quiet.
-  const [shown, setShown] = useState<string | null>(null);
+  const { review, setReview, askNext, settle } = usePlanQuestion(accountId, waiting, online);
   const id = review?.workout.id ?? null;
-  useEffect(() => { if (id && quiet) setShown(id); }, [id, quiet]);
-
-  useEffect(() => {
-    if (!online || waiting.length === 0) return;
-    // Answered on another device while the question was open here.
-    if (id && waiting.includes(id)) return;
-    let current = true;
-    nextPlanQuestion(accountId, waiting, settled.current).then(next => { if (current) setReview(next); })
-      // Asked again with the next launch read, which every return to the app makes.
-      .catch(() => undefined);
-    return () => { current = false; };
-  }, [accountId, waiting, online, round]);
-
-  const askNext = useCallback(() => { setReview(null); setRound(value => value + 1); }, []);
 
   // Kept on this device first; the look for the next question sends it, now or once there is a connection.
   const close = useCallback(() => {
@@ -64,13 +46,11 @@ export default function PlanReviewPrompt({ accountId, waiting, online, onUpdated
     }
     const count = updatedWorkouts(review.preview.options ?? [], input.selected ?? {});
     notify(`${count} future ${count === 1 ? 'workout' : 'workouts'} updated.`);
-    settled.current.add(id);
+    settle(id);
     askNext();
     await onUpdated();
     return null;
   }
 
-  return review && shown === id
-    ? <PlanReviewDialog key={id} review={review} onClose={close} onUpdate={update} />
-    : null;
+  return review && <PlanReviewDialog key={id} review={review} onClose={close} onUpdate={update} />;
 }

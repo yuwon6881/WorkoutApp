@@ -5,7 +5,7 @@ import { getRecoveryStorage } from './recoveryStorage';
 import { canRebaseRestOperation, findSetInSession, sameSetContent, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
 import { newestDraft } from './savingDraft';
 import { applyFocusToRecord, settleSentFocusOnRecord } from './workoutFocus';
-import { writeRecoveryMutation } from './workoutRecoveryLock';
+import { hasPendingRest, writeRecoveryMutation } from './workoutRecoveryLock';
 
 /// A server copy that replaced `base` because another device (the watch) changed the workout.
 /// `ownSetId` is the set this device had just sent, which is never that device's change.
@@ -73,7 +73,8 @@ export function mergeRemoteChanges(draft: Session, base: Session, remote: Sessio
     const grid = remoteHasGrid && (gridChanged || !localHasGrid)
       ? { loadStepKg: after.loadStepKg, availableLoadsKg: after.availableLoadsKg }
       : {};
-    return { ...exercise, ...grid, sets, note: exercise.note === before.note ? after.note : exercise.note };
+    // Whether Restore is still offered is the server's to say: a set logged elsewhere can end it.
+    return { ...exercise, ...grid, sets, canRestore: after.canRestore, note: exercise.note === before.note ? after.note : exercise.note };
   });
   const timing = sameTiming(draft, base)
     ? { startedAt: remote.startedAt, pausedAt: remote.pausedAt, pausedSeconds: remote.pausedSeconds } : {};
@@ -127,7 +128,7 @@ const finishing = (record: WorkoutRecoveryRecord): boolean => record.operations.
 const loggedSets = (session: Session): LoggedSet[] => session.exercises.flatMap(exercise => exercise.sets).filter(set => set.done);
 
 /// True when every set logged in `from` is logged in `into` with the same values.
-function holdsLoggedSets(into: Session, from: Session): boolean {
+export function holdsLoggedSets(into: Session, from: Session): boolean {
   return loggedSets(from).every(set => sameSetContent(findSetInSession(into, set.id), set));
 }
 
@@ -231,8 +232,7 @@ async function adoptInto(record: WorkoutRecoveryRecord, base: Session, remote: S
     record.draft = { ...record.draft, startedAt: remote.startedAt, pausedAt: remote.pausedAt, pausedSeconds: remote.pausedSeconds };
   record.serverSession = withCarriedLoadGrids(remote, record.serverSession);
   record.conflict = false;
-  if (!finished && remote.rest !== undefined && !record.operations.some(operation =>
-    operation.type === 'rest' || (operation.type === 'setPatch' && operation.rest))) record.rest = remote.rest;
+  if (!finished && remote.rest !== undefined && !hasPendingRest(record)) record.rest = remote.rest;
   applyFocusToRecord(record, remote.activeExerciseId, remote.activeExerciseUpdatedAt);
   record.updatedAt = new Date().toISOString();
   await getRecoveryStorage().put(record);

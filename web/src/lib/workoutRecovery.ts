@@ -7,10 +7,12 @@ import { storedProvenance, type FillProvenance, type StoredFillProvenance } from
 import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
 import { applyFocusToRecord } from './workoutFocus';
-import { hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
+import { hasPendingRest, hasPendingTimingOperations, writeRecoveryMutation } from './workoutRecoveryLock';
 import { toDeviceTime } from './serverClock';
 
-export { createRecoveryMutationSerializer, hasPendingTimingOperations, isStorageFailure, writeRecoveryMutation, type RecoveryLockManager } from './workoutRecoveryLock';
+export {
+  createRecoveryMutationSerializer, hasPendingTimingOperations, isStorageFailure, withRecoveryLock, writeRecoveryMutation, type RecoveryLockManager
+} from './workoutRecoveryLock';
 export { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits };
 export { getRecovery, getLastRecovery, getLastAccountId, setLastAccount } from './workoutRecoveryReads';
 export { adoptServerSession } from './workoutLiveMerge';
@@ -350,6 +352,8 @@ export async function acknowledgeOperation(accountId: string, operationId: strin
     record.operations = record.operations.filter(item => item.id !== operationId);
     record.serverSession = withCarriedLoadGrids(saved, record.serverSession);
     record.conflict = false;
+    // Pausing or resuming gives the rest a new identity on the server, and the next notification tap names it.
+    if (saved.rest !== undefined && !hasPendingRest(record)) record.rest = saved.rest;
     if (record.operations.length === 0) {
       // Adopt server-authoritative timing fields so rounding or timestamp formatting differences
       // never leave hasUnresolvedRecovery stuck true after the queue drains.
@@ -431,22 +435,6 @@ export async function keepLocalWorkout(accountId: string, serverSession: Session
     await putRecord(record);
     return record;
   });
-}
-
-const localLocks = new Map<string, Promise<void>>();
-
-export async function withRecoveryLock<T>(accountId: string, sessionId: string, action: () => Promise<T>): Promise<T> {
-  const name = `workout-recovery:${accountId}:${sessionId}`;
-  const locks = (navigator as Navigator & { locks?: { request<TValue>(name: string, options: { mode: 'exclusive' }, callback: () => Promise<TValue>): Promise<TValue> } }).locks;
-  if (locks) return locks.request(name, { mode: 'exclusive' }, action);
-  const prior = localLocks.get(name) ?? Promise.resolve();
-  let unlock!: () => void;
-  const current = new Promise<void>(resolve => { unlock = resolve; });
-  const next = prior.then(() => current);
-  localLocks.set(name, next);
-  await prior;
-  try { return await action(); }
-  finally { unlock(); if (localLocks.get(name) === next) localLocks.delete(name); }
 }
 
 async function requireRecovery(accountId: string, sessionId?: string): Promise<WorkoutRecoveryRecord> {

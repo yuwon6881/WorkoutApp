@@ -228,8 +228,11 @@ export async function drainWorkoutOutbox(
 
       recovery = await acknowledgeOperation(accountId, operation.id, saved) ?? recovery;
       // The answer can also carry what another device changed meanwhile, such as a set the watch
-      // logged while this rest change was on its way.
-      if ((operation.type === 'rest' || operation.type === 'setPatch') && saved.revision > expectedRevision)
+      // logged while this rest change was on its way. A rest change that altered nothing leaves the
+      // revision alone, so there the workout itself says whether anything else moved.
+      const movedElsewhere = saved.revision > expectedRevision ||
+        (operation.type === 'rest' && !sameWorkoutEdits(saved, currentServer));
+      if ((operation.type === 'rest' || operation.type === 'setPatch') && movedElsewhere)
         recovery = await adoptRemoteChanges(accountId, currentServer, saved,
           operation.type === 'setPatch' ? operation.setId : undefined) ?? recovery;
       if (operation.type === 'finish') {

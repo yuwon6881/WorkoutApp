@@ -86,6 +86,14 @@ describe('FinishPlanChoice', () => {
     expect(markup).toContain('2 future workouts will be updated.');
   });
 
+  it('counts one workout once when two of its exercises change, as the message after saving does', () => {
+    const change = (key: string) => ({
+      key, label: key, targets: [{ id: `${key}-3`, label: `Week 3 · Push · ${key}`, repeat: true, skipped: false, week: 3, workout: 'Push' }]
+    });
+    const markup = render([change('bench'), change('row')], { bench: ['bench-3'], row: ['row-3'] });
+    expect(markup).toContain('1 future workout will be updated.');
+  });
+
   it('names matching future workouts on a muted second line when week and workout are present', () => {
     const withNames = render([
       {

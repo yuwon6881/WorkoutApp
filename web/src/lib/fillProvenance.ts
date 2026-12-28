@@ -23,19 +23,24 @@ export type PriorAmrapTargets = {
 export type AmrapTargetsLog = Map<string, PriorAmrapTargets>;
 
 /** Who wrote each pending set's inputs: the live adjustment's last fill, a load copied from an
- * earlier set, the lifter, or targets remembered before switching to AMRAP. Kept with the workout's
- * device recovery so a restart keeps it. */
-export type FillProvenance = { filled: Map<string, FilledInputs>; copied: CopiedLoadsLog; manual: ManualFieldsLog; amrap: AmrapTargetsLog };
+ * earlier set, the lifter, or targets remembered before switching to AMRAP. `results` holds, by
+ * exercise, the logged sets this device last aimed from (`otherDeviceResults.ts`). Kept with the
+ * workout's device recovery so a restart keeps it. */
+export type FillProvenance = {
+  filled: Map<string, FilledInputs>; copied: CopiedLoadsLog; manual: ManualFieldsLog; amrap: AmrapTargetsLog; results: Map<string, string>;
+};
 export type StoredFillProvenance = {
   filled: Record<string, FilledInputs>;
   copied: Record<string, number>;
   manual: Record<string, ManualField[]>;
   amrap?: Record<string, PriorAmrapTargets>;
+  results?: Record<string, string>;
 };
 
 const FIELDS: ManualField[] = ['weightKg', 'reps', 'rpe', 'rir'];
 
-export const emptyProvenance = (): FillProvenance => ({ filled: new Map(), copied: new Map(), manual: new Map(), amrap: new Map() });
+export const emptyProvenance = (): FillProvenance =>
+  ({ filled: new Map(), copied: new Map(), manual: new Map(), amrap: new Map(), results: new Map() });
 
 /** A typed edit (not a log or untick, which carry the set's values with them) marks its fields. */
 export function markTyped(manual: ManualFieldsLog, setId: string, patch: Partial<LoggedSet>): void {
@@ -59,7 +64,8 @@ export function storedProvenance(log: FillProvenance, setIds: Set<string>): Stor
     filled: kept(log.filled, setIds),
     copied: kept(log.copied, setIds),
     manual: kept([...log.manual].map(([id, fields]) => [id, [...fields]] as [string, ManualField[]]), setIds),
-    ...(Object.keys(amrap).length ? { amrap } : {})
+    ...(Object.keys(amrap).length ? { amrap } : {}),
+    ...(log.results.size ? { results: Object.fromEntries(log.results) } : {})
   };
 }
 
@@ -70,6 +76,7 @@ export function restoredProvenance(stored: StoredFillProvenance | undefined, set
     filled: new Map(entries(stored.filled)),
     copied: new Map(entries(stored.copied)),
     manual: new Map(entries(stored.manual).map(([id, fields]) => [id, new Set(fields.filter(field => FIELDS.includes(field)))])),
-    amrap: new Map(entries(stored.amrap))
+    amrap: new Map(entries(stored.amrap)),
+    results: new Map(Object.entries(stored.results ?? {}))
   };
 }

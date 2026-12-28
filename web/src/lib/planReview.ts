@@ -1,6 +1,6 @@
 import { api } from './api';
-import type { FinishPlanOption, FinishPlanPreview } from './finishPlanContract';
-import { applicableOptions, targetWorkoutsSummary } from './finishPlanSelection';
+import type { FinishPlanPreview } from './finishPlanContract';
+import { applicableOptions } from './finishPlanSelection';
 
 /// A workout finished on the watch whose plan changes still wait for an answer, with the finish screen's own offer.
 export type PlanReview = { workout: { id: string; name: string; startedAt: string }; preview: FinishPlanPreview };
@@ -42,9 +42,4 @@ export async function nextPlanQuestion(accountId: string, waiting: string[], set
   if (waiting.every(id => settled.has(id))) return null;
   const next = await api.nextPlanReview();
   return next && !settled.has(next.workout.id) && applicableOptions(next.preview.options).length > 0 ? next : null;
-}
-
-/// The later workouts a saved answer changed, for the message that confirms it.
-export function updatedWorkouts(options: FinishPlanOption[], selected: Record<string, string[]>): number {
-  return targetWorkoutsSummary(options.flatMap(option => option.targets.filter(target => selected[option.key]?.includes(target.id)))).count;
 }

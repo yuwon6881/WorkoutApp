@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import type { FinishPlanUpdate } from './useFinishPlanUpdate';
 import type { FinishPlanOption, FinishPlanTarget } from '../lib/finishPlanContract';
-import { applicableOptions, selectionPreview, targetWorkoutsSummary } from '../lib/finishPlanSelection';
+import { applicableOptions, targetWorkoutsSummary, updatedWorkouts } from '../lib/finishPlanSelection';
 import './ExerciseScopeOptions.css';
 import { CardFeedback } from './ui/CardFeedback';
 import {InlineError} from './ui/InlineError';
@@ -49,7 +49,7 @@ export function FinishPlanChoice({ update, disabled, titled = true }: {
 
   const items = applicableOptions(summary.options);
   if (items.length === 0) return null;
-  const affected = selectionPreview(summary.options, update.selected);
+  const affected = updatedWorkouts(summary.options, update.selected);
 
   return <fieldset className="exercise-scope-options finish-plan-choice" disabled={disabled} aria-label={titled ? undefined : 'Update future workouts?'}>
     {titled && <legend>Update future workouts?</legend>}
@@ -58,9 +58,9 @@ export function FinishPlanChoice({ update, disabled, titled = true }: {
         ids={update.selected[option.key] ?? []}
         choose={ids => update.select(option.key, ids)} />
     ))}
-    {affected.length > 0 && (
+    {affected > 0 && (
       <p className="finish-plan-summary" role="status">
-        {affected.length} future {affected.length === 1 ? 'workout' : 'workouts'} will be updated.
+        {affected} future {affected === 1 ? 'workout' : 'workouts'} will be updated.
       </p>
     )}
     {update.conflicts.length > 0 && <InlineError>
