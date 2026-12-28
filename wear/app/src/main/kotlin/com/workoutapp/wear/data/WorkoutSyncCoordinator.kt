@@ -69,14 +69,15 @@ class WorkoutSyncCoordinator(
                 remainingAfterAck = remaining
                 // Pause, resume and rest mutations finalize their rest generation and clamped deadline
                 // server-side; adopt them once the queue drains so later +30/-30/Skip send the server's
-                // generation and never double-buzz or keep a cleared rest alive.
-                val rest = if (operation.type in REST_AUTHORITATIVE_OPERATIONS) {
+                // generation and never double-buzz or keep a cleared rest alive. A set's answer says as much:
+                // the phone may have paused the workout, or started a later rest, before the set arrived.
+                val rest = if (operation.type in REST_AUTHORITATIVE_OPERATIONS || server.rest != null) {
                     RestSync.forAdoption(current, server, remaining, System.currentTimeMillis())
                 } else null
                 adoptedRest = rest
                 queueDrained = remaining.none { it.sessionId == server.id }
                 current.copy(
-                    session = SessionProjection.project(server, remaining),
+                    session = SessionProjection.project(server, remaining, current.session),
                     pendingFinish = remaining.any { it.type == "finish" },
                     restEndsAtEpochMs = if (rest != null) rest.deadlineMs else current.restEndsAtEpochMs,
                     restGeneration = if (rest != null) rest.generation else current.restGeneration,
@@ -84,17 +85,9 @@ class WorkoutSyncCoordinator(
                     restDurationMs = if (rest != null) rest.durationMs else current.restDurationMs
                 )
             }
-            if (operation.type == "resume") {
-                val nextRestOp = remainingAfterAck.firstOrNull { it.sessionId == server.id }
-                if (nextRestOp?.type == "rest") {
-                    val request = runCatching { gson.fromJson(nextRestOp.requestJson, JsonObject::class.java) }.getOrNull()
-                    if (request != null) {
-                        val mutationId = UUID.randomUUID().toString()
-                        request.addProperty("revision", server.revision)
-                        request.addProperty("mutationId", mutationId)
-                        SyncMergePolicy.addExpectedGeneration(request, server.rest?.generation)
-                        store.rewriteOperation(nextRestOp.sequence, mutationId, server.revision, request.toString(), gson.toJson(server))
-                    }
+            if (operation.type == "pause" || operation.type == "resume") {
+                SyncMergePolicy.renamedRest(server, remainingAfterAck)?.let { (next, request) ->
+                    store.rewriteOperation(next.sequence, next.id, next.revision, request.toString(), next.baselineJson)
                 }
             }
             if (adoptedRest != null && queueDrained) {
@@ -147,7 +140,7 @@ class WorkoutSyncCoordinator(
             val rest = if (adoptRemoteRest) RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis()) else null
             updatedRest = rest
             current.copy(
-                session = SessionProjection.project(remote, remaining),
+                session = SessionProjection.project(remote, remaining, current.session),
                 pendingFinish = remaining.any { it.type == "finish" },
                 conflictOperationId = null,
                 conflictSession = null,
@@ -250,7 +243,7 @@ class WorkoutSyncCoordinator(
         rebased.addProperty("revision", remote.revision)
         rebased.addProperty("mutationId", mutationId)
         store.rewriteOperation(operation.sequence, mutationId, remote.revision, rebased.toString(), gson.toJson(remote))
-        store.update { current, remaining -> current?.copy(session = SessionProjection.project(remote, remaining)) }
+        store.update { current, remaining -> current?.copy(session = SessionProjection.project(remote, remaining, current.session)) }
         return Step.Retry
     }
 
@@ -297,7 +290,7 @@ class WorkoutSyncCoordinator(
                 val rest = RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis())
                 adoptedRest = rest
                 current.copy(
-                    session = SessionProjection.project(remote, remaining),
+                    session = SessionProjection.project(remote, remaining, current.session),
                     pendingFinish = remaining.any { it.type == "finish" },
                     lastLoggedSetId = current.lastLoggedSetId?.takeUnless { forgetLoggedSet && it == operation.setId },
                     restEndsAtEpochMs = rest.deadlineMs,

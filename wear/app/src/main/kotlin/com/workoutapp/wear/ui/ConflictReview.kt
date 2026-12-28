@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -17,6 +18,9 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import com.google.gson.JsonParser
 import com.workoutapp.wear.data.PendingOperation
+import com.workoutapp.wear.data.SessionProjection
+import com.workoutapp.wear.data.WearGson
+import com.workoutapp.wear.data.WorkoutExercise
 import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.data.WorkoutSnapshot
@@ -37,13 +41,9 @@ fun ConflictReview(
     onStartPairing: () -> Unit
 ) {
     val remote = snapshot.conflictSession
-    val localSet = operation?.setId?.let { id -> snapshot.session.exercises.asSequence().flatMap { it.sets.asSequence() }.firstOrNull { it.id == id } }
-    val remoteSet = operation?.setId?.let { id -> remote?.exercises?.asSequence()?.flatMap { it.sets.asSequence() }?.firstOrNull { it.id == id } }
+    val (remoteSet, watchSet) = remember(snapshot, operation) { conflictSides(snapshot, operation) }
     val finishAlreadyDone = operation?.type == "finish" && remote?.active == false
-    val exercise = operation?.setId?.let { id -> snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == id } } }
-    val exerciseName = exercise?.name
-    val timed = exercise?.trackingMode == "duration"
-    val weightBasis = exercise?.weightBasis
+    val exerciseName = operation?.setId?.let { id -> snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == id } } }?.name
 
     val subtitle = if (finishAlreadyDone) "Finished in WorkoutApp" else exerciseName
     WearListScreen { spec ->
@@ -60,9 +60,13 @@ fun ConflictReview(
                 textAlign = TextAlign.Center
             )
         }
-        if (localSet != null || remoteSet != null) {
-            item { ComparisonCard("WorkoutApp", conflictSetLines(remoteSet, unit, snapshot.trackRir, timed, weightBasis), highlighted = false, spec = spec, scope = this) }
-            item { ComparisonCard("This watch", conflictSetLines(localSet, unit, snapshot.trackRir, timed, weightBasis), highlighted = true, spec = spec, scope = this) }
+        if (watchSet != null || remoteSet != null) {
+            // Said only where it is the difference: one side logged the set and the other took it back.
+            val showLogged = watchSet != null && remoteSet != null && watchSet.set.done != remoteSet.set.done
+            fun lines(side: ConflictSide?) = conflictSetLines(side?.set, unit, snapshot.trackRir, side?.exercise?.trackingMode == "duration",
+                side?.exercise?.weightBasis, side?.loadMode, showLogged)
+            item { ComparisonCard("WorkoutApp", lines(remoteSet), highlighted = false, spec = spec, scope = this) }
+            item { ComparisonCard("This watch", lines(watchSet), highlighted = true, spec = spec, scope = this) }
         } else if (remote != null) {
             val (remoteLines, watchLines) = conflictSessionLines(snapshot, operation, remote)
             item { ComparisonCard("WorkoutApp", remoteLines, highlighted = false, spec = spec, scope = this) }
@@ -162,14 +166,41 @@ private fun watchRestActionLabel(operation: PendingOperation): String {
     }
 }
 
-internal fun conflictSetLines(set: WorkoutSet?, unit: String, trackRir: Boolean, timed: Boolean, weightBasis: String? = null): ConflictLines {
+/** One version of the set in question, with the exercise it is entered under. */
+internal data class ConflictSide(val exercise: WorkoutExercise, val set: WorkoutSet) {
+    val loadMode: String get() = resolveLoadEntry(exercise, set, isWarmupSet(exercise, exercise.sets.indexOfFirst { it.id == set.id }))
+}
+
+/**
+ * WorkoutApp's version of the set and the one Keep watch would send. The second is read from the edit itself:
+ * the workout on screen also holds what was changed after it, which is not what is being asked about.
+ */
+internal fun conflictSides(snapshot: WorkoutSnapshot, operation: PendingOperation?): Pair<ConflictSide?, ConflictSide?> {
+    val setId = operation?.setId ?: return null to null
+    fun side(session: WorkoutSession?): ConflictSide? = session?.exercises?.firstNotNullOfOrNull { exercise ->
+        exercise.sets.firstOrNull { it.id == setId }?.let { ConflictSide(exercise, it) }
+    }
+    val asked = runCatching { WearGson.fromJson(operation.baselineJson, WorkoutSession::class.java) }.getOrNull()
+        ?.let { SessionProjection.project(it, listOf(operation)) }
+    return side(snapshot.conflictSession) to (side(asked) ?: side(snapshot.session))
+}
+
+internal fun conflictSetLines(
+    set: WorkoutSet?,
+    unit: String,
+    trackRir: Boolean,
+    timed: Boolean,
+    weightBasis: String? = null,
+    loadMode: String? = set?.resistanceMode,
+    showLogged: Boolean = false
+): ConflictLines {
     if (set == null) return ConflictLines(listOf("Set removed"))
     val load = set.weightKg?.let { kg ->
         val display = formatLoad(kgToDisplay(kg, unit))
         when {
-            set.resistanceMode == "added" && kg > 0.0 -> "+$display\u00A0$unit"
-            set.resistanceMode == "assistance" && kg > 0.0 -> "−$display\u00A0$unit"
-            set.resistanceMode == "external" && weightBasis == "per_side" -> "$display\u00A0$unit/side"
+            loadMode == "added" && kg > 0.0 -> "+$display\u00A0$unit"
+            loadMode == "assistance" && kg > 0.0 -> "−$display\u00A0$unit"
+            loadMode == "external" && weightBasis == "per_side" -> "$display\u00A0$unit/side"
             else -> "$display\u00A0$unit"
         }
     }
@@ -180,6 +211,8 @@ internal fun conflictSetLines(set: WorkoutSet?, unit: String, trackRir: Boolean,
     val main = listOfNotNull(listOfNotNull(performed, load).joinToString(" · ").ifEmpty { null }, shorthand)
         .distinct()
         .ifEmpty { listOf("Nothing entered") }
-    val extra = if (trackRir && !isTimed) listOf(set.rir?.let { "RIR\u00A0$it" } ?: "No RIR") else emptyList()
+    val effort = if (trackRir && !isTimed) set.rir?.let { "RIR\u00A0$it" } ?: "No RIR" else null
+    val logged = if (showLogged) (if (set.done) "Logged" else "Not\u00A0logged") else null
+    val extra = listOfNotNull(listOfNotNull(logged, effort).joinToString(" · ").ifEmpty { null }, logged).distinct()
     return ConflictLines(main, extra)
 }

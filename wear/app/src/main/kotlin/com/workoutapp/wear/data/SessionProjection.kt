@@ -1,23 +1,23 @@
 package com.workoutapp.wear.data
 
 import com.google.gson.JsonObject
-import java.time.Duration
-import java.time.Instant
-import kotlin.math.roundToLong
 
 /**
  * Replays queued watch edits over a server session so the screen shows what the lifter did even
  * before WorkoutApp confirms it. Every path that adopts a server copy goes through here; skipping it
  * would make a logged-but-unsynced set briefly read as not done.
+ *
+ * While an edit waits, the rest stays the one [local] holds, as the countdown beside it does
+ * ([RestSync.forAdoption]): Undo reads from it whose rest is running, and the next change which rest it replaces.
  */
 object SessionProjection {
     private val gson = WearGson
 
-    fun project(remote: WorkoutSession, operations: List<PendingOperation>): WorkoutSession {
+    fun project(remote: WorkoutSession, operations: List<PendingOperation>, local: WorkoutSession? = null): WorkoutSession {
         if (!remote.active) return remote
-        var session = remote
-        for (operation in operations.sortedBy { it.sequence }) {
-            if (operation.sessionId != remote.id) continue
+        val waiting = operations.filter { it.sessionId == remote.id }.sortedBy { it.sequence }
+        var session = if (waiting.isNotEmpty() && local?.id == remote.id) remote.copy(rest = local.rest) else remote
+        for (operation in waiting) {
             val request = runCatching { gson.fromJson(operation.requestJson, JsonObject::class.java) }.getOrNull() ?: continue
             session = when (operation.type) {
                 "set" -> applySet(session, operation.setId, request)
@@ -30,16 +30,10 @@ object SessionProjection {
         return session
     }
 
-    private fun applyResume(session: WorkoutSession, request: JsonObject): WorkoutSession {
-        val pausedAt = session.pausedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-        val resumedAt = request.get("occurredAt")?.asString?.let { runCatching { Instant.parse(it) }.getOrNull() }
-        val addedSeconds = if (pausedAt != null && resumedAt != null) {
-            (Duration.between(pausedAt, resumedAt).toMillis() / 1000.0).roundToLong().coerceAtLeast(0L)
-        } else {
-            0L
-        }
-        return session.copy(pausedAt = null, pausedSeconds = session.pausedSeconds + addedSeconds)
-    }
+    private fun applyResume(session: WorkoutSession, request: JsonObject): WorkoutSession = session.copy(
+        pausedAt = null,
+        pausedSeconds = session.pausedSeconds + pausedSecondsBetween(session.pausedAt, request.get("occurredAt")?.asString)
+    )
 
     private fun applySet(session: WorkoutSession, setId: String?, request: JsonObject): WorkoutSession {
         val exercise = session.exercises.firstOrNull { row -> row.sets.any { it.id == setId } } ?: return session

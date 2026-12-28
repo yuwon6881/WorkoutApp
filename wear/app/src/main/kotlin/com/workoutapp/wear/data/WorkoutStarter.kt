@@ -30,6 +30,9 @@ internal class WorkoutStarter(
     /** Call after the workout itself is shown or cleared, so the idle screen never loses its words as it leaves. */
     fun heard(answer: ActiveWorkoutResponse) {
         next.value = if (answer.session == null) UpNext(answer.next) else null
+        // An open workout answers the start that was still waiting. Kept, it would be asked for again when the
+        // same day comes round, and be refused as a workout already finished.
+        if (answer.session != null) attempt = null
     }
 
     fun forget() {

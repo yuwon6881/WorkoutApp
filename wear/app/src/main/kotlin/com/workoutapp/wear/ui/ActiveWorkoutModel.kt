@@ -143,9 +143,7 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         percentLoad = percentLoad,
         targetReps = if (manual) null else if (timed) timedTargetText(prescription) else targetRepsText(prescription),
         targetRir = if (!manual && snapshot.trackRir && !timed && !warmup) targetRirText(prescription) else null,
-        startingReps = if (manual) set?.reps else
-            (aim?.reps ?: set?.reps ?: set?.suggestion?.suggestedReps?.takeIf { it > 0 }
-                ?: prescription?.repMin?.takeIf { it > 0 } ?: MIN_REPS).coerceIn(MIN_REPS, MAX_REPS),
+        startingReps = if (manual) set?.reps else startingReps(set, aim, prescription),
         startingLoad = startingLoadKg?.let { kgToDisplay(it, unit) },
         suggestedLoad = if (!manual) set?.suggestion?.suggestedLoadKg?.takeIf { set.weightKg == null }?.let { kgToDisplay(it, unit) } else null,
         carriedLoad = carriedKg?.let { kgToDisplay(it, unit) },
@@ -171,6 +169,17 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         awaitingExercises = awaitingExercises(snapshot.session),
         manualEntry = manual
     )
+}
+
+/**
+ * The reps a set opens with, or null where nobody has said: a set for as many as possible, or one the plan gives
+ * no reps. Those are asked for before the set is logged; a number made up here would be saved as performed.
+ */
+private fun startingReps(set: WorkoutSet?, aim: AimedInputs?, prescription: SetPrescription?): Int? {
+    val known = aim?.reps ?: set?.reps
+    val planned = if (LiveAim.hasOpenReps(prescription)) null
+        else set?.suggestion?.suggestedReps?.takeIf { it > 0 } ?: prescription?.repMin?.takeIf { it > 0 }
+    return (known ?: planned)?.coerceIn(MIN_REPS, MAX_REPS)
 }
 
 private fun upcomingWorkingLoadKg(exercise: WorkoutExercise, snapshot: WorkoutSnapshot): Double? {
@@ -395,7 +404,7 @@ private fun rirFrom(rir: String?, rpe: Double?): String? =
             }
         }
 
-private fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {
+internal fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {
     val set = exercise.sets.getOrNull(index) ?: return false
     return set.warmup || exercise.prescription.getOrNull(index)?.warmup == true
 }
@@ -442,15 +451,9 @@ fun undoableSet(snapshot: WorkoutSnapshot): UndoableSet? {
     val exercise = snapshot.session.exercises.firstOrNull { row -> row.sets.any { it.id == setId } } ?: return null
     val set = exercise.sets.first { it.id == setId }
     if (!set.done) return null
-    val load = set.weightKg?.let { kg ->
-        val display = formatLoad(kgToDisplay(kg, snapshot.unit))
-        when {
-            set.resistanceMode == "added" && kg > 0.0 -> "+$display ${snapshot.unit}"
-            set.resistanceMode == "assistance" && kg > 0.0 -> "−$display ${snapshot.unit}"
-            set.resistanceMode == "external" && exercise.weightBasis == "per_side" -> "$display ${snapshot.unit}/side"
-            else -> "$display ${snapshot.unit}"
-        }
-    }
+    // As the load was entered: the server marks a warm-up of any exercise "bodyweight".
+    val mode = resolveLoadEntry(exercise, set, isWarmupSet(exercise, exercise.sets.indexOf(set)))
+    val load = set.weightKg?.let { formatSignedUnitLoad(kgToDisplay(it, snapshot.unit), mode, exercise.weightBasis, snapshot.unit) }
     val summary = listOfNotNull(set.reps?.let { plural(it, "rep") }, set.durationSeconds?.let(::formatSetSeconds), load).joinToString(" · ").ifEmpty { "Logged set" }
     return UndoableSet(exercise.name, summary)
 }

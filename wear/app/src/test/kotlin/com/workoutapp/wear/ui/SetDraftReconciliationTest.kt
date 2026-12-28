@@ -2,6 +2,9 @@ package com.workoutapp.wear.ui
 
 import com.workoutapp.wear.data.PendingOperation
 import com.workoutapp.wear.data.SessionRest
+import com.workoutapp.wear.data.WearGson
+import com.workoutapp.wear.data.WorkoutExercise
+import com.workoutapp.wear.data.WorkoutSession
 import com.workoutapp.wear.data.WorkoutSet
 import com.workoutapp.wear.ui.FakeWorkouts.snapshot
 import org.junit.Assert.assertEquals
@@ -55,6 +58,37 @@ class SetDraftReconciliationTest {
         val empty = conflictSetLines(WorkoutSet(), "kg", true, false)
         assertEquals(listOf("Nothing entered"), empty.main)
         assertEquals(listOf("No RIR"), empty.extra)
+    }
+
+    @Test
+    fun setConflictComparesTheEditInQuestionAndSaysWhichSideIsLogged() {
+        val base = snapshot().session
+        val setId = base.exercises.first().sets[1].id
+        fun WorkoutSession.with(change: (WorkoutSet) -> WorkoutSet) = copy(exercises = exercises.map { exercise ->
+            exercise.copy(sets = exercise.sets.map { if (it.id == setId) change(it) else it })
+        })
+        val undo = PendingOperation(1, "op-undo", "set", base.id, setId, 7,
+            """{"weightKg":80.0,"reps":8,"rir":"2","done":false}""", WearGson.toJson(base), "2026-09-25T10:00:00Z", true)
+        // Logged again with other values after the undo that WorkoutApp questions.
+        val shown = snapshot(session = base.with { it.copy(reps = 5, done = true) }, conflictOperationId = "op-undo",
+            conflictSession = base.with { it.copy(reps = 9, done = true) })
+
+        val (app, watch) = conflictSides(shown, undo)
+
+        assertEquals(9, app?.set?.reps)
+        assertEquals("What Keep watch would send", 8, watch?.set?.reps)
+        assertEquals(false, watch?.set?.done)
+        val lines = conflictSetLines(watch?.set, "kg", true, false, showLogged = true)
+        assertEquals(listOf("Not\u00A0logged · RIR\u00A02", "Not\u00A0logged"), lines.extra)
+        assertEquals(listOf("Logged"), conflictSetLines(app?.set, "kg", false, false, showLogged = true).extra)
+    }
+
+    @Test
+    fun conflictNamesAWarmupLoadAsItWasEntered() {
+        val set = WorkoutSet(id = "w1", weightKg = 20.0, reps = 8, warmup = true, resistanceMode = "bodyweight")
+        val side = ConflictSide(WorkoutExercise(id = "press", name = "Chest Press", weightBasis = "per_side", sets = listOf(set)), set)
+        assertEquals("external", side.loadMode)
+        assertEquals("8\u00A0reps · 20\u00A0kg/side", conflictSetLines(set, "kg", false, false, "per_side", side.loadMode).main.first())
     }
 
     @Test

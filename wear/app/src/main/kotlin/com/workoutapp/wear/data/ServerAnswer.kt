@@ -18,8 +18,9 @@ internal object ServerAnswer {
         val message = json?.get("message")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
         val ours = when {
             message != null -> true
-            // WorkoutApp always says why it cannot answer right now; an empty one is the host's.
-            body.isBlank() -> status !in HOST_FAILURES
+            // WorkoutApp always says why it cannot answer right now, ends a pairing or lets go of a workout.
+            // An empty one of those is the host's, or a route this server does not have.
+            body.isBlank() -> status !in EXPLAINED && status !in HOST_FAILURES
             // A 404 lets go of a workout or a pairing, so another service's JSON is not enough for it.
             else -> json != null && status != 404
         }
@@ -36,5 +37,6 @@ internal object ServerAnswer {
     private fun String.asJsonObject(): JsonObject? =
         runCatching { JsonParser.parseString(this) }.getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
 
+    private val EXPLAINED = setOf(401, 403, 404, 429)
     private val HOST_FAILURES = 502..504
 }

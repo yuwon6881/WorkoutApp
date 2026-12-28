@@ -73,19 +73,15 @@ class WorkoutOutageTest {
 
     @Test
     fun `a workout WorkoutApp itself says is gone is still released with its values`() = runBlocking {
-        listOf(json(404, """{"message":"This workout is no longer active in WorkoutApp."}"""), LocalAnswer(404, null, "")).forEach { gone ->
-            store.close()
-            openStore()
-            queueWorkout()
-            server.answer = { gone }
+        queueWorkout()
+        server.answer = { json(404, """{"message":"This workout is no longer active in WorkoutApp."}""") }
 
-            val outcome = coordinator().syncPending()
+        val outcome = coordinator().syncPending()
 
-            assertFalse(outcome.pending)
-            assertTrue(store.pendingOperations().isEmpty())
-            assertNull(store.readSnapshot())
-            assertTrue(store.notice.value.orEmpty().contains("Not saved"))
-        }
+        assertFalse(outcome.pending)
+        assertTrue(store.pendingOperations().isEmpty())
+        assertNull(store.readSnapshot())
+        assertTrue(store.notice.value.orEmpty().contains("Not saved"))
     }
 
     @Test
@@ -215,6 +211,10 @@ class WorkoutOutageTest {
             "a proxy refusing access" to html(403),
             "a bad gateway page" to html(502),
             "an empty unavailable answer" to LocalAnswer(503, null, ""),
+            // WorkoutApp gives its reason with each of these; without one, something else answered.
+            "an empty missing answer" to LocalAnswer(404, null, ""),
+            "an empty refusal" to LocalAnswer(401, null, ""),
+            "an empty busy answer" to LocalAnswer(429, null, ""),
             "a plain text timeout" to LocalAnswer(504, "text/plain", "upstream request timeout"),
             "a host's own JSON 404" to json(404, """{"error":{"code":"404","message":"The page could not be found"}}""")
         )

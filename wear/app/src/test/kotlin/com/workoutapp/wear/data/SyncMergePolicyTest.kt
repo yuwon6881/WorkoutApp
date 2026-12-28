@@ -142,6 +142,45 @@ class SyncMergePolicyTest {
     }
 
     @Test
+    fun `a set ends the rest it was logged in, never one started elsewhere since`() {
+        val mine = SessionRest(generation = "gen-watch", status = "running", deadlineUtc = "2026-09-25T10:02:00Z")
+        val baseline = session().copy(rest = mine)
+        fun lastSet(expected: String) = setOperation(baseline).let { it.copy(requestJson = it.requestJson.dropLast(1) +
+            ""","rest":{"action":"skip","generation":"x","expectedGeneration":"$expected"}}""") }
+
+        val same = SyncMergePolicy.rebaseSet(lastSet("gen-watch"), baseline.copy(revision = 5))!!
+        assertEquals("skip", same["rest"].asJsonObject["action"].asString)
+        val replaced = SyncMergePolicy.rebaseSet(lastSet("gen-watch"), baseline.copy(revision = 5, rest = mine.copy(generation = "gen-phone")))!!
+        assertFalse(replaced.has("rest"))
+        assertEquals(9, replaced["reps"].asInt)
+    }
+
+    @Test
+    fun `the next change to a rest follows the name the server gave it`() {
+        val baseline = session()
+        val server = baseline.copy(rest = SessionRest(generation = "gen-server", status = "paused", pausedRemainingMs = 40_000))
+        val plainSet = setOperation(baseline).copy(sequence = 2)
+        val skip = plainSet.copy(sequence = 3, type = "rest", setId = null, requestJson = """{"action":"skip","expectedGeneration":"gen-old"}""")
+
+        // A set that only carries values stands between them and changes nothing about the rest.
+        val (operation, request) = SyncMergePolicy.renamedRest(server, listOf(skip, plainSet))!!
+        assertEquals(3L, operation.sequence)
+        assertEquals("gen-server", request["expectedGeneration"].asString)
+
+        val startsOwn = plainSet.copy(requestJson = plainSet.requestJson.dropLast(1) + ""","rest":{"action":"start","seconds":90}}""")
+        assertNull(SyncMergePolicy.renamedRest(server, listOf(startsOwn, skip)))
+        assertNull(SyncMergePolicy.renamedRest(server, listOf(plainSet.copy(type = "resume", setId = null), skip)))
+    }
+
+    @Test
+    fun `a finish is not held for review over a pause written with other digits`() {
+        val baseline = session().copy(pausedAt = "2026-09-25T10:05:00.120Z")
+        val finish = setOperation(baseline).copy(type = "finish", setId = null, requestJson = """{"finishedAt":"2026-09-25T10:10:00Z"}""")
+        assertNotNull(SyncMergePolicy.rebaseFinish(finish, baseline.copy(revision = 6, pausedAt = "2026-09-25T10:05:00.12Z")))
+        assertNull(SyncMergePolicy.rebaseFinish(finish, baseline.copy(revision = 6, pausedAt = "2026-09-25T10:06:00Z")))
+    }
+
+    @Test
     fun `pause replay rebases only while server pause state still matches its baseline`() {
         val baseline = session()
         val operation = PendingOperation(

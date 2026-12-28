@@ -117,44 +117,49 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             repository.screenSeen()
             var waitFailures = 0
-            while (true) {
-                paired = repository.isPaired()
-                if (paired && !busy) {
-                    try {
-                        repository.refresh()
-                        refreshFailures = 0
-                        refreshError = null
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        refreshFailures++
-                        paired = repository.isPaired()
-                        unreachable = FailureText.isOutage(failure)
-                        // One lost request is everyday on a watch and is asked again at once. An outage is only
-                        // ever the quiet offline sign; a refusal is said once, and the set's own line comes back.
-                        if (!unreachable && (!paired || refreshFailures == FAILURES_BEFORE_SAYING)) {
-                            refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.")
+            try {
+                while (true) {
+                    paired = repository.isPaired()
+                    if (paired && !busy) {
+                        try {
+                            repository.refresh()
+                            refreshFailures = 0
+                            refreshError = null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            refreshFailures++
+                            paired = repository.isPaired()
+                            unreachable = FailureText.isOutage(failure)
+                            // One lost request is everyday on a watch and is asked again at once. An outage is only
+                            // ever the quiet offline sign; a refusal is said once, and the set's own line comes back.
+                            if (!unreachable && (!paired || refreshFailures == FAILURES_BEFORE_SAYING)) {
+                                refreshError = FailureText.of(failure, "Couldn't refresh. Showing saved data.")
+                            }
                         }
                     }
+                    if (!paired) refreshFailures = 0
+                    if (refreshFailures > 0 || !paired) {
+                        delay(if (paired) failedRefreshDelayMs(refreshFailures) else UNPAIRED_CHECK_INTERVAL_MS)
+                        continue
+                    }
+                    try {
+                        // Nothing moved and the settings stand: keep waiting. A server that does not vouch for the
+                        // settings is read in full now and then, for what it leaves out (units, rest length).
+                        do { val changed = repository.awaitChange(CHANGE_WAIT_MS) } while (!changed && repository.settingsStand)
+                        waitFailures = 0
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // The refresh that follows says whether WorkoutApp can be reached. A wait that keeps failing
+                        // while those reads succeed must not turn into asking about once a second.
+                        waitFailures++
+                        delay(unheldWaitDelayMs(waitFailures))
+                    }
                 }
-                if (!paired) refreshFailures = 0
-                if (refreshFailures > 0 || !paired) {
-                    delay(if (paired) failedRefreshDelayMs(refreshFailures) else UNPAIRED_CHECK_INTERVAL_MS)
-                    continue
-                }
-                try {
-                    // Nothing moved and the settings stand: keep waiting. A server that does not vouch for the
-                    // settings is read in full now and then, for what it leaves out (units, rest length).
-                    do { val changed = repository.awaitChange(CHANGE_WAIT_MS) } while (!changed && repository.settingsStand)
-                    waitFailures = 0
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // The refresh that follows says whether WorkoutApp can be reached. A wait that keeps failing
-                    // while those reads succeed must not turn into asking about once a second.
-                    waitFailures++
-                    delay(unheldWaitDelayMs(waitFailures))
-                }
+            } finally {
+                // Dimmed or gone; by now the wait above has ended.
+                repository.screenLeft()
             }
         }
     }
@@ -238,8 +243,9 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     }
 
     // A sync notice explains something that happened out of sight, so it stays until it has been on screen.
-    LaunchedEffect(notice, lifecycleOwner) {
-        if (notice == null) return@LaunchedEffect
+    LaunchedEffect(notice, lifecycleOwner, ambient) {
+        // The dimmed screen lies over the notice while the app still counts as in front.
+        if (notice == null || ambient) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             delay(NOTICE_VISIBLE_MS)
             repository.clearNotice()
@@ -286,7 +292,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
                         pairingCode = pairingCode,
                         pairingChecking = pairingChecking,
                         busy = busy,
-                        message = message,
+                        message = shownMessage,
                         error = shownError,
                         onResolve = { keepWatch -> runAction { repository.resolveConflict(keepWatch) } },
                         onStartPairing = { startPairing(null) }

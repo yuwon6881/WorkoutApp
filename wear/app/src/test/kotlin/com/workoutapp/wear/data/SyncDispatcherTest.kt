@@ -31,6 +31,8 @@ class SyncDispatcherTest {
             val idle = Executor { }
             WorkManager.initialize(context, Configuration.Builder().setExecutor(idle).setTaskExecutor(Executors.newSingleThreadExecutor()).build())
         }
+        // The queue belongs to the process, so work an earlier test left would be kept in place of this one's.
+        WorkManager.getInstance(context).cancelUniqueWork(SyncDispatcher.SYNC_WORK).result.get()
         dispatcher = SyncDispatcher(context) { }
     }
 
@@ -59,6 +61,31 @@ class SyncDispatcherTest {
     private fun await(done: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
         while (!done() && System.currentTimeMillis() < until) Thread.sleep(10)
+    }
+
+    @Test
+    fun `an edit is backed by work before its send ends, and the work goes once it is sent`() {
+        val answer = CompletableDeferred<Unit>()
+        lateinit var sending: SyncDispatcher
+        sending = SyncDispatcher(context) { answer.await(); sending.markSettled() }
+
+        sending.sendNow()
+
+        val net = WorkManager.getInstance(context).getWorkInfosForUniqueWork(SyncDispatcher.SYNC_WORK).get().single { !it.state.isFinished }
+        assertEquals("It stays out of the direct send's way", 30_000L, net.initialDelayMillis)
+        answer.complete(Unit)
+        await { WorkManager.getInstance(context).getWorkInfoById(net.id).get()?.state == WorkInfo.State.CANCELLED }
+        assertEquals(WorkInfo.State.CANCELLED, WorkManager.getInstance(context).getWorkInfoById(net.id).get()?.state)
+    }
+
+    @Test
+    fun `the worker that empties the queue is not cancelled by its own success`() {
+        val sending = SyncDispatcher(context) { CompletableDeferred<Unit>().await() }
+        sending.sendNow()
+        val net = queued()
+        sending.markSettled(fromWorker = true)
+        Thread.sleep(100)
+        assertEquals(net, queued())
     }
 
     @Test

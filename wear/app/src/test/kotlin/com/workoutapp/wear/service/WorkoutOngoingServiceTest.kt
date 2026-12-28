@@ -290,6 +290,63 @@ class WorkoutOngoingServiceTest {
     }
 
     @Test
+    fun `the watch stays awake until rest complete is taken down`() {
+        store.saveSnapshot(snapshot(restEndsAt = now() + 50, generation = "rest"))
+        val controller = newService()
+        dispatch(controller, 1)
+        val alert = restAlert(controller)
+        // Nobody has touched the workout for longer than a change alone keeps the watch awake.
+        WorkoutOngoingService::class.java.getDeclaredField("changedAtMs").apply { isAccessible = true }
+            .setLong(controller.get(), SystemClock.elapsedRealtime() - 600_000)
+        Thread.sleep(80)
+        alert.run()
+        assertEquals("Rest complete • Tap to return", chipText())
+        assertTrue(latestWakeLock().isHeld)
+    }
+
+    @Test
+    fun `allowing notifications shows the workout again though nothing in it changed`() {
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
+        val controller = newService()
+        dispatch(controller, 1)
+        val application = Shadows.shadowOf(RuntimeEnvironment.getApplication())
+        while (application.nextStartedService != null) Unit
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+
+        WorkoutOngoingService.start(context, "Test workout")
+        idle()
+        assertNull("An unchanged workout is not posted again", application.nextStartedService)
+
+        WorkoutOngoingService.showAgain(context, "Test workout")
+        controller.withIntent(requireNotNull(application.nextStartedService)).startCommand(0, 2)
+        assertEquals("Workout active • Tap to return", chipText())
+    }
+
+    @Test
+    fun `a start that arrives after its workout is gone ends itself`() {
+        store.clearAll()
+        val controller = newService()
+        dispatch(controller, 7)
+        assertTrue(Shadows.shadowOf(controller.get()).isStoppedBySelf)
+        assertEquals(7, Shadows.shadowOf(controller.get()).stopSelfId)
+    }
+
+    @Test
+    fun `the dimmed screen hands the wait for the phone to the service at once`() {
+        store.saveSnapshot(snapshot(restEndsAt = null, generation = null))
+        val controller = newService()
+        dispatch(controller, 1)
+        (privateField(controller, "pollJob") as kotlinx.coroutines.Job).cancel()
+        @Suppress("UNCHECKED_CAST")
+        val changed = privateField(controller, "changed") as kotlinx.coroutines.channels.Channel<Unit>
+        changed.tryReceive()
+
+        WorkoutOngoingService.screenLeft()
+
+        assertTrue(changed.tryReceive().isSuccess)
+    }
+
+    @Test
     fun `a set that starts no rest takes rest complete off the chip at once`() {
         store.saveSnapshot(snapshot(restEndsAt = now() + 50, generation = "rest"))
         val controller = newService()

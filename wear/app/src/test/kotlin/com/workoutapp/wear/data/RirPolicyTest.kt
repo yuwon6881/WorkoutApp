@@ -21,6 +21,14 @@ class RirPolicyTest {
         assertNull(RirPolicy.normalize("2", warmup = true))
     }
 
+    @Test
+    fun `effort nobody could see is left as the set holds it, and a warm-up has none`() {
+        val set = WorkoutSet(rpe = 7.5)
+        assertEquals(null to 7.5, RirPolicy.effort(set, "3", warmup = false, tracked = false))
+        assertEquals("3" to 7.0, RirPolicy.effort(set, "3", warmup = false, tracked = true))
+        assertEquals(null to null, RirPolicy.effort(set, "3", warmup = true, tracked = false))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `unknown RIR choices are rejected`() {
         RirPolicy.normalize("6", warmup = false)

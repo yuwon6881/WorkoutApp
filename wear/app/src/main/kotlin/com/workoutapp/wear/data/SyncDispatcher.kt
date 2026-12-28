@@ -8,8 +8,10 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.workoutapp.wear.worker.WorkoutSyncWorker
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,15 +31,21 @@ internal class SyncDispatcher(private val context: Context, private val send: su
     private val turn = Mutex()
     /** A send that has not started yet takes every edit queued before it does, so one waiting is enough. */
     private val waiting = AtomicBoolean()
+    /** The work put down beside a direct send, in case the app is closed before that send ends. */
+    private val net = AtomicReference<UUID?>()
 
     /**
      * Call after every local edit. It is sent directly once, so it never waits behind an old backoff, and
      * background work is left alone: restarting it for each edit had a busy server asked again without a pause.
      * Edits made while another is being sent share the next send, so a few quick taps on a lost connection
      * cost one more attempt and not a timeout each.
+     *
+     * Work is put down before the send starts, late enough to stay out of its way: a watch that closes the app
+     * mid-send would otherwise keep the edit, a finish included, until the app is opened again.
      */
     fun sendNow() {
         if (!waiting.compareAndSet(false, true)) return
+        net.set(schedule(ExistingWorkPolicy.KEEP, NET_DELAY_SECONDS))
         scope.launch {
             turn.withLock {
                 waiting.set(false)
@@ -72,20 +80,27 @@ internal class SyncDispatcher(private val context: Context, private val send: su
      */
     fun retryingInWorker() { settled = false }
 
-    /** Call when nothing is left to send. */
-    fun markSettled() { settled = true }
+    /** Call when nothing is left to send. The worker ends by itself; cancelling it there would cut it short. */
+    fun markSettled(fromWorker: Boolean = false) {
+        settled = true
+        val unused = net.getAndSet(null) ?: return
+        if (!fromWorker) WorkManager.getInstance(context).cancelWorkById(unused)
+    }
 
-    private fun schedule(policy: ExistingWorkPolicy) {
+    private fun schedule(policy: ExistingWorkPolicy, delaySeconds: Long = 0L): UUID {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = OneTimeWorkRequestBuilder<WorkoutSyncWorker>()
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, SYNC_BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(SYNC_WORK, policy, request)
+        return request.id
     }
 
     internal companion object {
         const val SYNC_WORK = "workout-wear-sync"
         private const val SYNC_BACKOFF_SECONDS = 15L
+        private const val NET_DELAY_SECONDS = 30L
     }
 }

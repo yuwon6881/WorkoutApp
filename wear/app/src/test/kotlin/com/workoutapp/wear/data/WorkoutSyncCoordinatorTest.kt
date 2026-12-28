@@ -213,6 +213,44 @@ class WorkoutSyncCoordinatorTest {
     }
 
     @Test
+    fun `a set that reaches a paused workout takes the pause and its held rest`() = runBlocking {
+        val server = session()
+        val local = patchSession(server, "set-1", 65.0, 9).copy(rest = SessionRest(generation = "gen-watch", status = "running"))
+        val store = WorkoutStore(context)
+        store.enqueue(
+            local.toSnapshot().copy(restEndsAtEpochMs = System.currentTimeMillis() + 90_000L, restGeneration = "gen-watch", restDurationMs = 90_000L),
+            setOperation("set-while-paused", "set-1", server, 65.0, 9, sequence = 0)
+        )
+        val paused = server.copy(pausedAt = "2026-09-25T10:05:00Z",
+            rest = SessionRest(generation = "gen-watch", status = "paused", pausedRemainingMs = 88_000, durationMs = 90_000))
+
+        WorkoutSyncCoordinator(context, store, FakeWorkoutGateway(paused)).syncPending()
+
+        val after = store.readSnapshot()!!
+        assertNull(after.restEndsAtEpochMs)
+        assertEquals(88_000L, after.pausedRestRemainingMs)
+        store.close()
+    }
+
+    @Test
+    fun `projection keeps the watch's own rest while an edit waits and takes the server's once none does`() {
+        val mine = SessionRest(generation = "gen-watch", status = "running", originDeviceId = "watch")
+        val server = session().copy(rest = SessionRest(generation = "gen-old", status = "running", originDeviceId = "phone"))
+        val local = server.copy(rest = mine)
+        val waiting = setOperation("waiting", "set-1", server, 65.0, 9, sequence = 1)
+
+        assertEquals(mine, SessionProjection.project(server, listOf(waiting), local).rest)
+        assertEquals(server.rest, SessionProjection.project(server, emptyList(), local).rest)
+    }
+
+    @Test
+    fun `a resume counts its pause to the second the server does`() {
+        assertEquals(61L, pausedSecondsBetween("2026-09-25T10:05:00Z", "2026-09-25T10:06:00.600Z"))
+        assertEquals(60L, pausedSecondsBetween("2026-09-25T10:05:00Z", "2026-09-25T10:06:00.400Z"))
+        assertEquals(0L, pausedSecondsBetween(null, "2026-09-25T10:06:00Z"))
+    }
+
+    @Test
     fun `acknowledging a rest shorten that cleared on the server clears the watch rest`() = runBlocking {
         val runningServer = session().copy(
             rest = SessionRest(generation = "gen-1", status = "running", deadlineUtc = "2026-09-25T10:05:00Z", durationMs = 90_000L)

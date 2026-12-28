@@ -29,8 +29,33 @@ object SyncMergePolicy {
                 if (!sameWeight) return null
             } else if (remoteValue != baseValue) return null
         }
+        // The last set, or an undo, ends the rest that was running here. One started elsewhere since then is not that rest.
+        val rest = embeddedRest(request)
+        if (rest != null && action(rest) == "skip" && replacedGeneration(rest, baselineSession) != remote.rest?.generation) request.remove("rest")
         return request
     }
+
+    /**
+     * The next queued change to the rest, naming it as [server] does after a pause or resume: the server gives a
+     * rest a new name each time, and a change that names the old one is let go as meant for another rest.
+     * Null when nothing queued changes that rest, or a set starts one of its own first.
+     */
+    fun renamedRest(server: WorkoutSession, remaining: List<PendingOperation>): Pair<PendingOperation, JsonObject>? {
+        for (operation in remaining.filter { it.sessionId == server.id }.sortedBy { it.sequence }) {
+            val request = readRequest(operation) ?: continue
+            val change = if (operation.type == "rest") request else embeddedRest(request)
+            // The pause or resume after this one names the rest again once it is saved.
+            if (operation.type == "pause" || operation.type == "resume" || (change != null && action(change) == "start")) return null
+            if (change == null) continue
+            addExpectedGeneration(change, server.rest?.generation)
+            return operation to request
+        }
+        return null
+    }
+
+    private fun embeddedRest(request: JsonObject): JsonObject? = request.get("rest")?.takeIf { it.isJsonObject }?.asJsonObject
+
+    private fun action(rest: JsonObject): String? = rest.get("action")?.takeUnless { it.isJsonNull }?.asString
 
     /** True for values typed into a set that was not logged; taking a logged set back is not one. */
     fun isDraft(operation: PendingOperation): Boolean = operation.type == "set" &&
@@ -49,7 +74,7 @@ object SyncMergePolicy {
         }
         "pause" -> remote.pausedAt != null
         "resume" -> remote.pausedAt == null
-        "rest" -> readBaseline(operation)?.let { replacedGeneration(operation, it) != remote.rest?.generation } ?: false
+        "rest" -> readBaseline(operation)?.let { replacedGeneration(readRequest(operation), it) != remote.rest?.generation } ?: false
         else -> false
     }
 
@@ -102,6 +127,8 @@ object SyncMergePolicy {
         return session.copy(
             revision = baseline.revision,
             rest = baseline.rest,
+            // The server writes the same moment with other digits.
+            pausedAt = if (sameInstant(session.pausedAt, baseline.pausedAt)) baseline.pausedAt else session.pausedAt,
             bodyWeight = baseline.bodyWeight,
             activeExerciseId = baseline.activeExerciseId,
             activeExerciseUpdatedAt = baseline.activeExerciseUpdatedAt,
@@ -119,7 +146,7 @@ object SyncMergePolicy {
     fun rebaseRest(operation: PendingOperation, remote: WorkoutSession): JsonObject? {
         if (!remote.active) return null
         val baseline = readBaseline(operation) ?: return null
-        if (replacedGeneration(operation, baseline) != remote.rest?.generation) return null
+        if (replacedGeneration(readRequest(operation), baseline) != remote.rest?.generation) return null
         return readRequest(operation)?.apply { addExpectedGeneration(this, remote.rest?.generation) }
     }
 
@@ -133,8 +160,8 @@ object SyncMergePolicy {
      * The rest this change was made on. The request names it; the baseline's copy can be older, because
      * a refresh behind a queued set takes the server's workout while the watch keeps its own rest.
      */
-    private fun replacedGeneration(operation: PendingOperation, baseline: WorkoutSession): String? {
-        val expected = readRequest(operation)?.get("expectedGeneration") ?: return baseline.rest?.generation
+    private fun replacedGeneration(change: JsonObject?, baseline: WorkoutSession): String? {
+        val expected = change?.get("expectedGeneration") ?: return baseline.rest?.generation
         return if (expected.isJsonNull) null else expected.asString
     }
 

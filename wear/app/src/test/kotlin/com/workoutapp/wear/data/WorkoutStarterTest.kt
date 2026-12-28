@@ -85,6 +85,16 @@ class WorkoutStarterTest {
     }
 
     @Test
+    fun `a start whose answer was lost is over once its workout is seen open`() {
+        assertThrows(IOException::class.java) { start { throw IOException("reset") } }
+        starter.heard(open)
+        // The same day is next again later: asked as the old start, it would be refused as already finished.
+        starter.heard(ActiveWorkoutResponse(next = upper))
+        start { open }
+        assertEquals(listOf("attempt-1", "attempt-2"), asked.map { it.second })
+    }
+
+    @Test
     fun `a workout already open elsewhere is joined`() {
         assertEquals("other", start(open = "other") { throw ApiFailure(409, "Finish or discard your current workout before starting another.") })
     }

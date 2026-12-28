@@ -45,6 +45,32 @@ class ActiveWorkoutModelTest {
     }
 
     @Test
+    fun repsNobodyStatedAreAskedForInsteadOfMadeUp() {
+        fun model(plan: SetPrescription?, set: WorkoutSet = WorkoutSet(id = "s1")) = activeSetModel(snapshot(
+            session = WorkoutSession(exercises = listOf(WorkoutExercise(id = "dip", name = "Dip", prescription = listOfNotNull(plan), sets = listOf(set)))),
+            activeExerciseId = "dip"
+        ))
+        val open = model(SetPrescription(repMin = 1, repMax = 1, repsText = "AMRAP"))
+        assertNull(open.startingReps)
+        assertEquals("AMRAP", open.targetReps)
+        assertEquals(SetAction.EnterReps, setAction(open, paused = false, allLogged = false))
+        assertNull("A set added without a plan", model(null).startingReps)
+        assertNull("A plan that gives no reps", model(SetPrescription(repMin = 0, repMax = 0)).startingReps)
+        assertEquals("Reps typed on the phone", 12, model(SetPrescription(repsText = "AMRAP"), WorkoutSet(id = "s1", reps = 12)).startingReps)
+        assertEquals("A printed number is a target", 8, model(SetPrescription(repMin = 8, repMax = 8, repsText = "8+ AMRAP")).startingReps)
+    }
+
+    @Test
+    fun undoNamesTheLoadAsItWasEntered() {
+        fun undo(exercise: WorkoutExercise) = undoableSet(snapshot(
+            session = WorkoutSession(exercises = listOf(exercise)), activeExerciseId = exercise.id
+        ).copy(lastLoggedSetId = "s1"))?.summary
+        val warmup = WorkoutSet(id = "s1", weightKg = 20.0, reps = 8, done = true, warmup = true, resistanceMode = "bodyweight")
+        assertEquals("8 reps · 20 kg/side", undo(WorkoutExercise(id = "press", name = "Chest Press", weightBasis = "per_side", sets = listOf(warmup))))
+        assertEquals("8 reps · −20 kg", undo(WorkoutExercise(id = "dip", name = "Assisted Dip", loadModel = "full_bodyweight", sets = listOf(warmup))))
+    }
+
+    @Test
     fun externalWarmupWithServerBodyweightMarkerStaysEditable() {
         val warmupExercise = WorkoutExercise(
             id = "squat",
@@ -276,7 +302,7 @@ class ActiveWorkoutModelTest {
         val added = WorkoutSession(exercises = listOf(WorkoutExercise(id = "row", name = "Row", sets = listOf(WorkoutSet(id = "row-1")))))
         val withSet = activeSetModel(snapshot(session = added, activeExerciseId = "row"))
         assertFalse(withSet.awaitingExercises)
-        assertEquals(SetAction.Log, setAction(withSet, paused = false, allLogged = false))
+        assertEquals(SetAction.EnterReps, setAction(withSet, paused = false, allLogged = false))
     }
 
     @Test

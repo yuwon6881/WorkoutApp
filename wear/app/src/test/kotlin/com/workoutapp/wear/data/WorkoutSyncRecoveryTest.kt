@@ -357,6 +357,18 @@ class WorkoutSyncRecoveryTest {
     }
 
     @Test
+    fun `a time the phone corrected replaces the one the watch timer stopped at`() {
+        val held = session(revision = 4).withSet("s1") { it.copy(durationSeconds = 40) }.withSet("s2") { it.copy(durationSeconds = 40) }
+        val stopped = SetTimerSnapshot(stoppedSeconds = 40)
+        val local = snapshot(held).copy(setTimers = mapOf("s1" to stopped, "s2" to stopped))
+        val phone = held.withSet("s1") { it.copy(durationSeconds = 55) }.copy(revision = 5)
+        assertEquals(setOf("s2"), reconcileAdoptedTimers(local, phone, nowMs = 30_000L).keys)
+
+        val running = local.copy(setTimers = mapOf("s1" to SetTimerSnapshot(startedAt = 10_000L)))
+        assertEquals("A hold under way is not cut short", setOf("s1"), reconcileAdoptedTimers(running, phone, nowMs = 30_000L).keys)
+    }
+
+    @Test
     fun `a set the phone already logged with the same values settles and the edits behind it sync`() = runBlocking {
         val server = session(revision = 4)
         store.enqueue(snapshot(server), setOperation("same", server, "s1"))

@@ -178,7 +178,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
                 local?.session?.id == remote.id -> {
                     val nowMs = System.currentTimeMillis()
                     val rest = RestSync.forAdoption(local, remote, pending, nowMs)
-                    val projected = SessionProjection.project(remote, pending)
+                    val projected = SessionProjection.project(remote, pending, local.session)
                     val timers = reconcileAdoptedTimers(local, projected, nowMs)
                     val lastLogged = local.lastLoggedSetId?.takeIf { id ->
                         projected.exercises.any { e -> e.sets.any { it.id == id && it.done } }
@@ -242,10 +242,14 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
     /** The screen is on: a workout left alone for so long that it was no longer asked about is followed again. */
     fun screenSeen() = WorkoutOngoingService.screenSeen()
 
+    /** The screen dimmed or went off, so following the workout is the background service's again. */
+    fun screenLeft() = WorkoutOngoingService.screenLeft()
+
+    /** Call with the app on screen. */
     fun resumeBackgroundTracking() {
         val snapshot = store.readSnapshot() ?: return
         if (!snapshot.session.active && !snapshot.pendingFinish) return
-        WorkoutOngoingService.start(application, snapshot.session.name)
+        WorkoutOngoingService.showAgain(application, snapshot.session.name)
     }
 
     suspend fun beginPairing(): PairingStart {
@@ -302,8 +306,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
         val weightKg = resolveCanonicalWeightKg(snapshot, exercise, set, setIndex, isWarmup, displayWeight)
         val nextReps = if (timed) null else reps?.takeIf { it in 1..1000 } ?: set.reps
         val nextDuration = if (timed) durationSeconds?.takeIf { it in 1..MAX_SET_SECONDS } else null
-        val actualRir = if (timed) null else RirPolicy.normalize(rir, isWarmup)
-        val nextRpe = if (timed) null else RirPolicy.toRpe(actualRir)
+        val (actualRir, nextRpe) = if (timed) null to null else RirPolicy.effort(set, rir, isWarmup, snapshot.trackRir)
         val sameWeight = if (weightKg == null || set.weightKg == null) weightKg == set.weightKg else kotlin.math.abs(weightKg - set.weightKg) < 1e-6
         if (sameWeight && nextReps == set.reps && nextDuration == set.durationSeconds && nextRpe == set.rpe && actualRir == set.rir) return
         queueDraftSetPatch(snapshot, exercise, set, SetPatch(weightKg, nextReps, nextDuration, nextRpe, actualRir, false))
@@ -321,9 +324,9 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
         val setIndex = exercise.sets.indexOfFirst { it.id == set.id }
         val isWarmup = set.warmup || (setIndex >= 0 && exercise.prescription.getOrNull(setIndex)?.warmup == true)
         val weightKg = resolveCanonicalWeightKg(snapshot, exercise, set, setIndex, isWarmup, displayWeight)
-        val actualRir = RirPolicy.normalize(rir, isWarmup)
         val timed = durationSeconds != null
-        val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, RirPolicy.toRpe(actualRir), actualRir, true)
+        val (actualRir, rpe) = if (timed) null to null else RirPolicy.effort(set, rir, isWarmup, snapshot.trackRir)
+        val patch = SetPatch(weightKg, if (timed) null else reps, durationSeconds, rpe, actualRir, true)
         queueSetPatch(snapshot, exercise, set, patch)
     }
 
@@ -391,7 +394,9 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
 
     private fun extendRestOnce(seconds: Int): WorkoutSnapshot? {
         val snapshot = store.readSnapshot() ?: return null
-        if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || seconds <= 0) return snapshot
+        val endsAt = snapshot.restEndsAtEpochMs
+        // With no deadline there is no rest to add to: a skip or the phone ended it just before this tap.
+        if (!snapshot.session.active || snapshot.session.pausedAt != null || snapshot.pendingFinish || seconds <= 0 || endsAt == null) return snapshot
         val now = System.currentTimeMillis()
         val occurredAt = workoutEventInstant(Instant.ofEpochMilli(ServerClock.toServer(now)), snapshot.session).toString()
         val gen = UUID.randomUUID().toString()
@@ -407,10 +412,8 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
             addProperty("occurredAt", occurredAt)
             SyncMergePolicy.addExpectedGeneration(this, expectedGen)
         }
-        val baseDeadline = snapshot.restEndsAtEpochMs?.coerceAtLeast(now) ?: now
-        val extensionMs = seconds * 1_000L
-        val nextDeadline = baseDeadline + extensionMs
-        val priorDuration = snapshot.restDurationMs?.takeIf { snapshot.restEndsAtEpochMs != null && snapshot.restEndsAtEpochMs > now }
+        val nextDeadline = endsAt.coerceAtLeast(now) + seconds * 1_000L
+        val priorDuration = snapshot.restDurationMs?.takeIf { endsAt > now }
         val nextDuration = RestPolicy.extendedLength(priorDuration, nextDeadline - now)
         val nextSession = snapshot.session.copy(
             rest = SessionRest(
@@ -570,14 +573,14 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
 
     /** [fromWorker] when the background work sends: it retries with its own backoff, see [SyncDispatcher.retryingInWorker]. */
     suspend fun syncPending(fromWorker: Boolean = false): SyncOutcome = gate.withLock {
-        syncLocked().also { outcome ->
+        syncLocked(fromWorker).also { outcome ->
             if (outcome.retryable) {
                 if (fromWorker) dispatcher.retryingInWorker() else dispatcher.ensureRetry()
             }
         }
     }
 
-    private suspend fun syncLocked(): SyncOutcome {
+    private suspend fun syncLocked(fromWorker: Boolean = false): SyncOutcome {
         if (store.pendingOperations().isNotEmpty() && !isPaired()) {
             return SyncOutcome(pending = true, needsPairing = true, message = "Pair this watch again to sync saved changes.")
         }
@@ -585,7 +588,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
         val outcome = sync.syncPending()
         pace.record(outcome)
         if (outcome.sessionExpired) secureStore.clearDeviceSession()
-        if (!outcome.pending) dispatcher.markSettled()
+        if (!outcome.pending) dispatcher.markSettled(fromWorker)
         return outcome
     }
 
@@ -638,9 +641,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
         val resumedDeadline = if (pause) null else RestTimerPolicy.resumeDeadline(snapshot.pausedRestRemainingMs, nowEpochMs)
         val nextSession = if (pause) snapshot.session.copy(pausedAt = occurredAt.toString()) else snapshot.session.copy(
             pausedAt = null,
-            pausedSeconds = snapshot.session.pausedSeconds + (snapshot.session.pausedAt?.let {
-                runCatching { ((occurredAt.toEpochMilli() - Instant.parse(it).toEpochMilli()).coerceAtLeast(0) / 1_000L) }.getOrNull()
-            } ?: 0L)
+            pausedSeconds = snapshot.session.pausedSeconds + pausedSecondsBetween(snapshot.session.pausedAt, occurredAt.toString())
         )
         val next = snapshot.copy(
             session = nextSession,
@@ -711,6 +712,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
                     addProperty("generation", UUID.randomUUID().toString())
                     addProperty("originDeviceId", secureStore.deviceId())
                     addProperty("occurredAt", restOccurredAt)
+                    SyncMergePolicy.addExpectedGeneration(this, snapshot.restGeneration ?: snapshot.session.rest?.generation)
                 }
                 request.add("rest", restObj)
                 SessionRest(generation = null, status = "idle")
@@ -758,7 +760,10 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
             add("rir", gson.toJsonTree(patch.rir))
             addProperty("done", false)
         }
-        val nextSnapshot = snapshot.copy(session = nextSession)
+        // The set holds its time now. A stopped timer kept beside it would bring its older reading back the next
+        // time the page is made.
+        val timers = snapshot.setTimers.orEmpty().filterNot { (id, timer) -> id == set.id && timer.startedAt == null }
+        val nextSnapshot = snapshot.copy(session = nextSession, setTimers = timers)
         store.enqueueOrReplaceDraftIfCurrent(snapshot, nextSnapshot, PendingOperation(0, id, "set", snapshot.session.id, set.id,
             snapshot.session.revision, request.toString(), gson.toJson(snapshot.session), Instant.now().toString(), false))
         dispatcher.sendNow()

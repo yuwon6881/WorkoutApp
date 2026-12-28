@@ -145,8 +145,9 @@ object LiveAim {
         return RepPlan(plan.repMin, high, targetReserve(plan))
     }
 
-    private fun hasOpenReps(plan: SetPrescription): Boolean {
-        val text = plan.repsText?.trim().orEmpty()
+    /** Mirrors `hasOpenReps` in `web/src/lib/setTarget.ts`: a set for as many reps as possible, with no number printed. */
+    fun hasOpenReps(plan: SetPrescription?): Boolean {
+        val text = plan?.repsText?.trim().orEmpty()
         return text.isNotEmpty() && OPEN_REPS.containsMatchIn(text) && !text.any { it.isDigit() }
     }
 

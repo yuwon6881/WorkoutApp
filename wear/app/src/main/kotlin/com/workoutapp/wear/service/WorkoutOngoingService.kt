@@ -59,6 +59,8 @@ class WorkoutOngoingService : Service() {
     }
     private var sessionName = "Workout"
     private var lastNotificationKey: String? = null
+    /** Until when the chip says the rest is over, on the wall clock. */
+    private var restCompleteUntilMs = 0L
     /** When this service last took in a changed workout, on the clock that keeps running through sleep. */
     @Volatile private var changedAtMs = 0L
     /** When the app was last opened on it; a workout somebody looks at is not a forgotten one. */
@@ -84,19 +86,22 @@ class WorkoutOngoingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val snapshot = store.readSnapshot()
-        sessionName = intent?.getStringExtra(EXTRA_SESSION_NAME) ?: snapshot?.session?.name ?: "Workout"
+        sessionName = intent?.getStringExtra(ServiceStarts.EXTRA_SESSION_NAME) ?: snapshot?.session?.name ?: "Workout"
         // Foreground first: a start through startForegroundService must reach it even when it is about to stop.
         lastNotificationKey = notificationKey(snapshot)
-        if (!startInForeground(buildNotification(snapshot))) {
+        val shown = startInForeground(buildNotification(snapshot))
+        if (intent != null) ServiceStarts.arrived()
+        if (!shown) {
             // Without an intent Android restarted it by itself. Refused again on its return, it waits for the app.
             if (intent == null) quietCheck.stopAndReturn()
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         if (snapshot == null || (!snapshot.session.active && !snapshot.pendingFinish)) {
-            // A sticky restart after the workout ended elsewhere; nothing is left to track.
+            // The workout ended while this start was on its way, or before a sticky restart; nothing is left to
+            // track. Only this start is ended: another may already be waiting for the foreground.
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         running = this
@@ -114,15 +119,12 @@ class WorkoutOngoingService : Service() {
         if (snapshot == null || (!snapshot.session.active && !snapshot.pendingFinish)) {
             running = null
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            ServiceStarts.stop(this)
             return
         }
         sessionName = name
         val key = notificationKey(snapshot)
-        if (key != lastNotificationKey) {
-            lastNotificationKey = key
-            post(buildNotification(snapshot))
-        }
+        if (key != lastNotificationKey) showWorkout()
         rearmForChange(snapshot)
         startPhoneChangePolling()
     }
@@ -330,9 +332,12 @@ class WorkoutOngoingService : Service() {
      */
     private fun stayAwake(snapshot: WorkoutSnapshot?, lastAlertAt: Long?) {
         val following = snapshot != null && snapshot.session.active && snapshot.session.pausedAt == null && !snapshot.pendingFinish
+        val nowMs = System.currentTimeMillis()
+        // A watch asleep before "Rest complete" is taken down would go on saying it until the next wake.
+        val lastDueAt = listOfNotNull(lastAlertAt, restCompleteUntilMs.takeIf { it > nowMs }).maxOrNull()
         val awakeMs = PhoneCheckTiming.wakeDurationMs(
             sinceChangeMs = (SystemClock.elapsedRealtime() - changedAtMs).takeIf { following },
-            untilAlertMs = lastAlertAt?.let { it - System.currentTimeMillis() }
+            untilAlertMs = lastDueAt?.let { it - nowMs }
         )
         holdRestWakeLock(awakeMs)
         if (snapshot != null && snapshot.session.active && !snapshot.pendingFinish) quietCheck.scheduleAfter(awakeMs) else quietCheck.cancel()
@@ -403,6 +408,7 @@ class WorkoutOngoingService : Service() {
     /** Says the rest is over for a moment, then the chip counts the workout again. Any change sooner does the same. */
     private fun showRestComplete() {
         lastNotificationKey = REST_COMPLETE
+        restCompleteUntilMs = System.currentTimeMillis() + REST_COMPLETE_MS
         post(buildNotification(store.readSnapshot(), "Rest complete • Tap to return"))
         handler.removeCallbacks(endRestComplete)
         handler.postDelayed(endRestComplete, REST_COMPLETE_MS)
@@ -414,6 +420,7 @@ class WorkoutOngoingService : Service() {
 
     private fun showWorkout() {
         val snapshot = store.readSnapshot() ?: return
+        restCompleteUntilMs = 0L
         lastNotificationKey = notificationKey(snapshot)
         post(buildNotification(snapshot))
     }
@@ -442,7 +449,6 @@ class WorkoutOngoingService : Service() {
         private const val TAG = "WorkoutOngoingService"
         private const val CHANNEL_ID = "workout-session"
         private const val NOTIFICATION_ID = 7191
-        private const val EXTRA_SESSION_NAME = "session-name"
         private const val ACTION_START = "com.workoutapp.wear.START"
         private const val ACTION_REST = "com.workoutapp.wear.REST"
         private const val ACTION_UPDATE = "com.workoutapp.wear.UPDATE"
@@ -468,6 +474,15 @@ class WorkoutOngoingService : Service() {
 
         fun update(context: Context, sessionName: String) = send(context, ACTION_UPDATE, sessionName)
 
+        /**
+         * Shows the notification afresh, also when nothing about the workout moved: Android drops one posted
+         * before notifications were allowed. Only while the app is on screen, as it is a foreground start.
+         */
+        fun showAgain(context: Context, sessionName: String) = ServiceStarts.request(context, ACTION_START, sessionName)
+
+        /** The screen no longer waits on WorkoutApp, so the wait passes to the service now and not at its next turn. */
+        fun screenLeft() { running?.changed?.trySend(Unit) }
+
         /** See [WorkoutRepository.screenSeen]. Without a running service there is nothing to do: opening the app starts it. */
         fun screenSeen() {
             val live = running ?: return
@@ -478,31 +493,14 @@ class WorkoutOngoingService : Service() {
             }
         }
 
-        fun stop(context: Context) {
-            context.applicationContext.stopService(Intent(context, WorkoutOngoingService::class.java))
-        }
+        fun stop(context: Context) = ServiceStarts.stop(context)
 
         private fun send(context: Context, action: String, sessionName: String) {
             val live = running
-            if (live == null) startForeground(context, action, sessionName)
+            if (live == null) ServiceStarts.request(context, action, sessionName)
             else live.handler.post {
                 if (running === live) live.onSnapshotChanged(sessionName)
-                else startForeground(context, action, sessionName)
-            }
-        }
-
-        private fun startForeground(context: Context, action: String, sessionName: String) {
-            val intent = Intent(context, WorkoutOngoingService::class.java).apply {
-                this.action = action
-                putExtra(EXTRA_SESSION_NAME, sessionName)
-            }
-            try {
-                ContextCompat.startForegroundService(context.applicationContext, intent)
-            } catch (refused: IllegalStateException) {
-                // Android 12+ refuses a foreground start from the background (for example a sync that
-                // lands after the app closed). The persisted snapshot is intact, and the service is
-                // started again the next time the app opens.
-                Log.w(TAG, "Deferred the workout notification until the app is in the foreground.", refused)
+                else ServiceStarts.request(context, action, sessionName)
             }
         }
     }

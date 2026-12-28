@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        settingsIfRefused = savedInstanceState?.getBoolean(SETTINGS_IF_REFUSED) == true
         notificationsAllowed.value = hasNotificationPermission()
         notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             notificationsAllowed.value = hasNotificationPermission()
@@ -50,6 +51,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The answer to Android's prompt can reach a new activity, as when the text size changes behind it. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(SETTINGS_IF_REFUSED, settingsIfRefused)
+    }
+
     override fun onResume() {
         super.onResume()
         notificationsAllowed.value = hasNotificationPermission()
@@ -69,4 +76,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun hasNotificationPermission(): Boolean = NotificationManagerCompat.from(this).areNotificationsEnabled()
+
+    private companion object {
+        const val SETTINGS_IF_REFUSED = "settings-if-refused"
+    }
 }
