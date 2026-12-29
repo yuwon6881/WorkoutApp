@@ -3,26 +3,25 @@ import sharp from 'sharp';
 
 // Every Workout icon is written from here (run `node scripts/generate-icons.mjs` from web/): web and
 // PWA icons, the Android launcher, splash and notification icons, and the Wear OS launcher and
-// status icons. The mark is drawn in NutritionApp's language (its N lives in that repository's
-// generate-icons.mjs): one rounded white stroke, 24 units wide on a 192 grid, on a pure black tile,
-// at the same scales, so the two sit together on a home screen as a pair.
-const W_PATH = 'M58 68L77 126L96 90L115 126L134 68';
-const STROKE = 24;
-const TILE = '#000000';
-const INK = '#ffffff';
-// The mark spans the same share of a web or iOS tile as the N. Its farthest corner, with the stroke
-// cap, sits 59 units from the centre, so at this scale it stays inside the maskable safe zone
-// (radius 76.8).
-const TILE_SCALE = 1.13;
-// Adaptive launcher foreground: 108 dp on the 192 grid. The launcher safe zone is a 66 dp circle
-// (radius 58.7 here); at 0.74 the mark's farthest edge sits at 44.
-const LAUNCHER_SCALE = 0.74;
-// Status-bar icons fill about 20 dp of their 24 dp canvas; the W is wider than tall, so its width
-// sets the scale.
-const STATUS_SCALE = 1.6;
+// status icons. The mark is a tilted dumbbell of five square-cut pieces (outer plate, inner plate,
+// handle, inner plate, outer plate), drawn on the 192 grid at the size it has on a web or iOS tile,
+// so it sits beside NutritionApp's salad bowl as a pair (that mark lives in that repository's
+// generate-icons.mjs). The gaps are real, so the mark also works in one colour.
+const MARK_PATH = 'M36.3 121.98L46.91 111.36L80.64 145.09L70.02 155.7ZM40.54 99L54.28 85.26L106.74 137.72L93 151.46ZM77.26 102.25L102.25 77.26L114.74 89.75L89.75 114.74ZM85.26 54.28L99 40.54L151.46 93L137.72 106.74ZM111.36 46.91L121.98 36.3L155.7 70.02L145.09 80.64Z';
+// Obsidian's card black and iris.
+const TILE = '#121217';
+const INK = '#A999FF';
+// The mark's farthest corner sits 65 units from the centre, inside the maskable safe zone (radius 76.8).
+// Adaptive launcher foreground: 108 dp on the 192 grid, of which a launcher shows the middle 72 dp.
+// The launcher safe zone is a 66 dp circle (radius 58.7 here); at this scale the corner sits at 43.
+const LAUNCHER_SCALE = 0.655;
+// The splash image draws the mark in a 108 dp box of its own, a little larger than the launcher does.
+const SPLASH_SCALE = 0.885;
+// Status-bar icons fill about 20 dp of their 24 dp canvas.
+const STATUS_SCALE = 1.34;
 
-const markAt = scale =>
-  `<g transform="translate(96 96) scale(${scale}) translate(-96 -96)"><path d="${W_PATH}" fill="none" stroke="${INK}" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const markAt = (scale, ink = INK) =>
+  `<g transform="translate(96 96) scale(${scale}) translate(-96 -96)"><path d="${MARK_PATH}" fill="${ink}"/></g>`;
 const canvas = (body, size = 1024) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="${size}" height="${size}">${body}</svg>`;
 
 // Square tiles are masked by the platform (maskable PWA, iOS); "any" icons carry their own corners.
@@ -30,15 +29,18 @@ const square = `<rect width="192" height="192" fill="${TILE}"/>`;
 const rounded = `<rect width="192" height="192" rx="43" fill="${TILE}"/>`;
 const circle = `<circle cx="96" cy="96" r="96" fill="${TILE}"/>`;
 
-const anyIcon = canvas(rounded + markAt(TILE_SCALE));
-const maskableIcon = canvas(square + markAt(TILE_SCALE));
-const legacyRound = canvas(circle + markAt(TILE_SCALE * 0.92));
+const anyIcon = canvas(rounded + markAt(1));
+const maskableIcon = canvas(square + markAt(1));
+const legacyRound = canvas(circle + markAt(0.92));
+// A web notification's status-bar badge uses only the alpha channel, so it is the bare mark.
+const badge = canvas(markAt(STATUS_SCALE, '#ffffff'));
 
 const jobs = [
   [anyIcon, 192, 'public/icon-192.png'],
   [anyIcon, 512, 'public/icon-512.png'],
   [maskableIcon, 512, 'public/icon-maskable-512.png'],
   [maskableIcon, 180, 'public/apple-touch-icon.png'],
+  [badge, 96, 'public/badge-96.png'],
 ];
 
 // Pre-adaptive launchers (API 24–25) use 48 dp bitmaps; API 26+ use the adaptive vector below.
@@ -50,13 +52,12 @@ for (const [density, factor] of Object.entries(densities)) {
 }
 
 for (const [source, size, out] of jobs) {
-  // The artwork is greyscale, so a palette PNG is lossless to the eye and keeps the PWA precache small.
+  // The artwork has two flat colours, so a palette PNG is lossless to the eye and keeps the PWA precache small.
   await sharp(Buffer.from(source)).resize(size, size).png({ palette: true, compressionLevel: 9, effort: 10 }).toFile(out);
   console.log(`wrote ${out} (${size}x${size})`);
 }
 
-// Capacitor's pre-Android 12 splash: the launcher foreground's mark, at its launcher size, centred
-// on the tile colour.
+// Capacitor's pre-Android 12 splash: the launcher foreground's mark, centred on the tile colour.
 const splashes = [
   ['drawable', 'mdpi', 480, 320],
   ...Object.keys(densities).flatMap(density => {
@@ -66,7 +67,7 @@ const splashes = [
 ];
 for (const [folder, density, width, height] of splashes) {
   const box = Math.round(108 * densities[density]);
-  const mark = await sharp(Buffer.from(canvas(markAt(1), box))).png().toBuffer();
+  const mark = await sharp(Buffer.from(canvas(markAt(SPLASH_SCALE), box))).png().toBuffer();
   const out = `${res}/${folder}/splash.png`;
   await sharp({ create: { width, height, channels: 3, background: TILE } })
     .composite([{ input: mark, left: Math.round((width - box) / 2), top: Math.round((height - box) / 2) }])
@@ -75,10 +76,10 @@ for (const [folder, density, width, height] of splashes) {
   console.log(`wrote ${out} (${width}x${height})`);
 }
 
-writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">${rounded}${markAt(TILE_SCALE)}</svg>\n`);
+writeFileSync('public/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">${rounded}${markAt(1)}</svg>\n`);
 console.log('wrote public/favicon.svg');
 
-const vector = (dp, scale, comment) => `<?xml version="1.0" encoding="utf-8"?>
+const vector = (dp, scale, colour, comment) => `<?xml version="1.0" encoding="utf-8"?>
 <!-- ${comment} Generated by web/scripts/generate-icons.mjs. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="${dp}dp"
@@ -91,23 +92,22 @@ const vector = (dp, scale, comment) => `<?xml version="1.0" encoding="utf-8"?>
         android:scaleX="${scale}"
         android:scaleY="${scale}">
         <path
-            android:pathData="${W_PATH}"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="${STROKE}"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+            android:fillColor="${colour}"
+            android:pathData="${MARK_PATH}" />
     </group>
 </vector>
 `;
-const launcher = 'Adaptive launcher, splash and themed-icon layer: the W inside the launcher safe zone.';
-const status = 'Status-bar icon for the workout and rest notifications: the W, white on a transparent field as Android expects.';
+const launcher = 'Adaptive launcher, splash and themed-icon layer: the dumbbell inside the launcher safe zone. A themed icon takes only its shape.';
+const status = 'Status-bar icon for the workout and rest notifications: the dumbbell, white on a transparent field as Android expects.';
+const iris = `#FF${INK.slice(1)}`;
+const white = '#FFFFFFFF';
 const wear = '../wear/app/src/main/res/drawable';
 const vectors = [
-  [`${res}/drawable/workout_launcher_foreground.xml`, vector(108, LAUNCHER_SCALE, launcher)],
-  [`${res}/drawable/ic_stat_rest.xml`, vector(24, STATUS_SCALE, status)],
-  [`${wear}/ic_launcher_foreground.xml`, vector(108, LAUNCHER_SCALE, launcher)],
-  [`${wear}/ic_launcher_monochrome.xml`, vector(108, LAUNCHER_SCALE, launcher)],
-  [`${wear}/ic_workout_status.xml`, vector(24, STATUS_SCALE, status)],
+  [`${res}/drawable/workout_launcher_foreground.xml`, vector(108, LAUNCHER_SCALE, iris, launcher)],
+  [`${res}/drawable/ic_stat_rest.xml`, vector(24, STATUS_SCALE, white, status)],
+  [`${wear}/ic_launcher_foreground.xml`, vector(108, LAUNCHER_SCALE, iris, launcher)],
+  [`${wear}/ic_launcher_monochrome.xml`, vector(108, LAUNCHER_SCALE, iris, launcher)],
+  [`${wear}/ic_workout_status.xml`, vector(24, STATUS_SCALE, white, status)],
 ];
 for (const [out, xml] of vectors) {
   writeFileSync(out, xml);

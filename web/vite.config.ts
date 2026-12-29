@@ -67,7 +67,7 @@ export default defineConfig({
     // The app registers the worker itself (app/useAppUpdate.ts) and offers updates when idle.
     registerType: 'prompt',
     injectRegister: false,
-    includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'rest-alert-sw.js'],
+    includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'rest-alert-sw.js'],
     manifest: {
       id: '/', name: 'Workout', short_name: 'Workout',
       description: 'Plan, train, and track your lifting. Your training is saved to your account.',

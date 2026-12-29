@@ -23,7 +23,7 @@ self.addEventListener('push', event => {
     await self.registration.showNotification('Rest timer', {
       body: 'Your rest is over. Open Workout to continue.',
       icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      badge: '/badge-96.png',
       tag: `workout-rest-${sessionId}`,
       renotify: false,
       data: { url: destination.href }

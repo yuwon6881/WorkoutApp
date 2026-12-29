@@ -400,7 +400,7 @@ async function notify(message: { lateSeconds: number; sessionId: string | null }
   const data = message.sessionId ? { sessionId: message.sessionId, url: `/?workout=${encodeURIComponent(message.sessionId)}` } : undefined;
   const body = message.lateSeconds > 5 ? `Your rest ended ${showLate(message.lateSeconds)} ago.` : 'Your rest is over.';
   const options: NotificationOptions = {
-    body, icon: '/icon-192.png', badge: '/icon-192.png', tag: `workout-rest-${message.sessionId ?? 'active'}`,
+    body, icon: '/icon-192.png', badge: '/badge-96.png', tag: `workout-rest-${message.sessionId ?? 'active'}`,
     renotify: true, requireInteraction: false, data
   } as NotificationOptions;
   try {

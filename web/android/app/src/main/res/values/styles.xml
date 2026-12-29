@@ -20,7 +20,7 @@
 
     <style name="AppTheme.NoActionBar" parent="AppTheme.NoActionBarBase" />
 
-    <!-- The system splash: the Workout mark on the same dark background, then the app. -->
+    <!-- The system splash: the dumbbell on the launcher icon's black, then the app. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/workout_launcher_foreground</item>

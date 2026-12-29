@@ -10,6 +10,6 @@
     <color name="brand_accent">#A999FF</color>
     <color name="brand_on_accent">#0F0A2B</color>
     <!-- The launcher icon's field. Notifications tint their app badge with it, so the badge reads as
-         the launcher icon (white W on black) rather than an accent disc. -->
+         the launcher icon (the dumbbell on black) rather than an accent disc. -->
     <color name="brand_icon">@color/ic_launcher_background</color>
 </resources>
