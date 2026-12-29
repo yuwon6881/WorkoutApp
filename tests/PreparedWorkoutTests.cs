@@ -61,7 +61,7 @@ public sealed class PreparedWorkoutTests
     }
 
     [Fact]
-    public async Task Prepared_workout_respects_account_and_active_session_and_detaches_changed_plan()
+    public async Task Prepared_workout_respects_account_and_active_session_and_detaches_a_deleted_plan()
     {
         await using var h = await Harness.Create();
         var owner = await h.SignIn();
@@ -75,8 +75,7 @@ public sealed class PreparedWorkoutTests
         await Assert.ThrowsAsync<DomainException>(() => h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default));
         Assert.Equal(remote.Id, (await h.Workouts.Active(default))!.Id);
         await h.Workouts.Discard(remote.Id, default);
-        var changed = await h.Db.Templates.SingleAsync(row => row.Id == template.Id);
-        changed.Revision++;
+        h.Db.Templates.Remove(await h.Db.Templates.SingleAsync(row => row.Id == template.Id));
         await h.Db.SaveChangesAsync();
 
         var synced = await h.Workouts.StartPreparedWorkout(prepared.Session.Id, DateTime.UtcNow, default);

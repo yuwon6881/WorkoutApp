@@ -72,7 +72,9 @@ public sealed partial class WorkoutService
     {
         await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
         var existing = await db.Workouts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
-        if (existing is not null) return await View(existing, ct);
+        // The device asking again never heard the first answer, so it is told about an edited plan again too.
+        if (existing is not null)
+            return await View(existing, ct) with { PlanChanges = existing is { Active: true, TemplateId: not null } ? await PlanChangesSince(existing, ct) : null };
 
         var prepared = await db.PreparedWorkouts.SingleOrDefaultAsync(row => row.Id == id, ct);
         Validation.Require(prepared is not null && prepared.ExpiresAt > DateTime.UtcNow,
@@ -96,6 +98,7 @@ public sealed partial class WorkoutService
             start <= session.StartedAt.AddDays(7).AddMinutes(5), "The saved workout start time is outside its available dates.");
         session.StartedAt = start;
         await AttachPreparedProgramDay(snapshot, ct);
+        var planChanges = await PlanChangesSince(session, ct);
         if (session.GymProfileId is not { } gym || !await db.GymProfiles.AnyAsync(row => row.Id == gym, ct))
             session.GymProfileId = await GymProfiles.EnsureActive(db, ct);
         db.Workouts.Add(session);
@@ -104,7 +107,7 @@ public sealed partial class WorkoutService
         db.PreparedWorkouts.Remove(prepared);
         await db.SaveChangesAsync(ct);
         await gate.Commit(ct);
-        return await Get(id, ct);
+        return await Get(id, ct) with { PlanChanges = planChanges };
     }
 
     /// True for the workout made by the start this device names, as long as nothing was changed in it: every
@@ -113,27 +116,34 @@ public sealed partial class WorkoutService
         => unansweredStart is { } start && open.Revision == 0 &&
             await db.Receipts.AnyAsync(row => row.Id == start && row.Operation == StartOperation && row.ResourceId == open.Id, ct);
 
+    /// An edited plan is still this workout's plan while its day is open, so finishing the older copy completes the day.
     private async Task AttachPreparedProgramDay(PreparedWorkoutSnapshot snapshot, CancellationToken ct)
     {
         var session = snapshot.Session;
         var template = await db.Templates.AsNoTracking().SingleOrDefaultAsync(row => row.Id == session.TemplateId, ct);
-        if (template is { IsRestDay: false } && template.Revision == snapshot.TemplateRevision && template.ProgramId == session.ProgramId)
+        if (template is { IsRestDay: false } && template.ProgramId == session.ProgramId)
         {
-            if (session.ProgramId is null) return;
-            var day = await (from state in db.ProgramDayProgresses.AsNoTracking()
-                join run in db.ProgramRuns on state.RunId equals run.Id
-                join program in db.Programs on state.ProgramId equals program.Id
-                where state.TemplateId == template.Id && state.RunId == snapshot.RunId && state.Attempt == snapshot.Attempt &&
-                    state.Status == ProgramDayStatus.Pending && program.Active && run.CompletedAt == null &&
-                    run.CurrentWeek == state.Week && run.CurrentAttempt == state.Attempt
-                select state.Id).SingleOrDefaultAsync(ct);
-            if (day != Guid.Empty)
+            var unedited = template.Revision == snapshot.TemplateRevision;
+            var open = session.ProgramId is null && (unedited || template.ActiveCompletedAt is null);
+            if (session.ProgramId is not null)
             {
-                session.ProgramDayProgressId = day;
+                var day = await (from state in db.ProgramDayProgresses.AsNoTracking()
+                    join run in db.ProgramRuns on state.RunId equals run.Id
+                    join program in db.Programs on state.ProgramId equals program.Id
+                    where state.TemplateId == template.Id && state.RunId == snapshot.RunId && state.Attempt == snapshot.Attempt &&
+                        state.Status == ProgramDayStatus.Pending && program.Active && run.CompletedAt == null &&
+                        run.CurrentWeek == state.Week && run.CurrentAttempt == state.Attempt
+                    select state.Id).SingleOrDefaultAsync(ct);
+                open = day != Guid.Empty;
+                if (open) session.ProgramDayProgressId = day;
+            }
+            if (open)
+            {
+                if (!unedited) await MarkEditedPlan(session, ct);
                 return;
             }
         }
-        // The log is valid even if this plan was edited, completed, reset or removed elsewhere.
+        // The log is valid even if this plan was completed, reset or removed elsewhere.
         session.TemplateId = null;
         session.ProgramId = null;
         session.ProgramNameSnapshot = null;

@@ -88,9 +88,10 @@ export function useWorkoutExerciseList({
   }
 
   return {
-    swapExercise: (sessionExerciseId: string, replacementExerciseId: string | null, replacementName: string) =>
-      changeExerciseList(`workout-swap-${sessionExerciseId}`, JSON.stringify([replacementExerciseId, replacementName]), (current, idempotencyId) => api.substituteSessionExercise(draft.id, {
-        sessionExerciseId, replacementExerciseId, replacementName, revision: current, idempotencyId
+    /// `removeLoggedSets` are the logged sets the lifter was shown and agreed to lose with the swap.
+    swapExercise: (sessionExerciseId: string, replacementExerciseId: string | null, replacementName: string, removeLoggedSets: string[] = []) =>
+      changeExerciseList(`workout-swap-${sessionExerciseId}`, JSON.stringify([replacementExerciseId, replacementName, removeLoggedSets]), (current, idempotencyId) => api.substituteSessionExercise(draft.id, {
+        sessionExerciseId, replacementExerciseId, replacementName, revision: current, idempotencyId, ...(removeLoggedSets.length ? { removeLoggedSets } : {})
       }), 'Could not swap this exercise.'),
     restoreExercise: (sessionExerciseId: string) =>
       changeExerciseList(`workout-restore-${sessionExerciseId}`, '', (current, idempotencyId) => api.restoreSessionExercise(draft.id, {

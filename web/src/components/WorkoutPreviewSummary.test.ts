@@ -38,15 +38,4 @@ describe('WorkoutPreviewSummary', () => {
     const html = renderToStaticMarkup(React.createElement(WorkoutDaySkeleton, { label: 'Loading' }));
     expect(html.match(/workout-day-skeleton-figure/g)).toHaveLength(3);
   });
-
-  it('renders an optional footer inside the summary', () => {
-    const html = renderToStaticMarkup(React.createElement(WorkoutPreviewSummary, {
-      exercises: [exercise([false])],
-      minutes: 45,
-      restRange: false,
-      footer: React.createElement('div', { className: 'gym-switcher gym-switcher-quiet' }, 'Home Gym')
-    }));
-    expect(html).toContain('gym-switcher-quiet');
-    expect(html).toContain('Home Gym');
-  });
 });

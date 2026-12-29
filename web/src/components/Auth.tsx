@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChartNoAxesCombined, Dumbbell, ListChecks, Loader2 } from 'lucide-react';
+import { ArrowRight, ChartNoAxesCombined, Dumbbell, ListChecks } from 'lucide-react';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { LiftLoader } from './ui/LiftLoader';
 import { StartupScreen } from './ui/StartupScreen';
 import { SignInIntro } from './AuthLoading';
 import { centralAuthError } from '../lib/centralAuthError';
@@ -39,7 +40,7 @@ export function Auth() {
         window.location.assign(`/api/auth/central/start?theme=${initialTheme()}`);
       }}>
         <span>{starting ? 'Opening Fitness Account…' : 'Sign in with Fitness Account'}</span>
-        {starting ? <Loader2 size={18} className="spin" aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
+        {starting ? <LiftLoader size="sm" /> : <ArrowRight size={18} aria-hidden="true" />}
       </Button>
       <p className="startup-registration">New to Workout? You can create an account on the next screen.</p>
     </StartupScreen>

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { muscleDepth } from '../lib/dayOverview';
 import { figureViewBox, formatViewBox, MUSCLE_SIDE, parseViewBox, type BodySide } from '../lib/muscleFocus';
 import { BODY_MAP_VIEW_BOX, FIGURES } from './bodyMapPaths';
 import { RestingBody } from './RestingBody';
@@ -26,14 +27,16 @@ export function WorkoutFigure({ muscles, whole = false, selected = null, onSelec
 }) {
   if (muscles.length === 0) return null;
   const most = Math.max(...muscles.map(entry => entry.sets), 1);
-  const share = new Map(muscles.map(entry => [entry.muscle, entry.sets / most]));
+  const trained = new Map(muscles.map(entry => [entry.muscle, entry.sets]));
   const sides: BodySide[] = sideSets(muscles, 'back') > sideSets(muscles, 'front') ? ['back', 'front'] : ['front', 'back'];
   const names = muscles.map(entry => entry.muscle);
+  // Busiest first, so a figure that fills in can light its muscles in the order the list names them.
+  const rank = new Map([...muscles].sort((left, right) => right.sets - left.sets).map((entry, index) => [entry.muscle, index]));
   const viewBox = whole ? BODY_MAP_VIEW_BOX : formatViewBox(figureViewBox(names.flatMap(name => {
     const path = FIGURES[MUSCLE_SIDE[name] ?? 'front'].regions[name];
     return path ? [path] : [];
   }), 0.8, FRAME));
-  const depthOf = (name: string, sets: number) => selected ? (name === selected ? 100 : 14) : Math.round(40 + 60 * sets);
+  const depthOf = (name: string, sets: number) => selected ? (name === selected ? 100 : 14) : muscleDepth(sets, most);
 
   return (
     <div className={`workout-figure ${onSelect ? 'is-pressable' : ''}`.trim()} aria-hidden="true">
@@ -41,10 +44,10 @@ export function WorkoutFigure({ muscles, whole = false, selected = null, onSelec
         <svg key={side} className="muscle-thumb" viewBox={viewBox} focusable="false">
           <RestingBody side={side} />
           {Object.entries(FIGURES[side].regions).map(([name, path]) => {
-            const depth = share.get(name);
-            return depth === undefined ? null : <path key={name} d={path} className="muscle-thumb-region is-highlighted"
+            const sets = trained.get(name);
+            return sets === undefined ? null : <path key={name} d={path} className="muscle-thumb-region is-highlighted"
               onClick={onSelect && (() => onSelect(name))}
-              style={{ '--muscle-shade': `${depthOf(name, depth)}%` } as CSSProperties} />;
+              style={{ '--muscle-shade': `${depthOf(name, sets)}%`, '--rank': rank.get(name) } as CSSProperties} />;
           })}
         </svg>
       ))}

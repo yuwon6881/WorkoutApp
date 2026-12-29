@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { RefreshCw, WifiOff } from 'lucide-react';
+import { WifiOff } from 'lucide-react';
 import { Button } from './ui/Button';
+import { LiftLoader } from './ui/LiftLoader';
 
-/// Long enough to be seen turning, so a try that fails at once still shows it was made.
+/// Long enough for the loader to be seen, so a try that fails at once still shows it was made.
 const SEEN_MS = 700;
 
 /// The app's one sign that the server cannot be reached. The app keeps trying by itself; pressing
@@ -18,6 +19,6 @@ export function OfflineStatus({ onRetry }: { onRetry: () => Promise<void> }) {
   }
 
   return <Button variant="tertiary" className="offline-status" aria-label="Offline. Try again" aria-busy={asking} onClick={() => void retry()}>
-    {asking ? <RefreshCw size={14} className="spin" aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}Offline
+    {asking ? <LiftLoader size="sm" /> : <WifiOff size={14} aria-hidden="true" />}Offline
   </Button>;
 }

@@ -1,4 +1,4 @@
-import type { DraftWorkout, Exercise, Session, Unit } from '../types';
+import type { DraftWorkout, Exercise, Session, Template, Unit } from '../types';
 import { toDraftSet } from './activeSlot';
 import { previewLoadLabel } from './startPreviewLoads';
 
@@ -9,11 +9,13 @@ export type PreparedPreviewModel = {
 };
 
 /// Shapes a prepared session into the read-only day model the live preview uses, so an offline
-/// preview shows the same reps, pre-filled loads, rests, warm-ups, supersets and time estimate.
+/// preview shows the same reps, pre-filled loads, rests, warm-ups, supersets and time estimate. A
+/// session does not say where its day stands in the plan; the plan's own copy on this device does.
 export function preparedSessionToPreview(
   workout: Session,
   unit: Unit,
-  catalog: readonly Exercise[]
+  catalog: readonly Exercise[],
+  template: Template | null = null
 ): PreparedPreviewModel {
   const ordered = [...workout.exercises].sort((left, right) => left.position - right.position);
   const setLoads = new Map<string, (string | null)[]>();
@@ -88,13 +90,13 @@ export function preparedSessionToPreview(
   return {
     day: {
       lineId: workout.templateId ?? workout.id,
-      week: 1,
+      week: template?.week ?? 1,
       name: workout.name,
-      focus: null,
-      notes: workout.note || null,
-      block: null,
-      phase: null,
-      phaseWeek: 1,
+      focus: template?.focus || null,
+      notes: workout.note || template?.note || null,
+      block: template?.block || null,
+      phase: template?.phase || null,
+      phaseWeek: template?.phaseWeek ?? 1,
       isRestDay: false,
       exercises
     },

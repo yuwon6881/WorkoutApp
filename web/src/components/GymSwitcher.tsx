@@ -8,7 +8,7 @@ import {InlineError} from './ui/InlineError';
 /// Picks the gym the next workout is done at. Only shown when there is more than one gym; the
 /// server refuses a switch while a workout is open, so this lives on the start preview. The quiet
 /// variant integrates into the summary card as a full-width row with label and active gym name.
-export function GymSwitcher({ quiet = false }: { quiet?: boolean }) {
+export function GymSwitcher({ quiet = false, disabled = false }: { quiet?: boolean; disabled?: boolean }) {
   const { gym, switchGym, switchLocked } = useContext(GymAvailabilityContext);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -32,7 +32,7 @@ export function GymSwitcher({ quiet = false }: { quiet?: boolean }) {
         </>
       ) : undefined}
       value={gym.active.id}
-      disabled={busy}
+      disabled={busy || disabled}
       options={gym.profiles.map(profile => ({ value: profile.id, label: profile.name }))}
       onChange={id => void change(id)}
     />

@@ -20,7 +20,7 @@ import type {
   SessionExercise
 } from '../types';
 import { useActiveExerciseLoads } from './useActiveExerciseLoads';
-import { exerciseRestLabel, formatRest } from '../lib/training';
+import { countSets, exerciseRestLabel, formatRest, tickedSets } from '../lib/training';
 import { showExerciseWeight } from '../lib/weightBasis';
 import { ProgressionChangeBadge } from './ProgressionChangeBadge';
 import { MuscleFill } from './MuscleFill';
@@ -35,7 +35,7 @@ import { CardFeedback } from './ui/CardFeedback';
 import { WorkoutExerciseNote } from './WorkoutExerciseNote';
 import { Modal } from './ui/Modal';
 import { MenuButton, MenuItem } from './ui/MenuButton';
-import { ExerciseLibrary } from './Exercises';
+import { WorkoutSwapDialog, type SwapExercise } from './WorkoutSwapDialog';
 import { WorkoutSetRow } from './WorkoutSetRow';
 import { WorkoutRemovedSet } from './WorkoutRemovedSet';
 import { useRemovedSets } from './useRemovedSets';
@@ -71,6 +71,7 @@ export function WorkoutActiveExercise({
   editSet,
   toggle,
   onSwap,
+  online,
   onRestore,
   onRemoveExercise,
   onWeightSettingsSaved,
@@ -87,7 +88,8 @@ export function WorkoutActiveExercise({
   onSaveExerciseNote: (sessionExerciseId: string, note: string) => Promise<boolean>;
   editSet: (ei: number, si: number, patch: Partial<LoggedSet>) => void;
   toggle: (ei: number, si: number) => void | boolean | Promise<void | boolean>;
-  onSwap: (sessionExerciseId: string, replacementExerciseId: string | null, replacementName: string) => Promise<void>;
+  onSwap: SwapExercise;
+  online: boolean;
   onRestore?: (sessionExerciseId: string) => Promise<void>;
   onRemoveExercise: (index: number) => void;
   onWeightSettingsSaved?: (exerciseId: string, settings: WeightSettings) => void | Promise<void>;
@@ -298,10 +300,9 @@ export function WorkoutActiveExercise({
           </Button>
         )}
 
-        {/* Swap lives in the menu so the pill row never reflows when the first set is logged; it is
-            offered only before a set is logged, and says so once one has been. */}
+        {/* Once sets are logged, a swap says what it costs here and asks again before it takes them. */}
         <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary">
-          <MenuItem disabled={hasCompletedSets} hint={hasCompletedSets ? 'Only before logging a set' : undefined} onClick={() => setSwapOpen(true)}>
+          <MenuItem hint={hasCompletedSets ? `Removes ${countSets(tickedSets([exercise]).length)}` : undefined} onClick={() => setSwapOpen(true)}>
             <ArrowLeftRight /> Swap exercise
           </MenuItem>
           {!exercise.sequenceGroup && draft.exercises.length > 1 && <MenuItem onClick={() => setSupersetOpen(true)}>
@@ -459,27 +460,8 @@ export function WorkoutActiveExercise({
           })} />
       )}
 
-      {swapOpen && (
-        <Modal wide title={`Swap ${exercise.name}`} onClose={() => setSwapOpen(false)}>
-          <div className="modal-body">
-            {catalogError && <CardFeedback message={catalogError} action={{ label: 'Retry exercises', onClick: loadCatalog }} />}
-            <p className="source">
-              The sets, reps and targets stay. You can swap only before logging a set.
-            </p>
-            <ExerciseLibrary
-              exercises={exercises}
-              action="swap"
-              currentExerciseId={exercise.exerciseId}
-              preferredNames={exercise.substitutions}
-              onSelect={id => {
-                const chosen = exercises.find(item => item.id === id);
-                if (chosen)
-                  void onSwap(exercise.id, chosen.id, chosen.name).then(() => setSwapOpen(false));
-              }}
-            />
-          </div>
-        </Modal>
-      )}
+      {swapOpen && <WorkoutSwapDialog exercise={exercise} exercises={exercises} unit={unit} keepsOthers={draft.exercises.length > 1} online={online}
+        catalogError={catalogError} onRetryCatalog={loadCatalog} onSwap={onSwap} onClose={() => setSwapOpen(false)} />}
     </section>
   );
 }

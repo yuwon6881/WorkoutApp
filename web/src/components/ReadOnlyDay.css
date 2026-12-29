@@ -9,11 +9,9 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* The figures sit between the day's own words and its muscles, which need no rules around them. */
+/* Without a body beside them the figures follow the day's own words, which need no rule between. */
 .day-context + .workout-preview-summary { border-top: 0; }
 .day-context + .workout-preview-summary > dl { padding-top: 0; }
-.workout-preview-summary:has(+ .day-muscles) { border-bottom: 0; }
-.workout-preview-summary:has(+ .day-muscles) > dl:last-of-type { padding-bottom: 6px; }
 
 .day-muscles + .day-exercises { padding-top: 10px; }
 .readonly-day-exercises { display: grid; gap: 26px; margin: 0; padding: 8px 0 4px; list-style: none; }

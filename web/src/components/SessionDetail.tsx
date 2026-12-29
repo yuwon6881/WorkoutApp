@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { RefreshCw, RotateCcw, Trophy, WifiOff } from 'lucide-react';
+import { RotateCcw, Trophy, WifiOff } from 'lucide-react';
 import type { Exercise, Preferences, Session, SessionExercise } from '../types';
 import type { FinishSync } from '../lib/backgroundSyncRetry';
 import { getSessionMuscleCredits } from '../lib/sessionMuscles';
@@ -7,6 +7,7 @@ import { duration, showVolume } from '../lib/training';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { FigureRow } from './ui/Figure';
+import { LiftLoader } from './ui/LiftLoader';
 import { Modal } from './ui/Modal';
 import { ProgramExerciseChanges } from './ProgramExerciseChanges';
 import { SessionExerciseList } from './SessionExerciseList';
@@ -114,7 +115,7 @@ function SyncNote({ sync, onReview }: { sync: FinishSync; onReview?: () => void 
   if (sync.kind === 'failed') return <CardFeedback className="session-summary-sync-failed" title="Not saved yet" message={sync.message}
     action={onReview ? { label: 'Open workout', onClick: onReview } : undefined} />;
   return <p className={`session-summary-sync is-${sync.kind}`} role="status">
-    {sync.kind === 'retrying' ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : <WifiOff size={15} aria-hidden="true" />}
+    {sync.kind === 'retrying' ? <LiftLoader size="sm" /> : <WifiOff size={15} aria-hidden="true" />}
     <span>{sync.kind === 'retrying'
       ? 'Finished on this device. Trying to sync again.'
       : 'Finished on this device. Waiting to sync.'}</span>

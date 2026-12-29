@@ -48,15 +48,18 @@
 }
 .exercise-chart-readout > :first-child { color: var(--text); font-weight: 650; }
 .exercise-chart-value strong {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
   /* Tight tracking closes the space in "8 reps" up to "8reps"; keep the unit visibly apart. */
   letter-spacing: -0.015em;
   word-spacing: 0.12em;
   line-height: 1.15;
-  color: var(--text);
+  /* The measure's own colour, mixed a little toward the text so it keeps its contrast. */
+  color: color-mix(in srgb, var(--tone, var(--accent)) 84%, var(--text));
   font-variant-numeric: tabular-nums;
 }
+/* A workout with no figure says so in words, on one line as tall as a figure so the plot stays put. */
+.exercise-chart-value strong.missing { font-size: 18px; font-weight: 650; line-height: calc(32px * 1.15); color: var(--text); }
 .exercise-chart-position {
   font-variant-numeric: tabular-nums;
 }
@@ -96,13 +99,15 @@
 .exercise-chart-empty { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .exercise-chart-tick { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .exercise-chart-guide { stroke: var(--border-hover); stroke-width: 1; }
-.exercise-chart-line { fill: none; stroke: var(--accent); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
-.exercise-chart-dot { fill: var(--surface-raised); stroke: var(--accent); stroke-width: 2; }
-.exercise-chart-dot.active { fill: var(--accent); stroke: var(--surface-raised); }
-.exercise-chart-halo { fill: var(--accent-soft-glow); }
+.exercise-chart-area { fill: color-mix(in srgb, var(--tone, var(--accent)) 13%, transparent); }
+.exercise-chart-line { fill: none; stroke: var(--tone, var(--accent)); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.exercise-chart-dot { fill: var(--surface-raised); stroke: var(--tone, var(--accent)); stroke-width: 2; }
+.exercise-chart-dot.active { fill: var(--tone, var(--accent)); stroke: var(--surface-raised); }
+.exercise-chart-halo { fill: color-mix(in srgb, var(--tone, var(--accent)) 22%, transparent); }
 @media (max-width: 639px) {
   .exercise-chart { padding: 16px; gap: 10px; }
-  .exercise-chart-value strong { font-size: 24px; }
+  .exercise-chart-value strong { font-size: 30px; }
+  .exercise-chart-value strong.missing { line-height: calc(30px * 1.15); }
 }
 
 /* What the chart shows and for how long: two choices that say what they are, so their captions are
@@ -128,8 +133,8 @@
   }
 }
 
-/* Records: a figure over what it is, under a hairline, in as many columns as fit. */
-.detail-record-grid { gap: 0 24px; }
+/* Records: one tile each, its icon in the colour of what it measures, in as many columns as fit. */
+.detail-record-grid { gap: 10px; }
 .detail-record-grid:has(> :first-child:nth-last-child(7)) {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
@@ -141,25 +146,34 @@
 }
 .detail-record-grid .stat-card {
   min-width: 0;
-  padding: 14px 0 16px;
+  padding: 14px;
   border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
   box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-/* Tiles share three grid rows, so a two-line label keeps values and dates level across the row. */
+/* Tiles share four grid rows, so a two-line label keeps values and dates level across the row. */
 @supports (grid-template-rows: subgrid) {
   .detail-record-grid .stat-card {
     display: grid;
     grid-template-rows: subgrid;
-    grid-row: span 3;
+    grid-row: span 4;
     row-gap: 2px;
     align-content: start;
   }
+}
+.detail-record-grid .stat-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+  color: var(--tone);
 }
 .detail-record-grid .stat-card .stat-label {
   /* A wrapped label sits on the value like a one-line one; the spare space goes above it. */
@@ -304,32 +318,45 @@
 .exercise-history-timer-icon { flex-shrink: 0; color: var(--muted); }
 .exercise-history-set-effort { flex-shrink: 0; margin-left: auto; font-size: var(--font-secondary); }
 
-/* Estimated rep maxes: one flat list, hairlines between the counts. */
+/* Estimated rep maxes: one flat list, each count on a line that fills to its share of the max. */
 .rep-max-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rep-max-heading { display: grid; gap: 4px; }
 .rep-max-heading > * { margin: 0; }
+.rep-max-heading > p { text-wrap: balance; }
 .rep-max-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .rep-max-entry {
+  position: relative;
   display: grid;
   grid-template-columns: 4.5em minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 12px;
-  padding: 11px 0;
+  padding: 11px 0 13px;
   font-variant-numeric: tabular-nums;
 }
-.rep-max-entry + .rep-max-entry { box-shadow: 0 -1px 0 var(--border); }
+.rep-max-entry::before,
+.rep-max-entry::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+.rep-max-entry::after { width: var(--share); background: var(--accent); transform-origin: left center; animation: rep-max-grow 500ms var(--motion-ease) backwards; }
+@keyframes rep-max-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .rep-max-entry::after { animation: none; } }
 .rep-max-reps { font-weight: 560; }
 .rep-max-share { color: var(--muted); }
 .rep-max-load { font-size: 17px; font-weight: 650; letter-spacing: -0.025em; }
 @media (min-width: 640px) and (max-width: 1023px) {
-  .rep-max-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 14px 0; }
-  .rep-max-entry { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 0 12px; }
-  .rep-max-entry:first-child { padding-inline-start: 0; }
-  .rep-max-entry + .rep-max-entry { box-shadow: -1px 0 0 var(--border); }
+  .rep-max-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  .rep-max-entry { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; }
   .rep-max-load { order: -1; font-size: 18px; letter-spacing: -0.02em; }
 }
 /* The rep maxes sit beside the chart and share its height. */
@@ -338,7 +365,7 @@
   .exercise-progress-panel > * { grid-column: 1 / -1; }
   .exercise-progress-panel:has(> .rep-max-section) > .exercise-chart { grid-area: 2 / 1; }
   .exercise-progress-panel > .rep-max-section { grid-area: 2 / 2; }
-  .rep-max-section { padding: 18px 20px 10px; border-radius: var(--radius); background: var(--surface-raised); }
+  .rep-max-section { padding: 18px 20px 20px; border-radius: var(--radius); background: var(--surface-raised); }
   .rep-max-list { display: flex; flex: 1; flex-direction: column; padding: 0; background: none; }
   .rep-max-entry { flex: 1; align-items: center; }
 }
@@ -384,12 +411,14 @@
   flex-basis: 100%;
 }
 
-/* Both tabs stay mounted; the inactive one is hidden rather than rebuilt on every switch. */
+/* Every tab stays mounted; the inactive ones are hidden rather than rebuilt on every switch, and the one
+   that shows fades in (motion.css). */
 .exercise-detail-panel {
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
+  animation: content-arrive 200ms ease;
 }
 .exercise-detail-panel[hidden] {
   display: none;

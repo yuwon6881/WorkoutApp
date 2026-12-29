@@ -4,18 +4,13 @@
 .workout-day-skeleton > .day-context { display: flex; align-items: center; height: 20px; }
 
 .workout-day-skeleton-line { width: 70%; height: 14px; border-radius: 6px; }
-.workout-day-skeleton-line-short { width: 90%; height: 12px; margin-block: 3px; }
-.workout-day-skeleton-figure { height: 22px; border-radius: 6px; }
+.workout-day-skeleton-line-short { width: 64px; height: 12px; margin-block: 4px; }
+.workout-day-skeleton-figure { flex: none; height: 16px; margin-block: 3px; border-radius: 6px; }
+.workout-day-skeleton dl > :first-child > .workout-day-skeleton-figure { height: 36px; margin-block: 4px; border-radius: 10px; }
 
 .workout-day-skeleton .day-muscle-row { pointer-events: none; }
-/* The two sides of the body, at the size WorkoutFigure draws them in this panel. */
-.workout-day-skeleton-body { width: 80px; height: 180px; border-radius: var(--radius-control); }
-@container (max-width: 304.98px) {
-  .workout-day-skeleton-body { width: 100px; height: 225px; }
-  .workout-day-skeleton-body + .workout-day-skeleton-body { display: none; }
-}
-@container (min-width: 340px) { .workout-day-skeleton-body { width: 88px; height: 198px; } }
-@container (min-width: 560px) { .workout-day-skeleton-body { width: 116px; height: 261px; } }
+/* The two sides of the body, at the size DayMuscles.css draws them. */
+.workout-day-skeleton-body { border-radius: var(--radius-control); }
 
 .workout-day-skeleton-name { flex: 0 0 52%; height: 16px; margin-inline-end: 40%; border-radius: 6px; }
 .workout-day-skeleton-rest { flex: 0 0 76px; height: 12px; margin-top: 5px; border-radius: 6px; }

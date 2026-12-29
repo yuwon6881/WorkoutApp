@@ -45,13 +45,12 @@ public record SessionView(Guid Id, Guid? TemplateId, Guid? ProgramId, string Nam
     BodyWeightSnapshot? BodyWeight = null, NutritionTrainingContext? NutritionContext = null,
     double? SystemVolumeKg = null, DateTime? PausedAt = null, long PausedSeconds = 0, int PrCount = 0, SessionRestView? Rest = null, bool RestoreIncludesRemovedExercises = false,
     List<FinishPlanEditView>? ProgramUpdates = null, Guid? ActiveExerciseId = null, DateTime? ActiveExerciseUpdatedAt = null,
-    bool Manual = false);
+    bool Manual = false,
+    // Sent once, to a device that just registered a workout from a copy older than its plan.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? PlanChanges = null);
 
 public sealed record WorkoutActivityItem(Guid Id, string Name, string Status, DateOnly Date,
     int? WorkingSets = null, int? TrainingMinutes = null);
-
-public record SessionSubstitutionInput(Guid SessionExerciseId, Guid? ReplacementExerciseId, string ReplacementName,
-    int? Revision, Guid? IdempotencyId);
 
 public sealed partial class WorkoutService(
     AppDb db,
@@ -153,10 +152,11 @@ public sealed partial class WorkoutService(
 
     /// Start-time snapshots are the contract: all set suggestions and Nutrition context are made
     /// once here, then saved on the session so later settings/history changes cannot rewrite them.
-    public async Task<SessionView> Start(Guid? templateId, string? name, CancellationToken ct, Guid? mutationId = null)
+    public async Task<SessionView> Start(Guid? templateId, string? name, CancellationToken ct, Guid? mutationId = null, Guid? replaces = null, List<Guid>? removeLoggedSets = null)
     {
         const string operation = StartOperation;
-        var requestHash = mutationId is null ? "" : Fingerprint(new { templateId, name });
+        var requestHash = mutationId is null ? "" : replaces is null ? Fingerprint(new { templateId, name })
+            : Fingerprint(new { templateId, name, replaces, removeLoggedSets });
         // Nutrition is advisory and may require a peer HTTP/KMS round trip. Resolve it before
         // taking the account mutation lock so a slow provider cannot block saves, finishes, or
         // another tab. The active-workout and template checks below are repeated under the lock;
@@ -168,6 +168,7 @@ public sealed partial class WorkoutService(
             Validation.Require(replay.Active, "That workout is already finished.", 409);
             return replay;
         }
+        await RemoveReplacedWorkout(replaces, removeLoggedSets, ct);
         Validation.Require(!await db.Workouts.AnyAsync(w => w.Active, ct), "Finish or discard your current workout before starting another.", 409);
         WorkoutTemplate? template = null;
         Guid? programDayProgressId = null;
@@ -259,71 +260,6 @@ public sealed partial class WorkoutService(
         var ids = rows.Where(template => !template.IsRestDay && template.Week >= phase.WeekFrom && template.Week <= phase.WeekTo && BelongsToPhase(template, phase)).Select(template => template.Id).ToList();
         if (ids.Count > 0) return ids.All(id => completed.Contains(id) || skipped.Contains(id));
         return true;
-    }
-
-    /// Swap an exercise in the running session while preserving the source slot and all completed
-    /// history. When the exercise is partially complete the unfinished sets move to a second row;
-    /// the UI can therefore render one logical slot with an original and a continuation.
-    public async Task<SessionView> Swap(Guid id, SessionSubstitutionInput input, CancellationToken ct)
-    {
-        var requestHash = Fingerprint(input);
-        await using var gate = await MutationLock.Acquire(db, db.CurrentUser, ct);
-        var session = await db.Workouts.SingleOrDefaultAsync(w => w.Id == id, ct);
-        Validation.Require(session != null, "That workout no longer exists.", 404);
-        var swapSession = session!;
-        var replay = await ReplayWorkoutMutation(id, input.IdempotencyId, "workout.exercise.substitute", requestHash, ct);
-        if (replay is not null)
-        {
-            await gate.Commit(ct);
-            return replay;
-        }
-        Validation.Require(swapSession.Active, "This workout is already saved to your history.", 409);
-        TemplateService.RequireFresh(input.Revision, swapSession.Revision);
-        Validation.Name(input.ReplacementName, "Replacement exercise", 160);
-        await catalog.RequireActive(input.ReplacementExerciseId, ct);
-        var source = await db.SessionExercises.SingleOrDefaultAsync(e => e.Id == input.SessionExerciseId && e.SessionId == id, ct);
-        Validation.Require(source != null, "That exercise is no longer in this workout.", 404);
-        var sourceRow = source!;
-        var replacementName = input.ReplacementName.Trim();
-        if (input.ReplacementExerciseId is { } replacementId)
-            replacementName = await catalog.NameFor(replacementId, ct);
-        var replacementModel = input.ReplacementExerciseId is { } modelId
-            ? (await catalog.LoadModelsFor([modelId], ct)).GetValueOrDefault(modelId, LoadModels.External)
-            : LoadModels.External;
-        var sets = await db.Sets.Where(s => s.SessionExerciseId == sourceRow.Id).OrderBy(s => s.Position).ToListAsync(ct);
-        Validation.Require(!sets.Any(s => s.Done), "Cannot swap an exercise after completing sets.", 409);
-        var groupKey = sourceRow.SwapGroupKey ?? Guid.NewGuid();
-        sourceRow.SwapGroupKey = groupKey;
-        sourceRow.OriginalExerciseId ??= sourceRow.ExerciseId;
-        if (string.IsNullOrWhiteSpace(sourceRow.OriginalNameSnapshot)) sourceRow.OriginalNameSnapshot = sourceRow.NameSnapshot;
-        sourceRow.ExerciseId = input.ReplacementExerciseId;
-        sourceRow.NameSnapshot = replacementName;
-        sourceRow.DemoUrl = DemoLinks.ForName(
-            Json.Read<Dictionary<string, string>>(sourceRow.DemoLinksJson), replacementName) ?? "";
-        sourceRow.LoadModel = replacementModel;
-        sourceRow.ProgressionJson = "";
-        sourceRow.IsReplacement = true;
-        var repFill = SetsHoldingRepFill(sourceRow, sets);
-        foreach (var set in sets) ClearUnfinishedSet(set, replacementModel, replacementName);
-        await RefreshReplacementSuggestions(swapSession, sourceRow, sets, replacementModel, repFill, ct);
-        db.ExerciseSubstitutions.Add(new ExerciseSubstitution
-        {
-            UserId = swapSession.UserId, SessionId = swapSession.Id, SourceTemplateExerciseId = sourceRow.SourceTemplateExerciseId,
-            SourceSlotKey = sourceRow.SourceSlotKey, SourcePhaseId = sourceRow.SourcePhaseId, OriginalExerciseId = sourceRow.OriginalExerciseId,
-            OriginalName = sourceRow.OriginalNameSnapshot, ReplacementExerciseId = input.ReplacementExerciseId, ReplacementName = replacementName,
-            Scope = sourceRow.SourcePhaseId is null ? "slot" : "phase", PendingRetention = sourceRow.SourcePhaseId is not null
-        });
-        swapSession.Revision++;
-        await RecordWorkoutMutation(input.IdempotencyId, id, "workout.exercise.substitute", requestHash, ct, receiptChecked: true);
-        await db.SaveChangesAsync(ct); await gate.Commit(ct);
-        return await Get(id, ct);
-    }
-
-    private static void ClearUnfinishedSet(CompletedSet set, string replacementModel, string replacementName)
-    {
-        set.WeightKg = null; set.SystemLoadKg = null; set.SuggestionJson = "";
-        set.Rpe = null; set.Rir = null;
-        set.ResistanceMode = set.Warmup ? WarmupResistanceMode(replacementModel, replacementName) : ResolveResistanceMode(replacementModel, replacementName);
     }
 
     /// Finishing keeps only completed sets, so an untouched suggestion never becomes history. `askLater` is for a device

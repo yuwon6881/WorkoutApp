@@ -200,12 +200,13 @@ export const api = {
   setWorkoutFocus: (id: string, input: { exerciseId: string; occurredAt?: string | null }) =>
     call<WorkoutFocusView>(`/api/workouts/${encodeURIComponent(id)}/focus`, 'POST', input),
   getWorkout: (id: string, signal?: AbortSignal) => call<Session>(`/api/workouts/${id}`, 'GET', undefined, signal),
-  startWorkout: (templateId: string | null, name?: string, mutationId: string = crypto.randomUUID()) =>
-    call<Session>('/api/workouts', 'POST', { templateId, name, mutationId }),
+  /** `replacing` is the open workout this one takes the place of; a set logged in it that `removeLoggedSets` leaves out stops it. */
+  startWorkout: (templateId: string | null, name?: string, mutationId: string = crypto.randomUUID(), replacing?: { replaces: string; removeLoggedSets: string[] }) =>
+    call<Session>('/api/workouts', 'POST', { templateId, name, mutationId, ...replacing }),
   saveWorkout: (id: string, input: unknown) => call<Session>(`/api/workouts/${id}`, 'PUT', input),
   patchWorkoutSet: (sessionId: string, setId: string, input: { revision: number; mutationId: string; weightKg?: number | null; reps?: number | null; rpe?: number | null; rir?: string | null; done?: boolean; warmup?: boolean; resistanceMode?: string; rest?: RestMutationInput | null }) => call<Session>(`/api/workouts/${sessionId}/sets/${setId}`, 'PATCH', input),
   mutateWorkoutRest: (sessionId: string, input: RestMutationInput) => call<Session>(`/api/workouts/${sessionId}/rest`, 'POST', input),
-  substituteSessionExercise: (id: string, input: { sessionExerciseId: string; replacementExerciseId?: string | null; replacementName: string; revision?: number; idempotencyId?: string }) => call<Session>(`/api/workouts/${id}/substitution`, 'POST', input),
+  substituteSessionExercise: (id: string, input: { sessionExerciseId: string; replacementExerciseId?: string | null; replacementName: string; revision?: number; idempotencyId?: string; removeLoggedSets?: string[] }) => call<Session>(`/api/workouts/${id}/substitution`, 'POST', input),
   restoreSessionExercise: (id: string, input: { sessionExerciseId: string; revision?: number; idempotencyId?: string }) => call<Session>(`/api/workouts/${id}/exercises/${input.sessionExerciseId}/restore`, 'POST', input),
   restoreWorkout: (id: string, input: { revision?: number; idempotencyId?: string }) => call<Session>(`/api/workouts/${id}/restore`, 'POST', input),
   pauseWorkout: (id: string, input: { revision: number; mutationId: string; occurredAt: string }) => call<Session>(`/api/workouts/${id}/pause`, 'POST', input),

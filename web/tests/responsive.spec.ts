@@ -230,6 +230,11 @@ for (const theme of ['dark', 'light']) {
     await page.getByRole('button', { name: 'View Barbell bench press details' }).first().click();
     const detail = page.getByRole('dialog', { name: 'Barbell bench press', exact: true });
     await expect(detail.locator('.detail-record-grid .stat-card')).toHaveCount(7);
+    // What it works leads the page on every tab, and neither the body nor its names run into each other.
+    const works = detail.getByRole('region', { name: 'Muscles worked', exact: true });
+    await expect(works.locator('.exercise-hero-main dd')).toHaveText(['Chest']);
+    const [body, names] = await Promise.all([works.locator('.workout-figure').boundingBox(), works.locator('.exercise-hero-muscles').boundingBox()]);
+    expect(body!.x + body!.width, 'the names stand clear of the body').toBeLessThanOrEqual(names!.x);
     // Per-session sets live in the History tab; Progress keeps the chart and records only.
     await expect(detail.getByRole('table', { name: 'Exercise progress table' })).toHaveCount(0);
     await expect(detail).not.toContainText('External load PR');
@@ -685,6 +690,8 @@ for (const theme of ['dark', 'light']) {
       });
     }, page.viewportSize()!.width < 640);
     expect(dayFit, 'all seven calendar days are visible touch targets').toBe(true);
+    // The bar names the week and its days, never a year for the week being trained.
+    await expect(calendar.locator('.calendar-range')).toHaveText(/^[A-Z][a-z]{2} \d{1,2} – ([A-Z][a-z]{2} )?\d{1,2}$/);
     // Return to this week appears only once the calendar has left the current week.
     const reset = calendar.getByRole('button', { name: 'Return to this week' });
     await expect(reset).toHaveCount(0);

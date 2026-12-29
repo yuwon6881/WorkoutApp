@@ -51,5 +51,6 @@ export function usePullToRefresh(onRefresh: () => Promise<unknown>, enabled: boo
     };
   }, [enabled]);
 
-  return { pull, refreshing, ready: pull >= TRIGGER_PX };
+  /** `share`: how much of the pull that refreshes has been made, from 0 to 1. */
+  return { pull, refreshing, ready: pull >= TRIGGER_PX, share: Math.min(1, pull / TRIGGER_PX) };
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Link2, Loader2, NotebookPen, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Link2, NotebookPen, Plus, RotateCcw, Timer, Trash2, Unlink2 } from 'lucide-react';
 import type { CustomExerciseCreated, DraftExercise, Exercise } from '../types';
 import { restOptions } from '../lib/training';
 import { customAsExercise, draftExerciseName, isPlaceholderName, selectDraftExercise } from '../lib/draftExerciseSwap';
@@ -11,6 +11,7 @@ import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { DemoLink } from './ui/DemoLink';
 import { TextAreaField } from './ui/Field';
+import { LiftLoader } from './ui/LiftLoader';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
@@ -154,7 +155,7 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, d
         <MenuButton
           label={`Actions for ${title}`}
           triggerClassName="iex-menu-trigger"
-          icon={isRestoring ? <Loader2 size={16} className="spin" /> : undefined}
+          icon={isRestoring ? <LiftLoader size="sm" /> : undefined}
         >
           <MenuItem onClick={() => setSupersetModalOpen(true)}>
             <Link2 size={14} />

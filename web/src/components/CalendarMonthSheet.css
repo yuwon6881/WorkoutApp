@@ -192,6 +192,11 @@
   flex: 1 1 0;
   border-radius: var(--radius-control);
 }
+/* The month opens out of the week the Overview was showing: that one is there at once, the others follow
+   away from it. */
+@keyframes calendar-week-unfold { from { opacity: 0; transform: translateY(calc(var(--side, 0) * -14px)); } }
+.calendar-sheet-week { animation: calendar-week-unfold var(--motion-panel) calc(40ms + var(--away, 0) * 45ms) var(--motion-ease) backwards; }
+.calendar-sheet-week.is-shown { animation: none; }
 /* The week the Overview shows: a quiet band with an accent hairline, so it reads as "here". */
 .calendar-sheet-week.is-shown {
   background: var(--surface-raised);

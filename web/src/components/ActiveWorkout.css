@@ -273,6 +273,8 @@
   background: var(--red-soft);
   text-align: left;
 }
+/* A note that asks for nothing, such as a plan changed elsewhere, is not a failure. */
+.workout-footer-actions > .workout-footer-error.hint { border-color: var(--border); background: var(--surface-raised); }
 /* The rest below it already clears the safe area. */
 .workout-footer:has(+ .workout-rest-dock) .workout-footer-actions { padding-bottom: 10px; }
 .workout-footer-actions .workout-log-btn.button,

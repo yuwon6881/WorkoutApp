@@ -26,6 +26,9 @@ export function rankMuscles(muscles: readonly PlannedMuscleCredit[], rows = 5): 
 /// A bar's length against the busiest muscle, never so short that it reads as nothing.
 export const muscleShare = (sets: number, peak: number): number => peak > 0 ? Math.max(4, Math.round(sets / peak * 100)) : 0;
 
+/// How deep a muscle is drawn, from 40% to full accent, the same on the body and on its line in a list.
+export const muscleDepth = (sets: number, peak: number): number => Math.round(40 + 60 * (peak > 0 ? sets / peak : 0));
+
 /// "8–10 · 2 RIR" as what to do and how hard, so the first can lead.
 export function splitTarget(target: string): { reps: string; effort: string | null } {
   const at = target.indexOf(' · ');

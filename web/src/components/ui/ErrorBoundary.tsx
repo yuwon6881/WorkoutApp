@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, RotateCcw, WifiOff } from 'lucide-react';
 import { reloadWithFreshShell } from '../../lib/freshShell';
 import { Button } from './Button';
+import { LiftLoader } from './LiftLoader';
 import { StartupScreen } from './StartupScreen';
 import { CardFeedback } from './CardFeedback';
 import './CardFeedback.css';
@@ -106,7 +107,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?:
         </div>
         <div className="recovery-actions">
           <Button variant="primary" className="full-width" disabled={reloading} onClick={this.reload}>
-            <RotateCcw size={16} className={reloading ? 'spin' : undefined} />
+            {reloading ? <LiftLoader size="sm" /> : <RotateCcw size={16} />}
             {reloading ? 'Reloading…' : 'Reload workout app'}
           </Button>
           {!stale && <Button variant="secondary" className="full-width" disabled={reloading} onClick={this.reset}>

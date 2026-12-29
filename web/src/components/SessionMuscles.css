@@ -31,7 +31,8 @@
 .session-muscle-sets { color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .session-muscle-sets strong { color: var(--text); font-size: var(--font-body); font-weight: 650; }
 .session-muscle-share { grid-column: 1 / -1; height: 3px; border-radius: var(--radius-pill); background: var(--surface-raised); overflow: hidden; }
-.session-muscle-share > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+/* At the depth the body shows the muscle in. */
+.session-muscle-share > span { display: block; height: 100%; border-radius: inherit; background: color-mix(in oklch, var(--accent) var(--muscle-shade, 100%), color-mix(in srgb, var(--muted) 42%, var(--surface))); }
 .session-muscle-rest { padding-top: 8px; color: var(--muted); font-size: var(--font-secondary); font-variant-numeric: tabular-nums; line-height: 1.45; }
 .session-muscle-skeleton { grid-column: 1 / -1; height: 14px; border-radius: 6px; }
 

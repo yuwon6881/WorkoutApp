@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { chartScale, datePositions, dateTicks, downsampleChartPoints, nearestPointIndex, tickLabel, type ChartPoint } from '../lib/progressChart';
+import type { MeasureTone } from '../lib/exerciseMetrics';
 import { Button } from './ui/Button';
 
 export type { ChartPoint };
@@ -19,10 +20,12 @@ const LABEL_SPACING = 62;
 /// A line progress chart for exercise tracking. It draws at the canvas's real pixel size so dots stay
 /// round, places workouts by date, and every workout is selectable by pressing or sliding along the
 /// plot (the nearest one to the pointer) or by arrow keys. Only measured values anchor the line.
-export function ExerciseProgressChart({ points, label, format, formatTick = tickLabel, missingLabel = 'No value for this workout',
+export function ExerciseProgressChart({ points, label, tone = 'accent', format, formatTick = tickLabel, missingLabel = 'No value for this workout',
   missingMessage = 'No values are available for this metric in this range.', onViewVolume, onShowAll }: {
   points: ChartPoint[];
   label: string;
+  /** The colour of the measure shown. */
+  tone?: MeasureTone;
   format: (value: number | null) => string;
   /** How the scale beside the line reads, where a plain number would not say it. */
   formatTick?: (value: number) => string;
@@ -67,6 +70,7 @@ export function ExerciseProgressChart({ points, label, format, formatTick = tick
 
   const line = points.flatMap((point, i) =>
     point.value === null || !drawn.has(point) ? [] : [`${xs[i].toFixed(1)} ${y(point.value).toFixed(1)}`]);
+  const left = line[0]?.split(' ')[0], right = line.at(-1)?.split(' ')[0];
 
   if (!points.length) {
     return <div className="exercise-chart exercise-chart-empty">
@@ -102,7 +106,7 @@ export function ExerciseProgressChart({ points, label, format, formatTick = tick
   const activeY = current.value === null ? null : y(current.value);
 
   return (
-    <div className="exercise-chart">
+    <div className="exercise-chart" data-tone={tone}>
       <div className="exercise-chart-header">
         <div className="exercise-chart-readout" aria-live="polite" aria-atomic="true">
           <span>{current.date}</span>
@@ -118,7 +122,7 @@ export function ExerciseProgressChart({ points, label, format, formatTick = tick
         </div>}
       </div>
       <div className="exercise-chart-value" ref={readout} tabIndex={-1} aria-live="polite" aria-atomic="true">
-        <strong>{currentValue}</strong>
+        <strong className={current.value === null ? 'missing' : undefined}>{currentValue}</strong>
         <span>{current.value === null ? 'Workout recorded' : label.replace(/ progress$/, '')}</span>
       </div>
       {hasTrend && <div
@@ -145,6 +149,7 @@ export function ExerciseProgressChart({ points, label, format, formatTick = tick
 
           {points.length > 1 && <line className="exercise-chart-guide" x1={activeX} x2={activeX} y1={padTop} y2={baselineY} />}
 
+          <path className="exercise-chart-area" d={`M ${left} ${baselineY} L ${line.join(' L ')} L ${right} ${baselineY} Z`} />
           <path className="exercise-chart-line" d={'M ' + line.join(' L ')} />
 
           {showDots && points.map((point, i) => point.value !== null &&

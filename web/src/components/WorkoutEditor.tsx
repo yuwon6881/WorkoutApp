@@ -11,6 +11,7 @@ import { ModalHostContext } from './ui/ModalHost';
 import { ExerciseLibrary } from './Exercises';
 import { WorkoutExerciseStrip } from './WorkoutExerciseStrip';
 import { WorkoutActiveExercise } from './WorkoutActiveExercise';
+import type { SwapExercise } from './WorkoutSwapDialog';
 import { useExercisePager } from './useExercisePager';
 
 type SetChange = { setId: string; patch: Partial<LoggedSet> };
@@ -28,7 +29,7 @@ export function WorkoutEditor({
   onEditSet: (exerciseIndex: number, setIndex: number, patch: Partial<LoggedSet>) => void;
   onToggleSet: (exerciseIndex: number, setIndex: number) => void | boolean | Promise<void | boolean>; onSelectExercise: (index: number) => void;
   onMoveExercise: (from: number, to: number) => void;
-  onSwap: (sessionExerciseId: string, replacementExerciseId: string | null, replacementName: string) => Promise<void>;
+  onSwap: SwapExercise;
   onRestore: (sessionExerciseId: string) => Promise<void>; onRemoveExercise: (index: number) => void;
   onWeightSettingsSaved?: (exerciseId: string, settings: ExerciseLoadSettings) => void | Promise<void>;
   onCatalogNeeded?: () => Promise<void>;
@@ -60,7 +61,7 @@ export function WorkoutEditor({
         <div className="workout-page" ref={page}>
           <WorkoutActiveExercise key={currentExercise.id} exercise={currentExercise} index={currentIndex}
             unit={unit} draft={draft} exercises={exercises} change={onChange} onSaveExerciseNote={onSaveExerciseNote} editSet={onEditSet} toggle={onToggleSet}
-            onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onWeightSettingsSaved={onWeightSettingsSaved} onCatalogNeeded={onCatalogNeeded}
+            online={online} onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onWeightSettingsSaved={onWeightSettingsSaved} onCatalogNeeded={onCatalogNeeded}
             onOpenExercise={onOpenExercise} restMode={restMode} defaultRestSeconds={defaultRestSeconds} provenance={provenance} />
         </div>
       ) : (

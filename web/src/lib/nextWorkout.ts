@@ -18,3 +18,15 @@ export function planName(data: Bootstrap, templateId: string): string {
   const programDay = [data.activeProgram, ...data.programs].flatMap(program => program?.days ?? []).find(day => day.id === templateId);
   return programDay?.name ?? data.templates.find(template => template.id === templateId)?.name ?? 'Workout';
 }
+
+/// A workout shown before it starts. `remembered`: opened as the next one from what this device last
+/// knew, so the server may still name another.
+export type PreviewedWorkout = { id: string; name: string; remembered?: boolean; /** Took the place of another once the server answered. */ moved?: boolean };
+
+/// The preview once the server has said which workout is next: the same one, the one that took its place
+/// (it was done on another device, or the plan changed), or none when nothing is queued any more.
+export function confirmedPreview(preview: PreviewedWorkout, data: Bootstrap): PreviewedWorkout | null {
+  const next = nextWorkout(data);
+  if (!next) return null;
+  return next.id === preview.id ? { ...preview, remembered: false } : { id: next.id, name: next.name, moved: true };
+}

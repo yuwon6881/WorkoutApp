@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { CalendarCheck, Clock3, Dumbbell, Layers, Repeat, Timer, Trash2, Trophy, Weight, type LucideIcon } from 'lucide-react';
 import type { Exercise, ExerciseInsight, Unit } from '../types';
 import { ApiError, api } from '../lib/api';
-import { chartMetricLabel, chartMetricsFor, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric } from '../lib/exerciseMetrics';
+import { chartMetricLabel, chartMetricsFor, chartMetricTone, defaultChartMetric, formatMetricValue, metricValue, missingEstimateDetail, showEstimate, type ChartMetric, type MeasureTone } from '../lib/exerciseMetrics';
 import { showSetDuration } from '../lib/setDuration';
 import { useTrackRir } from '../lib/trackRir';
 import { showSetCount, showVolume } from '../lib/training';
 import { showExerciseWeight, type WithWeightBasis } from '../lib/weightBasis';
 import { loadSummary } from '../lib/workoutLogging';
 import { ExerciseHistoryEmpty, ExerciseProgressEmpty } from './ExerciseEmptyState';
+import { ExerciseHero } from './ExerciseHero';
 import { ExerciseHistory } from './ExerciseHistory';
 import { ExerciseHistoryClearing } from './ExerciseHistoryClearing';
 import { ExerciseProgressChart } from './ExerciseProgressChart';
@@ -96,6 +97,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, notify
 
   return <>
     <Modal title={exercise.name} onClose={onClose} wide className={`exercise-details${detailTab !== 'setup' && emptyHistory ? ' exercise-details-empty' : ''}`}>
+      <ExerciseHero exercise={exercise} />
       <div className="modal-body exercise-detail-modal">
         <SegmentedControl label="Exercise detail view" value={detailTab} onChange={openTab}
           options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }, { value: 'setup', label: 'Setup' }]} />
@@ -219,7 +221,7 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
         </label>}
       </div>
     </div>
-    <ExerciseProgressChart label={`${chartMetricLabel(metric)} progress`}
+    <ExerciseProgressChart label={`${chartMetricLabel(metric)} progress`} tone={chartMetricTone(metric)}
       missingLabel={metric === 'estimated1rm' ? 'No 1RM estimate' : undefined}
       missingMessage={metric === 'estimated1rm' ? 'No workouts in this range have a 1RM estimate.' : undefined}
       onViewVolume={() => setSelectedMetric('volume')}
@@ -230,22 +232,22 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
     {insight.partialVolume && insight.points.some(point => point.volumeKg != null)
       && <p className="muted detail-note">* Volume is partial because one or more logged loads were unknown.</p>}
     <div className="detail-record-grid">
-      {insight.longestHoldSeconds != null && <Record label="Longest hold" value={showSetDuration(insight.longestHoldSeconds)}
+      {insight.longestHoldSeconds != null && <Record icon={Timer} label="Longest hold" value={showSetDuration(insight.longestHoldSeconds)}
         note={note(holdLoad === 'BW' ? null : holdLoad, dateLabel(insight.longestHoldDate))} />}
-      {insight.heaviestHoldKg != null && <Record label="Heaviest hold" value={`${insight.loadModel === 'full_bodyweight' ? '+' : ''}${load(insight.heaviestHoldKg)}`}
+      {insight.heaviestHoldKg != null && <Record icon={Dumbbell} label="Heaviest hold" value={`${insight.loadModel === 'full_bodyweight' ? '+' : ''}${load(insight.heaviestHoldKg)}`}
         note={note(showSetDuration(insight.heaviestHoldSeconds), dateLabel(insight.heaviestHoldDate))} />}
       {/* A record with no logged load behind it (a rep-only movement) is left out, not shown as a dash. */}
-      {insight.estimated1RmKg != null && <Record label="Estimated 1RM" value={showEstimate(insight.estimated1RmKg, unit, basis)}
+      {insight.estimated1RmKg != null && <Record icon={Trophy} label="Estimated 1RM" value={showEstimate(insight.estimated1RmKg, unit, basis)}
         note={dateLabel(insight.estimated1RmDate)} />}
-      {insight.heaviestKg != null && <Record label="Heaviest load" value={load(insight.heaviestKg)}
+      {insight.heaviestKg != null && <Record icon={Dumbbell} label="Heaviest load" value={load(insight.heaviestKg)}
         note={`${insight.heaviestReps ? `${insight.heaviestReps} reps · ` : ''}${dateLabel(insight.heaviestDate)}`} />}
-      {insight.largestSetVolumeKg != null && <Record label="Set volume PR" value={volume(insight.largestSetVolumeKg)}
+      {insight.largestSetVolumeKg != null && <Record icon={Layers} tone="teal" label="Set volume PR" value={volume(insight.largestSetVolumeKg)}
         note={dateLabel(insight.largestSetVolumeDate)} />}
-      {insight.largestSessionVolumeKg != null && <Record label="Session volume PR" value={volume(insight.largestSessionVolumeKg)}
+      {insight.largestSessionVolumeKg != null && <Record icon={Weight} tone="teal" label="Session volume PR" value={volume(insight.largestSessionVolumeKg)}
         note={dateLabel(insight.largestSessionVolumeDate)} />}
-      {(insight.repPr != null || !hasHolds) && <Record label="Most reps" value={insight.repPr ?? '—'} note={insight.repPr != null ? dateLabel(insight.repPrDate) : undefined} />}
-      <Record label="Sessions" value={insight.sessions > 0 ? insight.sessions : '—'} note={insight.sessions > 0 ? 'completed workouts' : undefined} />
-      <Record label="Last performed" value={dateLabel(insight.lastPerformedDate)}
+      {(insight.repPr != null || !hasHolds) && <Record icon={Repeat} tone="blue" label="Most reps" value={insight.repPr ?? '—'} note={insight.repPr != null ? dateLabel(insight.repPrDate) : undefined} />}
+      <Record icon={CalendarCheck} tone="green" label="Sessions" value={insight.sessions > 0 ? insight.sessions : '—'} note={insight.sessions > 0 ? 'completed workouts' : undefined} />
+      <Record icon={Clock3} tone="green" label="Last performed" value={dateLabel(insight.lastPerformedDate)}
         note={insight.setCount > 0 ? `${insight.setCount} working sets` : undefined} />
     </div>
     {(showExternalRecord || otherResistanceRecords) && <div className="detail-resistance-records" aria-label="Resistance records">
@@ -259,8 +261,10 @@ export function ProgressPanel({ insight, unit, basis, range, onRange }: {
   </>;
 }
 
-function Record({ label, value, note }: { label: string; value: string | number; note?: string }) {
-  return <div className="stat-card">
+/// One record: its measure's icon in the colour the chart draws that measure in, then the figure.
+function Record({ icon: Icon, tone = 'accent', label, value, note }: { icon: LucideIcon; tone?: MeasureTone; label: string; value: string | number; note?: string }) {
+  return <div className="stat-card" data-tone={tone}>
+    <i className="stat-icon" aria-hidden="true"><Icon size={16} /></i>
     <span className="stat-label">{label}</span>
     <strong>{value}</strong>
     {note && <small>{note}</small>}

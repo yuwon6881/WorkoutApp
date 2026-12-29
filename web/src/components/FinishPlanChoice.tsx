@@ -1,10 +1,10 @@
-import { Loader2 } from 'lucide-react';
 import type { FinishPlanUpdate } from './useFinishPlanUpdate';
 import type { FinishPlanOption, FinishPlanTarget } from '../lib/finishPlanContract';
 import { applicableOptions, targetWorkoutsSummary, updatedWorkouts } from '../lib/finishPlanSelection';
 import './ExerciseScopeOptions.css';
 import { CardFeedback } from './ui/CardFeedback';
 import {InlineError} from './ui/InlineError';
+import { LiftLoader } from './ui/LiftLoader';
 
 function OptionReview({ option, targets, ids, choose }: {
   option: FinishPlanOption;
@@ -39,7 +39,7 @@ export function FinishPlanChoice({ update, disabled, titled = true }: {
   titled?: boolean;
 }) {
   if (update.status === 'loading') return <p className="muted finish-plan-checking" role="status">
-    <Loader2 size={14} className="spin" aria-hidden="true" />Checking future workouts…
+    <LiftLoader size="sm" />Checking future workouts…
   </p>;
   const { summary } = update;
   if (!summary?.options) return update.error ? <div><CardFeedback message={update.error}

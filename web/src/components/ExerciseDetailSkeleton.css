@@ -6,16 +6,17 @@
 .detail-loading-plot { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: var(--exercise-chart-height); padding-block: 12px 28px; box-sizing: border-box; }
 .detail-loading-plot > span { height: 1px; background: var(--border); }
 .detail-loading-plot > .skeleton { position: absolute; bottom: 0; left: 0; width: 100%; height: 12px; border-radius: 6px; }
-.detail-loading-value { width: 118px; height: 32px; margin-block: 0 23px; }
+.detail-loading-value { width: 132px; height: 37px; margin-block: 0 23px; }
 .detail-loading-aside { display: none; }
 .detail-loading-empty { height: 168px; border-radius: var(--radius); }
-.detail-loading-records { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 24px; }
-.detail-loading-records > * { grid-column: span 3; height: 107px; padding-top: 14px; border-top: 1px solid var(--border); box-sizing: border-box; }
+.detail-loading-records { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
+.detail-loading-records > * { display: grid; align-content: space-between; grid-column: span 3; height: 146px; padding: 14px; border-radius: var(--radius); background: var(--surface-raised); box-sizing: border-box; }
+.detail-loading-records > * > .skeleton { width: 32px; height: 32px; border-radius: 10px; }
 .detail-loading-records > :nth-child(n+5) { grid-column: span 4; }
 .exercise-history-loading-sets > .skeleton { height: 14px; margin-block: 10px; border-radius: 6px; }
 @media (max-width: 639px) {
   .detail-loading-selects > .skeleton { flex: 1; width: auto; }
-  .detail-loading-value { height: 28px; }
+  .detail-loading-value { height: 34px; }
   .detail-loading-records > :nth-child(n) { grid-column: span 6; }
   .detail-loading-records > :last-child { grid-column: 1 / -1; }
 }

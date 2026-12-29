@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { Button } from './Button';
+import { LiftLoader } from './LiftLoader';
 import { StartupScreen } from './StartupScreen';
 import './CardFeedback.css';
 
@@ -23,7 +24,7 @@ export function ConnectionRecovery({ onRetry }: { onRetry: () => Promise<void> }
     </div>
     <div className="recovery-actions">
       <Button variant="secondary" disabled={retrying} aria-busy={retrying} onClick={() => void retry()}>
-        <RefreshCw size={16} className={retrying ? 'spin' : undefined} aria-hidden="true" />
+        {retrying ? <LiftLoader size="sm" /> : <RefreshCw size={16} aria-hidden="true" />}
         Try again
       </Button>
     </div>

@@ -18,7 +18,7 @@ public sealed partial class WorkoutService
     // Each connected superset change is reviewed separately (`pairs/0`, `pairs/1`, ...).
     // Groups that exchanged an exercise stay in one option so a swap never leaves half applied.
     private static List<PairReview> ReviewPairs(List<SessionExercise> exercises, List<WorkoutTemplate> days,
-        List<TemplateExercise> rows, ProgramLockState locks, bool skipUnchanged = false)
+        List<TemplateExercise> rows, ProgramLockState locks, HashSet<Guid> outdated, bool skipUnchanged = false)
     {
         string BaselineGroup(SessionExercise e)
             => e.BaselineJson.Length > 0 ? Json.Read<SessionExerciseBaseline>(e.BaselineJson).SequenceGroup : "";
@@ -68,6 +68,7 @@ public sealed partial class WorkoutService
         var reviews = new List<PairReview>();
         foreach (var component in components)
         {
+            if (component.Members.Any(e => outdated.Contains(e.Id))) continue;
             var source = component.Members.Select(e => rows.SingleOrDefault(r => r.Id == e.SourceTemplateExerciseId)).ToList();
             if (source.Any(r => r == null)) continue;
             var home = days.Single(d => d.Id == source[0]!.TemplateId);

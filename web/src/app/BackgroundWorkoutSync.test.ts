@@ -85,7 +85,7 @@ describe('BackgroundWorkoutSync', () => {
       setActiveWorkout
     } as never;
 
-    BackgroundWorkoutSync({ app, onFinished, onDetached: vi.fn(), onFinishReview, onConflict });
+    BackgroundWorkoutSync({ app, onFinished, onPlanChange: vi.fn(), onFinishReview, onConflict });
 
     expect(mocks.schedule).toHaveBeenCalledTimes(1);
     const scheduleArgs = mocks.schedule.mock.calls[0][0];
@@ -126,9 +126,9 @@ describe('BackgroundWorkoutSync', () => {
       setActiveWorkout: vi.fn()
     };
     BackgroundWorkoutSync({ app: { ...base, offline: false, recovery: pendingFinishRecovery({ conflict: true }) } as never,
-      onFinished: vi.fn(), onDetached: vi.fn() });
+      onFinished: vi.fn(), onPlanChange: vi.fn() });
     BackgroundWorkoutSync({ app: { ...base, offline: true, recovery: pendingFinishRecovery() } as never,
-      onFinished: vi.fn(), onDetached: vi.fn() });
+      onFinished: vi.fn(), onPlanChange: vi.fn() });
     expect(mocks.retry.mock.calls.map(([args]) => args.enabled)).toEqual([false, false]);
   });
 
@@ -149,7 +149,7 @@ describe('BackgroundWorkoutSync', () => {
       setActiveWorkout
     } as never;
 
-    BackgroundWorkoutSync({ app, onFinished: vi.fn(), onDetached: vi.fn(), onFinishReview, onConflict });
+    BackgroundWorkoutSync({ app, onFinished: vi.fn(), onPlanChange: vi.fn(), onFinishReview, onConflict });
     const { drain } = mocks.schedule.mock.calls[0][0];
 
     const remote = session({ revision: 3 });
@@ -164,5 +164,28 @@ describe('BackgroundWorkoutSync', () => {
 
     expect(onFinishReview).toHaveBeenCalledWith(remote);
     expect(onConflict).toHaveBeenCalledWith(conflictRecord);
+  });
+
+  it('says what became of a workout whose plan was changed or closed elsewhere', async () => {
+    const heard = async (saved: Session, record: WorkoutRecoveryRecord) => {
+      mocks.schedule.mockClear();
+      const onPlanChange = vi.fn();
+      BackgroundWorkoutSync({
+        app: {
+          data: { activeWorkout: null }, recovery: record, unconfirmed: false, offline: false, queue: { push: vi.fn() },
+          isAccountCurrent: () => true, setRecovery: vi.fn(), setActiveWorkout: vi.fn()
+        } as never, onFinished: vi.fn(), onPlanChange
+      });
+      mocks.drainWorkoutOutbox.mockImplementationOnce(async (_acc: string, _sid: string, _get: () => Session, handlers: RecoveryDrainHandlers) =>
+        handlers.onSaved(saved, record));
+      await mocks.schedule.mock.calls[0][0].drain();
+      return onPlanChange.mock.calls.map(([change]) => change);
+    };
+    const open = pendingFinishRecovery({ operations: [], pendingStart: false });
+
+    expect(await heard(session(), open)).toEqual([]);
+    expect(await heard(session({ planChanges: ['Row'] }), open)).toEqual(['ask']);
+    expect(await heard(session({ planChanges: ['Row'] }), pendingFinishRecovery())).toEqual(['kept']);
+    expect(await heard(session({ templateId: null, programId: null }), open)).toEqual(['separate']);
   });
 });

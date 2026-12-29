@@ -2,16 +2,18 @@ import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction 
 import type { Session } from '../types';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { drainWorkoutOutbox } from '../lib/workoutOutbox';
+import { planChange, planChangeNotice, type PlanChange } from '../lib/planChange';
 import { withServerFlags } from '../lib/workoutDraft';
 import { withAdoptedChanges } from '../lib/workoutLiveMerge';
 
-type Options = {
+export type WorkoutDrainOptions = {
   accountId: string; sessionId: string; online: boolean; recoveryConflict: boolean;
   serverSession: MutableRefObject<Session>; revision: MutableRefObject<number>;
   onSaved: (session: Session) => void; onFinish: (session: Session) => void;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
   onFinishReview?: (session: Session) => void;
   onConflict?: (record: WorkoutRecoveryRecord) => void;
+  onPlanChange?: (change: PlanChange, saved: Session) => void;
   setDraft: Dispatch<SetStateAction<Session>>;
   setFinishIntentAt: (at: string | null) => void;
   setBusy: (busy: boolean) => void; setConfirm: (value: null) => void;
@@ -19,14 +21,14 @@ type Options = {
   setRecoveryConflict: (conflict: boolean) => void;
 };
 
-export function useWorkoutDrain(options: Options) {
+export function useWorkoutDrain(options: WorkoutDrainOptions) {
   const { accountId, sessionId, online, recoveryConflict, serverSession, revision, onSaved, onFinish,
-    onRecoveryChange, onFinishReview, onConflict, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict } = options;
+    onRecoveryChange, onFinishReview, onConflict, onPlanChange, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict } = options;
   return useCallback(async () => {
     if (!online || recoveryConflict) return;
     await drainWorkoutOutbox(accountId, sessionId, () => serverSession.current, {
       onSaved: (saved, nextRecovery) => {
-        const savedSeparately = Boolean(serverSession.current.templateId && !saved.templateId && nextRecovery?.pendingStart === false);
+        const change = nextRecovery?.pendingStart === false ? planChange(serverSession.current, saved, nextRecovery) : null;
         serverSession.current = saved;
         revision.current = saved.revision;
         onSaved(saved);
@@ -43,7 +45,8 @@ export function useWorkoutDrain(options: Options) {
           } : {})
         }));
         onRecoveryChange(nextRecovery);
-        if (savedSeparately) setError('The plan changed on another device. This workout will be saved separately.');
+        if (change === 'ask') onPlanChange?.(change, saved);
+        else if (change) setError(planChangeNotice[change]);
         setLocalStatus(nextRecovery?.operations.length ? 'Saving…' : 'Synced.');
       },
       onFollowed: (remote, nextRecovery) => {
@@ -78,5 +81,5 @@ export function useWorkoutDrain(options: Options) {
         onConflict?.(nextRecovery);
       }
     });
-  }, [accountId, sessionId, online, recoveryConflict, onSaved, onFinish, onRecoveryChange, onFinishReview, onConflict]);
+  }, [accountId, sessionId, online, recoveryConflict, onSaved, onFinish, onRecoveryChange, onFinishReview, onConflict, onPlanChange]);
 }

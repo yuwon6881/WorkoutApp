@@ -18,7 +18,7 @@ export function ExerciseProgressSkeleton({ empty = false }: { empty?: boolean })
       <div className="detail-loading-aside" aria-hidden="true">
         {[0, 1, 2, 3, 4].map(row => <SkeletonText key={row} name="64%" note={null} />)}
       </div>
-      <div className="detail-loading-records" aria-hidden="true">{Array.from({ length: 7 }, (_, tile) => <div key={tile}><SkeletonText name="62%" note="48%" /></div>)}</div>
+      <div className="detail-loading-records" aria-hidden="true">{Array.from({ length: 7 }, (_, tile) => <div key={tile}><Skeleton /><SkeletonText name="62%" note="48%" /></div>)}</div>
     </div>
   );
 }

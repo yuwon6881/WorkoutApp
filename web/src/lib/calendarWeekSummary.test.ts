@@ -33,13 +33,20 @@ describe('calendar week label', () => {
 
 describe('calendar week range', () => {
   it('names the month once inside a month and both months across one', () => {
-    expect(calendarWeekRange('2026-11-02', '2026-11-08', 2026)).toBe('Nov 2 – 8');
-    expect(calendarWeekRange('2026-10-26', '2026-11-01', 2026)).toBe('Oct 26 – Nov 1');
+    expect(calendarWeekRange('2026-11-02', '2026-11-08', '2026-11-04')).toBe('Nov 2 – 8');
+    expect(calendarWeekRange('2026-10-26', '2026-11-01', '2026-11-04')).toBe('Oct 26 – Nov 1');
+    expect(calendarWeekRange('2026-01-05', '2026-01-11', '2026-12-29')).toBe('Jan 5 – 11');
   });
 
-  it('adds the year only for weeks outside the current one', () => {
-    expect(calendarWeekRange('2025-11-03', '2025-11-09', 2026)).toBe('Nov 3 – 9, 2025');
-    expect(calendarWeekRange('2025-12-29', '2026-01-04', 2026)).toBe('Dec 29, 2025 – Jan 4, 2026');
+  it('leaves the year out of a week across New Year that is close by, seen from either side', () => {
+    expect(calendarWeekRange('2026-12-28', '2027-01-03', '2026-12-29')).toBe('Dec 28 – Jan 3');
+    expect(calendarWeekRange('2026-12-28', '2027-01-03', '2027-01-02')).toBe('Dec 28 – Jan 3');
+    expect(calendarWeekRange('2026-12-21', '2026-12-27', '2027-01-06')).toBe('Dec 21 – 27');
+  });
+
+  it('adds the year once where the days alone could be mistaken for a nearer week', () => {
+    expect(calendarWeekRange('2025-11-03', '2025-11-09', '2026-11-04')).toBe('Nov 3 – 9, 2025');
+    expect(calendarWeekRange('2025-12-29', '2026-01-04', '2026-11-04')).toBe('Dec 29 – Jan 4, 2026');
   });
 
   it('says where the week sits relative to this one', () => {

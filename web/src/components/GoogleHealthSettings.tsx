@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from './ui/Button';
 import {CardFeedback} from './ui/CardFeedback';
+import { LiftLoader } from './ui/LiftLoader';
 import { Modal } from './ui/Modal';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
@@ -151,7 +152,7 @@ export function GoogleHealthSettings() {
           <span>Saves your finished workouts to Google Health.</span>
         </div>
         <span className={`integration-status ${statusTone}`.trim()} aria-live="polite">
-          <span className="status-dot" aria-hidden="true" />
+          {!isConnected && !isReconnectRequired && loading ? <LiftLoader size="sm" /> : <span className="status-dot" aria-hidden="true" />}
           {statusLabel}
         </span>
       </header>
@@ -210,12 +211,12 @@ export function GoogleHealthSettings() {
               <Unlink size={14} aria-hidden="true" /> Disconnect
             </Button>
             <Button variant="secondary" onClick={() => void refresh(true)} disabled={loading}>
-              <RefreshCw size={14} className={loading ? 'spinning' : ''} aria-hidden="true" /> {loading?'Updating…':'Refresh status'}
+              {loading ? <LiftLoader size="sm" /> : <RefreshCw size={14} aria-hidden="true" />} {loading?'Updating…':'Refresh status'}
             </Button>
           </>
         ) : !syncError && !loading ? (
           <Button variant="primary" onClick={openDisclosure} disabled={loading || connecting}>
-            {connecting ? 'Connecting…' : isReconnectRequired ? 'Reconnect Google Health' : 'Connect Google Health'}
+            {connecting && <LiftLoader size="sm" />}{connecting ? 'Connecting…' : isReconnectRequired ? 'Reconnect Google Health' : 'Connect Google Health'}
           </Button>
         ) : null}
       </div>

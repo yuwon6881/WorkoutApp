@@ -99,26 +99,23 @@ function movementSecondaries(name: string): string[] {
   return [...regions];
 }
 
+/** The muscles an exercise is for: its catalog muscle, or the members of the group its name points to. */
+function primaryCredits(normalizedName: string, exercise: Exercise | undefined): [region: string, weight: number][] {
+  const primary = normalize(exercise?.muscle ?? '');
+  const directRegion = MUSCLE_REGIONS.find(region => normalize(region) === primary);
+  if (directRegion) return [[directRegion, 1]];
+  if (!BUCKET_REGIONS[primary]) return refinedPrimary(normalizedName).map(region => [region, 1]);
+  const refined = primaryRefinement(primary, normalizedName);
+  if (refined.length > 0) return refined.map(region => [region, 1]);
+  const regions = [...new Set(BUCKET_REGIONS[primary])];
+  return regions.map(region => [region, 1 / regions.length]);
+}
+
 /** Returns a map of muscle region → credit weight for a single exercise. */
 export function exerciseCredits(name: string, exercise: Exercise | undefined): Map<string, number> {
   const normalizedName = normalize(name);
-  const primary = normalize(exercise?.muscle ?? '');
   const credits = new Map<string, number>();
-  const directRegion = MUSCLE_REGIONS.find(region => normalize(region) === primary);
-
-  if (directRegion) {
-    add(credits, directRegion, 1);
-  } else if (BUCKET_REGIONS[primary]) {
-    const refined = primaryRefinement(primary, normalizedName);
-    if (refined.length > 0) {
-      for (const region of refined) add(credits, region, 1);
-    } else {
-      const regions = [...new Set(BUCKET_REGIONS[primary])];
-      for (const region of regions) add(credits, region, 1 / regions.length);
-    }
-  } else {
-    for (const region of refinedPrimary(normalizedName)) add(credits, region, 1);
-  }
+  for (const [region, weight] of primaryCredits(normalizedName, exercise)) add(credits, region, weight);
 
   for (const secondary of exercise?.secondaryMuscles ?? []) {
     const region = MUSCLE_REGIONS.find(candidate => normalize(candidate) === normalize(secondary));
@@ -127,6 +124,20 @@ export function exerciseCredits(name: string, exercise: Exercise | undefined): M
   for (const region of movementSecondaries(normalizedName)) add(credits, region, 0.5);
 
   return credits;
+}
+
+/// What an exercise's own page says it works, from the credits its sets earn, so the page and the muscle
+/// counts never disagree. `whole` is an exercise no single muscle stands for ("Full body").
+export type ExerciseMuscles = { main: string[]; assisting: string[]; whole: boolean };
+
+export function exerciseMuscles(exercise: Exercise): ExerciseMuscles {
+  const main = primaryCredits(normalize(exercise.name), exercise).map(([region]) => region);
+  const assisting = [...exerciseCredits(exercise.name, exercise).keys()].filter(region => !main.includes(region));
+  if (main.length > 0) return { main, assisting, whole: false };
+  const written = exercise.muscle.trim();
+  // Only its name says what it trains, and only as help: those are all it has, so none is an extra.
+  if (!written && assisting.length > 0) return { main: assisting, assisting: [], whole: false };
+  return { main: [written || 'Full body'], assisting, whole: true };
 }
 
 function plannedSetCount(sets: PlannedExercise['sets']): number {

@@ -14,7 +14,8 @@ describe('WorkoutDaySkeleton', () => {
   });
 
   it('draws the body, its muscles and exercise cards with set lines from the real classes', () => {
-    expect(html).toContain('day-muscles-map');
+    expect(html).toContain('day-muscles-plan');
+    expect(html.match(/workout-day-skeleton-body/g)).toHaveLength(2);
     expect(html.match(/class="day-muscle-row"/g)?.length).toBeGreaterThanOrEqual(4);
     expect(html.match(/readonly-exercise workout-day-skeleton-card/g)).toHaveLength(3);
     expect(html).toContain('readonly-exercise-head');
@@ -22,7 +23,7 @@ describe('WorkoutDaySkeleton', () => {
   });
 
   it('hides the shapes from assistive technology and has no interactive controls', () => {
-    expect(html.match(/aria-hidden="true"/g)).toHaveLength(4);
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(3);
     expect(html).not.toContain('<button');
   });
 });

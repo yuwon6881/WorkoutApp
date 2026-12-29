@@ -14,7 +14,7 @@ function render(current: SessionExercise, onOpenExercise?: (id: string) => void,
   return renderToStaticMarkup(createElement(WorkoutActiveExercise, {
     exercise: current, index: 0, unit: 'kg', draft, exercises: [],
     change: () => undefined, onSaveExerciseNote: async () => true, editSet: () => undefined, toggle: () => undefined,
-    onSwap: async () => undefined, onRemoveExercise: () => undefined, onOpenExercise
+    online: true, onSwap: async () => undefined, onRemoveExercise: () => undefined, onOpenExercise
   }));
 }
 
@@ -50,7 +50,7 @@ describe('WorkoutActiveExercise', () => {
     const html = renderToStaticMarkup(createElement(WorkoutActiveExercise, {
       exercise: timed, index: 0, unit: 'kg', draft: blankDraft, exercises: [],
       change: () => undefined, onSaveExerciseNote: async () => true, editSet: () => undefined, toggle: () => undefined,
-      onSwap: async () => undefined, onRemoveExercise: () => undefined
+      online: true, onSwap: async () => undefined, onRemoveExercise: () => undefined
     }));
     expect(html).not.toContain('75%');
     expect(html).not.toContain('placeholder="0:45"');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planOutdated } from './preparedWorkout';
-import type { Session } from '../types';
+import type { Session, Template } from '../types';
 import { preparedSessionToPreview } from './preparedWorkoutPreview';
 import { summarizeSets } from './setSummary';
 import { estimateWorkoutMinutes } from './workoutEstimate';
@@ -94,4 +94,11 @@ describe('prepared workout offline preview', () => {
     expect(hangLines).toEqual([{ count: 1, warmup: false, target: '45 sec', load: null }]);
     expect(estimateWorkoutMinutes(model.day.exercises, 90, model.exercises)).toBeGreaterThanOrEqual(5);
   });
+});
+
+it('says where the day stands in the plan from the plan’s own copy, and leaves it out without one', () => {
+  const template = { week: 3, phaseWeek: 2, block: 'Block 1', phase: 'Hypertrophy', focus: 'Chest', note: 'Take it easy' } as Template;
+  expect(preparedSessionToPreview(preparedSession, 'kg', [], template).day)
+    .toMatchObject({ week: 3, phaseWeek: 2, block: 'Block 1', phase: 'Hypertrophy', focus: 'Chest', notes: 'Take it easy', name: 'Push day' });
+  expect(preparedSessionToPreview(preparedSession, 'kg', []).day).toMatchObject({ block: null, focus: null, notes: null });
 });

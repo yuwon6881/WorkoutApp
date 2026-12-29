@@ -97,6 +97,20 @@ describe('workout exercise-list writes', () => {
     expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
   });
 
+  it('names the logged sets a swap may drop only when there are any', async () => {
+    vi.spyOn(recovery, 'adoptServerSession').mockResolvedValue(null);
+    const request = vi.spyOn(api, 'substituteSessionExercise').mockResolvedValue({ ...draft, revision: 5 });
+    const f = fixture();
+
+    await f.swapExercise('bench', 'ohp', 'Overhead press', ['set-1', 'set-2']);
+    await f.swapExercise('bench', 'ohp', 'Overhead press');
+
+    expect(request.mock.calls[0][1].removeLoggedSets).toEqual(['set-1', 'set-2']);
+    expect(request.mock.calls[1][1]).not.toHaveProperty('removeLoggedSets');
+    // Agreeing to different sets is a different request, never a replay of the first.
+    expect(request.mock.calls[1][1].idempotencyId).not.toBe(request.mock.calls[0][1].idempotencyId);
+  });
+
   it('does not retry a swap rejected for a reason other than a stale revision', async () => {
     const request = vi.spyOn(api, 'substituteSessionExercise')
       .mockRejectedValue(new ApiError('Cannot swap an exercise after completing sets.', 409));

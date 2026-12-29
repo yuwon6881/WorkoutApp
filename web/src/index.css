@@ -33,9 +33,6 @@
 @media(min-width:640px) and (max-width:1023px){.set-table-head,.set-row{grid-template-columns:28px 1fr 1fr 1fr .8fr 44px 44px}}
 h1,h2,h3,p{overflow-wrap:anywhere}.row-title{min-width:0;white-space:normal;overflow-wrap:anywhere}.resume-workout{white-space:normal;overflow-wrap:anywhere;min-width:0;text-align:left}
 @media(max-width:1023px){.modal>header .button{min-width:44px}}
-@keyframes workout-spin{to{transform:rotate(360deg)}}
-.spin{animation:workout-spin 1s linear infinite}
-@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
 .tiny-label.warn{display:inline-flex;align-items:center;gap:4px;color:var(--red)}
 .inline-input{min-height:36px;padding:6px 10px;font-size:14px;font-weight:650;background:transparent;border-color:transparent;width:100%}
 .inline-input:hover{border-color:var(--border);background:var(--surface-raised)}

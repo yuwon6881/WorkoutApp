@@ -226,7 +226,7 @@ test('a 409 offline-start refusal offers Retry sync and syncs once the blocker c
   }
 });
 
-test('online, the preview waits during loading, offers the saved copy when slow, and falls back when live fails', async ({ page, context }, info) => {
+test('online, the saved copy can be started while the live plan is still being read, and stays when that fails', async ({ page, context }, info) => {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const name = `Preview fallback ${info.project.name}`;
@@ -249,7 +249,7 @@ test('online, the preview waits during loading, offers the saved copy when slow,
       template.id), { timeout: 20000 }).toBeTruthy();
     sessionId = await page.evaluate(() => JSON.parse(localStorage.getItem('workout-prepared-next-v1')!).session.id);
 
-    // Hold the live plan read: while loading, the preview waits instead of jumping to the saved copy.
+    // Hold the live plan read, as a server that has gone back to sleep does: nothing has to wait for it.
     const held = new Promise<void>(resolve => { releaseTemplate = resolve; });
     await page.route(`**/api/templates/${template.id}`, async route => {
       await held;
@@ -257,12 +257,13 @@ test('online, the preview waits during loading, offers the saved copy when slow,
     });
     await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
     const preview = page.getByRole('dialog', { name, exact: true });
-    await expect(preview.locator('.workout-day-skeleton-card').first()).toBeVisible();
+    await expect(preview).toContainText('8 · 2 RIR');
+    await expect(preview.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
     await expect(preview).not.toContainText('Saved on this device');
-    await expect(preview.getByRole('button', { name: 'Start workout', exact: true })).toBeDisabled();
-    // After a slow wait, the preview offers the saved copy without abandoning the live request.
-    await expect(preview.getByRole('button', { name: 'Use saved copy', exact: true })).toBeVisible({ timeout: 8000 });
-    // Failing the live read falls back straight to the saved copy with its reps and rest.
+    // Once the wait is long enough to notice, the preview says what it is still doing.
+    await expect(preview.getByText('Checking for changes…', { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('saved-copy-checking.png') });
+    // Failing the live read leaves the saved copy where it is, now said to be one.
     releaseTemplate?.();
     releaseTemplate = null;
     await expect(preview).toContainText('Saved on this device', { timeout: 15000 });
@@ -413,11 +414,10 @@ test('a sleeping server: Start opens the saved copy and the workout registers on
     await page.route('**/api/**', async route => { await awake; await route.continue(); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
-    const connecting = page.getByRole('dialog', { name: 'Start workout', exact: true });
-    await expect(connecting).toContainText('Connecting to load your workout');
-    await connecting.getByRole('button', { name: 'Use saved copy', exact: true }).click({ timeout: 10000 });
+    // The saved copy opens at once instead of the connecting dialog, and can be started.
     const workout = page.getByRole('dialog', { name, exact: true });
-    await expect(workout).toContainText('Saved on this device');
+    await expect(workout).toContainText('8 · 2 RIR');
+    await expect(page.getByText('Connecting to load your workout')).toHaveCount(0);
     await workout.getByRole('button', { name: 'Start workout', exact: true }).click();
     await workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
     await loggedSetIsSaved(page, sessionId);
@@ -443,6 +443,43 @@ test('a sleeping server: Start opens the saved copy and the workout registers on
   }
 });
 
+test('a saved copy waiting to be started gives way when the server names another workout', async ({ page, context }, info) => {
+  await signIn(page);
+  const name = `Expected next ${info.project.name}`;
+  const { headers, exercise, template, sessionId } = await preparedWorkout(page, name, 2);
+  const otherName = `Moved on ${info.project.name}`;
+  const created = await page.request.post('/api/templates', { headers, data: {
+    name: otherName, exercises: [{ exerciseId: exercise.id, sourceName: exercise.name, sets: [{ repMin: 5, repMax: 5, targetRpe: 8, restSeconds: 0 }] }]
+  } });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const other = await created.json();
+  let wake!: () => void;
+  const awake = new Promise<void>(resolve => { wake = resolve; });
+  try {
+    await page.route('**/api/**', async route => { await awake; await route.continue(); });
+    await page.route('**/api/bootstrap/launch', async route => {
+      await awake;
+      const response = await route.fetch();
+      await route.fulfill({ json: { ...await response.json(), activeWorkout: null,
+        nextWorkout: { id: other.id, name: otherName, week: 1, position: 0, focus: '', exerciseCount: 1 } } });
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
+    await expect(page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+    wake();
+    const moved = page.getByRole('dialog', { name: otherName, exact: true });
+    await expect(moved).toContainText('Your plan moved on', { timeout: 15000 });
+    await expect(moved.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled({ timeout: 15000 });
+    await expect(page.getByRole('dialog', { name, exact: true })).toHaveCount(0);
+    expect((await page.request.get(`/api/workouts/${sessionId}`)).ok()).toBe(false);
+  } finally {
+    wake();
+    await reconnectWithoutApp(page, context);
+    await page.request.delete(`/api/templates/${other.id}`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});
+
 test('a workout opened elsewhere meanwhile never takes over the sheet of one being trained offline', async ({ page, context }, info) => {
   await signIn(page);
   const name = `Trained offline ${info.project.name}`;
@@ -454,7 +491,6 @@ test('a workout opened elsewhere meanwhile never takes over the sheet of one bei
     await page.route('**/api/**', async route => { await awake; await route.continue(); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
-    await page.getByRole('dialog', { name: 'Start workout', exact: true }).getByRole('button', { name: 'Use saved copy', exact: true }).click({ timeout: 10000 });
     const workout = page.getByRole('dialog', { name, exact: true });
     await workout.getByRole('button', { name: 'Start workout', exact: true }).click();
     await workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
@@ -487,6 +523,126 @@ test('a workout opened elsewhere meanwhile never takes over the sheet of one bei
     if (otherId) await page.request.post(`/api/workouts/${otherId}/discard`, { headers });
     await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
     await page.request.delete(`/api/workouts/${sessionId}`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});
+
+/** Starts the saved copy while the server sleeps, then edits its plan the way another device would: five reps instead of eight. */
+async function startOlderCopy(page: Page, name: string, template: { id: string }, headers: Record<string, string>) {
+  let wake!: () => void;
+  const awake = new Promise<void>(resolve => { wake = resolve; });
+  await page.route('**/api/**', async route => { await awake; await route.continue(); });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.next-workout-hero').getByRole('button', { name: /start/i }).click();
+  const workout = page.getByRole('dialog', { name, exact: true });
+  await workout.getByRole('button', { name: 'Start workout', exact: true }).click();
+  const plan = await (await page.request.get(`/api/templates/${template.id}`)).json();
+  const [row] = plan.exercises;
+  const edited = await page.request.put(`/api/templates/${template.id}`, { headers, data: {
+    name: plan.name, focus: plan.focus, note: plan.note, revision: plan.revision, phaseWeek: plan.phaseWeek,
+    exercises: [{ ...row, sets: row.sets.map((set: object) => ({ ...set, repMin: 5, repMax: 5 })) }]
+  } });
+  expect(edited.ok(), await edited.text()).toBeTruthy();
+  return { workout, wake };
+}
+
+test('a plan edited elsewhere is offered once to a workout started from the older copy, and switching opens it', async ({ page, context }, info) => {
+  await signIn(page);
+  const name = `Edited meanwhile ${info.project.name}`;
+  const { headers, exercise, template, sessionId } = await preparedWorkout(page, name, 2);
+  let switchedId: string | undefined;
+  let wake = () => {};
+  try {
+    const older = await startOlderCopy(page, name, template, headers);
+    wake = older.wake;
+    await expect(older.workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true })).toBeVisible();
+    wake();
+    const question = page.getByRole('dialog', { name: 'Your plan was changed', exact: true });
+    await expect(question).toContainText(`What changed: ${exercise.name}.`, { timeout: 30000 });
+    await page.screenshot({ path: info.outputPath('newer-plan-question.png') });
+    await question.getByRole('button', { name: 'Use the new plan', exact: true }).click();
+    await expect(question).toHaveCount(0, { timeout: 15000 });
+
+    // The older copy is gone from the server, and what is open here is the plan as it is now.
+    expect((await page.request.get(`/api/workouts/${sessionId}`)).status()).toBe(404);
+    const open = await (await page.request.get('/api/workouts/active')).json();
+    switchedId = open.id;
+    expect(open.exercises[0].prescription.map((set: { repMin: number }) => set.repMin)).toEqual([5, 5]);
+    await older.workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
+    await expect.poll(async () => (await (await page.request.get(`/api/workouts/${switchedId}`)).json()).exercises[0].sets[0].done,
+      { timeout: 15000 }).toBe(true);
+  } finally {
+    wake();
+    await reconnectWithoutApp(page, context);
+    for (const id of [sessionId, switchedId]) if (id) await page.request.post(`/api/workouts/${id}/discard`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});
+
+test('with a set logged, the newer plan is taken only after a second question that says what goes', async ({ page, context }, info) => {
+  await signIn(page);
+  const name = `Logged meanwhile ${info.project.name}`;
+  const { headers, exercise, template, sessionId } = await preparedWorkout(page, name, 2);
+  let switchedId: string | undefined;
+  let wake = () => {};
+  try {
+    const older = await startOlderCopy(page, name, template, headers);
+    wake = older.wake;
+    await older.workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
+    await loggedSetIsSaved(page, sessionId);
+    wake();
+    const offer = page.getByRole('dialog', { name: 'Your plan was changed', exact: true });
+    await expect(offer).toContainText('Switching now would remove the 1 logged set', { timeout: 30000 });
+    // Until that is agreed to, the workout is the one that was started, its set and its targets included.
+    await expect.poll(async () => {
+      const saved = await page.request.get(`/api/workouts/${sessionId}`);
+      if (!saved.ok()) return null;
+      const session = await saved.json();
+      return { plan: session.templateId, done: session.exercises[0].sets[0].done, target: session.exercises[0].prescription[0].repMin };
+    }, { timeout: 30000 }).toEqual({ plan: template.id, done: true, target: 8 });
+    await offer.getByRole('button', { name: 'Use the new plan', exact: true }).click();
+    const question = page.getByRole('dialog', { name: 'Lose 1 logged set?', exact: true });
+    await expect(question).toContainText(`everything you logged in this workout: ${exercise.name}.`);
+    await page.screenshot({ path: info.outputPath('switch-question.png') });
+    await question.getByRole('button', { name: 'Switch and lose sets', exact: true }).click();
+    await expect(question).toHaveCount(0, { timeout: 15000 });
+    expect((await page.request.get(`/api/workouts/${sessionId}`)).status()).toBe(404);
+    const open = await (await page.request.get('/api/workouts/active')).json();
+    switchedId = open.id;
+    expect(open.exercises[0].sets.map((set: { done: boolean }) => set.done)).toEqual([false, false]);
+    expect(open.exercises[0].prescription[0].repMin).toBe(5);
+  } finally {
+    wake();
+    await reconnectWithoutApp(page, context);
+    for (const id of [sessionId, switchedId]) if (id) await page.request.post(`/api/workouts/${id}/discard`, { headers });
+    await page.request.delete(`/api/templates/${template.id}`, { headers });
+  }
+});
+
+test('keeping the workout that was started leaves its logged set alone and is not asked again', async ({ page, context }, info) => {
+  await signIn(page);
+  const name = `Kept meanwhile ${info.project.name}`;
+  const { headers, exercise, template, sessionId } = await preparedWorkout(page, name, 2);
+  let wake = () => {};
+  try {
+    const older = await startOlderCopy(page, name, template, headers);
+    wake = older.wake;
+    await older.workout.getByRole('button', { name: `Log ${exercise.name} set 1`, exact: true }).click();
+    await loggedSetIsSaved(page, sessionId);
+    wake();
+    const offer = page.getByRole('dialog', { name: 'Your plan was changed', exact: true });
+    await offer.getByRole('button', { name: 'Keep this one', exact: true }).click({ timeout: 30000 });
+    await expect(offer).toHaveCount(0);
+    await older.workout.getByRole('button', { name: `Log ${exercise.name} set 2`, exact: true }).click();
+    await expect.poll(async () => {
+      const saved = await page.request.get(`/api/workouts/${sessionId}`);
+      return saved.ok() ? (await saved.json()).exercises[0].sets.map((set: { done: boolean }) => set.done) : null;
+    }, { timeout: 30000 }).toEqual([true, true]);
+    await expect(offer).toHaveCount(0);
+  } finally {
+    wake();
+    await reconnectWithoutApp(page, context);
+    await page.request.post(`/api/workouts/${sessionId}/discard`, { headers });
     await page.request.delete(`/api/templates/${template.id}`, { headers });
   }
 });

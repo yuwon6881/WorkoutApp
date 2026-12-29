@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HistoryPage, ProgramSummary, Session, WorkoutActivityItem } from '../types';
 import { localDate, weekDays } from '../lib/training';
 import { loadSessionDetail } from '../lib/sessionDetailLoad';
@@ -9,7 +9,7 @@ import { Button } from './ui/Button';
 import './TrainingCalendar.css';
 import { TrainingCalendarWeek } from './TrainingCalendarWeek';
 import { useCalendarActivity } from './useCalendarActivity';
-import { calendarWeekRange, calendarWeekRelative, calendarWeekTotals, type CalendarWeekSummary } from '../lib/calendarWeekSummary';
+import { calendarWeekLabel, calendarWeekRange, calendarWeekRelative, calendarWeekTotals, type CalendarWeekSummary } from '../lib/calendarWeekSummary';
 import { ProgressStats } from './ProgressPanels';
 import {InlineError} from './ui/InlineError';
 import { useServerOffline } from '../lib/viewReadScope';
@@ -28,6 +28,13 @@ interface TrainingCalendarProps {
 
 export function TrainingCalendar({ onSession, program, refreshKey, activeWorkoutId, accountId, unconfirmed = false }: TrainingCalendarProps) {
   const [offset, setOffset] = useState(0);
+  // Which way the weeks last turned, so the days arrive from that side.
+  const [turned, setTurned] = useState<'back' | 'on' | null>(null);
+  const showWeek = useCallback((next: number) => {
+    if (next === offset) return;
+    setTurned(next < offset ? 'back' : 'on');
+    setOffset(next);
+  }, [offset]);
   const days = weekDays(offset);
   const [sheetOpen, setSheetOpen] = useState(false);
   const weekFrom = localDate(days[0]);
@@ -69,60 +76,64 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
     }
   }, [onSession]);
 
-  const rangeLabel = calendarWeekRange(weekFrom, weekTo);
+  const rangeLabel = calendarWeekRange(weekFrom, weekTo, today);
   const relativeLabel = calendarWeekRelative(offset);
 
   return (
     <section className="panel training-calendar-card" aria-label="Training calendar">
       <div className="calendar-card-header">
         <ProgramWeekCompletion program={program} />
-        {offset !== 0 && (
-          <Button
-            variant="tertiary"
-            className="calendar-today-btn"
-            aria-label="Return to this week"
-            onClick={() => setOffset(0)}
-          >
-            This week
-          </Button>
-        )}
       </div>
 
       <div className="calendar-month-nav">
         <Button
-          aria-label="Previous week"
-          variant="tertiary"
-          className="calendar-nav-btn"
-          onClick={() => setOffset(value => value - 1)}
-        >
-          <ChevronLeft size={18} />
-        </Button>
-        <Button
           variant="tertiary"
           className="calendar-month-label"
           aria-haspopup="dialog"
-          aria-label={`${rangeLabel}, ${relativeLabel}. Open calendar`}
+          aria-expanded={sheetOpen}
+          aria-label={`${relativeLabel}, ${calendarWeekLabel(weekFrom, weekTo)}. Open calendar`}
           onPointerEnter={() => void loadMonthSheet()}
           onFocus={() => void loadMonthSheet()}
           onClick={() => setSheetOpen(true)}
         >
-          <CalendarDays size={18} className="calendar-month-icon" aria-hidden="true" />
           <span className="calendar-month-text" aria-live="polite">
+            <span className="calendar-range-relative">
+              {relativeLabel}<ChevronDown size={16} className="calendar-month-caret" aria-hidden="true" />
+            </span>
             <span className="calendar-range">{rangeLabel}</span>
-            <span className="calendar-range-relative">{relativeLabel}</span>
           </span>
         </Button>
-        <Button
-          aria-label="Next week"
-          variant="tertiary"
-          className="calendar-nav-btn"
-          onClick={() => setOffset(value => value + 1)}
-        >
-          <ChevronRight size={18} />
-        </Button>
+        <div className="calendar-nav-steps">
+          {offset !== 0 && (
+            <Button
+              variant="tertiary"
+              className="calendar-today-btn"
+              aria-label="Return to this week"
+              onClick={() => showWeek(0)}
+            >
+              Today
+            </Button>
+          )}
+          <Button
+            aria-label="Previous week"
+            variant="tertiary"
+            className="calendar-nav-btn"
+            onClick={() => showWeek(offset - 1)}
+          >
+            <ChevronLeft size={18} />
+          </Button>
+          <Button
+            aria-label="Next week"
+            variant="tertiary"
+            className="calendar-nav-btn"
+            onClick={() => showWeek(offset + 1)}
+          >
+            <ChevronRight size={18} />
+          </Button>
+        </div>
       </div>
 
-      <div className="calendar-week-row" aria-busy={reading} data-loading={reading || undefined}>
+      <div className="calendar-week-row" key={offset} data-turned={turned ?? undefined} aria-busy={reading} data-loading={reading || undefined}>
         <TrainingCalendarWeek
           weekOffset={offset}
           today={today}
@@ -144,7 +155,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
             activeWorkoutId={activeWorkoutId}
             refreshKey={refreshKey}
             enabled={!unconfirmed}
-            onPickWeek={setOffset}
+            onPickWeek={showWeek}
             onClose={() => setSheetOpen(false)}
           />
         </Suspense>

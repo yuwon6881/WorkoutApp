@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, clampMonth, monthBounds, monthWeeks, weekOffsetBetween } from './calendarMonth';
+import { addMonths, clampMonth, monthBounds, monthOfWeek, monthWeeks, weekOffsetBetween } from './calendarMonth';
 
 describe('calendarMonth', () => {
   it('lays a month out as whole Monday-first weeks', () => {
@@ -22,6 +22,15 @@ describe('calendarMonth', () => {
     expect(weekOffsetBetween('2026-11-29', '2026-12-05')).toBe(-1);
     expect(weekOffsetBetween('2025-12-31', '2026-12-05')).toBe(-48);
     expect(weekOffsetBetween('2026-03-01', '2026-11-01')).toBe(-35);
+  });
+
+  it('opens a week on today\'s month while it holds today, and otherwise on the month most of it is in', () => {
+    // Dec 28 to Jan 3: four days of December, three of January.
+    expect(monthOfWeek('2026-12-28', '2026-12-29')).toEqual({ year: 2026, month: 11 });
+    expect(monthOfWeek('2026-12-28', '2027-01-02')).toEqual({ year: 2027, month: 0 });
+    expect(monthOfWeek('2026-12-28', '2027-02-10')).toEqual({ year: 2026, month: 11 });
+    // Jun 29 to Jul 5: two days of June, five of July.
+    expect(monthOfWeek('2026-06-29', '2026-12-29')).toEqual({ year: 2026, month: 6 });
   });
 
   it('keeps months between the earliest workout and this month', () => {

@@ -1,16 +1,17 @@
 import { useCallback } from 'react';
 import type { Session } from '../types';
 import type { FinishOptions } from '../lib/optimisticFinish';
+import { planChange, type PlanChange } from '../lib/planChange';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { useWorkoutDrainSchedule } from '../components/useWorkoutDrainSchedule';
 import type { AppState } from './useApp';
 import { useBackgroundSyncRetry } from './useBackgroundSyncRetry';
 
 /** A minimized offline-started or optimistically finished workout still registers and replays in the background. */
-export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onFinishReview, onConflict }: {
+export default function BackgroundWorkoutSync({ app, onFinished, onPlanChange, onFinishReview, onConflict }: {
   app: AppState;
   onFinished: (session: Session, options?: FinishOptions) => void | Promise<void>;
-  onDetached: () => void;
+  onPlanChange: (change: PlanChange, saved: Session) => void;
   onFinishReview?: (session: Session) => void;
   onConflict?: (record: WorkoutRecoveryRecord) => void;
 }) {
@@ -25,7 +26,8 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
     await drainWorkoutOutbox(recovery.accountId, recovery.sessionId, () => baseline, {
       onSaved: (saved, record) => {
         if (!isAccountCurrent(recovery.accountId)) return;
-        if (baseline.templateId && !saved.templateId) onDetached();
+        const change = planChange(baseline, saved, record);
+        if (change) onPlanChange(change, saved);
         baseline = saved;
         setRecovery(record);
         if (!record?.operations.some(operation => operation.type === 'finish')) setActiveWorkout(saved);
@@ -55,7 +57,7 @@ export default function BackgroundWorkoutSync({ app, onFinished, onDetached, onF
         onConflict?.(record);
       }
     });
-  }, [data?.activeWorkout, recovery, isAccountCurrent, onDetached, onFinished, onFinishReview, onConflict, setRecovery, setActiveWorkout]);
+  }, [data?.activeWorkout, recovery, isAccountCurrent, onPlanChange, onFinished, onFinishReview, onConflict, setRecovery, setActiveWorkout]);
 
   const connected = !offline && !unconfirmed;
   useWorkoutDrainSchedule({ online: connected, recovery: syncable, queue, drain, immediate: finishPending });

@@ -5,6 +5,7 @@ import type { WatchDevice } from '../types';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { Field } from './ui/Field';
+import { LiftLoader } from './ui/LiftLoader';
 import { formatPairingCode, isCompletePairingCode } from '../lib/watchPairingCode';
 import './WatchPairingSettings.css';
 
@@ -66,7 +67,7 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
             autoCapitalize="characters" spellCheck={false} placeholder="ABCD-EFGH" aria-describedby="watch-pairing-help"
             onChange={event => setCode(formatPairingCode(event.target.value))} />
           <Button type="submit" variant="primary" disabled={busy || !isCompletePairingCode(code)}>
-            {busy ? 'Connecting…' : 'Connect watch'}
+            {busy && <LiftLoader size="sm" />}{busy ? 'Connecting…' : 'Connect watch'}
           </Button>
         </div>
         <p id="watch-pairing-help" className="watch-pairing-help">

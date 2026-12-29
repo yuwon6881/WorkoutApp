@@ -48,8 +48,9 @@ public sealed partial class WorkoutService
         var (exercises, liveSets) = finished is null ? await OpenPlan(session, ct) : (
             finished.Exercises.Select(e => e.ToSessionExercise(session)).ToList(),
             finished.Exercises.SelectMany(e => e.SetIds.Select(set => (Exercise: e.Id, Set: set))).ToLookup(s => s.Exercise, s => s.Set));
+        var outdated = SessionStartPlan.Read(session, []).Where(e => e.PlanEdited).Select(e => e.Id).ToHashSet();
         var edits = new List<PlanEdit>();
-        foreach (var exercise in exercises.Where(e => e.SourceTemplateExerciseId is not null && e.BaselineJson.Length > 0))
+        foreach (var exercise in exercises.Where(e => e.SourceTemplateExerciseId is not null && e.BaselineJson.Length > 0 && !outdated.Contains(e.Id)))
         {
             var home = rows.SingleOrDefault(e => e.Id == exercise.SourceTemplateExerciseId);
             if (home is null) continue;
@@ -80,7 +81,7 @@ public sealed partial class WorkoutService
         var hash = Fingerprint(edits.Select(e => new { SessionExerciseId = e.Exercise.Id, HomeId = e.Home.Id, e.Exercise.ExerciseId,
             e.Exercise.NameSnapshot, e.Exercise.Note, e.Exercise.RestSeconds, e.Exercise.PrescriptionJson }).ToList());
         var options = Choices(edits, days, rows, locks, finished).Select(c => c.option).ToList();
-        var pairReviews = ReviewPairs(exercises, days, rows, locks, skipUnchanged: finished is not null);
+        var pairReviews = ReviewPairs(exercises, days, rows, locks, outdated, skipUnchanged: finished is not null);
         var pairs = pairReviews.ToDictionary(p => p.Option.Key);
         foreach (var pair in pairReviews) options.Add(pair.Option);
         var affectedDays = new HashSet<Guid>(edits.Select(e => e.Day.Id));

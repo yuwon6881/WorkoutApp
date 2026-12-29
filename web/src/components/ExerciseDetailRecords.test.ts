@@ -66,6 +66,18 @@ describe('exercise detail records', () => {
     expect(render({ heaviestKg: 0, externalLoadPrKg: 0 })).not.toContain('External load PR');
   });
 
+  it('keeps one colour for a measure on its records and on the chart', () => {
+    const point = { sessionName: 'A', partial: false, volumeKg: 2400, reps: 8 };
+    const points = [{ ...point, date: '2026-10-20', sessionId: 'a', estimated1RmKg: 110, loadKg: 90 }, { ...point, date: '2026-10-27', sessionId: 'b', estimated1RmKg: 120, loadKg: 100 }];
+    const markup = render({ points });
+    const toneOf = (label: string) => markup.match(new RegExp(`data-tone="(\\w+)"><i class="stat-icon"[^>]*>(?:(?!</i>).)*</i><span class="stat-label">${label}<`))?.[1];
+    expect(['Estimated 1RM', 'Heaviest load', 'Session volume PR', 'Most reps', 'Sessions'].map(toneOf)).toEqual(['accent', 'accent', 'teal', 'blue', 'green']);
+    expect(markup).toContain('class="exercise-chart" data-tone="accent"');
+    // With no estimate or load to show, the chart opens on volume, in the colour of the volume records.
+    const volumeOnly = points.map(value => ({ ...value, estimated1RmKg: null, loadKg: null }));
+    expect(render({ points: volumeOnly })).toContain('class="exercise-chart" data-tone="teal"');
+  });
+
   it('keeps distinct and mixed resistance records, including unrounded differences and zero', () => {
     expect(render({ externalLoadPrKg: 100.01 })).toContain('External load PR');
     expect(render({ heaviestKg: null })).toContain('External load PR');

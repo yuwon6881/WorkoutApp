@@ -1,0 +1,80 @@
+/* What an exercise works (ExerciseHero.tsx). It shares one tinted band with the dialog's header, from
+   edge to edge, so the name, the body and its muscles read as the page's cover. */
+.modal.exercise-details {
+  --hero-rest: color-mix(in srgb, var(--accent) 20%, var(--accent-soft));
+  --hero-main: var(--accent);
+  --hero-assisting: color-mix(in oklch, var(--accent) 45%, var(--hero-rest));
+}
+.modal.exercise-details > header {
+  border-bottom-color: transparent;
+  background: var(--accent-soft);
+}
+.exercise-hero {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 20px;
+  padding: 4px 22px 22px;
+  background: var(--accent-soft);
+}
+
+/* Both sides of the body, cropped alike to what the exercise works. */
+.exercise-hero .workout-figure { gap: 6px; }
+.exercise-hero .workout-figure > svg { width: 88px; height: 110px; }
+.exercise-hero .workout-figure > svg + svg { display: block; }
+.exercise-hero .muscle-thumb { --muscle-thumb-skin: color-mix(in srgb, var(--accent) 9%, var(--accent-soft)); }
+.exercise-hero .muscle-thumb-part { fill: var(--hero-rest); }
+.exercise-hero .muscle-thumb-region.is-highlighted { fill: color-mix(in oklch, var(--accent) var(--muscle-shade), var(--hero-rest)); }
+
+/* A whole body stands narrower and taller than a crop. */
+.modal.exercise-details > .exercise-hero.is-whole .workout-figure > svg { width: 60px; height: 135px; }
+
+/* The names, each led by the shade the body shows it in. */
+.exercise-hero-muscles { display: grid; gap: 14px; min-width: 0; margin: 0; }
+.exercise-hero-muscles dt { color: var(--muted); font-size: var(--font-secondary); line-height: 1.3; }
+.exercise-hero-muscles dd { margin: 0; overflow-wrap: anywhere; }
+.exercise-hero-main dd { color: var(--accent); font-size: 26px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.15; }
+.exercise-hero-assisting { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.exercise-hero-assisting dt { flex: 1 0 100%; }
+.exercise-hero-assisting dd { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-size: var(--font-body); font-weight: 560; letter-spacing: -0.01em; }
+.exercise-hero-assisting dd::before { content: ''; width: 9px; height: 9px; flex: none; border-radius: 3px; background: var(--hero-assisting); }
+
+.exercise-hero-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.exercise-hero-facts > li {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-secondary);
+  font-weight: 520;
+  line-height: 1.35;
+}
+
+@media (max-width: 639px) {
+  .exercise-hero { gap: 14px 16px; padding: 0 16px 18px; }
+  /* The band runs on behind the sheet's handle, which stands in front of it. */
+  .modal.exercise-details::before { position: relative; z-index: 4; background: var(--accent-border); }
+  .modal.exercise-details > header { box-shadow: 0 -14px 0 var(--accent-soft); }
+}
+@media (max-width: 359px) {
+  .exercise-hero { column-gap: 12px; }
+  .exercise-hero .workout-figure { gap: 2px; }
+  .exercise-hero .workout-figure > svg { width: 68px; height: 85px; }
+  .exercise-hero-main dd { font-size: 22px; }
+}
+/* Room to spare: the two lists stand side by side and the facts end the row. */
+@media (min-width: 768px) {
+  .exercise-hero { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 32px; }
+  .exercise-hero .workout-figure > svg { width: 104px; height: 130px; }
+  .exercise-hero-muscles { display: flex; flex-wrap: wrap; gap: 14px 48px; }
+  .exercise-hero-main dd { font-size: 30px; }
+  .exercise-hero-facts { grid-column: auto; align-self: end; justify-content: flex-end; }
+}
+
+/* The muscles fill in once as the page opens, the main one first. */
+@keyframes exercise-hero-fill { from { fill: var(--hero-rest); } }
+.exercise-hero .muscle-thumb-region.is-highlighted { animation: exercise-hero-fill 600ms calc(140ms + min(var(--rank, 0), 3) * 90ms) var(--motion-ease) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .exercise-hero .muscle-thumb-region.is-highlighted { animation: none; }
+}

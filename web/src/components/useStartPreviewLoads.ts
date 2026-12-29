@@ -12,6 +12,8 @@ type LoadedPreview = {
   requestId: number;
   /** Null when the read failed: the preview then shows the printed prescription alone. */
   exercises: StartPreviewExercise[] | null;
+  /** Nobody was asked, so once there is a server its answer is still to come. */
+  unasked?: boolean;
 };
 
 export type StartPreviewLoads = {
@@ -41,7 +43,7 @@ export function useStartPreviewLoads(templateId: string | null, day: DraftWorkou
     if (!templateId) return;
     if (cached) setLoaded({ templateId, gymId, requestId, exercises: cached });
     if (!live) {
-      if (!cached) setLoaded({ templateId, gymId, requestId, exercises: null });
+      if (!cached) setLoaded({ templateId, gymId, requestId, exercises: null, unasked: true });
       return;
     }
     if (cacheKey && requestId === 0 && viewReadCache.fresh(cacheKey, 1)) return;
@@ -58,7 +60,7 @@ export function useStartPreviewLoads(templateId: string | null, day: DraftWorkou
 
   // Switching gym inside the preview keeps the previous gym's weights until the new ones answer,
   // so the switcher it was changed from stays put; another day or opening starts from cached or nothing.
-  const current = loaded && templateId && loaded.templateId === templateId && loaded.requestId === requestId
+  const current = loaded && templateId && loaded.templateId === templateId && loaded.requestId === requestId && !(live && loaded.unasked)
     ? loaded
     : templateId && cached ? { templateId, gymId, requestId, exercises: cached } : null;
   const loads = useMemo(() => day && current?.exercises ? dayPreviewLoads(day, current.exercises, exercises, unit) : undefined,

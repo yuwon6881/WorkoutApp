@@ -116,18 +116,6 @@
   display: none;
 }
 
-.spinning {
-  animation: settings-spin 0.9s linear infinite;
-}
-
-@keyframes settings-spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinning { animation: none; }
-}
-
 @media (max-width: 639px) {
   .integration-card.panel {
     padding: 18px;

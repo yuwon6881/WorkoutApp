@@ -23,7 +23,7 @@ import { WorkoutPreviewSummary } from './WorkoutPreviewSummary';
 import './SetPrescriptionGrid.css';
 import './ReadOnlyDay.css';
 
-/// A workout day as its program prints it: where it stands in the plan and how big it is, the body it
+/// A workout day as its program prints it: where it stands in the plan, its size beside the body it
 /// lands on, then its exercises in the order they are done. Nothing here is editable: a program only
 /// becomes editable once it is moved into the active slot.
 export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, lastLabels, setLoads, showMuscles = true, summaryFooter, notice }: {
@@ -37,7 +37,7 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   onMuscleSelect: (muscle: string | null) => void;
   /** Off until the exercise library that says what each lift trains is on the device. */
   showMuscles?: boolean;
-  /** A row under the day's figures, such as the gym it is planned for. */
+  /** A row between the day at a glance and its exercises, such as the gym it is planned for. */
   summaryFooter?: ReactNode;
   /** What to know about the whole day before its exercises. */
   notice?: ReactNode;
@@ -70,22 +70,24 @@ export function ReadOnlyDay({ day, exercises, selectedMuscle, onMuscleSelect, la
   </>;
 
   const positions = new Map(day.exercises.map((exercise, index) => [exercise.lineId, index + 1]));
+  const figures = <WorkoutPreviewSummary exercises={day.exercises} minutes={minutes} restRange={hasRestRange} />;
   return <>
     {context && <p className="day-context">{context}</p>}
-    <WorkoutPreviewSummary exercises={day.exercises} minutes={minutes} restRange={hasRestRange} footer={summaryFooter} />
+    {showMuscles ? <DayMuscles lead={figures} summary={muscleSummary} selectedMuscle={selectedMuscle} onMuscleSelect={onMuscleSelect} /> : figures}
+    {summaryFooter}
     {day.notes && <p className="day-note">{day.notes}</p>}
     {notice}
-    {showMuscles && <DayMuscles summary={muscleSummary} selectedMuscle={selectedMuscle} onMuscleSelect={onMuscleSelect} />}
     <DayExercises exercises={day.exercises} selectedMuscle={selectedMuscle} dimmed={dimmed} showTotal={false}>
       <ol className="readonly-day-exercises">
-        {groups.map(group => <li key={group[0].lineId} className={group.length > 1 ? 'is-superset' : undefined}>
+        {/* Keyed by place: a saved copy and the server's own name their lines differently, and one takes over from the other on screen. */}
+        {groups.map((group, groupIndex) => <li key={groupIndex} className={group.length > 1 ? 'is-superset' : undefined}>
           {group.length > 1 && <SupersetGroupHeader sequenceGroup={group[0].sequenceGroup} count={group.length} />}
           {group.map((exercise, index) => {
             const catalogExercise = exercise.exerciseId ? catalogById.get(exercise.exerciseId) : catalogByName.get(exercise.sourceName.toLowerCase().trim());
             const resolvedExerciseId = exercise.exerciseId ?? catalogExercise?.id;
             return (
               <ReadOnlyExercise
-                key={exercise.lineId}
+                key={index}
                 place={group.length > 1 ? `${getSupersetGroup(exercise.sequenceGroup)}${index + 1}` : String(positions.get(exercise.lineId))}
                 exercise={exercise}
                 name={draftExerciseName(exercise, exercises)}

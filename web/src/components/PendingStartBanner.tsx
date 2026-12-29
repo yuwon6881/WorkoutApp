@@ -4,6 +4,7 @@ import type { Session, Unit } from '../types';
 import { downloadWorkoutLog, formatWorkoutLogText } from '../lib/workoutExport';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { LiftLoader } from './ui/LiftLoader';
 
 /// Shown when an offline-started workout cannot register with the server:
 /// - 410 (expired): offers copying or downloading the logged sets before discarding.
@@ -55,7 +56,7 @@ export function PendingStartBanner({
       actions={<>
         {!expired && (
           <Button variant="primary" disabled={busy || !online} onClick={onRetry}>
-            <RefreshCw size={15} className={busy ? 'spin' : undefined} aria-hidden="true" />Retry sync
+            {busy ? <LiftLoader size="sm" /> : <RefreshCw size={15} aria-hidden="true" />}Retry sync
           </Button>
         )}
         <Button variant="secondary" disabled={busy} onClick={() => void copyLog()}>

@@ -1,5 +1,6 @@
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
+import { LiftLoader } from './ui/LiftLoader';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
 import { ShieldCheck, ArrowUpRight } from 'lucide-react';
@@ -79,7 +80,7 @@ export function GoogleHealthDisclosure({
           Cancel
         </Button>
         <Button variant="primary" onClick={onConfirm} disabled={loading}>
-          {loading ? 'Connecting…' : 'Continue to Google'}
+          {loading && <LiftLoader size="sm" />}{loading ? 'Connecting…' : 'Continue to Google'}
         </Button>
       </div>
     </Modal>

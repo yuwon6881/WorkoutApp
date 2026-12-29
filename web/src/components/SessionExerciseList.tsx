@@ -1,25 +1,21 @@
 import { useId } from 'react';
-import { ChevronRight, Clock3, Trophy } from 'lucide-react';
+import { ChevronRight, Trophy } from 'lucide-react';
 import type { Exercise, SessionExercise, Unit } from '../types';
 import { exerciseRecord, formatExercisePr, recordLabel } from '../lib/livePr';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
-import { setSummary } from '../lib/workoutLogging';
-import { useTrackRir } from '../lib/trackRir';
+import { LoggedSetList } from './LoggedSetList';
 import { MuscleThumb } from './MuscleThumb';
-import { EffortText } from './ui/EffortText';
 import { Skeleton } from './ui/Skeleton';
 import { SkeletonText } from './ui/SkeletonText';
 import './SessionExerciseList.css';
 
-function SessionExerciseRow({ exercise, muscle, unit, trackRir, onOpen }: {
+function SessionExerciseRow({ exercise, muscle, unit, onOpen }: {
   exercise: SessionExercise;
   muscle: string | null;
   unit: Unit;
-  trackRir: boolean;
   onOpen?: () => void;
 }) {
-  const done = exercise.sets.filter(set => set.done);
-  const working = done.filter(set => !set.warmup).length;
+  const working = exercise.sets.filter(set => set.done && !set.warmup).length;
   return (
     <li className={`session-exercise${onOpen ? ' session-exercise-action' : ''}`.trim()}
       tabIndex={onOpen ? 0 : undefined}
@@ -38,27 +34,7 @@ function SessionExerciseRow({ exercise, muscle, unit, trackRir, onOpen }: {
         </span>}
       </div>
       {onOpen && <ChevronRight size={18} className="session-exercise-chevron" aria-hidden="true" />}
-      <ol className="session-summary-sets">
-        {done.map((set, index) => {
-          const number = done.slice(0, index + 1).filter(item => item.warmup === set.warmup).length;
-          const isTimed = set.durationSeconds != null;
-          return <li key={set.id} className={`${set.warmup ? 'is-warmup' : ''}${set.isPr ? ' pr-set-row' : ''}`.trim() || undefined}>
-            <span className="session-set-label">{set.warmup ? `Warm-up ${number}` : `Set ${number}`}</span>
-            <span className="session-set-target">
-              {isTimed && <Clock3 size={13} aria-hidden="true" className="session-set-timer-icon" />}
-              <strong>{setSummary(exercise, set, unit)}</strong>
-              {/* The exercise's own line gives the figures, so its set carries the trophy alone. */}
-              {set.isPr && <span className="pr-set-tag" title={recordLabel(exercise, set)}>
-                <Trophy size={14} aria-hidden="true" />
-                <span className="sr-only">{recordLabel(exercise, set)}</span>
-              </span>}
-            </span>
-            <div className="session-set-tags">
-              {trackRir && <EffortText rir={set.rir} rpe={set.rpe} className="session-set-effort" />}
-            </div>
-          </li>;
-        })}
-      </ol>
+      <LoggedSetList exercise={exercise} unit={unit} />
       {exercise.note && <p className="session-summary-note">{exercise.note}</p>}
     </li>
   );
@@ -75,7 +51,6 @@ export function SessionExerciseList({ exercises, library = [], unit, loading, on
   onExercise?: (exercise: SessionExercise) => void;
 }) {
   const headingId = useId();
-  const trackRir = useTrackRir();
   const logged = exercises.filter(exercise => exercise.sets.some(set => set.done));
   return (
     <section className="session-section" aria-labelledby={headingId}>
@@ -94,7 +69,7 @@ export function SessionExerciseList({ exercises, library = [], unit, loading, on
         <ol className="session-exercises">
           {logged.map(exercise => <SessionExerciseRow key={exercise.id} exercise={exercise}
             muscle={lineThumbMuscle(exercise.name, library.find(item => item.id === exercise.exerciseId))}
-            unit={unit} trackRir={trackRir} onOpen={onExercise ? () => onExercise(exercise) : undefined} />)}
+            unit={unit} onOpen={onExercise ? () => onExercise(exercise) : undefined} />)}
         </ol>
       )}
     </section>

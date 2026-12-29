@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayContext, muscleShare, rankMuscles, splitTarget } from './dayOverview';
+import { dayContext, muscleDepth, muscleShare, rankMuscles, splitTarget } from './dayOverview';
 
 const day = (over: Partial<Parameters<typeof dayContext>[0]>) => ({ week: 2, block: 'Block 1', phase: null, focus: null, ...over });
 
@@ -32,6 +32,13 @@ describe('muscleShare', () => {
     expect(muscleShare(9, 9)).toBe(100);
     expect(muscleShare(0.5, 20)).toBe(4);
     expect(muscleShare(0, 0)).toBe(0);
+  });
+});
+
+describe('muscleDepth', () => {
+  it('runs from the lightest shade a trained muscle takes to full accent for the busiest', () => {
+    expect([muscleDepth(0, 9), muscleDepth(4.5, 9), muscleDepth(9, 9)]).toEqual([40, 70, 100]);
+    expect(muscleDepth(0, 0)).toBe(40);
   });
 });
 

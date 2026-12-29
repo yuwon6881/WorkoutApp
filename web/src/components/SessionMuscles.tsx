@@ -1,5 +1,6 @@
+import type { CSSProperties } from 'react';
 import { formatSets } from '../lib/muscleBalance';
-import { muscleShare, rankMuscles } from '../lib/dayOverview';
+import { muscleDepth, muscleShare, rankMuscles } from '../lib/dayOverview';
 import type { PlannedMuscleSummary } from '../lib/programMuscles';
 import { Skeleton } from './ui/Skeleton';
 import { WorkoutFigure } from './WorkoutFigure';
@@ -34,7 +35,7 @@ export function SessionMuscles({ summary, loading }: { summary: PlannedMuscleSum
           <WorkoutFigure muscles={muscles} />
           <ul className="session-muscle-list" role="list" aria-label="Muscles worked, busiest first">
             {ranked.map(({ muscle, sets }) => (
-              <li className="session-muscle-row" key={muscle}>
+              <li className="session-muscle-row" key={muscle} style={{ '--muscle-shade': `${muscleDepth(sets, peak)}%` } as CSSProperties}>
                 <span className="session-muscle-name">{muscle}</span>
                 <span className="session-muscle-sets"><strong>{formatSets(sets)}</strong> {sets === 1 ? 'set' : 'sets'}</span>
                 <span className="session-muscle-share" aria-hidden="true"><span style={{ width: `${muscleShare(sets, peak)}%` }} /></span>

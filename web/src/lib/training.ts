@@ -1,4 +1,4 @@
-import type { LoggedSet, Session, SetPrescription, Unit } from '../types';
+import type { LoggedSet, Session, SessionExercise, SetPrescription, Unit } from '../types';
 
 const PER_KG = 2.2046226218;
 
@@ -100,6 +100,10 @@ export const showDuration = (seconds: number): string => {
 };
 
 export const completedSets = (session: Session): LoggedSet[] => session.exercises.flatMap(e => e.sets).filter(s => s.done && !s.warmup);
+
+/// Everything ticked off, warm-ups too: what a swap or a switch to another plan would throw away.
+export const tickedSets = (exercises: SessionExercise[]): LoggedSet[] => exercises.flatMap(exercise => exercise.sets).filter(set => set.done);
+export const countSets = (count: number): string => `${count} logged ${count === 1 ? 'set' : 'sets'}`;
 
 /// Why a workout cannot be saved yet, or null. Unfinished sets never block it: they are left out.
 export const finishBlocker = (session: Session): string | null =>

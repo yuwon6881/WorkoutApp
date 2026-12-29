@@ -37,6 +37,15 @@ export function chartMetricLabel(metric: ChartMetric): string {
   return 'Reps';
 }
 
+/// The colour a measure keeps on an exercise's page (tones.css), on its record and on the chart alike:
+/// what was lifted or held in the accent, how much work in teal, reps in blue.
+export type MeasureTone = 'accent' | 'teal' | 'blue' | 'green';
+
+export function chartMetricTone(metric: ChartMetric): MeasureTone {
+  if (metric === 'volume') return 'teal';
+  return metric === 'reps' ? 'blue' : 'accent';
+}
+
 /// An estimate is a calculation, not a plate on the bar: one decimal is as exact as it honestly is.
 export function showEstimate(kg: number | null | undefined, unit: Unit, exercise: WithWeightBasis): string {
   const value = toDisplay(kg ?? null, unit);

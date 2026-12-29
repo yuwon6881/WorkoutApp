@@ -5,6 +5,7 @@ import { consumeCentralAuthError } from '../lib/centralAuthError';
 import { rememberSettingsReturn } from '../lib/settingsSections';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
+import { LiftLoader } from './ui/LiftLoader';
 import { connectedAppActions, parseConnectionState, type ConnectionState } from './connectedAppsState';
 import {initialTheme} from '../lib/theme';
 import './IntegrationCard.css';
@@ -113,7 +114,7 @@ export function ConnectedApps() {
           <span>Tunes suggestions to your goal and weight trend.</span>
         </div>
         <span className={`integration-status ${statusTone}`.trim()} aria-live="polite">
-          <span className="status-dot" aria-hidden="true" />
+          {connectionState === 'loading' ? <LiftLoader size="sm" /> : <span className="status-dot" aria-hidden="true" />}
           {statusLabel[connectionState]}
         </span>
       </header>

@@ -2,6 +2,7 @@ import type { RestState } from '../lib/restTimer';
 import { REST_OVER_MS, restPhase } from '../lib/restDisplay';
 import { useVisibleClock } from '../lib/useVisibleClock';
 import { useWindowTier } from '../lib/breakpoints';
+import { isPlanChangeNotice } from '../lib/planChange';
 import type { NextUp } from '../lib/workoutLogging';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
@@ -51,7 +52,7 @@ export function WorkoutFooter({
     <>
       {(error || canFinish || action) && <div className="workout-footer">
         <div className={`workout-footer-actions ${early && action ? 'paired' : ''}`.trim()}>
-          {error && <InlineError className="workout-footer-error">{error}</InlineError>}
+          {error && <InlineError tone={isPlanChangeNotice(error) ? 'hint' : 'error'} className="workout-footer-error">{error}</InlineError>}
           {canFinish && (
             <Button variant={early ? 'secondary' : 'primary'} className="workout-finish-btn" aria-label="Finish workout" disabled={busy} onClick={onFinish}>
               {early && action ? 'Finish' : 'Finish workout'}

@@ -57,6 +57,27 @@ function lit(selectedMuscle: string | null) {
   };
 }
 
+describe('the day at a glance', () => {
+  const render = (exercises: DraftExercise[]) => renderToStaticMarkup(createElement(ReadOnlyDay, {
+    day: { ...day, exercises }, exercises: catalog, selectedMuscle: null, onMuscleSelect: () => {}, summaryFooter: createElement('div', { className: 'gym-row' }, 'Home gym')
+  }));
+  const order = (html: string, ...parts: string[]) => parts.map(part => html.indexOf(part));
+
+  it('stands the figures beside the body, with the gym after both and before the exercises', () => {
+    const html = render(day.exercises);
+    const places = order(html, 'class="day-muscles-plan"', 'workout-preview-summary', 'class="workout-figure', 'class="day-muscles-key"', 'class="gym-row"', 'readonly-day-exercises');
+    expect(places.every(place => place >= 0)).toBe(true);
+    expect(places).toEqual([...places].sort((left, right) => left - right));
+  });
+
+  it('keeps the figures when no exercise can be mapped to a muscle', () => {
+    const html = render([exercise('x', 'Unfamiliar movement')]);
+    expect(html).toContain('workout-preview-summary');
+    expect(html).toContain('No planned sets could be mapped to a muscle');
+    expect(html).not.toContain('class="day-muscles-plan"');
+  });
+});
+
 describe('pressing a muscle', () => {
   const all = day.exercises.map(item => item.sourceName);
 

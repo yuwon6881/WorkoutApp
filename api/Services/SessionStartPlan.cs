@@ -3,8 +3,9 @@ using Workout.Api.Domain;
 
 namespace Workout.Api.Services;
 
+/// PlanEdited marks an exercise whose plan was already changed elsewhere when a workout started from an older saved copy.
 public sealed record SessionStartExercise(Guid Id, int Position, Guid? SourceTemplateExerciseId,
-    Guid? SourceSlotKey, Guid? SourcePhaseId, string DemoLinksJson, string BaselineJson);
+    Guid? SourceSlotKey, Guid? SourcePhaseId, string DemoLinksJson, string BaselineJson, bool PlanEdited = false);
 
 internal static class SessionStartPlan
 {

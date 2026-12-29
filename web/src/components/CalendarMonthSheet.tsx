@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutActivityItem } from '../types';
 import { Modal } from './ui/Modal';
@@ -6,7 +6,7 @@ import { Button } from './ui/Button';
 import { useYearActivity } from './useYearActivity';
 import { calendarWeekTotals } from '../lib/calendarWeekSummary';
 import {
-  addMonths, clampMonth, compareMonths, monthBounds, monthOf, monthWeeks, weekOffsetBetween,
+  addMonths, clampMonth, compareMonths, monthBounds, monthOf, monthOfWeek, monthWeeks, weekOffsetBetween,
   type CalendarMonth
 } from '../lib/calendarMonth';
 import './CalendarMonthSheet.css';
@@ -49,7 +49,7 @@ interface CalendarMonthSheetProps {
 /// Picking a day shows its week on the Overview, so going back months never means swiping through
 /// every week between.
 export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWorkoutId, refreshKey, enabled = true, onPickWeek, onClose }: CalendarMonthSheetProps) {
-  const [shown, setShown] = useState<CalendarMonth>(() => monthOf(shownWeekFrom));
+  const [shown, setShown] = useState<CalendarMonth>(() => monthOfWeek(shownWeekFrom, today));
   const [choosingMonth, setChoosingMonth] = useState(false);
   const { items, first, error } = useYearActivity({ year: shown.year, accountId, activeWorkoutId, refreshKey, enabled });
   const month = clampMonth(shown, first, today);
@@ -69,6 +69,10 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
   const bounds = monthBounds(month);
   const totals = items ? calendarWeekTotals(items, bounds.from, bounds.to) : null;
   const weeks = monthWeeks(month);
+  // The month opens out of the week the Overview was showing: the further a week lies from it, the later it lands.
+  const shownRow = weeks.findIndex(week => week[0] === shownWeekFrom);
+  const unfold = (row: number) => shownRow < 0 ? undefined
+    : { '--away': Math.abs(row - shownRow), '--side': Math.sign(row - shownRow) } as CSSProperties;
 
   const busiestMonth = Math.max(1, ...workoutsPerMonth);
   const pickYear = (year: number) => setShown(clampMonth({ year, month: month.month }, first, today));
@@ -162,8 +166,8 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
             <div className="calendar-sheet-weekdays" role="row">
               {WEEKDAYS.map(day => <span key={day} role="columnheader">{day}</span>)}
             </div>
-            {weeks.map(week => (
-              <div key={week[0]} role="row" className={`calendar-sheet-week${week[0] === shownWeekFrom ? ' is-shown' : ''}`}>
+            {weeks.map((week, row) => (
+              <div key={week[0]} role="row" style={unfold(row)} className={`calendar-sheet-week${week[0] === shownWeekFrom ? ' is-shown' : ''}`}>
                 {week.map(day => {
                   const state = dayState(byDay.get(day));
                   const outside = day < bounds.from || day > bounds.to;

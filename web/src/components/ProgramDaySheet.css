@@ -210,12 +210,12 @@
   }
 }
 
-/* The gym selector as the last row of the start preview's figures, inside their hairlines. */
+/* The gym selector as a row of its own between hairlines, over the exercises it is planned for. */
 .gym-switcher.gym-switcher-quiet {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  border-top: 1px solid var(--border);
+  border-block: 1px solid var(--border);
 }
 .gym-switcher-quiet .custom-select-wrap.custom-select-wrap {
   --chevron-disc: 0px;
@@ -294,3 +294,18 @@
   line-height: 1.45;
 }
 .preview-offline-notice > svg { flex: 0 0 auto; }
+
+/* The server still being asked, beside a Start that already works. */
+@keyframes preview-checking-in { from { opacity: 0; } }
+.preview-checking {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  animation: preview-checking-in var(--motion-panel) var(--motion-ease) backwards;
+}
+@media (max-width: 639px) {
+  .preview-actions > .preview-checking { flex: 1 0 100%; padding-bottom: 4px; }
+}

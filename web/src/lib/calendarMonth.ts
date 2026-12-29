@@ -59,6 +59,14 @@ export function monthOf(day: string): CalendarMonth {
   return { year: date.getFullYear(), month: date.getMonth() };
 }
 
+/** The month a week opens on: today's while it holds today, otherwise the one most of its days fall in. */
+export function monthOfWeek(monday: string, today: string): CalendarMonth {
+  if (weekOffsetBetween(monday, today) === 0) return monthOf(today);
+  const thursday = noon(monday);
+  thursday.setDate(thursday.getDate() + 3);
+  return monthOf(localDate(thursday));
+}
+
 /** Keeps a month inside the range that can hold a workout: the earliest workout's month to this month. */
 export function clampMonth(value: CalendarMonth, first: string | null, today: string): CalendarMonth {
   const latest = monthOf(today);

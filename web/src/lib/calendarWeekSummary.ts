@@ -24,24 +24,22 @@ export function calendarWeekLabel(from: string, to: string): string {
   return `${start.toLocaleDateString('en', startOptions)} – ${end.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 }
 
-/// The calendar header's short range: "Nov 2 – 8", "Oct 26 – Nov 1", with the year only when the
-/// week is not inside the current one ("Dec 29, 2025 – Jan 4, 2026").
-export function calendarWeekRange(from: string, to: string, currentYear = new Date().getFullYear()): string {
+/// How far from today a week can lie and still be told apart by its days alone.
+const NEAR_WEEKS = 26;
+
+/// The calendar bar's short range: "Nov 2 – 8", "Dec 28 – Jan 3". The year follows once, and only where
+/// the days alone could be mistaken for a nearer week's: outside this year and half a year or more away
+/// ("Nov 3 – 9, 2025"). A week across New Year is named by the year it ends in.
+export function calendarWeekRange(from: string, to: string, today: string): string {
   const date = (day: string) => new Date(`${day}T12:00:00`);
   const start = date(from);
   const end = date(to);
-  const month = (value: Date) => value.toLocaleDateString('en', { month: 'short' });
-  const withYear = start.getFullYear() !== currentYear || end.getFullYear() !== currentYear;
-  if (withYear) {
-    const full = (value: Date) => value.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
-    if (start.getFullYear() !== end.getFullYear()) return `${full(start)} – ${full(end)}`;
-    const startText = `${month(start)} ${start.getDate()}`;
-    const endText = start.getMonth() === end.getMonth() ? `${end.getDate()}` : `${month(end)} ${end.getDate()}`;
-    return `${startText} – ${endText}, ${end.getFullYear()}`;
-  }
-  return start.getMonth() === end.getMonth()
-    ? `${month(start)} ${start.getDate()} – ${end.getDate()}`
-    : `${month(start)} ${start.getDate()} – ${month(end)} ${end.getDate()}`;
+  const day = (value: Date) => value.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+  const range = `${day(start)} – ${start.getMonth() === end.getMonth() ? end.getDate() : day(end)}`;
+  const now = date(today);
+  const thisYear = start.getFullYear() === now.getFullYear() && end.getFullYear() === now.getFullYear();
+  const near = Math.abs(start.getTime() - now.getTime()) < NEAR_WEEKS * 7 * 86_400_000;
+  return thisYear || near ? range : `${range}, ${end.getFullYear()}`;
 }
 
 /// Where a shown week sits relative to this one, in words.

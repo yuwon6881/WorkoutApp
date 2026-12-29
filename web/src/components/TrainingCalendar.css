@@ -1,4 +1,4 @@
-/* Overview's week (TrainingCalendar.tsx): the program week and its pips, a plain bar to change weeks,
+/* Overview's week (TrainingCalendar.tsx): the program week and its pips, a plain bar naming the week,
    the seven days, and the week's totals. One card at most: the days and totals sit straight on it. */
 .panel.training-calendar-card {
   container-type: inline-size;
@@ -42,30 +42,52 @@
 }
 .calendar-week-caption { color: var(--muted); font-size: var(--font-secondary); line-height: 1.35; }
 
-/* The way back to this week, shown only away from it. */
-.calendar-today-btn.button {
-  flex: none;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 650;
-}
-.calendar-today-btn.button:hover { background: var(--accent-soft); color: var(--accent); }
-@media (max-width: 1023px) {
-  .calendar-today-btn.button { min-height: 44px; }
-}
-
-/* Week bar: the range between two arrows, the range itself opening the calendar sheet. The same bar
-   on every layout, so changing weeks is a tap rather than a swipe. The arrows' glyphs, not their hit
-   areas, line up with the days below. */
+/* Week bar: the week in words with its days beside them, opening the calendar sheet, and the arrows on
+   the trailing edge, with the way back to this week before them once another week shows. It is laid out
+   as the sheet's own title bar, so opening it reads as the week unfolding into its month. */
 .calendar-month-nav {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: 8px;
   min-width: 0;
 }
+.calendar-month-label.button {
+  justify-self: start;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-left: -8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  line-height: 1.3;
+  text-align: left;
+}
+.calendar-month-label.button:hover { background: var(--surface-hover); }
+.calendar-month-caret {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--motion-panel) var(--motion-ease);
+}
+.calendar-month-label[aria-expanded="true"] .calendar-month-caret { transform: rotate(180deg); }
+/* On one line where both fit, the days under the words where they do not; the bar is as tall either way. */
+.calendar-month-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+.calendar-range-relative {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.calendar-range { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* On a phone the arrows stand where the sheet's do, clear of the page's scroll handle (PageScrollThumb.tsx). */
+.calendar-nav-steps { display: flex; align-items: center; }
+@media (min-width: 1024px) { .calendar-nav-steps { margin-right: -13px; } }
 .calendar-nav-btn.button {
   width: 44px;
   min-width: 44px;
@@ -73,45 +95,19 @@
   min-height: 44px;
   padding: 0;
   border-radius: var(--radius-control);
-  color: var(--muted);
-}
-.calendar-nav-btn.button:hover { background: var(--surface-hover); color: var(--text); }
-.calendar-month-label.button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  justify-self: center;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 4px;
-  border-radius: var(--radius-control);
-  line-height: 1.25;
-}
-.calendar-month-label.button:hover { background: var(--surface-hover); }
-.calendar-month-icon { flex: none; color: var(--muted); }
-.calendar-month-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0 8px;
-  min-width: 0;
-}
-.calendar-range {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.015em;
-  white-space: nowrap;
 }
-.calendar-range-relative { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.calendar-nav-btn.button:hover { background: var(--surface-hover); }
+.calendar-today-btn.button { min-height: 44px; padding: 0 10px; color: var(--accent); font-weight: 650; }
+.calendar-today-btn.button:hover { background: var(--accent-soft); color: var(--accent); }
 
 /* Days. The disc carries the state: filled for a trained day, ringed for today, solid once today is
    trained; a check or dot under it repeats the state for anyone who cannot rely on colour. */
 .calendar-week-row { width: 100%; min-width: 0; }
+/* Another week comes in from the side it lies on. */
+@keyframes calendar-week-turn { from { opacity: 0; transform: translateX(var(--from)); } }
+.calendar-week-row[data-turned] { --from: 12px; animation: calendar-week-turn var(--motion-panel) var(--motion-ease); }
+.calendar-week-row[data-turned="back"] { --from: -12px; }
 .calendar-days-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
 .calendar-day-cell {
   position: relative;

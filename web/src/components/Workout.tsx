@@ -52,7 +52,7 @@ import { useFinishPlanUpdate } from './useFinishPlanUpdate';
 import { useStopwatchRecovery } from './useStopwatchRecovery';
 import { useFinishedSetTimers } from './useFinishedSetTimers';
 import { discardWorkout } from './workoutDiscard';
-import { useWorkoutDrain } from './useWorkoutDrain';
+import { useWorkoutDrain, type WorkoutDrainOptions } from './useWorkoutDrain';
 import { useWorkoutDrainSchedule } from './useWorkoutDrainSchedule';
 import { useBackgroundSyncRetry } from '../app/useBackgroundSyncRetry';
 import { useAccountWorkoutCallbacks } from './useAccountWorkoutCallbacks';
@@ -67,7 +67,7 @@ export type WorkoutProps = {
   queue: SaveQueue; online: boolean; recovery: WorkoutRecoveryRecord | null;
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
   onSaved: (s: Session) => void; onClose: () => void; onFinish: (s: Session, options?: FinishOptions) => void; onDiscard: () => void;
-  onFinishReview?: (s: Session) => void; onConflict?: (record: WorkoutRecoveryRecord) => void;
+  onFinishReview?: (s: Session) => void; onConflict?: (record: WorkoutRecoveryRecord) => void; onPlanChange?: WorkoutDrainOptions['onPlanChange'];
   advance?: AdvanceOptions; onCatalogChanged?: () => void | Promise<void>;
   onCatalogNeeded?: () => Promise<void>; continues?: boolean; wrapModal?: boolean;
   isAccountCurrent?: (id: string) => boolean;
@@ -80,7 +80,7 @@ export type WorkoutProps = {
 export function Workout({
   session, accountId, preferences, exercises, queue, online: connected, recovery,
   onRecoveryChange: recoveryChanged, onSaved: savedWorkout, onClose, onFinish: finishedWorkout, onDiscard: discardedWorkout,
-  onFinishReview: finishReviewCallback, onConflict: conflictCallback, advance,
+  onFinishReview: finishReviewCallback, onConflict: conflictCallback, onPlanChange, advance,
   onCatalogChanged, onCatalogNeeded, isAccountCurrent, continues = false, wrapModal = true, onOpenExercise,
   notificationSetLogging = false
 }: WorkoutProps) {
@@ -133,7 +133,7 @@ export function Workout({
 
   const drain = useWorkoutDrain({
     accountId, sessionId: session.id, online: connected, recoveryConflict, serverSession, revision, onSaved, onFinish,
-    onRecoveryChange: reportRecovery, onFinishReview, onConflict, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
+    onRecoveryChange: reportRecovery, onFinishReview, onConflict, onPlanChange, setDraft, setFinishIntentAt, setBusy, setConfirm, setError, setLocalStatus, setRecoveryConflict
   });
 
   const cancelPendingDrain = useWorkoutDrainSchedule({ online: connected, recovery, queue, drain });

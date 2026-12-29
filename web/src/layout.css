@@ -339,15 +339,14 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 .exercise-grid > .exercise-card { content-visibility: auto; contain-intrinsic-size: auto 80px; }
 .pick-list > .pick-row { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 
-/* app/usePullToRefresh.ts: the indicator grows with the pull and turns accent once far enough. */
+/* app/usePullToRefresh.ts: the pull loads the bar, which turns accent and is lifted once let go. */
 .pull-refresh {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: var(--muted);
-  transition: color var(--motion-control, 160ms) ease;
 }
-.pull-refresh.ready { color: var(--accent); }
+.pull-refresh .lift-loader { opacity: .55; transition: opacity var(--motion-control, 160ms) ease; }
+.pull-refresh.ready .lift-loader { opacity: 1; }
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: contain; } }
 
 .modal > header h2 { color: var(--text); }
@@ -431,5 +430,7 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 
 /* The neutral first frame (AppSplash.tsx) for a device with no sign-in behind it. */
 @keyframes app-splash-in { from { opacity: 0; } }
-.app-splash { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 100dvh; color: var(--text); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; animation: app-splash-in 400ms var(--motion-ease) 300ms backwards; }
+.app-splash { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 100dvh; color: var(--text); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; animation: app-splash-in 400ms var(--motion-ease) 300ms backwards; }
+/* Under the mark without moving it, for a session check slow enough to be the server waking up. */
+.app-splash .lift-loader { position: absolute; top: calc(50% + 40px); left: calc(50% - 24px); animation: app-splash-in 400ms var(--motion-ease) 1800ms backwards; }
 .app-splash img { width: 40px; height: 40px; border-radius: 10px; }

@@ -20,7 +20,8 @@ public record PreferencesInput(string Unit, string Theme, int? RestSeconds = nul
         if (TrackRir is { } trackRir) user.TrackRir = trackRir;
     }
 }
-public record StartInput(Guid? TemplateId, string? Name, Guid? MutationId = null);
+/// Replaces is the open workout this start takes the place of; RemoveLoggedSets lists its logged sets the lifter agreed to lose.
+public record StartInput(Guid? TemplateId, string? Name, Guid? MutationId = null, Guid? Replaces = null, List<Guid>? RemoveLoggedSets = null);
 public record FinishInput(int? Revision, bool RetainExerciseSwaps = false, Guid? MutationId = null, DateTimeOffset? FinishedAt = null, FinishPlanUpdateInput? PlanUpdate = null);
 public record ActivateInput(bool Active, int? Revision);
 public record RevisionInput(int? Revision);
@@ -177,7 +178,7 @@ public static class TrainingEndpoints
         app.MapPost("/api/workouts/prepared/{id:guid}/start", async (Guid id, PreparedWorkoutStartInput input, WorkoutService workouts, CancellationToken ct)
             => await workouts.StartPreparedWorkout(id, input.StartedAt, ct, input.UnansweredStart));
         app.MapPost("/api/workouts", async (StartInput input, WorkoutService workouts, CancellationToken ct) =>
-            await workouts.Start(input.TemplateId, input.Name, ct, input.MutationId));
+            await workouts.Start(input.TemplateId, input.Name, ct, input.MutationId, input.Replaces, input.RemoveLoggedSets));
         app.MapPut("/api/workouts/{id:guid}", async (Guid id, SessionInput input, WorkoutService workouts, CancellationToken ct) => await workouts.Save(id, input, ct));
         app.MapPatch("/api/workouts/{id:guid}/sets/{setId:guid}", async (Guid id, Guid setId, JsonElement payload, WorkoutService workouts, CancellationToken ct)
             => await workouts.PatchSet(id, setId, payload, ct));

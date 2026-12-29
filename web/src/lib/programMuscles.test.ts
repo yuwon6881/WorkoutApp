@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, SetPrescription, TemplateExercise } from '../types';
-import { exerciseCredits, exercisesNotTraining, getPlannedMuscleCredits } from './programMuscles';
+import { exerciseCredits, exerciseMuscles, exercisesNotTraining, getPlannedMuscleCredits } from './programMuscles';
 
 function catalogExercise(id: string, muscle: string, secondaryMuscles: string[] = []): Exercise {
   return {
@@ -137,6 +137,28 @@ describe('getPlannedMuscleCredits', () => {
   it('reads an apostrophe as the server does, so Farmer\'s Walk credits Forearms on both sides', () => {
     expect([...exerciseCredits("Farmer's Walk", undefined).keys()]).toContain('Forearms');
     expect([...exerciseCredits('Farmers Walk', undefined).keys()]).toContain('Forearms');
+  });
+});
+
+describe('exerciseMuscles', () => {
+  const named = (name: string, muscle: string, secondaryMuscles: string[] = []) => exerciseMuscles({ ...catalogExercise(name, muscle, secondaryMuscles), name });
+
+  it('tells the main muscle from the assisting ones, counting what the movement itself brings in', () => {
+    expect(named('Cable fly', 'Chest')).toEqual({ main: ['Chest'], assisting: [], whole: false });
+    expect(named('Barbell bench press', 'Chest', ['Shoulders'])).toEqual({ main: ['Chest'], assisting: ['Shoulders', 'Triceps'], whole: false });
+  });
+
+  it('names the members of a catalog group the movement trains, never the group', () => {
+    expect(named('Barbell curl', 'Biceps and forearms').main).toEqual(['Biceps']);
+    expect(named('Barbell hip thrust', 'Posterior chain').main).toEqual(['Glutes']);
+    // Nothing in the name decides: both are main, and a muscle listed beside them still only assists.
+    expect(named('Reverse hyper', 'Posterior chain', ['Back'])).toEqual({ main: ['Hamstrings', 'Glutes'], assisting: ['Back'], whole: false });
+  });
+
+  it('says full body where no muscle is known, and keeps a written one that is on no body map', () => {
+    expect(named('Garage sled drag', '')).toEqual({ main: ['Full body'], assisting: [], whole: true });
+    expect(named('Sandbag clean', 'Full body', ['Traps'])).toEqual({ main: ['Full body'], assisting: ['Traps'], whole: true });
+    expect(named('Garage squat', '')).toEqual({ main: ['Glutes'], assisting: [], whole: false });
   });
 });
 

@@ -14,7 +14,7 @@ sibling NutritionApp.
 | `wear/` | Kotlin + Compose standalone Wear OS companion |
 | `deploy/` | Deployment, seeding, and recovery notes |
 
-Overview totals cover completed workouts in the Monday–Sunday week displayed by the calendar. Changing weeks updates workouts, logged working sets (including timed sets, excluding warm-ups), and training minutes excluding pauses. Loading or unavailable metrics stay unknown. The calendar reserves a fixed position for its return-to-this-week action. Active-plan days use neutral surfaces, teal completion markers, and a small Next label. The sidebar and mobile navigation workout action open a read-only preview of the next workout’s exercises, prescriptions, and notes; Start creates the session. An existing workout resumes immediately.
+Overview totals cover completed workouts in the Monday–Sunday week displayed by the calendar. Changing weeks updates workouts, logged working sets (including timed sets, excluding warm-ups), and training minutes excluding pauses. Loading or unavailable metrics stay unknown. The way back to this week stands before the week arrows once another week shows, without moving them. Active-plan days use neutral surfaces, teal completion markers, and a small Next label. The sidebar and mobile navigation workout action open a read-only preview of the next workout’s exercises, prescriptions, and notes; Start creates the session. An existing workout resumes immediately.
 
 Program days use neutral day badges and separated exercise-name previews without decorative glows. In the day editor, muscle badges sit beneath the library link at the leading edge. Every set type keeps the same column width; numeric targets keep matching sizes for reps and seconds in Exact and Range modes, chosen once per exercise in a separate toolbar. Notes and prescriptions use the app’s neutral surfaces and keyboard focus outlines.
 
@@ -133,7 +133,7 @@ decision. Passive status rows are regular content; only rows with an available a
   completed training slots count, rest days are excluded, and skipped workouts do not count as
   completed. Program weeks can span more than seven calendar days. Without an active program,
   no weekly target is invented. The calendar separately reports recorded completed workouts for
-  the selected Monday-Sunday week. Step a week with the arrows either side of  its range, or tap the range to open a month calendar with year shortcuts and jump to any week. Day details, progress, bodyweight, and history remain.
+  the selected Monday-Sunday week. Step a week with the arrows, or tap the week's name to open a month calendar with year shortcuts and jump to any week. Day details, progress, bodyweight, and history remain.
 - The Body tab shows completed working-set coverage by muscle for the last week, month, or three
   months. Each set credits its primary muscle fully and secondary muscles at half weight; fixed
   weekly bands keep the map colors consistent, and unresolved exercises are listed as unattributed.
@@ -264,7 +264,7 @@ See [PERFORMANCE.md](PERFORMANCE.md) for local measurements, repeatable checks, 
 
 ### Save and recovery integrity
 
-The app prepares the next workout automatically after a successful online launch. Use the usual Start action when the server is slow or unavailable. One prepared workout can be started for up to seven days. Sets, timing, rest and finish are saved on the device and sent in order when the account reconnects. An open workout on another device delays sync. If the saved plan day was changed or passed, the server saves the logged workout separately. Starting any other workout or changing the exercise list still requires a connection.
+The app prepares the next workout automatically after a successful online launch. Use the usual Start action when the server is slow or unavailable: the saved workout opens at once and can be started without waiting. While the server is still being asked, its own plan replaces the saved one as soon as it answers, and the screen says so when the saved targets are old or another workout is next. A workout with no saved copy waits for the server. One prepared workout can be started for up to seven days. Sets, timing, rest and finish are saved on the device and sent in order when the account reconnects. An open workout on another device delays sync. If the plan was edited elsewhere meanwhile, the workout stays as it was started and still completes its day; the app asks once whether to switch to the newer plan, with a second question that shows what goes when sets are logged, and exercises edited elsewhere are never offered to later workouts from the older copy. If the day was already done or removed, the server saves the logged workout separately. Starting any other workout or changing the exercise list still requires a connection.
 
 New workouts preserve the entire start plan, including removed exercises, notes, rest and suggested loads. Existing workouts without a complete snapshot restore only their surviving exercise baselines, with this limitation shown before restoration. Logged work is retained.
 

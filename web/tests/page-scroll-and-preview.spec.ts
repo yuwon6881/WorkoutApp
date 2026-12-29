@@ -87,6 +87,8 @@ test('the start preview draws its sets only once the planned weights are known',
     await route.fulfill({ json: [{ templateExerciseId: program.workouts[0].exercises[0].id, sets: [0, 1, 2].map(position => (
       { position, warmup: false, weightKg: 80 + position * 2.5, resistanceMode: 'external' })) }] });
   });
+  // A copy saved for an offline start has its weights already, and would be drawn at once.
+  await page.route('**/api/workouts/prepare/**', route => route.fulfill({ status: 409, json: { message: 'This workout is no longer next.' } }));
   try {
     await page.goto('/workouts');
     await page.locator('.program-card').filter({ hasText: name }).getByRole('button', { name: 'View Heavy day', exact: true }).click();

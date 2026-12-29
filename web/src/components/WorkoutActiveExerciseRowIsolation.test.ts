@@ -116,7 +116,7 @@ function renderWithDraft(draft: Session, props: { editSet?: () => void; change?:
     exercise: draft.exercises[index], index, unit: 'kg', draft, exercises: [bench],
     change: props.change ?? (() => undefined), onSaveExerciseNote: async () => true,
     editSet: props.editSet ?? (() => undefined), toggle: props.toggle ?? (() => undefined),
-    onSwap: async () => undefined, onRemoveExercise: () => undefined
+    online: true, onSwap: async () => undefined, onRemoveExercise: () => undefined
   }));
 }
 
@@ -134,7 +134,7 @@ describe('WorkoutActiveExercise set row isolation', () => {
     const render = (session: Session) => WorkoutActiveExercise({
       exercise: session.exercises[0], index: 0, unit: 'kg', draft: session, exercises: [bench],
       change: () => undefined, onSaveExerciseNote: async () => true, editSet: () => undefined, toggle,
-      onSwap: async () => undefined, onRemoveExercise: () => undefined
+      online: true, onSwap: async () => undefined, onRemoveExercise: () => undefined
     });
     expect(findFeedback(render(draft)).map(feedback => feedback.message)).toContain('Log warm-up 1 first, or remove it if you are skipping it.');
     stateCursor = 0; refCursor = 0; memoCursor = 0;
