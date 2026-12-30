@@ -78,7 +78,7 @@ test('overview weeks change by tap, and the calendar sheet jumps straight to a p
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   // It can sit where the calendar was opened from, where a press this soon only repeats that one (lib/openingPress.ts).
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   await sheet.getByRole('button', { name: /Choose another month$/ }).tap();
   await expect(sheet.getByRole('group', { name: /^Months of / })).toBeVisible();
   await sheet.getByRole('button', { name: /Back to / }).tap();

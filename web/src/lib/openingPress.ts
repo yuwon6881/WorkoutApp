@@ -2,8 +2,8 @@
 /// the preview it opens has Cancel, so pressing twice opened the preview and closed it again before it
 /// was seen. A dialog therefore ignores a press on the spot that opened it until it has been up a moment.
 const SAME_SPOT_PX = 32;
-/** Sooner than anyone presses something they have just seen appear. */
-const SECOND_PRESS_MS = 300;
+/** An unhurried second press comes some 320 ms after the dialog; one meant for the dialog is rarely this soon. */
+const SECOND_PRESS_MS = 400;
 /** A dialog this long after a press was not opened by it. */
 const OPENED_BY_MS = 1500;
 

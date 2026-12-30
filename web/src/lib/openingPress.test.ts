@@ -17,7 +17,7 @@ it('a dialog ignores a quick second press on the spot that opened it, and nothin
   press(at(195, 812));
   vi.advanceTimersByTime(80);
   const repeats = openingPressRepeat();
-  vi.advanceTimersByTime(200);
+  vi.advanceTimersByTime(320);
   down();
   // A busy phone delivers the click of that press late; it still counts from the finger.
   vi.advanceTimersByTime(300);
