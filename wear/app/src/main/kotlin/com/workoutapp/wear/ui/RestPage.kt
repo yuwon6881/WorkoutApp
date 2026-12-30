@@ -153,7 +153,10 @@ private fun FaceClock(color: Color, modifier: Modifier) {
     }
 }
 
-/** What comes after the rest: the exercise where there is room for its name, then its set and load. */
+/**
+ * What comes after the rest: the exercise, then its set and load. A small face has room for one line: the exercise
+ * where the rest leads to another one, else the set and load.
+ */
 @Composable
 private fun NextUpLines(nextUp: NextUp, compact: Boolean, shortScreen: Boolean, onFill: Boolean) {
     val ink = if (onFill) Palette.OnAccent else Palette.Text
@@ -163,16 +166,19 @@ private fun NextUpLines(nextUp: NextUp, compact: Boolean, shortScreen: Boolean, 
     )
     val spokenLoad = nextUp.loadDetail ?: nextUp.workingLoadDetail?.let { "working $it" }
     val spoken = listOfNotNull("Next up: ${nextUp.exerciseName}", nextUp.detail, spokenLoad).joinToString(", ")
+    val named = !compact || nextUp.changesExercise
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        // Named only when it fits whole; the set line below still shows.
-        if (!compact) FittedText(
+        // A name too long for the line scrolls through: which exercise to walk to is what a rest is asked for most.
+        if (named) FittedText(
             listOf(nextUp.exerciseName),
-            modifier = Modifier.widthIn(max = 180.dp),
+            // Alone on a small face it speaks for the set line too.
+            modifier = if (compact) Modifier.widthIn(max = 150.dp).semantics { contentDescription = spoken } else Modifier.widthIn(max = 180.dp),
             style = style.copy(fontWeight = FontWeight.SemiBold),
             color = ink,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            scrollWhenTooLong = true
         )
-        FittedText(
+        if (!compact || !named) FittedText(
             nextUp.detailForms(compact),
             modifier = Modifier.widthIn(max = if (compact) 160.dp else 188.dp).semantics { contentDescription = spoken },
             style = style,

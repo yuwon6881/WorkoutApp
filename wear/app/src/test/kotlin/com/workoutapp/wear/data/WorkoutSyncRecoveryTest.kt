@@ -278,6 +278,22 @@ class WorkoutSyncRecoveryTest {
     }
 
     @Test
+    fun `the phone's last set, brought by the answer to an edit made here, moves the watch on`() = runBlocking {
+        fun row(id: String, sets: Int) = WorkoutExercise(id = id, name = id, sets = List(sets) { WorkoutSet(id = "$id-${it + 1}", position = it) })
+        val before = session(revision = 4).copy(exercises = listOf(row("bench", 1), row("curl", 2)))
+        val phoneLogged = before.copy(revision = 5).withSet("bench-1") { it.copy(done = true, reps = 8, weightKg = 80.0) }
+        store.enqueue(
+            snapshot(before).copy(activeExerciseId = "bench"),
+            pause("typed", before).copy(type = "set", setId = "curl-2", requestJson = """{"revision":4,"mutationId":"typed","weightKg":20,"reps":9,"done":false}""")
+        )
+
+        WorkoutSyncCoordinator(context, store, RevisionGateway(phoneLogged)).syncPending()
+
+        assertTrue(store.pendingOperations().isEmpty())
+        assertEquals("curl", store.readSnapshot()?.activeExerciseId)
+    }
+
+    @Test
     fun `the store publishes every write to observers`() {
         val server = session(revision = 4)
         store.enqueue(snapshot(server), setOperation("set-1", server, "s1"))

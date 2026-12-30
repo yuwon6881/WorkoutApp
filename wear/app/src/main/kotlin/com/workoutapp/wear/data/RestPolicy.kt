@@ -145,6 +145,16 @@ object RestPolicy {
             ?: session.exercises.firstOrNull { row -> row.sets.any { !it.done } }?.id
             ?: exerciseId
 
+    /**
+     * [exerciseId] while it has a set left, else the exercise the workout goes on to. One without any sets yet
+     * stays, as does the last one.
+     */
+    fun openExerciseId(session: WorkoutSession, exerciseId: String): String {
+        val sets = session.exercises.firstOrNull { it.id == exerciseId }?.sets.orEmpty()
+        if (sets.isEmpty() || sets.any { !it.done }) return exerciseId
+        return nextExerciseId(session, exerciseId, sets.last().id)
+    }
+
     /** The superset position the phone shows (A1, A2), or null when the exercise has no partner. */
     fun supersetLabel(session: WorkoutSession, exercise: WorkoutExercise): String? {
         val group = supersetGroup(exercise.sequenceGroup).takeIf { it.isNotEmpty() } ?: return null

@@ -213,7 +213,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
                         unit = active.unit,
                         defaultRestSeconds = active.restSeconds,
                         trackRir = active.trackRir != false,
-                        activeExerciseId = remoteFocusId ?: firstIncomplete(remote),
+                        activeExerciseId = remoteFocusId?.let { FocusPolicy.shownFor(remote, it) } ?: firstIncomplete(remote),
                         activeExerciseUpdatedAt = if (remoteFocusId != null) remote.activeExerciseUpdatedAt else null,
                         restEndsAtEpochMs = rest.deadlineMs,
                         restGeneration = rest.generation,
@@ -546,7 +546,7 @@ class WorkoutRepository internal constructor(context: Context, apiOrigin: String
             if (!FocusPolicy.isNewerFocus(updatedAt, local.activeExerciseUpdatedAt)) return@update local
             if (local.session.exercises.none { it.id == exerciseId }) return@update local
             local.copy(
-                activeExerciseId = exerciseId,
+                activeExerciseId = FocusPolicy.shownFor(local.session, exerciseId),
                 activeExerciseUpdatedAt = updatedAt,
                 session = local.session.copy(activeExerciseId = exerciseId, activeExerciseUpdatedAt = updatedAt)
             )

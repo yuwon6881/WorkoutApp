@@ -266,6 +266,15 @@ class ActiveWorkoutModelTest {
         assertEquals("Barbell Bench Press", next.exerciseName)
         assertEquals("Next · set 2 of 4", next.detail)
         assertNull(nextUp(snapshot(session = FakeWorkouts.allDone)))
+        assertEquals(false, next.changesExercise)
+    }
+
+    @Test
+    fun theRestNamesTheNextExerciseAlsoWhileAFinishedOneIsOpen() {
+        val next = nextUp(snapshot(session = FakeWorkouts.midway, activeExerciseId = "bench"))!!
+        assertEquals("Incline Dumbbell Press", next.exerciseName)
+        assertTrue(next.changesExercise)
+        assertTrue("A first set", nextUp(snapshot(activeExerciseId = "dips"))!!.changesExercise)
     }
 
     @Test

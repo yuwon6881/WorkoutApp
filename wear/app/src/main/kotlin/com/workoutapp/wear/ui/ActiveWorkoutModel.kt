@@ -61,7 +61,9 @@ data class NextUp(
     val detail: String,
     val shortDetail: String = detail,
     val loadDetail: String? = null,
-    val workingLoadDetail: String? = null
+    val workingLoadDetail: String? = null,
+    /** The lifter moves to another exercise for this set, so its name matters more than the set's number. */
+    val changesExercise: Boolean = false
 ) {
     /** Candidate lines for the rest screen, richest first, so FittedText picks the best fit without clipping. */
     fun detailForms(compact: Boolean): List<String> = when {
@@ -320,9 +322,15 @@ fun percentageLoadText(prescription: SetPrescription?): String? {
 /** Load to submit for a set whose load is not edited on the watch: the stored value, in display units. */
 fun passthroughLoad(set: WorkoutSet?, unit: String): Double? = set?.weightKg?.let { kgToDisplay(it, unit) }
 
-/** What the set page will show once rest ends, so the rest screen can preview it including its working weight. */
+/**
+ * What the set page will show once rest ends, so the rest screen can preview it including its working weight. With a
+ * finished exercise open to look back at, that is still the set the workout goes on to.
+ */
 fun nextUp(snapshot: WorkoutSnapshot, model: ActiveSetModel = activeSetModel(snapshot)): NextUp? {
-    if (model.set == null) return null
+    if (model.set == null) {
+        val next = RestPolicy.openExerciseId(snapshot.session, model.exercise.id)
+        return if (next == model.exercise.id) null else nextUp(snapshot.copy(activeExerciseId = next))
+    }
     val (detail, shortDetail) = when {
         model.warmup && model.setCount > 1 -> "Next · warm-up ${model.setNumber}" to "Warm-up ${model.setNumber}"
         model.warmup -> "Next · warm-up" to "Warm-up"
@@ -334,7 +342,10 @@ fun nextUp(snapshot: WorkoutSnapshot, model: ActiveSetModel = activeSetModel(sna
     val workingLoadDetail = if (model.warmup && model.loadEditable) {
         model.upcomingWorkingLoad?.let { formatSignedUnitLoad(it, model.resistanceMode, model.exercise.weightBasis, snapshot.unit) }
     } else null
-    return NextUp(model.exercise.name, detail, shortDetail, loadDetail = loadDetail, workingLoadDetail = workingLoadDetail)
+    return NextUp(
+        model.exercise.name, detail, shortDetail, loadDetail = loadDetail, workingLoadDetail = workingLoadDetail,
+        changesExercise = model.exercise.sets.none { it.done } || model.superset != null
+    )
 }
 
 fun workoutProgress(session: WorkoutSession): WorkoutProgress {

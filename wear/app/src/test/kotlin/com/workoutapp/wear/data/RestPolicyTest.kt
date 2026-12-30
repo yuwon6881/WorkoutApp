@@ -57,6 +57,18 @@ class RestPolicyTest {
     }
 
     @Test
+    fun `an exercise with nothing left leads to the next one, and the last one stays`() {
+        val done = exercise("bench", "", listOf(set("b1", 0, done = true)))
+        val open = exercise("curl", "", listOf(set("c1", 0, done = false)))
+        val empty = exercise("added", "", emptyList())
+        assertEquals("curl", RestPolicy.openExerciseId(session(done, open), "bench"))
+        assertEquals("An exercise skipped earlier", "curl", RestPolicy.openExerciseId(session(open, done), "bench"))
+        assertEquals("curl", RestPolicy.openExerciseId(session(done, open), "curl"))
+        assertEquals("Its sets are still to be added", "added", RestPolicy.openExerciseId(session(empty, open), "added"))
+        assertEquals("bench", RestPolicy.openExerciseId(session(done), "bench"))
+    }
+
+    @Test
     fun `rest starts after the last exercise when an earlier exercise still has open sets`() {
         val earlier = exercise("bench", "", listOf(set("b1", 0, done = false)))
         val last = exercise("curl", "", listOf(set("c1", 0, done = true)))

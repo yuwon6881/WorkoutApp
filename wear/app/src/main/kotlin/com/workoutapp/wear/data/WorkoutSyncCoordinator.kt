@@ -76,8 +76,7 @@ class WorkoutSyncCoordinator(
                 } else null
                 adoptedRest = rest
                 queueDrained = remaining.none { it.sessionId == server.id }
-                current.copy(
-                    session = SessionProjection.project(server, remaining, current.session),
+                FocusPolicy.showing(current, SessionProjection.project(server, remaining, current.session)).copy(
                     pendingFinish = remaining.any { it.type == "finish" },
                     restEndsAtEpochMs = if (rest != null) rest.deadlineMs else current.restEndsAtEpochMs,
                     restGeneration = if (rest != null) rest.generation else current.restGeneration,
@@ -139,8 +138,7 @@ class WorkoutSyncCoordinator(
             if (current == null) return@update null
             val rest = if (adoptRemoteRest) RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis()) else null
             updatedRest = rest
-            current.copy(
-                session = SessionProjection.project(remote, remaining, current.session),
+            FocusPolicy.showing(current, SessionProjection.project(remote, remaining, current.session)).copy(
                 pendingFinish = remaining.any { it.type == "finish" },
                 conflictOperationId = null,
                 conflictSession = null,
@@ -243,7 +241,9 @@ class WorkoutSyncCoordinator(
         rebased.addProperty("revision", remote.revision)
         rebased.addProperty("mutationId", mutationId)
         store.rewriteOperation(operation.sequence, mutationId, remote.revision, rebased.toString(), gson.toJson(remote))
-        store.update { current, remaining -> current?.copy(session = SessionProjection.project(remote, remaining, current.session)) }
+        store.update { current, remaining ->
+            current?.let { FocusPolicy.showing(it, SessionProjection.project(remote, remaining, it.session)) }
+        }
         return Step.Retry
     }
 
@@ -289,8 +289,7 @@ class WorkoutSyncCoordinator(
             else {
                 val rest = RestSync.forAdoption(current, remote, remaining, System.currentTimeMillis())
                 adoptedRest = rest
-                current.copy(
-                    session = SessionProjection.project(remote, remaining, current.session),
+                FocusPolicy.showing(current, SessionProjection.project(remote, remaining, current.session)).copy(
                     pendingFinish = remaining.any { it.type == "finish" },
                     lastLoggedSetId = current.lastLoggedSetId?.takeUnless { forgetLoggedSet && it == operation.setId },
                     restEndsAtEpochMs = rest.deadlineMs,

@@ -68,4 +68,40 @@ class FocusPolicyTest {
         assertNull(FocusPolicy.settleSent(movedOn, session.id, rowId, "2026-12-19T06:00:09.000Z", clamped))
         assertNull("Another workout is left alone", FocusPolicy.settleSent(sent, "other", rowId, "2026-12-19T06:00:09.000Z", clamped))
     }
+
+    private val early = "2026-12-19T06:00:01.000Z"
+    private val late = "2026-12-19T06:00:05.000Z"
+    private fun WorkoutSession.finished(id: String) =
+        copy(exercises = exercises.map { row -> if (row.id != id) row else row.copy(sets = row.sets.map { it.copy(done = true) }) })
+    private fun on(session: WorkoutSession, id: String, at: String) =
+        FakeWorkouts.snapshot(session = session, activeExerciseId = id).copy(activeExerciseUpdatedAt = at)
+
+    @Test
+    fun `a phone that stays on a finished exercise does not hold the watch there`() {
+        val finished = FakeWorkouts.session.finished("bench")
+        val phone = finished.copy(activeExerciseId = "bench", activeExerciseUpdatedAt = late)
+
+        // Whether the set or the phone's choice of exercise arrives first.
+        for (before in listOf(on(FakeWorkouts.session, "bench", early), on(finished, "incline", early))) {
+            val adopted = FocusPolicy.resolveAdoptedFocus(before, phone, phone) { "bench" }
+            assertEquals("incline", adopted.exerciseId)
+            assertEquals("The phone's own time, so nothing is sent back", late, adopted.updatedAt)
+            assertFalse(adopted.pushLocalToServer)
+        }
+        val settled = FocusPolicy.settleSent(on(finished, "incline", early), finished.id, "incline", early, WorkoutFocusResponse("bench", late))!!
+        assertEquals("incline", settled.activeExerciseId)
+        assertEquals(late, settled.activeExerciseUpdatedAt)
+    }
+
+    @Test
+    fun `an exercise whose last open set went elsewhere is left, a finished one opened here is not`() {
+        val finished = FakeWorkouts.session.finished("bench").copy(activeExerciseId = "bench", activeExerciseUpdatedAt = early)
+        // The watch's own choice is the newer one, and the set was logged from the phone's notification.
+        val left = FocusPolicy.resolveAdoptedFocus(on(FakeWorkouts.session, "bench", late), finished, finished) { "bench" }
+        assertEquals("incline", left.exerciseId)
+
+        val lookingBack = FocusPolicy.resolveAdoptedFocus(on(finished, "bench", early), finished, finished) { "incline" }
+        assertEquals("bench", lookingBack.exerciseId)
+        assertEquals("bench", FocusPolicy.showing(on(finished, "bench", early), finished).activeExerciseId)
+    }
 }
