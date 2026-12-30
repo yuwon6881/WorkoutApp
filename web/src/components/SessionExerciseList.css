@@ -11,7 +11,9 @@
   min-width: 0;
   padding: 16px 0;
   border-top: 1px solid var(--border);
+  transition: opacity var(--motion-panel) ease;
 }
+.session-exercise.exercise-dimmed { opacity: .32; }
 .session-exercises > .session-exercise:first-child { padding-top: 4px; border-top: 0; }
 .session-exercises > .session-exercise:last-child { padding-bottom: 0; }
 

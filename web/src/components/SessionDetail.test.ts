@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SessionDetail } from './SessionDetail';
-import type { Preferences, Session } from '../types';
+import type { Exercise, Preferences, Session } from '../types';
 
 const preferences: Preferences = { unit: 'kg', theme: 'light', restSeconds: 90, restAlerts: false };
 
@@ -91,5 +91,24 @@ describe('SessionDetail', () => {
 
     expect(markup).toContain('Workout complete');
     expect(markup).not.toContain('Finished on this device');
+  });
+
+  it('reads as the preview does: its figures beside the body, and the sets it logged on muscles that can be pressed', () => {
+    const library = [{ id: 'ex-bench', slug: 'bench', name: 'Barbell bench press', muscle: 'Chest', secondaryMuscles: ['Triceps'], equipment: 'Barbell', aliases: [], loadStepKg: 2.5 }] as Exercise[];
+    const render = (props: Partial<Parameters<typeof SessionDetail>[0]>) => renderToStaticMarkup(createElement(SessionDetail, {
+      session: sampleSession, preferences, exercises: library, onClose: () => undefined, ...props
+    }));
+    const markup = render({});
+    const places = ['class="day-muscles-plan"', 'session-summary-stats', 'class="workout-figure', 'class="day-muscles-key"', 'class="session-exercises"'].map(part => markup.indexOf(part));
+    expect(places.every(place => place >= 0)).toBe(true);
+    expect(places).toEqual([...places].sort((left, right) => left - right));
+    expect(markup).toMatch(/<button[^>]*aria-label="Chest, 1 logged set"/);
+    expect(markup).not.toContain('planned');
+
+    // The muscles wait for the library that decides them; a workout with nothing logged has none to wait for.
+    expect(render({ catalogLoading: true })).toContain('aria-label="Loading muscles worked"');
+    const empty = render({ catalogLoading: true, session: { ...sampleSession, exercises: [], completedSets: 0, volumeKg: null } });
+    expect(empty).not.toContain('Loading muscles worked');
+    expect(empty).toContain('session-summary-stats');
   });
 });

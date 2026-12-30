@@ -1,4 +1,4 @@
-/* What a planned day trains (DayMuscles.tsx): its size beside the whole body with its muscles filled
+/* What a day trains (DayMuscles.tsx), planned or done: its size beside the whole body with its muscles filled
    in, over the list that names them. It all stands on the sheet itself, so the body leads. */
 .day-muscles { container-type: inline-size; min-width: 0; }
 .day-muscles-plan {
@@ -9,28 +9,29 @@
   gap: 18px 12px;
 }
 
-/* The day's size: how long it takes set large, then the exercises and sets as two lines under it. */
-.day-muscles-plan > .workout-preview-summary { grid-area: size; border: 0; }
-.day-muscles-plan > .workout-preview-summary > dl {
+/* The day's size: how long it takes set large, then its other two figures as lines under it. */
+.day-muscles .day-muscles-plan > .figure-row { grid-area: size; border: 0; }
+.day-muscles .day-muscles-plan > .figure-row > dl {
   grid-auto-flow: row;
   grid-auto-columns: auto;
   gap: 6px;
   padding: 0;
 }
-.day-muscles-plan > .workout-preview-summary.figure-row > dl > div {
-  flex-direction: row;
+.day-muscles .day-muscles-plan > .figure-row > dl > div {
+  flex-flow: row wrap;
   align-items: baseline;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 0 6px;
   padding: 0;
   border: 0;
 }
-.day-muscles-plan > .workout-preview-summary.figure-row > dl > :first-child { flex-direction: column; gap: 5px; margin-bottom: 14px; }
-.day-muscles-plan > .workout-preview-summary.figure-row dt { order: 1; min-width: 0; font-size: var(--font-body); text-transform: lowercase; }
-.day-muscles-plan > .workout-preview-summary.figure-row > dl > :first-child > dt { font-size: var(--font-secondary); text-transform: none; }
-.day-muscles-plan > .workout-preview-summary.figure-row .figure { font-size: 19px; letter-spacing: -0.03em; }
-.day-muscles-plan > .workout-preview-summary.figure-row > dl > :first-child .figure { font-size: 46px; font-weight: 720; letter-spacing: -0.055em; line-height: .95; }
-.day-muscles-plan > .workout-preview-summary.figure-row .figure small { font-size: 17px; letter-spacing: -0.01em; }
+.day-muscles .day-muscles-plan > .figure-row > dl > :first-child { flex-flow: column nowrap; gap: 5px; margin-bottom: 14px; }
+.day-muscles .day-muscles-plan > .figure-row dt { order: 1; min-width: 0; font-size: var(--font-body); text-transform: lowercase; }
+.day-muscles .day-muscles-plan > .figure-row > dl > :first-child > dt { font-size: var(--font-secondary); text-transform: none; }
+/* A figure keeps its unit; a long one sends its label under it instead. */
+.day-muscles .day-muscles-plan > .figure-row .figure { font-size: 19px; letter-spacing: -0.03em; white-space: nowrap; }
+.day-muscles .day-muscles-plan > .figure-row > dl > :first-child .figure { font-size: 46px; font-weight: 720; letter-spacing: -0.055em; line-height: .95; }
+.day-muscles .day-muscles-plan > .figure-row .figure small { font-size: 17px; letter-spacing: -0.01em; }
 
 /* Both sides of the body, the one the day trains most first. At this size the plates at rest can step
    back, so what the day trains is what is seen. */
@@ -145,7 +146,7 @@
   .day-muscles-plan { column-gap: 8px; }
   .day-muscles .workout-figure { gap: 2px; }
   .day-muscles .workout-figure > * { width: 94px; height: 212px; }
-  .day-muscles-plan > .workout-preview-summary.figure-row dt { font-size: var(--font-secondary); }
+  .day-muscles .day-muscles-plan > .figure-row dt { font-size: var(--font-secondary); }
 }
 @container (max-width: 315px) {
   .day-muscles .workout-figure { gap: 0; }
@@ -157,7 +158,7 @@
 /* Room for all three side by side. */
 @container (min-width: 600px) {
   .day-muscles-plan { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "size body key"; gap: 40px; }
-  .day-muscles-plan > .workout-preview-summary { width: 128px; }
+  .day-muscles .day-muscles-plan > .figure-row { width: 128px; }
   .day-muscles .workout-figure > * { width: 116px; height: 261px; }
   .day-muscles-list { grid-template-columns: minmax(0, 1fr); }
 }

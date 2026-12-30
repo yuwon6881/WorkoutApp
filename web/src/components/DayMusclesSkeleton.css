@@ -1,0 +1,5 @@
+/* Sizes for DayMusclesSkeleton. The real muscle classes carry the geometry; these only size the
+   placeholders to what they stand in for: the two sides of the body and a muscle's name. */
+.day-muscles-skeleton-body { border-radius: var(--radius-control); }
+.day-muscles-skeleton-name { height: 14px; border-radius: 6px; }
+.day-muscles-skeleton-row { pointer-events: none; }

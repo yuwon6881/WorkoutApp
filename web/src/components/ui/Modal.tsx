@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { useSheetDrag } from './useSheetDrag';
+import { joinDialogStack } from './dialogStack';
 import { leaveWithMotion } from './modalExit';
 import { backStack } from '../../lib/backStack';
 import { ModalHostContext } from './ModalHost';
@@ -99,6 +100,7 @@ export function Modal({ title, children, onClose, wide = false, headless = false
 
   useEffect(() => {
     const el = ref.current;
+    const leaveStack = el ? joinDialogStack(el) : undefined;
     el?.showModal();
     // The close button is the first focusable control; landing there reads as "close" before the
     // content. Focus the dialog itself so its name is announced and nothing is pressed by accident.
@@ -106,7 +108,7 @@ export function Modal({ title, children, onClose, wide = false, headless = false
     const unlock = lockPageScroll();
     // Back (the Android gesture, or the browser button) closes the top dialog first.
     const leaveBackStack = backStack()?.openOverlay(() => latestClose.current());
-    return () => { leaveBackStack?.(); unlock(); el?.close(); };
+    return () => { leaveBackStack?.(); unlock(); el?.close(); leaveStack?.(); };
   }, []);
 
   useLayoutEffect(() => {

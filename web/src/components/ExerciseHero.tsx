@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import type { Exercise } from '../types';
 import { getExerciseCategory, informativeEquipment } from '../lib/exerciseCategory';
 import { loadAdjustable } from '../lib/exerciseLoads';
 import { exerciseMuscles } from '../lib/programMuscles';
 import { FIGURES } from './bodyMapPaths';
+import { useBandBesideScrollbar } from './ui/useBandBesideScrollbar';
 import { WorkoutFigure } from './WorkoutFigure';
 import './ExerciseHero.css';
 
@@ -14,6 +16,8 @@ const EVERY_MUSCLE = [...new Set([...Object.keys(FIGURES.front.regions), ...Obje
  * shade, then its equipment and category.
  */
 export function ExerciseHero({ exercise }: { exercise: Exercise }) {
+  const band = useRef<HTMLElement>(null);
+  useBandBesideScrollbar(band);
   const { main, assisting, whole } = exerciseMuscles(exercise);
   // A muscle counted at nothing takes the figure's lightest shade, which is what assisting looks like.
   const lit = whole ? EVERY_MUSCLE.map(muscle => ({ muscle, sets: 0 }))
@@ -26,7 +30,7 @@ export function ExerciseHero({ exercise }: { exercise: Exercise }) {
   ].filter(fact => fact !== null);
 
   return (
-    <section className={`exercise-hero${whole ? ' is-whole' : ''}`} aria-label="Muscles worked">
+    <section ref={band} className={`exercise-hero${whole ? ' is-whole' : ''}`} aria-label="Muscles worked">
       <WorkoutFigure muscles={lit} whole={whole} />
       <dl className="exercise-hero-muscles">
         <div className="exercise-hero-main">

@@ -25,6 +25,16 @@ h2{font-weight:640;letter-spacing:-.022em}
    backgrounding by offscreen pre-raster in MainActivity). The overlay colour alone still dims what is
    behind a dialog. */
 :root[data-shell=android] .modal::backdrop{backdrop-filter:none}
+/* Dialogs over one another are a stack of cards (components/ui/dialogStack.ts): each one behind steps back
+   until its top edge shows above the next, on a raised fill so it is told from the page under the scrims.
+   The scrim between two is lighter and never blurs, so that edge stays crisp and the page is dimmed once. */
+.modal{transition:translate var(--motion-panel) var(--motion-ease),scale var(--motion-panel) var(--motion-ease),background-color var(--motion-panel) ease}
+.modal[data-over]::backdrop{background:color-mix(in srgb,var(--overlay) 55%,transparent);backdrop-filter:none}
+.modal[data-behind],.modal[data-behind]>header{background-color:color-mix(in srgb,var(--surface-hover) 55%,var(--border-hover))}
+.modal[data-behind=stepped]{translate:0 calc(-1*var(--behind-rise));scale:var(--behind-scale)}
+.modal[data-behind=lifted]{inset-block:calc(-1*var(--behind-rise)) var(--behind-rise)}
+.modal[data-behind]{border-color:var(--border-hover)}
+.modal[data-behind]::before{visibility:hidden}
 @media(max-width:639px){.modal,.modal.wide{border-radius:var(--radius-modal) var(--radius-modal) 0 0}}
 
 /* Buttons: solid fills on the control radius. Primary is the plain accent; it brightens and rises a

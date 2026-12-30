@@ -1,4 +1,4 @@
-/* Sizes for WorkoutDaySkeleton. The real figure row, muscle and exercise classes carry the geometry;
+/* Sizes for WorkoutDaySkeleton. The real figure row and exercise classes carry the geometry;
    these only size the placeholders to what they stand in for. */
 .workout-day-skeleton { display: grid; gap: 15px; }
 .workout-day-skeleton > .day-context { display: flex; align-items: center; height: 20px; }
@@ -7,10 +7,6 @@
 .workout-day-skeleton-line-short { width: 64px; height: 12px; margin-block: 4px; }
 .workout-day-skeleton-figure { flex: none; height: 16px; margin-block: 3px; border-radius: 6px; }
 .workout-day-skeleton dl > :first-child > .workout-day-skeleton-figure { height: 36px; margin-block: 4px; border-radius: 10px; }
-
-.workout-day-skeleton .day-muscle-row { pointer-events: none; }
-/* The two sides of the body, at the size DayMuscles.css draws them. */
-.workout-day-skeleton-body { border-radius: var(--radius-control); }
 
 .workout-day-skeleton-name { flex: 0 0 52%; height: 16px; margin-inline-end: 40%; border-radius: 6px; }
 .workout-day-skeleton-rest { flex: 0 0 76px; height: 12px; margin-top: 5px; border-radius: 6px; }

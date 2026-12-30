@@ -1,13 +1,11 @@
+import { DayMusclesSkeleton } from './DayMusclesSkeleton';
 import { Skeleton } from './ui/Skeleton';
 import './ui/Figure.css';
-import './WorkoutFigure.css';
-import './DayMuscles.css';
 import './DayExercises.css';
 import './ReadOnlyDay.css';
 import './SetLines.css';
 import './WorkoutDaySkeleton.css';
 
-const MUSCLE_ROWS = ['62%', '48%', '56%', '40%', '50%', '44%'];
 /// Set lines per exercise: a day is mostly exercises of one to three lines.
 const EXERCISE_ROWS = [2, 1, 2];
 
@@ -20,30 +18,14 @@ export function WorkoutDaySkeleton({ label }: { label: string }) {
     <div className="workout-day-skeleton" role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
       <div className="day-context" aria-hidden="true"><Skeleton className="workout-day-skeleton-line" style={{ width: '46%' }} /></div>
-      <div className="day-muscles" aria-hidden="true">
-        <div className="day-muscles-plan">
-          <div className="figure-row workout-preview-summary">
-            <dl>
-              {['84px', '18px', '24px'].map(width => <div key={width}>
-                <Skeleton className="workout-day-skeleton-figure" style={{ width }} />
-                <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
-              </div>)}
-            </dl>
-          </div>
-          <div className="workout-figure">
-            <Skeleton className="workout-day-skeleton-body" /><Skeleton className="workout-day-skeleton-body" />
-          </div>
-          <div className="day-muscles-key">
-            <div className="day-muscles-heading"><h3>Muscles worked</h3><span>Sets</span></div>
-            <div className="day-muscles-list">
-              {MUSCLE_ROWS.map(width => <div key={width} className="day-muscle-row">
-                <Skeleton className="workout-day-skeleton-line" style={{ width }} />
-                <span className="day-muscle-share" />
-              </div>)}
-            </div>
-          </div>
-        </div>
-      </div>
+      <DayMusclesSkeleton lead={<div className="figure-row workout-preview-summary" aria-hidden="true">
+        <dl>
+          {['84px', '18px', '24px'].map(width => <div key={width}>
+            <Skeleton className="workout-day-skeleton-figure" style={{ width }} />
+            <Skeleton className="workout-day-skeleton-line workout-day-skeleton-line-short" />
+          </div>)}
+        </dl>
+      </div>} />
       <div className="day-exercises" aria-hidden="true">
         <div className="day-exercises-heading"><h3>Exercises</h3></div>
         <div className="readonly-day-exercises">

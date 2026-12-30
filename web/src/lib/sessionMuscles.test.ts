@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, LoggedSet } from '../types';
-import { getSessionMuscleCredits } from './sessionMuscles';
+import { getSessionMuscleCredits, sessionExercisesNotTraining } from './sessionMuscles';
 
 function catalogExercise(id: string, muscle: string, secondaryMuscles: string[] = []): Exercise {
   return { id, slug: id, name: id, muscle, secondaryMuscles, equipment: 'Barbell', aliases: [], loadStepKg: 2.5 };
@@ -36,5 +36,22 @@ describe('getSessionMuscleCredits', () => {
 
     expect(summary.muscles).toEqual([]);
     expect(summary.unattributedExercises).toBe(1);
+  });
+});
+
+describe('sessionExercisesNotTraining', () => {
+  const catalog = [catalogExercise('bench', 'Chest', ['Triceps']), catalogExercise('curl', 'Biceps')];
+  const exercises = [
+    { id: 'row-1', exerciseId: 'bench', name: 'Bench Press', sets: [logged(true)] },
+    { id: 'row-2', exerciseId: 'curl', name: 'Biceps Curl', sets: [logged(true)] }
+  ];
+
+  it('names the rows that did not train the chosen muscle, an assisting one counting as training it', () => {
+    expect([...sessionExercisesNotTraining(exercises, 'Triceps', catalog)!]).toEqual(['row-2']);
+    expect([...sessionExercisesNotTraining(exercises, 'Biceps', catalog)!]).toEqual(['row-1']);
+  });
+
+  it('steps nothing back until a muscle is chosen', () => {
+    expect(sessionExercisesNotTraining(exercises, null, catalog)).toBeNull();
   });
 });

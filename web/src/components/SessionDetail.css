@@ -1,5 +1,5 @@
-/* Finished-workout summary (SessionDetail.tsx). It reads top to bottom as one result: when, the
-   three figures that sum it up, the muscles filled in, then each exercise with its sets. */
+/* Finished-workout summary (SessionDetail.tsx). It reads top to bottom as one result: when, the three
+   figures that sum it up beside the body they trained (DayMuscles.css), then each exercise with its sets. */
 .session-summary { display: grid; gap: 28px; }
 
 .session-summary-hero {
@@ -8,7 +8,7 @@
   align-items: end;
   gap: 16px;
 }
-.session-summary-hero > :is(.figure-row, .session-summary-sync, .session-summary-sync-failed) { grid-column: 1 / -1; }
+.session-summary-hero > :is(.session-summary-sync, .session-summary-sync-failed) { grid-column: 1 / -1; }
 
 .session-summary-heading { display: grid; gap: 3px; min-width: 0; }
 .session-summary-kicker { margin: 0; color: var(--muted); font-size: var(--font-secondary); line-height: 1.4; }
@@ -61,5 +61,4 @@
 @media (max-width: 639px) {
   .session-summary { gap: 26px; }
   .session-summary-hero { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .session-summary-stats { margin-top: 4px; }
 }

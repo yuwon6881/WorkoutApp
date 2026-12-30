@@ -1,23 +1,25 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { RotateCcw, Trophy, WifiOff } from 'lucide-react';
 import type { Exercise, Preferences, Session, SessionExercise } from '../types';
 import type { FinishSync } from '../lib/backgroundSyncRetry';
-import { getSessionMuscleCredits } from '../lib/sessionMuscles';
+import { getSessionMuscleCredits, sessionExercisesNotTraining } from '../lib/sessionMuscles';
 import { duration, showVolume } from '../lib/training';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { FigureRow } from './ui/Figure';
 import { LiftLoader } from './ui/LiftLoader';
 import { Modal } from './ui/Modal';
+import { DayMuscles } from './DayMuscles';
+import { DayMusclesSkeleton } from './DayMusclesSkeleton';
 import { ProgramExerciseChanges } from './ProgramExerciseChanges';
 import { SessionExerciseList } from './SessionExerciseList';
-import { SessionMuscles } from './SessionMuscles';
 import { useSessionDetail } from './useSessionDetail';
 import './SessionDetail.css';
 
 /// A finished workout. Straight after Finish it opens as the session's result; from history it is
 /// the same summary without the celebration. A history row opens it at once from its summary, and
-/// the exercises fill in when the full session arrives.
+/// the exercises fill in when the full session arrives. It reads as the preview before Start does: its
+/// size beside the body it trained, whose muscles can be pressed to find the exercises behind them.
 export function SessionDetail({ session: initial, preferences, exercises = [], catalogLoading = false, justFinished = false, sync = null, onReviewSync, onClose, onExercise, onRepeat }: {
   session: Session;
   preferences: Preferences;
@@ -36,10 +38,13 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
 }) {
   const { session, loading, error, retry } = useSessionDetail(initial);
   const unit = preferences.unit;
+  const [selectedMuscle, setSelectedMuscle] = useState<string | null>(null);
   const muscles = useMemo(
     () => loading || catalogLoading ? null : getSessionMuscleCredits(session.exercises, exercises),
     [loading, catalogLoading, session.exercises, exercises]
   );
+  const logged = useMemo(() => session.exercises.filter(exercise => exercise.sets.some(set => set.done)), [session.exercises]);
+  const dimmed = useMemo(() => sessionExercisesNotTraining(logged, selectedMuscle, exercises), [logged, selectedMuscle, exercises]);
   const skipped = session.exercises.filter(exercise => !exercise.sets.some(set => set.done));
   const prCount = session.prCount ?? 0;
   const when = new Date(session.startedAt).toLocaleString('en', {
@@ -63,6 +68,12 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
     }
   };
 
+  const figures = <FigureRow className="session-summary-stats" label="Workout summary" items={[
+    { label: 'Duration', value: `${duration(session)} min` },
+    { label: session.completedSets === 1 ? 'Set' : 'Sets', value: String(session.completedSets) },
+    { label: 'Volume', value: showVolume(session.volumeKg, unit) }
+  ]} />;
+
   return <Modal title={session.name} onClose={onClose} wide>
     <div className={`modal-body session-summary${justFinished ? ' celebrate' : ''}`}>
       <header className="session-summary-hero">
@@ -75,12 +86,12 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
           <Trophy size={16} aria-hidden="true" />{prCount} personal {prCount === 1 ? 'best' : 'bests'}
         </p>}
         {sync && <SyncNote sync={sync} onReview={onReviewSync} />}
-        <FigureRow className="session-summary-stats" items={[
-          { label: 'Duration', value: `${duration(session)} min` },
-          { label: session.completedSets === 1 ? 'Set' : 'Sets', value: String(session.completedSets) },
-          { label: 'Volume', value: showVolume(session.volumeKg, unit) }
-        ]} />
       </header>
+
+      {/* Nothing logged trains nothing, so its figures wait for no outline of a body. */}
+      {error || (!muscles && session.completedSets === 0) ? figures
+        : muscles ? <DayMuscles lead={figures} summary={muscles} logged selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
+          : <div role="status" aria-busy="true" aria-label="Loading muscles worked"><DayMusclesSkeleton lead={figures} /></div>}
 
       {!!session.programUpdates?.length && <section className="session-section" aria-label="Program updated">
         <h3>Program updated</h3>
@@ -89,10 +100,8 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
 
       {error ? (
         <CardFeedback title="Exercises unavailable" message={error} action={{ label: 'Retry', onClick: retry }} />
-      ) : <>
-        <SessionMuscles summary={muscles} loading={loading || catalogLoading} />
-        <SessionExerciseList exercises={session.exercises} library={exercises} unit={unit} loading={loading} onExercise={onExercise ? handleOpenExercise : undefined} />
-      </>}
+      ) : <SessionExerciseList exercises={logged} library={exercises} unit={unit} loading={loading}
+        selectedMuscle={selectedMuscle} dimmed={dimmed} onExercise={onExercise ? handleOpenExercise : undefined} />}
 
       {skipped.length > 0 && <p className="session-section-note">
         Not logged: {skipped.map(exercise => exercise.name).join(', ')}
