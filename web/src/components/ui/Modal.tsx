@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+import { useDialogEdges } from './useDialogEdges';
 import { useSheetDrag } from './useSheetDrag';
 import { joinDialogStack } from './dialogStack';
 import { leaveWithMotion } from './modalExit';
@@ -116,21 +117,7 @@ export function Modal({ title, children, onClose, wide = false, headless = false
     return () => leaveWithMotion(el);
   }, []);
 
-  // Sticky content (such as a picker's group headings) sits just below the sticky dialog header,
-  // whose height changes with a wrapping title and the layout width.
-  useEffect(() => {
-    const el = ref.current;
-    const header = el?.querySelector<HTMLElement>(':scope > header');
-    if (!el || !header || typeof ResizeObserver === 'undefined') return;
-    // The exact layout height: offsetHeight rounds to a whole pixel, which can leave a slit of
-    // scrolling rows between the header and what pins under it. The border box is unaffected by
-    // the open and close transforms.
-    const publish = (height: number) => el.style.setProperty('--modal-header-height', `${height}px`);
-    publish(header.offsetHeight);
-    const observer = new ResizeObserver(([entry]) => publish(entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight));
-    observer.observe(header, { box: 'border-box' });
-    return () => observer.disconnect();
-  }, [headless]);
+  useDialogEdges(ref, headless);
 
   // A dialog is centred (a sheet sits on the bottom edge), so when its content gets shorter, such as
   // switching to a tab with less to show, its edges move and the control just pressed slides away

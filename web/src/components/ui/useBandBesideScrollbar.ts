@@ -11,8 +11,7 @@ export function useBandBesideScrollbar(band: RefObject<HTMLElement | null>) {
     const header = dialog.querySelector<HTMLElement>(':scope > header');
     const follow = () => {
       const end = Math.max(header?.offsetHeight ?? 0, element.offsetTop + element.offsetHeight - dialog.scrollTop);
-      const size = `12px ${Math.round(end)}px`;
-      if (dialog.style.backgroundSize !== size) dialog.style.backgroundSize = size;
+      dialog.style.setProperty('--modal-band-end', `${Math.round(end)}px`);
     };
     const observer = new ResizeObserver(follow);
     observer.observe(element);

@@ -4,9 +4,12 @@
   --hero-rest: color-mix(in srgb, var(--accent) 20%, var(--accent-soft));
   --hero-main: var(--accent);
   --hero-assisting: color-mix(in oklch, var(--accent) 45%, var(--hero-rest));
-  /* The strip the scrollbar stands in is the dialog's own, which the band cannot reach, so the dialog
-     draws the band on through it: as far down as useBandBesideScrollbar says the band now ends. */
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)) top right / 12px var(--modal-header-height, 0px) no-repeat var(--surface);
+  /* The band runs on through the strip the scrollbar stands in, in place of the header's hairline: as far
+     down as useBandBesideScrollbar says it now ends. */
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)) top right / var(--modal-gutter) max(var(--modal-band-end), var(--modal-header-height, 0px)) no-repeat,
+    var(--modal-footer-rule),
+    var(--surface);
 }
 .modal.exercise-details > header {
   border-bottom-color: transparent;

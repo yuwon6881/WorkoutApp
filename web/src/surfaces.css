@@ -27,10 +27,15 @@ h2{font-weight:640;letter-spacing:-.022em}
 :root[data-shell=android] .modal::backdrop{backdrop-filter:none}
 /* Dialogs over one another are a stack of cards (components/ui/dialogStack.ts): each one behind steps back
    until its top edge shows above the next, on a raised fill so it is told from the page under the scrims.
-   The scrim between two is lighter and never blurs, so that edge stays crisp and the page is dimmed once. */
+   The scrim between two is lighter and never blurs, so that edge stays crisp and the page is dimmed once.
+   Only the top of a card behind takes --stack-edge, bright enough to be told apart through two scrims, and
+   the one in front drops the phone sheet's deep upward shadow, which would fall on exactly that edge. The
+   header's own shadow closes the hair of scrolled content that scaling leaves above it. */
 .modal{transition:translate var(--motion-panel) var(--motion-ease),scale var(--motion-panel) var(--motion-ease),background-color var(--motion-panel) ease}
 .modal[data-over]::backdrop{background:color-mix(in srgb,var(--overlay) 55%,transparent);backdrop-filter:none}
-.modal[data-behind],.modal[data-behind]>header{background-color:color-mix(in srgb,var(--surface-hover) 55%,var(--border-hover))}
+.modal[data-over]{box-shadow:var(--shadow-float)}
+.modal[data-behind]{background-color:color-mix(in srgb,var(--surface-hover) 55%,var(--border-hover));box-shadow:inset 0 16px 0 var(--stack-edge)}
+.modal.modal[data-behind]>:is(header,[data-sheet-handle]),.modal.modal[data-behind]>*>[data-sheet-handle]{background-color:var(--stack-edge);box-shadow:0 -2px 0 var(--stack-edge)}
 .modal[data-behind=stepped]{translate:0 calc(-1*var(--behind-rise));scale:var(--behind-scale)}
 .modal[data-behind=lifted]{inset-block:calc(-1*var(--behind-rise)) var(--behind-rise)}
 .modal[data-behind]{border-color:var(--border-hover)}
@@ -108,10 +113,24 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,select:focu
 
 /* Dialog scrollbars: the dialog itself scrolls, so a plain thumb starts under the sticky header and
    runs into the rounded corners. Keep the track below the header and clear of the bottom corner, and
-   inset a slim thumb from the edge so it reads as part of the sheet rather than the window. */
-.modal{scrollbar-gutter:auto}
+   inset a slim thumb from the edge so it reads as part of the sheet rather than the window. The hairlines
+   under the header and over the footer stop at that strip, so the dialog draws both on through it, where
+   ui/useDialogEdges.ts says they run. The line that moves with scrolling does not inherit, so following it
+   restyles the dialog alone; the rest start afresh in a dialog opened inside another. */
+@property --modal-header-line{syntax:"<length>";inherits:false;initial-value:-9px}
+@property --modal-band-end{syntax:"<length>";inherits:false;initial-value:0px}
+.modal{
+  --modal-gutter:0px;
+  --modal-footer-height:-9px;
+  --modal-header-rule:linear-gradient(var(--border),var(--border)) right 0 top var(--modal-header-line)/var(--modal-gutter) 1px no-repeat;
+  --modal-footer-rule:linear-gradient(var(--border),var(--border)) right 0 bottom calc(var(--modal-footer-height) - 1px)/var(--modal-gutter) 1px no-repeat;
+  scrollbar-gutter:auto;
+  background:var(--modal-header-rule),var(--modal-footer-rule),var(--surface);
+}
 .modal::-webkit-scrollbar{width:12px}
-.modal::-webkit-scrollbar-track{margin-top:var(--modal-header-height,0px);margin-bottom:var(--radius-modal)}
+.modal::-webkit-scrollbar-track{margin-top:var(--modal-header-height,0px);margin-bottom:max(var(--radius-modal),var(--modal-footer-height))}
+/* A phone sheet's handle stands above its header. */
+@media(max-width:639px){.modal:not(.headless)::-webkit-scrollbar-track{margin-top:calc(var(--modal-header-height,0px) + 12px)}}
 .modal.headless::-webkit-scrollbar-track{margin-top:var(--radius-modal)}
 .modal::-webkit-scrollbar-thumb{border:4px solid transparent;background-clip:content-box;background-color:color-mix(in srgb,var(--border-hover) 80%,transparent)}
 .modal::-webkit-scrollbar-thumb:hover{background-color:var(--muted)}
