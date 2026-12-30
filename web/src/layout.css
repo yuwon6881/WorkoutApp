@@ -428,9 +428,16 @@ html[data-keyboard='open'] .resume-workout { display: none; }
   .resume-progress > span { transition: none; }
 }
 
-/* The neutral first frame (AppSplash.tsx) for a device with no sign-in behind it. */
+/* The neutral first frame (AppSplash.tsx) for a device with no sign-in behind it. --splash-age is how long
+   the boot shell has already shown it, which every delay here counts from. */
 @keyframes app-splash-in { from { opacity: 0; } }
-.app-splash { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 100dvh; color: var(--text); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; animation: app-splash-in 400ms var(--motion-ease) 300ms backwards; }
-/* Under the mark without moving it, for a session check slow enough to be the server waking up. */
-.app-splash .lift-loader { position: absolute; top: calc(50% + 40px); left: calc(50% - 24px); animation: app-splash-in 400ms var(--motion-ease) 1800ms backwards; }
-.app-splash img { width: 40px; height: 40px; border-radius: 10px; }
+@keyframes app-splash-mark-out { to { opacity: 0; } }
+@keyframes app-splash-loader-in { to { opacity: 1; } }
+.app-splash { --splash-age: 0ms; position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 100dvh; color: var(--text); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; animation: app-splash-in 400ms var(--motion-ease) calc(300ms - var(--splash-age)) backwards; }
+.app-splash-mark { display: grid; place-items: center; }
+.app-splash-mark > * { grid-area: 1 / 1; }
+.app-splash-mark > img { width: 40px; height: 40px; border-radius: 10px; }
+/* A session check slow enough to be the server waking up: the mark leaves, then the dumbbell being lifted
+   stands in its place. Without motion the mark simply stays. */
+.app-splash-mark > img:not(:only-child) { animation: app-splash-mark-out 200ms ease calc(1800ms - var(--splash-age)) forwards; }
+.app-splash-mark > .lift-loader { width: 40px; height: 28px; opacity: 0; animation: app-splash-loader-in 300ms ease calc(2000ms - var(--splash-age)) forwards; }

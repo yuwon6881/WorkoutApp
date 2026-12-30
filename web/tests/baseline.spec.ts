@@ -25,3 +25,35 @@ test('a device with no sign-in behind it opens on the neutral mark, not the Over
   await expect(page.locator('.app-splash')).toBeVisible();
   await expect(page.locator('.app-loading-shell')).toHaveCount(0);
 });
+
+test('the launch mark neither blinks when the app takes over nor stands beside the dumbbell that replaces it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/api/bootstrap/launch', () => new Promise(() => undefined));
+  // The boot shell is up well before a phone has read the scripts.
+  await page.route('**/assets/index-*.js', async route => {
+    await new Promise(resolve => setTimeout(resolve, 900));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const frames: { screen: number; mark: number; loader: number | null }[] = [];
+    Object.assign(window, { launchFrames: frames });
+    const opacity = (element: Element) => Number(getComputedStyle(element).opacity);
+    const watch = () => {
+      const screen = document.querySelector('.app-splash');
+      const loader = document.querySelector('.app-splash .lift-loader');
+      if (screen) frames.push({ screen: opacity(screen), mark: opacity(screen.querySelector('img')!), loader: loader && opacity(loader) });
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.goto('/');
+  await expect(page.locator('.app-splash .lift-loader')).toHaveCSS('opacity', '1');
+  const frames = await page.evaluate(() => (window as unknown as { launchFrames: { screen: number; mark: number; loader: number | null }[] }).launchFrames);
+  const shown = frames.findIndex(frame => frame.screen === 1);
+  const takenOver = frames.findIndex(frame => frame.loader !== null);
+  expect(shown).toBeGreaterThan(-1);
+  expect(takenOver, 'the boot shell was up before the app took over').toBeGreaterThan(shown);
+  expect(Math.min(...frames.slice(shown).map(frame => frame.screen)), 'the screen stays once shown').toBe(1);
+  expect(frames.filter(frame => frame.mark > 0 && (frame.loader ?? 0) > 0), 'one dumbbell at a time').toEqual([]);
+  expect(frames.at(-1)!.mark).toBe(0);
+});

@@ -11,7 +11,11 @@
     try { returning = Boolean(localStorage.getItem('workout-signed-in') || localStorage.getItem('workout-launch-snapshot')); } catch { /* Assume a returning lifter. */ }
     const template = document.getElementById(returning ? 'boot-shell' : 'boot-splash') || document.getElementById('boot-shell');
     const root = document.getElementById('root');
-    if (template && root && !root.firstChild) root.appendChild(template.content.cloneNode(true));
+    if (template && root && !root.firstChild) {
+      root.appendChild(template.content.cloneNode(true));
+      // The app's own launch mark carries on from here (src/lib/bootSplash.ts).
+      root.dataset.bootedAt = String(performance.now());
+    }
   } catch {
     // Without the shell the page waits for React's first render, as it always could.
   }
