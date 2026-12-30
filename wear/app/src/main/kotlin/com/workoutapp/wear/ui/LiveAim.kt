@@ -52,7 +52,8 @@ object LiveAim {
             val target = repPlan(plan)
             val prefill = baseInputs(set, plan, trackRir)
             if (isRelativePercentLoad(plan) || (prefill == null && isPercentLoad(plan))) return@forEachIndexed
-            val base = prefill ?: baselines[kind]
+            val first = baselines[kind]
+            val base = baseFor(set, plan, first, trackRir)
             if (target == null && prefill != null) {
                 openSetLoad(exercise, current, index)?.let { load ->
                     current[index] = current[index].copy(weightKg = load)
@@ -65,7 +66,7 @@ object LiveAim {
             if (!untouched) return@forEachIndexed
             val last = deviations[kind]?.lastOrNull()
             var next: AimedInputs? = if (last != null) {
-                val projected = clampReps(base.reps, target) + target.goal + carriedDeviation(last.reps) +
+                val projected = countedOn(base.reps, target, first) + carriedDeviation(last.reps) +
                     (trends[kind] ?: 0.0) * (place - last.position)
                 aimedInputs(base, target, projected, axis, trackRir)
             } else if (kind == STRAIGHT || kind == PAUSE || kind == TEMPO) {
@@ -135,8 +136,13 @@ object LiveAim {
     private fun baseInputs(set: WorkoutSet, plan: SetPrescription?, trackRir: Boolean): AimedInputs? {
         val suggestion = set.suggestion ?: return null
         if (!hasStartingTarget(set, plan)) return null
+        return atReserve(suggestion.suggestedLoadKg, suggestion.suggestedReps, plan, trackRir)
+    }
+
+    /** A load and reps at the reserve this set's own plan asks for. */
+    private fun atReserve(weightKg: Double?, reps: Int?, plan: SetPrescription?, trackRir: Boolean): AimedInputs {
         val effort = if (trackRir) effortPatch(jsRound(targetReserve(plan))) else null
-        return AimedInputs(suggestion.suggestedLoadKg, suggestion.suggestedReps, effort?.first, effort?.second)
+        return AimedInputs(weightKg, reps, effort?.first, effort?.second)
     }
 
     private fun repPlan(plan: SetPrescription?): RepPlan? {
@@ -189,9 +195,12 @@ object LiveAim {
     private fun setKind(set: WorkoutSet, plan: SetPrescription?): String =
         if (set.warmup || plan?.warmup == true) "warmup" else setTechniqueKey(plan) ?: STRAIGHT
 
-    private fun firstTimeBaselines(exercise: WorkoutExercise, reading: Reading): Map<String, AimedInputs> {
+    /** What a movement's first logged set showed: its load, the reps there that leave its target reserve, and the reps to failure they come to. */
+    private data class FirstResult(val weightKg: Double?, val reps: Int, val toFailure: Double)
+
+    private fun firstTimeBaselines(exercise: WorkoutExercise, reading: Reading): Map<String, FirstResult> {
         val withHistory = mutableSetOf<String>()
-        val firsts = mutableMapOf<String, AimedInputs>()
+        val firsts = mutableMapOf<String, FirstResult>()
         exercise.sets.forEachIndexed { index, set ->
             if (!steerable(exercise, index)) return@forEachIndexed
             val plan = exercise.prescription.getOrNull(index)
@@ -203,15 +212,25 @@ object LiveAim {
             val target = repPlan(plan)
             if (kind in firsts || !set.done || target == null) return@forEachIndexed
             val toFailure = repsToFailureAtPlan(set, set.weightKg, target.goal, reading) ?: return@forEachIndexed
-            val effort = if (reading.trackRir) effortPatch(jsRound(target.goal)) else null
             val reps = clampReps(jsRound(toFailure - target.goal), target)
-            firsts[kind] = AimedInputs(set.weightKg, reps, effort?.first, effort?.second)
+            firsts[kind] = FirstResult(set.weightKg, reps, reps + target.goal)
         }
         withHistory.forEach { firsts.remove(it) }
         return firsts
     }
 
-    private fun loggedDeviations(exercise: WorkoutExercise, reading: Reading, baselines: Map<String, AimedInputs>): Map<String, List<Deviation>> {
+    private fun baseFor(set: WorkoutSet, plan: SetPrescription?, first: FirstResult?, trackRir: Boolean): AimedInputs? =
+        baseInputs(set, plan, trackRir) ?: first?.let { atReserve(it.weightKg, it.reps, plan, trackRir) }
+
+    /**
+     * The reps to failure a set's base counts on at its load. The server plans each set from its own history. With
+     * none, no set can count on more than the first one showed: a set that leaves more in reserve than that one gets
+     * fewer reps, and one that leaves less keeps the reps, since the sets before it have taken what it gives up.
+     */
+    private fun countedOn(baseReps: Int, target: RepPlan, first: FirstResult?): Double =
+        if (first != null) min(first.reps + target.goal, first.toFailure) else clampReps(baseReps, target) + target.goal
+
+    private fun loggedDeviations(exercise: WorkoutExercise, reading: Reading, baselines: Map<String, FirstResult>): Map<String, List<Deviation>> {
         val byKind = mutableMapOf<String, MutableList<Deviation>>()
         val places = mutableMapOf<String, Int>()
         exercise.sets.forEachIndexed { index, set ->
@@ -221,11 +240,12 @@ object LiveAim {
             val position = places[kind] ?: 0
             places[kind] = position + 1
             val target = repPlan(plan) ?: return@forEachIndexed
-            val base = baseInputs(set, plan, reading.trackRir) ?: baselines[kind]
+            val first = baselines[kind]
+            val base = baseFor(set, plan, first, reading.trackRir)
             val baseReps = base?.reps ?: return@forEachIndexed
             if (!set.done) return@forEachIndexed
             val actual = repsToFailureAtPlan(set, base.weightKg, target.goal, reading) ?: return@forEachIndexed
-            byKind.getOrPut(kind) { mutableListOf() } += Deviation(position, actual - (clampReps(baseReps, target) + target.goal))
+            byKind.getOrPut(kind) { mutableListOf() } += Deviation(position, actual - countedOn(baseReps, target, first))
         }
         return byKind
     }

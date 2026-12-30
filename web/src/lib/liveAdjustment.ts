@@ -67,8 +67,13 @@ const holds = (current: FilledInputs, fill: FilledInputs) =>
 function baseInputs(set: LoggedSet, plan: SetPrescription | undefined, trackRir: boolean): FilledInputs | null {
   const suggestion = set.suggestion;
   if (!suggestion || !hasStartingTarget(suggestion, plan)) return null;
+  return atReserve(suggestion.suggestedLoadKg, suggestion.suggestedReps, plan, trackRir);
+}
+
+/// A load and reps at the reserve this set's own plan asks for.
+function atReserve(weightKg: number | null, reps: number, plan: SetPrescription | undefined, trackRir: boolean): FilledInputs {
   const effort = trackRir ? effortPatch(Math.round(targetReserve(plan))) : { rpe: null, rir: null };
-  return { weightKg: suggestion.suggestedLoadKg, reps: suggestion.suggestedReps, rpe: effort.rpe, rir: effort.rir ?? null };
+  return { weightKg, reps, rpe: effort.rpe, rir: effort.rir ?? null };
 }
 
 /// Whether an unlogged working set still holds only what the app put there (its starting prefill
@@ -136,12 +141,15 @@ const clampReps = (reps: number, target: RepPlan) => Math.min(target.high, Math.
 /// The working sets that can steer and be steered: not warm-ups, and with a rep target.
 const steerable = (exercise: SessionExercise, index: number) => !exercise.sets[index].warmup && !exercise.prescription[index]?.warmup;
 
-/// For a movement with no history, each kind's first logged set stands in for the server's prefill:
-/// its load, and the reps that leave the target reserve given how many it had left. Only kinds
-/// where no set has history get one, so a set added to a movement with history never steers it.
-function firstTimeBaselines(exercise: SessionExercise, reading: Reading): Map<SetKind, FilledInputs> {
+/// What the first logged set of a movement with no history showed: its load, the reps there that leave
+/// that set's target reserve, and the reps to failure the two come to.
+type FirstResult = { weightKg: number | null; reps: number; toFailure: number };
+
+/// For a movement with no history, each kind's first logged set stands in for the server's prefill.
+/// Only kinds where no set has history get one, so a set added to a movement with history never steers it.
+function firstTimeBaselines(exercise: SessionExercise, reading: Reading): Map<SetKind, FirstResult> {
   const withHistory = new Set<SetKind>();
-  const firsts = new Map<SetKind, FilledInputs>();
+  const firsts = new Map<SetKind, FirstResult>();
   exercise.sets.forEach((set, index) => {
     if (!steerable(exercise, index)) return;
     const plan = exercise.prescription[index];
@@ -151,22 +159,29 @@ function firstTimeBaselines(exercise: SessionExercise, reading: Reading): Map<Se
     if (firsts.has(kind) || !set.done || !target) return;
     const toFailure = repsToFailureAtPlan(set, set.weightKg, target.goal, reading);
     if (toFailure === null) return;
-    const effort = reading.trackRir ? effortPatch(Math.round(target.goal)) : { rpe: null, rir: null };
     const reps = clampReps(Math.round(toFailure - target.goal), target);
-    firsts.set(kind, { weightKg: set.weightKg, reps, rpe: effort.rpe, rir: effort.rir ?? null });
+    firsts.set(kind, { weightKg: set.weightKg, reps, toFailure: reps + target.goal });
   });
   withHistory.forEach(kind => firsts.delete(kind));
   return firsts;
 }
 
 /// What a set is steered from: the server's prefill, else (with no history) its kind's first logged set.
-function baseFor(set: LoggedSet, plan: SetPrescription | undefined, baselines: Map<SetKind, FilledInputs>, trackRir: boolean) {
-  return baseInputs(set, plan, trackRir) ?? baselines.get(setKind(set, plan)) ?? null;
+function baseFor(set: LoggedSet, plan: SetPrescription | undefined, first: FirstResult | undefined, trackRir: boolean) {
+  return baseInputs(set, plan, trackRir) ?? (first ? atReserve(first.weightKg, first.reps, plan, trackRir) : null);
+}
+
+/// The reps to failure a set's base counts on at its load. The server plans each set from its own history.
+/// With none, no set can count on more than the first one showed: a set that leaves more in reserve than
+/// that one gets fewer reps, not the same reps and a reserve that was never there. One that leaves less
+/// keeps the reps, since what it gives up in reserve the sets before it have taken.
+function countedOn(baseReps: number, target: RepPlan, first: FirstResult | undefined): number {
+  return first ? Math.min(first.reps + target.goal, first.toFailure) : clampReps(baseReps, target) + target.goal;
 }
 
 /// How far each logged set of every kind landed from its plan, each kind on its own (straight sets
 /// with straight sets, each technique with the same technique), ordered by place within its kind.
-function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines: Map<SetKind, FilledInputs>): Map<SetKind, Deviation[]> {
+function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines: Map<SetKind, FirstResult>): Map<SetKind, Deviation[]> {
   const byKind = new Map<SetKind, Deviation[]>();
   const places = new Map<SetKind, number>();
   exercise.sets.forEach((set, index) => {
@@ -176,11 +191,12 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
     places.set(kind, position + 1);
     const plan = exercise.prescription[index];
     const target = repPlan(plan);
-    const base = target && baseFor(set, plan, baselines, reading.trackRir);
+    const first = baselines.get(kind);
+    const base = target && baseFor(set, plan, first, reading.trackRir);
     const actual = set.done && target && base ? repsToFailureAtPlan(set, base.weightKg, target.goal, reading) : null;
     if (!target || base?.reps == null || actual === null) return;
     const list = byKind.get(kind) ?? [];
-    list.push({ position, reps: actual - (clampReps(base.reps, target) + target.goal) });
+    list.push({ position, reps: actual - countedOn(base.reps, target, first) });
     byKind.set(kind, list);
   });
   return byKind;
@@ -198,8 +214,8 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
 /// machines, weighted and assisted bodyweight movements (through the session's frozen bodyweight),
 /// and reps-only movements all take part; warm-ups and timed holds, which record no effort to read
 /// a fade from, are left alone, as is a set the lifter has typed into. A movement with no history
-/// starts from its first logged set: the sets after it take its load and the reps that leave the
-/// target reserve, and later sets steer from it as they would from a prefill, filling only sets that
+/// starts from its first logged set: the sets after it take its load and the reps that leave their
+/// own target reserve, and later sets steer from it as they would from a prefill, filling only sets that
 /// are still blank (or hold a load copied into them, or this adjustment's last fill).
 export function withLiveAdjustment(
   draft: Session, exerciseIndex: number, setIndex: number | null, grid: LoadGrid, trackRir: boolean, filled: FilledInputsLog,
@@ -238,7 +254,8 @@ export function withLiveAdjustment(
     const target = repPlan(plan);
     const prefill = baseInputs(set, plan, trackRir);
     if (isRelativePercentLoad(plan?.loadText, plan?.notes) || (!prefill && isPercentLoad(plan?.loadText, plan?.notes))) return;
-    const base = prefill ?? baselines.get(kind);
+    const first = baselines.get(kind);
+    const base = baseFor(set, plan, first, trackRir);
     const current = inputsOf(set);
     const lastFilled = filled.get(set.id);
     if (!target && prefill) {
@@ -270,7 +287,7 @@ export function withLiveAdjustment(
     const last = own?.at(-1);
     let next: FilledInputs | null;
     if (last) {
-      const projected = clampReps(base.reps, target) + target.goal + carriedDeviation(last.reps) + (trends.get(kind) ?? 0) * (place - last.position);
+      const projected = countedOn(base.reps, target, first) + carriedDeviation(last.reps) + (trends.get(kind) ?? 0) * (place - last.position);
       next = aimedInputs(base, target, projected, axisFor(base.weightKg), trackRir);
     } else {
       next = kind === 'straight' || kind === 'pause' || kind === 'tempo' ? base : followStraightLoad(exercise, sets, index, base, trackRir);

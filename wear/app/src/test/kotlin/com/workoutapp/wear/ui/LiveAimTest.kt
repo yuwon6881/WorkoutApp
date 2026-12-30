@@ -118,6 +118,24 @@ class LiveAimTest {
     }
 
     @Test
+    fun aFirstTimeSetIsAimedAtItsOwnReserveAndReps() {
+        fun blank(i: Int) = set(i, weightKg = null, reps = null, rpe = null, rir = null, suggestion = null)
+        fun after(first: WorkoutSet, vararg plans: SetPrescription) =
+            aim(exercise(listOf(first.copy(done = true, suggestion = null)) + (1 until plans.size).map(::blank), plans.toList()))
+        fun reps(count: Int) = plan.copy(repMin = count, repMax = count)
+        val heavy = SetPrescription(repMin = 4, repMax = 6, rir = "0")
+
+        // Six to failure leaves five with one in reserve, not six.
+        assertAim(AimedInputs(12.5, 5, 9.0, "1"), after(set(0, weightKg = 12.5, reps = 6, rpe = 10.0, rir = "0"), heavy, heavy.copy(rir = "1"))[1])
+        // A reserve planned down keeps the reps: the sets before it take what it gives up.
+        val taper = after(set(0, weightKg = 60.0, reps = 10, rpe = 7.0, rir = "3"), plan.copy(rir = "3"), plan, plan.copy(rir = "1"))
+        assertAim(AimedInputs(60.0, 10, 8.0, "2"), taper[1])
+        assertAim(AimedInputs(60.0, 10, 9.0, "1"), taper[2])
+        assertAim(AimedInputs(52.5, 10, 8.0, "2"), after(set(0, weightKg = 60.0, reps = 5), reps(5), reps(10))[1])
+        assertAim(AimedInputs(67.5, 5, 8.0, "2"), after(set(0, weightKg = 60.0, reps = 10), reps(10), reps(5))[1])
+    }
+
+    @Test
     fun weightedBodyweightIsAimedThroughTheFrozenBodyweight() {
         val added = history.copy(suggestedLoadKg = 20.0)
         val sets = listOf(set(0, weightKg = 20.0, reps = 6, rpe = 9.0, rir = "1", done = true, suggestion = added), set(1, weightKg = 20.0, suggestion = added))
