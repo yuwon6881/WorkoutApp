@@ -16,6 +16,12 @@ async function drag(page: Page, cdp: CDPSession, from: { x: number; y: number },
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
+async function press(page: Page, cdp: CDPSession, at: { x: number; y: number }) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+  await page.waitForTimeout(60);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 async function centre(locator: Locator) {
   // Measure after entrance/spring transitions finish; normal-motion coordinates change
   // while a sheet settles. This preserves and exercises the real animation.
@@ -71,6 +77,8 @@ test('overview weeks change by tap, and the calendar sheet jumps straight to a p
   for (const control of await sheet.locator('.calendar-sheet-toolbar .button').all()) {
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
+  // It can sit where the calendar was opened from, where a press this soon only repeats that one (lib/openingPress.ts).
+  await page.waitForTimeout(400);
   await sheet.getByRole('button', { name: /Choose another month$/ }).tap();
   await expect(sheet.getByRole('group', { name: /^Months of / })).toBeVisible();
   await sheet.getByRole('button', { name: /Back to / }).tap();
@@ -83,6 +91,67 @@ test('overview weeks change by tap, and the calendar sheet jumps straight to a p
   await expect(sheet).toBeHidden();
   await expect(relativeWeek).not.toContainText('This week');
   await expect(reset).toBeVisible();
+});
+
+test('a button answers its first press right after a scroll or a dragged-away sheet, and only once', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  const tab = (name: string) => page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name, exact: true });
+  await page.evaluate(() => {
+    const clicks = { count: 0 };
+    Object.assign(window, { clicks });
+    window.addEventListener('click', () => { clicks.count += 1; });
+  });
+  const clicks = () => page.evaluate(() => (window as unknown as { clicks: { count: number } }).clicks.count);
+  // The thumb is on the dock while the page it flicked is still gliding.
+  const exercises = await centre(tab('Exercises'));
+  const workouts = await centre(tab('Workouts'));
+  await drag(page, cdp, { x: 200, y: 640 }, { x: 200, y: 380 }, 6);
+  await press(page, cdp, exercises);
+  await expect(page.getByRole('heading', { name: 'Exercises', level: 1 })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(await clicks()).toBe(1);
+
+  await press(page, cdp, workouts);
+  await page.getByRole('button', { name: 'New', exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole('menuitem', { name: 'New workout', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Build a workout' });
+  const header = await centre(editor.locator('header').first());
+  const before = await clicks();
+  await drag(page, cdp, { x: header.x - 60, y: header.y }, { x: header.x - 60, y: header.y + 320 });
+  await expect(editor).toBeHidden();
+  await press(page, cdp, exercises);
+  await expect(page.getByRole('heading', { name: 'Exercises', level: 1 })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(await clicks()).toBe(before + 1);
+});
+
+test('pressing Start twice opens the preview instead of opening and cancelling it', async ({ page }) => {
+  const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
+  const active = await (await page.request.get('/api/workouts/active')).json();
+  if (active) await page.request.post(`/api/workouts/${active.id}/discard`, { headers });
+  // Enough exercises for a full-height preview, whose Cancel then sits where Start was pressed.
+  const exercises = (await (await page.request.get('/api/exercises')).json()).slice(0, 5) as { id: string; name: string }[];
+  const created = await page.request.post('/api/templates', { headers, data: { name: `Pressed twice ${Date.now()}`, focus: '', note: '',
+    exercises: exercises.map(exercise => ({ exerciseId: exercise.id, sourceName: exercise.name, sets: [{ repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90 }] })) } });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  try {
+    await page.goto('/');
+    const start = page.getByRole('button', { name: 'Start next workout', exact: true }).filter({ visible: true });
+    await expect(start).toBeEnabled();
+    const cdp = await page.context().newCDPSession(page);
+    const at = await centre(start);
+    await press(page, cdp, at);
+    const preview = page.locator('dialog.day-detail-modal');
+    await expect(preview).toBeVisible();
+    await press(page, cdp, at);
+    await page.waitForTimeout(700);
+    await expect(preview).toBeVisible();
+    // The same spot is Cancel, which works as ever once the preview has been up a moment.
+    await press(page, cdp, at);
+    await expect(preview).toBeHidden();
+  } finally {
+    await page.request.delete(`/api/templates/${(await created.json()).id}`, { headers });
+  }
 });
 
 test('a bottom sheet closes when its header is dragged down', async ({ page }) => {

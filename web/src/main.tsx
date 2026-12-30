@@ -7,6 +7,8 @@ import {applyTheme, initialTheme} from './lib/theme';
 import {trackInputModality} from './lib/inputModality';
 import {syncSkeletonShimmer} from './lib/skeletonShimmer';
 import {installPointerCaptureGuard} from './lib/pointerCaptureGuard';
+import {trackPresses} from './lib/openingPress';
+import {installTapAfterGlide} from './lib/tapAfterGlide';
 import './index.css';
 import './layout.css';
 import './skeletons.css';
@@ -23,6 +25,9 @@ if (isNative()) document.documentElement.dataset.shell = 'android';
 trackInputModality();
 syncSkeletonShimmer();
 installPointerCaptureGuard();
+trackPresses();
+// From the first moment: a scroll made before it listens would leave the press after it unanswered.
+installTapAfterGlide();
 // How controls answer a press is decoration, so it waits until the page is up rather than adding to
 // what the first paint loads; controls work the same without it.
 window.addEventListener('load', () => window.setTimeout(() => {

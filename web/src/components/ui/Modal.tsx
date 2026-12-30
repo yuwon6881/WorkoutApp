@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
@@ -8,6 +8,7 @@ import { useSheetDrag } from './useSheetDrag';
 import { joinDialogStack } from './dialogStack';
 import { leaveWithMotion } from './modalExit';
 import { backStack } from '../../lib/backStack';
+import { openingPressRepeat } from '../../lib/openingPress';
 import { ModalHostContext } from './ModalHost';
 
 let openDialogs = 0;
@@ -56,6 +57,7 @@ export function Modal({ title, children, onClose, wide = false, headless = false
   const host = useContext(ModalHostContext);
   const pointerStartedOnBackdrop = useRef(false);
   const leaving = useRef(false);
+  const [repeatsOpeningPress] = useState(openingPressRepeat);
 
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
@@ -171,6 +173,7 @@ export function Modal({ title, children, onClose, wide = false, headless = false
 
   const dialog = <dialog ref={ref} tabIndex={-1} className={`modal ${wide ? 'wide' : ''} ${headless ? 'headless' : ''} ${className}`.trim()}
     onPointerDown={handlePointerDown} onPointerMove={drag.onPointerMove} onPointerUp={drag.onPointerUp} onPointerCancel={drag.onPointerCancel}
+    onClickCapture={e => { if (repeatsOpeningPress(e.nativeEvent)) { e.preventDefault(); e.stopPropagation(); } }}
     onClick={handleClick} onCancel={e => {
       e.preventDefault();
       // React bubbles cancel events through nested dialogs; Escape belongs to the top dialog.

@@ -50,13 +50,13 @@ test('a set swipes open once, deletes on one tap, and its Undo bar swipes away',
     await expect(remove).toBeVisible();
     await expect(row.locator('.swipeable-row-surface')).toHaveAttribute('data-swipe-open', 'true');
 
-    // A thumb needs a moment to lift and press again; the tray has settled by then.
-    await page.waitForTimeout(350);
-    // One tap removes it, and the Undo bar takes its place.
+    // One tap removes it, however soon after the swipe it comes, and the Undo bar takes its place.
+    // The browser itself drops the click of a tap this close to a swipe (lib/tapAfterGlide.ts).
     const target = (await remove.boundingBox())!;
     await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
     const removed = sheet.getByText('Set 2 removed.');
     await expect(removed).toBeVisible();
+    await expect(sheet.locator('.workout-set-row')).toHaveCount(2);
 
     // Swiping the bar sideways dismisses it without waiting for the timer.
     const bar = sheet.locator('.workout-set-removed').first();
