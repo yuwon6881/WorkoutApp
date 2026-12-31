@@ -173,6 +173,7 @@ fun setAction(
 @Composable
 fun SetPage(
     model: ActiveSetModel,
+    exercises: List<BezelExercise>,
     draft: SetDraft,
     unit: String,
     action: SetAction,
@@ -196,13 +197,8 @@ fun SetPage(
     // Beside a hold's time and its start button there is room for the passive bodyweight tile only on a
     // wide face at normal text; elsewhere it clipped to "Bod", and the time matters more than the reminder.
     val hideBodyweightTile = model.timed && (largeText() || LocalConfiguration.current.screenWidthDp < SHORT_FACE_DP)
-    if (LocalConfiguration.current.isScreenRound && model.setCount > 0) {
-        SetBezel(
-            done = if (model.set == null) model.setCount else model.setNumber - 1,
-            count = model.setCount,
-            modifier = Modifier.fillMaxSize().padding(1.dp),
-            color = if (model.warmup) Palette.Blue else Palette.Accent
-        )
+    if (LocalConfiguration.current.isScreenRound && exercises.isNotEmpty()) {
+        SetBezel(exercises, warmup = model.warmup, modifier = Modifier.fillMaxSize().padding(1.dp))
     }
     WearListScreen(
         edgeButton = { SetEdgeButton(action, busy, timerState) { onAction(action) } },
@@ -515,7 +511,7 @@ private fun SetStateLine(
             model.set == null -> StateText("All ${model.setCount} done", Palette.Teal)
             else -> {
                 val stateText = when {
-                    model.warmup && model.setCount > 1 -> "W${model.setNumber}"
+                    model.warmup && model.setCount > 1 -> "W${model.setNumber}/${model.setCount}"
                     model.warmup -> "Warm-up"
                     model.superset != null && model.technique != null -> "${model.superset} · ${model.technique}"
                     model.technique != null -> "${model.setNumber}/${model.setCount} · ${model.technique}"

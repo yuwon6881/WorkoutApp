@@ -163,6 +163,17 @@ object FakeWorkouts {
         dips, longNameExercise
     ))
 
+    /** The second of three warm-ups, after a finished first exercise. */
+    val warmupRamp = midway.copy(exercises = midway.exercises.map {
+        if (it.id == "incline") it.copy(prescription = prescription(6, 8, 10, "1", warmups = 3), sets = sets(6, 1, 12.5, 10, suggestion = 30.0, warmups = 3)) else it
+    })
+
+    /** Past the sets a ring has marks for. */
+    val marathon = session.copy(exercises = midway.exercises.map { exercise ->
+        val done = when (exercise.id) { "bench" -> 8; "incline" -> 3; else -> 0 }
+        exercise.copy(prescription = prescription(8, 8, 10, "2"), sets = sets(8, done, 40.0, 10, suggestion = 40.0))
+    })
+
     val nothingLogged = session.copy(
         exercises = session.exercises.map { exercise -> exercise.copy(sets = exercise.sets.map { it.copy(done = false) }) })
 

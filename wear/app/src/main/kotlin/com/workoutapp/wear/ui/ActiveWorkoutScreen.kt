@@ -297,6 +297,7 @@ fun ActiveWorkoutScreen(
                                 )
                                 is NowPage.Set -> SetPage(
                                     model = now.model,
+                                    exercises = remember(session, now.model.exercise.id) { bezelExercises(session, now.model.exercise.id) },
                                     draft = now.draft,
                                     unit = unit,
                                     action = now.action,

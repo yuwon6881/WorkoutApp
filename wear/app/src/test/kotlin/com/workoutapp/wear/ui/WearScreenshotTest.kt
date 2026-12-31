@@ -63,6 +63,9 @@ class WearScreenshotTest {
         "04f-checking" to { Idle(null) },
         "05-active-set" to { Active(snapshot()) },
         "06-active-set-warmup" to { Active(snapshot(session = FakeWorkouts.warmupFirst)) },
+        "06b-active-set-warmup-ramp" to { Active(snapshot(session = FakeWorkouts.warmupRamp, activeExerciseId = "incline")) },
+        "06c-active-set-midway" to { Active(MIDWAY) },
+        "06d-active-set-very-long-workout" to { Active(snapshot(session = FakeWorkouts.marathon, activeExerciseId = "incline")) },
         "07-active-set-unknown-load-pending" to { Active(snapshot(activeExerciseId = "lateral"), queued = 3) },
         "08-active-set-bodyweight" to { Active(snapshot(activeExerciseId = "dips"), unit = "lb") },
         "09-adjust-load" to {
