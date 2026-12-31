@@ -1,19 +1,28 @@
 import type { Exercise, Session, SessionExercise, Unit } from '../types';
-import { withEmptyLoadsFilled } from './emptyLoadFill';
+import { withEmptyLoadsFilled, withLoadsFromOtherRows } from './emptyLoadFill';
 import { exerciseLoadGrid } from './exerciseLoadGrid';
 import type { FillProvenance } from './fillProvenance';
 import { withLiveAdjustment } from './liveAdjustment';
+import { isSameMovement, kindsWithoutOwnStart } from './otherRows';
 import { isUnplannedWorkout } from './workoutDraft';
 
-/// The logged working sets of an exercise, which are all its later sets are aimed from.
-function resultsOf(exercise: SessionExercise): string {
+/// The logged sets a row's later sets are aimed from: its own and, for a row with nothing of its own to
+/// go by at this gym, those of the same movement's other rows.
+function resultsOf(exercises: readonly SessionExercise[], index: number): string {
+  const exercise = exercises[index];
+  const others = kindsWithoutOwnStart(exercise).size === 0 ? []
+    : exercises.filter((row, rowIndex) => rowIndex !== index && isSameMovement(row, exercise)).map(loggedIn).filter(Boolean);
+  return [loggedIn(exercise), ...others].join(others.length ? '||' : '');
+}
+
+function loggedIn(exercise: SessionExercise): string {
   return exercise.sets.filter(set => set.done && !set.warmup)
     .map(set => [set.id, set.weightKg, set.reps, set.rpe, set.rir ?? null].join(':')).join('|');
 }
 
 /// A draft written on this page is already aimed from the sets logged in it.
 export function noteAimedResults(log: FillProvenance, draft: Session): void {
-  for (const exercise of draft.exercises) log.results.set(exercise.id, resultsOf(exercise));
+  draft.exercises.forEach((exercise, index) => log.results.set(exercise.id, resultsOf(draft.exercises, index)));
 }
 
 /**
@@ -27,10 +36,11 @@ export function noteAimedResults(log: FillProvenance, draft: Session): void {
 export function withOtherResultsAimed(draft: Session, log: FillProvenance, catalog: Exercise[], unit: Unit, trackRir: boolean): Session {
   if (!draft.active || isUnplannedWorkout(draft)) return draft;
   return draft.exercises.reduce((current, exercise, index) => {
-    if (resultsOf(exercise) === (log.results.get(exercise.id) ?? '')) return current;
+    if (resultsOf(draft.exercises, index) === (log.results.get(exercise.id) ?? '')) return current;
     const aimed = withLiveAdjustment(current, index, null, exerciseLoadGrid(exercise, catalog, unit), trackRir,
       log.filled, log.copied, false, log.manual, false);
     const lastLogged = exercise.sets.reduce((last, set, position) => set.done && !set.warmup ? position : last, -1);
-    return lastLogged < 0 ? aimed : withEmptyLoadsFilled(aimed, index, lastLogged, log.copied, log.manual);
+    return withLoadsFromOtherRows(lastLogged < 0 ? aimed : withEmptyLoadsFilled(aimed, index, lastLogged, log.copied, log.manual),
+      index, log.copied, log.manual);
   }, draft);
 }

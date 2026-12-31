@@ -122,7 +122,8 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         else -> exercise.sets.indices.take(setIndex + 1).count { !isWarmupSet(exercise, it) } to workingCount
     }
 
-    val carriedKg = if (!manual && set != null && !warmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
+    val carriedKg = if (!manual && set != null && !warmup && loadEditable)
+        carriedLoadKg(exercise, setIndex, OtherRows.of(snapshot.session, exercise)) else null
     // Logged sets re-aim the later sets of their kind, as on the phone; the aim is only a starting value.
     val aim = if (set != null && !warmup) liveAim(snapshot, exercise)[setIndex] else null
 
@@ -269,7 +270,8 @@ fun loadIsHelp(loadModel: String, resistanceMode: String?, name: String): Boolea
 /** The live re-aim of an exercise's unlogged working sets, keyed by set index (see [LiveAim]). */
 fun liveAim(snapshot: WorkoutSnapshot, exercise: WorkoutExercise): Map<Int, AimedInputs> =
     if (snapshot.session.isAdHoc) emptyMap()
-    else LiveAim.aimedSets(exercise, snapshot.trackRir, snapshot.session.bodyWeight?.referenceKg, snapshot.unit)
+    else LiveAim.aimedSets(exercise, snapshot.trackRir, snapshot.session.bodyWeight?.referenceKg, snapshot.unit,
+        OtherRows.of(snapshot.session, exercise))
 
 /** The canonical load a set starts from: the live aim, else the stored or suggested load, else the carried one. */
 fun startingLoadKg(set: WorkoutSet?, aim: AimedInputs?, carriedKg: Double?): Double? =
@@ -383,8 +385,11 @@ fun nextIncompleteExercise(session: WorkoutSession, afterId: String): WorkoutExe
     return ordered.firstOrNull { row -> row.sets.any { !it.done } }
 }
 
-/** Load carried forward from the most recent logged working set of the same kind, when no load or %1RM is prescribed. */
-fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int): Double? {
+/**
+ * Load carried forward from the most recent logged working set of the same kind, when no load or %1RM is prescribed:
+ * this row's own, else (with nothing of its own to go by at this gym) the movement's other rows' ([OtherRows]).
+ */
+fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int, others: List<WorkoutExercise> = emptyList()): Double? {
     val set = exercise.sets.getOrNull(setIndex) ?: return null
     val plan = exercise.prescription.getOrNull(setIndex)
     if (isWarmupSet(exercise, setIndex) || set.weightKg != null || set.suggestion?.suggestedLoadKg != null) return null
@@ -396,6 +401,7 @@ fun carriedLoadKg(exercise: WorkoutExercise, setIndex: Int): Double? {
             prev.done && !isWarmupSet(exercise, idx) && setKindKey(exercise, idx) == kind && prev.weightKg != null
         }
         ?.let { exercise.sets[it].weightKg }
+        ?: OtherRows.loadFor(exercise, setIndex, others)
 }
 
 /** Shared step resolution for the load editor and live re-aiming; preserves explicit 0 (fixed load / list-backed). */
@@ -420,7 +426,7 @@ internal fun isWarmupSet(exercise: WorkoutExercise, index: Int): Boolean {
     return set.warmup || exercise.prescription.getOrNull(index)?.warmup == true
 }
 
-private fun setKindKey(exercise: WorkoutExercise, index: Int): String {
+internal fun setKindKey(exercise: WorkoutExercise, index: Int): String {
     if (isWarmupSet(exercise, index)) return "warmup"
     return setTechniqueKey(exercise.prescription.getOrNull(index)) ?: "straight"
 }

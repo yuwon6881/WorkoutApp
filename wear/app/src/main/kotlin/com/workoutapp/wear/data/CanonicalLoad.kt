@@ -1,5 +1,6 @@
 package com.workoutapp.wear.data
 
+import com.workoutapp.wear.ui.OtherRows
 import com.workoutapp.wear.ui.carriedLoadKg
 import com.workoutapp.wear.ui.liveAim
 import com.workoutapp.wear.ui.resolveLoadEntry
@@ -18,7 +19,8 @@ internal fun resolveCanonicalWeightKg(
 ): Double? {
     val loadEditable = resolveLoadEntry(exercise, set, isWarmup) in EDITABLE_LOAD_MODES
     val baselineKg = if (snapshot.session.isAdHoc) set.weightKg else {
-        val carriedKg = if (setIndex >= 0 && !isWarmup && loadEditable) carriedLoadKg(exercise, setIndex) else null
+        val carriedKg = if (setIndex >= 0 && !isWarmup && loadEditable)
+            carriedLoadKg(exercise, setIndex, OtherRows.of(snapshot.session, exercise)) else null
         val aim = if (setIndex >= 0 && !isWarmup) liveAim(snapshot, exercise)[setIndex] else null
         startingLoadKg(set, aim, carriedKg)
     }

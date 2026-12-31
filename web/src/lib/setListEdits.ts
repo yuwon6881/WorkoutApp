@@ -1,13 +1,13 @@
 import type { Exercise, Session, Unit } from '../types';
-import type { FillProvenance } from './fillProvenance';
-import { exerciseLoadGrid, isUntouchedAutoSet, targetReserve, withLiveAdjustment, type LoadGrid } from './liveAdjustment';
+import { emptyProvenance, type FillProvenance } from './fillProvenance';
+import { exerciseLoadGrid, isUntouchedAutoSet, targetReserve, withLiveAdjustment, withOtherRowsAimed, type LoadGrid } from './liveAdjustment';
 import { hasStartingTarget } from './setTarget';
 import type { SetType } from './setTypes';
 import { effortPatch, withSetRemoved, withSetRestored, type RemovedSet } from './workoutDraft';
 import { withSetType } from './workoutSetTypes';
 
-/// Runs the same live-adjustment pass as logging a set (without regridding onto a new increment),
-/// leaving any value the lifter typed untouched.
+/// Runs the same live-adjustment pass as logging a set (without regridding onto a new increment), the
+/// same movement's other row included, leaving any value the lifter typed untouched.
 export function withExerciseReaimed(
   draft: Session,
   exerciseIndex: number,
@@ -20,18 +20,9 @@ export function withExerciseReaimed(
   const exercise = draft.exercises[exerciseIndex];
   if (!exercise) return draft;
   const grid = loadGrid ?? exerciseLoadGrid(exercise, catalog, unit);
-  return withLiveAdjustment(
-    draft,
-    exerciseIndex,
-    null,
-    grid,
-    trackRir,
-    provenance?.filled ?? new Map(),
-    provenance?.copied ?? new Map(),
-    false,
-    provenance?.manual ?? new Map(),
-    false
-  );
+  const { filled, copied, manual } = provenance ?? emptyProvenance();
+  const aimed = withLiveAdjustment(draft, exerciseIndex, null, grid, trackRir, filled, copied, false, manual, false);
+  return withOtherRowsAimed(aimed, exerciseIndex, catalog, unit, trackRir, filled, copied, manual);
 }
 
 /// Changes a set's type (remembering/restoring AMRAP targets) and re-aims untouched later sets.
