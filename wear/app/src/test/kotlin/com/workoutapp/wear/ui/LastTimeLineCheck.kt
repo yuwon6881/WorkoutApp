@@ -35,6 +35,7 @@ fun assertLastTimeLineFits(device: WatchDevice, screen: @Composable (WorkoutSnap
         val here = drawnLine(device, row.withLast { it.copy(fromOtherGym = false) }, unit, screen)
         val elsewhere = drawnLine(device, row, unit, screen)
         val where = "${row.name} in $unit on ${device.id}"
+        println("LINE $where | ${here?.label} ${here?.figures} | ${elsewhere?.label} ${elsewhere?.figures} | ${elsewhere?.bounds} gap ${elsewhere?.gap}")
         // Enlarged text needs the room, so the page leaves the line out.
         if (device.fontScale > 1f) {
             assertNull(where, here)
@@ -50,6 +51,28 @@ fun assertLastTimeLineFits(device: WatchDevice, screen: @Composable (WorkoutSnap
         assertEquals("$where moved", here.bounds.top, elsewhere.bounds.top, 1f)
         assertEquals("$where grew", here.bounds.height, elsewhere.bounds.height, 1f)
         if (row === FakeWorkouts.otherGym) assertTrue("$where lost its unit: ${elsewhere.figures}", elsewhere.figures.startsWith("110 kg × 10"))
+    }
+}
+
+fun printCaptions(device: WatchDevice) {
+    val model = activeSetModel(FakeWorkouts.snapshot(activeExerciseId = "other-gym"))
+    val perSide = activeSetModel(FakeWorkouts.snapshot(activeExerciseId = "other-gym-per-side"))
+    listOf(
+        loadCaption(model, 100.0, "kg"), "kg · suggested · other gym 110 kg × 10", "kg · last set · other gym 110 kg × 10",
+        loadCaption(perSide, 100.0, "kg"), "kg/side · suggested · other gym 102.25 kg/side × 12", "kg · suggested · other gym 102.25 kg × 12",
+        "kg · suggested · last 102.25 kg × 12", "Other gym 10 · Target 4–6", "Other gym 2 · Target 1"
+    ).forEach { caption ->
+        RuntimeEnvironment.setQualifiers(device.qualifiers)
+        RuntimeEnvironment.setFontScale(device.fontScale)
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        activity.resources.configuration.fontWeightAdjustment = if (device.boldText) BOLD_TEXT_ADJUSTMENT else 0
+        activity.setContent { WearWorkoutTheme { AppScaffold { ValueAdjuster("Load", "97.5", caption, true, { true }, {}) } } }
+        settle(1_000)
+        val shown = findCompose(activity.window.decorView)!!.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+            .filter { it.layoutInfo.isPlaced }.mapNotNull { it.text() }.filter { it !in listOf("Load", "97.5") }
+        println("CAPTION ${device.id} | $caption | $shown")
+        controller.pause().stop().destroy()
     }
 }
 

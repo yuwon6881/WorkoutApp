@@ -34,6 +34,7 @@ class WearScreenshotTest {
         assertCountdownMoves()
         assertCrownTicksOncePerChange { Active(snapshot()) }
         devices.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
+        devices.forEach(::printCaptions)
         devices.forEach { device -> assertLastTimeLineFits(device) { Active(it) } }
         devices.forEach { device ->
             (screens() + OutageScreens.all()).forEach { (name, content) ->

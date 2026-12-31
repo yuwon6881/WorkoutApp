@@ -112,7 +112,7 @@ android {
             val allWatches = providers.gradleProperty("allWatches").isPresent || providers.environmentVariable("CI").isPresent
             test.systemProperty("wear.allWatches", allWatches)
             test.testLogging {
-                events("failed")
+                events("failed", "standardOut")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             }
         }
