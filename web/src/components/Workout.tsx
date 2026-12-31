@@ -3,12 +3,10 @@ import type { Exercise, LoggedSet, Preferences, RestMutationInput, Session, Sess
 import { api } from '../lib/api';
 import type { SaveQueue } from '../lib/queue';
 import { completedSets, plannedSets } from '../lib/training';
-import { withLiveAdjustment, withLoggedSetEdit } from '../lib/liveAdjustment';
+import { withLoggedSetEdit } from '../lib/liveAdjustment';
 import { useAimedDraft } from './useAimedDraft';
 import { useFillProvenance } from './useFillProvenance';
-import { exerciseLoadGrid, withLoadGrid } from '../lib/exerciseLoadGrid';
-import { useLoadGridChanges } from './useLoadGridChanges';
-import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
+import { useWorkoutWeightSettings } from './useWorkoutWeightSettings';
 import { useTrackRir } from '../lib/trackRir';
 import { activeIndexForNext, exerciseListChanged, isUnplannedWorkout, setOrderProblem, withExerciseMoved, withExerciseRemoved, withServerFlags } from '../lib/workoutDraft';
 import { exerciseSetCounts } from '../lib/workoutShare';
@@ -75,6 +73,8 @@ export type WorkoutProps = {
   onOpenExercise?: (exerciseId: string) => void;
   /// Offers a "Log set" card/action on the Android workout notification when enabled on this device.
   notificationSetLogging?: boolean;
+  /// Says something wherever the app is by then, for an answer that comes after the workout was put away.
+  notify?: (message: string) => void;
 };
 
 export function Workout({
@@ -82,7 +82,7 @@ export function Workout({
   onRecoveryChange: recoveryChanged, onSaved: savedWorkout, onClose, onFinish: finishedWorkout, onDiscard: discardedWorkout,
   onFinishReview: finishReviewCallback, onConflict: conflictCallback, onPlanChange, advance,
   onCatalogChanged, onCatalogNeeded, isAccountCurrent, continues = false, wrapModal = true, onOpenExercise,
-  notificationSetLogging = false
+  notificationSetLogging = false, notify
 }: WorkoutProps) {
   const online = connected && !recovery?.pendingStart;
   const { onSaved, onFinish, onDiscard, onRecoveryChange, onFinishReview, onConflict } = useAccountWorkoutCallbacks(accountId, isAccountCurrent,
@@ -247,26 +247,9 @@ export function Workout({
     return change({ ...draft, exercises }, undefined, undefined, undefined, ownDraft);
   }
 
-  async function applyWeightSettings(exerciseId: string, settings: ExerciseLoadSettings) {
-    if (isAccountCurrent && !isAccountCurrent(accountId)) return;
-    const grid = { stepKg: settings.loadStepKg, availableLoadsKg: settings.availableLoadsKg };
-    // Written onto the draft, so every control and a restored draft step against it too.
-    const next = aimedAtNewWeights(withLoadGrid(loadBand.shown, exerciseId, grid), new Set([exerciseId]));
-    if (next !== loadBand.shown) await change(next);
-    await onCatalogChanged?.();
-  }
-
-  /// Moves untouched sets onto the weights their exercise has now; a typed or logged set is left alone.
-  function aimedAtNewWeights(base: Session, exerciseIds: ReadonlySet<string>): Session {
-    return base.exercises.reduce((current, exercise, index) => exercise.exerciseId && exerciseIds.has(exercise.exerciseId)
-      ? withLiveAdjustment(current, index, null, exerciseLoadGrid(exercise, exercises, preferences.unit), trackRir,
-        written.current.filled, written.current.copied, false, written.current.manual)
-      : current, base);
-  }
-
-  useLoadGridChanges(draft, !finishIntentAt && !recoveryConflict, exerciseIds => {
-    const next = aimedAtNewWeights(loadBand.shown, exerciseIds);
-    if (next !== loadBand.shown) void change(next);
+  const saveWeights = useWorkoutWeightSettings({
+    draft, shown: loadBand.shown, exercises, unit: preferences.unit, trackRir, written, enabled: !finishIntentAt && !recoveryConflict, change,
+    isCurrent: () => isAccountCurrent?.(accountId) ?? true, onError: setError, notify, onCatalogChanged
   });
 
   async function toggle(ei: number, si: number, expectedDraft?: Session) {
@@ -352,9 +335,10 @@ export function Workout({
 
   useFinishedSetTimers(draft, change, draft.active && !finishIntentAt && !busy && !recoveryConflict);
 
+  const [listChange, setListChange] = useState('');
   const exerciseListRetry = useRef<PendingExerciseListWrite | null>(null);
   const { swapExercise, restoreExercise, restoreWorkout } = useWorkoutExerciseList({
-    accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange: reportRecovery, setBusy, setError
+    accountId, draft, online, finishIntentAt, queue, revision, serverSession, retry: exerciseListRetry, drain, setDraft, onSaved, onRecoveryChange: reportRecovery, setBusy, setError, onPending: setListChange
   });
 
   const discard = () => discardWorkout({ accountId, sessionId: draft.id, connected, recovery, queue, cancelPendingDrain,
@@ -450,12 +434,12 @@ export function Workout({
       {startRefusal && <PendingStartBanner session={draft} unit={unit} status={startRefusal.status} message={startRefusal.message}
         online={connected} busy={busy} onRetry={retryPendingStart} />}
 
-      <WorkoutEditor draft={loadBand.shown} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online} provenance={written}
+      <WorkoutEditor draft={loadBand.shown} unit={unit} exercises={exercises} activeIndex={activeIndex} online={online} provenance={written} listChange={listChange}
         finishIntentAt={finishIntentAt} recoveryConflict={recoveryConflict}
         picker={picker} onPicker={open => { setPicker(open); if (open) loadCatalog(); }}
         onAddExercise={() => online && !finishIntentAt ? (setPicker(true), loadCatalog()) : setError('Connect before adding an exercise.')}
         onChange={change} onSaveExerciseNote={saveExerciseNote} onEditSet={editSet} onToggleSet={toggle} onSelectExercise={selectExercise} onMoveExercise={moveExercise}
-        onSwap={swapExercise} onRestore={restoreExercise} onRemoveExercise={removeExercise} onWeightSettingsSaved={applyWeightSettings} onCatalogNeeded={onCatalogNeeded}
+        onSwap={swapExercise} onRestore={restoreExercise} onRemoveExercise={removeExercise} onSaveWeights={saveWeights} onCatalogNeeded={onCatalogNeeded}
         onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 
       <WorkoutFooter error={error} busy={busy || Boolean(finishIntentAt) || recoveryConflict}

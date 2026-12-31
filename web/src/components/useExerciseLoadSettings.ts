@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import type { Unit } from '../types';
-import { api } from '../lib/api';
 import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
+import { readLoads } from '../lib/exerciseLoadReads';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
 
 /// One exercise's weight rule at the gym in use. Steps are resolved for one unit and one gym, so
@@ -16,7 +16,7 @@ export function useExerciseLoadSettings(exerciseId: string, unit: Unit) {
   useEffect(() => {
     const controller = new AbortController();
     const key = { exerciseId, unit, gymId, attempt };
-    api.exerciseLoadSettings(exerciseId, unit, controller.signal).then(
+    readLoads({ exerciseId, unit, gymId }, controller.signal).then(
       settings => { if (!controller.signal.aborted) setRead({ ...key, settings }); },
       failure => {
         if (!controller.signal.aborted) setRead({ ...key, error: failure instanceof Error ? failure.message : 'Could not load weight settings.' });

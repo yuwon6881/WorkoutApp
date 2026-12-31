@@ -221,14 +221,15 @@ test('unified plate defaults and active exercise menu keep weight editing availa
       const rule = await (await page.request.get(`/api/exercises/${exercise.id}/load-settings`)).json();
       return [rule.loadStepKg, rule.source, rule.inherited.equipmentGroup];
     }));
+    // A dialog closes before the server has answered, so what is stored is waited for.
     // The step it already had by default is still the default, and one of the gym's own reaches both.
-    expect(await plateRules()).toEqual([[2.5, 'app', 'barbell'], [2.5, 'app', 'barbell']]);
+    await expect.poll(plateRules).toEqual([[2.5, 'app', 'barbell'], [2.5, 'app', 'barbell']]);
     await page.getByRole('button', { name: 'Edit Plate-loaded weights', exact: true }).click();
     const plateLoaded = page.getByRole('dialog', { name: 'Plate-loaded weights', exact: true });
     await plateLoaded.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('5');
     await plateLoaded.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(plateLoaded).toBeHidden();
-    expect(await plateRules()).toEqual([[5, 'equipment', 'barbell'], [5, 'equipment', 'barbell']]);
+    await expect.poll(plateRules).toEqual([[5, 'equipment', 'barbell'], [5, 'equipment', 'barbell']]);
 
     const templateResponse = await page.request.post('/api/templates', { headers, data: {
       name: `Weight menu ${info.project.name}`, exercises: [{ exerciseId: created[1].id, sourceName: created[1].name,
@@ -238,6 +239,7 @@ test('unified plate defaults and active exercise menu keep weight editing availa
     templateId = (await templateResponse.json()).id;
     const started = await page.request.post('/api/workouts', { headers, data: { templateId } });
     expect(started.ok(), await started.text()).toBeTruthy();
+    const rowStep = async () => (await (await page.request.get(`/api/exercises/${created[1].id}/load-settings`)).json()).loadStepKg;
     await page.reload();
     await page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Weight settings', exact: true }).click();
@@ -247,13 +249,13 @@ test('unified plate defaults and active exercise menu keep weight editing availa
     await weights.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(weights).toBeHidden();
     await expect(page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true })).toBeFocused();
-    expect((await (await page.request.get(`/api/exercises/${created[1].id}/load-settings`)).json()).loadStepKg).toBe(1);
+    await expect.poll(rowStep).toBe(1);
     await page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Weight settings', exact: true }).click();
     await weights.getByRole('button', { name: 'Use default', exact: true }).click();
     await expect(weights).toBeHidden();
     await expect(page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true })).toBeFocused();
-    expect((await (await page.request.get(`/api/exercises/${created[1].id}/load-settings`)).json()).loadStepKg).toBe(5);
+    await expect.poll(rowStep).toBe(5);
     await page.getByRole('button', { name: `Actions for ${created[1].name}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Weight settings', exact: true }).click();
     await page.keyboard.press('Escape');
@@ -974,8 +976,7 @@ test('an empty workout is started without a plan and built as it goes', async ({
   await expect(logger.getByRole('heading', { name: 'Barbell bench press', exact: true })).toBeVisible();
   await logger.getByRole('button', { name: 'Edit rest timer for Barbell bench press' }).click();
   const restDialog = page.getByRole('dialog', { name: 'Barbell bench press rest timer' });
-  await restDialog.getByRole('button', { name: 'Rest duration' }).click();
-  await page.getByRole('option', { name: '2m', exact: true }).click();
+  await restDialog.getByRole('group', { name: 'Rest duration' }).getByRole('button', { name: '2m', exact: true }).click();
   await restDialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // A second set, then a load and reps typed into each one.

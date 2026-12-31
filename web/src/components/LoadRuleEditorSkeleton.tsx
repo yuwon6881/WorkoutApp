@@ -18,7 +18,7 @@ export function LoadRuleFieldsSkeleton() {
 export function LoadRuleEditorSkeleton() {
   return (
     <div className="load-rule-editor">
-      <SkeletonText name="46%" note="68%" />
+      <SkeletonText name="46%" />
       <LoadRuleFieldsSkeleton />
       <div className="load-rule-skeleton-actions"><Skeleton /><Skeleton /></div>
     </div>

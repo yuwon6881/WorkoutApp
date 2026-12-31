@@ -91,7 +91,7 @@ export function CalendarMonthSheet({ shownWeekFrom, today, accountId, activeWork
   };
 
   return (
-    <Modal title="Training calendar" onClose={onClose} className="calendar-month-sheet" animateExit>
+    <Modal title="Training calendar" onClose={onClose} className="calendar-month-sheet">
       <div className="calendar-sheet-body">
         <div className="calendar-sheet-toolbar">
           <Button

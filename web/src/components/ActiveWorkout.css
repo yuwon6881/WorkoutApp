@@ -330,9 +330,36 @@
 .workout-celebration-text strong { font-size: 15px; font-weight: 720; color: var(--text); letter-spacing: -0.01em; }
 .workout-celebration-text span { font-size: var(--font-secondary); color: var(--muted); overflow-wrap: anywhere; }
 
+/* A swap or restore waiting for its answer (WorkoutListChange.tsx), over the page it will replace. */
+.workout-list-change {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  animation: celebration-in 160ms var(--motion-ease);
+}
+.workout-list-change .lift-loader { flex: 0 0 auto; color: var(--accent); }
+.workout-page { transition: opacity var(--motion-control) ease; }
+.workout-body[inert] .workout-page { opacity: .45; }
+
 /* Active workout exercise notes: the note well of ui/Field.css under the sets, with its two actions
    on the trailing edge only while there is something to save. */
-.workout-note-drawer { margin-top: 18px; }
+.workout-note-drawer { margin-top: 18px; outline: 0; }
 .workout-note-actions {
   display: flex;
   flex-wrap: wrap;
@@ -410,5 +437,5 @@
   .workout-strip-item::after { transition: none; }
   .workout-strip-item.just-completed .workout-strip-check,
   .modal.workout-sheet .workout-footer,
-  .workout-celebration { animation: none; }
+  .workout-celebration, .workout-list-change { animation: none; }
 }

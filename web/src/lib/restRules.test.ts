@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionExercise, SetPrescription } from '../types';
-import { exerciseRestSeconds, findNextStep, isWarmupStep, restAppliesAfter, restSecondsAfter, withExerciseRestSeconds, type WorkoutStep } from './restRules';
+import { exerciseRestSeconds, findNextStep, isWarmupStep, restAppliesAfter, restSecondsAfter, withExerciseRestSeconds, withRestOf, type WorkoutStep } from './restRules';
 
 function makeExercise(id: string, name: string, sequenceGroup = '', setsCount = 3, options?: { warmupFirst?: boolean; dropsetLast?: boolean; myorepsLast?: boolean }): SessionExercise {
   const prescription: SetPrescription[] = Array.from({ length: setsCount }, (_, i) => {
@@ -403,5 +403,15 @@ describe('superset rounds by working-set number', () => {
       { exercise: a, setIndex: 0, set: a.sets[0], prescription: a.prescription[0] },
       next
     )).toBe(true);
+  });
+});
+
+describe('withRestOf', () => {
+  it('leaves nothing edited when a rest is changed and put back', () => {
+    const planned = makeExercise('bench', 'Bench Press');
+    planned.prescription = planned.prescription.map(set => ({ ...set, restSeconds: 150, restText: '2-3 min', restSource: 'document' as SetPrescription['restSource'] }));
+    const tried = { ...withExerciseRestSeconds(planned, 165), note: 'typed meanwhile' };
+    expect(tried.prescription[0].restText).toBeNull();
+    expect(withRestOf(tried, planned)).toEqual({ ...planned, note: 'typed meanwhile' });
   });
 });

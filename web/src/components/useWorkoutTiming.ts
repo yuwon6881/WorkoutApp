@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import type { Session } from '../types';
 import { withAdjustedDuration, workoutEventIso } from '../lib/workoutDraft';
 import { whileSaving } from '../lib/savingDraft';
@@ -18,7 +19,7 @@ export function useWorkoutTiming(args: {
     sendTiming: (kind: 'pause' | 'resume', occurredAt: string) => Promise<void>;
     adjustDuration: (durationSeconds: number, occurredAt: string) => Promise<void>;
   };
-  setDraft: (session: Session) => void;
+  setDraft: Dispatch<SetStateAction<Session>>;
   reportRecovery: (record: WorkoutRecoveryRecord | null) => void;
   setBusy: (busy: boolean) => void;
   setError: (error: string) => void;
@@ -59,8 +60,9 @@ export function useWorkoutTiming(args: {
     } finally { setBusy(false); }
   }
 
-  async function adjustDuration(durationSeconds: number): Promise<boolean> {
-    if (busy || finishIntentAt || recoveryConflict) return false;
+  /// The clock shows the new time at once and is put back, with the reason, if it cannot be stored.
+  async function adjustDuration(durationSeconds: number): Promise<void> {
+    if (busy || finishIntentAt || recoveryConflict) return;
     const occurredAt = workoutEventIso(draft);
     const next = withAdjustedDuration(draft, durationSeconds, occurredAt);
     setBusy(true);
@@ -68,22 +70,21 @@ export function useWorkoutTiming(args: {
       if (!recovery) {
         setLocalStatus('Device recovery is unavailable. Saving duration directly…');
         await onlineFallback.adjustDuration(durationSeconds, occurredAt);
-        return true;
+        return;
       }
-      const record = await whileSaving(next, () => enqueueDuration(accountId, durationSeconds, occurredAt, next));
       setDraft(next);
+      const record = await whileSaving(next, () => enqueueDuration(accountId, durationSeconds, occurredAt, next));
       reportRecovery(record);
       setLocalStatus(online ? 'Duration saved on this device. Syncing…' : 'Duration saved on this device. Waiting for a connection.');
       setError('');
-      return true;
     } catch (failure) {
+      setDraft(current => current === next ? draft : current);
       if (online && isStorageFailure(failure)) {
         setBusy(false);
         await onlineFallback.adjustDuration(durationSeconds, occurredAt);
-        return true;
+        return;
       }
       setError(failure instanceof Error ? failure.message : 'Could not save workout duration on this device.');
-      return false;
     } finally { setBusy(false); }
   }
 

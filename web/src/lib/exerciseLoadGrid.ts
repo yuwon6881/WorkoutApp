@@ -24,6 +24,12 @@ export function withLoadGrid(draft: Session, exerciseId: string, grid: LoadGrid)
   };
 }
 
+/** Whether every row of the exercise already steps through this grid, or the workout has none of it. */
+export function holdsLoadGrid(draft: Session, exerciseId: string, grid: LoadGrid): boolean {
+  return draft.exercises.every(exercise => exercise.exerciseId !== exerciseId
+    || sameGrid(exercise, { loadStepKg: grid.stepKg, availableLoadsKg: grid.availableLoadsKg }));
+}
+
 /** Adopts server-authoritative load grids onto a draft without touching sets or creating a copy when unchanged. */
 export function withUpdatedLoadGrids(draft: Session, server: Session): Session {
   let changed = false;
@@ -51,7 +57,8 @@ export function movedLoadGrids(before: Session, after: Session): Set<string> {
   return moved;
 }
 
-const sameGrid = (a: SessionExercise, b: SessionExercise) => a.loadStepKg === b.loadStepKg
+type Grid = Pick<SessionExercise, 'loadStepKg' | 'availableLoadsKg'>;
+const sameGrid = (a: Grid, b: Grid) => a.loadStepKg === b.loadStepKg
   && (a.availableLoadsKg?.length ?? 0) === (b.availableLoadsKg?.length ?? 0)
   && (a.availableLoadsKg ?? []).every((value, index) => value === b.availableLoadsKg?.[index]);
 

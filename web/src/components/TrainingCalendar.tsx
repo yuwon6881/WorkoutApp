@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HistoryPage, ProgramSummary, Session, WorkoutActivityItem } from '../types';
 import { localDate, weekDays } from '../lib/training';
-import { loadSessionDetail } from '../lib/sessionDetailLoad';
+import { loadSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView } from '../app/lazyViews';
 import { ProgramWeekCompletion } from './ProgramWeekCompletion';
 import { Button } from './ui/Button';
@@ -17,6 +17,11 @@ import { useServerOffline } from '../lib/viewReadScope';
 
 const loadMonthSheet = () => import('./CalendarMonthSheet');
 const CalendarMonthSheet = lazy(() => loadMonthSheet().then(module => ({ default: module.CalendarMonthSheet })));
+
+/** What a tap on a day opens: the finished workout before one still going. */
+const workoutOf = (entries: WorkoutActivityItem[]) => entries.find(entry => entry.status === 'completed')
+  ?? entries.find(entry => entry.status === 'in_progress')
+  ?? entries[0];
 
 interface TrainingCalendarProps {
   onSession: (s: Session) => void;
@@ -63,10 +68,15 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
     return byDay;
   }, [calendar]);
 
+  const pressDay = useCallback((entries: WorkoutActivityItem[]) => {
+    const performed = workoutOf(entries);
+    if (performed?.status !== 'completed') return;
+    prefetchView('sessionDetail');
+    prefetchSessionDetail(performed.id);
+  }, []);
+
   const openDay = useCallback(async (entries: WorkoutActivityItem[]) => {
-    const performed = entries.find(entry => entry.status === 'completed')
-      ?? entries.find(entry => entry.status === 'in_progress')
-      ?? entries[0];
+    const performed = workoutOf(entries);
     if (!performed) return;
     setOpenError('');
     prefetchView('sessionDetail');
@@ -142,6 +152,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
           entriesByDay={entriesByDay}
           label="Days of the week"
           onOpenDay={openDay}
+          onPressDay={pressDay}
         />
       </div>
 

@@ -455,7 +455,7 @@ export default function App() {
               onRecoveryChange={record => { app.setRecovery(record); if (!record) setReviewRecovery(false); }} onSaved={completion.onWorkoutSaved} onClose={closeWorkout}
               advance={{ nextExercise: app.devicePreferences.autoAdvance, supersetPartner: app.devicePreferences.supersetAdvance }}
               notificationSetLogging={app.devicePreferences.notificationSetLogging}
-              onCatalogChanged={refreshCatalog} onOpenExercise={id => { void openExercise(id); }}
+              onCatalogChanged={refreshCatalog} notify={setToast} onOpenExercise={id => { void openExercise(id); }}
               onFinish={completion.onWorkoutFinish} onFinishReview={handleFinishReview} onConflict={handleFinishConflict} onPlanChange={newerPlan.heard}
               onDiscard={async () => { app.queue.clear(); app.setActiveWorkout(null); setTraining(false); await app.reloadAfterChange(); }} />
           ) : null}
@@ -469,7 +469,8 @@ export default function App() {
       onExercise={id => { void openExercise(id); }}
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
     {/* Its own boundary: loading it must not hide the workout it opens over. */}
-    <Suspense fallback={null}>{exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} notify={setToast} onChanged={refreshCatalog} />}</Suspense>
+    <Suspense fallback={null}>{exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} notify={setToast} onChanged={refreshCatalog}
+      onDeleted={id => app.setData(current => ({ ...current, exercises: current.exercises.filter(item => item.id !== id) }))} />}</Suspense>
     {appUpdate.ready && !training && !workoutSession?.active && <div className="update-banner" role="status">
       <span className="update-banner-copy"><RefreshCw size={15} aria-hidden="true" />A new version of Workout is ready.</span>
       <Button variant="primary" onClick={appUpdate.apply}>Reload</Button>

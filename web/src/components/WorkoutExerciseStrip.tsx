@@ -29,6 +29,7 @@ export function WorkoutExerciseStrip({
   onSelect,
   onAdd,
   addDisabled = false,
+  inert = false,
   onMove
 }: {
   exercises: SessionExercise[];
@@ -38,6 +39,8 @@ export function WorkoutExerciseStrip({
   onSelect: (index: number) => void;
   onAdd: () => void;
   addDisabled?: boolean;
+  /** The list is being changed on the server, so its order and choice wait. */
+  inert?: boolean;
   /** Moves an exercise to another place in the session: held and dragged, or Alt+arrow keys. */
   onMove: (from: number, to: number) => void;
 }) {
@@ -98,7 +101,7 @@ export function WorkoutExerciseStrip({
   }
 
   return (
-    <nav className={`workout-exercise-strip-container ${arrows ? 'with-arrows' : ''}`.trim()} aria-label="Workout exercises" data-swipe-ignore="">
+    <nav className={`workout-exercise-strip-container ${arrows ? 'with-arrows' : ''}`.trim()} aria-label="Workout exercises" data-swipe-ignore="" inert={inert}>
       {arrows && (
         <Button variant="tertiary" className="workout-strip-arrow" aria-label="Earlier exercises" disabled={edges.start} onClick={() => page(-1)}>
           <ChevronLeft size={18} />

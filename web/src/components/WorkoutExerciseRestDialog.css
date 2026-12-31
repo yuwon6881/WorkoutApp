@@ -1,31 +1,35 @@
-/* One exercise's rest (WorkoutExerciseRestDialog.tsx): the time is the control. It fills the line
-   between a step either side, in the same raised well the duration figures use, and opens every
-   duration when pressed. */
+/* One exercise's rest (WorkoutExerciseRestDialog.tsx): the time between a step either side, then the
+   usual lengths in the app's own segmented track, laid out in two rows so every one is a tap away. */
+.rest-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .rest-stepper {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) 56px;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
 }
 .rest-stepper > .button { width: 56px; min-width: 56px; height: 56px; padding: 0; border-radius: var(--radius-pill); }
-.rest-stepper .custom-select-wrap { width: 100%; max-width: none; }
-.rest-stepper .custom-select-trigger {
+.rest-figure {
+  display: flex;
+  align-items: baseline;
   justify-content: center;
-  gap: 8px;
-  min-height: 72px;
-}
-/* Every button's own text size is fixed, so the figure is set on the words inside it. */
-.rest-stepper .custom-select-text {
-  font-size: 36px;
+  min-height: 64px;
+  color: var(--text);
+  font-size: 48px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.045em;
-  line-height: 1.15;
+  letter-spacing: -.045em;
+  line-height: 64px;
+  white-space: nowrap;
 }
-/* "1m 30s" still fits whole beside its two steps on the narrowest phones. */
+.rest-unit { margin-inline: 3px 10px; color: var(--muted); font-size: 22px; font-weight: 600; letter-spacing: 0; }
+.rest-unit:last-child { margin-right: 0; }
+
+.segmented.rest-presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; min-width: 0; }
+.rest-presets > .button { min-width: 0; padding-inline: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+p.rest-dialog-note { margin: 0; }
+
+/* The figure still fits whole between its steps on the narrowest phones. */
 @media (max-width: 359px) {
   .rest-stepper { gap: 8px; }
-  .rest-stepper .custom-select-trigger { padding-inline: 8px; }
-  .rest-stepper .custom-select-text { font-size: 28px; }
+  .rest-figure { font-size: 40px; }
 }

@@ -24,7 +24,7 @@ p.load-rule-note { margin: 0; color: var(--muted); font-size: var(--font-seconda
   cursor: text;
   transition: border-color var(--motion-control) ease, box-shadow var(--motion-control) ease;
 }
-.load-step-well:hover { border-color: var(--border-hover); }
+label.load-step-well:hover { border-color: var(--border-hover); }
 .load-step-well:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-glow); }
 .load-step-well.invalid { border-color: var(--red); }
 /* Named this fully because the app's own field look (surfaces.css) is set on every input. */
@@ -42,7 +42,9 @@ p.load-rule-note { margin: 0; color: var(--muted); font-size: var(--font-seconda
   font-size: 36px !important;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.045em;
+  /* No tight tracking, unlike the app's other large figures: a field cuts its text at its own measured
+     width, which tracking also takes off the end, and the last digit loses its edge. */
+  letter-spacing: 0;
   line-height: 1.15;
   /* A short number keeps to its unit when the field is wider than its digits. */
   text-align: right;
@@ -50,6 +52,20 @@ p.load-rule-note { margin: 0; color: var(--muted); font-size: var(--font-seconda
 /* The width set beside the value is an estimate for browsers that cannot size a field to its text. */
 @supports (field-sizing: content) {
   .load-rule-body .load-stepper > .load-step-well > input.load-step-input[name] { field-sizing: content; width: auto !important; }
+}
+/* Reps only has nothing to set, so the same place says what stays put, without a field's fill. */
+.load-step-well.load-fixed {
+  align-items: center;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  border-color: var(--border);
+  background: transparent;
+  cursor: default;
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.025em;
 }
 .load-step-unit { color: var(--muted); font-size: 16px; font-weight: 600; }
 p.load-step-ladder {

@@ -47,11 +47,13 @@ const workoutCount = (count: number | undefined) => count === undefined ? '' : `
 /// Progress opens on the chart and the best lifts; what the exercise needs at each gym waits in Setup.
 /// Every tab stays mounted and the inactive ones are hidden, so changing tabs does not reload the
 /// weight settings or collapse the history rows that were opened.
-export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, notify }: {
+export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, onDeleted, notify }: {
   exercise: Exercise;
   unit: Unit;
   onClose: () => void;
   onChanged?: () => Promise<void> | void;
+  /** Takes a deleted custom exercise off the lists behind this page before they are read again. */
+  onDeleted?: (id: string) => void;
   notify?: (message: string) => void;
 }) {
   const [detailTab, setDetailTab] = useState<DetailTab>('progress');
@@ -87,9 +89,9 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, notify
     setBusy(true);
     try {
       await api.deleteCustomExercise(exercise.id);
-      setDeleteConfirm(false);
-      await onChanged?.();
+      onDeleted?.(exercise.id);
       onClose();
+      void Promise.resolve(onChanged?.()).catch(() => undefined);
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'Could not delete this custom exercise.');
     } finally { setBusy(false); }

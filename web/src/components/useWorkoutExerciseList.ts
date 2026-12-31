@@ -23,7 +23,8 @@ export function useWorkoutExerciseList({
   onSaved,
   onRecoveryChange,
   setBusy,
-  setError
+  setError,
+  onPending
 }: {
   accountId: string;
   draft: Session;
@@ -39,6 +40,8 @@ export function useWorkoutExerciseList({
   onRecoveryChange: (record: WorkoutRecoveryRecord | null) => void;
   setBusy: (busy: boolean) => void;
   setError: (message: string) => void;
+  /** What is happening while the server answers, in words; empty once it is over. */
+  onPending?: (message: string) => void;
 }) {
   /// The page can hold an older revision than the server (a watch, another device, or a notification
   /// moved it while the recovery copy was read). Only retry if the saved exercise and note edits are
@@ -56,10 +59,10 @@ export function useWorkoutExerciseList({
   }
 
   async function changeExerciseList(
-    key: string, intent: string, request: (revision: number, idempotencyId: string) => Promise<Session>, failureMessage: string
+    key: string, intent: string, pending: string, request: (revision: number, idempotencyId: string) => Promise<Session>, failureMessage: string
   ) {
     if (!online || finishIntentAt) { setError('Connect before changing the exercise list.'); return; }
-    setBusy(true); setError('');
+    setBusy(true); setError(''); onPending?.(pending);
     try {
       queue.push(key, async () => {
         await drain();
@@ -84,21 +87,21 @@ export function useWorkoutExerciseList({
       await queue.whenIdle();
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : failureMessage);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); onPending?.(''); }
   }
 
   return {
     /// `removeLoggedSets` are the logged sets the lifter was shown and agreed to lose with the swap.
     swapExercise: (sessionExerciseId: string, replacementExerciseId: string | null, replacementName: string, removeLoggedSets: string[] = []) =>
-      changeExerciseList(`workout-swap-${sessionExerciseId}`, JSON.stringify([replacementExerciseId, replacementName, removeLoggedSets]), (current, idempotencyId) => api.substituteSessionExercise(draft.id, {
+      changeExerciseList(`workout-swap-${sessionExerciseId}`, JSON.stringify([replacementExerciseId, replacementName, removeLoggedSets]), `Swapping to ${replacementName}…`, (current, idempotencyId) => api.substituteSessionExercise(draft.id, {
         sessionExerciseId, replacementExerciseId, replacementName, revision: current, idempotencyId, ...(removeLoggedSets.length ? { removeLoggedSets } : {})
       }), 'Could not swap this exercise.'),
     restoreExercise: (sessionExerciseId: string) =>
-      changeExerciseList(`workout-restore-${sessionExerciseId}`, '', (current, idempotencyId) => api.restoreSessionExercise(draft.id, {
+      changeExerciseList(`workout-restore-${sessionExerciseId}`, '', 'Restoring this exercise…', (current, idempotencyId) => api.restoreSessionExercise(draft.id, {
         sessionExerciseId, revision: current, idempotencyId
       }), 'Could not restore this exercise.'),
     restoreWorkout: () =>
-      changeExerciseList('workout-restore', '', (current, idempotencyId) => api.restoreWorkout(draft.id, {
+      changeExerciseList('workout-restore', '', 'Restoring the program defaults…', (current, idempotencyId) => api.restoreWorkout(draft.id, {
         revision: current, idempotencyId
       }), 'Could not restore the program defaults.')
   };

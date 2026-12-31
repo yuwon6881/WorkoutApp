@@ -47,10 +47,10 @@ export function AddExercisesModal({ title, planned, exercises, onAdd, onClose, o
     </div>
   </Modal>
     {creating && <CustomExerciseModal onClose={() => setCreating(false)} onExerciseCreated={async created => {
-      // The new movement is added from the answer itself: this library was read before it existed.
-      await onCustomExerciseCreated?.();
+      // The new movement is added from the answer itself, so nobody waits for the library to be read again.
       setCreating(false);
       add(customAsExercise(created));
+      void onCustomExerciseCreated?.().catch(() => undefined);
     }} />}
   </>;
 }

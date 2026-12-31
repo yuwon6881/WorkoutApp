@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, CirclePlay, ChevronRight, Play, SkipForward } from 'lucide-react';
 import type { Exercise, ProgramDraft, ProgramProgressDay, ProgramSummary, Session, Unit } from '../types';
-import { loadSessionDetail } from '../lib/sessionDetailLoad';
+import { loadSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView } from '../app/lazyViews';
 import { ApiError, api } from '../lib/api';
 import { dayTitle, isGenericDayTitle } from '../lib/dayTitle';
@@ -186,6 +186,8 @@ export function ProgramWeekChecklist({
             tabIndex={0}
             aria-label={`View ${info.name}`}
             aria-description={state === 'completed' ? 'Completed' : state === 'skipped' ? 'Skipped' : state === 'in-progress' ? 'Workout in progress' : state === 'next' ? 'Next workout' : 'Upcoming workout'}
+            // The workout that completed the day starts loading on the press, before the tap completes.
+            onPointerDown={() => { if (opensSession(day)) { prefetchView('sessionDetail'); prefetchSessionDetail(day.sessionId!); } }}
             onClick={() => void openRow(day)}
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ' ') {

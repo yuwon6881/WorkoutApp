@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import type { GymProfile, Unit } from '../types';
 import { api, ApiError } from '../lib/api';
-import { describeLoad, describeSource, type EquipmentLoad, type LoadRule, type LoadSettingsOverview } from '../lib/exerciseLoads';
+import { describeLoad, describeSource, equipmentLoadUnder, type EquipmentLoad, type LoadRule, type LoadSettingsOverview } from '../lib/exerciseLoads';
 import { equipmentGroupInfo } from '../lib/equipmentGroups';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
@@ -40,10 +40,12 @@ export function LoadIncrementSettings({ profiles, activeId, onChanged, ...props 
   </article>;
 }
 
+type LoadedWeights = { gymId: string; unit: Unit; overview: LoadSettingsOverview };
+
 function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps & { gym: GymProfile }) {
   // Steps are resolved for one unit, so they are kept and drawn with the unit they were read in
   // until the next unit's read arrives; a pound label never shows a kilogram step.
-  const [loaded, setLoaded] = useState<{ gymId: string; unit: Unit; overview: LoadSettingsOverview } | null>(null);
+  const [loaded, setLoaded] = useState<LoadedWeights | null>(null);
   const [editing, setEditing] = useState<EquipmentLoad | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ gymId: string; message: string } | null>(null);
@@ -82,16 +84,23 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
     };
   }, [gym.id, switching]);
 
-  async function run(actionUnit: Unit, action: () => Promise<LoadSettingsOverview>, done: string) {
+  /// The row shows the new rule and the dialog is gone before the server answers; a refusal puts the
+  /// earlier rule back and says why.
+  async function save(before: LoadedWeights, item: EquipmentLoad, rule: LoadRule) {
+    const label = equipmentGroupInfo(item.group).label;
     setBusy(true);
     setFailure(null);
+    setEditing(null);
+    setLoaded({ ...before, overview: { ...before.overview,
+      equipment: before.overview.equipment.map(other => other.group === item.group ? equipmentLoadUnder(item, rule) : other) } });
     try {
-      setLoaded({ gymId: gym.id, unit: actionUnit, overview: await action() });
-      setEditing(null);
-      notify(done);
-      await onChanged?.();
+      const overview = await api.saveEquipmentLoad(before.gymId, item.group, { ...rule, revision: item.revision, unit: before.unit });
+      setLoaded(current => current && (current.gymId !== before.gymId || current.unit !== before.unit) ? current : { ...before, overview });
+      notify(`${label} weights saved for ${gym.name}.`);
+      void Promise.resolve(onChanged?.()).catch(() => undefined);
     } catch (reason) {
-      setFailure({ gymId: gym.id, message: reason instanceof ApiError ? reason.message : 'Could not save weight settings. Please retry.' });
+      setLoaded(current => current && (current.gymId !== before.gymId || current.unit !== before.unit) ? current : before);
+      setFailure({ gymId: before.gymId, message: `${label} keeps its earlier weights. ${reason instanceof ApiError ? reason.message : 'The new ones could not be saved. Try again.'}` });
     } finally { setBusy(false); }
   }
 
@@ -100,15 +109,12 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
   if (!loaded) return <SettingRowsSkeleton rows={4} label="Loading weight settings" />;
 
   const { overview, unit: shown } = loaded;
-  const saveEquipment = (item: EquipmentLoad, rule: LoadRule) =>
-    run(shown, () => api.saveEquipmentLoad(gym.id, item.group, { ...rule, revision: item.revision, unit: shown }),
-      `${equipmentGroupInfo(item.group).label} weights saved for ${gym.name}.`);
 
   // Types with no exercises and no rule of their own would only be noise.
   const groups = overview.equipment.filter(item => item.exerciseCount > 0 || item.source === 'equipment');
 
   return <>
-    {error && !editing && <CardFeedback message={error}
+    {error && <CardFeedback message={error}
       action={{label: 'Reload settings', onClick: () => { setLoaded(null); setReload(value => value + 1); }}} />}
 
     <div className="load-settings-rows">
@@ -132,19 +138,13 @@ function EquipmentLoadRows({ gym, unit, notify, onChanged }: WeightSettingsProps
       </div>}
     </div>
 
-    {editing && <Modal title={`${equipmentGroupInfo(editing.group).label} weights`} onClose={() => !busy && setEditing(null)}>
+    {editing && <Modal title={`${equipmentGroupInfo(editing.group).label} weights`} onClose={() => setEditing(null)}>
       <div className="modal-body">
-        <p className="muted">Weight settings for {gym.name}.</p>
-        {error && <CardFeedback message={error} action={{label: 'Reload settings', onClick: () => {
-          setLoaded(null);
-          setEditing(null);
-          setReload(value => value + 1);
-        }}} />}
-        <LoadRuleEditor key={`${gym.id}-${shown}-${editing.group}-${editing.revision}`} unit={shown} name={`equipment-${editing.group}`} busy={busy}
+        <LoadRuleEditor key={`${gym.id}-${shown}-${editing.group}-${editing.revision}`} unit={shown} name={`equipment-${editing.group}`}
           rule={{ loadStepKg: editing.ownStepKg, availableLoadsKg: editing.ownAvailableLoadsKg }}
           perSide={equipmentGroupInfo(editing.group).perSide} inheritedStepKg={editing.appDefaultStepKg}
-          inheritText={`Uses the app default: ${describeLoad(editing.appDefaultStepKg, null, shown)}.`}
-          onSubmit={rule => void saveEquipment(editing, rule)} onCancel={() => setEditing(null)} />
+          note={`${gym.name} · ${describeSource(editing.source, editing.group)}`}
+          onSubmit={rule => void save(loaded, editing, rule)} onCancel={() => setEditing(null)} />
       </div>
     </Modal>}
   </>;

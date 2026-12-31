@@ -51,8 +51,7 @@ test('program finish waits for review even when the saved exercise has no restor
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: `Edit rest timer for ${bench.name}` }).click();
     const rest = page.getByRole('dialog', { name: `${bench.name} rest timer` });
-    await rest.getByRole('button', { name: 'Rest duration' }).click();
-    await page.getByRole('option', { name: '2m', exact: true }).click();
+    await rest.getByRole('group', { name: 'Rest duration' }).getByRole('button', { name: '2m', exact: true }).click();
     await rest.getByRole('button', { name: 'Done', exact: true }).click();
     const options = page.getByRole('button', { name: 'Workout options', exact: true });
     await expect(options).toBeVisible();

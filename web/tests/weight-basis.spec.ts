@@ -268,11 +268,13 @@ test('Settings edits another gym’s weights without switching gyms', async ({ p
     await page.unroute(gymWeights);
     await editCable.click();
     const editor = page.getByRole('dialog', { name: 'Cable weights', exact: true });
-    await expect(editor.getByText(`Weight settings for ${name}.`)).toBeVisible();
+    await expect(editor.getByText(`${name} · `)).toBeVisible();
     await editor.getByRole('textbox', { name: 'Weight increase (kg)', exact: true }).fill('7.5');
     await editor.getByRole('button', { name: 'Save weights', exact: true }).click();
     await expect(editor).toBeHidden();
     await expect(defaults.getByText(/7\.5 kg steps/)).toBeVisible();
+    // The row shows the step at once; the toast is the server's answer.
+    await expect(page.getByText(`Cable weights saved for ${name}.`)).toBeVisible();
 
     const refreshed = await (await page.request.get('/api/load-settings?unit=kg')).json();
     expect(refreshed.gymProfileId).toBe(overview.gymProfileId);

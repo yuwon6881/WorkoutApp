@@ -30,7 +30,8 @@ export function MenuButton({
   align = 'end',
   disabled = false,
   text,
-  variant = 'secondary'
+  variant = 'secondary',
+  onOpen
 }: {
   label: string;
   children: ReactNode;
@@ -41,6 +42,8 @@ export function MenuButton({
   disabled?: boolean;
   text?: string;
   variant?: ButtonVariant;
+  /** Runs as the menu opens, for a read that one of its actions is about to need. */
+  onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -121,11 +124,12 @@ export function MenuButton({
       aria-expanded={open}
       aria-controls={open ? menuId : undefined}
       disabled={disabled}
-      onClick={() => { typed.current.clear(); setOpen(value => !value); }}
+      onClick={() => { typed.current.clear(); if (!open) onOpen?.(); setOpen(!open); }}
       onKeyDown={event => {
         if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
           event.preventDefault();
           typed.current.clear();
+          onOpen?.();
           setOpen(true);
         }
       }}

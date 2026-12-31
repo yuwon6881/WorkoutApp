@@ -6,13 +6,15 @@ import { Button } from './ui/Button';
 import { LoadRuleFields } from './LoadRuleFields';
 
 /// A weight rule edited in a dialog: during a workout, or for a kind of equipment at a gym.
-export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg, inheritedLoadsKg, perSide = false, busy, onSubmit, onCancel }: {
-  unit: Unit; rule: LoadRule; name: string; inheritText?: string; inheritedStepKg?: number | null; inheritedLoadsKg?: number[] | null; perSide?: boolean;
-  busy: boolean; onSubmit: (rule: LoadRule) => void; onCancel: () => void;
+export function LoadRuleEditor({ unit, rule, name, note, inheritedStepKg, inheritedLoadsKg, perSide = false, unsaved, onSubmit, onCancel }: {
+  unit: Unit; rule: LoadRule; name: string; /** Whose rule this is: the gym, and what set it. */ note?: string; inheritedStepKg?: number | null; inheritedLoadsKg?: number[] | null; perSide?: boolean;
+  /** What the editor opens on when an earlier try could not be saved. */
+  unsaved?: LoadRule | null;
+  onSubmit: (rule: LoadRule) => void; onCancel: () => void;
 }) {
   const own = isOwnRule(rule);
   const inherited = { stepKg: inheritedStepKg, loadsKg: inheritedLoadsKg };
-  const [draft, setDraft] = useState(() => draftOf(rule, inherited, unit));
+  const [draft, setDraft] = useState(() => draftOf(unsaved && isOwnRule(unsaved) ? unsaved : rule, inherited, unit));
   const [problem, setProblem] = useState('');
 
   function submit() {
@@ -26,13 +28,13 @@ export function LoadRuleEditor({ unit, rule, name, inheritText, inheritedStepKg,
   }
 
   return <form className="load-rule-editor" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
-    {!own && inheritText && <p className="load-rule-note">{inheritText}</p>}
-    <LoadRuleFields unit={unit} name={name} draft={draft} problem={problem} busy={busy} perSide={perSide}
+    {note && <p className="load-rule-note">{note}</p>}
+    <LoadRuleFields unit={unit} name={name} draft={draft} problem={problem} perSide={perSide}
       onChange={next => { setDraft(next); setProblem(''); }} />
     <div className="modal-actions load-rule-actions">
-      {own && <Button variant="tertiary" disabled={busy} className="load-rule-reset" onClick={() => onSubmit(INHERIT)}>Use default</Button>}
-      <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button>
-      <Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save weights'}</Button>
+      {own && <Button variant="tertiary" className="load-rule-reset" onClick={() => onSubmit(INHERIT)}>Use default</Button>}
+      <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+      <Button variant="primary" type="submit">Save weights</Button>
     </div>
   </form>;
 }

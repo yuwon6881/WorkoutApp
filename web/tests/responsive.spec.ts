@@ -466,10 +466,14 @@ for (const theme of ['dark', 'light']) {
     await activeLogger.getByRole('button', { name: 'Edit rest timer for Barbell bench press', exact: true }).click();
     const restDialog = page.getByRole('dialog', { name: 'Barbell bench press rest timer', exact: true });
     for (const option of ['30s', 'No rest', '4m']) {
-      await restDialog.getByRole('button', { name: 'Rest duration' }).click();
-      await page.getByRole('option', { name: option, exact: true }).click();
+      const choice = restDialog.getByRole('group', { name: 'Rest duration' }).getByRole('button', { name: option, exact: true });
+      await choice.click();
+      await expect(choice).toHaveAttribute('aria-pressed', 'true');
       await expect(restLabel).toHaveText(option === 'No rest' ? option : `Rest ${option}`);
     }
+    // Every usual length is on screen whole, at every width.
+    expect(await restDialog.locator('.rest-presets > button').evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth).length)).toBe(0);
+    await checkLayout(page, 'rest timer dialog');
     await restDialog.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(restLabel).toBeVisible();
     await checkLayout(page, 'workout rest label');

@@ -9,42 +9,35 @@ export function WorkoutExerciseNote({ id, note, startNote, onSave }: {
   note: string;
   /** The note the exercise started this workout with; a changed note offers to go back to it. */
   startNote?: string | null;
+  /** Shows the note at once and stores it behind that; false when it could not be stored. */
   onSave: (note: string) => Promise<boolean>;
 }) {
   const [edit, setEdit] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const drawer = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
   const text = edit ?? note;
   const dirty = edit !== null && text !== note;
   const error = validateText(text, 'Exercise notes', 1000);
   const changedSinceStart = startNote != null && note.trim() !== startNote.trim();
 
+  // The buttons leave with the edit, so focus steps back to the note rather than being lost. Not to its
+  // field: that would bring a phone's keyboard straight back up.
   function clearEdit() {
+    if (drawer.current?.contains(document.activeElement)) drawer.current.focus();
     setEdit(null);
-    if (drawer.current?.contains(document.activeElement)) field.current?.focus();
   }
 
+  /// The note is done with as soon as it is pressed. Words that could not be stored come back to be
+  /// saved again, unless something newer is being typed by then.
   async function save() {
-    if (!dirty || error || saving) return;
-    setSaving(true);
-    try {
-      if (await onSave(text.trim())) clearEdit();
-    } finally { setSaving(false); }
+    if (!dirty || error) return;
+    const saved = onSave(text.trim());
+    clearEdit();
+    if (!await saved) setEdit(typing => typing ?? text);
   }
 
-  async function resetToStart() {
-    if (startNote == null || saving) return;
-    setSaving(true);
-    try {
-      if (await onSave(startNote.trim())) setEdit(null);
-    } finally { setSaving(false); }
-  }
-
-  return <div className="workout-note-drawer" ref={drawer}>
+  return <div className="workout-note-drawer" ref={drawer} tabIndex={-1}>
     <TextAreaField
       variant="note"
-      ref={field}
       label="Exercise notes"
       labelIcon={<NotebookPen size={14} />}
       autoGrow
@@ -52,21 +45,18 @@ export function WorkoutExerciseNote({ id, note, startNote, onSave }: {
       placeholder="Add form cues, machine setup, or seat height…"
       value={text}
       error={error}
-      readOnly={saving}
       onChange={event => setEdit(event.target.value === note ? null : event.target.value)}
       headerAction={changedSinceStart && !dirty ? (
-        <Button variant="tertiary" className="workout-note-reset" disabled={saving}
+        <Button variant="tertiary" className="workout-note-reset"
           aria-label={startNote ? 'Reset note to the one this workout started with' : 'Clear note, as this workout started'}
-          title="Reset to the note this workout started with" onClick={() => void resetToStart()}>
+          title="Reset to the note this workout started with" onClick={() => void onSave(startNote.trim())}>
           <RotateCcw size={14} aria-hidden="true" /> Reset
         </Button>
       ) : undefined}
-      footer={dirty || saving ? (
+      footer={dirty ? (
         <div className="workout-note-actions">
-          <Button variant="tertiary" disabled={saving} aria-label="Cancel note edit" onClick={clearEdit}>Cancel</Button>
-          <Button variant="primary" disabled={Boolean(error)} aria-disabled={saving || undefined} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save changes'}
-          </Button>
+          <Button variant="tertiary" aria-label="Cancel note edit" onClick={clearEdit}>Cancel</Button>
+          <Button variant="primary" disabled={Boolean(error)} onClick={() => void save()}>Save changes</Button>
         </div>
       ) : undefined}
     />

@@ -235,17 +235,14 @@ export function ExercisePrescriptionCard({ exercise, onChange, edited = false, d
         initialName={/\b(?:weak\s+point|your\s+choice|pick\s+one|choose\s+one)\b|^N\/?A$/i.test(exercise.sourceName) || isPlaceholderName(exercise.sourceName) ? '' : exercise.sourceName}
         onClose={() => setCustomOpen(false)}
         onExerciseCreated={async (newExercise: CustomExerciseCreated) => {
-          // Reload the account-owned library before mapping so the exercise picker and mapping
-          // endpoint both observe the server-created row. A failed map is retried by the modal
-          // with the same ID; it never submits a second create request. The row is linked from
-          // the created exercise itself: this handler still holds the library as it was before
-          // the reload, where the new exercise does not exist yet.
-          await onCustomExerciseCreated?.();
+          // The row is linked from the created exercise itself, which the library read earlier does not
+          // hold; that library is read again behind the closed dialog.
           const created = customAsExercise(newExercise);
           setCreatedExercise(created);
           selectExercise(created);
           setCustomOpen(false);
           setPickerOpen(false);
+          void onCustomExerciseCreated?.().catch(() => undefined);
         }}
       />
     )}

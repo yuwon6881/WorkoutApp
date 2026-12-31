@@ -170,6 +170,15 @@ export const exerciseRestLabel = (seconds: number): string =>
 
 const STANDARD_REST_SECONDS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
+/** As long as the logger's steps go; a plan may still print a longer rest. */
+export const LONGEST_REST_SECONDS = 600;
+const REST_STEP_SECONDS = 15;
+
+/** The next quarter minute up or down, so a rest off the grid (a plan's 100 s) lands back on it. */
+export const steppedRest = (seconds: number, direction: 1 | -1): number => direction === 1
+  ? Math.min(LONGEST_REST_SECONDS, (Math.floor(seconds / REST_STEP_SECONDS) + 1) * REST_STEP_SECONDS)
+  : Math.max(0, (Math.ceil(seconds / REST_STEP_SECONDS) - 1) * REST_STEP_SECONDS);
+
 export const restOptions = (currentSeconds?: number | null): { value: number; label: string }[] => {
   const values = [...STANDARD_REST_SECONDS];
   if (typeof currentSeconds === 'number' && !values.includes(currentSeconds) && currentSeconds >= 0 && currentSeconds <= 3600) {

@@ -68,7 +68,10 @@ export function LoadRuleFields({ unit, name, draft, onChange, onSettled, problem
         <AvailableWeightPicker unit={unit} weightsKg={draft.weightsKg} busy={busy} onChange={weightsKg => onChange({ ...draft, weightsKg })} />
         {problem && <InlineError>{problem}</InlineError>}
       </div>}
-      {draft.mode === 'reps' && <p className="load-rule-note">Keep the same weight and progress by reps.</p>}
+      {draft.mode === 'reps' && <div className="load-rule-body">
+        <div className="load-step-well load-fixed">Same weight</div>
+        <p className="load-step-ladder"><span>8 → 9 → 10 → 11 reps</span><span>When nothing heavier is available</span></p>
+      </div>}
     </MotionPanel>
   </div>;
 }

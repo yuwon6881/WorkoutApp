@@ -31,10 +31,26 @@ export type ExerciseLoadSettings = {
 /// One stored rule: a step or a weight list. All null restores the inherited rule.
 export type LoadRule = { loadStepKg: number | null; availableLoadsKg: number[] | null };
 
+/// The step and weights a rule will give, worked out here as the server does (LoadResolution.cs), so a
+/// saved rule can be used before the answer comes back.
+export function loadsUnder(settings: ExerciseLoadSettings, rule: LoadRule): { stepKg: number; availableLoadsKg: number[] | null } {
+  if (rule.availableLoadsKg?.length) return { stepKg: 0, availableLoadsKg: rule.availableLoadsKg };
+  if (rule.loadStepKg !== null) return { stepKg: rule.loadStepKg, availableLoadsKg: null };
+  const { inherited } = settings;
+  return inherited ? { stepKg: inherited.stepKg, availableLoadsKg: inherited.availableLoadsKg }
+    : { stepKg: settings.defaultStepKg, availableLoadsKg: null };
+}
+
 export type EquipmentLoad = {
   group: string; appDefaultStepKg: number; ownStepKg: number | null; ownAvailableLoadsKg: number[] | null;
   stepKg: number; availableLoadsKg: number[] | null; source: LoadSource; revision: number; exerciseCount: number;
 };
+/// The same for a kind of equipment, whose own rule gives way to the app's default.
+export function equipmentLoadUnder(item: EquipmentLoad, rule: LoadRule): EquipmentLoad {
+  const own = rule.loadStepKg !== null || Boolean(rule.availableLoadsKg?.length);
+  return { ...item, ownStepKg: rule.loadStepKg, ownAvailableLoadsKg: rule.availableLoadsKg, source: own ? 'equipment' : 'app',
+    stepKg: own ? rule.loadStepKg ?? 0 : item.appDefaultStepKg, availableLoadsKg: rule.availableLoadsKg };
+}
 export type LoadSettingsOverview = { equipment: EquipmentLoad[]; gymProfileId?: string };
 
 // Keep full precision when saving pound-based equipment. Repeated unit switches must

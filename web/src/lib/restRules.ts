@@ -12,6 +12,19 @@ export function withExerciseRestSeconds(exercise: SessionExercise, seconds: numb
   };
 }
 
+/// Puts an exercise's rest back as it was in `from`, so a time tried and changed back is not an edit:
+/// the plan keeps its printed range, and finishing has nothing to offer for later workouts.
+export function withRestOf(exercise: SessionExercise, from: SessionExercise): SessionExercise {
+  return {
+    ...exercise,
+    restSeconds: from.restSeconds,
+    prescription: exercise.prescription.map((set, index) => {
+      const { restSeconds, restText, restSource } = from.prescription[index] ?? set;
+      return { ...set, restSeconds, restText, restSource };
+    })
+  };
+}
+
 export type WorkoutStep = {
   exercise: SessionExercise;
   setIndex: number;

@@ -26,12 +26,14 @@ interface TrainingCalendarWeekProps {
   entriesByDay: Map<string, WorkoutActivityItem[]>;
   label: string;
   onOpenDay: (entries: WorkoutActivityItem[]) => void;
+  /** The day is being pressed: its workout can start loading before the tap completes. */
+  onPressDay?: (entries: WorkoutActivityItem[]) => void;
 }
 
 /// One week of day cells. Memoised so a calendar re-render for a read or the sheet opening does not
 /// rebuild its dates and labels.
 export const TrainingCalendarWeek = memo(function TrainingCalendarWeek(
-  { weekOffset, today, entriesByDay, label, onOpenDay }: TrainingCalendarWeekProps
+  { weekOffset, today, entriesByDay, label, onOpenDay, onPressDay }: TrainingCalendarWeekProps
 ) {
   const days = useMemo(
     () => weekDays(weekOffset).map(day => ({
@@ -58,6 +60,7 @@ export const TrainingCalendarWeek = memo(function TrainingCalendarWeek(
             key={key}
             className={`calendar-day-cell day-${status} ${isToday ? 'today is-today' : ''} ${isAhead ? 'day-ahead' : ''}`}
             aria-label={`${text}, ${STATUS_LABEL[status]}${isToday ? ', today' : ''}`}
+            onPointerDown={() => onPressDay?.(entries)}
             onClick={() => onOpenDay(entries)}
           >
             <span className="day-weekday">{weekday}</span>

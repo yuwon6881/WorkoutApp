@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableLoadAtDisplay, describeLoad, describeSource, formatAvailableLoads, loadSettingToKg, nextAvailableLoad } from './exerciseLoads';
+import { availableLoadAtDisplay, describeLoad, describeSource, equipmentLoadUnder, formatAvailableLoads, loadsUnder, loadSettingToKg, nextAvailableLoad, type EquipmentLoad, type ExerciseLoadSettings } from './exerciseLoads';
 import { validateExerciseLoads } from './validation';
 
 describe('personal exercise weights', () => {
@@ -55,5 +55,26 @@ describe('shared weight rules', () => {
     expect(describeSource('equipment', 'cable')).toBe('Cable default');
     expect(describeSource('exercise', null)).toBe('Set for this exercise');
     expect(describeSource('app', 'cable')).toBe('App default');
+  });
+});
+
+describe('a rule used before its save answers', () => {
+  const settings: ExerciseLoadSettings = {
+    loadStepKg: 1, availableLoadsKg: null, defaultStepKg: 2.5, isCustomized: true, revision: 3, ownStepKg: 1,
+    inherited: { stepKg: 5, availableLoadsKg: null, source: 'equipment', equipmentGroup: 'barbell' }
+  };
+  it('gives what the server will: the rule itself, or what the exercise follows without one', () => {
+    expect(loadsUnder(settings, { loadStepKg: 2, availableLoadsKg: null })).toEqual({ stepKg: 2, availableLoadsKg: null });
+    expect(loadsUnder(settings, { loadStepKg: 0, availableLoadsKg: null })).toEqual({ stepKg: 0, availableLoadsKg: null });
+    expect(loadsUnder(settings, { loadStepKg: null, availableLoadsKg: [10, 14] })).toEqual({ stepKg: 0, availableLoadsKg: [10, 14] });
+    expect(loadsUnder(settings, { loadStepKg: null, availableLoadsKg: null })).toEqual({ stepKg: 5, availableLoadsKg: null });
+    expect(loadsUnder({ ...settings, inherited: null }, { loadStepKg: null, availableLoadsKg: null })).toEqual({ stepKg: 2.5, availableLoadsKg: null });
+  });
+  it('does the same for a kind of equipment, which falls back to the app default', () => {
+    const cable: EquipmentLoad = { group: 'cable', appDefaultStepKg: 2.5, ownStepKg: null, ownAvailableLoadsKg: null, stepKg: 2.5,
+      availableLoadsKg: null, source: 'app', revision: 0, exerciseCount: 4 };
+    const own = equipmentLoadUnder(cable, { loadStepKg: 5, availableLoadsKg: null });
+    expect(own).toMatchObject({ ownStepKg: 5, stepKg: 5, source: 'equipment' });
+    expect(equipmentLoadUnder(own, { loadStepKg: null, availableLoadsKg: null })).toEqual(cable);
   });
 });

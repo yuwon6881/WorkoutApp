@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Dumbbell, Plus } from 'lucide-react';
 import type { Exercise, LoggedSet, Session, Unit } from '../types';
-import type { ExerciseLoadSettings } from '../lib/exerciseLoads';
 import type { FillProvenance } from '../lib/fillProvenance';
 import type { RestMode } from '../lib/restRange';
 import { addedSessionExercise } from '../lib/workoutDraft';
@@ -12,6 +11,8 @@ import { ExerciseLibrary } from './Exercises';
 import { WorkoutExerciseStrip } from './WorkoutExerciseStrip';
 import { WorkoutActiveExercise } from './WorkoutActiveExercise';
 import type { SwapExercise } from './WorkoutSwapDialog';
+import type { SaveExerciseWeights } from './useWorkoutWeightSettings';
+import { WorkoutListChange } from './WorkoutListChange';
 import { useExercisePager } from './useExercisePager';
 
 type SetChange = { setId: string; patch: Partial<LoggedSet> };
@@ -19,7 +20,7 @@ type SetChange = { setId: string; patch: Partial<LoggedSet> };
 export function WorkoutEditor({
   draft, unit, exercises, activeIndex, finishIntentAt, recoveryConflict, online,
   picker, onPicker, onAddExercise, onChange, onSaveExerciseNote, onEditSet, onToggleSet, onSelectExercise, onMoveExercise,
-  onSwap, onRestore, onRemoveExercise, onWeightSettingsSaved,
+  onSwap, onRestore, onRemoveExercise, onSaveWeights, listChange = '',
   onCatalogNeeded, onOpenExercise, restMode = 'balanced', defaultRestSeconds = 90, provenance
 }: {
   draft: Session; unit: Unit; exercises: Exercise[]; activeIndex: number; online: boolean;
@@ -31,7 +32,9 @@ export function WorkoutEditor({
   onMoveExercise: (from: number, to: number) => void;
   onSwap: SwapExercise;
   onRestore: (sessionExerciseId: string) => Promise<void>; onRemoveExercise: (index: number) => void;
-  onWeightSettingsSaved?: (exerciseId: string, settings: ExerciseLoadSettings) => void | Promise<void>;
+  onSaveWeights?: SaveExerciseWeights;
+  /** A swap or restore is with the server, in words. Its answer replaces the workout, so nothing is edited meanwhile. */
+  listChange?: string;
   onCatalogNeeded?: () => Promise<void>;
   onOpenExercise?: (exerciseId: string) => void;
   restMode?: RestMode;
@@ -48,20 +51,22 @@ export function WorkoutEditor({
     index: currentIndex,
     pageKey: currentExercise?.id,
     count: draft.exercises.length,
-    enabled: showingExercise,
+    enabled: showingExercise && !listChange,
     onSelect: onSelectExercise
   });
   return <ModalHostContext.Provider value={modalHost}><div className="workout-swipe-surface" {...swipe}>
-    <WorkoutExerciseStrip exercises={draft.exercises} catalog={exercises} activeIndex={activeIndex} onSelect={onSelectExercise} onAdd={onAddExercise}
+    <WorkoutExerciseStrip inert={Boolean(listChange)} exercises={draft.exercises} catalog={exercises} activeIndex={activeIndex} onSelect={onSelectExercise} onAdd={onAddExercise}
       addDisabled={!online || Boolean(finishIntentAt) || recoveryConflict} onMove={onMoveExercise} />
 
-    <div className="modal-body workout-body">
+    <WorkoutListChange message={listChange} />
+
+    <div className="modal-body workout-body" inert={Boolean(listChange)}>
       {/* The review card above the page says what happened and what can be done. */}
       {recoveryConflict ? null : finishIntentAt ? <div className="empty-message"><h3>Workout finished</h3><p>It is saved on this device and will sync when the server is reachable.</p></div> : currentExercise ? (
         <div className="workout-page" ref={page}>
           <WorkoutActiveExercise key={currentExercise.id} exercise={currentExercise} index={currentIndex}
             unit={unit} draft={draft} exercises={exercises} change={onChange} onSaveExerciseNote={onSaveExerciseNote} editSet={onEditSet} toggle={onToggleSet}
-            online={online} onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onWeightSettingsSaved={onWeightSettingsSaved} onCatalogNeeded={onCatalogNeeded}
+            online={online} onSwap={onSwap} onRestore={onRestore} onRemoveExercise={onRemoveExercise} onSaveWeights={onSaveWeights} onCatalogNeeded={onCatalogNeeded}
             onOpenExercise={onOpenExercise} restMode={restMode} defaultRestSeconds={defaultRestSeconds} provenance={provenance} />
         </div>
       ) : (

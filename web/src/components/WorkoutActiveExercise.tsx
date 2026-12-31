@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ChartLine,
@@ -46,16 +46,18 @@ import { warmupOffer, withWarmups } from '../lib/workoutWarmups';
 import { DemoLink } from './ui/DemoLink';
 import { isTimedExercise } from '../lib/setDuration';
 import { useTrackRir } from '../lib/trackRir';
-import { loadAdjustable, type ExerciseLoadSettings as WeightSettings } from '../lib/exerciseLoads';
+import { loadAdjustable, type LoadRule } from '../lib/exerciseLoads';
+import { readLoadsEarly } from '../lib/exerciseLoadReads';
+import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { ExerciseLoadSettings } from './ExerciseLoadSettings';
+import type { SaveExerciseWeights } from './useWorkoutWeightSettings';
 import { WorkoutTargetsModal } from './WorkoutTargetsModal';
 import { canEnterPerSide } from '../lib/equipmentGroups';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
 import { fixedLoadNote, loadColumnLabel, loadEntryFor } from '../lib/resistanceVariant';
-import { exerciseRestSeconds, withExerciseRestSeconds } from '../lib/restRules';
+import { exerciseRestSeconds, withExerciseRestSeconds, withRestOf } from '../lib/restRules';
 import type { RestMode } from '../lib/restRange';
 import { loadsPlates } from '../lib/plateMath';
-import { LoadRuleEditorSkeleton } from './LoadRuleEditorSkeleton';
 import './WorkoutLogger.css';
 
 const PlateCalculator = lazy(() => import('./PlateCalculator').then(module => ({ default: module.PlateCalculator })));
@@ -74,7 +76,7 @@ export function WorkoutActiveExercise({
   online,
   onRestore,
   onRemoveExercise,
-  onWeightSettingsSaved,
+  onSaveWeights,
   onCatalogNeeded,
   onOpenExercise,
   restMode = 'balanced', defaultRestSeconds = 90, provenance
@@ -92,7 +94,7 @@ export function WorkoutActiveExercise({
   online: boolean;
   onRestore?: (sessionExerciseId: string) => Promise<void>;
   onRemoveExercise: (index: number) => void;
-  onWeightSettingsSaved?: (exerciseId: string, settings: WeightSettings) => void | Promise<void>;
+  onSaveWeights?: SaveExerciseWeights;
   onCatalogNeeded?: () => Promise<void>;
   /// Opens the library details (progress chart, records, history) over the workout.
   onOpenExercise?: (exerciseId: string) => void;
@@ -104,7 +106,8 @@ export function WorkoutActiveExercise({
   const [swapOpen, setSwapOpen] = useState(false);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [platesOpen, setPlatesOpen] = useState(false);
-  const [restTimerOpen, setRestTimerOpen] = useState(false);
+  /** The rest dialog is open; holds the exercise and its rest as they were then. */
+  const [restTimer, setRestTimer] = useState<{ from: SessionExercise; seconds: number } | null>(null);
   const [catalogError, setCatalogError] = useState('');
   const [blockedSetId, setBlockedSetId] = useState<string | null>(null);
   // Set once a library read has answered, so an exercise the library no longer lists (an archived
@@ -181,12 +184,15 @@ export function WorkoutActiveExercise({
   // The figure fills with working sets; an all-warm-up exercise counts its warm-ups, as its tab does.
   const counted = workingSets.length ? workingSets : exercise.sets;
   const libraryExercise = exercises.find(item => item.id === exercise.exerciseId);
-  const { resolvedLoads, useSaved, rememberSavedLoads } = useActiveExerciseLoads(exercise, exercises, libraryExercise, unit);
+  const resolvedLoads = useActiveExerciseLoads(exercise, exercises, libraryExercise, unit);
   const rowExercise = useMemo(() => ({ id: exercise.id, name: exercise.name, loadModel: exercise.loadModel,
     trackingMode: exercise.trackingMode, weightBasis: exercise.weightBasis }),
   [exercise.id, exercise.name, exercise.loadModel, exercise.trackingMode, exercise.weightBasis]);
   const openWeights = () => { setWeightsOpen(true); loadCatalog(); };
   const canSetWeights = Boolean(exercise.exerciseId) && loadAdjustable(exercise);
+  const gymId = useContext(GymAvailabilityContext).gym?.active.id;
+  /** A weight rule chosen here that the server did not take, to carry on from when the dialog is opened again. */
+  const unsavedWeights = useRef<{ exerciseId: string; rule: LoadRule } | null>(null);
   const liveActions = useRef({ editSet, toggle, removeSet, change, draft, index, openWeights, exercises, unit, trackRir, provenance });
   liveActions.current = { editSet, toggle, removeSet, change, draft, index, openWeights, exercises, unit, trackRir, provenance };
   const rowActions = useMemo(() => ({
@@ -210,11 +216,7 @@ export function WorkoutActiveExercise({
     }
   }), []);
   const unplanned = isUnplannedWorkout(draft);
-  const warmupDraft = useSaved && resolvedLoads
-    ? { ...draft, exercises: draft.exercises.map((item, i) => i === index
-      ? { ...item, loadStepKg: resolvedLoads.loadStepKg, availableLoadsKg: resolvedLoads.availableLoadsKg } : item) }
-    : draft;
-  const warmups = unplanned ? null : warmupOffer(warmupDraft, index, exercises, unit);
+  const warmups = unplanned ? null : warmupOffer(draft, index, exercises, unit);
   const restSeconds = exerciseRestSeconds(exercise, defaultRestSeconds, restMode);
   const nextUnloggedWorkingIndex = workingSets.findIndex(s => !s.done);
   // The row the lifter is on: the first set, warm-up or working, still to log.
@@ -256,7 +258,7 @@ export function WorkoutActiveExercise({
 
       <div ref={actionToolbar} className="workout-action-pills" role="toolbar" aria-label="Exercise actions" data-swipe-ignore="">
         <Button variant="tertiary" className="action-pill workout-exercise-rest" aria-label={`Edit rest timer for ${exercise.name}`}
-          title="Rest between sets" aria-haspopup="dialog" onClick={() => setRestTimerOpen(true)}>
+          title="Rest between sets" aria-haspopup="dialog" onClick={() => setRestTimer({ from: exercise, seconds: restSeconds })}>
           <Timer size={15} aria-hidden="true" />
           {/* A narrow phone drops the first word: the clock beside a time already says it. */}
           <span>{restSeconds > 0 && <span className="rest-word">Rest </span>}{restSeconds > 0 ? formatRest(restSeconds) : exerciseRestLabel(restSeconds)}</span>
@@ -301,7 +303,8 @@ export function WorkoutActiveExercise({
         )}
 
         {/* Once sets are logged, a swap says what it costs here and asks again before it takes them. */}
-        <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary">
+        <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary"
+          onOpen={() => { if (canSetWeights && online) readLoadsEarly({ exerciseId: exercise.exerciseId!, unit, gymId }); }}>
           <MenuItem hint={hasCompletedSets ? `Removes ${countSets(tickedSets([exercise]).length)}` : undefined} onClick={() => setSwapOpen(true)}>
             <ArrowLeftRight /> Swap exercise
           </MenuItem>
@@ -430,14 +433,14 @@ export function WorkoutActiveExercise({
       {weightsOpen && (
         <Modal title={`${exercise.name} weights`} onClose={closeWeights}>
           <div className="modal-body">
-            {libraryExercise ? <ExerciseLoadSettings exerciseId={libraryExercise.id} unit={unit}
-              perSide={canEnterPerSide(libraryExercise)} onClose={closeWeights} onChanged={settings => {
-                rememberSavedLoads(libraryExercise.id, settings);
-                return onWeightSettingsSaved?.(libraryExercise.id, settings);
-              }} /> : catalogError
-              ? <CardFeedback message={catalogError} action={{ label: 'Retry', onClick: loadCatalog }} />
-              : catalogAnswered ? <p role="status">This exercise is no longer in your library, so its weights cannot be changed here.</p>
-                : <LoadRuleEditorSkeleton />}
+            {catalogAnswered && !libraryExercise
+              ? <p role="status">This exercise is no longer in your library, so its weights cannot be changed here.</p>
+              : <ExerciseLoadSettings exerciseId={exercise.exerciseId!} unit={unit} perSide={libraryExercise && canEnterPerSide(libraryExercise)}
+                unsaved={unsavedWeights.current?.exerciseId === exercise.exerciseId ? unsavedWeights.current?.rule : null}
+                onClose={closeWeights} onSave={(settings, rule) => {
+                  const exerciseId = exercise.exerciseId!;
+                  void onSaveWeights?.(exerciseId, settings, rule).then(saved => { unsavedWeights.current = saved ? null : { exerciseId, rule }; });
+                }} />}
           </div>
         </Modal>
       )}
@@ -451,12 +454,13 @@ export function WorkoutActiveExercise({
         </Suspense>
       )}
 
-      {restTimerOpen && (
+      {restTimer && (
         <WorkoutExerciseRestDialog name={exercise.name} seconds={restSeconds} canUpdateProgram={Boolean(draft.programId)}
-          onClose={() => setRestTimerOpen(false)}
+          onClose={() => setRestTimer(null)}
           onChange={seconds => change({
             ...draft,
-            exercises: draft.exercises.map((item, i) => i === index ? withExerciseRestSeconds(item, seconds) : item)
+            exercises: draft.exercises.map((item, i) => i !== index ? item
+              : seconds === restTimer.seconds ? withRestOf(item, restTimer.from) : withExerciseRestSeconds(item, seconds))
           })} />
       )}
 

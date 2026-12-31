@@ -77,7 +77,8 @@ export function WorkoutSwapDialog({ exercise, exercises, unit, keepsOthers, onli
           if (!replacement) return;
           // Without a connection nothing can be swapped, so there is nothing to agree to; the workout says why.
           if (logged.length && online) setChosen(replacement);
-          else void onSwap(exercise.id, replacement.id, replacement.name).then(onClose);
+          // With nothing to lose the choice is made: the workout says it is swapping until the server answers.
+          else { onClose(); void onSwap(exercise.id, replacement.id, replacement.name); }
         }}
       />
     </div>

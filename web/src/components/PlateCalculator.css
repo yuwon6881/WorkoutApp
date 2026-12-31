@@ -66,9 +66,14 @@
   font-size: 42px !important;
   font-weight: 760;
   line-height: 1.1;
-  letter-spacing: -0.035em;
+  /* Untracked, as in LoadRuleEditor.css: a field sized to its text cuts the last digit short otherwise. */
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+/* The width set beside the value is an estimate for browsers that cannot size a field to its text. */
+@supports (field-sizing: content) {
+  .plate-calculator-sheet .plate-target-field input.plate-target-input { field-sizing: content; width: auto !important; }
 }
 .plate-calculator-sheet .plate-target-field input.plate-target-input:focus,
 .plate-calculator-sheet .plate-target-field input.plate-target-input:focus-visible {

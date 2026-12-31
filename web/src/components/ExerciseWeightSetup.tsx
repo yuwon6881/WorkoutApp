@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Unit } from '../types';
-import { api, ApiError } from '../lib/api';
+import { ApiError } from '../lib/api';
 import { createAutosave, type AutosaveState } from '../lib/autosave';
 import { describeSource, type ExerciseLoadSettings, type LoadRule } from '../lib/exerciseLoads';
+import { saveLoads } from '../lib/exerciseLoadReads';
 import { draftOf, INHERIT, isOwnRule, readDraft, ruleToKeep, sameRule, type InheritedRule, type LoadRuleDraft } from '../lib/loadRuleDraft';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
@@ -94,7 +95,7 @@ function WeightSteps({ exerciseId, unit, perSide, active, initial, onChanged, on
     },
     save: async rule => {
       const before = replacedRule(latest.current, unit);
-      const saved = await api.saveExerciseLoadSettings(exerciseId, {
+      const saved = await saveLoads(exerciseId, {
         ...rule, revision: latest.current.revision, unit, gymProfileId: latest.current.gymProfileId
       });
       latest.current = saved;

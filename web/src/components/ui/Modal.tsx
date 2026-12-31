@@ -50,7 +50,8 @@ export function Modal({ title, children, onClose, wide = false, headless = false
   className?: string;
   headerActions?: ReactNode;
   /** Plays the stylesheet's own `[data-leaving]` animation before the owner is asked to close. Every
-      other dialog leaves with the shared motion once its owner unmounts it. */
+      other dialog, and one whose stylesheet has none at this size, leaves with the shared motion once
+      its owner unmounts it. */
   animateExit?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -84,6 +85,10 @@ export function Modal({ title, children, onClose, wide = false, headless = false
     const el = ref.current;
     if (!animateExit || !el || prefersReducedMotion()) { closeNow(); return; }
     if (leaving.current) return;
+    const resting = getComputedStyle(el).animationName;
+    el.dataset.leaving = '';
+    // Nothing to play means nothing to wait for: the dialog would only stand there, dead to the touch.
+    if (getComputedStyle(el).animationName === resting) { delete el.dataset.leaving; closeNow(); return; }
     leaving.current = true;
     let done = false;
     const finish = () => {
@@ -96,7 +101,6 @@ export function Modal({ title, children, onClose, wide = false, headless = false
     const onEnd = (event: AnimationEvent) => { if (event.target === el) finish(); };
     const fallback = window.setTimeout(finish, EXIT_FALLBACK_MS);
     el.addEventListener('animationend', onEnd);
-    el.dataset.leaving = '';
   }, [animateExit, closeNow]);
   const latestClose = useRef(close);
   latestClose.current = close;

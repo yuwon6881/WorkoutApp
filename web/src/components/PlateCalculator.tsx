@@ -30,7 +30,7 @@ interface PlateCalculatorProps {
 /// the nearest weights either side, rather than rounding silently.
 export function PlateCalculator(props: PlateCalculatorProps) {
   return (
-    <Modal title="Plate calculator" onClose={props.onClose} className="plate-calculator-sheet" animateExit>
+    <Modal title="Plate calculator" onClose={props.onClose} className="plate-calculator-sheet">
       <PlateCalculatorBody key={props.unit} {...props} />
     </Modal>
   );

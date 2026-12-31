@@ -24,7 +24,7 @@ export function WorkoutDurationModal({
 }: {
   session: Pick<Session, 'startedAt' | 'pausedAt' | 'pausedSeconds'>;
   busy: boolean;
-  onSave: (durationSeconds: number) => Promise<boolean>;
+  onSave: (durationSeconds: number) => Promise<void>;
   onClose: () => void;
 }) {
   const initialSeconds = currentElapsedSeconds(session);
@@ -36,7 +36,7 @@ export function WorkoutDurationModal({
   const hoursRef = useRef<HTMLInputElement>(null);
   const minutesRef = useRef<HTMLInputElement>(null);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     const trimmedHours = hours.trim();
     const trimmedMinutes = minutes.trim();
@@ -62,12 +62,13 @@ export function WorkoutDurationModal({
     }
 
     setError('');
-    if (await onSave(totalSeconds)) onClose();
+    void onSave(totalSeconds);
+    onClose();
   }
 
   return (
     <Modal title="Adjust duration" onClose={onClose} className="workout-duration-dialog">
-      <form className="dialog-form" noValidate onSubmit={event => void submit(event)}>
+      <form className="dialog-form" noValidate onSubmit={submit}>
         <div className="modal-body workout-duration-form">
           <div className="workout-duration-fields">
             <Field

@@ -56,7 +56,8 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
       const next = await action();
       setView(next);
       notify(done);
-      await apply?.(next);
+      // The rest of the app catches up behind; nothing on this page waits for it.
+      void Promise.resolve(apply?.(next)).catch(() => undefined);
       return true;
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'Your gyms were not saved. Please retry.');
