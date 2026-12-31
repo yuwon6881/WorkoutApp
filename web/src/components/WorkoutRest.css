@@ -105,10 +105,9 @@
   overflow: hidden;
 }
 .modal.rest-screen::before { display: none; }
-.modal.rest-screen[open] { animation: rest-screen-open 380ms cubic-bezier(.32, .72, 0, 1); }
-.modal.rest-screen[open][data-leaving] { animation: rest-screen-close 240ms cubic-bezier(.4, 0, .9, .6) forwards; }
-@keyframes rest-screen-open { from { clip-path: inset(calc(100% - 170px) 0 0 0); } to { clip-path: inset(0); } }
-@keyframes rest-screen-close { from { clip-path: inset(0); } to { clip-path: inset(calc(100% - 170px) 0 0 0); } }
+/* It has no scrim: it covers everything, and one behind it would only show, and then snap away, as it folds. */
+.modal.rest-screen[open] { animation: none; }
+.modal.rest-screen[open]::backdrop { background: none; backdrop-filter: none; animation: none; }
 
 .rest-screen-body { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
 .rest-screen-body .rest-face {
@@ -128,7 +127,7 @@
 }
 /* As large as the clock's length allows, so ten minutes and more still fits across.
    Letter spacing also follows the last digit; the same indent before the first keeps the clock centred. */
-.rest-screen-body .rest-dock-value { min-width: 0; font-size: min(220px, 84vw / (var(--rest-chars, 4) * .53)); letter-spacing: -.045em; text-indent: -.045em; }
+.rest-screen-body .rest-dock-value { min-width: 0; font-size: min(220px, 84vw / (var(--rest-chars, 4) * .53)); letter-spacing: -.055em; text-indent: -.055em; transform-origin: 0 0; }
 .rest-screen-body .rest-dock-next { gap: 4px; font-size: 18px; }
 .rest-screen-body .rest-dock-name { font-size: 24px; letter-spacing: -.02em; line-height: 1.2; }
 .rest-screen-body .rest-dock-actions { height: calc(100px + env(safe-area-inset-bottom)); padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
@@ -181,9 +180,36 @@
   .rest-dock-value { font-size: 52px; }
   .rest-face { gap: 12px; }
 }
+
+/* The full screen grows out of the docked bar and folds back into it. useRestFold.ts measures the bar, so
+   the clock travels between its two places and the accent turns from falling to draining sideways. The
+   bar stays live underneath: the screen lands on it as its double and dissolves, and when the dialog goes
+   nothing on the phone changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .modal.rest-screen[data-folds] { --fold: 380ms cubic-bezier(.32, .72, 0, 1); animation: rest-screen-open var(--fold); }
+  .modal.rest-screen[data-folds] .rest-dock-value { animation: rest-clock-open var(--fold); }
+  .modal.rest-screen[data-folds] :is(.rest-dock-next, .rest-screen-fold) { animation: rest-words-open var(--fold); }
+  .modal.rest-screen[data-folds] .rest-dock-actions { animation: rest-buttons-open var(--fold); }
+  .modal.rest-screen[data-folds] .rest-face.lit { animation: rest-level-open var(--fold); }
+
+  .modal.rest-screen[data-folds][data-leaving] { --fold: 320ms cubic-bezier(.32, .72, 0, 1) forwards; animation: rest-screen-close var(--fold); pointer-events: none; }
+  .modal.rest-screen[data-folds][data-leaving] .rest-dock-value { animation: rest-clock-close var(--fold); }
+  .modal.rest-screen[data-folds][data-leaving] :is(.rest-dock-next, .rest-screen-fold) { animation: rest-words-close var(--fold); }
+  .modal.rest-screen[data-folds][data-leaving] .rest-dock-actions { animation: rest-buttons-close var(--fold); }
+  .modal.rest-screen[data-folds][data-leaving] .rest-face.lit { animation: rest-level-close var(--fold); }
+}
+@keyframes rest-screen-open { from { clip-path: inset(var(--bar-inset)); background-color: var(--surface-raised); opacity: 0; } 12% { opacity: 1; } to { clip-path: inset(0); } }
+@keyframes rest-screen-close { from { clip-path: inset(0); } 60% { opacity: 1; animation-timing-function: linear; } to { clip-path: inset(var(--bar-inset)); background-color: var(--surface-raised); opacity: 0; } }
+@keyframes rest-clock-open { from { transform: translate(var(--bar-clock-x), var(--bar-clock-y)) scale(var(--bar-clock-scale)); } }
+@keyframes rest-clock-close { to { transform: translate(var(--bar-clock-x), var(--bar-clock-y)) scale(var(--bar-clock-scale)); } }
+@keyframes rest-words-open { from, 30% { opacity: 0; } }
+@keyframes rest-words-close { 30%, to { opacity: 0; } }
+@keyframes rest-buttons-open { from { transform: translateY(var(--bar-buttons-y)); } }
+@keyframes rest-buttons-close { to { transform: translateY(var(--bar-buttons-y)); } }
+@keyframes rest-level-open { from { clip-path: inset(0 var(--rest-gone, 0%) 0 0); } }
+@keyframes rest-level-close { to { clip-path: inset(0 var(--rest-gone, 0%) 0 0); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .modal.workout-sheet .workout-rest-dock,
-  .modal.rest-screen[open],
-  .modal.rest-screen[open][data-leaving] { animation: none; }
+  .modal.workout-sheet .workout-rest-dock { animation: none; }
   .rest-face.lit { transition: none; }
 }

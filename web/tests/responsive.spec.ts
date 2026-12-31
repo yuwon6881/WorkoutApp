@@ -547,6 +547,8 @@ for (const theme of ['dark', 'light']) {
       await restDock.getByRole('button', { name: 'Show the rest full screen', exact: true }).click();
       const restScreen = page.getByRole('dialog', { name: 'Rest', exact: true });
       await expect(restScreen).toBeVisible();
+      // The clock is on its way up from the bar until the screen has opened.
+      await expect.poll(() => restScreen.evaluate(screen => screen.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation).length)).toBe(0);
       expect(await restScreen.evaluate(clockDrift)).toBeLessThanOrEqual(0.5);
       // The clock stands in the middle, and one of ten minutes or more still fits across the phone.
       const clockSides = await restScreen.locator('.rest-face:not(.lit) .rest-dock-value').evaluate(value => {

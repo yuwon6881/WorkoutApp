@@ -38,6 +38,13 @@ describe('dialogs open over one another', () => {
     expect(drawn([centred(1040, 810), centred(820, 810)])[1]).toEqual({ top: 35, width: 820 });
   });
 
+  it('moves nothing behind a dialog that fills the window, and keeps the order of what it covers', () => {
+    expect(stepBacks([sheet(0), sheet(12)])).toEqual([null, null]);
+    expect(drawn([sheet(0), sheet(51), sheet(51)])).toEqual([
+      { top: 0, width: 390 }, { top: 51, width: 390 }, { top: 41, width: 366 }
+    ]);
+  });
+
   it('never lifts an edge out of the window, however deep the stack', () => {
     const tops = drawn(Array.from({ length: 8 }, () => sheet(51))).map(card => card.top);
     expect(Math.min(...tops)).toBe(6);

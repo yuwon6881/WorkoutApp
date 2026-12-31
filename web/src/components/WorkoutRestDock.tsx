@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { ChevronDown, Maximize2 } from 'lucide-react';
 import { haptic } from '../lib/platform';
 import { remainingRestSeconds, restTimer, type RestState } from '../lib/restTimer';
@@ -9,6 +9,7 @@ import type { NextUp } from '../lib/workoutLogging';
 import type { RestAction } from '../types';
 import { Button } from './ui/Button';
 import { Modal, useModalDismiss } from './ui/Modal';
+import { useRestFold } from './useRestFold';
 import './WorkoutRest.css';
 
 type RestControls = {
@@ -28,6 +29,7 @@ type RestView = { phase: Exclude<RestPhase, 'idle'>; clock: string; share: numbe
 /// for a phone left on the floor, staying that way for the rest of the workout until folded away.
 export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMutate }: RestControls) {
   const [full, setFull] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
   const phase = restPhase(rest, now);
   if (phase === 'idle') return null;
   const view: RestView = {
@@ -37,13 +39,13 @@ export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMuta
 
   return (
     <>
-      <div className={`workout-rest-dock ${phase}`} role="group" aria-label="Rest">
+      <div ref={bar} className={`workout-rest-dock ${phase}`} role="group" aria-label="Rest">
         <RestFace view={view} />
         <Button variant="tertiary" className="rest-dock-expand" aria-label="Show the rest full screen" onClick={() => setFull(true)} />
         {controls}
       </div>
       {full && <Modal title="Rest" headless animateExit className="rest-screen" onClose={() => setFull(false)}>
-        <RestScreen view={view}>{controls}</RestScreen>
+        <RestScreen view={view} bar={bar}>{controls}</RestScreen>
       </Modal>}
     </>
   );
@@ -67,10 +69,12 @@ function RestAdjustButtons({ disabled, onRestMutate }: Pick<RestControls, 'disab
   );
 }
 
-function RestScreen({ view, children }: { view: RestView; children: ReactNode }) {
+function RestScreen({ view, bar, children }: { view: RestView; bar: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const fold = useModalDismiss();
+  const screen = useRef<HTMLDivElement>(null);
+  useRestFold(bar, screen);
   return (
-    <div className={`rest-screen-body ${view.phase}`}>
+    <div ref={screen} className={`rest-screen-body ${view.phase}`}>
       <RestFace view={view} />
       <Button variant="tertiary" className="rest-screen-fold" aria-label="Back to the workout" onClick={() => fold?.()}>
         <ChevronDown size={24} />

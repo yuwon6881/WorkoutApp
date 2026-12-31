@@ -14,6 +14,9 @@ export type StepBack = { rise: number; scale: number };
 /// Front card first. Null leaves a card alone.
 export function stepBacks([front, ...behind]: readonly Card[]): (StepBack | null)[] {
   if (!front) return [];
+  // No edge can show above a dialog that fills the window, such as the full-screen rest. What it covers
+  // keeps its place, or it would be seen moving back as that dialog leaves.
+  if (front.top <= 0) return [null, ...stepBacks(behind)];
   let { top, width: drawn, width: natural } = front;
   return [null, ...behind.map(card => {
     const edge = Math.max(Math.min(NEAREST_TOP, top), top - EDGE);
