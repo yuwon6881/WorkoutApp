@@ -103,6 +103,16 @@ object FakeWorkouts {
     val perSideQuarterLoad = withLastTime("per-side-quarter", "Plate-Loaded Chest Press", 41.25, 10, basis = "per_side")
     val assistedQuarterLoad = withLastTime("assisted-quarter", "Assisted Pull-Up", 22.75, 10, mode = "assistance", model = "full_bodyweight")
 
+    /** A machine this gym has nothing for, so its weight and last time's result are another gym's. */
+    private fun fromOtherGym(id: String, name: String, loadKg: Double, lastKg: Double, lastReps: Int, basis: String = "total") =
+        withLastTime(id, name, loadKg, 4, basis).let { row ->
+            row.copy(prescription = prescription(3, 4, 6, "1"), sets = row.sets.map { set ->
+                set.copy(rir = "1", suggestion = set.suggestion!!.copy(suggestedReps = 4, previousLoadKg = lastKg, previousReps = lastReps, fromOtherGym = true))
+            })
+        }
+    val otherGym = fromOtherGym("other-gym", "Plate-Loaded Chest-Supported Row", 97.5, 110.0, 10)
+    val otherGymPerSide = fromOtherGym("other-gym-per-side", "Plate-Loaded Chest Press", 92.5, 102.25, 12, basis = "per_side")
+
     val session = WorkoutSession(
         id = "session-1", name = "Push Day A — Strength", startedAt = STARTED, revision = 7,
         exercises = listOf(bench, incline, lateral, dips)
@@ -132,6 +142,8 @@ object FakeWorkouts {
             "heavy-quarter" -> heavyQuarterLoad
             "per-side-quarter" -> perSideQuarterLoad
             "assisted-quarter" -> assistedQuarterLoad
+            "other-gym" -> otherGym
+            "other-gym-per-side" -> otherGymPerSide
             else -> null
         }
         val resolvedSession = if (extra != null && session.exercises.none { it.id == extra.id }) {

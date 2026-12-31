@@ -394,7 +394,7 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             title = "Reps",
             value = draft.reps?.toString() ?: "—",
             caption = listOfNotNull(
-                model.set?.suggestion?.previousReps?.takeIf { it > 0 && !model.warmup && !model.manualEntry }?.let { "Last $it" },
+                model.set?.suggestion?.previousReps?.takeIf { it > 0 && !model.warmup && !model.manualEntry }?.let { "${model.previousLabel} $it" },
                 model.targetReps?.let { "Target $it" }
             ).joinToString(" · ").ifEmpty { "reps" },
             canDecrease = (draft.reps ?: MIN_REPS) > MIN_REPS,
@@ -428,7 +428,7 @@ private fun SetFieldAdjuster(field: SetField, model: ActiveSetModel, draft: SetD
             title = "RIR",
             value = draft.rir ?: "—",
             caption = listOfNotNull(
-                model.set?.suggestion?.previousRir?.takeIf { it.isNotBlank() && !model.manualEntry }?.let { "Last $it" },
+                model.set?.suggestion?.previousRir?.takeIf { it.isNotBlank() && !model.manualEntry }?.let { "${model.previousLabel} $it" },
                 model.targetRir?.let { "Target $it" }
             ).joinToString(" · ").ifEmpty { "0 = no reps left" },
             canDecrease = draft.rir != "0",

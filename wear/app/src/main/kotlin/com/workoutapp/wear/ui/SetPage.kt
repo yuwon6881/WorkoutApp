@@ -394,7 +394,7 @@ internal fun setContext(model: ActiveSetModel, unit: String): SetContext? = when
     model.warmup && model.upcomingWorkingLoad != null ->
         SetContext("Working", listOf("${loadTileValue(model, model.upcomingWorkingLoad)} ${loadTileCaption(model, unit)}"))
     !model.warmup && model.previousSummary != null ->
-        SetContext("Last", listOfNotNull(model.previousSummary, model.previousCompact).distinct())
+        SetContext(model.previousLabel, listOfNotNull(model.previousSummary, model.previousCompact, model.previousBare).distinct())
     else -> null
 }
 
@@ -631,7 +631,7 @@ fun loadCaption(model: ActiveSetModel, load: Double?, unit: String): String {
     val context = when {
         model.warmup && model.upcomingWorkingLoad != null ->
             "working ${loadTileValue(model, model.upcomingWorkingLoad)} ${loadTileCaption(model, unit)}"
-        !model.warmup && model.previousCompact != null -> "last ${model.previousCompact}"
+        !model.warmup && model.previousCompact != null -> "${model.previousLabel.lowercase()} ${model.previousCompact}"
         else -> null
     }
     return context?.let { "$withPercent · $it" } ?: withPercent

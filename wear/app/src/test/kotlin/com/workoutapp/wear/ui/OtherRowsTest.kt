@@ -58,6 +58,21 @@ class OtherRowsTest {
     }
 
     @Test
+    fun aWeightTakenFromTodayStillSaysWhereLastTimeWas() {
+        val target = SetPrescription(repMin = 4, repMax = 6, rir = "1")
+        fun start(id: String) = started(id, 97.5, 4, "1", fromOtherGym = true).let {
+            it.copy(suggestion = it.suggestion!!.copy(previousLoadKg = 110.0, previousReps = 10, previousRir = "2"))
+        }
+        val session = WorkoutSession(templateId = "day", exercises = listOf(
+            row("a", target, start("a").logged(120.0, 7, "1")), row("b", target, start("b"))
+        ))
+        val model = activeSetModel(snapshot(session = session, activeExerciseId = "b"))
+        assertEquals(120.0, model.startingLoad!!, 0.0)
+        assertEquals("Other gym", setContext(model, "kg")!!.label)
+        assertEquals("110 kg × 10 · 2 RIR", setContext(model, "kg")!!.values.first())
+    }
+
+    @Test
     fun aChosenWeightAnotherExerciseAndAnotherTechniqueAreLeftAlone() {
         val done = row("a", ten, first("a", ten).logged(20.0, 10, "0"))
         assertNull(aim(done, row("b", ten, first("b", ten).copy(weightKg = 40.0))))

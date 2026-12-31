@@ -97,7 +97,7 @@ fun dragBy(root: View, dx: Float = 0f, dy: Float = 0f) {
 }
 
 private const val DRAG_STEPS = 12
-private const val BOLD_TEXT_ADJUSTMENT = 300
+internal const val BOLD_TEXT_ADJUSTMENT = 300
 
 /** Share of pixels that differ from the screen background, so a screen that fails to draw is caught. */
 private fun drawnFraction(bitmap: Bitmap): Double {

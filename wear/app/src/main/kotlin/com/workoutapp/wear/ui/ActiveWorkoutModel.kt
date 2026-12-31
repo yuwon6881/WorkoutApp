@@ -51,10 +51,17 @@ data class ActiveSetModel(
     val previousSummary: String? = null,
     /** Shorter form of [previousSummary] (weight × reps) for compact screens and adjuster captions. */
     val previousCompact: String? = null,
+    /** Without the unit too, which the load tile already names, for a face with no room for it. */
+    val previousBare: String? = null,
+    /** Last time was at another gym: this one had nothing for the set. */
+    val previousFromOtherGym: Boolean = false,
     /** An empty workout started on the phone has no set yet; exercises are added there, so the watch waits. */
     val awaitingExercises: Boolean = false,
     val manualEntry: Boolean = false
-)
+) {
+    /** Names where last time's figures were lifted, whatever the weight beside them has since been taken from. */
+    val previousLabel: String get() = if (previousFromOtherGym) "Other gym" else "Last"
+}
 
 data class NextUp(
     val exerciseName: String,
@@ -131,9 +138,9 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
     val derivedRir = if (snapshot.trackRir && aim != null) rirFrom(aim.rir, aim.rpe)
         else rirFrom(set?.rir, set?.rpe)
     val upcomingWorkingKg = if (!manual && warmup && loadEditable) upcomingWorkingLoadKg(exercise, snapshot) else null
-    val (prevSummary, prevCompact) = if (!manual && !warmup && !timed) {
+    val previous = if (!manual && !warmup && !timed) {
         previousSetSummary(set?.suggestion, mode, exercise.weightBasis, unit, snapshot.trackRir)
-    } else null to null
+    } else null
 
     return ActiveSetModel(
         exercise = exercise,
@@ -167,8 +174,10 @@ fun activeSetModel(snapshot: WorkoutSnapshot): ActiveSetModel {
         trackRir = snapshot.trackRir,
         availableLoads = availableLoadsFor(exercise, mode, unit),
         upcomingWorkingLoad = upcomingWorkingKg?.let { kgToDisplay(it, unit) },
-        previousSummary = prevSummary,
-        previousCompact = prevCompact,
+        previousSummary = previous?.full,
+        previousCompact = previous?.compact,
+        previousBare = previous?.bare,
+        previousFromOtherGym = set?.suggestion?.fromOtherGym == true,
         awaitingExercises = awaitingExercises(snapshot.session),
         manualEntry = manual
     )
@@ -205,14 +214,17 @@ private fun formatSignedUnitLoad(loadDisplay: Double, mode: String, weightBasis:
     }
 }
 
+/** Last time's result for a set, from the fullest wording to the shortest. */
+private data class PreviousResult(val full: String, val compact: String, val bare: String)
+
 private fun previousSetSummary(
     suggestion: com.workoutapp.wear.data.SetSuggestion?,
     mode: String,
     weightBasis: String,
     unit: String,
     trackRir: Boolean
-): Pair<String?, String?> {
-    suggestion ?: return null to null
+): PreviousResult? {
+    suggestion ?: return null
     val reps = suggestion.previousReps?.takeIf { it > 0 }
     val loadKg = suggestion.previousLoadKg
     val loadPart = when {
@@ -224,11 +236,14 @@ private fun previousSetSummary(
         loadPart != null && reps != null -> "$loadPart × $reps"
         loadPart != null -> loadPart
         reps != null -> plural(reps, "rep")
-        else -> return null to null
+        else -> return null
     }
     val rir = if (trackRir) rirFrom(suggestion.previousRir, suggestion.previousRpe) else null
-    val full = if (rir != null) "$base · $rir RIR" else base
-    return full to base
+    return PreviousResult(
+        full = if (rir != null) "$base · $rir RIR" else base,
+        compact = base,
+        bare = if (loadPart != null && reps != null) "${loadPart.substringBefore(' ')} × $reps" else base
+    )
 }
 
 private fun availableLoadsFor(exercise: WorkoutExercise, mode: String, unit: String): List<Double> {

@@ -34,6 +34,7 @@ class WearScreenshotTest {
         assertCountdownMoves()
         assertCrownTicksOncePerChange { Active(snapshot()) }
         devices.filter { it.id != "tall-review" }.forEach(::assertKeypadTakesEveryTap)
+        devices.forEach { device -> assertLastTimeLineFits(device) { Active(it) } }
         devices.forEach { device ->
             (screens() + OutageScreens.all()).forEach { (name, content) ->
                 val file = renderScreen(device, name, content = content)
@@ -151,8 +152,14 @@ class WearScreenshotTest {
         "34c-active-set-per-side-quarter-load" to { Active(snapshot(activeExerciseId = "per-side-quarter")) },
         "34d-active-set-assisted-quarter-load" to { Active(snapshot(activeExerciseId = "assisted-quarter")) },
         "34e-active-set-pounds-four-figures" to { Active(snapshot(activeExerciseId = "heavy-quarter").let { s -> s.copy(session = s.session.copy(exercises = s.session.exercises.map { e -> if (e.id == "heavy-quarter") e.copy(sets = e.sets.map { it.copy(weightKg = 465.0) }) else e })) }, unit = "lb") },
+        "34f-active-set-other-gym" to { Active(snapshot(activeExerciseId = "other-gym")) },
+        "34g-active-set-other-gym-per-side" to { Active(snapshot(activeExerciseId = "other-gym-per-side")) },
+        "34h-active-set-other-gym-per-side-pounds" to { Active(snapshot(activeExerciseId = "other-gym-per-side"), unit = "lb") },
         "35-adjust-quarter-load" to {
             ValueAdjuster("Load", "102.25", "kg · suggested · last 101 kg × 11", canDecrease = true, onStep = { true }, onDone = {}, destination = { up -> if (up) "102.5" else "102" }, onType = {})
+        },
+        "35d-adjust-other-gym-load" to {
+            ValueAdjuster("Load", "97.5", "kg · suggested · other gym 110 kg × 10", canDecrease = true, onStep = { true }, onDone = {}, destination = { up -> if (up) "100" else "95" }, onType = {})
         },
         "35b-type-quarter-load" to { LoadKeypad("Load", 102.25, "kg", {}, {}) },
         "35c-type-widest-load" to { LoadKeypad("Load", 2204.25, "lb", {}, {}) },

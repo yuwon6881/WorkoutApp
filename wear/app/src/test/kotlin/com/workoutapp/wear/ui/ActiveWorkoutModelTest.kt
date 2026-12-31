@@ -471,7 +471,20 @@ class ActiveWorkoutModelTest {
         val model = activeSetModel(snapshot(session = WorkoutSession(exercises = listOf(row)), activeExerciseId = "row"))
         assertEquals("27.5 kg × 10 · 2 RIR", model.previousSummary)
         assertEquals("27.5 kg × 10", model.previousCompact)
-        assertEquals(SetContext("Last", listOf("27.5 kg × 10 · 2 RIR", "27.5 kg × 10")), setContext(model, "kg"))
+        assertEquals(SetContext("Last", listOf("27.5 kg × 10 · 2 RIR", "27.5 kg × 10", "27.5 × 10")), setContext(model, "kg"))
         assertTrue(loadCaption(model, 28.5, "kg").contains("last 27.5 kg × 10"))
+    }
+
+    @Test
+    fun figuresFromAnotherGymAreNotCalledLast() {
+        val model = activeSetModel(snapshot(activeExerciseId = "other-gym"))
+        assertEquals(97.5, model.startingLoad!!, 0.0)
+        assertEquals(SetContext("Other gym", listOf("110 kg × 10 · 2 RIR", "110 kg × 10", "110 × 10")), setContext(model, "kg"))
+        assertEquals("kg · other gym 110 kg × 10", loadCaption(model, 100.0, "kg"))
+
+        val perSide = activeSetModel(snapshot(activeExerciseId = "other-gym-per-side"))
+        assertEquals(
+            SetContext("Other gym", listOf("102.25 kg/side × 12 · 2 RIR", "102.25 kg/side × 12", "102.25 × 12")), setContext(perSide, "kg")
+        )
     }
 }
