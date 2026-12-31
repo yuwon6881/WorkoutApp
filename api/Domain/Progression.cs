@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Workout.Api.Domain;
@@ -30,6 +31,9 @@ public sealed record SetExposure(
     double? PriorOvershoot = null,
     double? PriorReserve = null)
 {
+    /// The set was done at a gym other than the one being planned for. Read only where that gym has
+    /// nothing to start from, since the same machine differs from one gym to the next.
+    public bool OtherGym { get; init; }
     /// The session exercise row the set belongs to, telling apart two rows of one movement in a session.
     public Guid? SessionExerciseId { get; init; }
     /// The reserve this set must have had, when later sets of the session contradict the one it logged
@@ -89,7 +93,10 @@ public sealed record SetProgressionSuggestion(
     PercentBandLoads? PercentBand = null,
     // The frozen total resistance from that exposure, separate from the weight the lifter entered.
     double? PreviousSystemLoadKg = null,
-    string? PreviousRir = null, double? PreviousRpe = null)
+    string? PreviousRir = null, double? PreviousRpe = null,
+    // The set has nothing to start from at this gym, so it starts from another one's. Sets logged
+    // here today are better evidence than this. Left out of the JSON unless true.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool FromOtherGym = false)
 {
     /// The load came from a heavier later set rather than from this set's own progress. Used only while
     /// a row is planned; it is not stored with the suggestion.

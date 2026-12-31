@@ -46,6 +46,10 @@ describe('progressionChange', () => {
       .toEqual({ kind: 'reps-down', deltaReps: 2 });
   });
 
+  it("claims nothing against another gym's machine", () => {
+    expect(progressionChange(suggestion({ suggestedLoadKg: 97.5, previousLoadKg: 110, fromOtherGym: true }))).toBeNull();
+  });
+
   it('claims nothing without a previous exposure, including suggestions stored before it was recorded', () => {
     expect(progressionChange(null)).toBeNull();
     expect(progressionChange(suggestion({ previousReps: null, previousLoadKg: null }))).toBeNull();

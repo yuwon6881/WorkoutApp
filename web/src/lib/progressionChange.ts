@@ -12,9 +12,9 @@ const SAME_LOAD_KG = 0.01;
 /// Whether a suggestion adds weight, adds reps, repeats or eases off. A load change is the headline
 /// even when the reps drop with it (a heavier load rebuilding from the bottom of the range). With no
 /// previous exposure recorded — a first session, or a suggestion stored before the server kept it —
-/// nothing is claimed.
+/// nothing is claimed, nor against another gym's machine, whose numbers are not this one's.
 export function progressionChange(suggestion: SetProgressionSuggestion | null | undefined, loadIsHelp = false): ProgressionChange | null {
-  if (!suggestion || suggestion.previousReps == null) return null;
+  if (!suggestion || suggestion.previousReps == null || suggestion.fromOtherGym) return null;
   const { suggestedLoadKg: next, previousLoadKg: before } = suggestion;
   // Older bodyweight suggestions could store the previous total in the entered-load field.
   const ambiguousLoad = (suggestion.resistanceMode === 'added' || suggestion.resistanceMode === 'assistance') &&

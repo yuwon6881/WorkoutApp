@@ -66,7 +66,7 @@ public sealed partial class WorkoutService
         var userUnit = account.Unit;
         var info = await progression.LoadInfo([exercise.ExerciseId], ct, userUnit, account, session.GymProfileId);
         var step = exercise.ExerciseId is { } id && info.TryGetValue(id, out var found) ? found.StepKg : Progression.DefaultStep(userUnit);
-        var histories = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct, session.GymProfileId);
+        var histories = await PreviousExposures(exercise.ExerciseId, exercise.NameSnapshot, ct, session.GymProfileId, prescriptions);
         var lastTrained = ProgressionLayoff.Newest(histories.Values.SelectMany(exposures => exposures));
         var oneRepMax = OneRepMaxFor(prescriptions, exercise.LoadModel, exercise.NameSnapshot, histories.Values.SelectMany(rows => rows));
         var workingOrdinal = 0; SetProgressionSuggestion? first = null; SetProgressionSuggestion? straight = null;
@@ -180,7 +180,13 @@ public sealed partial class WorkoutService
             : FollowStraightSets(prescription, straight, own);
     }
 
-    private SetProgressionSuggestion OwnSuggestion(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
+    private static SetProgressionSuggestion OwnSuggestion(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
+        string mode, double step, NutritionContextResult context, string resistanceMode, string loadModel,
+        BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads, DateTime? lastTrained, string exerciseName)
+        => StartedElsewhere(FromHistory(prescription, exposures, mode, step, context, resistanceMode, loadModel, bodyWeight,
+            availableLoads, lastTrained, exerciseName), exposures, loadModel, resistanceMode, exerciseName, availableLoads);
+
+    private static SetProgressionSuggestion FromHistory(SetPrescription prescription, IReadOnlyList<SetExposure> exposures,
         string mode, double step, NutritionContextResult context, string resistanceMode, string loadModel,
         BodyWeightSnapshot? bodyWeight, IReadOnlyList<double>? availableLoads, DateTime? lastTrained, string exerciseName)
     {

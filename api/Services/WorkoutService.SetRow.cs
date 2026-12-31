@@ -160,6 +160,8 @@ public sealed partial class WorkoutService
             return own;
         if (straight.SuggestedLoadKg is null && straight.SuggestedSystemLoadKg is null && own.SuggestedLoadKg is not null)
             return own;
+        // The technique's own load at this gym says more than a straight-set load from another one.
+        if (straight.FromOtherGym && !own.FromOtherGym && own.SuggestedLoadKg is not null) return own;
         return straight with
         {
             SuggestedReps = prescription.RepMin ?? 0,

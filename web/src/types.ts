@@ -66,7 +66,9 @@ export type ProgramEditInput = { name: string; revision: number; days: ProgramEd
 export type SetProgressionSuggestion = { suggestedLoadKg: number | null; suggestedReps: number; reason: string; sourceSessionId: string | null; sourceDate: string | null; progressionMode: string; nutritionContextRevision: number | null; isBodyweightAdjustment: boolean; suggestedSystemLoadKg: number | null; resistanceMode: ResistanceMode; previousLoadKg?: number | null; previousReps?: number | null;
   previousSystemLoadKg?: number | null; previousRir?: string | null; previousRpe?: number | null;
   /** The weights at the ends and middle of a printed %1RM band; absent for any other set. */
-  percentBand?: PercentBandLoads | null };
+  percentBand?: PercentBandLoads | null;
+  /** This gym had nothing for the set, so it starts from another gym's sets; what is logged here today counts for more. */
+  fromOtherGym?: boolean };
 export type PercentBandLoads = { lowerKg: number; middleKg: number; upperKg: number };
 export type LoggedSet = { id: string; position: number; weightKg: number | null; reps: number | null; durationSeconds?: number | null; rpe: number | null; done: boolean; warmup: boolean; workingSetOrdinal?: number | null; resistanceMode?: ResistanceMode; systemLoadKg?: number | null; suggestion?: SetProgressionSuggestion | null; isPr?: boolean; estimated1RmKg?: number | null; rir?: string | null; prKind?: 'e1rm' | 'reps' | 'both' | null; prReps?: number | null; prHeaviest?: boolean; prLongest?: boolean };
 /// What the server suggested for this exercise when the workout started, and why. Every figure

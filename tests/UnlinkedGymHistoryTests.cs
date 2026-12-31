@@ -4,13 +4,13 @@ using Xunit;
 namespace Workout.Tests;
 
 /// An exercise the program never linked to the library still names its equipment: a cable row
-/// logged at home must not set the hotel's cable stack, while a goblet squat carries everywhere.
+/// logged at home only starts the hotel's cable stack off, while a goblet squat carries everywhere.
 public sealed class UnlinkedGymHistoryTests
 {
     private static GymProfileService Gyms(Harness h) => new(h.Db);
 
     [Fact]
-    public async Task Unlinked_machine_history_stays_at_its_gym_and_free_weights_carry()
+    public async Task Unlinked_machine_history_only_starts_another_gym_off_and_free_weights_carry()
     {
         await using var h = await Harness.Create();
         await h.SignIn();
@@ -27,9 +27,21 @@ public sealed class UnlinkedGymHistoryTests
         var hotel = (await Gyms(h).Create(new("Hotel"), default)).Profiles.Single(x => x.Name == "Hotel").Id;
         await Gyms(h).Activate(hotel, default);
         var away = await h.Workouts.Start(template.Id, null, default);
-        Assert.Null(away.Exercises.Single(e => e.Name == "Seated cable row").Sets[0].Suggestion?.SourceSessionId);
-        Assert.Equal(first.Id, away.Exercises.Single(e => e.Name == "Goblet squat").Sets[0].Suggestion?.SourceSessionId);
-        await h.Workouts.Discard(away.Id, default);
+        var row = away.Exercises.Single(e => e.Name == "Seated cable row").Sets[0].Suggestion!;
+        Assert.Equal(first.Id, row.SourceSessionId);
+        Assert.True(row.FromOtherGym);
+        var squat = away.Exercises.Single(e => e.Name == "Goblet squat").Sets[0].Suggestion!;
+        Assert.Equal(first.Id, squat.SourceSessionId);
+        Assert.False(squat.FromOtherGym);
+        await h.Workouts.Save(away.Id, new SessionInput(null, away.Exercises.Select(e =>
+            new SessionExerciseInput(null, e.Name, null, e.Prescription, [new SetInput(30, 12, 8, true, Id: e.Sets[0].Id)], Id: e.Id)).ToList(),
+            away.Revision, null), default);
+        await h.Workouts.Finish(away.Id, null, default);
+        var again = await h.Workouts.Start(template.Id, null, default);
+        var stack = again.Exercises.Single(e => e.Name == "Seated cable row").Sets[0].Suggestion!;
+        Assert.Equal(away.Id, stack.SourceSessionId);
+        Assert.False(stack.FromOtherGym);
+        await h.Workouts.Discard(again.Id, default);
 
         await Gyms(h).Activate(home, default);
         var back = await h.Workouts.Start(template.Id, null, default);

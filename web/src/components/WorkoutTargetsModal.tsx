@@ -7,7 +7,7 @@ import { isTimedExercise, showTimedTarget } from '../lib/setDuration';
 import { setTarget } from '../lib/setTarget';
 import { percentagePrescription } from '../lib/oneRepMax';
 import { fixedLoadNote, loadEntryFor } from '../lib/resistanceVariant';
-import { formatTargetDate, shortTargetReason } from '../lib/targetReason';
+import { formatTargetDate, targetCue } from '../lib/targetReason';
 import { Figure } from './ui/Figure';
 import { Modal } from './ui/Modal';
 import { Skeleton } from './ui/Skeleton';
@@ -105,7 +105,7 @@ export function WorkoutTargetsView({ exercise, unit, trackRir, previousSets, pre
               ? (basisResult ? shortDate : null)
               : (basisMatchesLast ? shortDate : null);
             const cue = !(compactBodyweightNote && suggestion?.isBodyweightAdjustment)
-              ? shortTargetReason(suggestion?.reason)
+              ? targetCue(suggestion)
               : null;
 
             const percentage = percentagePrescription(p.loadText, p.notes);

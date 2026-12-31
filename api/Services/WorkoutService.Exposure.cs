@@ -10,9 +10,9 @@ public sealed partial class WorkoutService
     /// working-set ordinal, matching catalog id or normalized unresolved name. Warm-ups are
     /// excluded before legacy ordinals are assigned.
     public async Task<Dictionary<int, List<SetExposure>>> PreviousExposures(Guid? exerciseId, string name, CancellationToken ct,
-        Guid? gymProfileId = null)
+        Guid? gymProfileId = null, IReadOnlyList<SetPrescription>? plan = null)
     {
-        var batch = await PreviousExposuresBatch([(exerciseId, name)], ct, gymProfileId);
+        var batch = await PreviousExposuresBatch([new(exerciseId, name, plan)], ct, gymProfileId);
         var key = (exerciseId, exerciseId is null ? CatalogService.Normalize(name) : "");
         return batch.GetValueOrDefault(key) ?? [];
     }
@@ -20,15 +20,20 @@ public sealed partial class WorkoutService
     /// The most recent sessions each exercise's history reads, matching the per-ordinal cap below.
     private const int ExposureSessions = 30;
 
+    /// A movement whose history is read, and the sets it is read for.
+    private sealed record HistoryRequest(Guid? ExerciseId, string Name, IReadOnlyList<SetPrescription>? Plan = null);
+
     /// Loads all planned exercise histories with a bounded set of database reads. Only exercise
     /// rows holding a completed working set are history: a slot left in the program but skipped,
     /// or a row in a workout where the movement was not done, must not push real sets out of the
-    /// thirty sessions read. Machines and cables read only workouts done at the workout's own gym,
-    /// or at the gym in use when no workout names one.
+    /// thirty sessions read. Machines and cables read the workouts done at the workout's own gym, or
+    /// at the gym in use when no workout names one, and start from another gym only where that one
+    /// has nothing to start a planned set from (`WorkoutService.OtherGymHistory.cs`).
     private async Task<Dictionary<(Guid? ExerciseId, string NameKey), Dictionary<int, List<SetExposure>>>> PreviousExposuresBatch(
-        IEnumerable<(Guid? ExerciseId, string Name)> requested, CancellationToken ct, Guid? gymProfileId = null)
+        IEnumerable<HistoryRequest> requested, CancellationToken ct, Guid? gymProfileId = null)
     {
-        var requests = requested.Select(x => (x.ExerciseId, NameKey: CatalogService.Normalize(x.Name))).Distinct().ToList();
+        var planned = requested.ToLookup(x => (x.ExerciseId, NameKey: CatalogService.Normalize(x.Name)), x => x.Plan);
+        var requests = planned.Select(x => x.Key).ToList();
         if (requests.Count == 0) return [];
         var ids = requests.Where(x => x.ExerciseId is not null).Select(x => x.ExerciseId!.Value).Distinct().ToList();
         var names = requests.Where(x => x.ExerciseId is null).Select(x => x.NameKey).ToHashSet(StringComparer.Ordinal);
@@ -40,10 +45,12 @@ public sealed partial class WorkoutService
             })
             .Where(x => db.Sets.Any(s => s.SessionExerciseId == x.Id && s.Done && !s.Warmup));
         var matches = new List<PreviousExposureMatch>();
+        var scoped = ids.Count == 0 ? [] : await GymScopedIds(ids, ct);
+        // An unlinked machine or cable exercise, named as one, is held to its gym like a linked one.
+        var scopedNames = names.Where(GymScopedHistory.AppliesToName).ToHashSet(StringComparer.Ordinal);
+        var gym = scoped.Count == 0 && scopedNames.Count == 0 ? null : gymProfileId ?? await GymProfiles.ActiveId(db, ct);
         if (ids.Count > 0)
         {
-            var scoped = await GymScopedIds(ids, ct);
-            var gym = scoped.Count == 0 ? null : gymProfileId ?? await GymProfiles.ActiveId(db, ct);
             await AddCatalogMatches(matches, [.. ids.Where(id => !scoped.Contains(id))], query, ct);
             // With no gym there is no machine history to match; a null filter would read the
             // workouts of deleted gyms instead.
@@ -51,7 +58,22 @@ public sealed partial class WorkoutService
                 await AddCatalogMatches(matches, [.. ids.Where(scoped.Contains)], query.Where(x => x.GymProfileId == activeGym), ct);
         }
         if (names.Count > 0)
-            await AddNameMatches(matches, names, query, gymProfileId, ct);
+            await AddNameMatches(matches, names, scopedNames, query, gym, ct);
+        var histories = await ReadExposures(matches, ct);
+        var unstarted = requests
+            .Where(key => key.ExerciseId is { } id ? scoped.Contains(id) : scopedNames.Contains(key.NameKey))
+            .Select(key => (key.ExerciseId, NameKey: key.ExerciseId is null ? key.NameKey : "", Plans: planned[key]))
+            .Where(request => NeedsAnotherGym(histories.GetValueOrDefault((request.ExerciseId, request.NameKey)), request.Plans))
+            .Select(request => (request.ExerciseId, request.NameKey)).Distinct().ToList();
+        if (unstarted.Count > 0) await AddOtherGymHistory(histories, unstarted, query, gym, ct);
+        return histories;
+    }
+
+    /// Every completed working set of the matched exercise rows, newest session first, by the place it
+    /// held among its row's working sets.
+    private async Task<Dictionary<(Guid? ExerciseId, string NameKey), Dictionary<int, List<SetExposure>>>> ReadExposures(
+        List<PreviousExposureMatch> matches, CancellationToken ct)
+    {
         var matchIds = matches.Select(x => (Guid)x.Id).ToList();
         if (matchIds.Count == 0) return [];
         var sets = await db.Sets.AsNoTracking().Where(s => matchIds.Contains(s.SessionExerciseId) && s.Done && !s.Warmup)
@@ -135,12 +157,10 @@ public sealed partial class WorkoutService
     /// in SQL. Instead of judging a fixed recent window of every unlinked exercise (where sixty
     /// other entries, or another gym's, hid an exercise's whole history), page back through a
     /// narrow projection until each requested name has its thirty sessions or history runs out.
-    private async Task AddNameMatches(List<PreviousExposureMatch> matches, HashSet<string> names, IQueryable<ExposureRow> query,
-        Guid? gymProfileId, CancellationToken ct)
+    /// Names in <paramref name="heldToGym"/> count only rows done at <paramref name="gym"/>.
+    private static async Task AddNameMatches(List<PreviousExposureMatch> matches, HashSet<string> names, HashSet<string> heldToGym,
+        IQueryable<ExposureRow> query, Guid? gym, CancellationToken ct)
     {
-        // An unlinked machine or cable exercise, named as one, is held to its gym like a linked one.
-        var scopedNames = names.Where(GymScopedHistory.AppliesToName).ToHashSet(StringComparer.Ordinal);
-        var nameGym = scopedNames.Count == 0 ? null : gymProfileId ?? await GymProfiles.ActiveId(db, ct);
         var found = names.ToDictionary(name => name, _ => new List<Guid>(), StringComparer.Ordinal);
         var selectedIds = new List<Guid>();
         const int page = 500;
@@ -153,7 +173,7 @@ public sealed partial class WorkoutService
             {
                 var key = CatalogService.Normalize(row.NameSnapshot);
                 if (!found.TryGetValue(key, out var sessions)) continue;
-                if (scopedNames.Contains(key) && (nameGym is not { } gymId || row.GymProfileId != gymId)) continue;
+                if (heldToGym.Contains(key) && (gym is not { } gymId || row.GymProfileId != gymId)) continue;
                 if (!sessions.Contains(row.SessionId))
                 {
                     // Rows arrive newest session first, so a full list has already kept every row
@@ -191,7 +211,7 @@ public sealed partial class WorkoutService
     }
 
     private static PreviousExposureMatch Match(ExposureRow x)
-        => new(x.Id, x.SessionId, x.ExerciseId, x.NameSnapshot, x.PrescriptionJson, x.Position, x.FinishedAt);
+        => new(x.Id, x.SessionId, x.ExerciseId, x.NameSnapshot, x.PrescriptionJson, x.Position, x.FinishedAt, x.GymProfileId);
 
     private async Task<HashSet<Guid>> GymScopedIds(List<Guid> ids, CancellationToken ct)
     {
@@ -226,5 +246,5 @@ public sealed partial class WorkoutService
     }
 
     private sealed record PreviousExposureMatch(Guid Id, Guid SessionId, Guid? ExerciseId, string NameSnapshot,
-        string PrescriptionJson, int Position, DateTime? FinishedAt);
+        string PrescriptionJson, int Position, DateTime? FinishedAt, Guid? GymProfileId);
 }

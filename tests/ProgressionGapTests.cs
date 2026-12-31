@@ -61,6 +61,18 @@ public sealed class ProgressionGapTests
         Assert.Equal(8, result.SuggestedReps);
     }
 
+    /// Neither blank nor heavier than what was last lifted.
+    [Theory]
+    [InlineData(5, 130)]
+    [InlineData(24, 110)]
+    [InlineData(40, 97.5)]
+    public void Fewer_reps_after_time_away_always_start_from_a_weight(int daysAgo, double expected)
+    {
+        var result = Suggest(4, 6, "1", [Exposure(110, 10, "2", daysAgo: daysAgo, min: 10, max: 10, targetRir: "3")]);
+        Assert.Equal(expected, result.SuggestedLoadKg);
+        Assert.Equal(4, result.SuggestedReps);
+    }
+
     [Fact]
     public void A_long_layoff_retargets_before_reducing_the_heavy_day_load()
     {
