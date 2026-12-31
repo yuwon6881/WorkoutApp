@@ -109,6 +109,7 @@ A rest that reaches the server after the workout was paused is held at its full 
 While a workout is open the app stays in front after the screen times out, so it is there again on waking:
 - With always-on display on, `AmbientScreen` shows the time, the exercise and when the rest ends, redrawn about once a minute. The normal screen stays underneath, so a half-entered set is kept.
 - Wear OS moves an app without an ongoing activity behind the watch face about a minute after the screen dims. The ongoing activity is a notification, so it needs the notification permission: the watch asks once when a workout opens, and Overview keeps an **Allow notifications** button until it is granted. Granting it during a workout puts the chip up at once.
+- A watch can wake with the app in view but not resumed until the crown is pressed. Whatever belongs to a visible page (the rest, hold and workout seconds, the pairing code, the wait for the phone's changes) therefore runs from the moment the app is on screen (`ON_SCREEN` in `WearWorkoutApp.kt`), and stops when the screen dims or goes off. `LiveClockTest.kt` checks each case.
 - Pressing the crown still leaves the app. The watch-face chip returns to it.
 
 ## Rest wake lock lifecycle
