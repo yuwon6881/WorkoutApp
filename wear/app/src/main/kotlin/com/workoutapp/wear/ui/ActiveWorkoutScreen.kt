@@ -151,7 +151,7 @@ fun ActiveWorkoutScreen(
     // Read afresh whenever it starts, so a new rest never first shows the time of the clock's last run.
     var tickedNowMs by remember(needsSecondTick, tickAnchorMs) { mutableLongStateOf(System.currentTimeMillis()) }
     // Refresh synchronously on ON_START/ON_RESUME before the first waking frame is drawn; waiting
-    // for repeatOnLifecycle(RESUMED) leaves the pre-sleep second on screen until the coroutine runs.
+    // for repeatOnLifecycle leaves the pre-sleep second on screen until the coroutine runs.
     // Keyed like tickedNowMs: a new anchor makes a new state, and the observer must write that one.
     DisposableEffect(needsSecondTick, lifecycleOwner, tickAnchorMs) {
         if (!needsSecondTick) return@DisposableEffect onDispose {}
@@ -165,7 +165,7 @@ fun ActiveWorkoutScreen(
     }
     LaunchedEffect(needsSecondTick, lifecycleOwner, tickAnchorMs) {
         if (!needsSecondTick) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(ON_SCREEN) {
             while (true) {
                 val now = System.currentTimeMillis()
                 tickedNowMs = now

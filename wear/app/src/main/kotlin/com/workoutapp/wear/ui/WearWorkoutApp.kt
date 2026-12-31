@@ -99,7 +99,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     // runs its own scoped clock only when a rest countdown, timed hold, or elapsed clock is visible.
     LaunchedEffect(lifecycleOwner, ambient, pairingCode) {
         if (ambient || pairingCode == null) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(ON_SCREEN) {
             while (true) {
                 nowEpochMs = System.currentTimeMillis()
                 delay(nextTickDelay(nowEpochMs, 0L))
@@ -109,12 +109,12 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
 
     val effectiveRootNowMs = if (ambient) remember(ambientTick) { System.currentTimeMillis() } else nowEpochMs
 
-    // The server is asked on resume and then holds each next question until something changes, so a set,
+    // The server is asked once the app is on screen and then holds each next question until something changes, so a set,
     // rest or pause on the phone shows on the wrist as soon as it is saved. While the screen is dimmed
     // the workout service does the waiting.
     LaunchedEffect(lifecycleOwner, ambient) {
         if (ambient) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(ON_SCREEN) {
             repository.screenSeen()
             var waitFailures = 0
             try {
@@ -164,10 +164,11 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
         }
     }
 
-    LaunchedEffect(pairingCode, lifecycleOwner) {
+    LaunchedEffect(pairingCode, lifecycleOwner, ambient) {
+        if (ambient) return@LaunchedEffect
         codeOffline = false
         if (pairingCode == null) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(ON_SCREEN) {
             while (true) {
                 // The API allows one status check every three seconds per address; stay under it.
                 delay(PAIRING_POLL_MS)
@@ -246,7 +247,7 @@ fun WearWorkoutApp(notificationsAllowed: Boolean, ambientTick: Int?, onAskNotifi
     LaunchedEffect(notice, lifecycleOwner, ambient) {
         // The dimmed screen lies over the notice while the app still counts as in front.
         if (notice == null || ambient) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(ON_SCREEN) {
             delay(NOTICE_VISIBLE_MS)
             repository.clearNotice()
         }
@@ -469,6 +470,14 @@ internal fun syncResultMessage(outcome: SyncOutcome): String = when {
     outcome.finished -> "Workout saved in WorkoutApp."
     else -> "All changes synced."
 }
+
+/**
+ * From when what belongs to a visible page runs: the live seconds, the wait for the phone's changes, a notice's time
+ * on screen. A watch can wake with the app in view but not resumed until its crown is pressed, so waiting for RESUMED
+ * left a countdown standing still in front of the lifter. A screen that goes off stops the app, which is below this,
+ * and the dimmed always-on screen is told apart by its own signal.
+ */
+internal val ON_SCREEN = Lifecycle.State.STARTED
 
 /** Each rest tap moves the countdown by this much, matching the phone and Android notification. */
 private const val REST_ADJUST_SECONDS = 30
