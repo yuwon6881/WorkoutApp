@@ -2,9 +2,9 @@ name: Android
 
 on:
   push:
-    branches: [master]
+    branches: [master, check/weight-suggestions]
   pull_request:
-    branches: [master]
+    branches: [master, check/weight-suggestions]
   workflow_dispatch:
 
 permissions:
