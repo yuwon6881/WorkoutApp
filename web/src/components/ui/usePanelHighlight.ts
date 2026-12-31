@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { glideTo } from '../../lib/glide';
+import { boxWithin, glideTo } from '../../lib/glide';
 import { useReducedMotion } from './Motion';
 
 const GLIDE_MS = 190;
@@ -21,8 +21,7 @@ export function usePanelHighlight(scrollRef: RefObject<HTMLElement | null>, acti
       fill.toggleAttribute('data-shown', Boolean(row));
       if (!row) { shown.current = false; return; }
       fill.toggleAttribute('data-destructive', row.classList.contains('ui-menu-item-destructive'));
-      const box = { left: row.offsetLeft, top: row.offsetTop, width: row.offsetWidth, height: row.offsetHeight };
-      glideTo(fill, box, shown.current && !reduced ? GLIDE_MS : null);
+      glideTo(fill, boxWithin(scroller, row), shown.current && !reduced ? GLIDE_MS : null);
       shown.current = true;
     };
     const focused = () => {

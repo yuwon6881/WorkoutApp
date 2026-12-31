@@ -20,6 +20,17 @@ export function stretched(from: MarkerBox, to: MarkerBox): MarkerBox {
   return { left, top, width, height };
 }
 
+/** Where `item` lies inside its positioned `container`, by layout alone, so nothing that is animating
+ *  shifts it. A section between the two is what the item's own offsets count from, so its place is added. */
+export function boxWithin(container: HTMLElement, item: HTMLElement): MarkerBox {
+  let { offsetLeft: left, offsetTop: top } = item;
+  for (let section = item.offsetParent as HTMLElement | null; section && section !== container; section = section.offsetParent as HTMLElement | null) {
+    left += section.offsetLeft + section.clientLeft;
+    top += section.offsetTop + section.clientTop;
+  }
+  return { left, top, width: item.offsetWidth, height: item.offsetHeight };
+}
+
 const styleOf = (box: MarkerBox) => ({
   width: `${box.width}px`, height: `${box.height}px`, transform: `translate(${box.left}px, ${box.top}px)`
 });

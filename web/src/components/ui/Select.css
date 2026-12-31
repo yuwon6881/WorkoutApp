@@ -112,7 +112,9 @@
 }
 .custom-select-item.selected .custom-select-box { border-color: var(--accent); background: var(--accent); }
 
-.custom-select-group { padding-top: 6px; }
+/* Above the panel's fill as a whole, like the rows in it: a section is one layer while it slides in,
+   and the fill would otherwise hide the chosen row until it had arrived. */
+.custom-select-group { position: relative; z-index: 1; padding-top: 6px; }
 .custom-select-group:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--float-border); }
 .custom-select-heading {
   padding: 6px 8px 4px;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stretched } from './glide';
+import { boxWithin, stretched } from './glide';
 
 const tab = (left: number, width = 80) => ({ left, top: 0, width, height: 36 });
 
@@ -29,5 +29,21 @@ describe('stretched', () => {
     const middle = stretched({ left: 6, top: 0, width: 200, height: 36 }, { left: 6, top: 111, width: 200, height: 36 });
     expect(middle).toMatchObject({ left: 6, width: 200 });
     expect(middle.height).toBeGreaterThan(36);
+  });
+});
+
+describe('boxWithin', () => {
+  const placed = (left: number, top: number, offsetParent: unknown = null, border = 0) => ({
+    offsetLeft: left, offsetTop: top, offsetWidth: 374, offsetHeight: 52, clientLeft: 0, clientTop: border, offsetParent
+  }) as HTMLElement;
+  const list = placed(0, 43, placed(0, 0));
+
+  it('takes a row straight from the list it counts from', () => {
+    expect(boxWithin(list, placed(8, 55, list))).toEqual({ left: 8, top: 55, width: 374, height: 52 });
+  });
+
+  it('adds the place of a section, edge included, that the row counts from instead', () => {
+    const section = placed(8, 113, list, 1);
+    expect(boxWithin(list, placed(0, 406, section))).toEqual({ left: 8, top: 520, width: 374, height: 52 });
   });
 });
