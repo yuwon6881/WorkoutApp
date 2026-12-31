@@ -4,9 +4,11 @@ import { isTimedExercise } from './setDuration';
 import { effortPatch, effortValue, isUnplannedWorkout, loadIsEditable } from './workoutDraft';
 import { setKind, type SetKind } from './workoutSetTypes';
 import { isPercentLoad, isRelativePercentLoad } from './oneRepMax';
-import { hasOpenReps, hasStartingTarget } from './setTarget';
+import { hasStartingTarget } from './setTarget';
 import { openSetLoad } from './liveOpenSets';
-import { withEmptyLoadsFilled, type CopiedLoadsLog } from './emptyLoadFill';
+import { withEmptyLoadsFilled, withLoadsFromOtherRows, type CopiedLoadsLog } from './emptyLoadFill';
+import { closestResult, isSameMovement, kindsWithoutOwnStart, resultsInOtherRows, type RowResult } from './otherRows';
+import { repPlan, targetReserve } from './repPlan';
 import { markTyped, typedEffort, typedLoadOrReps, type ManualFieldsLog } from './fillProvenance';
 import { aimedInputs, carriedDeviation, deviationTrend, loadAxisFor, type Deviation, type FilledInputs, type LoadGrid, type RepPlan } from './liveAdjustmentAim';
 
@@ -14,13 +16,13 @@ export type { FilledInputs, LoadGrid } from './liveAdjustmentAim';
 
 import { exerciseLoadGrid } from './exerciseLoadGrid';
 
-export { exerciseLoadGrid };
+export { exerciseLoadGrid, targetReserve };
 
 export type FilledInputsLog = Map<string, FilledInputs>;
 export type { CopiedLoadsLog } from './emptyLoadFill';
 
-/** A result edit, the following straight-set adjustments and the loads copied into empty later sets
- * form one draft change. */
+/** A result edit, the following straight-set adjustments, the loads copied into empty later sets and the
+ * same movement's other row form one draft change. */
 export function withLoggedSetEdit(draft: Session, ei: number, si: number, patch: Partial<LoggedSet>,
   catalog: Exercise[], unit: Unit, trackRir: boolean, filled: FilledInputsLog, copied: CopiedLoadsLog = new Map(), loadGrid?: LoadGrid,
   manual: ManualFieldsLog = new Map()): Session | null {
@@ -34,19 +36,20 @@ export function withLoggedSetEdit(draft: Session, ei: number, si: number, patch:
   const isResult = patch.done === true || unlogged || 'weightKg' in patch || 'reps' in patch || 'rpe' in patch || 'rir' in patch;
   if (!isResult || isUnplannedWorkout(draft)) return edited;
   const adjusted = withLiveAdjustment(edited, ei, si, loadGrid ?? exerciseLoadGrid(exercise, catalog, unit), trackRir, filled, copied, unlogged, manual);
-  return withEmptyLoadsFilled(adjusted, ei, si, copied, manual);
+  return withOtherRowsAimed(withEmptyLoadsFilled(adjusted, ei, si, copied, manual), ei, catalog, unit, trackRir, filled, copied, manual);
 }
 
-const DEFAULT_RESERVE = 2;
-
-/// The reserve a program aims for, read the way the server does: the printed reserve (a range or a
-/// floor counts by its harder end), else 10 − RPE, else the default the logger names.
-export function targetReserve(plan: SetPrescription | undefined): number {
-  const text = plan?.rir?.trim();
-  if (text === '5+') return 5;
-  const range = text?.match(/^(\d+(?:\.\d+)?)\s*(?:(?:-|–|—|to)\s*(\d+(?:\.\d+)?)|\+)?$/i);
-  if (range) return Math.min(Number(range[1]), range[2] === undefined ? Infinity : Number(range[2]));
-  return plan?.targetRpe != null ? Math.max(0, 10 - plan.targetRpe) : DEFAULT_RESERVE;
+/// When a movement has another row in the workout with nothing of its own to go by at this gym, that
+/// row's untouched sets follow what this one now shows. A row with its own history is left to it.
+export function withOtherRowsAimed(draft: Session, ei: number, catalog: Exercise[], unit: Unit, trackRir: boolean,
+  filled: FilledInputsLog, copied: CopiedLoadsLog, manual: ManualFieldsLog): Session {
+  const source = draft.exercises[ei];
+  if (!source || isUnplannedWorkout(draft)) return draft;
+  return draft.exercises.reduce((current, row, index) => {
+    if (index === ei || !isSameMovement(row, source) || !kindsWithoutOwnStart(row, manual).size) return current;
+    const aimed = withLiveAdjustment(current, index, null, exerciseLoadGrid(row, catalog, unit), trackRir, filled, copied, false, manual, false);
+    return withLoadsFromOtherRows(aimed, index, copied, manual);
+  }, draft);
 }
 
 const inputsOf = (set: LoggedSet): FilledInputs => ({
@@ -98,14 +101,6 @@ export function isUntouchedAutoSet(
 }
 
 
-/// The rep range a straight working set aims for, null when it states no rep count to steer by
-/// (an AMRAP set's stored one-rep bound is a placeholder, not a target).
-function repPlan(plan: SetPrescription | undefined): RepPlan | null {
-  if (!plan || plan.warmup || plan.repMin == null || plan.repMin <= 0 || hasOpenReps(plan)) return null;
-  const high = plan.repMax != null && plan.repMax >= plan.repMin ? plan.repMax : plan.repMin;
-  return { low: plan.repMin, high, goal: targetReserve(plan) };
-}
-
 /// The weight actually moved for an entered load, used to compare a set lifted at another load
 /// with its plan: the entry itself, or the session's frozen bodyweight plus added load or minus
 /// assistance. Null when the load says nothing (plain bodyweight, reps-only, or no bodyweight).
@@ -145,6 +140,17 @@ const steerable = (exercise: SessionExercise, index: number) => !exercise.sets[i
 /// that set's target reserve, and the reps to failure the two come to.
 type FirstResult = { weightKg: number | null; reps: number; toFailure: number };
 
+/// A first result read from a logged set, and how many reps it had left over beyond that reading. A set
+/// for as many reps as possible has no range to hold the reading in.
+function resultOf({ set, plan }: RowResult, reading: Reading): { first: FirstResult; surplus: number } | null {
+  const target = repPlan(plan);
+  const goal = target?.goal ?? targetReserve(plan);
+  const toFailure = repsToFailureAtPlan(set, set.weightKg, goal, reading);
+  if (toFailure === null) return null;
+  const reps = target ? clampReps(Math.round(toFailure - goal), target) : Math.max(1, Math.round(toFailure - goal));
+  return { first: { weightKg: set.weightKg, reps, toFailure: reps + goal }, surplus: toFailure - reps - goal };
+}
+
 /// For a movement with no history, each kind's first logged set stands in for the server's prefill.
 /// Only kinds where no set has history get one, so a set added to a movement with history never steers it.
 function firstTimeBaselines(exercise: SessionExercise, reading: Reading): Map<SetKind, FirstResult> {
@@ -155,12 +161,9 @@ function firstTimeBaselines(exercise: SessionExercise, reading: Reading): Map<Se
     const plan = exercise.prescription[index];
     const kind = setKind(set, plan);
     if (baseInputs(set, plan, reading.trackRir)) { withHistory.add(kind); return; }
-    const target = repPlan(plan);
-    if (firsts.has(kind) || !set.done || !target) return;
-    const toFailure = repsToFailureAtPlan(set, set.weightKg, target.goal, reading);
-    if (toFailure === null) return;
-    const reps = clampReps(Math.round(toFailure - target.goal), target);
-    firsts.set(kind, { weightKg: set.weightKg, reps, toFailure: reps + target.goal });
+    if (firsts.has(kind) || !set.done || !repPlan(plan)) return;
+    const result = resultOf({ set, plan }, reading);
+    if (result) firsts.set(kind, result.first);
   });
   withHistory.forEach(kind => firsts.delete(kind));
   return firsts;
@@ -216,7 +219,9 @@ function loggedDeviations(exercise: SessionExercise, reading: Reading, baselines
 /// a fade from, are left alone, as is a set the lifter has typed into. A movement with no history
 /// starts from its first logged set: the sets after it take its load and the reps that leave their
 /// own target reserve, and later sets steer from it as they would from a prefill, filling only sets that
-/// are still blank (or hold a load copied into them, or this adjustment's last fill).
+/// are still blank (or hold a load copied into them, or this adjustment's last fill). A row with nothing
+/// of its own at this gym (`otherRows.ts`) starts the same way from the set logged in the movement's other
+/// row that was planned most like it, until a set of its own is logged.
 export function withLiveAdjustment(
   draft: Session, exerciseIndex: number, setIndex: number | null, grid: LoadGrid, trackRir: boolean, filled: FilledInputsLog,
   copied: CopiedLoadsLog = new Map(), unlogged = false, manual: ManualFieldsLog = new Map(), regrid = setIndex === null
@@ -238,6 +243,14 @@ export function withLiveAdjustment(
   const baselines = firstTimeBaselines(exercise, reading);
   const deviations = loggedDeviations(exercise, reading, baselines);
   const trends = new Map([...deviations].map(([kind, list]) => [kind, deviationTrend(list)]));
+  const unstarted = kindsWithoutOwnStart(exercise, manual);
+  const fromOtherRow = (kind: SetKind, plan: SetPrescription | undefined, target: RepPlan | null) => {
+    if (!target || !unstarted.has(kind) || isPercentLoad(plan?.loadText, plan?.notes)) return null;
+    const readable = resultsInOtherRows(draft.exercises, exerciseIndex, kind)
+      .filter(({ set }) => (set.reps ?? 0) > 0 && (entry !== 'external' || set.weightKg !== null));
+    const closest = closestResult(readable, target);
+    return closest && resultOf(closest, reading);
+  };
 
   let changed = false;
   const places = new Map<SetKind, number>();
@@ -254,8 +267,9 @@ export function withLiveAdjustment(
     const target = repPlan(plan);
     const prefill = baseInputs(set, plan, trackRir);
     if (isRelativePercentLoad(plan?.loadText, plan?.notes) || (!prefill && isPercentLoad(plan?.loadText, plan?.notes))) return;
-    const first = baselines.get(kind);
-    const base = baseFor(set, plan, first, trackRir);
+    const other = fromOtherRow(kind, plan, target);
+    const first = other?.first ?? baselines.get(kind);
+    const base = other ? atReserve(other.first.weightKg, other.first.reps, plan, trackRir) : baseFor(set, plan, first, trackRir);
     const current = inputsOf(set);
     const lastFilled = filled.get(set.id);
     if (!target && prefill) {
@@ -289,6 +303,8 @@ export function withLiveAdjustment(
     if (last) {
       const projected = countedOn(base.reps, target, first) + carriedDeviation(last.reps) + (trends.get(kind) ?? 0) * (place - last.position);
       next = aimedInputs(base, target, projected, axisFor(base.weightKg), trackRir);
+    } else if (other) {
+      next = aimedInputs(base, target, countedOn(base.reps, target, first) + carriedDeviation(other.surplus), axisFor(base.weightKg), trackRir);
     } else {
       next = kind === 'straight' || kind === 'pause' || kind === 'tempo' ? base : followStraightLoad(exercise, sets, index, base, trackRir);
     }

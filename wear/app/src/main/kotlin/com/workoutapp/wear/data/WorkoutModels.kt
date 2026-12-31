@@ -63,7 +63,9 @@ data class WorkoutExercise(
     val trackingMode: String = "reps",
     val weightBasis: String = "total",
     val loadStepKg: Double? = null,
-    val availableLoadsKg: List<Double>? = null
+    val availableLoadsKg: List<Double>? = null,
+    /** The library exercise, shared by two rows of one movement; null for a written name. */
+    val exerciseId: String? = null
 )
 
 data class SetPrescription(
@@ -92,7 +94,9 @@ data class SetSuggestion(
     val previousSystemLoadKg: Double? = null,
     val previousRir: String? = null,
     val previousRpe: Double? = null,
-    val reason: String? = null
+    val reason: String? = null,
+    /** This gym had nothing for the set, so it starts from another gym's sets. */
+    val fromOtherGym: Boolean = false
 )
 
 data class WorkoutSet(

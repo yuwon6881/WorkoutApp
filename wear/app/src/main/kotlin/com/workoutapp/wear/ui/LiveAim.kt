@@ -19,7 +19,8 @@ data class AimedInputs(val weightKg: Double?, val reps: Int?, val rpe: Double?, 
  * reps and reserve closest to its target. A drop set, myo-rep or partials set with none of its kind
  * logged follows the straight set before it (pause and tempo sets keep their own load), and so does a
  * set for as many reps as possible that starts at that set's load.
- * A movement with no history steers from its first logged set.
+ * A movement with no history steers from its first logged set, and a row with nothing of its own at this
+ * gym from the set logged in the movement's other row that was planned most like it ([OtherRows]).
  *
  * The phone tracks which inputs its own fill wrote; the watch cannot, so here a set is the app's to
  * move only while it still holds the server's prefill (or, with no history, is still blank). A set
@@ -29,7 +30,9 @@ data class AimedInputs(val weightKg: Double?, val reps: Int?, val rpe: Double?, 
  * are sent only when the lifter logs that set.
  */
 object LiveAim {
-    fun aimedSets(exercise: WorkoutExercise, trackRir: Boolean, referenceKg: Double?, unit: String): Map<Int, AimedInputs> {
+    fun aimedSets(
+        exercise: WorkoutExercise, trackRir: Boolean, referenceKg: Double?, unit: String, others: List<WorkoutExercise> = emptyList()
+    ): Map<Int, AimedInputs> {
         if (exercise.trackingMode == "duration") return emptyMap()
         val externalAssisted = exercise.loadModel == "external" && loadIsHelp(exercise.loadModel, null, exercise.name)
         val entry = if (externalAssisted) "none" else resolveLoadEntry(exercise, null, false)
@@ -38,6 +41,12 @@ object LiveAim {
         val baselines = firstTimeBaselines(exercise, reading)
         val deviations = loggedDeviations(exercise, reading, baselines)
         val trends = deviations.mapValues { (_, list) -> deviationTrend(list) }
+        fun fromOtherRow(kind: String, plan: SetPrescription?, target: RepPlan?): SetReading? {
+            if (target == null || others.isEmpty() || isPercentLoad(plan) || !OtherRows.hasNoOwnStart(exercise, kind)) return null
+            val readable = OtherRows.results(others, kind)
+                .filter { (it.set.reps ?: 0) > 0 && (entry != "external" || it.set.weightKg != null) }
+            return OtherRows.closest(readable, target)?.let { resultOf(it.set, it.plan, reading) }
+        }
 
         val aimed = mutableMapOf<Int, AimedInputs>()
         val current = exercise.sets.map(::inputsOf).toMutableList()
@@ -52,10 +61,12 @@ object LiveAim {
             val target = repPlan(plan)
             val prefill = baseInputs(set, plan, trackRir)
             if (isRelativePercentLoad(plan) || (prefill == null && isPercentLoad(plan))) return@forEachIndexed
-            val first = baselines[kind]
-            val base = baseFor(set, plan, first, trackRir)
+            val other = fromOtherRow(kind, plan, target)
+            val first = other?.first ?: baselines[kind]
+            val base = if (other != null) atReserve(other.first.weightKg, other.first.reps, plan, trackRir) else baseFor(set, plan, first, trackRir)
             if (target == null && prefill != null) {
-                openSetLoad(exercise, current, index)?.let { load ->
+                val otherLoad = if (set.reps == null && sameLoad(set.weightKg, prefill.weightKg)) OtherRows.loadFor(exercise, index, others) else null
+                (otherLoad ?: openSetLoad(exercise, current, index))?.let { load ->
                     current[index] = current[index].copy(weightKg = load)
                     aimed[index] = current[index]
                 }
@@ -69,6 +80,8 @@ object LiveAim {
                 val projected = countedOn(base.reps, target, first) + carriedDeviation(last.reps) +
                     (trends[kind] ?: 0.0) * (place - last.position)
                 aimedInputs(base, target, projected, axis, trackRir)
+            } else if (other != null) {
+                aimedInputs(base, target, countedOn(base.reps, target, first) + carriedDeviation(other.surplus), axis, trackRir)
             } else if (kind == STRAIGHT || kind == PAUSE || kind == TEMPO) {
                 base
             } else {
@@ -127,12 +140,6 @@ object LiveAim {
     private fun holds(current: AimedInputs, fill: AimedInputs) =
         sameInputs(current, fill) || (sameLoadAndReps(current, fill) && current.rpe == null && current.rir == null)
 
-    private fun hasStartingTarget(set: WorkoutSet, plan: SetPrescription?): Boolean {
-        val suggestion = set.suggestion ?: return false
-        return suggestion.sourceSessionId != null || suggestion.sourceDate != null ||
-            (suggestion.suggestedLoadKg != null && isPercentLoad(plan))
-    }
-
     private fun baseInputs(set: WorkoutSet, plan: SetPrescription?, trackRir: Boolean): AimedInputs? {
         val suggestion = set.suggestion ?: return null
         if (!hasStartingTarget(set, plan)) return null
@@ -145,7 +152,7 @@ object LiveAim {
         return AimedInputs(weightKg, reps, effort?.first, effort?.second)
     }
 
-    private fun repPlan(plan: SetPrescription?): RepPlan? {
+    internal fun repPlan(plan: SetPrescription?): RepPlan? {
         if (plan == null || plan.warmup || plan.repMin <= 0 || hasOpenReps(plan)) return null
         val high = if (plan.repMax >= plan.repMin) plan.repMax else plan.repMin
         return RepPlan(plan.repMin, high, targetReserve(plan))
@@ -198,6 +205,18 @@ object LiveAim {
     /** What a movement's first logged set showed: its load, the reps there that leave its target reserve, and the reps to failure they come to. */
     private data class FirstResult(val weightKg: Double?, val reps: Int, val toFailure: Double)
 
+    /** A first result read from a logged set, and how many reps it had left over beyond that reading. */
+    private data class SetReading(val first: FirstResult, val surplus: Double)
+
+    /** A set for as many reps as possible has no range to hold the reading in. */
+    private fun resultOf(set: WorkoutSet, plan: SetPrescription?, reading: Reading): SetReading? {
+        val target = repPlan(plan)
+        val goal = target?.goal ?: targetReserve(plan)
+        val toFailure = repsToFailureAtPlan(set, set.weightKg, goal, reading) ?: return null
+        val reps = if (target != null) clampReps(jsRound(toFailure - goal), target) else max(1, jsRound(toFailure - goal))
+        return SetReading(FirstResult(set.weightKg, reps, reps + goal), toFailure - reps - goal)
+    }
+
     private fun firstTimeBaselines(exercise: WorkoutExercise, reading: Reading): Map<String, FirstResult> {
         val withHistory = mutableSetOf<String>()
         val firsts = mutableMapOf<String, FirstResult>()
@@ -209,11 +228,8 @@ object LiveAim {
                 withHistory += kind
                 return@forEachIndexed
             }
-            val target = repPlan(plan)
-            if (kind in firsts || !set.done || target == null) return@forEachIndexed
-            val toFailure = repsToFailureAtPlan(set, set.weightKg, target.goal, reading) ?: return@forEachIndexed
-            val reps = clampReps(jsRound(toFailure - target.goal), target)
-            firsts[kind] = FirstResult(set.weightKg, reps, reps + target.goal)
+            if (kind in firsts || !set.done || repPlan(plan) == null) return@forEachIndexed
+            firsts[kind] = resultOf(set, plan, reading)?.first ?: return@forEachIndexed
         }
         withHistory.forEach { firsts.remove(it) }
         return firsts

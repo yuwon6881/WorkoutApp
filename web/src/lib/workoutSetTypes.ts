@@ -1,6 +1,6 @@
 import type { LoggedSet, Session, SessionExercise, SetPrescription } from '../types';
 import type { AmrapTargetsLog } from './fillProvenance';
-import { targetReserve } from './liveAdjustment';
+import { targetReserve } from './repPlan';
 import { isTimedExercise } from './setDuration';
 import { nearbyEffort } from './setEditing';
 import { applySetType, getSetType, hasOpenReps, setTypeOptions, type SetType } from './setTypes';

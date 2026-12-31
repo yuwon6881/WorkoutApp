@@ -1,4 +1,6 @@
 import type { LoggedSet, Session } from '../types';
+import { closestResult, kindsWithoutOwnStart, resultsInOtherRows } from './otherRows';
+import { repPlan } from './repPlan';
 import { validateLoggedWeight } from './validation';
 import { loadEntryFor } from './resistanceVariant';
 import { loadIsEditable } from './workoutDraft';
@@ -39,6 +41,35 @@ export function withEmptyLoadsFilled(draft: Session, exerciseIndex: number, setI
     const previous = copied.get(set.id);
     const ours = set.weightKg === null || (previous !== undefined && sameLoad(previous, set.weightKg));
     if (!ours || (set.weightKg !== null && sameLoad(set.weightKg, load))) return set;
+    copied.set(set.id, load);
+    changed = true;
+    return { ...set, weightKg: load };
+  });
+  if (!changed) return draft;
+  return { ...draft, exercises: draft.exercises.map((item, index) => index === exerciseIndex ? { ...item, sets } : item) };
+}
+
+/**
+ * The same for a row with nothing of its own at this gym: a set still without a load, such as one for as
+ * many reps as possible or a loaded hold, takes the load of the set logged in the movement's other row
+ * that was planned most like it. A load taken from another gym gives way to it too.
+ */
+export function withLoadsFromOtherRows(draft: Session, exerciseIndex: number, copied: CopiedLoadsLog, manual: ManualFieldsLog = new Map()): Session {
+  const exercise = draft.exercises[exerciseIndex];
+  if (!exercise || !loadIsEditable(exercise) || loadEntryFor(exercise) === 'none') return draft;
+  const unstarted = kindsWithoutOwnStart(exercise, manual);
+  let changed = false;
+  const sets: LoggedSet[] = exercise.sets.map((set, index) => {
+    const plan = exercise.prescription[index];
+    const kind = setKind(set, plan);
+    if (set.done || !unstarted.has(kind) || isPercentLoad(plan?.loadText, plan?.notes) || isRelativePercentLoad(plan?.loadText, plan?.notes)) return set;
+    const previous = copied.get(set.id);
+    const elsewhere = set.suggestion?.fromOtherGym && set.reps === null ? set.suggestion.suggestedLoadKg : null;
+    const ours = set.weightKg === null || [previous, elsewhere].some(load => load != null && sameLoad(load, set.weightKg!));
+    if (!ours) return set;
+    const results = resultsInOtherRows(draft.exercises, exerciseIndex, kind).filter(result => result.set.weightKg !== null);
+    const load = closestResult(results, repPlan(plan))?.set.weightKg ?? null;
+    if (load === null || (set.weightKg !== null && sameLoad(set.weightKg, load))) return set;
     copied.set(set.id, load);
     changed = true;
     return { ...set, weightKg: load };

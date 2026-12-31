@@ -136,6 +136,8 @@ object SyncMergePolicy {
                 exercise.copy(
                     loadStepKg = null,
                     availableLoadsKg = null,
+                    // Absent from a copy an older build saved; a swap changes the name as well.
+                    exerciseId = null,
                     sets = exercise.sets.map { set -> if (set.done) set else open[set.id] ?: set }
                 )
             }
