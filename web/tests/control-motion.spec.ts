@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { withOpenWorkout } from './openWorkout';
 
 // How the shared controls move. Everything else in the suite runs with motion reduced.
 test.use({ reducedMotion: 'no-preference' });
@@ -52,22 +53,46 @@ test('nothing sinks for someone who asked for less motion', async ({ page }) => 
   await page.mouse.up();
 });
 
+/// The panel's one fill lies exactly over a row.
+const fillCovers = (list: Locator, row: Locator) => expect.poll(async () => {
+  const [over, under] = [await list.locator('.floating-panel-highlight').boundingBox(), await row.boundingBox()];
+  return (['x', 'y', 'width', 'height'] as const).every(side => Math.abs(over![side] - under![side]) < 1);
+}).toBe(true);
+
 test('one fill follows the pointed-at row of a dropdown and lands on it exactly', async ({ page }) => {
   await openExercises(page);
   await page.getByRole('button', { name: 'Filter exercise category' }).click();
   const list = page.getByRole('listbox', { name: 'Filter exercise category' });
-  const fill = list.locator('.floating-panel-highlight');
   await expect(list).toBeVisible();
-  const covers = (row: Locator) => expect.poll(async () => {
-    const [over, under] = [await fill.boundingBox(), await row.boundingBox()];
-    return Math.abs(over!.y - under!.y) < 1 && Math.abs(over!.height - under!.height) < 1 && Math.abs(over!.width - under!.width) < 1;
-  }).toBe(true);
 
-  await covers(list.getByRole('option', { selected: true }));
+  await fillCovers(list, list.getByRole('option', { selected: true }));
   await list.getByRole('option').nth(3).hover();
-  await covers(list.getByRole('option').nth(3));
+  await fillCovers(list, list.getByRole('option').nth(3));
   await page.keyboard.press('ArrowUp');
-  await covers(list.getByRole('option').nth(2));
+  await fillCovers(list, list.getByRole('option').nth(2));
+});
+
+test('the fill opens on the chosen row of a list in sections, which slide in as it opens', { tag: '@phone' }, async ({ page }, info) => {
+  await withOpenWorkout(page, info.project.name, async ({ press }) => {
+    const chip = page.getByRole('button', { name: `Set type for ${press} set 1: ` });
+    const list = page.getByRole('listbox', { name: `Set type for ${press} set 1: ` });
+    const row = (name: string) => list.getByRole('option', { name, exact: true });
+    await chip.click();
+    await fillCovers(list, row('Normal set'));
+    await row('Tempo set').click();
+    await expect(list).toHaveCount(0);
+
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await chip.click();
+      await expect(row('Tempo set')).toHaveAttribute('aria-selected', 'true');
+      await fillCovers(list, row('Tempo set'));
+      await page.keyboard.press('ArrowUp');
+      await fillCovers(list, row('Pause set'));
+      await page.keyboard.press('Escape');
+      await expect(list).toHaveCount(0);
+    }
+  });
 });
 
 test('a menu opened with the pointer offers no row until one is pointed at or reached by key', async ({ page }) => {
