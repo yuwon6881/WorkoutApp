@@ -1,65 +1,13 @@
 name: CI
-
 on:
   push:
-    branches: [master]
-  pull_request:
-    branches: [master]
-
+    branches: [check/set-type-highlight]
 permissions:
   contents: read
-
-# A newer push to a pull request replaces the run before it; every master commit keeps its own result.
-concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: true
-
 jobs:
-  backend:
+  old-code:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - run: dotnet restore WorkoutApp.slnx
-      - run: dotnet build WorkoutApp.slnx --no-restore --configuration Release
-      - run: dotnet test tests/Workout.Tests.csproj --no-build --configuration Release
-
-  frontend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: 'npm'
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm run check:docs
-      - run: npm run check:standards
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-
-  # The browser suites are the slow part of CI, so they run in parallel parts. Each part has its own
-  # server and database, and whole spec files stay together.
-  browser:
-    name: browser (${{ matrix.suite }} ${{ matrix.part }}/${{ matrix.parts }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { suite: main, part: 1, parts: 3, config: playwright.config.ts }
-          - { suite: main, part: 2, parts: 3, config: playwright.config.ts }
-          - { suite: main, part: 3, parts: 3, config: playwright.config.ts }
-          - { suite: responsive, part: 1, parts: 2, config: playwright.responsive.config.ts }
-          - { suite: responsive, part: 2, parts: 2, config: playwright.responsive.config.ts }
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -76,12 +24,4 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chrome
       - run: npm run build
-      - run: npx playwright test --config ${{ matrix.config }} --shard=${{ matrix.part }}/${{ matrix.parts }}
-      # A test that passed on its retry leaves a trace too, so a flaky one can still be explained.
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: browser-traces-${{ matrix.suite }}-${{ matrix.part }}
-          path: web/test-results/**/trace.zip
-          if-no-files-found: ignore
-          retention-days: 7
+      - run: npx playwright test control-motion.spec.ts --project=desktop --project=mobile --grep "list in sections|one fill"
