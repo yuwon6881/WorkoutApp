@@ -60,7 +60,7 @@ internal static class PrescriptionProgression
 
         if (source?.Reps is not { } actual || load is null && !repsOnly)
             return Result(null, min ?? 0, repsOnly ? "No comparable completed set found for this target. Log actual reps and effort."
-                : "No comparable completed set found for this target. Check the gym, set number and technique. Enter the load you actually use.");
+                : "No comparable completed set found for this target. Check the set number and technique. Enter the load you actually use.");
 
         var reserve = ProgressionEvidence.Reserve(source);
         var lower = min ?? actual;
@@ -77,9 +77,13 @@ internal static class PrescriptionProgression
             var heldReps = repsChanged ? lower : Math.Min(actual, upper);
             if (away < ProgressionLayoff.ReduceDays)
             {
+                // A new target the last load is light enough for starts at that load: the heavier one its
+                // reps would allow waits until the lifter is back at it.
                 if (repsChanged)
                     return Easier(trainedThrough!, load, heldReps, away.Value)
-                        ?? Result(null, lower, $"Back after {away} days away with a different rep target: choose a load for the new target.");
+                        ?? (trainedThrough!.SuggestedLoadKg is null
+                            ? Result(null, lower, $"Back after {away} days away with a different rep target: choose a load for the new target.")
+                            : Result(load, lower, $"Back after {away} days away with a different rep target: keep your last load before going heavier."));
                 return Easier(trainedThrough!, load, heldReps, away.Value)
                     ?? Result(load, heldReps, $"Back after {away} days away: repeat your last session before progressing.", rebuilding);
             }

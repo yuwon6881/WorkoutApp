@@ -265,7 +265,7 @@ public sealed class GymProfileTests
     }
 
     [Fact]
-    public async Task Machine_progression_reads_only_the_same_gym_while_free_weights_share_history()
+    public async Task Machine_progression_keeps_to_its_gym_once_done_there_while_free_weights_share_history()
     {
         await using var h = await Harness.Create();
         await h.SignIn();
@@ -285,8 +285,11 @@ public sealed class GymProfileTests
         var hotel = (await Gyms(h).Create(new("Hotel"), default)).Profiles.Single(x => x.Name == "Hotel").Id;
         await Gyms(h).Activate(hotel, default);
 
-        Assert.Null(await StartingLoad(h, pressDay));
+        // Never done here, it starts where home left off; its first sets here then replace that.
+        Assert.Equal(homePress, await StartingLoad(h, pressDay));
         Assert.Equal(homeCurl, await StartingLoad(h, curlDay));
+        await LogAndFinish(h, pressDay, press, 40);
+        Assert.InRange((await StartingLoad(h, pressDay))!.Value, 40, 50);
 
         await Gyms(h).Activate(home, default);
         Assert.Equal(homePress, await StartingLoad(h, pressDay));

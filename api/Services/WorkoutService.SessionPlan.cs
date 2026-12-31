@@ -18,7 +18,8 @@ public sealed partial class WorkoutService
         var names = await templates.CatalogNames(planned.Select(p => p.ExerciseId), ct);
         var info = await progression.LoadInfo(planned.Select(p => p.ExerciseId), ct, userUnit, account, session.GymProfileId);
         var models = await catalog.LoadModelsFor(planned.Select(p => p.ExerciseId), ct);
-        var histories = await PreviousExposuresBatch(planned.Select(p => (p.ExerciseId, p.SourceName)), ct, session.GymProfileId);
+        var histories = await PreviousExposuresBatch(planned.Select(p => new HistoryRequest(p.ExerciseId, p.SourceName,
+            Json.Read<List<SetPrescription>>(p.SetsJson))), ct, session.GymProfileId);
         var timed = await CatalogService.TrackingModesFor(db, planned.Select(p => p.ExerciseId), ct);
         foreach (var plan in planned)
         {

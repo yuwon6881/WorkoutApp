@@ -1,3 +1,5 @@
+import type { SetProgressionSuggestion } from '../types';
+
 /// Turns a verbose server progression explanation into a crisp few-word cue for the Targets view,
 /// keeping the full explanation available on hover without filling a mobile card with prose.
 export function shortTargetReason(reason: string | null | undefined): string | null {
@@ -27,6 +29,11 @@ export function shortTargetReason(reason: string | null | undefined): string | n
 
   if (text.length <= 28 && !text.includes('. ')) return text.replace(/\.$/, '');
   return null;
+}
+
+/// The cue over a set's target. A start taken from another gym says that first, whatever was then done with it.
+export function targetCue(suggestion: Pick<SetProgressionSuggestion, 'reason' | 'fromOtherGym'> | null | undefined): string | null {
+  return suggestion?.fromOtherGym ? 'From another gym' : shortTargetReason(suggestion?.reason);
 }
 
 /// Formats a target reference date concisely for mobile cards: "5 Oct" in the current year,
