@@ -4,12 +4,14 @@ import type { MuscleBalanceRow, MuscleBalanceView as MuscleBalanceData } from '.
 import { ApiError, api } from '../lib/api';
 import { viewReadCache } from '../lib/viewReadCache';
 import { useServerOffline } from '../lib/viewReadScope';
+import { replacingShown } from '../lib/serverWait';
 import { formatSets, orderBreakdownGroups, peakSets, RANGES } from '../lib/muscleBalance';
 import { MUSCLE_BREAKDOWN_NOTE } from '../lib/muscleBreakdownNote';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { OfflineMessage } from './ui/OfflineMessage';
 import { Select } from './ui/Select';
+import { UpdatingLine } from './ui/UpdatingLine';
 import { MotionPanel } from './ui/Motion';
 import { BodyMap, MuscleDetail } from './BodyMap';
 import { MuscleBreakdownGroup } from './MuscleBreakdownGroup';
@@ -91,7 +93,8 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
     setLoading(!cached);
     setError('');
 
-    api.muscleBalance(range, timeZone, controller.signal)
+    const read = api.muscleBalance(range, timeZone, controller.signal);
+    (cached ? replacingShown(read) : read)
       .then(next => {
         if (controller.signal.aborted || id !== requestId.current) return;
         if (cacheKey) viewReadCache.set(cacheKey, refreshKey ?? '', next);
@@ -182,6 +185,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
 
           <div className="muscle-balance-main-grid">
             <section className="panel muscle-balance-map-panel" aria-busy={loading}>
+              <UpdatingLine />
               <div className="section-heading muscle-balance-section-heading">
                 <h2>Anatomy map</h2>
                 {/* The key sits above the figure so it is read first, even when the map fills the screen. */}
@@ -210,6 +214,7 @@ export function MuscleBalanceView({ accountId = '', timeZone, onExercise, refres
             </section>
 
             <section className="panel muscle-breakdown-panel" aria-labelledby="muscle-breakdown-heading">
+              <UpdatingLine />
               <div className="section-heading muscle-breakdown-heading">
                 <div>
                   <h2 id="muscle-breakdown-heading">Muscle breakdown</h2>

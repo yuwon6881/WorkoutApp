@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Play } from 'lucide-react';
 import { Button } from './ui/Button';
+import { UpdatingLine } from './ui/UpdatingLine';
 import { HeroTitle } from './HeroTitle';
 import { WorkoutFigure } from './WorkoutFigure';
 
@@ -31,6 +32,7 @@ export function PlannedWorkoutHero({ name, eyebrow, counts, muscles, plan, onSta
 }) {
   return (
     <section className="panel next-workout-hero is-planned" aria-label="Next planned workout">
+      <UpdatingLine />
       <div className="hero-layout">
         <div className="hero-head">
           <div className="hero-eyebrow">{eyebrow}</div>

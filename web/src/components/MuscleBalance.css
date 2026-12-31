@@ -58,6 +58,7 @@
 
 .muscle-balance-loading{display:grid;gap:20px;min-width:0}
 .muscle-balance-map-panel{
+  position:relative;
   display:flex;
   flex-direction:column;
   gap:14px;
@@ -130,6 +131,7 @@
 
 /* Muscle breakdown panel */
 .muscle-breakdown-panel {
+  position: relative;
   container-type: inline-size;
   display: flex;
   flex-direction: column;

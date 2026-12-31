@@ -3,6 +3,7 @@ import type { WorkoutActivityItem } from '../types';
 import { api } from '../lib/api';
 import { localDate, weekDays } from '../lib/training';
 import { viewReadCache } from '../lib/viewReadCache';
+import { replacingShown } from '../lib/serverWait';
 
 /// How long the calendar must stand still before a week the loaded window does not cover is read.
 /// Flicking through weeks asks the server for nothing, so a fast run of swipes stays smooth.
@@ -62,7 +63,8 @@ export function useCalendarActivity({ offset, accountId, activeWorkoutId, refres
     if (viewReadCache.fresh(key, refreshKey)) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      api.activity(from, to, controller.signal)
+      const read = api.activity(from, to, controller.signal);
+      (snapshot ? replacingShown(read) : read)
         .then(items => {
           if (controller.signal.aborted) return;
           viewReadCache.set(key, refreshKey, items);

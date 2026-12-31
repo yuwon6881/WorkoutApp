@@ -3,6 +3,7 @@ import { ArrowRight, History, Trash2, Trophy } from 'lucide-react';
 import type { HistoryPage, HistorySummaryPage, Session, Unit } from '../types';
 import { viewReadCache } from '../lib/viewReadCache';
 import { useServerOffline } from '../lib/viewReadScope';
+import { replacingShown } from '../lib/serverWait';
 import { ApiError, api } from '../lib/api';
 import { forgetSessionDetail, prefetchSessionDetail, readCachedSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView, viewReady } from '../app/lazyViews';
@@ -86,7 +87,8 @@ export function WorkoutHistory({
         setLoading(!offline);
       }
       if (unconfirmed || viewReadCache.fresh(readKey, refreshKey)) return () => active.abort();
-      api.historySummaries(null, null, active.signal).then(next => {
+      const read = api.historySummaries(null, null, active.signal);
+      (snapshot ? replacingShown(read) : read).then(next => {
         if (active.signal.aborted || generation !== epoch.current) return;
         viewReadCache.set(readKey, refreshKey, next);
         setPage({ total: next.total ?? next.sessions.length, page: 0, size: 20, sessions: next.sessions });

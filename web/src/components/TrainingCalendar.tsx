@@ -12,6 +12,7 @@ import { useCalendarActivity } from './useCalendarActivity';
 import { calendarWeekLabel, calendarWeekRange, calendarWeekRelative, calendarWeekTotals, type CalendarWeekSummary } from '../lib/calendarWeekSummary';
 import { ProgressStats } from './ProgressPanels';
 import {InlineError} from './ui/InlineError';
+import { UpdatingLine } from './ui/UpdatingLine';
 import { useServerOffline } from '../lib/viewReadScope';
 
 const loadMonthSheet = () => import('./CalendarMonthSheet');
@@ -81,6 +82,7 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
 
   return (
     <section className="panel training-calendar-card" aria-label="Training calendar">
+      <UpdatingLine />
       <div className="calendar-card-header">
         <ProgramWeekCompletion program={program} />
       </div>

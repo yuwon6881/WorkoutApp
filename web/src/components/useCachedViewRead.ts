@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { viewReadCache } from '../lib/viewReadCache';
 import { useViewReadCanFetch, useViewReadScope } from '../lib/viewReadScope';
+import { replacingShown } from '../lib/serverWait';
 
 /** A changed account/generation cannot render or publish an older request, including one that
  * finishes after cancellation. Cached responses hydrate from the account-scoped read cache
@@ -25,6 +26,9 @@ export function useCachedViewRead<T>(key: string, version: string | number,
     ? state
     : { identity, value: cached, error: '', loading: enabled && canFetch && cached === undefined };
 
+  const shown = useRef(false);
+  shown.current = current.value !== undefined;
+
   const refresh = useCallback(async () => {
     if (!enabled || !canFetch || latest.current !== identity) return;
     controller.current?.abort();
@@ -35,7 +39,8 @@ export function useCachedViewRead<T>(key: string, version: string | number,
       return { identity, value: preserved, error: '', loading: preserved === undefined };
     });
     try {
-      const value = await loader.current(active.signal);
+      const read = loader.current(active.signal);
+      const value = await (shown.current ? replacingShown(read) : read);
       if (active.signal.aborted || latest.current !== identity) return;
       if (scope) viewReadCache.set(cacheKey, version, value);
       setState({ identity, value, error: '', loading: false });

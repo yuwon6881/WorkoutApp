@@ -23,6 +23,7 @@ import { clearRecentExerciseSetsCache } from '../components/useRecentExerciseSet
 import { resolveSessionFocus } from '../lib/workoutFocus';
 import { retireCurrentPushDevice, sameRecoveryState, shellBootstrap, signInFailed } from './appHelpers';
 import { useReload } from './useReload';
+import { replacingShown } from '../lib/serverWait';
 import { useConnection, useReconnect } from './useConnection';
 
 // Running set stopwatches exist only once a workout has loaded their module, so clearing them
@@ -315,7 +316,7 @@ export function useApp(): AppState {
     }
   }, [queue, confirmDevice, recoveryStore, openAroundWorkout]);
 
-  const { reload, reloadAfterChange } = useReload(load);
+  const { reload, reloadAfterChange } = useReload(load, () => currentData.current !== null);
   const reconnect = useReconnect({ online, waiting: !signedOut && !loading && (offline || !data), queue, reload,
     reopening: () => fromDevice.current || recoveryStore.getSnapshot()?.pendingStart !== undefined });
 
@@ -342,7 +343,7 @@ export function useApp(): AppState {
             loadedResources: { ...current.loadedResources, [resource]: true } } : current);
         })().finally(() => { if (resourcesInFlight.current.get(resource) === flight) resourcesInFlight.current.delete(resource); });
         resourcesInFlight.current.set(resource, flight);
-        return flight;
+        return currentData.current?.loadedResources?.[resource] ? replacingShown(flight) : flight;
       }));
     } catch (failure) {
       // A view with no connection says so itself (App.tsx).

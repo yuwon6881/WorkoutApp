@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Button } from './ui/Button';
 import { HeroTitle } from './HeroTitle';
 import { InlineError } from './ui/InlineError';
+import { UpdatingLine } from './ui/UpdatingLine';
 import './NextWorkoutHero.css';
 
 interface HeroStatusCardProps {
@@ -39,6 +40,7 @@ export function HeroStatusCard({
 }: HeroStatusCardProps) {
   return (
     <section className={`panel next-workout-hero ${variant ?? ''}`.trim()} aria-label={ariaLabel}>
+      <UpdatingLine />
       <div className="hero-eyebrow">
         <span className={`hero-status-pill ${statusClass}`.trim()}>
           {statusLabel}

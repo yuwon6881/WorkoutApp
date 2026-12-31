@@ -1,6 +1,7 @@
 /* Overview's week (TrainingCalendar.tsx): the program week and its pips, a plain bar naming the week,
    the seven days, and the week's totals. One card at most: the days and totals sit straight on it. */
 .panel.training-calendar-card {
+  position: relative;
   container-type: inline-size;
   display: flex;
   flex-direction: column;

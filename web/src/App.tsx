@@ -28,8 +28,7 @@ import { hasUnresolvedRecovery } from './lib/workoutRecoveryComparison';
 import { Button } from './components/ui/Button';
 import { OfflineMessage } from './components/ui/OfflineMessage';
 import { LiftLoader } from './components/ui/LiftLoader';
-import { OfflineStatus } from './components/OfflineStatus';
-import { SaveStatus } from './components/SaveStatus';
+import { ServerStatus } from './components/ServerStatus';
 import { ShellBanners } from './components/ShellBanners';
 import { MotionScene } from './components/ui/Motion';
 import './components/BottomNav.css';
@@ -77,7 +76,6 @@ export default function App() {
   const appUpdate = useAppUpdate();
   // Offline takes the save status's place in the top bar: nothing is being saved meanwhile.
   const saveIndicator = useSaveIndicator(status);
-  const showSaveStatus = !offline && saveIndicator !== 'hidden';
   const [training, setTraining] = useState(false);
   const neededResources: AppResource[] = tab === 'program' ? ['catalog', 'programs', 'templates']
     : tab === 'exercises' ? ['catalog'] : [];
@@ -368,7 +366,7 @@ export default function App() {
     }
   }
 
-  return <>{restTimerDriver}<AppContexts app={app}><div className="app-shell">
+  return <>{restTimerDriver}<AppContexts app={app} refreshing={pullToRefresh.refreshing}><div className="app-shell">
     <SideNav
       tab={tab}
       onTab={setTab}
@@ -401,10 +399,7 @@ export default function App() {
       <header className="topbar">
         <a className="brand mobile-brand" href="#" onClick={e => { e.preventDefault(); setTab('overview'); }}><img src="/favicon.svg" alt="" />Workout</a>
         <div className="topbar-actions">
-          {/* A fixed slot: the status fades in and out without moving anything around it. */}
-          <span className={`device-status save-indicator ${showSaveStatus || offline ? 'visible' : ''}`.trim()} role="status">
-            {offline ? <OfflineStatus onRetry={app.reconnect} /> : showSaveStatus && <SaveStatus state={status.state} />}
-          </span>
+          <ServerStatus offline={offline} onRetry={app.reconnect} saveState={saveIndicator === 'hidden' ? null : status.state} />
           <Button variant="tertiary" className={`settings-icon ${isAiOpen ? 'selected' : ''}`.trim()} aria-label="Ask AI" aria-expanded={isAiOpen} onClick={() => setIsAiOpen(true)}><Sparkles size={19} /></Button>
           <Button variant="tertiary" className={`settings-icon ${tab === 'settings' ? 'selected' : ''}`.trim()} aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => setTab('settings')}><Settings size={19} /></Button>
         </div>

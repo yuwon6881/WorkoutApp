@@ -1,0 +1,31 @@
+/* Flat, in the accent, and only a transform moves. The global reduced-motion rule stops it, and it
+   then lies along the whole edge. */
+.updating-line {
+  position: absolute;
+  z-index: 1;
+  inset: -1px;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: updating-line-in 200ms ease backwards;
+}
+.updating-line::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 34%;
+  height: 2px;
+  background: var(--accent);
+  animation: updating-line-run 1.9s cubic-bezier(.5, 0, .3, 1) infinite;
+}
+/* On a phone these sections stand on the page without a frame, so the line runs in the space above. */
+@media (max-width: 639px) {
+  :is(.next-workout-hero, .training-calendar-card) > .updating-line { inset: -12px 0 auto; height: 2px; border-radius: 1px; }
+}
+
+@keyframes updating-line-in { from { opacity: 0; } }
+@keyframes updating-line-run {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(295%); }
+}
+@media (prefers-reduced-motion: reduce) { .updating-line::before { width: 100%; opacity: .5; } }
