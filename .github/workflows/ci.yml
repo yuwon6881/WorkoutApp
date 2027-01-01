@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, check/ask-ai-opening]
   pull_request:
     branches: [master]
 
@@ -85,3 +85,47 @@ jobs:
           path: web/test-results/**/trace.zip
           if-no-files-found: ignore
           retention-days: 7
+
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - run: npm run build
+      - run: npx playwright test ask-ai --project=desktop --retries=0 --repeat-each=20 -g 'opens at the top'
+
+  old-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - run: git fetch --depth=1 origin 78b28045f72952b7a21625e71e093b10f7cafe28 && git checkout FETCH_HEAD -- src
+      - run: npm run build
+      - run: npx playwright test ask-ai --project=desktop --retries=0 -g 'opens at the top'
