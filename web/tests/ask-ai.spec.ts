@@ -81,25 +81,27 @@ test('Ask AI opens at the top, on one edge, and stays put for the keyboard and t
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: statusBar, bottom: 0 } });
     await page.getByRole('button', { name: 'Ask AI', exact: true }).filter({ visible: true }).last().click();
     await expect(dialog.getByRole('button', { name: 'Show my most recent workouts' })).toBeEnabled();
+    await page.waitForTimeout(300);
     const open = await layout();
-    expect(await timesShown(), 'shown once, not taken away while the conversation is read').toBe(1);
-    expect(open.sheetScrolls, 'only the conversation scrolls').toBeLessThanOrEqual(0);
-    expect(open.read, 'read from its top, also where it has to scroll').toBe(0);
+    console.log('LAYOUT', width, height, 'insets', await page.evaluate(() => { const e = document.createElement('div'); e.style.paddingTop = 'env(safe-area-inset-top, 0px)'; document.body.append(e); const v = getComputedStyle(e).paddingTop; e.remove(); return v; }), JSON.stringify(open));
+    expect.soft(await timesShown(), 'shown once, not taken away while the conversation is read').toBe(1);
+    expect.soft(open.sheetScrolls, 'only the conversation scrolls').toBeLessThanOrEqual(0);
+    expect.soft(open.read, 'read from its top, also where it has to scroll').toBe(0);
     const gap = open.intro.y - (open.header.y + open.header.height);
-    expect(gap).toBeGreaterThanOrEqual(16);
-    expect(gap).toBeLessThanOrEqual(28);
-    for (const part of [open.intro, open.prompts, open.field]) expect(Math.abs(part.x - open.badge.x), 'one leading edge').toBeLessThanOrEqual(1);
-    expect(Math.abs(open.prompts.x + open.prompts.width - (open.field.x + open.field.width)), 'one trailing edge').toBeLessThanOrEqual(1);
-    expect(Math.abs(open.sheet.x + open.sheet.width / 2 - (open.prompts.x + open.prompts.width / 2)), 'centred in the dialog').toBeLessThanOrEqual(1);
-    expect(open.composer.y + open.composer.height).toBeLessThanOrEqual(height);
+    expect.soft(gap).toBeGreaterThanOrEqual(16);
+    expect.soft(gap).toBeLessThanOrEqual(28);
+    for (const part of [open.intro, open.prompts, open.field]) expect.soft(Math.abs(part.x - open.badge.x), 'one leading edge').toBeLessThanOrEqual(1);
+    expect.soft(Math.abs(open.prompts.x + open.prompts.width - (open.field.x + open.field.width)), 'one trailing edge').toBeLessThanOrEqual(1);
+    expect.soft(Math.abs(open.sheet.x + open.sheet.width / 2 - (open.prompts.x + open.prompts.width / 2)), 'centred in the dialog').toBeLessThanOrEqual(1);
+    expect.soft(open.composer.y + open.composer.height).toBeLessThanOrEqual(height);
 
     if (width < 640) {
       // Android shrinks the page for its keyboard: the text holds its place under the header and the field stays in view.
       await page.setViewportSize({ width, height: height - 280 });
       await expect.poll(async () => { const typing = await layout(); return typing.composer.y + typing.composer.height; }).toBeLessThanOrEqual(height - 280);
       const typing = await layout();
-      expect(typing.sheetScrolls).toBeLessThanOrEqual(0);
-      expect(Math.abs(typing.intro.y - (typing.header.y + typing.header.height) - gap)).toBeLessThanOrEqual(1);
+      expect.soft(typing.sheetScrolls).toBeLessThanOrEqual(0);
+      expect.soft(Math.abs(typing.intro.y - (typing.header.y + typing.header.height) - gap)).toBeLessThanOrEqual(1);
       await page.setViewportSize({ width, height });
     }
     await page.keyboard.press('Escape');
@@ -112,9 +114,9 @@ test('Ask AI opens at the top, on one edge, and stays put for the keyboard and t
   const before = await layout();
   await prompt.click();
   await expect(dialog.getByText('Three this week.')).toBeVisible();
-  expect(await dialog.boundingBox()).toEqual(before.sheet);
-  expect(await box('.ai-chat-composer')).toEqual(before.composer);
-  expect(Math.abs((await box('.ai-chat-message.user')).y - before.intro.y), 'the first message starts where the text did').toBeLessThanOrEqual(8);
+  expect.soft(await dialog.boundingBox()).toEqual(before.sheet);
+  expect.soft(await box('.ai-chat-composer')).toEqual(before.composer);
+  expect.soft(Math.abs((await box('.ai-chat-message.user')).y - before.intro.y), 'the first message starts where the text did').toBeLessThanOrEqual(8);
 });
 
 test('Ask AI keeps action review until requested and preserves chat when reset fails', async ({ page, context }) => {
