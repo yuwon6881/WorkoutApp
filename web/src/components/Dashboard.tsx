@@ -1,9 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import type { Bootstrap, Session } from '../types';
 import { NextWorkoutHero } from './NextWorkoutHero';
 import type { WaitingWorkout } from './WaitingWorkoutHero';
-const TrainingCalendar = lazy(() => import('./TrainingCalendar').then(module => ({ default: module.TrainingCalendar })));
-const WorkoutHistory = lazy(() => import('./WorkoutHistory').then(module => ({ default: module.WorkoutHistory })));
+import { TrainingCalendar, WorkoutHistory } from '../app/lazyViews';
 import './Dashboard.css';
 import { CalendarCardSkeleton } from './CalendarCardSkeleton';
 import { HistoryRowsSkeleton, RecentWorkoutsSkeleton } from './RecentWorkoutsSkeleton';
@@ -66,51 +65,48 @@ export function Dashboard({
           />
         </div>
         <div className="overview-calendar-column">
-          <Suspense fallback={<CalendarCardSkeleton label="Loading training overview" />}>
-            <TrainingCalendar
-              onSession={onSession}
-              program={program}
-              refreshKey={data.resourceVersions?.history ?? data.history}
-              activeWorkoutId={data.activeWorkout?.id ?? null}
-              accountId={data.account.id}
-              unconfirmed={unconfirmed}
-            />
-          </Suspense>
+          <TrainingCalendar
+            placeholder={<CalendarCardSkeleton label="Loading training overview" />}
+            onSession={onSession}
+            program={program}
+            refreshKey={data.resourceVersions?.history ?? data.history}
+            activeWorkoutId={data.activeWorkout?.id ?? null}
+            accountId={data.account.id}
+            unconfirmed={unconfirmed}
+          />
         </div>
       </div>
 
-      <Suspense fallback={<RecentWorkoutsSkeleton count={RECENT_WORKOUTS} />}>
-        <WorkoutHistory
-          initial={data.historyDeferred ? undefined : data.history}
-          accountId={data.account.id}
-          refreshKey={readVersion}
-          unconfirmed={unconfirmed}
-          unit={unit}
-          onSession={onSession}
-          onStart={onProgram}
-          onExercise={onExercise}
-          onDeleted={onChanged}
-          recent={{ count: RECENT_WORKOUTS, onShowAll: () => setAllHistory(true) }}
-        />
-      </Suspense>
+      <WorkoutHistory
+        placeholder={<RecentWorkoutsSkeleton count={RECENT_WORKOUTS} />}
+        initial={data.historyDeferred ? undefined : data.history}
+        accountId={data.account.id}
+        refreshKey={readVersion}
+        unconfirmed={unconfirmed}
+        unit={unit}
+        onSession={onSession}
+        onStart={onProgram}
+        onExercise={onExercise}
+        onDeleted={onChanged}
+        recent={{ count: RECENT_WORKOUTS, onShowAll: () => setAllHistory(true) }}
+      />
 
       {allHistory && (
         <Modal title="Workout history" wide className="history-sheet" onClose={() => setAllHistory(false)}>
           <div className="modal-body">
-            <Suspense fallback={<HistoryRowsSkeleton />}>
-              <WorkoutHistory
-                initial={data.historyDeferred ? undefined : data.history}
-                accountId={data.account.id}
-                refreshKey={readVersion}
-                unconfirmed={unconfirmed}
-                unit={unit}
-                onSession={onSession}
-                onStart={onProgram}
-                onExercise={onExercise}
-                onDeleted={onChanged}
-                embedded
-              />
-            </Suspense>
+            <WorkoutHistory
+              placeholder={<HistoryRowsSkeleton />}
+              initial={data.historyDeferred ? undefined : data.history}
+              accountId={data.account.id}
+              refreshKey={readVersion}
+              unconfirmed={unconfirmed}
+              unit={unit}
+              onSession={onSession}
+              onStart={onProgram}
+              onExercise={onExercise}
+              onDeleted={onChanged}
+              embedded
+            />
           </div>
         </Modal>
       )}

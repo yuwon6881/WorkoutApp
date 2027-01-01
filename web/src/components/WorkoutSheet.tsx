@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { Modal } from './ui/Modal';
 import { WorkoutStartingContent } from './WorkoutStarting';
@@ -13,15 +12,13 @@ export function WorkoutSheet({ title, continues, onClose, children }: {
   /** Already on screen as the stand-in, so the workout appears without a second entrance. */
   continues: boolean;
   onClose: () => void;
-  /** The workout itself, once there is a session; until then the sheet shows the stand-in. */
-  children?: ReactNode;
+  /** The workout itself, once there is a session, given what to show until its code is here. */
+  children?: ((opening: ReactNode) => ReactNode) | null;
 }) {
   return (
     <Modal title={title} onClose={onClose} wide headless animateExit
       className={`workout-sheet ${continues ? 'workout-sheet-continued' : ''}`.trim()}>
-      {children ? (
-        <Suspense fallback={<WorkoutStartingContent name={title} status="Opening workout…" />}>{children}</Suspense>
-      ) : (
+      {children ? children(<WorkoutStartingContent name={title} status="Opening workout…" />) : (
         <WorkoutStartingContent name={title} status="Starting workout…" />
       )}
     </Modal>
