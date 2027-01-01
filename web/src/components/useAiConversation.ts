@@ -5,6 +5,8 @@ import { deleteAiConversation, fetchAiConversation, resolveAiActionBatch,
   type AiActionBatch, type AiChatMessage, type AiConversationState, type AiInvocationContext,
   type AiUiAction } from '../lib/api/ai';
 import { streamChatWithAi } from '../lib/api/aiStream';
+import { viewReadCache } from '../lib/viewReadCache';
+import { useViewReadScope } from '../lib/viewReadScope';
 import type { PendingTurnState } from './ai/AiPendingReply';
 
 export interface AiInvocationRequest {
@@ -23,26 +25,32 @@ interface Options {
   invocation?: AiInvocationRequest | null;
   onInvocationConsumed?: () => void;
 }
+type ConversationIdentity = { id: string | null; version: number; state: AiConversationState | null };
+type KnownConversation = { identity: ConversationIdentity; messages: AiChatMessage[]; pendingActionBatches: AiActionBatch[] };
 interface FailedTurn { text: string; clientTurnId: string; context: AiInvocationContext }
 const describeError = (error: unknown): string => error instanceof ApiError
   ? error.message : 'Unable to connect. Your conversation is retained; please try again.';
 
 export function useAiConversation({ isOpen, onClose, onActions, defaultContext, invocation, onInvocationConsumed }: Options) {
-  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  // The conversation as it was last shown, kept in memory only and with the account's other reads, so
+  // opening Ask AI again shows it at once while the server is asked for anything newer.
+  const memory = `${useViewReadScope()}:ai-conversation`;
+  const [known] = useState(() => viewReadCache.getStale<KnownConversation>(memory));
+  const [messages, setMessages] = useState<AiChatMessage[]>(known?.messages ?? []);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   // Opening reads the conversation at once, so the first frame already waits for it: the opening screen
   // would otherwise show for an instant, give way to the loading line, and come back.
-  const [isHydrating, setIsHydrating] = useState(isOpen);
+  const [isHydrating, setIsHydrating] = useState(isOpen && known === undefined);
   const [isResetting, setIsResetting] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const [error, setError] = useState('');
   const [lastFailedTurn, setLastFailedTurn] = useState<FailedTurn | null>(null);
   const [pendingReply, setPendingReply] = useState<PendingTurnState | null>(null);
-  const [hasConversation, setHasConversation] = useState(false);
-  const [pendingActionBatches, setPendingActionBatches] = useState<AiActionBatch[]>([]);
-  const identity = useRef<{ id: string | null; version: number; state: AiConversationState | null }>({ id: null, version: 0, state: null });
-  const hydrated = useRef(false);
+  const [hasConversation, setHasConversation] = useState(Boolean(known?.identity.id));
+  const [pendingActionBatches, setPendingActionBatches] = useState<AiActionBatch[]>(known?.pendingActionBatches ?? []);
+  const identity = useRef<ConversationIdentity>(known?.identity ?? { id: null, version: 0, state: null });
+  const hydrated = useRef(known !== undefined);
   const busy = useRef(false);
   const mounted = useRef(true);
   const activeRequest = useRef<AbortController | null>(null);
@@ -59,13 +67,15 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
     hydration.current?.abort();
     const controller = new AbortController();
     hydration.current = controller;
-    setIsHydrating(true);
+    // What is already shown stays while it is read again.
+    if (!hydrated.current) setIsHydrating(true);
     setError('');
     try {
       const snapshot = await fetchAiConversation(controller.signal);
       if (controller.signal.aborted || !mounted.current) return false;
+      const unchanged = hydrated.current && identity.current.id === snapshot.conversationId && identity.current.version === snapshot.conversationVersion;
       identity.current = { id: snapshot.conversationId, version: snapshot.conversationVersion, state: snapshot.state };
-      setMessages(snapshot.messages);
+      setMessages(shown => unchanged && shown.length === snapshot.messages.length ? shown : snapshot.messages);
       setPendingActionBatches(snapshot.pendingActionBatches ?? []);
       setHasConversation(snapshot.conversationId !== null);
       hydrated.current = true;
@@ -82,9 +92,18 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
   }, []);
 
   useEffect(() => {
-    if (isOpen && !busy.current) { hydrated.current = false; void hydrate(); }
+    if (isOpen && !busy.current) void hydrate();
     return () => { hydration.current?.abort(); };
   }, [isOpen, hydrate]);
+
+  // Only what the server has answered for: a turn on its way or failed is not the conversation yet.
+  useEffect(() => {
+    if (!hydrated.current || isSending || lastFailedTurn) return;
+    viewReadCache.set<KnownConversation>(memory, 1, { identity: identity.current, messages, pendingActionBatches }, { persist: false });
+  }, [memory, messages, pendingActionBatches, isHydrating, isSending, lastFailedTurn]);
+
+  /** The lifter has gone on, so an answer still on its way would put back what was there before. */
+  const stopReading = useCallback(() => { hydration.current?.abort(); hydration.current = null; }, []);
 
   const stopTurn = useCallback(() => {
     activeRequest.current?.abort();
@@ -100,6 +119,7 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
   const resetConversation = useCallback(async () => {
     if (busy.current || !hydrated.current) return;
     busy.current = true;
+    stopReading();
     setIsResetting(true);
     setError('');
     try {
@@ -121,8 +141,9 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
 
   const sendMessage = useCallback(async (textToSend?: string, overrideClientTurnId?: string, contextOverride?: AiInvocationContext) => {
     const text = (textToSend ?? input).trim();
-    if (!text || text.length > 2000 || busy.current || !hydrated.current || hydration.current) return;
+    if (!text || text.length > 2000 || busy.current || !hydrated.current) return;
     busy.current = true;
+    stopReading();
     const controller = new AbortController();
     const turn = { text, clientTurnId: overrideClientTurnId ?? crypto.randomUUID(), context: contextOverride ?? defaultContext };
     activeTurn.current = turn;
@@ -171,13 +192,14 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
         if (mounted.current) setIsSending(false);
       }
     }
-  }, [input, defaultContext, hydrate]);
+  }, [input, defaultContext, hydrate, stopReading]);
 
   const resolveBatch = useCallback(async (batchId: string, resolution: 'accepted' | 'dismissed') => {
     if (busy.current) return;
     const batch = pendingActionBatches.find(item => item.batchId === batchId);
     if (!batch) return;
     busy.current = true;
+    stopReading();
     setIsResolving(true);
     setError('');
     try {
@@ -193,7 +215,7 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
     } catch (failure) {
       if (mounted.current) setError(describeError(failure));
     } finally { busy.current = false; if (mounted.current) setIsResolving(false); }
-  }, [pendingActionBatches, onActions, onClose]);
+  }, [pendingActionBatches, onActions, onClose, stopReading]);
 
   useEffect(() => {
     if (!isOpen || !hydrated.current || isHydrating || !invocation || busy.current || consumedInvocation.current === invocation.id) return;

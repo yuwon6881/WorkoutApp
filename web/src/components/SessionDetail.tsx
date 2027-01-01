@@ -9,6 +9,7 @@ import { CardFeedback } from './ui/CardFeedback';
 import { FigureRow } from './ui/Figure';
 import { LiftLoader } from './ui/LiftLoader';
 import { Modal } from './ui/Modal';
+import { Skeleton } from './ui/Skeleton';
 import { DayMuscles } from './DayMuscles';
 import { DayMusclesSkeleton } from './DayMusclesSkeleton';
 import { ProgramExerciseChanges } from './ProgramExerciseChanges';
@@ -48,7 +49,7 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
   const skipped = session.exercises.filter(exercise => !exercise.sets.some(set => set.done));
   const prCount = session.prCount ?? 0;
   const when = new Date(session.startedAt).toLocaleString('en', {
-    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+    weekday: 'short', month: 'short', day: 'numeric', ...(session.outline ? {} : { hour: 'numeric', minute: '2-digit' })
   });
 
   const handleOpenExercise = (exercise: SessionExercise) => {
@@ -68,10 +69,12 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
     }
   };
 
+  // A calendar day opens before any of its figures are known.
+  const unread = session.outline && (error ? '—' : <Skeleton className="session-summary-unread" />);
   const figures = <FigureRow className="session-summary-stats" label="Workout summary" items={[
-    { label: 'Duration', value: `${duration(session)} min` },
-    { label: session.completedSets === 1 ? 'Set' : 'Sets', value: String(session.completedSets) },
-    { label: 'Volume', value: showVolume(session.volumeKg, unit) }
+    { label: 'Duration', value: unread || `${duration(session)} min` },
+    { label: session.completedSets === 1 ? 'Set' : 'Sets', value: unread || String(session.completedSets) },
+    { label: 'Volume', value: unread || showVolume(session.volumeKg, unit) }
   ]} />;
 
   return <Modal title={session.name} onClose={onClose} wide>
@@ -89,7 +92,7 @@ export function SessionDetail({ session: initial, preferences, exercises = [], c
       </header>
 
       {/* Nothing logged trains nothing, so its figures wait for no outline of a body. */}
-      {error || (!muscles && session.completedSets === 0) ? figures
+      {error || (!muscles && session.completedSets === 0 && !session.outline) ? figures
         : muscles ? <DayMuscles lead={figures} summary={muscles} logged selectedMuscle={selectedMuscle} onMuscleSelect={setSelectedMuscle} />
           : <div role="status" aria-busy="true" aria-label="Loading muscles worked"><DayMusclesSkeleton lead={figures} /></div>}
 

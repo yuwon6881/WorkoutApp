@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HistoryPage, ProgramSummary, Session, WorkoutActivityItem } from '../types';
 import { localDate, weekDays } from '../lib/training';
-import { loadSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
+import { loadSessionDetail, prefetchSessionDetail, sessionOutline } from '../lib/sessionDetailLoad';
 import { CalendarMonthSheet, prefetchView } from '../app/lazyViews';
 import { ProgramWeekCompletion } from './ProgramWeekCompletion';
 import { Button } from './ui/Button';
@@ -76,6 +76,8 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
     const performed = workoutOf(entries);
     if (!performed) return;
     setOpenError('');
+    // A finished one opens on the tap with the name and date the day already has.
+    if (performed.status === 'completed') { onSession(sessionOutline(performed)); return; }
     prefetchView('sessionDetail');
     try {
       onSession(await loadSessionDetail(performed.id));

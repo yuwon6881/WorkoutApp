@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { sessionOutline } from '../lib/sessionDetailLoad';
 import { SessionDetail } from './SessionDetail';
 import type { Exercise, Preferences, Session } from '../types';
 
@@ -38,6 +39,19 @@ const sampleSession: Session = {
 };
 
 describe('SessionDetail', () => {
+  it('opens a calendar day on its name and date, with every figure still to come', () => {
+    const markup = renderToStaticMarkup(createElement(SessionDetail, {
+      session: sessionOutline({ id: 'session-1', name: 'Upper A', status: 'completed', date: '2026-04-10', workingSets: 12, trainingMinutes: 40 }),
+      preferences,
+      onClose: () => undefined
+    }));
+    expect(markup).toContain('Upper A');
+    expect(markup).toContain('Fri, Apr 10</p>');
+    expect(markup.match(/session-summary-unread/g)).toHaveLength(3);
+    expect(markup).toContain('Loading muscles worked');
+    expect(markup).not.toContain('1 min');
+  });
+
   it('shows pending-sync status when the finished workout is waiting to sync on this device', () => {
     const markup = renderToStaticMarkup(createElement(SessionDetail, {
       session: sampleSession,

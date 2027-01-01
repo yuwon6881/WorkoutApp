@@ -80,7 +80,7 @@
 
 /* The muscles fill in once as the page opens, the main one first. */
 @keyframes exercise-hero-fill { from { fill: var(--hero-rest); } }
-.exercise-hero .muscle-thumb-region.is-highlighted { animation: exercise-hero-fill 600ms calc(140ms + min(var(--rank, 0), 3) * 90ms) var(--motion-ease) backwards; }
+.exercise-hero .muscle-thumb-region.is-highlighted { animation: exercise-hero-fill 420ms calc(60ms + min(var(--rank, 0), 3) * 50ms) var(--motion-ease) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .exercise-hero .muscle-thumb-region.is-highlighted { animation: none; }
 }

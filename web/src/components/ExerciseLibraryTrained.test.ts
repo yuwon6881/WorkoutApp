@@ -55,3 +55,15 @@ describe('the library starts from what the lifter trains', () => {
     expect(markup).toContain('Loading your exercises');
   });
 });
+
+describe('a long library', () => {
+  const many = Array.from({ length: 50 }, (_, index) => ({ ...exercises[0], id: `m${index}`, slug: `m${index}`, name: `Move ${String(index).padStart(2, '0')}`,
+    ...(index < 30 ? {} : { equipment: 'Bodyweight', category: 'Bodyweight' }) })) as Exercise[];
+
+  it('opens on its first screens and says how many each group holds', () => {
+    read.current = trained([]);
+    const markup = renderToStaticMarkup(createElement(ExerciseLibrary, { exercises: many, onOpen: () => {} }));
+    expect([...markup.matchAll(/View Move \d\d details/g)]).toHaveLength(36);
+    expect([...markup.matchAll(/category-group-count">(\d+)</g)].map(match => Number(match[1]))).toEqual([30, 20]);
+  });
+});

@@ -1,9 +1,8 @@
 // First-screen styles stay eager. Optional feature CSS loads before the shell stylesheet through
 // featureCss, so navigating later cannot invert the existing cascade.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Settings, Sparkles } from 'lucide-react';
-import type { AppResource, Exercise, Session } from './types';
+import type { Exercise, Session } from './types';
 import { finishSyncState } from './lib/backgroundSyncRetry';
 import { ApiError, api } from './lib/api';
 import { useApp } from './app/useApp';
@@ -17,16 +16,15 @@ import { useWorkoutPreview } from './app/useWorkoutPreview';
 import { useSavedCopyHold } from './app/useSavedCopyHold';
 import { useSheetWorkout } from './app/useSheetWorkout';
 import { clearPreparedWorkout } from './lib/preparedWorkout';
+import { loadSessionDetail } from './lib/sessionDetailLoad';
 import { nextWorkout, planName } from './lib/nextWorkout';
 import { emptyWorkoutName } from './lib/emptyWorkoutName';
-import { acknowledgeTemplate } from './lib/templateAcknowledgement';
 import { useAppUpdate } from './app/useAppUpdate';
 import { usePullToRefresh } from './app/usePullToRefresh';
 import { useWindowTier } from './lib/breakpoints';
 import { installNativeShell, isStandalone } from './lib/platform';
 import { hasUnresolvedRecovery } from './lib/workoutRecoveryComparison';
 import { Button } from './components/ui/Button';
-import { OfflineMessage } from './components/ui/OfflineMessage';
 import { LiftLoader } from './components/ui/LiftLoader';
 import { ServerStatus } from './components/ServerStatus';
 import { ShellBanners } from './components/ShellBanners';
@@ -39,14 +37,13 @@ import './components/ViewSkeleton.css';
 import './components/WorkoutFigure.css';
 import { BottomNav, type DockAction } from './components/BottomNav';
 import { SideNav } from './components/SideNav';
-import { NAV } from './app/navigation';
 import { AppLoading } from './components/AppLoading';
 import { AppFirstFrame } from './components/AppFirstFrame';
 import { ShellToast } from './components/ShellToast';
 import { loggedWorkingShare } from './lib/workoutShare';
 import { AuthLoading } from './components/AuthLoading';
-import { ViewSkeleton } from './components/ViewSkeleton';
-import { AiAssistantPanel, Auth, BackgroundWorkoutSync, Dashboard, ExerciseDetailModal, ExerciseLibrary, MuscleBalanceView, NewerPlanPrompt, OfflineRecoveryShell, PlanReviewPrompt, Programs, SessionDetail, SettingsView, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, StartupWorkoutDialog, prefetchView } from './app/lazyViews';
+import { pageResources, TabPage } from './app/TabPage';
+import { AiAssistantPanel, Auth, BackgroundWorkoutSync, ExerciseDetailModal, NewerPlanPrompt, OfflineRecoveryShell, PlanReviewPrompt, SessionDetail, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, StartupWorkoutDialog, prefetchView } from './app/lazyViews';
 import { AppContexts } from './app/AppContexts';
 import { useAppTheme } from './app/useAppTheme';
 import { useWarmParts } from './app/useWarmParts';
@@ -71,11 +68,8 @@ export default function App() {
   // Offline takes the save status's place in the top bar: nothing is being saved meanwhile.
   const saveIndicator = useSaveIndicator(status);
   const [training, setTraining] = useState(false);
-  const neededResources: AppResource[] = tab === 'program' ? ['catalog', 'programs', 'templates']
-    : tab === 'exercises' ? ['catalog'] : [];
+  const neededResources = pageResources(tab);
   const resourcesReady = neededResources.every(resource => (data?.resources?.[resource] || data?.loadedResources?.[resource]));
-  const viewLabel = NAV.find(item => item.id === tab)?.label ?? 'Settings';
-  const viewSkeleton = <ViewSkeleton view={tab} label={viewLabel} section={Boolean(settingsSection)} />;
   useEffect(() => {
     if (data && !app.unconfirmed && neededResources.some(resource => !data.resources?.[resource])) void app.ensureResources(neededResources);
   }, [tab, data?.account.id, data?.resources, resourcesReady, training, app.unconfirmed, offline]);
@@ -109,7 +103,8 @@ export default function App() {
   /** A workout started offline and closed again leaves the server's own open one within reach beside it. */
   const closeWorkout = () => { setTraining(false); if (recovery?.pendingStart) setReviewRecovery(false); };
   const finishPending = Boolean(recovery?.operations.some(operation => operation.type === 'finish'));
-  const finishSync = finishPending ? finishSyncState(Boolean(data) && connected, status, recovery?.conflict) : null;
+  const launched = Boolean(data) && connected;
+  const finishSync = useMemo(() => finishPending ? finishSyncState(launched, status, recovery?.conflict) : null, [finishPending, launched, status, recovery?.conflict]);
   const detailSync = detail && recovery?.sessionId === detail.id ? finishSync : null;
   const reviewFinishSync = useCallback(() => { completion.closeDetail(); setTraining(true); }, [completion.closeDetail]);
   const { session: prepared, outdated } = usePreparedWorkout(data, connected && !loading && !starting && !data?.activeWorkout && !recovery);
@@ -292,6 +287,12 @@ export default function App() {
     await app.ensureResources(['catalog'], true);
   }
 
+  /** A calendar day opens on the little it knows; the workout itself replaces that once it is read, unless it was closed by then. */
+  function openSession(session: Session) {
+    setDetail(session);
+    if (session.outline) void loadSessionDetail(session.id).then(full => setDetail(current => current?.outline && current.id === full.id ? full : current), () => undefined);
+  }
+
   async function openExercise(id: string) {
     const key = id.trim().toLowerCase();
     const existing = data!.exercises.find(candidate => candidate.id === id || candidate.name.toLowerCase() === key || candidate.slug.toLowerCase() === key || candidate.aliases.some(alias => alias.toLowerCase() === key));
@@ -403,30 +404,11 @@ export default function App() {
           onReviewWorkout={() => { setReviewRecovery(true); setTraining(true); }} onRetryView={() => void app.ensureResources(neededResources)} />
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
         <MotionScene sceneKey={tab}>
-        {!resourcesReady && offline ? <>
-          <div className="page-heading"><h1 data-page-heading tabIndex={-1}>{viewLabel}</h1></div>
-          <section className="panel"><OfflineMessage>{`${viewLabel} load here when you’re back online.`}</OfflineMessage></section>
-        </> : !resourcesReady ? (
-          viewSkeleton
-        ) : (
-          <ErrorBoundary key={tab} inlineView preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}>
-            {tab === 'overview' && <Dashboard placeholder={viewSkeleton} data={{ ...data, activeWorkout: openWorkout }} unconfirmed={!connected} onProgram={() => setTab('program')}
-                onSession={setDetail} onResume={() => setTraining(true)} onChanged={app.reload}
-                onExercise={id => { void openExercise(id); }} onStart={id => previewWorkout(id, true)}
-                waiting={finishedHere && { name: finishedHere.name, sync: finishSync, onView: () => setDetail(finishedHere), onReview: () => setTraining(true) }} />}
-            {tab === 'program' && <Programs placeholder={viewSkeleton} data={data} exercises={data.exercises} onStart={start} onStartEmpty={() => { void start(null); }} onPreview={id => previewWorkout(id)} onAddFromPdf={() => setSettingsSection('connections')} onChanged={app.reload} onSession={setDetail}
-              ensureResources={app.ensureResources}
-              onTemplateSaved={saved => { app.setData(current => acknowledgeTemplate(current, saved.id, saved)); setToast(`${saved.name} saved.`); }}
-              onTemplateStored={stored => app.setData(current => acknowledgeTemplate(current, stored.id, stored))} notify={setToast}
-              onTemplateDeleted={id => app.setData(current => acknowledgeTemplate(current, id, null))} />}
-            {tab === 'body' && <MuscleBalanceView placeholder={viewSkeleton} accountId={data.account.id} unconfirmed={!connected} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} refreshKey={data.resourceVersions?.history} onExercise={id => { void openExercise(id); }} />}
-            {tab === 'exercises' && <ExerciseLibrary placeholder={viewSkeleton} exercises={data.exercises} unit={data.preferences.unit} onOpen={setExerciseDetail} onChanged={app.reload} />}
-            {tab === 'settings' && <SettingsView placeholder={viewSkeleton} section={settingsSection} onSection={setSettingsSection} account={data.account} preferences={data.preferences} devicePreferences={app.devicePreferences} onCatalogChanged={refreshCatalog}
-              version={__APP_VERSION__}
-              onDevicePreferences={app.setDevicePreferences} onPreferences={app.savePreferences} notify={setToast} onSignOut={async () => { await app.signOut(); }}
-              preferencePending={app.preferencePending} onRetryPreferences={app.retryPreferences} onRevertPreferences={app.revertPreferences} />}
-          </ErrorBoundary>
-        )}
+          <TabPage app={app} tab={tab} section={settingsSection} ready={resourcesReady} openWorkout={openWorkout} unconfirmed={!connected}
+            finished={finishedHere} finishSync={finishSync} preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}
+            setTab={setTab} setSection={setSettingsSection} notify={setToast} openWorkoutSheet={() => setTraining(true)} openSession={openSession}
+            openExercise={id => { void openExercise(id); }} openExerciseDetail={setExerciseDetail} previewWorkout={previewWorkout}
+            start={id => { void start(id); }} refreshCatalog={refreshCatalog} />
         </MotionScene>
       </main>
     </div>

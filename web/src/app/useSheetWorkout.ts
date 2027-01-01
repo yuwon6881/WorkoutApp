@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Bootstrap } from '../types';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { deviceWorkout } from './deviceWorkout';
@@ -13,7 +13,8 @@ export function useSheetWorkout(
 ) {
   const inSheet = useRef<string | null>(null);
   const kept = staysInSheet(recovery, training, inSheet.current);
-  const workout = deviceWorkout(data, recovery, reviewing || kept);
+  // The same answer until one of these changes, so a page showing it is not drawn again for nothing.
+  const workout = useMemo(() => deviceWorkout(data, recovery, reviewing || kept), [data, recovery, reviewing || kept]);
   const shownId = training ? workout.session?.id ?? null : null;
   useLayoutEffect(() => { inSheet.current = shownId; }, [shownId]);
   const emptied = training && !workout.session;

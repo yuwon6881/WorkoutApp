@@ -1,5 +1,6 @@
-import { lazy } from 'react';
+import { createElement, lazy, memo, useSyncExternalStore, type ComponentType } from 'react';
 import { featureStylesReady } from '../lib/featureStyles';
+import { viewReadCache } from '../lib/viewReadCache';
 import { CodePart, partComponent } from './codePart';
 
 /// Everything but the first screen also needs the feature styles, asked for along with its code.
@@ -32,15 +33,27 @@ const parts = {
 };
 export type LazyView = keyof typeof parts;
 
-export const Dashboard = partComponent(parts.overview, module => module.Dashboard);
+const savedReads = (listener: () => void) => viewReadCache.subscribe(listener);
+const savedReadsRevision = () => viewReadCache.getRevision();
+
+/// A page under the tabs is drawn again only when what it is given changes (TabPage.tsx), and when the
+/// reads saved on this device arrive or are cleared: its parts look those up as they are drawn.
+function tabPage<P extends object>(Part: ComponentType<P>) {
+  return memo(function Page(props: P) {
+    useSyncExternalStore(savedReads, savedReadsRevision, savedReadsRevision);
+    return createElement(Part, props);
+  });
+}
+
+export const Dashboard = tabPage(partComponent(parts.overview, module => module.Dashboard));
+export const Programs = tabPage(partComponent(parts.programs, module => module.Programs));
+export const SettingsView = tabPage(partComponent(parts.settings, module => module.SettingsView));
+export const ExerciseLibrary = tabPage(partComponent(parts.exercises, module => module.ExerciseLibrary));
+export const MuscleBalanceView = tabPage(partComponent(parts.muscles, module => module.MuscleBalanceView));
 export const TrainingCalendar = partComponent(parts.trainingCalendar, module => module.TrainingCalendar);
 export const WorkoutHistory = partComponent(parts.workoutHistory, module => module.WorkoutHistory);
 export const Auth = partComponent(parts.auth, module => module.Auth);
-export const Programs = partComponent(parts.programs, module => module.Programs);
-export const SettingsView = partComponent(parts.settings, module => module.SettingsView);
-export const ExerciseLibrary = partComponent(parts.exercises, module => module.ExerciseLibrary);
 export const ExerciseDetailModal = partComponent(parts.exercises, module => module.ExerciseDetailModal);
-export const MuscleBalanceView = partComponent(parts.muscles, module => module.MuscleBalanceView);
 export const SessionDetail = partComponent(parts.sessionDetail, module => module.SessionDetail);
 export const CalendarMonthSheet = partComponent(parts.calendarSheet, module => module.CalendarMonthSheet);
 export const AiAssistantPanel = partComponent(parts.askAi, module => module.AiAssistantPanel);

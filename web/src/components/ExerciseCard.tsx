@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { Exercise } from '../types';
 import { muscleThumbTarget } from '../lib/muscleThumbTarget';
@@ -7,7 +8,8 @@ import { MuscleThumbUse } from './MuscleThumbSprite';
 
 /// One movement in the library: the muscle it trains, its name and facts, and the last set logged
 /// when the lifter trains it. The whole card opens its details.
-export function ExerciseCard({ exercise, last, matchedMuscle, onOpen }: {
+/// The library holds hundreds, so a card is drawn again only when it says something else.
+export const ExerciseCard = memo(function ExerciseCard({ exercise, last, matchedMuscle, onOpen }: {
   exercise: Exercise;
   last?: string | null;
   /** The muscle being filtered by, so a movement that only assists it says so. */
@@ -27,4 +29,4 @@ export function ExerciseCard({ exercise, last, matchedMuscle, onOpen }: {
       <ChevronRight className="exercise-card-chevron" size={16} aria-hidden="true" />
     </article>
   );
-}
+});

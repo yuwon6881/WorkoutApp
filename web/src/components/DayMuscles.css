@@ -166,8 +166,8 @@
 /* The body fills in and the shares run out to their length once, busiest first, as the sheet settles. */
 @keyframes day-muscle-fill { from { fill: color-mix(in srgb, var(--muted) 30%, var(--surface)); } }
 @keyframes day-share-grow { from { transform: scaleX(0); } }
-.day-muscles .muscle-thumb-region.is-highlighted { animation: day-muscle-fill 600ms calc(120ms + var(--rank, 0) * 70ms) var(--motion-ease) backwards; }
-.day-muscle-share > span { animation: day-share-grow 600ms calc(120ms + var(--rank, 0) * 70ms) var(--motion-ease) backwards; }
+.day-muscles .muscle-thumb-region.is-highlighted { animation: day-muscle-fill 420ms calc(60ms + var(--rank, 0) * 40ms) var(--motion-ease) backwards; }
+.day-muscle-share > span { animation: day-share-grow 420ms calc(60ms + var(--rank, 0) * 40ms) var(--motion-ease) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .day-muscles .muscle-thumb-region.is-highlighted,
   .day-muscle-share > span { animation: none; }

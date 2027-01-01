@@ -62,3 +62,5 @@
   .session-summary { gap: 26px; }
   .session-summary-hero { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+/* A figure on its way, as tall as the number that takes its place so the row keeps its height. */
+.session-summary-unread { display: inline-block; width: 2.4em; height: .8em; border-radius: 6px; }

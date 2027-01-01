@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { Bootstrap, Session } from '../types';
 import { NextWorkoutHero } from './NextWorkoutHero';
 import type { WaitingWorkout } from './WaitingWorkoutHero';
@@ -13,6 +13,8 @@ const RECENT_WORKOUTS = 3;
 
 interface DashboardProps {
   data: Bootstrap;
+  /** The local date, so the day and its week are drawn again when it ends while the app stays open. */
+  today?: string;
   unconfirmed?: boolean;
   onProgram: () => void;
   onResume: () => void;
@@ -36,7 +38,6 @@ export function Dashboard({
   waiting = null
 }: DashboardProps) {
   const readVersion = data.resourceVersions?.history ?? data.history;
-  const [allHistory, setAllHistory] = useState(false);
 
   const program = data.activeProgram;
   const unit = data.preferences.unit;
@@ -77,8 +78,7 @@ export function Dashboard({
         </div>
       </div>
 
-      <WorkoutHistory
-        placeholder={<RecentWorkoutsSkeleton count={RECENT_WORKOUTS} />}
+      <OverviewHistory
         initial={data.historyDeferred ? undefined : data.history}
         accountId={data.account.id}
         refreshKey={readVersion}
@@ -88,28 +88,24 @@ export function Dashboard({
         onStart={onProgram}
         onExercise={onExercise}
         onDeleted={onChanged}
-        recent={{ count: RECENT_WORKOUTS, onShowAll: () => setAllHistory(true) }}
       />
-
-      {allHistory && (
-        <Modal title="Workout history" wide className="history-sheet" onClose={() => setAllHistory(false)}>
-          <div className="modal-body">
-            <WorkoutHistory
-              placeholder={<HistoryRowsSkeleton />}
-              initial={data.historyDeferred ? undefined : data.history}
-              accountId={data.account.id}
-              refreshKey={readVersion}
-              unconfirmed={unconfirmed}
-              unit={unit}
-              onSession={onSession}
-              onStart={onProgram}
-              onExercise={onExercise}
-              onDeleted={onChanged}
-              embedded
-            />
-          </div>
-        </Modal>
-      )}
     </>
   );
+}
+
+/// The latest workouts, and all of them in a sheet. The sheet is opened here, so the rest of Overview is
+/// not drawn again for it.
+function OverviewHistory(history: Omit<ComponentProps<typeof WorkoutHistory>, 'placeholder' | 'recent' | 'embedded'>) {
+  const [showAll, setShowAll] = useState(false);
+  return <>
+    <WorkoutHistory {...history} placeholder={<RecentWorkoutsSkeleton count={RECENT_WORKOUTS} />}
+      recent={{ count: RECENT_WORKOUTS, onShowAll: () => setShowAll(true) }} />
+    {showAll && (
+      <Modal title="Workout history" wide className="history-sheet" onClose={() => setShowAll(false)}>
+        <div className="modal-body">
+          <WorkoutHistory {...history} placeholder={<HistoryRowsSkeleton />} embedded />
+        </div>
+      </Modal>
+    )}
+  </>;
 }

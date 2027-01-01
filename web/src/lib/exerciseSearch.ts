@@ -36,6 +36,15 @@ export function buildExerciseSearchIndex(exercise: SearchFields): ExerciseSearch
   };
 }
 
+const built = new WeakMap<SearchFields, ExerciseSearchIndex>();
+
+/// An exercise's index, built the first time it is searched and kept with the library it came from.
+function searchIndexOf(exercise: SearchFields): ExerciseSearchIndex {
+  let index = built.get(exercise);
+  if (!index) built.set(exercise, index = buildExerciseSearchIndex(exercise));
+  return index;
+}
+
 /// The singulars a plural may stand for, most specific first: "flies" is "fly", "calves" is
 /// "calf", "presses" is "press", and a plain "-s" is dropped ("ups" is "up").
 function singularForms(token: string): string[] {
@@ -120,4 +129,11 @@ export function searchExerciseScores(indexes: Map<string, ExerciseSearchIndex>, 
   run(false);
   if (!scores.size && normalizeSearchText(query)) run(true);
   return scores;
+}
+
+/// Every exercise's score for what was typed. With nothing typed they all match, and no index is built:
+/// the library opens without reading every word of it first.
+export function searchLibrary(exercises: readonly (SearchFields & { id: string })[], query: string): Map<string, number> {
+  if (!query.trim()) return new Map(exercises.map(exercise => [exercise.id, 0]));
+  return searchExerciseScores(new Map(exercises.map(exercise => [exercise.id, searchIndexOf(exercise)])), query);
 }

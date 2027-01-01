@@ -4,6 +4,7 @@ import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { deviceWorkout } from './deviceWorkout';
 
 vi.mock('react', () => ({
+  useMemo: <T>(read: () => T) => read(),
   useRef: <T>(initial: T) => ({ current: initial }),
   useEffect: (run: () => void) => run(),
   useLayoutEffect: (run: () => void) => run()

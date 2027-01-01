@@ -9,7 +9,7 @@ import { Select } from './ui/Select';
 import { ExerciseCardsSkeleton } from './ExerciseCardsSkeleton';
 import { CustomExerciseModal } from './CustomExerciseModal';
 import { EXERCISE_CATEGORIES, getExerciseCategory } from '../lib/exerciseCategory';
-import { buildExerciseSearchIndex, searchExerciseScores } from '../lib/exerciseSearch';
+import { searchLibrary } from '../lib/exerciseSearch';
 import { ChipScroller } from './ui/ChipScroller';
 import { ExerciseFacts } from './ExerciseFacts';
 import { GymAvailabilityBadge } from './GymAvailabilityBadge';
@@ -26,6 +26,8 @@ import './RenderWindow.css';
 /// empty state explains that rather than implying the user should have added something.
 const emptyIds: string[] = [];
 const RECENT_LIMIT = 6;
+/** More than the tallest window shows before the rest of the library is drawn. */
+const FIRST_ITEMS = 36;
 
 export type ExercisePickerAction = 'add' | 'swap' | 'map';
 
@@ -65,6 +67,18 @@ function exerciseRank(candidate: Exercise, current: Exercise | undefined, prefer
   return 4;
 }
 
+/// The page's name and Create exercise. Its form is opened here, so the library behind is not drawn again for it.
+function LibraryHeading({ onChanged }: { onChanged?: () => Promise<void> | void }) {
+  const [createOpen, setCreateOpen] = useState(false);
+  return <>
+    <div className="page-heading">
+      <h1 data-page-heading tabIndex={-1}>Exercises</h1>
+      <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} />Create exercise</Button>
+    </div>
+    {createOpen && <CustomExerciseModal onClose={() => setCreateOpen(false)} onCreated={async () => { setCreateOpen(false); await onChanged?.(); }} />}
+  </>;
+}
+
 export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = emptyIds, added = emptyIds, onOpen, onChanged, action = 'add', currentExerciseId, preferredNames = emptyIds, disabled = false }: {
   exercises: Exercise[];
   /** For the last set on the cards of exercises already trained. */
@@ -88,7 +102,6 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
   const [showAllTrained, setShowAllTrained] = useState(false);
   const [source, setSource] = useState<'all' | 'custom' | 'catalog'>('all');
   const [category, setCategory] = useState<'all' | ExerciseCategory>('all');
-  const [createOpen, setCreateOpen] = useState(false);
   const [showAllMuscles, setShowAllMuscles] = useState(false);
 
   useEffect(() => {
@@ -98,8 +111,9 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
   // Filtering the whole catalog on every keystroke can stall typing on a phone; the list follows
   // the query a moment later while the field itself stays instant.
   const search = useDeferredValue(query);
-  const searchIndex = useMemo(() => new Map(exercises.map(e => [e.id, buildExerciseSearchIndex(e)])), [exercises]);
-  const searchScores = useMemo(() => searchExerciseScores(searchIndex, search), [searchIndex, search]);
+  const searchScores = useMemo(() => searchLibrary(exercises, search), [exercises, search]);
+  // The list opens on its first screens, and the rest joins them straight after without holding up a tap.
+  const wholeList = useDeferredValue(true, false);
   const muscles = useMemo(() => ['All muscles', ...new Map(exercises.flatMap(e => [e.muscle, ...(e.secondaryMuscles ?? [])])
     .filter(Boolean).map(value => [value.toLowerCase(), value] as const)).values()], [exercises]);
   const current = currentExerciseId ? exercises.find(e => e.id === currentExerciseId) : undefined;
@@ -189,6 +203,13 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
     );
   }
 
+  let room = wholeList ? Infinity : FIRST_ITEMS;
+  const take = (items: Exercise[]) => {
+    const taken = items.slice(0, room);
+    room -= taken.length;
+    return taken;
+  };
+
   function renderCategoryGroups(items: Exercise[], heading?: string, count = items.length) {
     const groups: [string, Exercise[]][] = heading
       ? [[heading, items]]
@@ -196,7 +217,8 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
     if (librarySearch && !heading) groups.sort(([, left], [, right]) =>
       (searchScores.get(left[0]?.id) ?? Infinity) - (searchScores.get(right[0]?.id) ?? Infinity));
     return groups.map(([cat, catItems]) => {
-      if (!catItems.length) return null;
+      const shown = take(catItems);
+      if (!shown.length) return null;
       return (
         <section className="category-group" key={cat} aria-label={heading ?? `${cat} exercises`}>
           <div className="category-group-header">
@@ -204,7 +226,7 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
             <span className="tiny-label category-group-count">{heading ? count : catItems.length}</span>
           </div>
           <div className={`${onSelect ? 'pick-list columns' : 'exercise-grid'}${items.length > 100 ? ' render-windowed' : ''}`}>
-            {catItems.map(e => (
+            {shown.map(e => (
               onSelect
                 ? pickRow(e, added.includes(e.id) ? 'added' : undefined)
                 : <ExerciseCard key={e.id} exercise={e} last={heading ? lastSet(e) : null} matchedMuscle={matchedMuscle} onOpen={onOpen} />
@@ -224,17 +246,16 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
   };
 
   if (!exercises.length) return <>
-    {!onSelect && <div className="page-heading"><h1 data-page-heading tabIndex={-1}>Exercises</h1><Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} />Create exercise</Button></div>}
+    {!onSelect && <LibraryHeading onChanged={onChanged} />}
     <div className="empty-message">
       <h3>No exercises available</h3>
       <p>Exercise library has not loaded.</p>
     </div>
-    {createOpen && <CustomExerciseModal onClose={() => setCreateOpen(false)} onCreated={async () => { setCreateOpen(false); await onChanged?.(); }} />}
   </>;
 
   return <div>
     <MuscleThumbSprite />
-    {!onSelect && <div className="page-heading"><h1 data-page-heading tabIndex={-1}>Exercises</h1><Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} />Create exercise</Button></div>}
+    {!onSelect && <LibraryHeading onChanged={onChanged} />}
     <div className={onSelect ? 'search-row' : 'search-row exercise-library-search'}>
       <label className="search-box">
         <Search size={18} />
@@ -353,7 +374,6 @@ export function ExerciseLibrary({ exercises, unit = 'kg', onSelect, exclude = em
         )}
       </div>
     )}
-    {createOpen && <CustomExerciseModal onClose={() => setCreateOpen(false)} onCreated={async () => { setCreateOpen(false); await onChanged?.(); }} />}
   </div>;
 }
 

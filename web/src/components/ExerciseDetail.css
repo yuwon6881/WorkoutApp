@@ -348,7 +348,7 @@
   border-radius: var(--radius-pill);
   background: var(--border);
 }
-.rep-max-entry::after { width: var(--share); background: var(--accent); transform-origin: left center; animation: rep-max-grow 500ms var(--motion-ease) backwards; }
+.rep-max-entry::after { width: var(--share); background: var(--accent); transform-origin: left center; animation: rep-max-grow 360ms var(--motion-ease) backwards; }
 @keyframes rep-max-grow { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .rep-max-entry::after { animation: none; } }
 .rep-max-reps { font-weight: 560; }

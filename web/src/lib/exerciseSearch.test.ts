@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExerciseSearchIndex, searchExerciseScores } from './exerciseSearch';
+import { buildExerciseSearchIndex, searchExerciseScores, searchLibrary } from './exerciseSearch';
 
 const catalog = [
   { id: 'pullup', name: 'Pull-Up', aliases: ['Pullup'], equipment: 'Bodyweight', muscle: 'Back', secondaryMuscles: ['Biceps'] },
@@ -81,5 +81,13 @@ describe('exercise search', () => {
   it('treats an empty query as matching everything', () => {
     expect(ids('')).toHaveLength(catalog.length);
     expect(ids('   ')).toHaveLength(catalog.length);
+  });
+});
+
+describe('searching the library', () => {
+  it('lists everything until something is typed, and then scores as the index does', () => {
+    expect([...searchLibrary(catalog, '  ')]).toEqual(catalog.map(exercise => [exercise.id, 0]));
+    for (const query of ['press', 'pull up', 'nothing like it'])
+      expect([...searchLibrary(catalog, query)], query).toEqual([...searchExerciseScores(indexes, query)]);
   });
 });

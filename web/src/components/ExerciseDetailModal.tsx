@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { CalendarCheck, Clock3, Dumbbell, Layers, Repeat, Timer, Trash2, Trophy, Weight, type LucideIcon } from 'lucide-react';
 import type { Exercise, ExerciseInsight, Unit } from '../types';
 import { ApiError, api } from '../lib/api';
@@ -46,7 +46,7 @@ const workoutCount = (count: number | undefined) => count === undefined ? '' : `
 
 /// Progress opens on the chart and the best lifts; what the exercise needs at each gym waits in Setup.
 /// Every tab stays mounted and the inactive ones are hidden, so changing tabs does not reload the
-/// weight settings or collapse the history rows that were opened.
+/// weight settings or collapse the history rows that were opened. Setup is mounted once the dialog shows.
 export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, onDeleted, notify }: {
   exercise: Exercise;
   unit: Unit;
@@ -64,6 +64,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, onDele
   const hasHistory = Boolean(insight && insight.totalHistoryRows > 0);
   const onProgress = detailTab === 'progress';
   const onHistory = detailTab === 'history';
+  const setupReady = useDeferredValue(true, false) || detailTab === 'setup';
   const emptyHistory = insight && !hasHistory && !insight.historyClears?.length;
   const knownLogged = useKnownLogged(exercise.id);
   const [year, setYear] = useState<number | null>(null);
@@ -105,7 +106,7 @@ export function ExerciseDetailModal({ exercise, unit, onClose, onChanged, onDele
           options={[{ value: 'progress', label: 'Progress' }, { value: 'history', label: 'History' }, { value: 'setup', label: 'Setup' }]} />
 
         <div className="exercise-detail-panel" hidden={detailTab !== 'setup'}>
-          <ExerciseSetup key={exercise.id} exercise={exercise} unit={unit} active={detailTab === 'setup'} onChanged={onChanged} notify={notify} />
+          {setupReady && <ExerciseSetup key={exercise.id} exercise={exercise} unit={unit} active={detailTab === 'setup'} onChanged={onChanged} notify={notify} />}
         </div>
 
         {detailTab !== 'setup' && error && <CardFeedback title="Could not load this exercise" message={error}

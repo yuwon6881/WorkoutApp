@@ -1,4 +1,4 @@
-import type { Session } from '../types';
+import type { Session, WorkoutActivityItem } from '../types';
 import { api, ApiError } from './api';
 import { viewReadCache } from './viewReadCache';
 
@@ -95,4 +95,14 @@ export function forgetSessionDetail(id?: string): void {
 
 /// History lists carry summary rows; their exercises and sets arrive with the full session.
 export const isSessionSummary = (session: Session): boolean =>
-  !session.active && session.exercises.length === 0 && session.completedSets > 0;
+  !session.active && (session.outline === true || session.exercises.length === 0 && session.completedSets > 0);
+
+/// A calendar day knows its workout's name and date. They open the summary on the tap; its figures,
+/// muscles and exercises wait together for the workout itself.
+export function sessionOutline(item: WorkoutActivityItem): Session {
+  const day = new Date(`${item.date}T12:00:00`).toISOString();
+  return {
+    id: item.id, name: item.name, startedAt: day, finishedAt: day, outline: true, active: false, revision: 0,
+    templateId: null, programId: null, note: '', exercises: [], volumeKg: null, completedSets: 0, warmupSets: 0
+  };
+}
