@@ -2,16 +2,23 @@
  * Ask AI is a coaching console: a badge header, a left-railed "Coach" answer stream, and a docked composer.
  * Type follows the shared scale in index.css (16px body, 14px secondary); nothing here shrinks below it.
  */
-.ai-assistant-modal {
+
+/* The dialog holds the height and the chat fills it, so only the conversation ever scrolls: a chat with a
+   height of its own, under a phone sheet's handle, outgrew a screen with a tall status bar, and the whole
+   sheet took a scrollbar. Two classes, because the shell's styles load after this file. */
+.modal.ai-assistant-modal {
+  display: flex;
+  flex-direction: column;
+  height: clamp(320px, 76dvh, 720px);
   overflow: hidden;
 }
 
 .ai-chat {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  height: min(76dvh, 720px);
-  min-height: 320px;
   min-width: 0;
+  min-height: 0;
   color: var(--text);
 }
 
@@ -165,27 +172,18 @@
   }
 }
 
-/* Empty state: a quiet invitation rather than a banner. One 16px heading; everything else is 14px secondary. */
+/* Empty state: a quiet invitation rather than a banner. One 16px heading; everything else is 14px secondary.
+   It starts at the top on the header's own edge, where the conversation will, so nothing moves when the
+   keyboard opens, and the space left over is the room the answers fill. */
 .ai-chat-empty {
   display: grid;
-  gap: 20px;
-  width: 100%;
-  max-width: 520px;
-  margin: auto;
-}
-
-/* Phones: the suggestions sit just above the composer, where the thumb already is. */
-@media (max-width: 639px) {
-  .ai-chat-empty {
-    margin: auto auto 0;
-  }
+  gap: 24px;
+  padding-top: 4px;
 }
 
 .ai-chat-empty-intro {
   display: grid;
-  justify-items: center;
   gap: 6px;
-  text-align: center;
 }
 
 .ai-chat-empty-intro h3 {
@@ -200,6 +198,7 @@
   color: var(--muted);
   font-size: var(--font-secondary) !important;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .ai-chat-prompts-label {
@@ -247,6 +246,8 @@
 .ai-chat-prompt-copy {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .ai-chat-prompt-go {
@@ -318,13 +319,13 @@
 /* Error: the shared banner, docked above the composer */
 .card-feedback.ai-chat-error {
   flex-shrink: 0;
-  margin: 0 16px 12px;
+  margin: 0 20px 12px;
 }
 
 /* Composer */
 .ai-chat-composer {
   flex-shrink: 0;
-  padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -381,8 +382,8 @@
 }
 
 @media (max-width: 639px) {
-  .ai-chat {
-    height: min(88dvh, 760px);
+  .modal.ai-assistant-modal {
+    height: clamp(320px, 88dvh, 760px);
   }
 
   .ai-chat-header {
@@ -393,8 +394,14 @@
     display: none;
   }
 
+  /* No scrollbar, like the workout sheet's: it would take its width from the text as the keyboard opens. */
   .ai-chat-log {
     padding: 16px;
+    scrollbar-width: none;
+  }
+
+  .ai-chat-log::-webkit-scrollbar {
+    display: none;
   }
 
   .ai-chat-message.user {
@@ -402,10 +409,10 @@
   }
 
   .ai-chat-composer {
-    padding-inline: 12px;
+    padding-inline: 16px;
   }
 
   .card-feedback.ai-chat-error {
-    margin-inline: 12px;
+    margin-inline: 16px;
   }
 }

@@ -55,6 +55,68 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+test('Ask AI opens at the top, on one edge, and stays put for the keyboard and the first message', async ({ page }) => {
+  await page.route('**/api/ai/conversation*', route => route.fulfill({ json: {
+    conversationId: null, conversationVersion: 0, state: null, messages: [], pendingActionBatches: [] } }));
+  await page.route('**/api/ai/chat/stream', route => route.fulfill({ contentType: 'text/event-stream',
+    body: `event: done\ndata: ${JSON.stringify({ reply: 'Three this week.', actions: [], conversationId, conversationVersion: 1 })}\n\n` }));
+  const cdp = await page.context().newCDPSession(page);
+  const dialog = page.getByRole('dialog', { name: 'Ask AI', exact: true });
+  const box = async (selector: string) => (await dialog.locator(selector).first().boundingBox())!;
+  const layout = async () => ({ sheet: (await dialog.boundingBox())!, header: await box('.ai-chat-header'), badge: await box('.ai-chat-badge'),
+    intro: await box('.ai-chat-empty-intro h3'), prompts: await box('.ai-chat-prompts'), composer: await box('.ai-chat-composer'), field: await box('.ai-chat-composer-box'),
+    sheetScrolls: await dialog.evaluate(el => el.scrollHeight - el.clientHeight), read: await dialog.locator('.ai-chat-log').evaluate(el => el.scrollTop) });
+  await page.goto('/');
+  // Counts how often the opening screen is put on the page, for one opening at a time.
+  await page.evaluate(() => {
+    document.body.dataset.shown = '0';
+    new MutationObserver(records => { for (const { addedNodes } of records) for (const node of addedNodes) {
+      if (node instanceof Element && (node.matches('.ai-chat-empty') || node.querySelector('.ai-chat-empty'))) document.body.dataset.shown = String(Number(document.body.dataset.shown) + 1);
+    } }).observe(document.body, { childList: true, subtree: true });
+  });
+  const timesShown = () => page.evaluate(() => { const shown = Number(document.body.dataset.shown); document.body.dataset.shown = '0'; return shown; });
+  // A phone's status bar counts: the sheet may be as tall as the screen less the bar, and no more.
+  for (const [width, height, statusBar] of [[320, 568, 20], [373, 812, 47], [430, 932, 59], [768, 1024, 24], [1440, 900, 0]]) await test.step(`${width}x${height}`, async () => {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: statusBar, bottom: 0 } });
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).filter({ visible: true }).last().click();
+    await expect(dialog.getByRole('button', { name: 'Show my most recent workouts' })).toBeEnabled();
+    const open = await layout();
+    expect(await timesShown(), 'shown once, not taken away while the conversation is read').toBe(1);
+    expect(open.sheetScrolls, 'only the conversation scrolls').toBeLessThanOrEqual(0);
+    expect(open.read, 'read from its top, also where it has to scroll').toBe(0);
+    const gap = open.intro.y - (open.header.y + open.header.height);
+    expect(gap).toBeGreaterThanOrEqual(16);
+    expect(gap).toBeLessThanOrEqual(28);
+    for (const part of [open.intro, open.prompts, open.field]) expect(Math.abs(part.x - open.badge.x), 'one leading edge').toBeLessThanOrEqual(1);
+    expect(Math.abs(open.prompts.x + open.prompts.width - (open.field.x + open.field.width)), 'one trailing edge').toBeLessThanOrEqual(1);
+    expect(Math.abs(open.sheet.x + open.sheet.width / 2 - (open.prompts.x + open.prompts.width / 2)), 'centred in the dialog').toBeLessThanOrEqual(1);
+    expect(open.composer.y + open.composer.height).toBeLessThanOrEqual(height);
+
+    if (width < 640) {
+      // Android shrinks the page for its keyboard: the text holds its place under the header and the field stays in view.
+      await page.setViewportSize({ width, height: height - 280 });
+      await expect.poll(async () => { const typing = await layout(); return typing.composer.y + typing.composer.height; }).toBeLessThanOrEqual(height - 280);
+      const typing = await layout();
+      expect(typing.sheetScrolls).toBeLessThanOrEqual(0);
+      expect(Math.abs(typing.intro.y - (typing.header.y + typing.header.height) - gap)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width, height });
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+  });
+
+  await page.getByRole('button', { name: 'Ask AI', exact: true }).filter({ visible: true }).last().click();
+  const prompt = dialog.getByRole('button', { name: 'Show my most recent workouts' });
+  await expect(prompt).toBeEnabled();
+  const before = await layout();
+  await prompt.click();
+  await expect(dialog.getByText('Three this week.')).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual(before.sheet);
+  expect(await box('.ai-chat-composer')).toEqual(before.composer);
+  expect(Math.abs((await box('.ai-chat-message.user')).y - before.intro.y), 'the first message starts where the text did').toBeLessThanOrEqual(8);
+});
+
 test('Ask AI keeps action review until requested and preserves chat when reset fails', async ({ page, context }) => {
   void context;
   let resolutions = 0;

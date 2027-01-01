@@ -47,7 +47,7 @@ export function AiAssistantPanel({ isOpen, onClose, onActions, invocation, onInv
           </Button>}
           <Button variant="tertiary" aria-label="Close dialog" onClick={onClose}><X size={20} aria-hidden="true" /></Button>
         </header>
-        <AiLog messages={chat.messages} pendingReply={chat.pendingReply} actionBatches={chat.pendingActionBatches}>
+        <AiLog atStart={isEmpty} messages={chat.messages} pendingReply={chat.pendingReply} actionBatches={chat.pendingActionBatches}>
           {chat.isHydrating && <p className="ai-chat-loading" role="status">Loading conversation…</p>}
           {isEmpty && <AiEmptyState disabled={disabled || Boolean(chat.error)} strengthLift={mostTrainedLift(trainedExercises)} onPick={prompt => void chat.sendMessage(prompt)} />}
           {chat.messages.map((message, index) => <div key={index} className={`ai-chat-message ${message.role}`}>

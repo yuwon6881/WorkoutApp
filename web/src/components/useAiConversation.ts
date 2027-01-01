@@ -31,7 +31,9 @@ export function useAiConversation({ isOpen, onClose, onActions, defaultContext, 
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [isHydrating, setIsHydrating] = useState(false);
+  // Opening reads the conversation at once, so the first frame already waits for it: the opening screen
+  // would otherwise show for an instant, give way to the loading line, and come back.
+  const [isHydrating, setIsHydrating] = useState(isOpen);
   const [isResetting, setIsResetting] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const [error, setError] = useState('');
