@@ -1,0 +1,57 @@
+name: Opening times (test only)
+
+on:
+  push:
+    branches: ['check/opening-times*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opening-times-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The app as it was before this work, timed on the same machine as the change.
+  BEFORE: 78b28045f72952b7a21625e71e093b10f7cafe28
+
+jobs:
+  time:
+    name: ${{ matrix.profile }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [app, web]
+        part: [pages, 'pop-ups over', 'pop-ups in']
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - run: npm run build
+      - name: Build the app as it was before
+        run: |
+          git worktree add ../../before "$BEFORE"
+          cp -r node_modules ../../before/web/node_modules
+          cd ../../before/web && npm run build
+      - name: Before
+        env:
+          WORKOUT_BUILD_DIRECTORY: ${{ github.workspace }}/../before/web/dist
+          WORKOUT_OPENING_PROFILE: ${{ matrix.profile }}
+          WORKOUT_TEST_CATALOG: ../deploy/exercises.json
+        run: npx playwright test --config playwright.performance.config.ts --project opening-times --retries 0 --grep "${{ matrix.part }}"
+      - name: After
+        if: ${{ !cancelled() && hashFiles('web/OPENING_AFTER') != '' }}
+        env:
+          WORKOUT_OPENING_PROFILE: ${{ matrix.profile }}
+          WORKOUT_TEST_CATALOG: ../deploy/exercises.json
+        run: npx playwright test --config playwright.performance.config.ts --project opening-times --retries 0 --grep "${{ matrix.part }}"
