@@ -26,7 +26,7 @@ export const testServers: PlaywrightTestConfig['webServer'] = [
   {
     // The seed command exits when it finishes, so it runs first and the server follows. This
     // exercises the real seeding path rather than inserting catalog rows behind its back.
-    command: `${runApi} -- --seed-exercises=${resolve('tests/fixtures/exercises.json')}`
+    command: `${runApi} -- --seed-exercises=${resolve(process.env.WORKOUT_TEST_CATALOG || 'tests/fixtures/exercises.json')}`
       + ` && ${runApi} -- --urls http://127.0.0.1:${apiPort}`,
     url: `http://127.0.0.1:${apiPort}/health`,
     reuseExistingServer: true,

@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ChartLine,
@@ -33,6 +33,7 @@ import type { FillProvenance } from '../lib/fillProvenance';
 import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { WorkoutExerciseNote } from './WorkoutExerciseNote';
+import { PlateCalculator, prefetchView } from '../app/lazyViews';
 import { Modal } from './ui/Modal';
 import { MenuButton, MenuItem } from './ui/MenuButton';
 import { WorkoutSwapDialog, type SwapExercise } from './WorkoutSwapDialog';
@@ -59,8 +60,6 @@ import { exerciseRestSeconds, withExerciseRestSeconds, withRestOf } from '../lib
 import type { RestMode } from '../lib/restRange';
 import { loadsPlates } from '../lib/plateMath';
 import './WorkoutLogger.css';
-
-const PlateCalculator = lazy(() => import('./PlateCalculator').then(module => ({ default: module.PlateCalculator })));
 
 export function WorkoutActiveExercise({
   exercise,
@@ -304,7 +303,10 @@ export function WorkoutActiveExercise({
 
         {/* Once sets are logged, a swap says what it costs here and asks again before it takes them. */}
         <MenuButton label={`Actions for ${exercise.name}`} variant="tertiary"
-          onOpen={() => { if (canSetWeights && online) readLoadsEarly({ exerciseId: exercise.exerciseId!, unit, gymId }); }}>
+          onOpen={() => {
+            prefetchView('plateCalculator');
+            if (canSetWeights && online) readLoadsEarly({ exerciseId: exercise.exerciseId!, unit, gymId });
+          }}>
           <MenuItem hint={hasCompletedSets ? `Removes ${countSets(tickedSets([exercise]).length)}` : undefined} onClick={() => setSwapOpen(true)}>
             <ArrowLeftRight /> Swap exercise
           </MenuItem>
@@ -446,12 +448,10 @@ export function WorkoutActiveExercise({
       )}
 
       {platesOpen && (
-        <Suspense fallback={null}>
-          <PlateCalculator unit={unit} equipment={libraryExercise?.equipment}
-            initialKg={exercise.sets[nextSetIndex]?.weightKg ?? null}
-            onApply={nextSetIndex >= 0 ? kg => editSet(index, nextSetIndex, { weightKg: kg }) : undefined}
-            onClose={() => setPlatesOpen(false)} />
-        </Suspense>
+        <PlateCalculator unit={unit} equipment={libraryExercise?.equipment}
+          initialKg={exercise.sets[nextSetIndex]?.weightKg ?? null}
+          onApply={nextSetIndex >= 0 ? kg => editSet(index, nextSetIndex, { weightKg: kg }) : undefined}
+          onClose={() => setPlatesOpen(false)} />
       )}
 
       {restTimer && (

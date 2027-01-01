@@ -7,7 +7,7 @@ const storageState = join(authDirectory, 'lifter.json');
 
 // Everything not listed here runs on desktop, so a new spec is never silently left out.
 const TOUCH_ONLY = ['touch.spec.ts', 'workout-gestures.spec.ts', 'page-scroll-and-preview.spec.ts'];
-const OTHER_SUITES = ['auth.spec.ts', 'baseline.spec.ts', 'performance.spec.ts', 'responsive.spec.ts', 'program-editor-layout.spec.ts'];
+const OTHER_SUITES = ['opening-times.spec.ts', 'auth.spec.ts', 'baseline.spec.ts', 'performance.spec.ts', 'responsive.spec.ts', 'program-editor-layout.spec.ts'];
 
 export default defineConfig({
   ...shared,

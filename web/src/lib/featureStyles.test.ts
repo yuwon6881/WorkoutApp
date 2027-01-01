@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadFeatureStyle } from './featureStyles';
+import { featureStylesReady, loadFeatureStyle } from './featureStyles';
 
 interface StubElement {
   tagName: string;
@@ -188,5 +188,26 @@ describe('loadFeatureStyle', () => {
     const thirdPromise = loadFeatureStyle('/cached.css', 'CachedFeature.css');
     expect(thirdPromise).toBe(firstPromise);
     expect(headElements.filter(node => node.dataset.featureStyle === 'CachedFeature.css')).toHaveLength(1);
+  });
+
+  it('puts the joined sheet of a build on the page once, before the shell styles', async () => {
+    const shell = createProdLinkNode('/assets/index.css');
+    const { doc, headElements } = createStubDom([shell]);
+    vi.stubGlobal('document', { ...doc, querySelector: (selector: string) =>
+      selector === 'link[data-feature-sheet]' ? { href: 'https://app.test/assets/features-1a2b.css' } : null });
+
+    const ready = featureStylesReady();
+    expect(featureStylesReady()).toBe(ready);
+    const sheets = headElements.filter(node => node.dataset.featureStyle === 'features.css');
+    expect(sheets).toHaveLength(1);
+    expect(headElements).toEqual([sheets[0], shell]);
+    sheets[0].onload?.();
+    await ready;
+  });
+
+  it('waits for nothing where components bring their own files', async () => {
+    const { doc } = createStubDom();
+    vi.stubGlobal('document', { ...doc, querySelector: () => null });
+    await expect(featureStylesReady()).resolves.toBeUndefined();
   });
 });

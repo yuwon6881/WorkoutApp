@@ -1,9 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HistoryPage, ProgramSummary, Session, WorkoutActivityItem } from '../types';
 import { localDate, weekDays } from '../lib/training';
 import { loadSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
-import { prefetchView } from '../app/lazyViews';
+import { CalendarMonthSheet, prefetchView } from '../app/lazyViews';
 import { ProgramWeekCompletion } from './ProgramWeekCompletion';
 import { Button } from './ui/Button';
 import './TrainingCalendar.css';
@@ -14,9 +14,6 @@ import { ProgressStats } from './ProgressPanels';
 import {InlineError} from './ui/InlineError';
 import { UpdatingLine } from './ui/UpdatingLine';
 import { useServerOffline } from '../lib/viewReadScope';
-
-const loadMonthSheet = () => import('./CalendarMonthSheet');
-const CalendarMonthSheet = lazy(() => loadMonthSheet().then(module => ({ default: module.CalendarMonthSheet })));
 
 /** What a tap on a day opens: the finished workout before one still going. */
 const workoutOf = (entries: WorkoutActivityItem[]) => entries.find(entry => entry.status === 'completed')
@@ -104,8 +101,8 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
           aria-label={`${relativeLabel}, ${calendarWeekLabel(weekFrom, weekTo)}. Open calendar`}
-          onPointerEnter={() => void loadMonthSheet()}
-          onFocus={() => void loadMonthSheet()}
+          onPointerEnter={() => prefetchView('calendarSheet')}
+          onFocus={() => prefetchView('calendarSheet')}
           onClick={() => setSheetOpen(true)}
         >
           <span className="calendar-month-text" aria-live="polite">
@@ -160,18 +157,16 @@ export function TrainingCalendar({ onSession, program, refreshKey, activeWorkout
 
       {calendarError && <InlineError className="calendar-error" live="status">{calendarError}</InlineError>}
       {sheetOpen && (
-        <Suspense fallback={null}>
-          <CalendarMonthSheet
-            shownWeekFrom={weekFrom}
-            today={today}
-            accountId={accountId}
-            activeWorkoutId={activeWorkoutId}
-            refreshKey={refreshKey}
-            enabled={!unconfirmed}
-            onPickWeek={showWeek}
-            onClose={() => setSheetOpen(false)}
-          />
-        </Suspense>
+        <CalendarMonthSheet
+          shownWeekFrom={weekFrom}
+          today={today}
+          accountId={accountId}
+          activeWorkoutId={activeWorkoutId}
+          refreshKey={refreshKey}
+          enabled={!unconfirmed}
+          onPickWeek={showWeek}
+          onClose={() => setSheetOpen(false)}
+        />
       )}
     </section>
   );

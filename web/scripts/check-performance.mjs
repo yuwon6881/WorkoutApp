@@ -4,7 +4,8 @@ import { gzipSync } from 'node:zlib';
 
 const root = process.env.WORKOUT_BUILD_DIRECTORY ? resolve(process.env.WORKOUT_BUILD_DIRECTORY) : resolve(import.meta.dirname, '../dist');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
-const initial = [...html.matchAll(/(?:src|href)="(\/assets\/[^\"]+\.(?:js|css))"/g)]
+// A prefetched file waits until the page is idle, so it is no part of the first load.
+const initial = [...html.replace(/<link[^>]*rel="prefetch"[^>]*>/g, '').matchAll(/(?:src|href)="(\/assets\/[^\"]+\.(?:js|css))"/g)]
   .map(match => ({ path: match[1], bytes: gzipSync(readFileSync(resolve(root, `.${match[1]}`))).length }));
 const javascript = initial.filter(x => x.path.endsWith('.js')).reduce((total, x) => total + x.bytes, 0);
 const css = initial.filter(x => x.path.endsWith('.css')).reduce((total, x) => total + x.bytes, 0);

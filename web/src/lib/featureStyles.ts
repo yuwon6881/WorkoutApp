@@ -17,3 +17,11 @@ export function loadFeatureStyle(url: string, name: string): Promise<void> {
   loads.set(name, load);
   return load;
 }
+
+/// Resolves once the styles of every page and pop-up beyond the first screen are on the page. A build
+/// joins them into one sheet (scripts/feature-css.ts) and names it in the document; in development each
+/// component brings its own file, and there is nothing to wait for here.
+export function featureStylesReady(): Promise<void> {
+  const sheet = typeof document === 'undefined' ? null : document.querySelector<HTMLLinkElement>('link[data-feature-sheet]');
+  return sheet ? loadFeatureStyle(sheet.href, 'features.css') : Promise.resolve();
+}

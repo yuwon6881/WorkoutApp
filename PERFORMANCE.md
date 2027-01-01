@@ -51,6 +51,12 @@ npm.cmd run test:responsive
 npm.cmd run test:performance
 ```
 
+`opening-times.spec.ts` reports how long each page and pop-up takes to open on a phone slowed four times with 150 ms to the server: `shown` is the first frame with the page or dialog at all, `ready` the first with its real content, `still` the first in which nothing moves, and `longest frame` how long the screen stood still on the way. It holds nothing to a limit, since a shared machine is too uneven for one; compare two builds on the same machine instead, by naming the other build's folder in `WORKOUT_BUILD_DIRECTORY`. `WORKOUT_TEST_CATALOG=../deploy/exercises.json` gives it the real library, and `WORKOUT_OPENING_PROFILE=web` a first visit in a browser on a slow line in place of the installed app.
+
+```powershell
+npx playwright test --config playwright.performance.config.ts --project opening-times
+```
+
 Browser runs use a disposable SQLite database and local identity/model stand-ins. For concurrent development, set fresh `WORKOUT_TEST_WEB_PORT`, `WORKOUT_TEST_API_PORT`, `WORKOUT_TEST_OPENAI_PORT`, and `WORKOUT_TEST_IDP_PORT`, plus unique `WORKOUT_TEST_API_ARTIFACTS`, `WORKOUT_TEST_AUTH_DIRECTORY`, `WORKOUT_TEST_RESULTS_DIRECTORY`, and `WORKOUT_TEST_SCREENSHOTS`. Every run already gets its own database and deletes it afterwards; a file named with `WORKOUT_TEST_DATABASE` is kept. Never point reset flows at personal or production data.
 
 The normal-motion suite runs Android phone-profile workout and touch workflows, records traces, and attaches launch/navigation measurements for ordinary and constrained CPU/network conditions. Its API-byte comparison includes shell, progress, and first-page history together against the compatible full bootstrap. Local browser observations are not a field p75 LCP/INP sample.
