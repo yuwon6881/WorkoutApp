@@ -28,7 +28,7 @@ import { Button } from './components/ui/Button';
 import { LiftLoader } from './components/ui/LiftLoader';
 import { ServerStatus } from './components/ServerStatus';
 import { ShellBanners } from './components/ShellBanners';
-import { MotionScene } from './components/ui/Motion';
+import { MotionScene } from './components/ui/MotionScene';
 import './components/BottomNav.css';
 import './components/NextWorkoutPlan.css';
 import './components/ProgramWeekCompletion.css';
@@ -43,6 +43,7 @@ import { ShellToast } from './components/ShellToast';
 import { loggedWorkingShare } from './lib/workoutShare';
 import { AuthLoading } from './components/AuthLoading';
 import { pageResources, TabPage } from './app/TabPage';
+import { NAV_PLACE } from './app/navigation';
 import { AiAssistantPanel, Auth, BackgroundWorkoutSync, ExerciseDetailModal, NewerPlanPrompt, OfflineRecoveryShell, PlanReviewPrompt, SessionDetail, Workout, WorkoutSheet, WorkoutPreviewModal, ResumeWorkoutButton, ShellRestTimer, StartupWorkoutDialog, prefetchView } from './app/lazyViews';
 import { AppContexts } from './app/AppContexts';
 import { useAppTheme } from './app/useAppTheme';
@@ -403,7 +404,7 @@ export default function App() {
         <ShellBanners app={app} inSettings={tab === 'settings'} finishPending={finishPending} finishShown={tab === 'overview' && finishedHere !== null} actionError={actionError} onDismissAction={() => setActionError('')}
           onReviewWorkout={() => { setReviewRecovery(true); setTraining(true); }} onRetryView={() => void app.ensureResources(neededResources)} />
         {tab === 'overview' && <Suspense fallback={null}><InstallAppCard /></Suspense>}
-        <MotionScene sceneKey={tab}>
+        <MotionScene sceneKey={tab} place={NAV_PLACE[tab]}>
           <TabPage app={app} tab={tab} section={settingsSection} ready={resourcesReady} openWorkout={openWorkout} unconfirmed={!connected}
             finished={finishedHere} finishSync={finishSync} preserveWorkout={Boolean(training || workoutSession?.active || startingName || app.queue.unsaved)}
             setTab={setTab} setSection={setSettingsSection} notify={setToast} openWorkoutSheet={() => setTraining(true)} openSession={openSession}

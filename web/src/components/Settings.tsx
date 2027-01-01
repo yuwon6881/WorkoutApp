@@ -13,6 +13,7 @@ import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { SettingRow } from './ui/SettingRow';
+import { usePageStep } from './ui/pageMotion';
 import { Switch } from './ui/Switch';
 import { tracksRir } from '../lib/trackRir';
 import { ConnectedApps } from './ConnectedApps';
@@ -69,6 +70,12 @@ export function SettingsView(props: SettingsViewProps) {
     { id: 'connections', label: 'Connected apps', icon: Link2, summary: 'Health, Nutrition' }
   ];
 
+  // On a phone a section takes the menu's place; beside the menu it comes from the side its row is on.
+  const pageRoot = useRef<HTMLDivElement>(null);
+  const sectionsRoot = useRef<HTMLDivElement>(null);
+  const row = menu.findIndex(item => item.id === shown);
+  usePageStep(expanded ? sectionsRoot : pageRoot, expanded ? row : row < 0 ? 0 : 1, expanded);
+
   // Focus follows the page: into the section just opened, and back to the row it was opened from.
   const previous = useRef(shown);
   useEffect(() => {
@@ -97,7 +104,7 @@ export function SettingsView(props: SettingsViewProps) {
   }
 
   return (
-    <div className="settings-page">
+    <div className="settings-page" ref={pageRoot}>
       {page && shown
         ? <BackButton to="settings" onClick={() => props.onSection(null)} />
         : <div className="page-heading"><h1 data-page-heading>Settings</h1></div>}
@@ -122,7 +129,7 @@ export function SettingsView(props: SettingsViewProps) {
 
       <div className="settings-shell">
         {!(page && shown) && <SettingsMenu items={menu} active={shown} onOpen={props.onSection} />}
-        <div className="settings-sections">
+        <div className="settings-sections" ref={sectionsRoot}>
           {shown === 'general' && <SettingsSection id="general" page={page} title="General" description="Applies to all devices.">
             <SettingRow label={<strong>Appearance</strong>} description="Color theme.">
               <SegmentedControl

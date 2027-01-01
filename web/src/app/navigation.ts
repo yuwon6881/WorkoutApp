@@ -16,6 +16,9 @@ export const NAV: NavItem[] = [
   { id: 'exercises', label: 'Exercises', icon: Library }
 ];
 
+/** Where each page stands, in the order the navigation shows them, which is the side a page comes in from. */
+export const NAV_PLACE: Record<Tab, number> = { overview: 0, program: 1, body: 2, exercises: 3, settings: 4 };
+
 /** The view code a destination needs, warmed when its navigation item is hovered or focused. */
 export function navView(tab: Tab): LazyView {
   return tab === 'program' ? 'programs' : tab === 'body' ? 'muscles' : tab === 'exercises' ? 'exercises' : 'workout';

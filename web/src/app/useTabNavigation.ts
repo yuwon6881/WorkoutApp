@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { backStack } from '../lib/backStack';
 import { haptic } from '../lib/platform';
 import { leaveThen } from '../lib/leaveGuard';
+import { openScrolledTo, rememberedScroll, rememberScroll } from '../lib/pageScroll';
 import { APP_LINK_EVENT, appLinkTab } from '../lib/appLinks';
 import { initialSettingsSection, SETTINGS_PATH, settingsPath, settingsSectionFromPath, type SettingsSectionId } from '../lib/settingsSections';
 
@@ -39,10 +40,29 @@ function initialPlace(): Place {
 // The address always names the open tab, so a reload or Back lands where the user was.
 // Initial alignment preserves the active tab address via replaceState so unprompted history items
 // are not added without user interaction.
-function alignHistory({ tab, section }: Place) {
+function alignHistory(place: Place) {
   const { search, hash } = window.location;
-  const address = `${section ? settingsPath(section) : TAB_PATHS[tab]}${search}${hash}`;
-  window.history.replaceState(window.history.state ?? { overlayDepth: 0 }, '', address);
+  window.history.replaceState(window.history.state ?? { overlayDepth: 0 }, '', `${pathOf(place)}${search}${hash}`);
+}
+
+const pathOf = ({ tab, section }: Place) => section ? settingsPath(section) : TAB_PATHS[tab];
+
+/// The browser puts a page it goes back to where it was left, but as soon as it changes the address, when
+/// the page being left is still the one drawn. The app does it itself once the other is (openScrolledTo).
+/// A reload still belongs to the browser.
+function useOwnScroll() {
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual';
+    const giveBack = () => { window.history.scrollRestoration = 'auto'; };
+    const take = () => { window.history.scrollRestoration = 'manual'; };
+    window.addEventListener('pagehide', giveBack);
+    window.addEventListener('pageshow', take);
+    return () => {
+      giveBack();
+      window.removeEventListener('pagehide', giveBack);
+      window.removeEventListener('pageshow', take);
+    };
+  }, []);
 }
 
 export function useTabNavigation() {
@@ -51,6 +71,19 @@ export function useTabNavigation() {
   current.current = place;
   // A section opened from the menu is left with Back, so the menu is not added to the history twice.
   const openedFromMenu = useRef(false);
+  useOwnScroll();
+  // A page that is opened starts at its top rather than halfway down, where the last one was left. One
+  // that Back or Forward returns to is found where it was.
+  const opensAt = useRef<number | null>(null);
+  const open = useCallback((next: Place, returning = false) => {
+    rememberScroll(pathOf(current.current));
+    opensAt.current = returning ? rememberedScroll(pathOf(next)) : 0;
+    setPlace(next);
+  }, []);
+  useLayoutEffect(() => {
+    if (opensAt.current !== null) openScrolledTo(opensAt.current);
+    opensAt.current = null;
+  }, [place]);
 
   useEffect(() => {
     const stack = backStack();
@@ -61,20 +94,17 @@ export function useTabNavigation() {
       // Back that only closed a sheet keeps the tab and its scroll position.
       if (next.tab === current.current.tab && next.section === current.current.section) return;
       openedFromMenu.current = false;
-      setPlace(next);
-      window.scrollTo({ top: 0 });
+      open(next, true);
     });
     // The stack is shared for the page's lifetime; subscribing once is intended.
   }, []);
 
   // A page with unsaved work is asked first, whichever way another one was opened.
   const go = useCallback((next: Place) => leaveThen(() => {
-    backStack()?.navigate(next.section ? settingsPath(next.section) : TAB_PATHS[next.tab]);
+    backStack()?.navigate(pathOf(next));
     haptic('tick');
-    setPlace(next);
-    // A new tab opens at its top rather than halfway down, where the last tab was left.
-    window.scrollTo({ top: 0 });
-  }), []);
+    open(next);
+  }), [open]);
 
   const setSettingsSection = useCallback((section: SettingsSectionId | null) => {
     if (current.current.section === section) return;
@@ -86,10 +116,9 @@ export function useTabNavigation() {
     } else {
       // Reached by its address or from another section: this entry becomes the menu.
       window.history.replaceState(window.history.state, '', SETTINGS_PATH);
-      setPlace({ tab: 'settings', section: null });
-      window.scrollTo({ top: 0 });
+      open({ tab: 'settings', section: null });
     }
-  }, [go]);
+  }, [go, open]);
 
   const setTab = useCallback((next: Tab) => {
     if (current.current.tab !== next) go({ tab: next, section: null });

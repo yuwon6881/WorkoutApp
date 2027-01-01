@@ -72,24 +72,39 @@
   animation: set-check-draw 220ms var(--motion-ease) 70ms backwards;
 }
 
-/* A page's cards settle into place one after another when the page opens. Each card stays readable
+/* Another page comes in over the one it replaces (components/ui/MotionScene.tsx). The page being left
+   keeps its place on the screen and fades, on the page's own background so the two are never read
+   through each other, with a little to spare for the gutters beside it. */
+.motion-leaving {
+  position: fixed;
+  z-index: 1;
+  min-height: 100dvh;
+  background: var(--bg);
+  box-shadow: 0 0 0 16px var(--bg);
+  pointer-events: none;
+}
+main[data-page-moving] { overflow-x: clip; }
+
+/* When the app opens, its cards settle into place one after another. Each card stays readable
    throughout (it never starts invisible), and the cascade ends within a third of a second, so ready
-   content is never held back. Loading placeholders (the .skeleton blocks and any card marked
-   .is-placeholder) do not take part, so a placeholder that is swapped for its twin during a load never
-   replays the rise: a card that replaces its placeholder rises once, as content arriving. The rule must
-   not depend on aria-busy: a real card toggles it while it fetches or saves, and a selector that flips
-   with it would restart the rise each time the card finishes. */
+   content is never held back. A page opened after that comes in as one instead: its cards moving on
+   their own inside a page that moves kept the screen restless for twice as long. Loading placeholders
+   (the .skeleton blocks and any card marked .is-placeholder) do not take part, so a placeholder that is
+   swapped for its twin during a load never replays the rise: a card that replaces its placeholder rises
+   once, as content arriving. The rule must not depend on aria-busy: a real card toggles it while it
+   fetches or saves, and a selector that flips with it would restart the rise each time the card finishes.
+   It weighs no more than the card itself, so the exceptions below hold. */
 @keyframes card-settle {
   from { opacity: .35; transform: translateY(10px); }
 }
 
-.motion-scene .panel:not(.skeleton):not(.is-placeholder) {
+:where(.motion-scene[data-opening]) .panel:where(:not(.skeleton, .is-placeholder)) {
   animation: card-settle 360ms var(--motion-ease) backwards;
 }
 
-.motion-scene .panel:not(.skeleton):not(.is-placeholder):nth-of-type(2) { animation-delay: 45ms; }
-.motion-scene .panel:not(.skeleton):not(.is-placeholder):nth-of-type(3) { animation-delay: 90ms; }
-.motion-scene .panel:not(.skeleton):not(.is-placeholder):nth-of-type(n+4) { animation-delay: 135ms; }
+:where(.motion-scene[data-opening]) .panel:where(:not(.skeleton, .is-placeholder)):nth-of-type(2) { animation-delay: 45ms; }
+:where(.motion-scene[data-opening]) .panel:where(:not(.skeleton, .is-placeholder)):nth-of-type(3) { animation-delay: 90ms; }
+:where(.motion-scene[data-opening]) .panel:where(:not(.skeleton, .is-placeholder)):nth-of-type(n+4) { animation-delay: 135ms; }
 
 /* A card inside a card (and anything in a dialog) belongs to its parent's movement, and a long list
    moves with its page: hundreds of cards each on their own animation is what made it stutter. */

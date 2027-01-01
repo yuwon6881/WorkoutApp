@@ -9,6 +9,7 @@ import { Button } from './ui/Button';
 import { CountTag } from './ui/CountTag';
 import { CardFeedback } from './ui/CardFeedback';
 import { MenuButton, MenuItem } from './ui/MenuButton';
+import { usePageStep, useStepScroll } from './ui/pageMotion';
 import { LibraryGroup, SlotKind } from './SlotKind';
 import { WorkoutEditorModal } from './WorkoutEditorModal';
 import { ProgramBuilderPage } from './ProgramBuilderPage';
@@ -44,6 +45,11 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
   const createAttempt = useRef<{ payload: string; id: string } | null>(null);
   const [building, setBuilding] = useState(false);
   const [editingProgramId, setEditingProgramId] = useState<string | null>(null);
+  // Building or editing a program takes this page's place, one step in from it.
+  const page = useRef<HTMLDivElement>(null);
+  const place = building || editingProgramId ? 1 : 0;
+  usePageStep(page, place);
+  useStepScroll(place);
 
   const handleChanged = async () => {
     await onChanged();
@@ -124,18 +130,18 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
   });
 
   if (building) {
-    return <ProgramBuilderPage initialDraft={createEmptyProgramDraft()} exercises={exercises}
+    return <div ref={page}><ProgramBuilderPage initialDraft={createEmptyProgramDraft()} exercises={exercises}
       onBack={() => setBuilding(false)}
-      onCreated={async name => { notify?.(`${name} is in your library.`); await handleChanged().catch(() => undefined); }} onCustomExerciseCreated={refreshLibrary} />;
+      onCreated={async name => { notify?.(`${name} is in your library.`); await handleChanged().catch(() => undefined); }} onCustomExerciseCreated={refreshLibrary} /></div>;
   }
 
   if (editingProgramId) {
-    return <ProgramEditPage programId={editingProgramId} exercises={exercises} activeTemplateId={activeTemplateId}
-      onBack={() => setEditingProgramId(null)} onSaved={async name => { notify?.(`${name} saved.`); await handleChanged(); }} onCustomExerciseCreated={refreshLibrary} />;
+    return <div ref={page}><ProgramEditPage programId={editingProgramId} exercises={exercises} activeTemplateId={activeTemplateId}
+      onBack={() => setEditingProgramId(null)} onSaved={async name => { notify?.(`${name} saved.`); await handleChanged(); }} onCustomExerciseCreated={refreshLibrary} /></div>;
   }
 
   return <>
-    <div className="pp-workouts-page">
+    <div className="pp-workouts-page" ref={page}>
       <div className="page-heading">
         <h1 data-page-heading tabIndex={-1}>Workouts</h1>
         <div className="heading-actions">

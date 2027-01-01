@@ -9,11 +9,11 @@ import {
 } from 'react';
 
 import { glideTo } from '../../lib/glide';
-import { endSkeletonHandoff } from '../../lib/skeletonHandoff';
 
 const fallbackEase = 'cubic-bezier(.2,.8,.2,1)';
 
-function motionTiming(variable: string, fallback: number) {
+/// How long and in what rhythm a movement plays, as the stylesheet says.
+export function motionTiming(variable: string, fallback: number) {
   const styles = getComputedStyle(document.documentElement);
   const value = styles.getPropertyValue(variable).trim();
   const duration = value.endsWith('ms')
@@ -26,47 +26,6 @@ function motionTiming(variable: string, fallback: number) {
     easing: styles.getPropertyValue('--motion-ease').trim() || fallbackEase,
     fill: 'both' as const
   };
-}
-type NavigationInput = 'keyboard' | 'pointer';
-let lastNavigationInput: NavigationInput = 'pointer';
-let modalityReset: number | undefined;
-
-function useNavigationInput() {
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const mark = (origin: NavigationInput) => {
-      lastNavigationInput = origin;
-      if (modalityReset !== undefined) window.clearTimeout(modalityReset);
-      modalityReset = window.setTimeout(() => {
-        lastNavigationInput = 'pointer';
-        modalityReset = undefined;
-      }, 0);
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Tab' ||
-        event.key === 'Enter' ||
-        event.key === ' ' ||
-        event.key.startsWith('Arrow') ||
-        event.key === 'Home' ||
-        event.key === 'End'
-      ) {
-        mark('keyboard');
-      }
-    };
-
-    const onPointerDown = () => mark('pointer');
-
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('pointerdown', onPointerDown, true);
-
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('pointerdown', onPointerDown, true);
-    };
-  }, []);
 }
 
 export function useReducedMotion() {
@@ -85,88 +44,6 @@ export function useReducedMotion() {
   }, []);
 
   return reduced;
-}
-
-export function MotionScene({
-  sceneKey,
-  children,
-  className = ''
-}: {
-  sceneKey: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  const scene = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
-  const first = useRef(true);
-  const previousSceneKey = useRef(sceneKey);
-  
-  useNavigationInput();
-
-  useLayoutEffect(() => {
-    const node = scene.current;
-    if (!node) return;
-
-    const heading = node.querySelector<HTMLElement>('[data-page-heading]');
-
-    if (first.current) {
-      first.current = false;
-      previousSceneKey.current = sceneKey;
-      return;
-    }
-
-    const transitioned = previousSceneKey.current !== sceneKey;
-    previousSceneKey.current = sceneKey;
-
-    if (!transitioned) return;
-    endSkeletonHandoff();
-
-    let clearOrigin: () => void = () => {};
-
-    if (heading) {
-      const origin = lastNavigationInput === 'keyboard' ? 'keyboard' : 'programmatic';
-      heading.dataset.focusOrigin = origin;
-      clearOrigin = () => {
-        if (heading.dataset.focusOrigin === origin) delete heading.dataset.focusOrigin;
-      };
-      heading.addEventListener('blur', clearOrigin, { once: true });
-      heading.focus({ preventScroll: true });
-    }
-
-    if (reduced) {
-      return () => {
-        clearOrigin();
-        heading?.removeEventListener('blur', clearOrigin);
-      };
-    }
-
-    // Keep the destination visible while the scene settles. Fading the whole page to opacity
-    // zero made ready server content look like it was still loading during tab navigation.
-    const animation = node.animate(
-      [{ transform: 'translateY(10px)' }, { transform: 'translateY(0)' }],
-      motionTiming('--motion-panel', 240)
-    );
-
-    animation.onfinish = () => {
-      animation.cancel();
-      node.style.removeProperty('opacity');
-      node.style.removeProperty('transform');
-    };
-
-    return () => {
-      clearOrigin();
-      heading?.removeEventListener('blur', clearOrigin);
-      animation.cancel();
-      node.style.removeProperty('opacity');
-      node.style.removeProperty('transform');
-    };
-  }, [sceneKey, reduced]);
-
-  return (
-    <div ref={scene} className={`motion-scene ${className}`.trim()} data-motion-scene={sceneKey}>
-      {children}
-    </div>
-  );
 }
 
 /// Content that is replaced in place (a new period, a new filter) settles upward into position.
