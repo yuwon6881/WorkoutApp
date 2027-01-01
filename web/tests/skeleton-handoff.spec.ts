@@ -16,8 +16,11 @@ async function recordEntrances(page: Page) {
     document.addEventListener('animationstart', event => {
       const target = event.target as Element;
       if (event.animationName === 'skeleton-shimmer') return;
+      // The start is reported a frame late. Rows that were real and are being read again by then have
+      // dropped the animation with their class, so it moved nothing that was loading.
+      const running = target.getAnimations().some(animation => (animation as CSSAnimation).animationName === event.animationName);
       started.push({ name: event.animationName, on: target.className.toString(),
-        waiting: Boolean(target.closest('.app-loading, .is-placeholder') || target.querySelector('.skeleton')) });
+        waiting: running && Boolean(target.closest('.app-loading, .is-placeholder') || target.querySelector('.skeleton')) });
     }, true);
   });
 }

@@ -13,6 +13,7 @@ This change improves mobile startup, ordinary workout saves, and optional featur
 - Elapsed and rest display ticks are isolated in small components and pause display work when hidden. Deadlines and rest alerts continue to govern recovery. Search normalization/filtering is memoized and result rendering is deferred.
 - Sheet pointer writes and navigation indicator measurement coalesce into animation frames. Existing blur, easing, colors, transitions, and reduced-motion behavior remain in place.
 - Optional feature CSS loads before a lazy view renders, in deterministic cascade order. Prefetching uses intent plus one idle workout view and respects constrained connections. The service-worker static cache excludes optional settings/program dependencies and never caches API data.
+- A launch on a signed-in device asks for the opened page's code and sends the launch read from the document itself (`web/public/boot-shell.js`), beside the app's own code rather than after it has arrived and run. The first launch read the app makes takes that answer over, once; a busy server, a timeout or a lost connection is handled as for any other read. Overview's code comes in one file instead of thirty.
 - Resume, visibility, and network refreshes are coalesced.
 - Existing database counters now measure completed SQL execution duration rather than the pre-execution interceptor callback.
 

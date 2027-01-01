@@ -133,7 +133,9 @@ async function popups(page: Page, report: OpeningReport, list: Popup[], path: st
         for (const visit of ['first', 'again']) {
           await popup.before?.(page);
           report.add(`${popup.name} ${visit}`, await timeOpening(page, popup.press(page), { kind: 'dialog', name: popup.dialog, has: popup.has }));
-          while (await page.locator('dialog[open]:not(.workout-sheet)').count()) {
+          for (let press = 0; await page.locator('dialog[open]:not(.workout-sheet)').count(); press++) {
+            // One that Escape leaves open would be pressed at until the whole run is out of time.
+            if (press === 4) throw new Error(`${popup.name} stays open`);
             await page.keyboard.press('Escape');
             await page.waitForTimeout(350);
           }
@@ -142,6 +144,7 @@ async function popups(page: Page, report: OpeningReport, list: Popup[], path: st
         report.add(`${popup.name} first`, failure instanceof Error ? failure.message.split('\n')[0] : String(failure));
       }
     }
+    console.log(`timed ${popup.name}`);
   }
 }
 
@@ -216,6 +219,6 @@ test('the workout and its pop-ups', async ({ page }) => {
   } finally {
     const open = await (await page.request.get('/api/workouts/active')).json().catch(() => null) as { active?: boolean; id: string } | null;
     if (open?.active) await page.request.post(`/api/workouts/${open.id}/discard`, { headers });
+    finish(report, 'workout');
   }
-  finish(report, 'workout');
 });

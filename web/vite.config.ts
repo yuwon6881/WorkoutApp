@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { featureCss } from './scripts/feature-css';
+import { overviewModules } from './scripts/overview-chunk';
+import { pageParts } from './scripts/page-parts';
 import { preloadLatinFont } from './scripts/preload-latin-font';
 import { bootShell } from './scripts/boot-shell';
 import { assetResponsePlugin } from './scripts/static-asset-cache';
@@ -32,6 +34,8 @@ const tabShell: Plugin = {
 };
 const proxy = { '/api': { target: apiTarget, changeOrigin: false }, '/health': { target: apiTarget, changeOrigin: false } };
 
+let overview: Set<string> | null = null;
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(`${packageVersion}+${buildRevision}`) },
   appType: 'mpa',
@@ -55,15 +59,20 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       output: {
-        manualChunks(id) {
+        // Only what is named here moves; what it needs stays where the app's first file already has it.
+        onlyExplicitManualChunks: true,
+        manualChunks(id, graph) {
           const normalized = id.replaceAll('\\', '/');
           if (normalized.includes('/node_modules/firebase/') || normalized.includes('/node_modules/@firebase/'))
             return 'firebase-push';
+          overview ??= overviewModules(graph);
+          // Named as the page it is, like every other page's file.
+          return overview.has(id) ? 'Dashboard' : undefined;
         }
       }
     }
   },
-  plugins: [featureCss(), react(), preloadLatinFont(), bootShell(), tabShell, VitePWA({
+  plugins: [featureCss(), react(), preloadLatinFont(), bootShell(), pageParts(), tabShell, VitePWA({
     // The app registers the worker itself (app/useAppUpdate.ts) and offers updates when idle.
     registerType: 'prompt',
     injectRegister: false,

@@ -39,9 +39,12 @@ test('top bar actions have breathing room and dropdown menus stay anchored on ho
 
     const pauseBtn = sheet.getByRole('button', { name: /Pause workout|Resume workout/ });
     const optionsBtn = sheet.getByRole('button', { name: 'Workout options' });
-    const pauseBox = (await pauseBtn.boundingBox())!;
-    const optionsBox = (await optionsBtn.boundingBox())!;
-    expect(optionsBox.x - (pauseBox.x + pauseBox.width)).toBeGreaterThanOrEqual(6);
+    // The sheet opens from slightly smaller than it is, which narrows the gap until it has stood still.
+    await expect.poll(async () => {
+      const pauseBox = (await pauseBtn.boundingBox())!;
+      const optionsBox = (await optionsBtn.boundingBox())!;
+      return optionsBox.x - (pauseBox.x + pauseBox.width);
+    }).toBeGreaterThanOrEqual(6);
 
     // 1. Top-bar "Workout options" dropdown must keep identical inline coordinates after hover.
     await optionsBtn.click();

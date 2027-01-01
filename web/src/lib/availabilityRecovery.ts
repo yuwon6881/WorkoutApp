@@ -1,3 +1,4 @@
+import {takeEarlyLaunch} from './earlyLaunch';
 import {coordinateLaunchRequest} from './launchRequests';
 import {noteServerTime} from './serverClock';
 /** Repeat safe reads and explicitly idempotent writes. */
@@ -17,9 +18,15 @@ export async function fetchWithAvailabilityRecovery(url: string, options: Reques
         const startupBackoff = 2000 * 2 ** attempt;
         let response: Response;
         try {
-          const sentMs = Date.now();
-          response = await fetch(url, {...options, signal: attemptSignal});
-          noteServerTime(response.headers.get('X-Workout-Time'), sentMs, Date.now());
+          const early = attempt === 0 ? takeEarlyLaunch(url, options.method ?? 'GET') : null;
+          const sentMs = early?.sentMs ?? Date.now();
+          let receivedMs: number;
+          if (early) ({response, receivedMs} = await untilAborted(early.answer, attemptSignal));
+          else {
+            response = await fetch(url, {...options, signal: attemptSignal});
+            receivedMs = Date.now();
+          }
+          noteServerTime(response.headers.get('X-Workout-Time'), sentMs, receivedMs);
           const temporary = response.status === 429 || startingWorkout && [500, 502, 503, 504].includes(response.status);
           if (!safe || !temporary || attempt >= maxRetries) return await completeResponse(response);
         } catch (error) {
@@ -40,6 +47,14 @@ export async function fetchWithAvailabilityRecovery(url: string, options: Reques
       }
     });
   } finally { if (timer !== undefined) clearTimeout(timer); }
+}
+/** An answer asked for before the app could give it a signal of its own. */
+function untilAborted<T>(answer: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, {once: true});
+    answer.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
 }
 function waitForRetry(delay: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
