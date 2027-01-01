@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'check/faster-openings*']
   pull_request:
     branches: [master]
 
