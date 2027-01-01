@@ -58,6 +58,20 @@ npm.cmd run test:performance
 npx playwright test --config playwright.performance.config.ts --project opening-times
 ```
 
+`WORKOUT_OPENING_ONLY` keeps the pop-ups to those whose name matches, as in `targets|rest timer`. Measured on January 1 2027, before and after pages and pop-ups were drawn on the press, in milliseconds to `ready` in the installed app (each pair on one machine):
+
+| First opening | Before | After | | First opening | Before | After |
+|---|---:|---:|---|---|---:|---:|
+| Workouts | 397 | 125 | | Training calendar | 407 | 108 |
+| Muscles | 378 | 87 | | Ask AI | 552 | 243 |
+| Exercises | 457 | 129 | | Exercise details | 560 | 279 |
+| Settings | 369 | 93 | | Details in a workout | 512 | 181 |
+| Opening the app on Overview | 606 | 394 | | Plate calculator | 488 | 154 |
+| Opening the app on Workouts | 751 | 460 | | Add exercise in a workout | 681 | 296 |
+| Opening the app on Exercises | 848 | 497 | | Swap exercise | 491 | 368 |
+
+The pop-ups not listed already opened in 90 to 280 ms and stayed within about 50 ms of that. On a first visit in a browser on a slow line, opening the app on Overview went from 4,026 to 2,093 ms and on Workouts from 9,126 to 2,808 ms.
+
 Browser runs use a disposable SQLite database and local identity/model stand-ins. For concurrent development, set fresh `WORKOUT_TEST_WEB_PORT`, `WORKOUT_TEST_API_PORT`, `WORKOUT_TEST_OPENAI_PORT`, and `WORKOUT_TEST_IDP_PORT`, plus unique `WORKOUT_TEST_API_ARTIFACTS`, `WORKOUT_TEST_AUTH_DIRECTORY`, `WORKOUT_TEST_RESULTS_DIRECTORY`, and `WORKOUT_TEST_SCREENSHOTS`. Every run already gets its own database and deletes it afterwards; a file named with `WORKOUT_TEST_DATABASE` is kept. Never point reset flows at personal or production data.
 
 The normal-motion suite runs Android phone-profile workout and touch workflows, records traces, and attaches launch/navigation measurements for ordinary and constrained CPU/network conditions. Its API-byte comparison includes shell, progress, and first-page history together against the compatible full bootstrap. Local browser observations are not a field p75 LCP/INP sample.

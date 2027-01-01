@@ -7,6 +7,8 @@ import { installOpeningRecorder, OpeningReport, timeColdStart, timeOpening } fro
 /// installed app, whose code is already on the phone, and `web`, a first visit in a browser on a slow line.
 const profile = process.env.WORKOUT_OPENING_PROFILE === 'web' ? 'web' : 'app';
 const tries = Number(process.env.WORKOUT_OPENING_TRIES || 3);
+/** Times only the pop-ups whose name matches, such as `rest timer|targets`. */
+const wanted = new RegExp(process.env.WORKOUT_OPENING_ONLY || '', 'i');
 const CPU_SLOWDOWN = 4;
 const LATENCY_MS = 150;
 
@@ -77,7 +79,8 @@ async function slowPhone(page: Page) {
 async function restart(page: Page, path = '/') {
   await page.goto(path);
   await expect(page.locator('[data-page-heading]').first()).toBeVisible({ timeout: 30000 });
-  await page.waitForLoadState('networkidle');
+  // A workout in progress keeps asking the server for news, so its line never falls quiet.
+  if (!await page.locator('dialog.workout-sheet[open]').count()) await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => undefined);
   await page.waitForTimeout(1500);
 }
 
@@ -123,9 +126,8 @@ test('starting on each page', async ({ page }) => {
 type Popup = { name: string; dialog: string; press: (page: Page) => Locator; before?: (page: Page) => Promise<unknown>; has?: string };
 
 async function popups(page: Page, report: OpeningReport, list: Popup[], path: string, prepare?: (page: Page) => Promise<unknown>) {
-  const wanted = process.env.WORKOUT_OPENING_ONLY;
   for (const popup of list) {
-    if (wanted && !popup.name.includes(wanted)) continue;
+    if (!wanted.test(popup.name)) continue;
     for (let attempt = 0; attempt < tries; attempt++) {
       try {
         await restart(page, path);
@@ -144,7 +146,6 @@ async function popups(page: Page, report: OpeningReport, list: Popup[], path: st
         report.add(`${popup.name} first`, failure instanceof Error ? failure.message.split('\n')[0] : String(failure));
       }
     }
-    console.log(`timed ${popup.name}`);
   }
 }
 
@@ -194,7 +195,7 @@ test('the workout and its pop-ups', async ({ page }) => {
   const inSheet = (page: Page, name: string | RegExp) => page.locator('dialog.workout-sheet').getByRole('button', { name, exact: typeof name === 'string' });
   const actions = menu(new RegExp(`^Actions for ${firstLift}`));
   try {
-    for (let attempt = 0; attempt < tries; attempt++) {
+    for (let attempt = 0; wanted.test('Resume workout') && attempt < tries; attempt++) {
       await restart(page); await sheet(page);
       for (const visit of ['first', 'again']) {
         await inSheet(page, 'Minimize workout').click();
@@ -207,18 +208,18 @@ test('the workout and its pop-ups', async ({ page }) => {
       { name: 'Targets', dialog: 'targets', press: page => inSheet(page, 'Targets').first() },
       { name: 'Rest timer', dialog: 'rest timer', press: page => inSheet(page, /^Edit rest timer/).first() },
       { name: 'Exercise details in a workout', dialog: firstLift, press: page => inSheet(page, /progress and history$/).first() },
-      { name: 'Plate calculator', dialog: 'Plate calculator', before: actions, press: item('Plate calculator') },
+      { name: 'Plate calculator', dialog: 'Plate calculator', before: actions, press: item('Plate calculator'), has: '.plate-calculator-body' },
       { name: 'Weight settings', dialog: 'weights', before: actions, press: item('Weight settings') },
       { name: 'Swap exercise', dialog: 'Swap', before: actions, press: item('Swap') },
       { name: 'Add exercise', dialog: 'Add', press: page => inSheet(page, 'Add another exercise to this workout') },
       { name: 'Adjust duration', dialog: 'Adjust duration', before: menu('Workout options'), press: item('Adjust duration') },
       { name: 'Workout details', dialog: 'Workout details', before: menu('Workout options'), press: item('Workout details') },
-      { name: 'Finish workout', dialog: 'workout', before: menu('Workout options'), press: item('Finish workout') },
+      { name: 'Discard workout', dialog: 'Discard this workout', before: menu('Workout options'), press: item('Discard workout') },
       { name: 'Reps keypad', dialog: 'Reps', press: page => page.locator('dialog.workout-sheet').getByRole('spinbutton', { name: /set 1 reps$/ }).first() }
     ], '/', sheet);
   } finally {
+    finish(report, 'workout');
     const open = await (await page.request.get('/api/workouts/active')).json().catch(() => null) as { active?: boolean; id: string } | null;
     if (open?.active) await page.request.post(`/api/workouts/${open.id}/discard`, { headers });
-    finish(report, 'workout');
   }
 });
