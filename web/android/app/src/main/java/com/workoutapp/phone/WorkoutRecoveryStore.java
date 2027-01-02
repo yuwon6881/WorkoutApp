@@ -39,6 +39,11 @@ public class WorkoutRecoveryStore {
 
     private static WorkoutRecoveryStore instance;
     private final DBHelper helper;
+    /// The stored rest as last read or written. The notification is drawn from it every second on the main
+    /// thread, which must wait neither for the disk nor for a save under way. Null until it has been read.
+    private volatile StoredRest rest;
+
+    private record StoredRest(RestSnapshot snapshot) {}
 
     private WorkoutRecoveryStore(Context context) {
         File dbDir = context.getNoBackupFilesDir();
@@ -118,12 +123,17 @@ public class WorkoutRecoveryStore {
         }
     }
 
-    public synchronized RestSnapshot getRestSnapshot() {
-        SQLiteDatabase db = helper.getReadableDatabase();
-        try (Cursor cursor = db.query(TABLE_META, new String[]{COL_VALUE},
-                COL_KEY + " = ?", new String[]{KEY_REST_STATE}, null, null, null)) {
-            return cursor.moveToFirst() ? RestSnapshot.fromJson(cursor.getString(0)) : null;
+    public RestSnapshot getRestSnapshot() {
+        StoredRest stored = rest;
+        return stored != null ? stored.snapshot : readRestSnapshot();
+    }
+
+    private synchronized RestSnapshot readRestSnapshot() {
+        if (rest == null) {
+            String json = getMeta(KEY_REST_STATE);
+            rest = new StoredRest(json == null ? null : RestSnapshot.fromJson(json));
         }
+        return rest.snapshot;
     }
 
     /// Stores the page's snapshot unless it is older than the one already stored. Notification
@@ -209,6 +219,7 @@ public class WorkoutRecoveryStore {
         // Stopping the service also happens on account switches. Only deleting that account's
         // recovery record acknowledges clearing its pending actions with the workout.
         helper.getWritableDatabase().delete(TABLE_META, COL_KEY + " = ?", new String[]{KEY_REST_STATE});
+        rest = new StoredRest(null);
     }
 
     private String getMeta(String key) {
@@ -229,6 +240,8 @@ public class WorkoutRecoveryStore {
         } finally {
             db.endTransaction();
         }
+        // Only once it is on the disk: a write that failed leaves the rest as it was.
+        rest = new StoredRest(snapshot);
     }
 
     private static void putMeta(SQLiteDatabase db, String key, String value) {

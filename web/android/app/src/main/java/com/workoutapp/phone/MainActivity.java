@@ -3,6 +3,7 @@ package com.workoutapp.phone;
 import android.content.Intent;
 import android.os.Bundle;
 import android.net.Uri;
+import android.view.View;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -30,6 +31,9 @@ public class MainActivity extends BridgeActivity {
         // by dropping every rastered tile unless it pre-rasters offscreen. Returning then showed the
         // plain WebView background for about a second while the whole page was rastered again.
         getBridge().getWebView().getSettings().setOffscreenPreRaster(true);
+        // The page answers a pull itself (PullToRefresh.tsx); Android's own stretch under it made two.
+        getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
+        AppLook.dress(this, getBridge().getWebView());
         // Match the configured origin so APIs bypass the APK asset server, as in Nutrition.
         final String appHost = Uri.parse(getBridge().getLocalUrl()).getHost();
         getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {

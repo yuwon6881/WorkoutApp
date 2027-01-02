@@ -63,8 +63,10 @@ android {
         release {
             buildConfigField 'String', 'DISTRIBUTION_CHANNEL', '"release"'
             manifestPlaceholders.distributionChannel = 'release'
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // Unused library code and resources stay out of the app: less to load at a cold start.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (signingStoreFile && signingKeyAlias && signingStorePassword && signingKeyPassword) {
                 signingConfig signingConfigs.release
             }

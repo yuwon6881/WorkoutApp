@@ -97,6 +97,12 @@ final class RestAlerts {
                 .setSilent(true);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (notify && manager != null && restChannelEnabled(context)) manager.notify(NOTIFICATION_ID_ALERT, builder.build());
+        cue(context, sound, vibrate, done);
+    }
+
+    /// The chime and vibration by themselves, for what ends in front of the lifter and needs no
+    /// notification to say so: a timed set reaching its target.
+    static void cue(Context context, boolean sound, boolean vibrate, Runnable done) {
         if (vibrate && vibrationAllowed(context)) vibrate(context);
         if (sound && chimeAllowed(context)) RestChime.play(context, done);
         else done.run();

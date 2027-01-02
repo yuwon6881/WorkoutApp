@@ -2,6 +2,8 @@
 <!-- The app's dark theme, for the few screens drawn natively (the offline workout recovery screen). -->
 <resources>
     <color name="brand_bg">#09090C</color>
+    <!-- The light theme's canvas, behind a launch in that theme (AppLook.java). -->
+    <color name="brand_bg_light">#F4F4F1</color>
     <color name="brand_surface">#121217</color>
     <color name="brand_surface_raised">#1B1B22</color>
     <color name="brand_border">#23232C</color>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The splash of a launch in the light theme (AppLook.java asks for it): the dumbbell keeps its dark
+         disc, since its iris is too pale to stand on the light canvas by itself. -->
+    <style name="AppTheme.NoActionBarLaunch.Light">
+        <item name="windowSplashScreenBackground">@color/brand_bg_light</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+    </style>
+</resources>

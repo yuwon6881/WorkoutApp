@@ -27,4 +27,9 @@
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:background">@drawable/splash</item>
     </style>
+
+    <!-- Shown from Android 12 only, where an app may choose its splash (values-v31). -->
+    <style name="AppTheme.NoActionBarLaunch.Light">
+        <item name="windowSplashScreenBackground">@color/brand_bg_light</item>
+    </style>
 </resources>

@@ -57,6 +57,25 @@ public class WorkoutRecoveryStoreTest {
         assertNull(store.getLastAccountId());
     }
 
+    @Test public void theRestIsReadFromMemoryAndNeverWaitsForASave() throws Exception {
+        RestSnapshot resting = new RestSnapshot("session", "first", "running", 90_000, 0, 1_000, 0, 0, true, true, true, "page", 1);
+        store.saveRestSnapshotIfNewer(resting);
+        db.delete("recovery_meta", null, null);
+        assertEquals("first", store.getRestSnapshot().generation);
+
+        // A save holds the store for as long as the disk takes; the notification still gets its rest.
+        RestSnapshot[] seen = new RestSnapshot[1];
+        synchronized (store) {
+            Thread redraw = new Thread(() -> seen[0] = store.getRestSnapshot());
+            redraw.start();
+            redraw.join(5_000);
+        }
+        assertEquals("first", seen[0].generation);
+
+        store.clearRestSnapshot();
+        assertNull(store.getRestSnapshot());
+    }
+
     @Test public void failedRestWriteDoesNotReportStored() {
         rejectInserts("recovery_meta");
         RestSnapshot snapshot = new RestSnapshot("session", "generation", RestSnapshot.RUNNING,

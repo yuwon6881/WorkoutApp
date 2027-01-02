@@ -263,6 +263,25 @@ public class WorkoutPlugin extends Plugin {
         call.resolve();
     }
 
+    /// A timed set reached its target on the open page. Played here, the chime lowers the music and is heard
+    /// without a recent tap, and the vibration is the one a rest ends with.
+    @PluginMethod
+    public void announceSetTimer(PluginCall call) {
+        RestAlerts.createChannels(getContext());
+        RestAlerts.cue(getContext(), Boolean.TRUE.equals(call.getBoolean("sound", false)),
+                Boolean.TRUE.equals(call.getBoolean("vibrate", false)), () -> { });
+        call.resolve();
+    }
+
+    /// The page's theme, for the system bars now and for the next launch.
+    @PluginMethod
+    public void setLook(PluginCall call) {
+        android.app.Activity activity = getActivity();
+        boolean light = Boolean.TRUE.equals(call.getBoolean("light", false));
+        if (activity != null) activity.runOnUiThread(() -> AppLook.remember(activity, light));
+        call.resolve();
+    }
+
     private WorkoutRecoveryStore store() {
         return WorkoutRecoveryStore.get(getContext());
     }

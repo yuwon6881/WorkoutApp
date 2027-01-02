@@ -8,6 +8,7 @@ import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.core.content.ContextCompat;
 
 final class RendererRecovery {
     private static final RendererRecoveryPolicy POLICY = new RendererRecoveryPolicy();
@@ -25,6 +26,9 @@ final class RendererRecovery {
             int padding = Math.round(24 * activity.getResources().getDisplayMetrics().density);
             layout.setPadding(padding, padding, padding, padding);
             TextView message = new TextView(activity);
+            // The same dark screen in either theme, so its words are always the light ones.
+            layout.setBackgroundColor(ContextCompat.getColor(activity, R.color.brand_bg));
+            message.setTextColor(ContextCompat.getColor(activity, R.color.brand_text));
             message.setText("The app display stopped again. Your saved work remains on this device.");
             Button retry = new Button(activity);
             retry.setText("Retry");
