@@ -6,7 +6,9 @@ type Started = { frequency: number; at: number };
 
 /// A stand-in context that starts suspended, as the first one made in a gesture can be, and only
 /// begins running (with a clock at 1 s) once resume() settles.
+const built: { state: string }[] = [];
 function installContext() {
+  built.length = 0;
   const started: Started[] = [];
   class FakeContext {
     state: 'suspended' | 'running' | 'closed' = 'suspended';
@@ -15,7 +17,9 @@ function installContext() {
     resume() {
       return new Promise<void>(resolve => setTimeout(() => { this.state = 'running'; this.currentTime = 1; resolve(); }, 0));
     }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
+    constructor() { built.push(this); }
     createGain() {
       return { gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
     }
@@ -40,6 +44,20 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetModules();
+});
+
+describe('the sound of a rest', () => {
+  it('is built asleep ahead of time, and the press that starts a rest only wakes it', async () => {
+    installContext();
+    const { prepareAlarm, primeAlarm } = await import('./alarm');
+
+    prepareAlarm();
+    prepareAlarm();
+    expect(built.map(engine => engine.state)).toEqual(['suspended']);
+    expect(primeAlarm()).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(built.map(engine => engine.state)).toEqual(['running']);
+  });
 });
 
 describe('testAlarmSound', () => {

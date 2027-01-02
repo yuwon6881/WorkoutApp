@@ -4,6 +4,8 @@ const alarm = vi.hoisted(() => ({
   cancelAlarm: vi.fn(),
   primeAlarm: vi.fn(),
   releaseAlarm: vi.fn(),
+  prepareAlarm: vi.fn(),
+  restAlarm: vi.fn(),
   scheduleAlarm: vi.fn(),
   soundNow: vi.fn(),
   testAlarmSound: vi.fn(),

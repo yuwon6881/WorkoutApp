@@ -39,7 +39,13 @@ Left out while building, after reading the code each item names:
 - **6.7, a second sheet timing for page panels, and 6.2, a rubber band past an opened set row.** The first is meant to differ; the second would have shown a gap behind Delete.
 - **7.5 on round watches.** Delete and its row grew with the face. The digits could not: a round face has no room left above or below them. Square faces gave up their margins, so every key there is larger.
 
-Found on the way: Capacitor's own system-bar code put the phone's theme back over the app's just after launch, so 7.1 also goes through the activity's theme, which that code reads.
+Found on the way:
+
+- Capacitor's own system-bar code put the phone's theme back over the app's just after launch, so 7.1 also goes through the activity's theme, which that code reads.
+- The first tick after opening a workout in a browser built the sound engine before it could be drawn. It is now built asleep once the workout has opened, and the tick only wakes it.
+- Unticking an earlier set could hide the running rest of a later one while that rest was still waiting to be sent.
+
+Measured on one PC slowed four times, old and new in turns, in milliseconds to the first drawn frame: the first tick 950 to 84, later ticks about 98 to 81 with script from 185 to 135. Opening each page from cold, and reopening into a workout, came out level within the noise.
 
 Still to be judged on a real phone and watch: everything in phase 7, and how the gestures feel under a finger.
 

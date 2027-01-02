@@ -5,7 +5,7 @@ vi.mock('./platform',async()=>({
   notificationPermission:vi.fn(),syncNativeWorkout:(context:import('./nativeWorkoutProjection').NativeWorkoutContext)=>native.sync(nativeWorkoutState(context)),
 }));
 import {nativeWorkoutState} from './nativeWorkoutProjection';
-vi.mock('./alarm',()=>({cancelAlarm:vi.fn(),primeAlarm:vi.fn(),releaseAlarm:vi.fn(),
+vi.mock('./alarm',()=>({cancelAlarm:vi.fn(),primeAlarm:vi.fn(),releaseAlarm:vi.fn(),prepareAlarm:vi.fn(),restAlarm:vi.fn(),
   scheduleAlarm:vi.fn(),soundNow:native.sound,testAlarmSound:vi.fn(),warmAlarm:vi.fn()}));
 import {RestTimer} from './restTimer';
 

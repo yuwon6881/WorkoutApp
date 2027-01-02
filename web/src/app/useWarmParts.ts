@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { isNative } from '../lib/platform';
+import { whenIdle } from '../lib/whenIdle';
 import { viewReady, type LazyView } from './lazyViews';
 
 /// Likeliest next, first: what Start opens, then the pages and the pop-ups over them, then the logger.
@@ -22,7 +23,6 @@ export function useWarmParts(signedIn: boolean) {
     if (!signedIn) return;
     const connection = (navigator as Navigator & { connection?: Connection }).connection;
     const wanted = mayWarmAhead(isNative(), connection) ? ORDER : ORDER.slice(0, ALWAYS);
-    const whenIdle = window.requestIdleCallback ?? ((callback: () => void) => window.setTimeout(callback, 1500));
     let stopped = false;
     const warm = (index: number) => {
       if (stopped || index >= wanted.length) return;

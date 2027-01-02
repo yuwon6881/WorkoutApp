@@ -1,4 +1,4 @@
-import { cancelAlarm, primeAlarm, releaseAlarm, restAlarm, scheduleAlarm, soundNow, testAlarmSound, warmAlarm } from './alarm';
+import { cancelAlarm, prepareAlarm, primeAlarm, releaseAlarm, restAlarm, scheduleAlarm, soundNow, testAlarmSound, warmAlarm } from './alarm';
 import type { SessionRest } from '../types';
 import { announceNativeSetTimer, hasNativeWorkoutStore, isNative, nativeKeepAwake, notificationPermission, syncNativeWorkout } from './platform';
 import { REST_ALERTS_CHANGED_EVENT } from './restAlertDelivery';
@@ -194,6 +194,7 @@ export class RestTimer {
 
   /// From the tap that starts or lengthens a rest. The Android service plays a rest's chime by itself, so
   /// there the page's own sound engine stays off.
+  prepareSound(): void { if (this.options.sound && !hasNativeWorkoutStore()) prepareAlarm(); }
   primeRestSound(): void { if (this.options.sound && !hasNativeWorkoutStore()) primeAlarm(); }
 
   /** A timed set reached its target: the same chime and vibration as a rest, under the same preferences.
@@ -299,7 +300,7 @@ export class RestTimer {
 
   skip(): void {
     this.disarm();
-    releaseAlarm();
+    if (!hasRunningStopwatch()) restAlarm();
     this.write(idle());
   }
 

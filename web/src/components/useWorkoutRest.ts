@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { RestAction, RestMutationInput, Session, SessionRest } from '../types';
 import { hasNativeWorkoutStore, onNativeRestAction } from '../lib/platform';
 import { restTimer, type RestState } from '../lib/restTimer';
+import { whenIdle } from '../lib/whenIdle';
 import { workoutEventIso } from '../lib/workoutDraft';
 import { toServerTime } from '../lib/serverClock';
 import { catchUpRestForNativeActions, committedRestState, hasNativeRestActions, importNativeRestActions } from '../lib/nativeRestImport';
@@ -42,7 +43,12 @@ export function useWorkoutRest({
     const unsubscribe = restTimer.subscribe(setRest);
     // A rest the watch started while this screen was still opening was set before anyone listened.
     setRest(restTimer.current);
+    // Once the workout has opened and nothing else is going on, so no set has to wait for it.
+    let forget = () => {};
+    const opened = window.setTimeout(() => { forget = whenIdle(() => restTimer.prepareSound()); }, 1500);
     return () => {
+      window.clearTimeout(opened);
+      forget();
       unsubscribe();
       restTimer.setWorkoutVisible(false);
     };

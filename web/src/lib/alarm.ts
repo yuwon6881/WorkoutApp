@@ -62,15 +62,25 @@ function markOutput(now: number, waking: boolean): void {
   lastOutputAt = now;
 }
 
+/// Building the engine can hold the page up for a fifth of a second, so it is built asleep in a quiet moment
+/// and the press that starts a rest only wakes it.
+export function prepareAlarm(): void {
+  if (!audio && engine()) void audio!.context.suspend().catch(() => undefined);
+}
+
 /// Call from a user gesture because browsers block audio-context startup outside user input.
 export function primeAlarm(): boolean {
-  if (audio) { void audio.context.resume(); return audio.context.state !== 'closed'; }
+  if (!engine()) return false;
+  void audio!.context.resume();
+  return audio!.context.state !== 'closed';
+}
+
+function engine(): boolean {
+  if (audio) return true;
   const Constructor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Constructor) return false;
   try {
-    const context = new Constructor();
-    void context.resume();
-    audio = { context };
+    audio = { context: new Constructor() };
     return true;
   } catch { return false; }
 }
