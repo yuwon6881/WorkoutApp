@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from './motion';
+
 /// Every loading block sweeps a highlight across itself, and a CSS animation starts when its element
 /// does, so each placeholder swapped for its twin during a load would restart its sweep and the page
 /// would flash in pulses. All sweeps are instead pinned to the page's timeline origin, so a new
@@ -13,7 +15,8 @@ function alignShimmers(): void {
 }
 
 export function syncSkeletonShimmer(): void {
-  if (typeof document === 'undefined' || typeof document.getAnimations !== 'function') return;
+  // With less motion asked for nothing sweeps, so there is nothing to keep in step.
+  if (typeof document === 'undefined' || typeof document.getAnimations !== 'function' || prefersReducedMotion()) return;
   let queued = false;
   const queue = () => {
     if (queued) return;

@@ -1,6 +1,6 @@
 import type { Session } from '../types';
 import type { WorkoutOperation, WorkoutRecoveryRecord } from './workoutRecovery';
-import { findSetInSession } from './workoutRecoveryComparison';
+import { findSetInSession } from './workoutOperations';
 
 export const PROMPT_DRAIN_MS = 100;
 export const EDIT_DRAIN_MS = 1500;

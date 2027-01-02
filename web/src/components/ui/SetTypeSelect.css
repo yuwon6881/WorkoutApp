@@ -86,7 +86,7 @@
   padding: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 14px;
+  font-size: calc(14px / var(--text-scale, 1));
   font-weight: 660;
   letter-spacing: -.015em;
   line-height: 1;

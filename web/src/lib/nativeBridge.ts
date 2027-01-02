@@ -5,7 +5,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { registerPlugin, SystemBars, SystemBarsStyle, type PluginListenerHandle } from '@capacitor/core';
 import type { Haptic } from './platform';
 import { backStack } from './backStack';
 import { APP_LINK_EVENT } from './appLinks';
@@ -72,6 +72,8 @@ export interface WorkoutPluginInterface {
   getAlertCapabilities(): Promise<AlertCapabilities>;
   openSettings(options: { type: 'exact_alarm' | 'notifications' | 'rest_channel' }): Promise<void>;
   testAlert(options: { sound: boolean; vibrate: boolean }): Promise<void>;
+  announceSetTimer(options: { sound: boolean; vibrate: boolean }): Promise<void>;
+  setLook(options: { light: boolean }): Promise<void>;
   readRestActions(): Promise<{ actions: NativeRestAction[] }>;
   importRestActions(options: { accountId: string; sessionId: string; expectedJson: string;
     recordJson: string; importedIds: string[] }): Promise<{ committed: boolean }>;
@@ -193,7 +195,11 @@ export async function installNativeShell() {
   });
 }
 
+/// The system bars take the page's theme, and Android keeps it so that the next launch starts in it.
 export async function nativeStatusBar(theme: 'dark' | 'light', background: string) {
+  void WorkoutNative.setLook({ light: theme === 'light' }).catch(() => undefined);
   await StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light });
   await StatusBar.setBackgroundColor({ color: background });
+  // Kept by Capacitor too, which otherwise gives both bars the phone's theme whenever that changes.
+  await SystemBars.setStyle({ style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light });
 }

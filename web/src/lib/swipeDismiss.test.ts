@@ -2,31 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { shouldDismiss } from './swipeDismiss';
 
 describe('shouldDismiss', () => {
-  it('returns false for 63 px slow movement', () => {
-    // 63 px in 200 ms -> 0.315 px/ms
-    expect(shouldDismiss(63, 200)).toBe(false);
+  it('needs 64 px when the finger is slow', () => {
+    expect(shouldDismiss(63, .3)).toBe(false);
+    expect(shouldDismiss(64, 0)).toBe(true);
+    expect(shouldDismiss(-64, 0)).toBe(true);
   });
 
-  it('returns true for 64 px distance regardless of duration', () => {
-    expect(shouldDismiss(64, 500)).toBe(true);
+  it('takes a flick that has set off, either way', () => {
+    expect(shouldDismiss(20, 1)).toBe(true);
+    expect(shouldDismiss(-20, -1)).toBe(true);
+    expect(shouldDismiss(20, .2)).toBe(false);
   });
 
-  it('returns true for -64 px distance in the opposite direction', () => {
-    expect(shouldDismiss(-64, 500)).toBe(true);
+  it('keeps a message whose finger was bringing it back', () => {
+    expect(shouldDismiss(90, -.6)).toBe(false);
+    expect(shouldDismiss(-90, .6)).toBe(false);
+    expect(shouldDismiss(20, -1)).toBe(false);
   });
 
-  it('returns true for 20 px in 20 ms (1 px/ms velocity)', () => {
-    expect(shouldDismiss(20, 20)).toBe(true);
-    expect(shouldDismiss(-20, 20)).toBe(true);
-  });
-
-  it('returns false for 20 px in 100 ms (0.2 px/ms velocity)', () => {
-    expect(shouldDismiss(20, 100)).toBe(false);
-  });
-
-  it('does not divide by zero when elapsedMs is 0', () => {
-    expect(shouldDismiss(20, 0)).toBe(false);
-    expect(shouldDismiss(-20, 0)).toBe(false);
+  it('keeps one that has hardly moved', () => {
     expect(shouldDismiss(0, 0)).toBe(false);
+    expect(shouldDismiss(8, 2)).toBe(false);
   });
 });

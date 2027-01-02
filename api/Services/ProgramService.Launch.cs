@@ -53,20 +53,23 @@ public sealed partial class ProgramService
     {
         var program = await db.Programs.AsNoTracking().Where(row => row.Active).OrderByDescending(row => row.Created).FirstOrDefaultAsync(ct);
         if (program is null) return (null, null);
-        await lifecycle.EnsureActiveRun(program.Id, ct);
-        program = await db.Programs.AsNoTracking().SingleAsync(row => row.Id == program.Id, ct);
-        if (!program.Active) return (null, null);
         var week = await CurrentWeek(db, program.Id, ct);
+        // Opening the app only reads. The account's lock is taken just for a program whose saved week has to be
+        // put right first: one from before runs existed, a day without its status, or a week with no day left.
+        if (week.NeedsRepair)
+        {
+            await lifecycle.EnsureActiveRun(program.Id, ct);
+            program = await db.Programs.AsNoTracking().SingleAsync(row => row.Id == program.Id, ct);
+            if (!program.Active) return (null, null);
+            week = await CurrentWeek(db, program.Id, ct);
+        }
         NextWorkoutView? next = null;
         ProgramProgressView? progress = null;
         if (week.Run is { CompletedAt: null } run)
         {
             progress = CreateProgressView(run, week.Days, week.Statuses, await FinishedSessions(week.Statuses, ct));
             if (week.Next is { } day)
-            {
-                var exerciseCount = await db.TemplateExercises.CountAsync(exercise => exercise.TemplateId == day.Id, ct);
-                next = new NextWorkoutView(day.Id, day.Name, day.Focus, day.Week, day.Position, exerciseCount);
-            }
+                next = new NextWorkoutView(day.Id, day.Name, day.Focus, day.Week, day.Position, week.NextExerciseCount);
         }
         var summary = new ProgramLaunchView(program.Id, program.Name, program.Weeks, program.Active, program.Revision,
             program.SourceImportId, next?.Id, program.LifecycleStatus, program.CompletedAt, progress);
@@ -80,15 +83,25 @@ public sealed partial class ProgramService
         var run = await db.ProgramRuns.AsNoTracking().Where(row => row.ProgramId == programId)
             .OrderByDescending(row => row.Number).FirstOrDefaultAsync(ct);
         var week = run?.CurrentWeek ?? 1;
-        var days = await db.Templates.AsNoTracking().Where(day => day.ProgramId == programId && day.Week == week)
-            .OrderBy(day => day.Position).ThenBy(day => day.Id).ToListAsync(ct);
+        var rows = await db.Templates.AsNoTracking().Where(day => day.ProgramId == programId && day.Week == week)
+            .OrderBy(day => day.Position).ThenBy(day => day.Id)
+            .Select(day => new { Day = day, Exercises = db.TemplateExercises.Count(exercise => exercise.TemplateId == day.Id) })
+            .ToListAsync(ct);
+        var days = rows.Select(row => row.Day).ToList();
         var statuses = run is null ? [] : await db.ProgramDayProgresses.AsNoTracking()
             .Where(state => state.RunId == run.Id && state.Attempt == run.CurrentAttempt && state.Week == run.CurrentWeek)
             .ToListAsync(ct);
         var next = run is not { CompletedAt: null } ? null : days.FirstOrDefault(day => !day.IsRestDay &&
             statuses.Any(state => state.TemplateId == day.Id && state.Status == ProgramDayStatus.Pending));
-        return new ProgramWeekState(run, week, days, statuses, next);
+        return new ProgramWeekState(run, week, days, statuses, next, rows.FirstOrDefault(row => row.Day == next)?.Exercises ?? 0);
     }
 }
 
-internal sealed record ProgramWeekState(ProgramRun? Run, int Week, List<WorkoutTemplate> Days, List<ProgramDayProgress> Statuses, WorkoutTemplate? Next);
+internal sealed record ProgramWeekState(ProgramRun? Run, int Week, List<WorkoutTemplate> Days, List<ProgramDayProgress> Statuses,
+    WorkoutTemplate? Next, int NextExerciseCount)
+{
+    /// What EnsureActiveRun would change: no run yet, a day added without a status, or every day passed already.
+    public bool NeedsRepair => Run is null || Run.CompletedAt is null && Days.Count > 0 &&
+        (Days.Any(day => Statuses.All(state => state.TemplateId != day.Id)) ||
+         Days.All(day => Statuses.Any(state => state.TemplateId == day.Id && ProgramDayStatus.IsPassed(state.Status))));
+}

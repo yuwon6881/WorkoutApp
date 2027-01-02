@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Program, ProgramSummary, SetPrescription, Template } from '../types';
-import { firstWeekDays, hasSlotProgress, isSlotItemFinished, optimisticRunProgress, programToDraft, slotLayout, slotMoveSettled, templateExerciseInput, templateToDraft } from './activeSlot';
+import { firstWeekDays, hasSlotProgress, isSlotItemFinished, optimisticRunProgress, programToDraft, restartedItem, slotLayout, slotMoveSettled, templateExerciseInput, templateToDraft } from './activeSlot';
 
 const set: SetPrescription = {
   repMin: 8, repMax: 10, targetRpe: 8, restSeconds: 90, tempo: null, loadText: null, notes: null, repsText: null, restText: null,
@@ -160,6 +160,28 @@ describe('one active slot for programs and workouts', () => {
     const back = { type: 'set-library', item: { kind: 'program', program: block } } as const;
     expect(slotMoveSettled([block], [], back)).toBe(false);
     expect(slotMoveSettled([program({ id: 'p1', active: false })], [], back)).toBe(true);
+  });
+
+  it('starts a restarted program over on the page until the server answers with its new run', () => {
+    const before = program({ id: 'p1', active: true });
+    const item = restartedItem({ kind: 'program', program: before });
+    const runId = before.progress?.runId ?? null;
+    const layout = slotLayout([before, other], [push], { type: 'restart', item, runId });
+    expect(layout.holder).toBe(item);
+    expect(item.kind === 'program' && item.program.progress).toMatchObject({ runId: 'optimistic', passedDays: 0 });
+    expect(ids(layout.libraryPrograms)).toEqual(['p2']);
+    expect(slotMoveSettled([before], [], { type: 'restart', item, runId })).toBe(false);
+    const fresh = program({ id: 'p1', active: true, progress: { ...before.progress!, runId: 'run-2' } });
+    expect(slotMoveSettled([fresh], [], { type: 'restart', item, runId })).toBe(true);
+  });
+
+  it('takes a deleted program or workout off the page at once, out of the slot or the library', () => {
+    const fromSlot = slotLayout([block, other], [push], { type: 'remove', item: { kind: 'program', program: block } });
+    expect([fromSlot.holder, ids(fromSlot.libraryPrograms)]).toEqual([null, ['p2']]);
+    const fromLibrary = slotLayout([block, other], [push], { type: 'remove', item: { kind: 'template', template: push } });
+    expect([fromLibrary.holder, ids(fromLibrary.libraryTemplates)]).toEqual([{ kind: 'program', program: block }, []]);
+    expect(slotMoveSettled([block], [push], { type: 'remove', item: { kind: 'program', program: block } })).toBe(false);
+    expect(slotMoveSettled([], [push], { type: 'remove', item: { kind: 'program', program: block } })).toBe(true);
   });
 
   it("names a program's first week by its days", () => {

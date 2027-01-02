@@ -18,7 +18,7 @@ import { useLoadMoreOnScroll } from './ui/useLoadMoreOnScroll';
 import './History.css';
 import './RenderWindow.css';
 import { HistoryRowsSkeleton, RecentWorkoutsSkeleton } from './RecentWorkoutsSkeleton';
-import {InlineError} from './ui/InlineError';
+import { forgetDeletedWorkout } from '../lib/historyReads';
 
 interface WorkoutHistoryProps {
   initial?: HistoryPage;
@@ -58,7 +58,8 @@ export function WorkoutHistory({
   const [retryAttempt, setRetryAttempt] = useState(0);
   const offline = useServerOffline();
   const [deleteSession, setDeleteSession] = useState<Session | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  /** Taken off the list as soon as it is confirmed; a refusal brings it back. */
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteError, setDeleteError] = useState('');
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -146,29 +147,24 @@ export function WorkoutHistory({
     if (session.exercises.length === 0) prefetchSessionDetail(session.id, session.revision);
   }
 
-  async function confirmDelete() {
-    if (!deleteSession || deleting) return;
-    setDeleting(true);
+  async function confirmDelete({ id, name }: Session) {
+    setDeleteSession(null);
     setDeleteError('');
+    setDeleted(current => new Set(current).add(id));
     try {
-      await api.deleteWorkout(deleteSession.id);
-      viewReadCache.reset();
-      forgetSessionDetail(deleteSession.id);
-      setPage(current => ({
-        ...current,
-        total: Math.max(0, current.total - 1),
-        sessions: current.sessions.filter(s => s.id !== deleteSession.id)
-      }));
-      setDeleteSession(null);
-      if (onDeleted) await onDeleted();
+      await api.deleteWorkout(id);
+      forgetSessionDetail(id);
+      forgetDeletedWorkout(id);
+      void Promise.resolve(onDeleted?.()).catch(() => undefined);
     } catch (failure) {
-      setDeleteError(failure instanceof ApiError ? failure.message : 'Could not delete this workout.');
-    } finally {
-      setDeleting(false);
+      setDeleted(current => new Set([...current].filter(other => other !== id)));
+      setDeleteError(`${name} is still in your history. ${failure instanceof ApiError ? failure.message : 'It could not be deleted. Try again.'}`);
     }
   }
 
-  const sessions = recent ? effectivePage.sessions.slice(0, recent.count) : effectivePage.sessions;
+  const kept = effectivePage.sessions.filter(session => !deleted.has(session.id));
+  const total = effectivePage.total - (effectivePage.sessions.length - kept.length);
+  const sessions = recent ? kept.slice(0, recent.count) : kept;
   // The short list reads newest first without month headings; the full history groups by month.
   const groups: { key: string; label: string | null; sessions: Session[] }[] = recent
     ? (sessions.length ? [{ key: 'recent', label: null, sessions }] : [])
@@ -183,22 +179,24 @@ export function WorkoutHistory({
       {recent ? (
         <div className="section-heading">
           <h2>Recent workouts</h2>
-          {effectivePage.total > sessions.length && (
+          {total > sessions.length && (
             <Button variant="tertiary" className="history-show-all" onClick={recent.onShowAll}>
               All history<ArrowRight size={15} aria-hidden="true" />
             </Button>
           )}
         </div>
-      ) : (!embedded || effectivePage.total > sessions.length) && (
+      ) : (!embedded || total > sessions.length) && (
         <div className="section-heading">
           {!embedded && <h2>Workout history</h2>}
           {/* Only a partly loaded list needs a count; once everything is here it says nothing. */}
-          {effectivePage.total > sessions.length && <span className="muted">Showing {sessions.length} of {effectivePage.total}</span>}
+          {total > sessions.length && <span className="muted">Showing {sessions.length} of {total}</span>}
         </div>
       )}
 
       {error && <CardFeedback title="Could not load workout history" message={error}
         action={{ label: 'Retry', onClick: () => setRetryAttempt(value => value + 1), disabled: loading }} />}
+
+      {deleteError && <CardFeedback title="Workout not deleted" message={deleteError} />}
 
       <div className="history-list">
         {groups.map(month => (
@@ -274,16 +272,13 @@ export function WorkoutHistory({
       )}
 
       {deleteSession && (
-        <Modal title="Delete workout?" onClose={() => { if (!deleting) setDeleteSession(null); }}>
+        <Modal title="Delete workout?" onClose={() => setDeleteSession(null)}>
           <div className="modal-body">
             <p>Are you sure you want to delete &ldquo;{deleteSession.name}&rdquo; from your history? This action cannot be undone.</p>
-            {deleteError && <InlineError>{deleteError}</InlineError>}
           </div>
           <div className="modal-actions">
-            <Button variant="tertiary" disabled={deleting} onClick={() => setDeleteSession(null)}>Cancel</Button>
-            <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
-              {deleting ? 'Deleting…' : 'Delete'}
-            </Button>
+            <Button variant="tertiary" onClick={() => setDeleteSession(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => void confirmDelete(deleteSession)}>Delete</Button>
           </div>
         </Modal>
       )}

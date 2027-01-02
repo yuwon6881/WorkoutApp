@@ -9,9 +9,12 @@ export type StoredReadEntry<T = unknown> = {
 };
 
 export interface ReadCachePersistence {
-  loadAccount(accountId: string, now?: number): Promise<StoredReadEntry[]>;
+  /** What was saved for the account. The small reads Overview is drawn from come first, through `first`, when given. */
+  loadAccount(accountId: string, now?: number, first?: (entries: StoredReadEntry[]) => void): Promise<StoredReadEntry[]>;
   put(entry: Omit<StoredReadEntry, 'id' | 'schema'>): Promise<void>;
   delete(accountId: string, key: string): Promise<void>;
+  /** The same value keeps an entry, another replaces it, and undefined deletes it. */
+  rewrite(accountId: string, change: (key: string, value: unknown) => unknown): Promise<void>;
   clear(accountId?: string): Promise<void>;
 }
 
@@ -62,6 +65,14 @@ function isValidEntry(candidate: unknown, accountId: string, now: number): candi
     && now - entry.savedAt <= READ_CACHE_MAX_AGE_MS;
 }
 
+/** Whole workouts and the exercise and program lists: most of what is saved, and nothing the first screen needs. */
+const LARGE = /:(?:session|resource):/;
+
+const settled = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
 function isSerializableVersion(version: unknown): boolean {
   return version === null || version === undefined || typeof version === 'string' || typeof version === 'number' || typeof version === 'boolean';
 }
@@ -89,18 +100,21 @@ let writesSinceTrim = 0;
  * while the server remains authoritative for all mutations.
  */
 export const indexedDbReadCache: ReadCachePersistence = {
-  async loadAccount(accountId: string, now = Date.now()): Promise<StoredReadEntry[]> {
+  async loadAccount(accountId: string, now = Date.now(), first?: (entries: StoredReadEntry[]) => void): Promise<StoredReadEntry[]> {
     try {
       const db = await openDatabase();
       if (!db) return [];
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const index = tx.objectStore(STORE_NAME).index(ACCOUNT_INDEX);
-      const raw = await new Promise<unknown[]>((resolve, reject) => {
-        const request = index.getAll(IDBKeyRange.only(accountId));
-        request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result : []);
-        request.onerror = () => reject(request.error);
-      });
-      return raw.filter(entry => isValidEntry(entry, accountId, now));
+      const store = () => db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME);
+      const read = async (keys: IDBValidKey[]) => {
+        const from = store();
+        const rows = await Promise.all(keys.map(key => settled<unknown>(from.get(key))));
+        return rows.filter(entry => isValidEntry(entry, accountId, now));
+      };
+      const keys = await settled(store().index(ACCOUNT_INDEX).getAllKeys(IDBKeyRange.only(accountId)));
+      const large = (key: IDBValidKey) => LARGE.test(String(key));
+      const small = await read(keys.filter(key => !large(key)));
+      first?.(small);
+      return [...small, ...await read(keys.filter(large))];
     } catch {
       return [];
     }
@@ -140,6 +154,21 @@ export const indexedDbReadCache: ReadCachePersistence = {
       if (!db) return;
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).delete(entryId(accountId, key));
+    } catch {
+      // Best-effort cleanup.
+    }
+  },
+
+  async rewrite(accountId: string, change: (key: string, value: unknown) => unknown): Promise<void> {
+    try {
+      const db = await openDatabase();
+      if (!db) return;
+      const store = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME);
+      for (const entry of await settled(store.index(ACCOUNT_INDEX).getAll(IDBKeyRange.only(accountId))) as StoredReadEntry[]) {
+        const value = change(entry.key, entry.value);
+        if (value === undefined) store.delete(entry.id);
+        else if (value !== entry.value) store.put({ ...entry, value });
+      }
     } catch {
       // Best-effort cleanup.
     }

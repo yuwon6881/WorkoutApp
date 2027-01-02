@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session, ShellBootstrap } from '../types';
-import { clearLaunchSnapshot, readLaunchSnapshot, readOpenWorkoutSnapshot, saveLaunchSnapshot, setAsideLaunchSnapshot } from './launchSnapshot';
+import { clearLaunchSnapshot, readLaunchSnapshot, readOpenWorkoutSnapshot, saveLaunchSnapshot, setAsideLaunchSnapshot, workoutWasOpen } from './launchSnapshot';
 
 const storage = new Map<string, string>();
 const now = Date.UTC(2026, 9, 27, 7, 0);
@@ -61,6 +61,9 @@ describe('launch snapshot', () => {
     saveLaunchSnapshot(shell(), now, 'v');
     setAsideLaunchSnapshot();
     expect(readLaunchSnapshot(now)).toBeNull();
+    expect(workoutWasOpen()).toBe(true);
+    saveLaunchSnapshot(shell(), now, 'v');
+    expect(workoutWasOpen()).toBe(false);
   });
 
   it('is still there for the open workout of the same account, without that workout in it', () => {

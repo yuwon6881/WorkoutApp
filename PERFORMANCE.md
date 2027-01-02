@@ -33,7 +33,9 @@ Production builds on this checkout compared with the investigation baseline:
 
 Later features had grown the entry to 104,047 bytes by November 1 2026. The shell's rest timer (the timer, alarm, rest-alert scheduling and set stopwatches) now loads in its own chunk mounted beside the first screen (`web/src/app/ShellRestTimer.tsx`), and the minimized workout bar waits for its state, which brought the entry to 97,842 bytes; the CSS and precache rows predate that change.
 
-`npm.cmd run check:performance` enforces the entry JavaScript ceiling and a minimum 25% initial CSS reduction. These are bundle measurements, not field latency or physical-device frame-rate measurements.
+The January 3 2027 speed work (`UX_PERFORMANCE_PLAN.md`) measured what the built page really asks for before its first screen, which is more than the entry file: 117,272 bytes of JavaScript and 23,081 bytes of CSS, gzip.
+
+`npm.cmd run check:performance` holds those startup files to 117,500 bytes of JavaScript and 23,500 bytes of CSS, and CI runs it after every build. These are bundle measurements, not field latency or physical-device frame-rate measurements.
 
 ## Repeatable checks
 

@@ -44,6 +44,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:performance
 
   # The browser suites are the slow part of CI, so they run in parallel parts. Each part has its own
   # server and database, and whole spec files stay together.

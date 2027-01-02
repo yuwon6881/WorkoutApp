@@ -18,6 +18,9 @@ const deadlines = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 let onFinished: () => void = () => {};
 
+/** Whether any timed set is counting, in front of the lifter or not. */
+export const hasRunningStopwatch = (): boolean => [...running.values()].some(timer => timer.finishedSeconds === undefined);
+
 function emit() {
   for (const listener of listeners) listener();
 }

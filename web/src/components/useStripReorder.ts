@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { prefersReducedMotion } from '../lib/motion';
 import { haptic } from '../lib/platform';
 
 /// Short enough to feel immediate on touch, but distinct from a scroll swipe.
@@ -74,6 +75,8 @@ export function useStripReorder({
   onMove: (from: number, to: number) => void;
 }) {
   const count = ids.length;
+  const latestMove = useRef(onMove);
+  latestMove.current = onMove;
   const [drag, setDrag] = useState<StripDrag | null>(null);
   // The frame the strip reorders after a drop: transitions are off so tabs already drawn in their
   // new places do not slide again from their old DOM positions.
@@ -136,7 +139,7 @@ export function useStripReorder({
         onMove(current.index, to);
       }
       setDrag(null);
-    }, SETTLE_MS);
+    }, prefersReducedMotion() ? 0 : SETTLE_MS);
   }
 
   function measureItems(): { lefts: number[]; widths: number[] } {
@@ -220,7 +223,7 @@ export function useStripReorder({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerCancel);
     };
-  }, [count, onMove]);
+  }, [count]);
 
   function itemProps(index: number) {
     return {

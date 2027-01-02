@@ -1,5 +1,5 @@
 import type { Session } from '../types';
-import { loadIsHelp } from './resistanceVariant';
+import { loadIsHelp } from './loadIsHelp';
 
 export type FinishOptions = {
   /** Finish is durable on this device while server sync completes in the background. */

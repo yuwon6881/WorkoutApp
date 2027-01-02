@@ -142,6 +142,11 @@ export async function testNativeAlert(sound: boolean, vibrate: boolean): Promise
   await (await bridge()).nativeTestAlert(sound, vibrate);
 }
 
+/// A timed set ended: the phone's own chime and vibration, as a rest ends with.
+export function announceNativeSetTimer(sound: boolean, vibrate: boolean): void {
+  void bridge().then(native => native.WorkoutNative.announceSetTimer({ sound, vibrate })).catch(() => undefined);
+}
+
 export function installNativeShell() {
   if (!isNative()) return;
   void bridge().then(native => native.installNativeShell()).catch(() => undefined);

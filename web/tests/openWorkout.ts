@@ -4,7 +4,8 @@ import { signIn } from './signIn';
 type Reply = { active?: boolean; id: string; exercises: { sets: { weightKg: number | null }[] }[] };
 
 /// Runs a test inside an open workout of one press whose first set already reads 70 kg here and on the server.
-export async function withOpenWorkout(page: Page, project: string, run: (names: { workout: string; press: string }, weightOnServer: () => Promise<number | null>) => Promise<void>) {
+export async function withOpenWorkout(page: Page, project: string, run: (names: { workout: string; press: string }, weightOnServer: () => Promise<number | null>) => Promise<void>,
+  { sets = 1, restSeconds = 0 } = {}) {
   await signIn(page);
   const headers = { 'X-Workout-Request': '1', Origin: new URL(page.url()).origin };
   const send = async (method: 'POST' | 'DELETE', path: string, data?: object) => {
@@ -19,7 +20,7 @@ export async function withOpenWorkout(page: Page, project: string, run: (names: 
   const exercise = await send('POST', '/api/exercises/custom', { name: press, muscle: 'Chest', equipment: 'Barbell', loadModel: 'external' });
   const workout = `Handover day ${project}`;
   const template = await send('POST', '/api/templates', { name: workout, exercises: [
-    { exerciseId: exercise.id, sourceName: press, sets: [{ repMin: 5, repMax: 8, targetRpe: 8, restSeconds: 0, warmup: false }] }
+    { exerciseId: exercise.id, sourceName: press, sets: Array.from({ length: sets }, () => ({ repMin: 5, repMax: 8, targetRpe: 8, restSeconds, warmup: false })) }
   ] });
   try {
     await send('POST', '/api/workouts', { templateId: template.id });

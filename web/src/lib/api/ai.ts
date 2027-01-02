@@ -1,4 +1,4 @@
-import { ApiError } from '../api';
+import { ApiError, call } from '../api';
 
 export const AI_CHAT_TIMEOUT_MS = 60_000;
 
@@ -166,19 +166,14 @@ export async function chatWithAi(
   }
 }
 
+/** A refusal says what was not done in the chat's own words; a server that never answered keeps its message. */
+const orSay = (message: string) => (failure: unknown): never => {
+  throw failure instanceof ApiError && failure.status >= 400 ? new ApiError(message, failure.status) : failure;
+};
+
 export async function fetchAiConversation(signal?: AbortSignal): Promise<AiConversationSnapshot> {
-  const res = await fetch('/api/ai/conversation', {
-    method: 'GET',
-    headers: { 'X-Workout-Request': '1' },
-    credentials: 'same-origin',
-    signal,
-  });
-
-  if (!res.ok) {
-    throw new ApiError('The Ask AI conversation could not be loaded.', res.status);
-  }
-
-  const data = await res.json();
+  const data = await call<Record<string, unknown>>('/api/ai/conversation', 'GET', undefined, signal)
+    .catch(orSay('The Ask AI conversation could not be loaded.'));
   const messages = Array.isArray(data.messages)
     ? data.messages.filter((m: unknown): m is AiChatMessage =>
       typeof m === 'object' && m !== null && 'role' in m && 'content' in m)
@@ -188,7 +183,7 @@ export async function fetchAiConversation(signal?: AbortSignal): Promise<AiConve
     conversationId: typeof data.conversationId === 'string' ? data.conversationId : null,
     conversationVersion: typeof data.conversationVersion === 'number' ? data.conversationVersion : 0,
     messages,
-    state: data.state ?? null,
+    state: (data.state as AiConversationSnapshot['state'] | undefined) ?? null,
     historyRedacted: data.historyRedacted === true,
     pendingActionBatches: Array.isArray(data.pendingActionBatches)
       ? (data.pendingActionBatches as unknown[])
@@ -203,19 +198,8 @@ export async function resolveAiActionBatch(
   resolution: 'accepted' | 'dismissed',
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(`/api/ai/action-batches/${encodeURIComponent(batchId)}/resolve`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Workout-Request': '1',
-    },
-    credentials: 'same-origin',
-    body: JSON.stringify({ resolution }),
-    signal,
-  });
-  if (!res.ok) {
-    throw new ApiError('The AI review action could not be updated.', res.status);
-  }
+  await call<void>(`/api/ai/action-batches/${encodeURIComponent(batchId)}/resolve`, 'POST', { resolution }, signal)
+    .catch(orSay('The AI review action could not be updated.'));
 }
 
 export async function deleteAiConversation(
@@ -226,13 +210,6 @@ export async function deleteAiConversation(
   const query = conversationId
     ? `?conversationId=${encodeURIComponent(conversationId)}${expectedVersion != null ? `&expectedVersion=${expectedVersion}` : ''}`
     : '';
-  const res = await fetch(`/api/ai/conversation${query}`, {
-    method: 'DELETE',
-    headers: { 'X-Workout-Request': '1' },
-    credentials: 'same-origin',
-    signal,
-  });
-  if (!res.ok) {
-    throw new ApiError('The current conversation could not be reset.', res.status);
-  }
+  await call<void>(`/api/ai/conversation${query}`, 'DELETE', undefined, signal)
+    .catch(orSay('The current conversation could not be reset.'));
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePageCovered } from './coveredPage';
 
 /// Milliseconds until the count measured from (or down to) `anchorMs` next changes its second.
 export function nextTickDelay(nowMs: number, anchorMs: number): number {
@@ -7,9 +8,11 @@ export function nextTickDelay(nowMs: number, anchorMs: number): number {
 }
 
 /** Display clock only: rest deadlines and alarms continue in RestTimer while hidden. It ticks as the
- *  count from `anchorMs` changes second, so every device showing one deadline changes together. */
-export function useVisibleClock(active = true, anchorMs = 0) {
+ *  count from `anchorMs` changes second, so every device showing one deadline changes together. On a page
+ *  the open workout covers it stands still, and is right again as soon as the page is seen. */
+export function useVisibleClock(wanted = true, anchorMs = 0) {
   const [now, setNow] = useState(Date.now);
+  const active = !usePageCovered() && wanted;
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {

@@ -69,6 +69,8 @@ export const OfflineRecoveryShell = partComponent(parts.offlineRecovery, module 
 // Nobody asked for these two questions, so a download that fails leaves them for the next time the app is opened.
 export const NewerPlanPrompt = lazy(() => withStyles(() => import('../components/NewerPlanPrompt')).catch(() => ({ default: () => null })));
 export const PlanReviewPrompt = lazy(() => withStyles(() => import('../components/PlanReviewPrompt')).catch(() => ({ default: () => null })));
+// Only an installed app on a phone is pulled to refresh, and until this is here a pull does nothing.
+export const PullToRefresh = lazy(() => import('../components/PullToRefresh').then(module => ({ default: module.PullToRefresh })).catch(() => ({ default: () => null })));
 // The rest timer, alarm and rest-alert scheduling serve only a workout in progress, so the shell
 // mounts them beside the first screen instead of carrying them in the entry chunk.
 export const ShellRestTimer = lazy(() => parts.shellRestTimer.load().then(module => ({ default: module.ShellRestTimer })));

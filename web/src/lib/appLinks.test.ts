@@ -25,6 +25,17 @@ describe('Android App Links', () => {
     expect(appLinkTab(undefined, origin)).toBeNull();
   });
 
+  it('lets browsers keep the files named after their content, and never the answer that one is missing', () => {
+    const routes = JSON.parse(read('../../vercel.json')).routes as { src?: string; handle?: string; status?: number; headers?: Record<string, string> }[];
+    const files = routes.findIndex(item => item.handle === 'filesystem');
+    const cacheOf = (path: string) => routes.slice(0, files).filter(item => item.src && new RegExp(`^${item.src}$`).test(path))
+      .map(item => item.headers?.['Cache-Control']).filter(Boolean).at(-1);
+    expect(cacheOf('/assets/index-BofgWNcY.js')).toBe('public, max-age=31536000, immutable');
+    for (const path of ['/', '/index.html', '/sw.js', '/workouts']) expect(cacheOf(path)).toBe('no-cache');
+    expect(cacheOf('/boot-shell.js')).toBeUndefined();
+    expect(routes.find(item => item.status === 404)?.headers?.['Cache-Control']).toBe('no-store');
+  });
+
   it('keeps the manifest, hosting redirects, service worker and asset links in agreement', () => {
     const manifest = read('../../android/app/src/main/AndroidManifest.xml');
     expect(manifest).toContain('android:autoVerify="true"');

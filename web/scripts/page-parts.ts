@@ -4,13 +4,15 @@ type Part = { type: 'chunk' | 'asset'; fileName: string; isEntry?: boolean; faca
   viteMetadata?: { importedCss: ReadonlySet<string> } };
 type Parts = Record<string, Part>;
 
-/** The page each address opens on, and the code it is drawn with. Overview's has parts of its own. */
+/** The page each address opens on, and the code it is drawn with. Overview's has parts of its own. A
+    workout left open is drawn over whichever page that is, so its code is fetched before the page's. */
 const PAGES: Record<string, string[]> = {
   '/': ['Dashboard', 'TrainingCalendar', 'WorkoutHistory'],
   '/workouts': ['Programs'],
   '/muscles': ['MuscleBalanceView'],
   '/exercises': ['Exercises'],
-  '/settings': ['Settings']
+  '/settings': ['Settings'],
+  workout: ['WorkoutSheet', 'WorkoutRecoveryBoundary']
 };
 
 /** A component's own file and everything it needs that the app's first file does not already bring, styles included. */

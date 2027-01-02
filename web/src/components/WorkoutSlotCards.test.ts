@@ -35,6 +35,7 @@ describe('WorkoutSlotCards expand/collapse states', () => {
       onStart: () => {},
       onPreview: () => {},
       onChanged: async () => {},
+      onSaved: () => {},
       onEdit: () => {},
       hasActiveWorkout: false,
       actions: { busy: false, onMoveToLibrary: () => {}, onRestart: () => {}, onDelete: () => {} },

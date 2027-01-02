@@ -27,12 +27,6 @@ export function setSummary(
   return load ? `${load} × ${set.reps}` : `${set.reps} reps`;
 }
 
-// A workout opens on the first exercise with a set still to log, or the first one when all are done.
-export function firstOpenExercise(session: Session): number {
-  const open = session.exercises.findIndex(exercise => exercise.sets.some(set => !set.done));
-  return open >= 0 ? open : 0;
-}
-
 export type AdvanceOptions = { nextExercise: boolean; supersetPartner: boolean };
 
 // After a set is logged, the view moves on when the next step belongs to another exercise: the

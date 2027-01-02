@@ -25,12 +25,13 @@
       "headers": { "Cache-Control": "no-store" }
     },
     { "src": "/(?:sw\\.js|index\\.html|manifest\\.webmanifest|(?:settings(?:/[a-z]+)?|workouts|muscles|exercises|import)/?|)", "headers": { "Cache-Control": "no-cache" }, "continue": true },
+    { "src": "/assets/(.*)", "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true },
     { "handle": "filesystem" },
     { "src": "/open/?", "status": 308, "headers": { "Location": "/" } },
     { "src": "/open/import/?", "status": 308, "headers": { "Location": "/workouts" } },
     { "src": "/open/(settings|workouts|muscles|exercises)/?", "status": 308, "headers": { "Location": "/$1" } },
     { "src": "/(?:settings(?:/[a-z]+)?|workouts|muscles|exercises|import)/?", "dest": "/index.html" },
     { "src": "/", "dest": "/index.html" },
-    { "src": "/(.*)", "status": 404 }
+    { "src": "/(.*)", "status": 404, "headers": { "Cache-Control": "no-store" } }
   ]
 }

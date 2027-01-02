@@ -35,9 +35,16 @@ public sealed partial class ProgramService(AppDb db, TemplateService templates, 
         if (programs.Count == 0) return [];
 
         // Older active programs have no run rows yet. Repair that single slot under the account
-        // lock, then build the bootstrap view from persisted run state.
-        foreach (var active in programs.Where(program => program.Active)) await lifecycle.EnsureActiveRun(active.Id, ct);
-        programs = await db.Programs.AsNoTracking().OrderByDescending(p => p.Active).ThenByDescending(p => p.Created).ToListAsync(ct);
+        // lock, then build the bootstrap view from persisted run state. A list that is right already is only read.
+        var repaired = false;
+        foreach (var active in programs.Where(program => program.Active))
+        {
+            if (!(await CurrentWeek(db, active.Id, ct)).NeedsRepair) continue;
+            await lifecycle.EnsureActiveRun(active.Id, ct);
+            repaired = true;
+        }
+        if (repaired)
+            programs = await db.Programs.AsNoTracking().OrderByDescending(p => p.Active).ThenByDescending(p => p.Created).ToListAsync(ct);
 
         // The bootstrap used to call Summary once per program, which in turn loaded templates,
         // counts, completion, skips, and phases independently. These bounded set queries keep

@@ -298,6 +298,8 @@ app.MapFallback(async http=>
 await using(var scope=app.Services.CreateAsyncScope())
 {
     var db=scope.ServiceProvider.GetRequiredService<AppDb>();
+    // Built while the instance has its extra startup CPU, so the first request does not wait for it. No database is reached.
+    _=db.Model;
     if(db.Database.IsSqlite()&&app.Environment.IsDevelopment())
     {
         await db.Database.EnsureCreatedAsync();

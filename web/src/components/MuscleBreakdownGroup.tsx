@@ -4,6 +4,7 @@ import type { MuscleBalanceRow } from '../types';
 import { formatSets, shadeFor } from '../lib/muscleBalance';
 import { MuscleThumb } from './MuscleThumb';
 import { Button } from './ui/Button';
+import { Fold } from './ui/Fold';
 
 export function MuscleBreakdownGroup({ title, muscles, peak, activeMuscle, openMuscle, onToggle, onHover, onExercise }: {
   title: string;
@@ -54,7 +55,7 @@ export function MuscleBreakdownGroup({ title, muscles, peak, activeMuscle, openM
         </span>
         <ChevronDown size={16} className="muscle-breakdown-chevron" aria-hidden="true" />
       </Button>
-      {open && <div className="muscle-contributions" aria-label={`${muscle.muscle} contributing lifts`}>
+      <Fold open={open}><div className="muscle-contributions" aria-label={`${muscle.muscle} contributing lifts`}>
         {(muscle.contributions ?? []).length > 0 ? muscle.contributions!.map((lift, index) => (
           lift.exerciseId ? <Button variant="tertiary" className="muscle-contribution" key={lift.exerciseId}
             onClick={() => onExercise(lift.exerciseId!)}>
@@ -64,7 +65,7 @@ export function MuscleBreakdownGroup({ title, muscles, peak, activeMuscle, openM
             <small>{formatSets(lift.sets)} {lift.sets === 1 ? 'set' : 'sets'}</small>
           </p>
         )) : <p className="muted">{muscle.sets > 0 ? 'Contributing lifts unavailable. Refresh coverage to try again.' : 'No contributing lifts in this window.'}</p>}
-      </div>}
+      </div></Fold>
     </li>;
   };
 

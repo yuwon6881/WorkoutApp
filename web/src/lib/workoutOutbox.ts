@@ -3,7 +3,7 @@ import {
   acknowledgeOperation, acknowledgePreparedStart, bindOperation, clearRecovery, collapseRejectedSetPatch, getRecovery, sameWorkoutEdits,
   setConflict, withRecoveryLock
 } from './workoutRecovery';
-import { canRebaseSetPatch, canRebaseRestOperation, findSetInSession } from './workoutRecoveryComparison';
+import { canRebaseSetPatch, canRebaseRestOperation, findSetInSession } from './workoutOperations';
 import { foldBacklog, foldStoredBacklog } from './workoutBacklog';
 import { adoptRemoteChanges, followRemote, savedElsewhere } from './workoutLiveMerge';
 import { validateSessionDraft } from './validation';

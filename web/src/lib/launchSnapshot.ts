@@ -85,6 +85,11 @@ export function setAsideLaunchSnapshot(): void {
   }
 }
 
+/** Whether this device last had a workout open, known before the saved copy of it can be read. */
+export function workoutWasOpen(): boolean {
+  try { return localStorage.getItem(openWorkoutKey) !== null; } catch { return false; }
+}
+
 export function clearLaunchSnapshot(): void {
   try {
     localStorage.removeItem(storageKey);

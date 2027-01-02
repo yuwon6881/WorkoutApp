@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxWithin, stretched } from './glide';
+import { boxWithin, drawnAs, stretched } from './glide';
 
 const tab = (left: number, width = 80) => ({ left, top: 0, width, height: 36 });
 
@@ -29,6 +29,16 @@ describe('stretched', () => {
     const middle = stretched({ left: 6, top: 0, width: 200, height: 36 }, { left: 6, top: 111, width: 200, height: 36 });
     expect(middle).toMatchObject({ left: 6, width: 200 });
     expect(middle.height).toBeGreaterThan(36);
+  });
+});
+
+describe('drawnAs', () => {
+  it('stretches a marker laid out at its new size back to the box it is drawn as', () => {
+    expect(drawnAs({ left: 10, top: 4, width: 60, height: 36 }, tab(200, 120))).toBe('translate(10px, 4px) scale(0.5, 1)');
+  });
+
+  it('never divides by a marker that has no size yet', () => {
+    expect(drawnAs(tab(0), { left: 0, top: 0, width: 0, height: 0 })).toBe('translate(0px, 0px) scale(80, 36)');
   });
 });
 

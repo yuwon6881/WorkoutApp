@@ -36,11 +36,19 @@
 .reps-rir-entry { display: grid; gap: 14px; }
 .reps-rir-entry > p { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
 .reps-entry-value { display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 2px 4px 4px; }
-.reps-entry-value strong { min-width: 2ch; color: var(--text); font-size: 44px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
+.reps-entry-value strong { min-width: 2ch; color: var(--text); font-size: calc(44px / var(--text-scale, 1)); font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
 .reps-entry-value > span { color: var(--muted); font-size: 16px; font-weight: 600; }
+.reps-entry-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px; align-items: center; gap: 8px; }
+.reps-entry-row .reps-step-key.button { min-height: 56px; padding: 0; border-radius: var(--radius-control); touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
+.reps-entry-row .reps-step-key.button:active:not(:disabled) { background: var(--surface-hover); }
+/* Next on the weight keypad: this sheet takes that one's place, so neither moves nor dims again. */
+.modal.reps-rir-modal.in-place[open],
+.modal.reps-rir-modal.in-place[open]::backdrop { animation: none; }
 .reps-entry-effort { display: grid; gap: 8px; }
 .reps-entry-effort-rail { overflow-x: auto; padding: 3px; }
-.reps-entry-effort .rir-chips { min-width: 284px; }
+/* A chip saves as it is pressed, so a thumb's width of room keeps it off its neighbour. */
+.reps-entry-effort .rir-chips { gap: 8px; min-width: 304px; }
+@media (max-width: 359px) { .reps-entry-effort .rir-chips { gap: 4px; min-width: 284px; } }
 
 .reps-entry-keypad {
   display: grid;
@@ -58,8 +66,9 @@
   border-radius: var(--radius-control);
   background: var(--surface-raised);
   color: var(--text);
-  font-size: 24px !important;
+  font-size: calc(24px / var(--text-scale, 1)) !important;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   transition: background-color 120ms ease;
 }
@@ -88,6 +97,15 @@
 }
 .reps-entry-keypad .reps-key.reps-keypad-done.button:hover:not(:disabled),
 .reps-entry-keypad .reps-key.reps-keypad-done.button:active:not(:disabled) { background: var(--accent); filter: brightness(1.06); }
+
+.reps-entry-keypad .reps-key.reps-keypad-next.button { grid-area: next; padding-inline: 8px; font-size: 16px !important; }
+
+/* A short phone keeps every key on screen rather than scrolling to reach 0 and Done. */
+@media (max-height: 700px) {
+  .reps-rir-entry { gap: 10px; }
+  .reps-entry-row .reps-step-key.button { min-height: 48px; }
+  .reps-entry-keypad .reps-key.button { min-height: 46px; padding-block: 0; }
+}
 
 @media (max-width: 639px) {
   .reps-rir-modal .reps-rir-entry { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }

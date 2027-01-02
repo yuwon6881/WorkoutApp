@@ -164,6 +164,7 @@ function renderActive(program = sampleProgram, onChanged = vi.fn(async () => {})
     onStart: () => {},
     onPreview: () => {},
     onChanged,
+    onSaved: () => {},
     onEdit: () => {},
     hasActiveWorkout: false,
     actions: { busy: false, onMoveToLibrary: () => {}, onRestart: () => {}, onDelete: () => {} },

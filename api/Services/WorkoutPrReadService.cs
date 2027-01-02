@@ -9,6 +9,7 @@ public sealed record WorkoutRepBaseline(Guid ExerciseId, string Name, List<Previ
 public sealed record WorkoutPrBaseline(List<WorkoutStrengthBaseline> Strength, List<WorkoutRepBaseline> Reps,
     DateTime? LastFinishedAt, DateTime? LastStartedAt, long RebuiltAt);
 public sealed record WorkoutPrMark(Guid Id, bool IsPr, double? Estimate, string? Kind, int? Reps, bool Heaviest = false, bool Longest = false);
+public sealed record WorkoutPrCount(int Count);
 public sealed record WorkoutSessionPrSummary(int Count, List<WorkoutPrMark> Exercises, List<WorkoutPrMark> Sets);
 
 public readonly record struct WorkoutExerciseRecord(bool IsPr, double? PrE1rmKg, string? PrKind, int? PrReps);
@@ -35,6 +36,23 @@ public static class WorkoutPrReadService
     private const int Version = 11;
     // Fixed stripes bound coordination memory independently of account count.
     private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 32).Select(_ => new SemaphoreSlim(1)).ToArray();
+
+    /// How many records each finished workout set: all that a list of workouts shows. The bests and the marks,
+    /// which grow with the account's history, are read only when they have to be made again first.
+    public static async Task<Dictionary<Guid, int>> Counts(AppDb db, IReadOnlyList<WorkoutSession> sessions, CancellationToken ct)
+    {
+        if (db.CurrentUser == null || sessions.Count == 0) return [];
+        var ids = sessions.Where(x => x.FinishedAt != null).Select(x => x.Id).ToList();
+        var rows = await db.TrainingReadModels.AsNoTracking()
+            .Where(x => x.Kind == "pr-session" && ids.Contains(x.SourceId) && x.Version == Version &&
+                db.TrainingReadModels.Any(baseline => baseline.Kind == "pr-baseline" && baseline.SourceId == Guid.Empty &&
+                    baseline.Version == Version && db.ResourceGenerations.Any(generation => generation.History == baseline.Generation)))
+            .Select(x => new { x.SourceId, x.Json }).ToListAsync(ct);
+        // Every finished workout has its row once the bests are current, so a missing one means they are not.
+        return rows.Count == ids.Count
+            ? rows.ToDictionary(row => row.SourceId, row => Json.Read<WorkoutPrCount>(row.Json).Count)
+            : (await Get(db, sessions, ct)).SessionPrCounts;
+    }
 
     public static async Task<WorkoutRecords> Get(AppDb db, IReadOnlyList<WorkoutSession> sessions, CancellationToken ct)
     {

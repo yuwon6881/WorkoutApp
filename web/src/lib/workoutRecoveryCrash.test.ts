@@ -4,10 +4,11 @@ import type { WorkoutRecoveryRecord } from './workoutRecovery';
 
 // The device copy as a plain map: what a crash leaves behind is exactly what was last written.
 const stored = new Map<string, WorkoutRecoveryRecord>();
+const used = { reads: 0, writes: 0 };
 vi.mock('./recoveryStorage', () => ({
   getRecoveryStorage: () => ({
-    get: async (accountId: string) => structuredClone(stored.get(accountId) ?? null),
-    put: async (record: WorkoutRecoveryRecord) => { stored.set(record.accountId, structuredClone(record)); },
+    get: async (accountId: string) => { used.reads++; return structuredClone(stored.get(accountId) ?? null); },
+    put: async (record: WorkoutRecoveryRecord) => { used.writes++; stored.set(record.accountId, structuredClone(record)); },
     delete: async (accountId: string) => { stored.delete(accountId); },
     getLastAccountId: async () => null,
     setLastAccountId: async () => undefined
@@ -15,6 +16,9 @@ vi.mock('./recoveryStorage', () => ({
 }));
 
 const { adoptServerSession, bindOperation, enqueueFinish, enqueueTiming, enqueueRest, enqueueSetEdits, getRecovery, refreshRecovery, saveStopwatches, startRecovery } = await import('./workoutRecovery');
+
+const { keepFillsWithEdits, saveFillProvenance } = await import('./workoutRecoveryBeside');
+const { emptyProvenance } = await import('./fillProvenance');
 
 const session = (patch: Partial<Session> = {}): Session => ({
   id: 'workout-1', templateId: 'day-1', programId: null, name: 'Push', note: '', active: true,
@@ -37,6 +41,27 @@ beforeEach(async () => {
   await startRecovery({
     accountId: 'account', displayName: 'Lifter', sessionId: 'workout-1', draft: session(), serverSession: session(),
     preferences: { unit: 'kg', theme: 'dark', restAlerts: false }, activeIndex: 0
+  });
+});
+
+describe('who wrote each value', () => {
+  it('goes to the device with the edit that changed it, in one read and one write', async () => {
+    const log = { ...emptyProvenance(), manual: new Map([['set-1', new Set(['reps' as const])], ['set-from-elsewhere', new Set(['reps' as const])]]) };
+    const stop = keepFillsWithEdits('workout-1', () => log);
+    const edited = session();
+    edited.exercises[0].sets[0].reps = 6;
+    Object.assign(used, { reads: 0, writes: 0 });
+    await enqueueSetEdits('account', edited, { activeIndex: 0 });
+    await saveFillProvenance('account', 'workout-1', log, new Set(['set-1']));
+    expect(used).toEqual({ reads: 1, writes: 1 });
+    expect((await getRecovery('account'))?.fills?.manual).toEqual({ 'set-1': ['reps'] });
+    stop();
+  });
+
+  it('is still saved when it changes without an edit', async () => {
+    const log = { ...emptyProvenance(), copied: new Map([['set-1', 60]]) };
+    await saveFillProvenance('account', 'workout-1', log, new Set(['set-1']));
+    expect((await getRecovery('account'))?.fills?.copied).toEqual({ 'set-1': 60 });
   });
 });
 
@@ -154,6 +179,17 @@ describe('timed sets in device recovery', () => {
     });
 
     expect((await getRecovery('account'))?.stopwatches).toEqual({ 'set-1': { startedAtMs: 1, baseSeconds: 0, targetSeconds: 30 } });
+  });
+
+  it('is written once however often the same hold is asked for, and again after a pause has moved it', async () => {
+    const hold = { 'set-1': { startedAtMs: 1, baseSeconds: 0, targetSeconds: null } };
+    await saveStopwatches('account', 'workout-1', hold);
+    Object.assign(used, { reads: 0, writes: 0 });
+    await saveStopwatches('account', 'workout-1', hold);
+    expect(used).toEqual({ reads: 0, writes: 0 });
+    await enqueueTiming('account', 'pause', '2026-10-04T08:05:00.000Z', session());
+    await saveStopwatches('account', 'workout-1', hold);
+    expect((await getRecovery('account'))?.stopwatches).toEqual(hold);
   });
 
   it('survives the next set edit', async () => {

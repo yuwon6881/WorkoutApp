@@ -19,10 +19,10 @@ import { forgetSessionDetail, setSessionDetailAccount } from '../lib/sessionDeta
 import { applyCachedResources, saveCachedResource } from '../lib/resourceReadCache';
 import { clearStartupReloadAttempt, reloadStartupOnce } from '../lib/startupRetry';
 import { StartupStorageTimeoutError, waitForStartupStorage } from '../lib/startupWait';
-import { clearRecentExerciseSetsCache } from '../components/useRecentExerciseSets';
-import { resolveSessionFocus } from '../lib/workoutFocus';
+import { clearRecentExerciseSetsCache } from '../lib/recentSetsCache';
 import { retireCurrentPushDevice, sameRecoveryState, shellBootstrap, signInFailed } from './appHelpers';
 import { useReload } from './useReload';
+import { LocalEdits } from '../lib/localEdits';
 import { replacingShown } from '../lib/serverWait';
 import { useConnection, useReconnect } from './useConnection';
 
@@ -67,6 +67,8 @@ export type AppState = {
 
 /// Server data remains authoritative. The only training record retained on this device is the
 /// account-scoped active workout recovery snapshot and its durable mutation identities.
+const ROUTINE = new Set<QueueStatus['state']>(['idle', 'connecting', 'saving', 'saved']);
+
 export function useApp(): AppState {
   // A cold start opens on the last launch summary saved on this device while the live read runs.
   // It stays marked as a device copy until the server confirms the account.
@@ -110,11 +112,13 @@ export function useApp(): AppState {
   const preferenceVersion = useRef(0);
   const devicePreferenceVersion = useRef(0);
   const workoutVersion = useRef(0);
+  const edits = useRef(new LocalEdits()).current;
   const resourcesInFlight = useRef(new Map<AppResource, Promise<void>>());
   const [resourceError, setResourceError] = useState('');
 
   useEffect(() => queue.subscribe(next => {
-    setStatus(next);
+    // Saving and saved come and go with every set; what shows them listens for itself (useQueueStatus.ts).
+    setStatus(current => ROUTINE.has(current.state) && ROUTINE.has(next.state) ? current : next);
     if (next.state === 'signed-out') {
       mutationAccount.current = null;
       setSessionDetailAccount(null);
@@ -156,6 +160,7 @@ export function useApp(): AppState {
     // preferences, so it must not replace the ones on screen.
     const preferenceSavingAtStart = queue.pending('preferences');
     const workoutAtStart = workoutVersion.current;
+    const keepEdits = edits.begin();
     resourcesInFlight.current.clear();
     if (!isSilent) setLoading(true);
     // Only the device copy of the launch summary is on screen; the account is not confirmed yet.
@@ -219,7 +224,7 @@ export function useApp(): AppState {
       await waitForStartupStorage(cachedRecovery);
       let local: WorkoutRecoveryRecord | null = null;
       try {
-        await waitForStartupStorage(setLastAccount(next.account.id));
+        if (previousAccountId !== next.account.id) await waitForStartupStorage(setLastAccount(next.account.id));
         if (epoch !== loadEpoch.current) return;
         local = await waitForStartupStorage(getRecovery(next.account.id));
       } catch (failure) {
@@ -241,7 +246,7 @@ export function useApp(): AppState {
       }
       if (!local && next.activeWorkout && workoutVersion.current === workoutAtStart) {
         try {
-          const focus = resolveSessionFocus(next.activeWorkout);
+          const focus = (await import('../lib/workoutFocus')).resolveSessionFocus(next.activeWorkout);
           await waitForStartupStorage(startRecovery({
             accountId: next.account.id, displayName: next.account.displayName, sessionId: next.activeWorkout.id,
             draft: next.activeWorkout, serverSession: next.activeWorkout, preferences: next.preferences, ...focus
@@ -261,6 +266,7 @@ export function useApp(): AppState {
       if (current?.account.id === next.account.id) {
         if (preferenceVersion.current !== preferenceAtStart || preferenceSavingAtStart || pendingPreferences.current?.accountId === next.account.id) next.preferences = current.preferences;
         if (workoutVersion.current !== workoutAtStart) next.activeWorkout = current.activeWorkout;
+        if (!fromDevice.current) keepEdits(next, current);
       }
       lastRefreshAt.current = Date.now();
       if (currentData.current?.account.id !== next.account.id) {
@@ -329,12 +335,15 @@ export function useApp(): AppState {
       await Promise.all(requested.map(resource => {
         if (!force && currentData.current?.resources?.[resource]) return;
         const existing = resourcesInFlight.current.get(resource);
-        if (existing) return existing;
+        if (existing && !force) return existing;
         // The version known at the read's start: a launch landing meanwhile may name a newer one.
         const version = currentData.current?.resourceVersions?.[resource];
         const flight = (async () => {
-          const value = resource === 'catalog' ? await api.exercises()
-            : resource === 'programs' ? await api.programs() : await api.templates();
+          // One already on its way may have been asked for before the change this read is for.
+          if (existing) await existing.catch(() => undefined);
+          const value = resource === 'catalog' ? await edits.settled('exercises', () => api.exercises())
+            : resource === 'programs' ? await edits.settled('programs', () => api.programs())
+            : await edits.settled('templates', () => api.templates());
           if (epoch !== loadEpoch.current || currentData.current?.account.id !== accountId) return;
           saveCachedResource(accountId, resource, version, value as never);
           setData(current => current?.account.id === accountId ? { ...current,
@@ -391,7 +400,7 @@ export function useApp(): AppState {
   }, [queue]);
 
   const patch = useCallback((update: (current: Bootstrap) => Bootstrap) =>
-    setData(current => current ? update(current) : current), []);
+    setData(current => current ? edits.note(current, update(current)) : current), []);
 
   const savePreferences = useCallback((preferences: Preferences) => {
     const current = currentData.current;

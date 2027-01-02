@@ -17,6 +17,10 @@
 :root[data-theme='light'] .import-exercise.iex-card { border-color: var(--border); background: var(--surface); }
 :root .import-exercise.iex-card:not(.iex-open):hover { border-color: var(--border-hover); }
 :root .import-exercise.iex-card.iex-open { padding-bottom: 14px; border-color: var(--control-border); }
+/* What a card opens comes down out of its line. The room for it is there at once, so the list is laid out
+   once however many sets it holds. */
+.iex-card.iex-open > :not(.exercise-fold) { animation: fold-open var(--motion-panel) var(--motion-ease); }
+@keyframes fold-open { from { opacity: 0; transform: translateY(-10px); } }
 
 /* The movement, its rest and everything rarer behind the menu, on one line. */
 .iex-setup {

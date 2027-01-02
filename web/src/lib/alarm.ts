@@ -117,6 +117,12 @@ export function releaseAlarm(): void {
   audio = null;
 }
 
+/// Lets the sound engine sleep while nothing is due: kept running it holds the output open and draws power
+/// for silence. Priming it again wakes it.
+export function restAlarm(): void {
+  if (audio?.context.state === 'running') void audio.context.suspend().catch(() => undefined);
+}
+
 /// A context created a moment ago is still starting: its clock has not begun and the output device
 /// has not woken, so a chime scheduled onto it right away is swallowed. Waits for it to run.
 async function runningContext(): Promise<AudioContext | null> {

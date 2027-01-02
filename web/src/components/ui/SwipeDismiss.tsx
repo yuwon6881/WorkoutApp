@@ -1,178 +1,124 @@
-import {
-  useCallback,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode
-} from 'react';
-import { useReducedMotion } from './Motion';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { GestureVelocity } from '../../lib/gestureVelocity';
+import { prefersReducedMotion } from '../../lib/motion';
 import { haptic } from '../../lib/platform';
 import { shouldDismiss } from '../../lib/swipeDismiss';
+import { onGestureInterrupted, releaseCapture } from './releaseCapture';
+import { shiftOf } from './shiftOf';
 import './SwipeDismiss.css';
 
 const SWIPE_SLOP_PX = 6;
 const DISMISS_ANIMATION_MS = 160;
 
-export function SwipeDismiss({
-  children,
-  onDismiss,
-  className = ''
-}: {
+type Press = { id: number; startX: number; startY: number; from: number; width: number; velocity: GestureVelocity; tracking: boolean };
+
+/// Lets a brief message be swiped away to either side. It follows the finger by its own style rather
+/// than through React, so a busy moment (the set just logged) never holds it back, and one still
+/// springing back can be caught where it is.
+export function SwipeDismiss({ children, onDismiss, className = '' }: {
   children: ReactNode;
   onDismiss: () => void;
   className?: string;
 }) {
-  const [offset, setOffset] = useState(0);
-  const [opacity, setOpacity] = useState(1);
-  const [dragging, setDragging] = useState(false);
-  const [dismissing, setDismissing] = useState(false);
-  const pointer = useRef<{
-    id: number;
-    startX: number;
-    startY: number;
-    startTime: number;
-    tracking: boolean;
-  } | null>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const press = useRef<Press | null>(null);
+  const leaving = useRef(0);
   const suppressClick = useRef(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const latest = useRef(onDismiss);
+  latest.current = onDismiss;
 
-  const handlePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      if (dismissing) return;
-      pointer.current = {
-        id: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        startTime: event.timeStamp || Date.now(),
-        tracking: false
-      };
-    },
-    [dismissing]
-  );
+  function place(offset: number, width: number, transition: string) {
+    const element = content.current;
+    if (!element) return;
+    element.style.transition = transition;
+    element.style.transform = offset ? `translate3d(${offset}px, 0, 0)` : '';
+    // Fainter the further it goes, and never less than it takes to read it.
+    element.style.opacity = offset ? String(Math.max(.4, 1 - Math.min(1, Math.abs(offset) / (width * .6)) * .6)) : '';
+  }
 
-  const handlePointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const current = pointer.current;
-      if (!current || current.id !== event.pointerId || dismissing) return;
+  const settle = useCallback(() => place(0, 1, 'transform var(--motion-panel) var(--motion-ease), opacity var(--motion-panel) var(--motion-ease)'), []);
 
-      const dx = event.clientX - current.startX;
+  // A swipe the screen turning off cut short never gets its pointerup.
+  const abandon = useCallback(() => {
+    const current = press.current;
+    press.current = null;
+    if (!current) return;
+    releaseCapture(wrapper.current, current.id);
+    if (current.tracking) settle();
+  }, [settle]);
+  useEffect(() => {
+    const stop = onGestureInterrupted(abandon);
+    return () => { stop(); window.clearTimeout(leaving.current); };
+  }, [abandon]);
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0 || leaving.current) return;
+    if (press.current?.tracking && event.isPrimary === false) return;
+    const velocity = new GestureVelocity();
+    velocity.add(event.clientX, event.timeStamp);
+    press.current = { id: event.pointerId, startX: event.clientX, startY: event.clientY, from: 0, width: 1, velocity, tracking: false };
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = press.current;
+    if (!current || current.id !== event.pointerId) return;
+    const dx = event.clientX - current.startX;
+    if (!current.tracking) {
       const dy = event.clientY - current.startY;
-
-      if (!current.tracking) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_SLOP_PX) return;
-        if (Math.abs(dy) >= Math.abs(dx)) {
-          pointer.current = null;
-          return;
-        }
-        current.tracking = true;
-        try {
-          event.currentTarget.setPointerCapture(event.pointerId);
-        } catch {
-          // Pointer capture can fail for synthetic or interrupted gestures
-        }
-        setDragging(true);
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_SLOP_PX) return;
+      if (Math.abs(dy) >= Math.abs(dx)) { press.current = null; return; }
+      current.tracking = true;
+      current.from = shiftOf(content.current, 'x') ?? 0;
+      current.width = wrapper.current?.offsetWidth || 200;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture can fail for synthetic or interrupted gestures.
       }
-
-      event.preventDefault();
-      setOffset(dx);
-      // Fade opacity down toward 0.4 as |dx| grows
-      const targetWidth = wrapperRef.current?.offsetWidth || 200;
-      const progress = Math.min(1, Math.abs(dx) / (targetWidth * 0.6));
-      setOpacity(Math.max(0.4, 1 - progress * 0.6));
-    },
-    [dismissing]
-  );
-
-  const finishPointer = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const current = pointer.current;
-      pointer.current = null;
-      if (!current || current.id !== event.pointerId || !current.tracking || dismissing) return;
-
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        try {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        } catch {
-          // Already released by the browser; the drag still settles below.
-        }
-      }
-      setDragging(false);
-      suppressClick.current = true;
-      window.requestAnimationFrame(() => {
-        suppressClick.current = false;
-      });
-
-      const dx = event.clientX - current.startX;
-      const now = event.timeStamp || Date.now();
-      const elapsed = Math.max(1, now - current.startTime);
-
-      if (shouldDismiss(dx, elapsed)) {
-        haptic('tick');
-        if (reduced) {
-          onDismiss();
-          return;
-        }
-        const width = contentRef.current?.offsetWidth || wrapperRef.current?.offsetWidth || 300;
-        const targetOffset = dx < 0 ? -width : width;
-        setDismissing(true);
-        setOffset(targetOffset);
-        setOpacity(0);
-        window.setTimeout(() => {
-          onDismiss();
-        }, DISMISS_ANIMATION_MS);
-      } else {
-        setOffset(0);
-        setOpacity(1);
-      }
-    },
-    [dismissing, onDismiss, reduced]
-  );
-
-  const handlePointerCancel = useCallback(() => {
-    pointer.current = null;
-    setDragging(false);
-    if (!dismissing) {
-      setOffset(0);
-      setOpacity(1);
     }
-  }, [dismissing]);
+    event.preventDefault();
+    current.velocity.add(event.clientX, event.timeStamp);
+    place(current.from + dx, current.width, 'none');
+  }
 
-  const transitionStyle = dragging
-    ? 'none'
-    : dismissing
-      ? `transform ${DISMISS_ANIMATION_MS}ms var(--motion-ease), opacity ${DISMISS_ANIMATION_MS}ms var(--motion-ease)`
-      : 'transform var(--motion-panel) var(--motion-ease), opacity var(--motion-panel) var(--motion-ease)';
+  function finish(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = press.current;
+    if (!current || current.id !== event.pointerId) return;
+    press.current = null;
+    if (!current.tracking) return;
+    releaseCapture(event.currentTarget, event.pointerId);
+    suppressClick.current = true;
+    window.requestAnimationFrame(() => { suppressClick.current = false; });
+    const offset = current.from + event.clientX - current.startX;
+    if (event.type !== 'pointerup' || !shouldDismiss(offset, current.velocity.at(event.timeStamp))) { settle(); return; }
+    haptic('tick');
+    if (prefersReducedMotion()) { latest.current(); return; }
+    const element = content.current;
+    if (element) {
+      element.style.transition = `transform ${DISMISS_ANIMATION_MS}ms ease-out, opacity ${DISMISS_ANIMATION_MS}ms ease-out`;
+      element.style.transform = `translate3d(${offset < 0 ? -current.width : current.width}px, 0, 0)`;
+      element.style.opacity = '0';
+    }
+    leaving.current = window.setTimeout(() => latest.current(), DISMISS_ANIMATION_MS);
+  }
 
   return (
     <div
-      ref={wrapperRef}
+      ref={wrapper}
       className={`swipe-dismiss ${className}`.trim()}
       data-swipe-ignore=""
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={finishPointer}
-      onPointerCancel={handlePointerCancel}
-      onClickCapture={e => {
-        if (suppressClick.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onClickCapture={event => {
+        if (!suppressClick.current) return;
+        event.preventDefault();
+        event.stopPropagation();
       }}
     >
-      <div
-        ref={contentRef}
-        className="swipe-dismiss-content"
-        style={{
-          transform: `translate3d(${offset}px, 0, 0)`,
-          opacity,
-          transition: transitionStyle
-        }}
-      >
-        {children}
-      </div>
+      <div ref={content} className="swipe-dismiss-content">{children}</div>
     </div>
   );
 }

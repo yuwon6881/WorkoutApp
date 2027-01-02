@@ -5,6 +5,7 @@ import { pageDragOffset, pageEntryOffset, pageSwipeOutcome, pushedPastEdge, type
 import { haptic } from '../lib/platform';
 import { useHorizontalSwipe } from './ui/useHorizontalSwipe';
 import { useReducedMotion } from './ui/Motion';
+import { shiftOf } from './ui/shiftOf';
 
 const SETTLE_EASE = 'cubic-bezier(.32, .72, 0, 1)';
 
@@ -24,6 +25,8 @@ export function useExercisePager({ index, pageKey, count, enabled, onSelect }: {
   const page = useRef<HTMLDivElement>(null);
   const previous = useRef({ index, pageKey });
   const running = useRef<Animation | null>(null);
+  /** How far off its place the page already was when a drag caught it sliding in or back. */
+  const caughtAt = useRef(0);
   const reduced = useReducedMotion();
   const edges: PageEdges = { canPrevious: index > 0, canNext: index < count - 1 };
 
@@ -48,9 +51,10 @@ export function useExercisePager({ index, pageKey, count, enabled, onSelect }: {
     const from = previous.current;
     previous.current = { index, pageKey };
     if (!element || from.pageKey === pageKey) return;
+    // Measured first: read after the scroll moves, the width would lay the whole page out again.
+    const offset = pageEntryOffset(index >= from.index ? 1 : -1, element.offsetWidth);
     const body = element.parentElement;
     if (body) body.scrollTop = 0;
-    const offset = pageEntryOffset(index >= from.index ? 1 : -1, element.offsetWidth);
     settle(element, [
       { transform: `translate3d(${offset}px, 0, 0)`, opacity: 0 },
       { transform: 'translate3d(0, 0, 0)', opacity: 1 }
@@ -102,9 +106,13 @@ export function useExercisePager({ index, pageKey, count, enabled, onSelect }: {
     onDrag: dx => {
       const element = page.current;
       if (!element) return;
-      if (running.current) { running.current.cancel(); running.current = null; }
-      element.classList.add('dragging');
-      element.style.transform = `translate3d(${pageDragOffset(dx, edges)}px, 0, 0)`;
+      if (!element.classList.contains('dragging')) {
+        caughtAt.current = running.current ? shiftOf(element, 'x') ?? 0 : 0;
+        running.current?.cancel();
+        running.current = null;
+        element.classList.add('dragging');
+      }
+      element.style.transform = `translate3d(${caughtAt.current + pageDragOffset(dx, edges)}px, 0, 0)`;
     },
     onCancel: () => {
       const element = page.current;

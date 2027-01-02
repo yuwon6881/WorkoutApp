@@ -3,7 +3,7 @@ import type { Session } from '../types';
 import { api } from '../lib/api';
 import type { FinishPlanPreview, FinishPlanUpdateInput } from '../lib/finishPlanContract';
 import { applicableOptions, selectionConflicts, selectionInput } from '../lib/finishPlanSelection';
-import { planUntouched } from '../lib/workoutRecoveryComparison';
+import { planUntouched } from '../lib/workoutOperations';
 
 export type FinishPlanUpdate = {
   status: 'idle' | 'loading' | 'ready'; summary: FinishPlanPreview | null;

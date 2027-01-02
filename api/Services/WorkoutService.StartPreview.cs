@@ -17,17 +17,18 @@ public sealed partial class WorkoutService
 {
     /// The loads Start would pre-fill for a workout plan, so the preview can show them before anything
     /// exists. It runs the same planning as Start and then discards it: nothing is saved, no lock is
-    /// taken, and a later Start recomputes from whatever history exists by then.
-    public async Task<List<StartPreviewExercise>> StartPreview(Guid templateId, CancellationToken ct)
-        => (await PlannedPreview(templateId, ct))
+    /// taken, and a later Start recomputes from whatever history exists by then. `glance` is the app's first
+    /// page, which shows the loads beside everything else and must not wait for Nutrition to wake.
+    public async Task<List<StartPreviewExercise>> StartPreview(Guid templateId, CancellationToken ct, bool glance = false)
+        => (await PlannedPreview(templateId, ct, glance))
             .Select(row => new StartPreviewExercise(row.Exercise.SourceTemplateExerciseId!.Value, row.Sets
                 .Select(set => new StartPreviewSet(set.Position, set.Warmup, set.WeightKg, set.ResistanceMode)).ToList()))
             .ToList();
 
     /// The one start-preview planning pass, shared by the app preview and the personal API.
-    internal async Task<List<PlannedPreviewExercise>> PlannedPreview(Guid templateId, CancellationToken ct)
+    internal async Task<List<PlannedPreviewExercise>> PlannedPreview(Guid templateId, CancellationToken ct, bool glance = false)
     {
-        var contextResult = await nutrition.Get(ct);
+        var contextResult = await nutrition.Get(ct, savedOnly: glance);
         var template = await db.Templates.AsNoTracking().SingleOrDefaultAsync(t => t.Id == templateId, ct);
         Validation.Require(template != null, "That workout plan no longer exists.", 404);
         if (template!.IsRestDay) return [];

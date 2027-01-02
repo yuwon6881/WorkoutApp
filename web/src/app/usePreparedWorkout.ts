@@ -4,6 +4,8 @@ import { api } from '../lib/api';
 import { nextWorkout } from '../lib/nextWorkout';
 import { clearPreparedWorkout, planOutdated, readPreparedWorkout, savePreparedWorkout } from '../lib/preparedWorkout';
 
+const PREPARE_AFTER_MS = 1200;
+
 export function usePreparedWorkout(data: Bootstrap | null, canPrepare: boolean) {
   const accountId = data?.account.id;
   const templateId = data ? nextWorkout(data)?.id : undefined;
@@ -17,13 +19,15 @@ export function usePreparedWorkout(data: Bootstrap | null, canPrepare: boolean) 
     if (saved?.key === key && Date.now() - saved.savedAt < 6 * 60 * 60 * 1000) return;
 
     const controller = new AbortController();
-    // Prepare after the authenticated shell is usable. This request never gates Overview or Start.
-    void api.prepareWorkout(templateId, controller.signal).then(workout => {
-      if (controller.signal.aborted) return;
-      savePreparedWorkout(accountId, key, workout);
-      setVersion(version => version + 1);
-    }).catch(() => undefined);
-    return () => controller.abort();
+    // After Overview's own reads: the server plans the same workout for both, and the one on screen goes first.
+    const timer = window.setTimeout(() => {
+      void api.prepareWorkout(templateId, controller.signal).then(workout => {
+        if (controller.signal.aborted) return;
+        savePreparedWorkout(accountId, key, workout);
+        setVersion(version => version + 1);
+      }).catch(() => undefined);
+    }, PREPARE_AFTER_MS);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [accountId, templateId, key, canPrepare]);
 
   const saved = accountId && templateId ? readPreparedWorkout(accountId, templateId) : null;

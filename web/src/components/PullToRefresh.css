@@ -1,0 +1,7 @@
+/* The loader above a pulled page (PullToRefresh.tsx). While the page is pulled it hangs just over the
+   page's own top edge and costs no layout; only a refresh that is running takes its height. */
+.pull-refresh { display: grid; place-items: center; height: 48px; }
+.pull-refresh[data-stage='away'] { display: none; }
+.pull-refresh[data-stage='pulling'] { position: absolute; inset: 0 0 auto; transform: translateY(-100%); }
+.pull-refresh .lift-loader { opacity: .55; transition: opacity var(--motion-control) ease; }
+.pull-refresh:is(.ready, [data-stage='refreshing']) .lift-loader { opacity: 1; }

@@ -3,6 +3,7 @@ import { useWindowTier } from '../../lib/breakpoints';
 import { haptic } from '../../lib/platform';
 import { classifyGesture, settleOpen } from '../../lib/rowSwipe';
 import { onGestureInterrupted, releaseCapture } from './releaseCapture';
+import { shiftOf } from './shiftOf';
 
 type SwipeableRowProps = {
   children: ReactNode;
@@ -52,6 +53,8 @@ export function SwipeableRow({
     lastX: number;
     lastTime: number;
     velocity: number;
+    /** Where the row was drawn when the swipe took it, which is partway when it was still settling. */
+    from: number;
     tracking: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
@@ -114,6 +117,7 @@ export function SwipeableRow({
       lastX: event.clientX,
       lastTime: eventTime(event.timeStamp),
       velocity: 0,
+      from: 0,
       tracking: false
     };
   }, [abandonGesture]);
@@ -133,7 +137,11 @@ export function SwipeableRow({
       }
       current.tracking = true;
       draggingRef.current = true;
-      if (surface.current) surface.current.style.transition = 'none';
+      current.from = clampOffset(shiftOf(surface.current, 'x') ?? (open ? -actionsWidth : 0), actionsWidth);
+      if (surface.current) {
+        surface.current.style.transition = 'none';
+        surface.current.style.transform = `translate3d(${current.from}px, 0, 0)`;
+      }
       try {
         event.currentTarget.setPointerCapture?.(event.pointerId);
       } catch {
@@ -148,8 +156,7 @@ export function SwipeableRow({
     current.lastX = event.clientX;
     current.lastTime = now;
     event.preventDefault();
-    const origin = open ? -actionsWidth : 0;
-    dragOffset.current = clampOffset(origin + dx, actionsWidth);
+    dragOffset.current = clampOffset(current.from + dx, actionsWidth);
     if (!frame.current) frame.current = requestAnimationFrame(() => {
       frame.current = 0;
       if (surface.current && draggingRef.current) surface.current.style.transform = `translate3d(${dragOffset.current}px, 0, 0)`;

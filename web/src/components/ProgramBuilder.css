@@ -254,18 +254,6 @@
 }
 .draft-day .draft-day-summary-static{cursor:default}
 .draft-day .draft-day-summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.draft-day-summary>.day-exercise-preview{
-  grid-column:1;
-  grid-row:2;
-  display:block;
-  min-width:0;
-  color:var(--muted);
-  font-weight:450;
-  line-height:1.45;
-  overflow-wrap:anywhere;
-}
-.draft-day-summary-static>.day-exercise-preview{grid-column:1}
-.day-exercise-preview-compact{display:none}
 .program-day-entry .day-editor{padding-top:0}
 
 /* Keep the day editor's chrome in place while its full exercise list scrolls in one area. */
@@ -321,8 +309,6 @@
   [data-editor-mode="custom"] .import-program-heading{flex-direction:column;align-items:stretch}
   /* In a column the flex basis would become a 300px height, so the title keeps its own height. */
   [data-editor-mode="custom"] .import-program-title{flex:0 0 auto;max-width:100%}
-  .day-exercise-preview-full{display:none}
-  .day-exercise-preview-compact{display:inline}
   .import-program-card .import-program-actions{
     width:100%;
     display:flex;

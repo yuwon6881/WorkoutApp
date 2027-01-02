@@ -119,7 +119,8 @@ export function TextAreaField({
 
   const handleInput: TextareaHTMLAttributes<HTMLTextAreaElement>['onInput'] = event => {
     onInput?.(event);
-    resize();
+    // A value held above comes back through props, and is measured then.
+    if (props.value === undefined) resize();
   };
 
   if (variant === 'note') {

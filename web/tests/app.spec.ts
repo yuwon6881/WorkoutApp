@@ -126,7 +126,7 @@ test('audit regression: running timed sets log directly and zero reps stay out o
     await expect(sheet).toBeVisible();
     await sheet.locator('.time-cell input').click();
     await page.getByRole('dialog', { name: 'Set duration' }).getByRole('button', { name: 'Start 0:45 timer' }).click();
-    await expect(sheet.locator('.time-cell input')).toHaveValue(/^0:(?:[0-3]\d|4[0-4]) left$/);
+    await expect(sheet.locator('.time-cell input')).toHaveValue(/^0:(?:[0-3]\d|4[0-4])$/);
     await sheet.getByRole('button', { name: `Log ${name} set 1`, exact: true }).click();
     await expect.poll(async () => {
       const saved = await (await page.request.get(`/api/workouts/${session.id}`)).json();

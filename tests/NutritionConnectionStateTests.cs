@@ -111,6 +111,32 @@ public sealed class NutritionConnectionStateTests
     }
 
     [Fact]
+    public async Task A_glance_at_the_next_workout_takes_the_saved_goal_and_never_wakes_Nutrition()
+    {
+        await using var harness = await Harness.Create(new() { ["Integrations:NutritionTrainingContextUrl"] = ContextUrl });
+        var user = await harness.SignIn();
+        harness.Db.IntegrationGrants.Add(ActiveGrant(user.Id, 2));
+        harness.Db.NutritionContexts.Add(new NutritionContextCache
+        {
+            UserId = user.Id,
+            ContextJson = Json.Write(LosingContext(user.IdentitySubject, DateTime.UtcNow.AddDays(-1))),
+            LastSuccessAt = DateTime.UtcNow.AddDays(-1)
+        });
+        await harness.Db.SaveChangesAsync();
+        var nutrition = new DelayedHandler(_ => throw new InvalidOperationException("A glance must not call Nutrition."));
+        var service = new NutritionContextService(harness.Db, new SingleClientFactory(nutrition), harness.Config);
+
+        var glance = await service.Get(CancellationToken.None, savedOnly: true);
+
+        Assert.Equal(0, nutrition.Calls);
+        Assert.NotNull(glance.Context);
+        Assert.True(string.IsNullOrEmpty(glance.Error));
+        // Opening the preview or starting still asks, since the saved goal is a day old.
+        await service.Get(CancellationToken.None);
+        Assert.Equal(1, nutrition.Calls);
+    }
+
+    [Fact]
     public async Task Inactive_connection_does_not_let_a_fresh_cached_goal_steer_progression()
     {
         await using var harness = await Harness.Create(new() { ["Integrations:NutritionTrainingContextUrl"] = ContextUrl });

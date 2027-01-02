@@ -129,7 +129,7 @@
   border-radius: var(--radius-pill);
   border: 1px solid var(--control-border);
   background: var(--surface);
-  transition: all var(--motion-control) ease;
+  transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease, color var(--motion-control) ease, opacity var(--motion-control) ease;
   min-height: 44px;
   height: 44px;
   box-sizing: border-box;
@@ -230,7 +230,7 @@
   cursor: pointer;
   margin-left: 0 !important;
   margin-right: 4px;
-  transition: all var(--motion-control) ease;
+  transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease, color var(--motion-control) ease, opacity var(--motion-control) ease;
 }
 
 @media (min-width: 1024px) {
@@ -288,7 +288,7 @@
   font-size: var(--font-secondary) !important;
   font-weight: 600 !important;
   cursor: pointer !important;
-  transition: all var(--motion-control) ease !important;
+  transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease, color var(--motion-control) ease, opacity var(--motion-control) ease;
 }
 
 @media (min-width: 1024px) {
@@ -352,7 +352,7 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all var(--motion-control) ease !important;
+  transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease, color var(--motion-control) ease, opacity var(--motion-control) ease;
   cursor: pointer !important;
 }
 

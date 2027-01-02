@@ -37,6 +37,8 @@ export function ExerciseProgressChart({ points, label, tone = 'accent', format, 
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLDivElement>(null);
+  /** Where a touch came down that is not yet known to be for the chart. */
+  const touched = useRef<number | null>(null);
   const [{ width, height }, setSize] = useState(fallbackSize);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -83,6 +85,23 @@ export function ExerciseProgressChart({ points, label, tone = 'accent', format, 
   const index = selectedIndex >= 0 ? selectedIndex : latestKnown ? points.lastIndexOf(latestKnown) : points.length - 1;
   const current = points[index];
   const currentValue = current.value === null ? missingLabel : format(current.value);
+
+  // A finger that comes down to scroll the page past the chart picks nothing: a touch has to be a tap or
+  // move across first. The browser takes the scroll itself (touch-action), which ends the pointer.
+  function press(event: PointerEvent<HTMLDivElement>) {
+    touched.current = event.pointerType === 'mouse' ? null : event.clientX;
+    if (touched.current === null) { event.currentTarget.setPointerCapture(event.pointerId); pick(event); }
+  }
+
+  function follow(event: PointerEvent<HTMLDivElement>) {
+    if (event.buttons !== 1) return;
+    if (touched.current !== null) {
+      if (Math.abs(event.clientX - touched.current) < 6) return;
+      touched.current = null;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    pick(event);
+  }
 
   function pick(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -135,8 +154,10 @@ export function ExerciseProgressChart({ points, label, tone = 'accent', format, 
         aria-valuemax={points.length}
         aria-valuenow={index + 1}
         aria-valuetext={`${current.date}: ${currentValue}`}
-        onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); pick(event); }}
-        onPointerMove={event => { if (event.buttons === 1) pick(event); }}
+        onPointerDown={press}
+        onPointerMove={follow}
+        onPointerUp={event => { if (touched.current !== null) { touched.current = null; pick(event); } }}
+        onPointerCancel={() => { touched.current = null; }}
         onKeyDown={step}
       >
         <svg className="exercise-chart-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">

@@ -1,9 +1,11 @@
 import type { LoggedSet, Preferences, RestMutationInput, Session, SessionRest } from '../types';
-import { collapseSetPatchPrefix, hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
+import { collapseSetPatchPrefix, reconcileSetPatchOperation } from './workoutOperations';
+import { hasUnresolvedRecovery, sameJson, sameSetContent, sameWorkoutEdits, sameWorkoutNonSetEdits } from './workoutRecoveryComparison';
 import { getRecovery, setLastAccount } from './workoutRecoveryReads';
 import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
-import { storedProvenance, type FillProvenance, type StoredFillProvenance } from './fillProvenance';
+import type { StoredFillProvenance } from './fillProvenance';
+import { carryFills, forgetKept } from './workoutRecoveryBeside';
 import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
 import { applyFocusToRecord } from './workoutFocus';
@@ -16,6 +18,7 @@ export {
 export { hasUnresolvedRecovery, reconcileSetPatchOperation, sameWorkoutEdits };
 export { getRecovery, getLastRecovery, getLastAccountId, setLastAccount } from './workoutRecoveryReads';
 export { adoptServerSession } from './workoutLiveMerge';
+export { saveStopwatches } from './workoutRecoveryBeside';
 export { defaultDevicePreferences, loadDevicePreferences, saveDevicePreferences } from './workoutDevicePreferences';
 export type { DevicePreferences } from './workoutDevicePreferences';
 
@@ -70,6 +73,7 @@ export async function startRecovery(record: Omit<WorkoutRecoveryRecord, 'schemaV
     };
     await putRecord(fullRecord);
     forgetAdoptions(record.sessionId);
+    forgetKept(record.sessionId);
     await setLastAccount(record.accountId);
     // Durable storage is advisory and the browser may take its time to answer; the record is
     // already written, so starting a workout does not wait for it.
@@ -153,6 +157,7 @@ export async function enqueueSave(accountId: string, draft: Session, navigation:
     const tail = record.operations.at(-1);
     if (tail?.type === 'save' && tail.revision === null) tail.draft = draft;
     else record.operations.push({ id: crypto.randomUUID(), type: 'save', draft, revision: null, createdAt: record.updatedAt });
+    carryFills(record);
     await putRecord(record);
     return record;
   });
@@ -179,6 +184,7 @@ export async function enqueueSetEdits(
     record.updatedAt = new Date().toISOString();
     record.conflict = false;
     if (restState !== undefined) record.rest = restState;
+    carryFills(record);
     // Set-only edits use PATCH, so a delayed client cannot replace unrelated server state. If a
     // note or exercise edit is also waiting in a draft, the full-save operation carries it too.
     const previousFullSave = [...record.operations].reverse().find((operation): operation is Extract<WorkoutOperation, { type: 'save' }> => operation.type === 'save');
@@ -199,10 +205,12 @@ export async function enqueueSetEdits(
     }
 
     const baselineSets = new Map(expectedServer.exercises.flatMap(exercise => exercise.sets.map(set => [set.id, set] as const)));
+    const queued = new Set(record.operations.flatMap(operation => operation.type === 'setPatch' ? [operation.setId] : []));
     for (const exercise of draft.exercises) {
       for (const set of exercise.sets) {
         const baseline = baselineSets.get(set.id);
-        if (!baseline) continue;
+        // Nearly every set: as the server has it, and nothing waiting to say otherwise.
+        if (!baseline || !queued.has(set.id) && sameSetContent(set, baseline)) continue;
         const patch: SetPatch = {
           weightKg: set.weightKg, reps: set.reps, durationSeconds: set.durationSeconds ?? null, rpe: set.rpe, rir: set.rir ?? null, done: set.done,
           warmup: set.warmup, resistanceMode: set.resistanceMode
@@ -216,7 +224,7 @@ export async function enqueueSetEdits(
     }
     if (restMutation) {
       const target = [...record.operations].reverse().find(operation => operation.type === 'setPatch' && operation.setId === targetSetId);
-      const alreadyAttached = target?.type === 'setPatch' && JSON.stringify(target.rest) === JSON.stringify(restMutation);
+      const alreadyAttached = target?.type === 'setPatch' && sameJson(target.rest, restMutation);
       if (alreadyAttached) {
         // Repeating an already-queued intent must keep its original mutation identity.
       } else if (target?.type === 'setPatch' && target.revision === null && !target.rest) {
@@ -268,6 +276,7 @@ export async function persistDraftOnly(accountId: string, draft: Session, naviga
     record.draft = draft;
     record.activeIndex = navigation.activeIndex;
     record.updatedAt = new Date().toISOString();
+    carryFills(record);
     await putRecord(record);
     return record;
   });
@@ -299,6 +308,7 @@ export async function enqueueTiming(accountId: string, type: 'pause' | 'resume',
       }
       return [id, timer];
     }));
+    forgetKept(draft.id);
     record.updatedAt = new Date().toISOString();
     record.operations.push({ id: crypto.randomUUID(), type, occurredAt, revision: null, createdAt: record.updatedAt });
     await putRecord(record);
@@ -324,6 +334,7 @@ export async function enqueueFinish(accountId: string, finishedAt: string, draft
     if (record.conflict) throw new Error('This workout changed on another device. Review both versions before saving.');
     record.draft = withAdoptedChanges(draft);
     record.stopwatches = {};
+    forgetKept(draft.id);
     record.updatedAt = new Date().toISOString();
     record.operations.push({ id: crypto.randomUUID(), type: 'finish', finishedAt, ...(planUpdate ? { planUpdate } : {}), revision: null, createdAt: record.updatedAt });
     await putRecord(record);
@@ -450,31 +461,6 @@ async function putRecord(record: WorkoutRecoveryRecord): Promise<void> {
 function serializeWrite<T>(key: string, operation: () => Promise<T>): Promise<T> {
   return writeRecoveryMutation(key, operation);
 }
-
-/// Keeps the running timed-set stopwatches with the workout. Only this session's sets are kept.
-export async function saveStopwatches(accountId: string, sessionId: string, stopwatches: Record<string, RunningStopwatch>): Promise<void> {
-  await serializeWrite(accountId, async () => {
-    const record = await requireRecovery(accountId, sessionId);
-    const setIds = new Set(record.draft.exercises.flatMap(exercise => exercise.sets.map(set => set.id)));
-    const kept = Object.fromEntries(Object.entries(stopwatches).filter(([setId]) => setIds.has(setId)));
-    if (JSON.stringify(kept) === JSON.stringify(record.stopwatches ?? {})) return;
-    record.stopwatches = kept;
-    await putRecord(record);
-  });
-}
-
-/// Keeps the logger's fill provenance with the workout. Only this session's sets are kept.
-export async function saveFillProvenance(accountId: string, sessionId: string, log: FillProvenance): Promise<void> {
-  await serializeWrite(accountId, async () => {
-    const record = await requireRecovery(accountId, sessionId);
-    const fills = storedProvenance(log, new Set(record.draft.exercises.flatMap(exercise => exercise.sets.map(set => set.id))));
-    if (JSON.stringify(fills) === JSON.stringify(record.fills ?? emptyStored)) return;
-    record.fills = fills;
-    await putRecord(record);
-  });
-}
-
-const emptyStored = { filled: {}, copied: {}, manual: {} };
 
 export async function collapseRejectedSetPatch(accountId: string, sessionId: string, operationId: string): Promise<WorkoutRecoveryRecord | null> {
   return serializeWrite(accountId, async () => {

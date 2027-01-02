@@ -7,6 +7,13 @@
     "k7 k8 k9 done"
     "point zero zero done";
 }
+.reps-entry-keypad.load-entry-keypad.with-next {
+  grid-template-areas:
+    "k1 k2 k3 del"
+    "k4 k5 k6 clear"
+    "k7 k8 k9 next"
+    "point zero zero done";
+}
 .reps-entry-keypad.load-entry-keypad .load-key-point { grid-area: point; }
 .load-entry-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px; align-items: stretch; gap: 8px; }
 .load-entry-readout { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }

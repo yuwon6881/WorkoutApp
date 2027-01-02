@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { RecentExerciseSession, SessionExercise } from '../types';
 import { api } from '../lib/api';
+import { recentCache } from '../lib/recentSetsCache';
 
 export type RecentSetsStatus = 'loading' | 'ready' | 'failed';
 
 const RECENT_CACHE_TTL_MS = 5 * 60_000;
-const recentCache = new Map<string, { sessions: RecentExerciseSession[]; fetchedAt: number }>();
-
-export function clearRecentExerciseSetsCache(): void {
-  recentCache.clear();
-}
 
 /// The last few finished sessions of an exercise, read from the account-authorized API and kept in
 /// memory for the session so reopening Targets shows last time immediately without a loading flash.

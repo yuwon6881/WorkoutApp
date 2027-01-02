@@ -133,7 +133,7 @@ test('the next-workout plan reads its planned loads once across tab switches', a
     templateReads++;
     return route.continue();
   });
-  await page.route(`**/api/templates/${template.id}/start-preview`, route => {
+  await page.route(`**/api/templates/${template.id}/start-preview*`, route => {
     metadataReads++;
     return route.continue();
   });

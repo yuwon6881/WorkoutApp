@@ -141,10 +141,7 @@ export const duration = (session: Session): number => {
   return Math.max(1, Math.round(elapsed / 60));
 };
 
-export const localDate = (value: string | number | Date): string => {
-  const date = value instanceof Date ? value : new Date(value);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
+export { localDate } from './localDate';
 
 export function weekDays(offset = 0): Date[] {
   const start = new Date();

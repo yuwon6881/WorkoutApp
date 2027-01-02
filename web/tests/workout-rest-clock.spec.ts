@@ -195,6 +195,8 @@ for (const [width, shell] of [[390, 'web'], [320, 'android']] as const) {
       await workout.getByRole('button', { name: 'Pause workout', exact: true }).click();
       await expect(page.locator('.workout-rest-dock.paused')).toBeVisible();
       await workout.getByRole('button', { name: 'Show the rest full screen', exact: true }).click();
+      // Or the pointer left on the bar's button shades it in one picture and not yet in the other.
+      await page.mouse.move(0, 0);
       await page.waitForTimeout(1200);
       const landed = await holdFolded(page);
       expect(landed.cut).toBeLessThan(1.5);

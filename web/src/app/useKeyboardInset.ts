@@ -25,19 +25,28 @@ export function useKeyboardInset() {
       const inset = Math.max(overlaid, shrunk);
       const open = inset > OPEN_THRESHOLD_PX && isTextEntry(document.activeElement);
       root.style.setProperty('--keyboard-inset', `${Math.round(inset)}px`);
-      if (open) root.dataset.keyboard = 'open';
-      else delete root.dataset.keyboard;
+      if (!open) delete root.dataset.keyboard;
+      else if (root.dataset.keyboard !== 'open') {
+        root.dataset.keyboard = 'open';
+        // The page has just been laid out again in what the keyboard left of it.
+        requestAnimationFrame(() => reveal(document.activeElement));
+      }
+    };
+
+    // Centres the field being typed in if it ended up off the screen or under a bar on top of it.
+    const reveal = (field: EventTarget | null) => {
+      if (!isTextEntry(field)) return;
+      const box = field.getBoundingClientRect();
+      const end = box.bottom - 2;
+      if (box.top < 0 || box.bottom > viewport.height || !field.contains(document.elementFromPoint(box.left + box.width / 2, end)))
+        field.scrollIntoView({ block: 'center' });
     };
 
     const keepFocusedFieldVisible = (event: FocusEvent) => {
       if (!isTextEntry(event.target)) return;
       clearTimeout(scrollTimer);
-      // Wait for the keyboard to finish opening, then centre the field if it ended up hidden.
-      scrollTimer = setTimeout(() => {
-        const field = event.target as HTMLElement;
-        const box = field.getBoundingClientRect();
-        if (box.top < 0 || box.bottom > viewport.height) field.scrollIntoView({ block: 'center' });
-      }, SCROLL_AFTER_MS);
+      // Wait for the keyboard to finish opening.
+      scrollTimer = setTimeout(reveal, SCROLL_AFTER_MS, event.target);
     };
 
     viewport.addEventListener('resize', update);
@@ -54,7 +63,7 @@ export function useKeyboardInset() {
   }, []);
 }
 
-function isTextEntry(target: EventTarget | null): boolean {
+function isTextEntry(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) return false;
   if (target instanceof HTMLTextAreaElement || target.isContentEditable) return true;
   return target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file', 'hidden'].includes(target.type);

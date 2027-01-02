@@ -1,9 +1,10 @@
-import { cancelAlarm, primeAlarm, releaseAlarm, scheduleAlarm, soundNow, testAlarmSound, warmAlarm } from './alarm';
+import { cancelAlarm, primeAlarm, releaseAlarm, restAlarm, scheduleAlarm, soundNow, testAlarmSound, warmAlarm } from './alarm';
 import type { SessionRest } from '../types';
-import { hasNativeWorkoutStore, isNative, nativeKeepAwake, notificationPermission, syncNativeWorkout } from './platform';
+import { announceNativeSetTimer, hasNativeWorkoutStore, isNative, nativeKeepAwake, notificationPermission, syncNativeWorkout } from './platform';
 import { REST_ALERTS_CHANGED_EVENT } from './restAlertDelivery';
 import { recoveredRestState } from './recoveredRestState';
 import type { NativeSetCard } from './notificationSetLogging';
+import { hasRunningStopwatch } from './setStopwatch';
 import { toDeviceTime } from './serverClock';
 
 /// Rest uses a deadline so its display stays accurate when the browser suspends the page. The
@@ -28,6 +29,9 @@ type Announcement = 'ended' | 'missed';
 const REALIGN_MS = 150;
 /// A gap this large is not two clocks disagreeing, so this device's own rest stands.
 const REALIGN_LIMIT_MS = 20_000;
+
+/// How long the rest chime sounds, with a little to spare (alarm.ts).
+const CHIME_RINGS_MS = 2500;
 
 const idle = (): RestState => ({ endsAt: 0, totalSeconds: 0, announced: true, generation: '', pausedRemainingMs: 0 });
 const defaults: RestTimerOptions = { notifications: false, sound: true, vibration: false, keepAwake: false };
@@ -188,8 +192,14 @@ export class RestTimer {
 
   primeSound(): boolean { return this.options.sound && primeAlarm(); }
 
-  /** A timed set reached its target: the same chime and vibration as a rest, under the same preferences. */
+  /// From the tap that starts or lengthens a rest. The Android service plays a rest's chime by itself, so
+  /// there the page's own sound engine stays off.
+  primeRestSound(): void { if (this.options.sound && !hasNativeWorkoutStore()) primeAlarm(); }
+
+  /** A timed set reached its target: the same chime and vibration as a rest, under the same preferences.
+   *  A WebView may keep a page's sound silent without a recent tap, so in the Android app the phone makes both. */
   announceSetTimer(): void {
+    if (hasNativeWorkoutStore()) { announceNativeSetTimer(this.options.sound, this.options.vibration); return; }
     if (this.options.sound) soundNow();
     if (this.options.vibration && navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch { /* unsupported */ } }
   }
@@ -233,7 +243,7 @@ export class RestTimer {
 
   start(seconds: number, customGeneration?: string, setId?: string): void {
     if (seconds <= 0) { this.skip(); return; }
-    if (this.options.sound) primeAlarm();
+    this.primeRestSound();
     const generation = customGeneration || newGeneration();
     this.starter = setId ? { setId, generation } : null;
     this.write({ endsAt: Date.now() + seconds * 1000, totalSeconds: seconds, announced: false, generation, pausedRemainingMs: 0 });
@@ -248,7 +258,7 @@ export class RestTimer {
 
   extend(seconds: number, generation = newGeneration()): void {
     if (seconds <= 0) return;
-    if (this.options.sound) primeAlarm();
+    this.primeRestSound();
     this.renameRest(generation);
     if (this.state.endsAt === 0 && this.state.pausedRemainingMs > 0) {
       const pausedRemainingMs = this.state.pausedRemainingMs + seconds * 1000;
@@ -365,6 +375,8 @@ export class RestTimer {
       // without a recent tap, which also stood the reliable native chime down.
       return;
     } else if (this.options.sound && kind === 'missed') soundNow();
+    // Once the chime has rung out, unless another rest or a timed hold needs the engine.
+    setTimeout(() => { if (this.remainingMs === 0 && !hasRunningStopwatch()) restAlarm(); }, CHIME_RINGS_MS);
     if (this.options.vibration && navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch { /* unsupported */ } }
     if (this.options.notifications) await notify({ lateSeconds: late, sessionId: this.sessionId });
   }

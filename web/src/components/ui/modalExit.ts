@@ -90,6 +90,18 @@ export function leaveWithMotion(dialog: HTMLDialogElement | null) {
   });
 }
 
+/// The same for the bar of a minimized workout, which sinks as its page is left. Tapped, it is not seen
+/// to leave: the workout it opens is already rising over its place.
+export function barLeavesWithMotion(bar: HTMLElement | null) {
+  if (!bar?.offsetWidth || !canPlay()) return;
+  const leaving = copyOf(bar);
+  const before = new Set(openDialogs());
+  queueMicrotask(() => {
+    if (bar.isConnected || openDialogs().some(dialog => !before.has(dialog))) return;
+    playExit(null, leaving, { opacity: 0, transform: 'translateY(18px)' });
+  });
+}
+
 /// The same for a dropdown or menu (FloatingPanel.tsx): a sheet sinks back off the screen with its
 /// scrim, and a list by its trigger fades where it stands.
 export function panelLeavesWithMotion(panel: HTMLElement | null) {

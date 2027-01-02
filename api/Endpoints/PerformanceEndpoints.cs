@@ -11,11 +11,20 @@ public static class PerformanceEndpoints
         app.MapGet("/api/bootstrap/launch", async (AppDb db, ProgramService programs, WorkoutService workouts,
             CancellationToken ct) =>
         {
-            var user = await db.Users.AsNoTracking().SingleAsync(row => row.Id == db.CurrentUser, ct);
+            // First, as it may have to put a program's week right, which moves the versions read after it.
             var (program, next) = await programs.UpNext(ct);
-            var generation = await db.ResourceGenerations.AsNoTracking().SingleOrDefaultAsync(ct) ?? new ResourceGeneration();
+            var account = await db.Users.AsNoTracking().Where(row => row.Id == db.CurrentUser).Select(row => new
+            {
+                User = row,
+                Generation = db.ResourceGenerations.FirstOrDefault(),
+                OpenWorkoutGym = GymProfiles.OpenWorkoutGym(db).FirstOrDefault(),
+                Programs = db.Programs.Count(),
+                Templates = db.Templates.Count(day => day.ProgramId == null)
+            }).SingleAsync(ct);
+            var user = account.User;
+            var generation = account.Generation ?? new ResourceGeneration();
             var activeWorkout = await workouts.Active(ct);
-            var gym = await GymProfiles.Launch(db, ct);
+            var gym = await GymProfiles.Launch(db, account.OpenWorkoutGym ?? user.ActiveGymProfileId, ct);
             return new {
                 resourceVersions = ResourceVersions.For(generation, user.Unit, gym?.Active.Id == user.ActiveGymProfileId ? null : gym?.Active.Id),
                 account = new { user.Id, displayName = user.DisplayName },
@@ -25,7 +34,7 @@ public static class PerformanceEndpoints
                 imports = RetiredImports.None,
                 gym,
                 planReviews = await workouts.WaitingPlanReviews(ct),
-                navigationCounts = new { programs = await db.Programs.CountAsync(ct), templates = await db.Templates.CountAsync(day => day.ProgramId == null, ct) }
+                navigationCounts = new { programs = account.Programs, templates = account.Templates }
             };
         });
         app.MapGet("/api/history/summaries", async (DateTime? beforeAt, Guid? beforeId, int? size, bool? includeTotal, AppDb db, CancellationToken ct)

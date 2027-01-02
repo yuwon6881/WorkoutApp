@@ -232,7 +232,7 @@
   border-radius: inherit;
   background: var(--accent-soft);
   transform-origin: left center;
-  animation: set-row-sweep 620ms cubic-bezier(.32, .72, 0, 1) both;
+  animation: set-row-sweep 620ms var(--motion-glide) both;
 }
 
 /* Target: the progression's reps and effort for this set, fixed at the start, with its load beneath. */
@@ -256,7 +256,9 @@
 /* Load and reps: borderless fields with large numbers; focus draws a firm accent edge. The current
    set's are filled, a waiting set's are lightly filled, a logged set's are only the numbers. */
 .workout-set-rows .set-input-cell { min-width: 0; }
-/* [name] lifts these above the shell's own field rules, which would draw a box round every number. */
+/* The fields keep their width when a phone's text is set larger, so their numbers grow only as far as
+   the field holds them (lib/textScale.ts).
+   [name] lifts these above the shell's own field rules, which would draw a box round every number. */
 .workout-set-rows .workout-set-row .set-input-cell input[name] {
   width: 100%;
   height: 44px;
@@ -266,7 +268,7 @@
   border-radius: 11px;
   background: var(--surface);
   color: var(--text);
-  font-size: 18px !important;
+  font-size: calc(min(18px * var(--text-scale, 1), 21px) / var(--text-scale, 1)) !important;
   font-weight: 620;
   letter-spacing: -.025em;
   font-variant-numeric: tabular-nums;
@@ -288,7 +290,9 @@
   color: var(--faint);
   font-weight: 500;
 }
-.workout-set-rows .workout-set-row.current .set-input-cell input[name] { height: 48px; font-size: 22px !important; font-weight: 700; }
+.workout-set-rows .workout-set-row.current .set-input-cell input[name] { height: 48px; font-size: calc(min(22px * var(--text-scale, 1), 24px) / var(--text-scale, 1)) !important; font-weight: 700; }
+/* "+102.5" beside its sign, or a weight with two decimals. */
+.workout-set-rows .workout-set-row .set-input-cell input[name][data-long] { font-size: calc(17px / var(--text-scale, 1)) !important; }
 .workout-set-rows .workout-set-row:not(.current) .set-input-cell input[name] { background: transparent; }
 
 .load-cell { position: relative; display: flex; align-items: center; min-width: 0; }
@@ -308,7 +312,7 @@
 /* Reps and effort share one field: the effort sits beside the count, at the field's trailing edge. */
 .workout-set-rows .combined-reps-cell { position: relative; min-width: 0; border: 0; background: transparent; }
 .workout-set-table-container:not(.no-rir) .workout-set-rows .workout-set-row .combined-reps-cell input[name] { padding-right: 28px; }
-.workout-set-rows .combined-reps-cell .reps-rir-badge { top: 50%; right: 7px; min-width: 21px; height: 21px; margin-top: -10.5px; padding: 0 2px; border: 0; box-shadow: none; }
+.workout-set-rows .combined-reps-cell .reps-rir-badge { top: 50%; right: 7px; min-width: 21px; height: 21px; margin-top: -10.5px; padding: 0 2px; border: 0; box-shadow: none; font-size: calc(14px / var(--text-scale, 1)); }
 
 /* Timed sets: the time spans the reps column with its start/stop control. */
 .time-cell { display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; }
@@ -408,9 +412,11 @@
    load fits three digits and a decimal, reps two with the effort badge; the last-time text takes
    what is left and wraps. Delete waits behind a sideways swipe on the row. */
 @media (max-width: 639px) {
-  .workout-set-table-container { --set-columns: 36px minmax(0, 1fr) 72px 84px 44px; }
-  .workout-set-table-container.no-rir { --set-columns: 36px minmax(0, 1fr) 76px 64px 44px; }
-  .workout-set-table-container.timed { --set-columns: 36px minmax(0, 1fr) 72px 104px 44px; }
+  /* The tick logs as it is pressed, so its column holds 4 px more, keeping it 8 px off the reps. */
+  .workout-set-table-container { --set-columns: 36px minmax(0, 1fr) 72px 84px 48px; }
+  .workout-set-table-container.no-rir { --set-columns: 36px minmax(0, 1fr) 76px 64px 48px; }
+  .workout-set-table-container.timed { --set-columns: 36px minmax(0, 1fr) 72px 96px 48px; }
+  .workout-set-row .log-cell, .workout-set-table-head .col-log { padding-left: 4px; }
   .workout-set-table-head,
   .workout-set-rows .workout-set-row { gap: 4px; }
   .workout-set-table-container .workout-set-table-head { padding-inline: 4px; }
@@ -436,8 +442,11 @@
 @media (max-width: 359px) {
   .workout-set-table-head,
   .workout-set-rows .workout-set-row { gap: 2px; padding-inline: 2px; }
-  .workout-set-table-container { --set-columns: 32px minmax(0, 1fr) 64px 78px 44px; }
-  .workout-set-rows .workout-set-row.current .set-input-cell input[name] { font-size: 20px !important; }
+  .workout-set-table-container { --set-columns: 32px minmax(0, 1fr) 64px 78px 46px; }
+  .workout-set-table-container.no-rir { --set-columns: 32px minmax(0, 1fr) 68px 60px 46px; }
+  .workout-set-table-container.timed { --set-columns: 32px minmax(0, 1fr) 64px 84px 46px; }
+  .workout-set-row .log-cell, .workout-set-table-head .col-log { padding-left: 2px; }
+  .workout-set-rows .workout-set-row.current .set-input-cell input[name] { font-size: calc(20px / var(--text-scale, 1)) !important; }
 }
 
 /* Wide layouts: a slightly shorter row, and a smaller delete beside the tick for a mouse. */

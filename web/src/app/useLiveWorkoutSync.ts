@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import type { Session } from '../types';
-import { checkLiveWorkout } from '../lib/liveWorkoutSync';
 import type { AppState } from './useApp';
 
 const VISIBLE_MS = 2_000;
@@ -86,8 +85,11 @@ export function useLiveWorkoutSync(app: LiveApp, onFinished: (session: Session) 
       const hold = holds();
       const request = new AbortController();
       inFlight = request;
-      const startedAt = Date.now();
       try {
+        // Only an open workout needs this code, so the app's first file does without it.
+        const { checkLiveWorkout } = await import('../lib/liveWorkoutSync');
+        if (request.signal.aborted) return;
+        const startedAt = Date.now();
         const revision = record?.serverSession.revision ?? before.data?.activeWorkout?.revision ?? 0;
         const focusUpdatedAt = record?.activeExerciseUpdatedAt ?? before.data?.activeWorkout?.activeExerciseUpdatedAt ?? null;
         const change = await checkLiveWorkout({ accountId, sessionId, revision, focusUpdatedAt }, request.signal, hold);

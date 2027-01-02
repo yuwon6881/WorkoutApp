@@ -12,7 +12,7 @@ vi.mock('./api', () => ({
 }));
 
 vi.mock('./workoutRecovery', async () => {
-  const { collapseSetPatchPrefix } = await import('./workoutRecoveryComparison');
+  const { collapseSetPatchPrefix } = await import('./workoutOperations');
   return {
     getRecovery: vi.fn(async () => mocks.record),
     sameWorkoutEdits: (left: Session, right: Session) => JSON.stringify({ ...left, revision: 0 }) === JSON.stringify({ ...right, revision: 0 }),

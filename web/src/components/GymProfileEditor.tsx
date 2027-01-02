@@ -34,8 +34,10 @@ function rows(items: GymEquipmentItem[]): Row[] {
 export type GymProfileInput = { name: string; missingEquipment: string[]; exerciseOverrides: Record<string, GymExerciseOverride> };
 
 /// Name, equipment, and hand-set exercises for one gym. Nothing is saved until Save.
-export function GymProfileEditor({ profile, equipment, busy, error, onClose, onSave, onDelete }: {
+export function GymProfileEditor({ profile, initial, equipment, busy, error, onClose, onSave, onDelete }: {
   profile: GymProfile;
+  /** What the fields open with: the gym as saved, or what a refused save had asked for. */
+  initial: GymProfileInput;
   equipment: GymEquipmentItem[];
   busy: boolean;
   /** The last save's failure, shown in the dialog rather than behind it. */
@@ -44,10 +46,10 @@ export function GymProfileEditor({ profile, equipment, busy, error, onClose, onS
   onSave: (input: GymProfileInput) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
-  const [name, setName] = useState(profile.name);
+  const [name, setName] = useState(initial.name);
   const [nameError, setNameError] = useState('');
-  const [missing, setMissing] = useState(() => new Set(profile.missingEquipment));
-  const [overrides, setOverrides] = useState(profile.exerciseOverrides);
+  const [missing, setMissing] = useState(() => new Set(initial.missingEquipment));
+  const [overrides, setOverrides] = useState(initial.exerciseOverrides);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const exerciseNames = useExerciseNames(Object.keys(overrides).length > 0);
 

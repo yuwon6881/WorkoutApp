@@ -1,10 +1,12 @@
 import type { Exercise, LoggedSet } from '../types';
+import { ASSISTED, loadIsHelp } from './loadIsHelp';
 import { weightUnit, type WithWeightBasis } from './weightBasis';
+
+export { loadIsHelp };
 
 type ResistanceMode = NonNullable<LoggedSet['resistanceMode']>;
 type Named = { name: string; loadModel?: Exercise['loadModel'] };
 
-const ASSISTED = /\bassist(?:ed|ance)?\b/i;
 const WEIGHTED = /\bweighted\b/i;
 
 /// A bodyweight movement's name already says how it is loaded: "Weighted Pull-Up" adds load,
@@ -14,17 +16,6 @@ export function resistanceModeFor(loadModel: Exercise['loadModel'] | undefined, 
   if (warmup && loadModel !== 'full_bodyweight') return 'bodyweight';
   if (loadModel === 'full_bodyweight') return ASSISTED.test(name) ? 'assistance' : WEIGHTED.test(name) ? 'added' : 'bodyweight';
   return loadModel === 'bodyweight_context_only' || loadModel === 'reps_only' ? 'reps_only' : 'external';
-}
-
-/// Whether the number entered is help taken off the lift, so a bigger number is an easier set.
-/// Mirrors ResistanceVariant.LoadIsHelp on the server: full-bodyweight assistance rows, or a custom
-/// exercise logged as a plain (external) load whose name names assistance.
-export function loadIsHelp(
-  loadModel: Exercise['loadModel'] | undefined,
-  resistanceMode: LoggedSet['resistanceMode'] | undefined,
-  name: string
-): boolean {
-  return resistanceMode === 'assistance' || ((loadModel ?? 'external') === 'external' && ASSISTED.test(name));
 }
 
 export function isExternalAssisted(exercise: Named): boolean {

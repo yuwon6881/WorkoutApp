@@ -21,6 +21,14 @@ function memoryPersistence(): ReadCachePersistence & { rows: Map<string, StoredR
     async delete(accountId: string, key: string) {
       rows.delete(`${accountId}\u0000${key}`);
     },
+    async rewrite(accountId: string, change: (key: string, value: unknown) => unknown) {
+      for (const [id, row] of rows) {
+        if (row.accountId !== accountId) continue;
+        const value = change(row.key, row.value);
+        if (value === undefined) rows.delete(id);
+        else rows.set(id, { ...row, value });
+      }
+    },
     async clear(accountId?: string) {
       cleared.push(accountId);
       if (!accountId) { rows.clear(); return; }
@@ -30,6 +38,23 @@ function memoryPersistence(): ReadCachePersistence & { rows: Map<string, StoredR
 }
 
 describe('ViewReadCache', () => {
+  it('goes over saved reads by name, in memory and on the device, for the account in use only', async () => {
+    const persistence = memoryPersistence();
+    const cache = new ViewReadCache(persistence);
+    await cache.hydrate('a');
+    cache.set('a:history', 1, ['x', 'y']);
+    cache.set('["a",{"history":1}]:insight:bench', 1, 'figures');
+    cache.set('a:resource:catalog', 1, 'exercises');
+    cache.set('b:history', 1, ['x']);
+    cache.rewrite((name, value) => name.startsWith('insight:') ? undefined : name === 'history' ? (value as string[]).filter(item => item !== 'x') : value);
+    expect(cache.get('a:history', 1)).toEqual(['y']);
+    expect(cache.getStale('["a",{"history":2}]:insight:bench')).toBeUndefined();
+    expect(cache.get('a:resource:catalog', 1)).toBe('exercises');
+    expect([...persistence.rows.values()].map(row => [row.key, row.value])).toEqual([
+      ['a:history', ['y']], ['a:resource:catalog', 'exercises'], ['b:history', ['x']]
+    ]);
+  });
+
   it('separates accounts and versions and retires all snapshots on sign-out', () => {
     const persistence = memoryPersistence();
     const cache = new ViewReadCache(persistence);
@@ -50,6 +75,28 @@ describe('ViewReadCache', () => {
       logicalKey: 'acc-1:template:tpl-1'
     });
     expect(parseReadCacheKey('unscoped')).toBeNull();
+  });
+
+  it('shows the small reads as soon as they are here, and counts as complete once the large ones are too', async () => {
+    const row = (key: string, value: unknown): StoredReadEntry => ({ id: key, accountId: 'a', key, version: 'v1', value, savedAt: 1, schema: 1 });
+    let finish!: (rows: StoredReadEntry[]) => void;
+    const loads = vi.fn();
+    const cache = new ViewReadCache({ ...memoryPersistence(), loadAccount: (_account, _now, first) => {
+      loads();
+      first?.([row('a:history', 'recent')]);
+      return new Promise(resolve => { finish = resolve; });
+    } });
+    const seen = vi.fn();
+    cache.subscribe(seen);
+    const whole = cache.hydrate('a');
+    expect(cache.getStale('a:history')).toBe('recent');
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(cache.hydrate('a')).toBe(whole);
+    finish([row('a:history', 'recent'), row('a:resource:catalog', 'library')]);
+    await whole;
+    expect(cache.getStale('a:resource:catalog')).toBe('library');
+    await cache.hydrate('a');
+    expect(loads).toHaveBeenCalledTimes(1);
   });
 
   it('persists entries, hydrates them on cold start, supports stale reads across versions, and notifies subscribers', async () => {

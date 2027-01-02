@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-const native=vi.hoisted(()=>({claim:vi.fn(),sync:vi.fn(),sound:vi.fn(),vibrate:vi.fn()}));
+const native=vi.hoisted(()=>({announce:vi.fn(),claim:vi.fn(),sync:vi.fn(),sound:vi.fn(),vibrate:vi.fn()}));
 vi.mock('./platform',async()=>({
-  hasNativeWorkoutStore:()=>true,isNative:()=>true,nativeKeepAwake:vi.fn(),
+  announceNativeSetTimer:native.announce,hasNativeWorkoutStore:()=>true,isNative:()=>true,nativeKeepAwake:vi.fn(),
   notificationPermission:vi.fn(),syncNativeWorkout:(context:import('./nativeWorkoutProjection').NativeWorkoutContext)=>native.sync(nativeWorkoutState(context)),
 }));
 import {nativeWorkoutState} from './nativeWorkoutProjection';
@@ -32,6 +32,15 @@ describe('Android rest alert ownership',()=>{
     expect(native.vibrate).not.toHaveBeenCalled();
     expect(announced).toBe(true);
     unsubscribe();
+  });
+
+  it('ends a timed set with the phone\'s own chime and vibration, by the same switches',()=>{
+    const timer=new RestTimer();
+    timer.setScope('account','workout',{notifications:false,sound:true,vibration:false,keepAwake:false});
+    timer.announceSetTimer();
+    expect(native.announce).toHaveBeenCalledWith(true,false);
+    expect(native.sound).not.toHaveBeenCalled();
+    expect(native.vibrate).not.toHaveBeenCalled();
   });
 });
 

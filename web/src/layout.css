@@ -125,7 +125,7 @@ dialog.modal:not([open]) { display: none; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: opacity var(--motion-control, 160ms) ease;
+  transition: opacity var(--motion-control) ease;
   pointer-events: none;
 }
 .save-indicator.visible { opacity: 1; }
@@ -195,7 +195,7 @@ dialog.modal:not([open]) { display: none; }
     inset: 0;
     z-index: 999;
     background: var(--overlay);
-    animation: backdrop-fade var(--motion-control) ease;
+    animation: backdrop-fade var(--motion-panel) ease;
   }
 
   .floating-panel.picker-sheet {
@@ -209,7 +209,7 @@ dialog.modal:not([open]) { display: none; }
     border-bottom: 0;
     border-radius: var(--radius-modal) var(--radius-modal) 0 0;
     box-shadow: 0 -10px 40px var(--overlay);
-    animation: sheet-rise var(--motion-panel, 220ms) var(--motion-ease, ease-out);
+    animation: sheet-rise var(--motion-panel) var(--motion-ease);
   }
 
   /* The sheet covers the control it belongs to, so its head names it; dragging it down dismisses. */
@@ -329,8 +329,8 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 
 /* While the on-screen keyboard is open (app/useKeyboardInset.ts), chrome pinned to the bottom
-   would sit on top of it, so it steps aside until typing is done. The rest bar sits under the
-   workout header, clear of the keyboard, and stays: typing the next load is when it matters. */
+   would sit on top of it, so it steps aside until typing is done. An open workout keeps only its
+   rest, as one slim line (WorkoutRest.css, ActiveWorkout.css). */
 html[data-keyboard='open'] .bottom-nav,
 html[data-keyboard='open'] .resume-workout { display: none; }
 
@@ -357,14 +357,9 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 .pick-list > .pick-row { content-visibility: auto; contain-intrinsic-size: auto 66px; }
 
 /* app/usePullToRefresh.ts: the pull loads the bar, which turns accent and is lifted once let go. */
-.pull-refresh {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.pull-refresh .lift-loader { opacity: .55; transition: opacity var(--motion-control, 160ms) ease; }
-.pull-refresh.ready .lift-loader { opacity: 1; }
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: contain; } }
+/* The Android app is no standalone display to a stylesheet, and its page answers the pull by itself. */
+:root[data-shell=android], :root[data-shell=android] body { overscroll-behavior-y: none; }
 
 .modal > header h2 { color: var(--text); }
 .modal > header .button { color: var(--muted); }
@@ -373,7 +368,6 @@ html[data-keyboard='open'] .resume-workout { display: none; }
   .day-editor { padding: 14px 12px; gap: 12px; }
   .import-program-card { padding: 14px 10px; }
   .import-exercise { padding: 10px; }
-  .set-grid-wrap .rep-mode-btn { font-size: 14px; }
 }
 
 .rep-range-sep { font-size: var(--font-secondary); }
@@ -410,7 +404,7 @@ html[data-keyboard='open'] .resume-workout { display: none; }
   box-shadow: 0 10px 30px var(--overlay);
   white-space: normal;
   text-align: left;
-  animation: resume-rise 380ms cubic-bezier(.32, .72, 0, 1);
+  animation: resume-rise var(--motion-sheet) var(--motion-glide);
 }
 @media (min-width: 1024px) {
   .resume-workout.button {

@@ -2,6 +2,7 @@ import { Skeleton } from './ui/Skeleton';
 import { RecentWorkoutsSkeleton } from './RecentWorkoutsSkeleton';
 import { CalendarCardSkeleton } from './CalendarCardSkeleton';
 
+/** A phone shows the first three (skeletons.css), as the plan that replaces them does. */
 const HERO_ROWS = 5;
 
 /// Everything the Overview shows before its data arrives. The boot shell and the lazy view's

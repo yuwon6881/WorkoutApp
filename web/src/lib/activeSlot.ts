@@ -27,8 +27,9 @@ export function slotItemSummary(item: SlotItem): string {
 
 export const slotKindLabel = (kind: SlotItem['kind']): string => kind === 'program' ? 'Program' : 'Workout';
 
-/// A move the page already shows while the server is still being told of it.
-export type SlotMove = { type: 'set-active' | 'set-library'; item: SlotItem };
+/// A change the page already shows while the server is still being told of it. A restarted item is kept as it
+/// will start, with the run it leaves behind.
+export type SlotMove = { type: 'set-active' | 'set-library' | 'remove'; item: SlotItem } | { type: 'restart'; item: SlotItem; runId: string | null };
 
 const savedHolder = (programs: readonly ProgramSummary[], templates: readonly Template[]): SlotItem | null => {
   const program = programs.find(item => item.active);
@@ -42,9 +43,10 @@ const savedHolder = (programs: readonly ProgramSummary[], templates: readonly Te
 /// library the moment something else takes it, and nothing is in both places or in neither.
 export function slotLayout(programs: readonly ProgramSummary[], templates: readonly Template[], move: SlotMove | null) {
   const saved = savedHolder(programs, templates);
-  const holder = move?.type === 'set-active' ? move.item
+  const holder = move?.type === 'set-active' || move?.type === 'restart' ? move.item
     : move && saved && slotItemId(saved) === slotItemId(move.item) ? null : saved;
-  const waits = (kind: SlotItem['kind'], id: string) => holder?.kind !== kind || slotItemId(holder) !== id;
+  const removed = move?.type === 'remove' ? slotItemId(move.item) : null;
+  const waits = (kind: SlotItem['kind'], id: string) => id !== removed && (holder?.kind !== kind || slotItemId(holder) !== id);
   return {
     holder,
     libraryPrograms: programs.filter(program => waits('program', program.id)),
@@ -55,8 +57,12 @@ export function slotLayout(programs: readonly ProgramSummary[], templates: reado
 /// Whether both lists now say what the move did. They are read separately, so for a moment one can be
 /// new and the other old; until neither names another holder, the page keeps showing the move.
 export function slotMoveSettled(programs: readonly ProgramSummary[], templates: readonly Template[], move: SlotMove): boolean {
-  const active = [...programs, ...templates].filter(item => item.active).map(item => item.id);
   const id = slotItemId(move.item);
+  if (move.type === 'remove') return ![...programs, ...templates].some(item => item.id === id);
+  if (move.type === 'restart') return move.item.kind === 'program'
+    ? programs.some(program => program.id === id && !isProgramFinished(program) && program.progress?.runId !== move.runId)
+    : templates.some(template => template.id === id && !isTemplateFinished(template));
+  const active = [...programs, ...templates].filter(item => item.active).map(item => item.id);
   return move.type === 'set-active' ? active.length === 1 && active[0] === id : !active.includes(id);
 }
 
@@ -69,6 +75,14 @@ export function firstWeekDays(program: ProgramSummary): { id: string; name: stri
       const title = dayTitle(day.name, index + 1);
       return { id: day.id, name: day.isRestDay ? 'Rest' : isGenericDayTitle(title) ? `Day ${index + 1}` : title, isRestDay: day.isRestDay };
     });
+}
+
+/// The item as a fresh start leaves it: a program on the first day of its first week, a workout not done yet.
+export function restartedItem(item: SlotItem): SlotItem {
+  if (item.kind === 'template') return { kind: 'template', template: { ...item.template, activeCompletedAt: null } };
+  const progress = optimisticRunProgress({ ...item.program, progress: null });
+  return { kind: 'program', program: { ...item.program, progress, lifecycleStatus: 'active', completedAt: null,
+    completedTemplateIds: [], skippedTemplateIds: [], nextTemplateId: progress?.days.find(day => !day.isRestDay)?.templateId ?? null } };
 }
 
 export function isProgramFinished(program: ProgramSummary): boolean {

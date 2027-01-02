@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { windowTier } from '../../lib/breakpoints';
+import { sheetDragged } from '../../lib/coveredPage';
 import { haptic } from '../../lib/platform';
 import { GestureVelocity } from '../../lib/gestureVelocity';
 import { onGestureInterrupted, releaseCapture } from './releaseCapture';
+import { shiftOf } from './shiftOf';
 
 const DISMISS_DISTANCE = 140;
 const DISMISS_VELOCITY = 0.6; // px per ms, a deliberate flick
@@ -12,7 +14,10 @@ const INTERACTIVE = 'button,input,select,textarea,a,[role=button],[role=option],
 
 type Drag = {
   pointerId: number;
+  startX: number;
   startY: number;
+  /** How far down the sheet already was when this drag took it. */
+  from: number;
   lastPreDrag: { y: number; at: number };
   velocity: GestureVelocity;
   moved: boolean;
@@ -29,15 +34,21 @@ function eventTime(timeStamp: number) {
 // On compact layouts a dialog is a bottom sheet with a grab handle. Dragging its header (or any
 // element marked data-sheet-handle) down past a distance, or flicking it, closes it the same way
 // the close button does (a picker's sheet drags by its title); a shorter drag springs back. Controls inside the handle keep their taps.
+// A sheet springing back or on its way out is caught where it is; a swipe across it is not a drag.
 export function useSheetDrag(ref: RefObject<HTMLElement | null>, onDismiss: () => void) {
   const drag = useRef<Drag | null>(null);
   const frame = useRef(0);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dragOffset = useRef(0);
-  useEffect(() => () => { cancelAnimationFrame(frame.current); clearTimeout(dismissTimer.current); }, []);
+  /** Until when a sheet let go of is still moving by itself. */
+  const movingUntil = useRef(0);
+  useEffect(() => () => { cancelAnimationFrame(frame.current); clearTimeout(dismissTimer.current); sheetDragged(false); }, []);
 
   const reset = useCallback((element: HTMLElement, animate: boolean) => {
-    element.style.transition = animate && !reducedMotion() ? `transform ${SETTLE_MS}ms ease-out` : '';
+    sheetDragged(false);
+    const moves = animate && !reducedMotion();
+    movingUntil.current = moves ? Date.now() + SETTLE_MS : 0;
+    element.style.transition = moves ? `transform ${SETTLE_MS}ms ease-out` : '';
     element.style.transform = '';
   }, []);
 
@@ -68,7 +79,7 @@ export function useSheetDrag(ref: RefObject<HTMLElement | null>, onDismiss: () =
     const at = eventTime(event.timeStamp);
     const velocity = new GestureVelocity();
     velocity.add(event.clientY, at);
-    drag.current = { pointerId: event.pointerId, startY: event.clientY, lastPreDrag: { y: event.clientY, at }, velocity, moved: false };
+    drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from: 0, lastPreDrag: { y: event.clientY, at }, velocity, moved: false };
   }, [ref, abandon]);
 
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
@@ -76,13 +87,18 @@ export function useSheetDrag(ref: RefObject<HTMLElement | null>, onDismiss: () =
     const current = drag.current;
     if (!element || !current || current.pointerId !== event.pointerId) return;
     const at = eventTime(event.timeStamp);
-    const offset = Math.max(0, event.clientY - current.startY);
-    if (!current.moved && offset < 6) {
+    const down = event.clientY - current.startY;
+    if (!current.moved && Math.abs(event.clientX - current.startX) > Math.max(6, Math.abs(down))) { drag.current = null; return; }
+    if (!current.moved && down < 6) {
       current.lastPreDrag = { y: event.clientY, at };
       return;
     }
     if (!current.moved) {
       current.moved = true;
+      current.from = Date.now() < movingUntil.current ? Math.max(0, shiftOf(element, 'y') ?? 0) : 0;
+      movingUntil.current = 0;
+      clearTimeout(dismissTimer.current);
+      sheetDragged(true);
       element.setPointerCapture?.(event.pointerId);
       // Pre-slop movement within the velocity window belongs to the flick itself when the gesture
       // started after resting a finger on the handle past 60 ms.
@@ -91,7 +107,7 @@ export function useSheetDrag(ref: RefObject<HTMLElement | null>, onDismiss: () =
       }
     }
     current.velocity.add(event.clientY, at);
-    dragOffset.current = offset;
+    dragOffset.current = Math.max(0, current.from + down);
     if (!frame.current) frame.current = requestAnimationFrame(() => {
       frame.current = 0;
       element.style.transition = '';
@@ -107,12 +123,13 @@ export function useSheetDrag(ref: RefObject<HTMLElement | null>, onDismiss: () =
     cancelAnimationFrame(frame.current); frame.current = 0;
     if (!element || !current.moved) return;
     const at = eventTime(event.timeStamp);
-    const offset = Math.max(0, event.clientY - current.startY);
+    const offset = Math.max(0, current.from + event.clientY - current.startY);
     const dismiss = event.type === 'pointerup' && (offset > Math.min(DISMISS_DISTANCE, element.offsetHeight * 0.3) || current.velocity.at(at) > DISMISS_VELOCITY);
     if (!dismiss) { reset(element, true); return; }
     haptic('tick');
     if (reducedMotion()) { onDismiss(); return; }
-    element.style.transition = `transform ${SETTLE_MS}ms ease-in`;
+    movingUntil.current = Date.now() + SETTLE_MS;
+    element.style.transition = `transform ${SETTLE_MS}ms ease-out`;
     element.style.transform = 'translateY(100%)';
     dismissTimer.current = setTimeout(onDismiss, SETTLE_MS);
   }, [ref, onDismiss, reset]);

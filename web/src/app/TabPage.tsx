@@ -1,15 +1,17 @@
-import { useMemo } from 'react';
+import { memo, useMemo, type ComponentProps } from 'react';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { OfflineMessage } from '../components/ui/OfflineMessage';
 import { ViewSkeleton } from '../components/ViewSkeleton';
 import type { FinishSync } from '../lib/backgroundSyncRetry';
 import type { SettingsSectionId } from '../lib/settingsSections';
+import { CoveredPageContext } from '../lib/coveredPage';
 import { acknowledgeTemplate } from '../lib/templateAcknowledgement';
-import { localDate } from '../lib/training';
+import { localDate } from '../lib/localDate';
 import type { AppResource, Exercise, Session, Template } from '../types';
 import { Dashboard, ExerciseLibrary, MuscleBalanceView, Programs, SettingsView } from './lazyViews';
 import { NAV } from './navigation';
 import type { AppState } from './useApp';
+import { useSettledWhile } from './useSettledWhile';
 import { useSteadyActions } from './useSteadyActions';
 import type { Tab } from './useTabNavigation';
 
@@ -18,9 +20,16 @@ export function pageResources(tab: Tab): AppResource[] {
   return tab === 'program' ? ['catalog', 'programs', 'templates'] : tab === 'exercises' ? ['catalog'] : [];
 }
 
-/// The page under the shell. Each page is drawn again only when what it shows changes: a pop-up over it,
-/// a toast or the rest timer are the shell's own, and redrawing a page for them held up the pop-up.
-export function TabPage({ app, tab, section, ready, openWorkout, unconfirmed, finished, finishSync, preserveWorkout, ...shell }: {
+/// The page under the shell. While the open workout covers it, it follows a little behind and its clocks
+/// stand still (useSettledWhile.ts, lib/coveredPage.ts): a tick is the workout's alone.
+export function TabPage({ covered, ...page }: ComponentProps<typeof PageView> & { covered: boolean }) {
+  const shown = useSettledWhile(covered, page);
+  return <CoveredPageContext value={covered}><PageView {...(shown.tab === page.tab ? shown : page)} /></CoveredPageContext>;
+}
+
+/// Each page is drawn again only when what it shows changes: a pop-up over it, a toast or the rest timer
+/// are the shell's own, and redrawing a page for them held up the pop-up.
+const PageView = memo(function PageView({ app, tab, section, ready, openWorkout, unconfirmed, finished, finishSync, preserveWorkout, ...shell }: {
   app: AppState;
   tab: Tab;
   section: SettingsSectionId | null;
@@ -58,8 +67,9 @@ export function TabPage({ app, tab, section, ready, openWorkout, unconfirmed, fi
     onStart: shell.start,
     onStartEmpty: () => shell.start(null),
     onCatalogChanged: shell.refreshCatalog,
-    onChanged: () => app.reload(),
+    onChanged: () => app.reloadAfterChange(),
     ensureResources: app.ensureResources,
+    onData: app.setData,
     onTemplateSaved: (saved: Template) => {
       app.setData(current => acknowledgeTemplate(current, saved.id, saved));
       shell.notify(`${saved.name} saved.`);
@@ -84,12 +94,12 @@ export function TabPage({ app, tab, section, ready, openWorkout, unconfirmed, fi
     <section className="panel"><OfflineMessage>{`${label} load here when you’re back online.`}</OfflineMessage></section>
   </>;
   if (!ready) return placeholder;
-  return <ErrorBoundary key={tab} inlineView preserveWorkout={preserveWorkout}>
+  return <ErrorBoundary key={tab} inlineView preserveWorkout={() => preserveWorkout || app.queue.unsaved}>
     {tab === 'overview' && <Dashboard placeholder={placeholder} data={overview} today={localDate(new Date())} unconfirmed={unconfirmed}
-      onProgram={act.onProgram} onSession={act.onSession} onResume={act.onResume} onChanged={act.onChanged}
+      onProgram={act.onProgram} onSession={act.onSession} onResume={act.onResume} onChanged={act.onChanged} onData={act.onData}
       onExercise={act.onExercise} onStart={act.onPreviewNext} waiting={waiting} />}
     {tab === 'program' && <Programs placeholder={placeholder} data={data} exercises={data.exercises} onStart={act.onStart} onStartEmpty={act.onStartEmpty}
-      onPreview={act.onPreview} onAddFromPdf={act.onAddFromPdf} onChanged={act.onChanged} onSession={act.onSession}
+      onPreview={act.onPreview} onAddFromPdf={act.onAddFromPdf} onChanged={act.onChanged} onData={act.onData} onSession={act.onSession}
       ensureResources={act.ensureResources} onTemplateSaved={act.onTemplateSaved} onTemplateStored={act.onTemplateStored}
       notify={act.notify} onTemplateDeleted={act.onTemplateDeleted} />}
     {tab === 'body' && <MuscleBalanceView placeholder={placeholder} accountId={data.account.id} unconfirmed={unconfirmed}
@@ -102,4 +112,4 @@ export function TabPage({ app, tab, section, ready, openWorkout, unconfirmed, fi
       onSignOut={act.onSignOut} preferencePending={app.preferencePending}
       onRetryPreferences={act.onRetryPreferences} onRevertPreferences={act.onRevertPreferences} />}
   </ErrorBoundary>;
-}
+});

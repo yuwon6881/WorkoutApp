@@ -20,6 +20,8 @@ interface DashboardProps {
   onResume: () => void;
   onSession: (s: Session) => void;
   onChanged: () => Promise<void>;
+  /** Changes what the app holds, for what the server answered to a change made here. */
+  onData?: (update: (current: Bootstrap) => Bootstrap) => void;
   onExercise?: (id: string) => void;
   onStart?: (templateId: string) => void;
   /** A workout finished on this device that the server does not have yet. */
@@ -34,6 +36,7 @@ export function Dashboard({
   onSession,
   onExercise,
   onChanged,
+  onData,
   onStart,
   waiting = null
 }: DashboardProps) {
@@ -62,6 +65,7 @@ export function Dashboard({
             onResume={onResume}
             onProgram={onProgram}
             onChanged={onChanged}
+            onData={onData}
             waiting={waiting}
           />
         </div>

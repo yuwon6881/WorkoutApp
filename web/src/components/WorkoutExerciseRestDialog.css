@@ -14,22 +14,22 @@
   justify-content: center;
   min-height: 64px;
   color: var(--text);
-  font-size: 48px;
+  font-size: calc(48px / var(--text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.045em;
   line-height: 64px;
   white-space: nowrap;
 }
-.rest-unit { margin-inline: 3px 10px; color: var(--muted); font-size: 22px; font-weight: 600; letter-spacing: 0; }
+.rest-unit { margin-inline: 3px 10px; color: var(--muted); font-size: calc(22px / var(--text-scale, 1)); font-weight: 600; letter-spacing: 0; }
 .rest-unit:last-child { margin-right: 0; }
 
-.segmented.rest-presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; min-width: 0; }
+.segmented.rest-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(54px * var(--text-scale, 1)), 1fr)); width: 100%; min-width: 0; }
 .rest-presets > .button { min-width: 0; padding-inline: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 p.rest-dialog-note { margin: 0; }
 
 /* The figure still fits whole between its steps on the narrowest phones. */
 @media (max-width: 359px) {
   .rest-stepper { gap: 8px; }
-  .rest-figure { font-size: 40px; }
+  .rest-figure { font-size: calc(40px / var(--text-scale, 1)); }
 }

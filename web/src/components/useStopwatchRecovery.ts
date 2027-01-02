@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
-import { saveStopwatches } from '../lib/workoutRecovery';
+import { saveStopwatches } from '../lib/workoutRecoveryBeside';
 import { clearStopwatches, discardStopwatch, pauseStopwatches, resumeStopwatches, restoreStopwatches, runningStopwatches, subscribeStopwatches } from '../lib/setStopwatch';
 import type { Session } from '../types';
 import { toDeviceTime } from '../lib/serverClock';

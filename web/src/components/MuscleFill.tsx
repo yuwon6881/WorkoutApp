@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { focusViewBox, formatViewBox, MUSCLE_SIDE, parseViewBox } from '../lib/muscleFocus';
 import { BODY_MAP_VIEW_BOX, FIGURES } from './bodyMapPaths';
 import { RestingBody } from './RestingBody';
@@ -12,7 +12,7 @@ const FRAME = parseViewBox(BODY_MAP_VIEW_BOX);
  * picture of an exercise is also its progress. Decorative: the caller states the count in text.
  * With no muscle known it draws the whole figure and nothing fills.
  */
-export function MuscleFill({ muscle, progress, aspect = 1, className }: {
+export const MuscleFill = memo(function MuscleFill({ muscle, progress, aspect = 1, className }: {
   muscle: string | null;
   /** The share of working sets logged, 0 to 1. */
   progress: number;
@@ -39,4 +39,4 @@ export function MuscleFill({ muscle, progress, aspect = 1, className }: {
       </>}
     </svg>
   );
-}
+});

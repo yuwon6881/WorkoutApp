@@ -25,7 +25,11 @@
     const path = location.pathname.replace(/(.)\/+$/, '$1');
     const pages = document.getElementById('boot-parts');
     const page = pages && (pages.content.querySelector(`[data-page="/${path.split('/')[1]}"]`) || pages.content.querySelector('[data-page="/"]'));
-    if (page) document.head.append(...page.cloneNode(true).childNodes);
+    // Set aside under this key while a workout is open (src/lib/launchSnapshot.ts).
+    let workoutOpen = false;
+    try { workoutOpen = localStorage.getItem('workout-launch-snapshot-open') !== null; } catch { /* The app fetches it itself. */ }
+    const workout = workoutOpen && pages && pages.content.querySelector('[data-page="workout"]');
+    for (const parts of [workout, page]) if (parts) document.head.append(...parts.cloneNode(true).childNodes);
 
     if (navigator.onLine !== false) {
       const sentMs = Date.now();

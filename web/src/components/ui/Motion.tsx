@@ -10,7 +10,7 @@ import {
 
 import { glideTo } from '../../lib/glide';
 
-const fallbackEase = 'cubic-bezier(.2,.8,.2,1)';
+const fallbackEase = 'cubic-bezier(.22,.9,.24,1)';
 
 /// How long and in what rhythm a movement plays, as the stylesheet says.
 export function motionTiming(variable: string, fallback: number) {

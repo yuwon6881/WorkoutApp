@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, Dumbbell, FileText, Play, Plus } from 'lucide-react';
-import type { AppResource, Bootstrap, Exercise, Session, Template } from '../types';
+import type { AppResource, Bootstrap, Exercise, Program, Session, Template } from '../types';
+import { acknowledgeProgram } from '../lib/programAcknowledgement';
+import { viewReadCache } from '../lib/viewReadCache';
+import { useViewReadScope } from '../lib/viewReadScope';
 import { ApiError, api } from '../lib/api';
 import { createEmptyProgramDraft } from '../lib/programDraftWeeks';
 import { slotItemId, slotLayout, slotMoveSettled, type SlotItem } from '../lib/activeSlot';
@@ -25,7 +28,7 @@ import './WorkoutSlot.css';
 import './Programs.css';
 import './ProgramsPolish.css';
 
-export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, onAddFromPdf, onChanged, onSession, ensureResources, onTemplateSaved, onTemplateStored, onTemplateDeleted, notify }: {
+export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, onAddFromPdf, onChanged, onData, onSession, ensureResources, onTemplateSaved, onTemplateStored, onTemplateDeleted, notify }: {
   data: Bootstrap; exercises: Exercise[]; onStart: (templateId: string) => void;
   /** Starts a workout with no plan; exercises are added in the workout sheet. */
   onStartEmpty?: () => void; onPreview: (templateId: string) => void; onChanged: () => Promise<void>;
@@ -33,6 +36,8 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
   onAddFromPdf: () => void;
   /** Opens a finished workout's review, for program days already completed. */
   onSession?: (session: Session) => void;
+  /** Changes what the app holds, for what the server answered to a change made here. */
+  onData?: (update: (current: Bootstrap) => Bootstrap) => void;
   ensureResources?: (resources: AppResource[], throwOnError?: boolean, force?: boolean) => Promise<void>;
   onTemplateSaved?: (template: Template) => void;
   /** The server's copy of a workout, learnt of without a Save. */
@@ -51,6 +56,12 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
   usePageStep(page, place);
   useStepScroll(place);
 
+  const scope = useViewReadScope();
+  /** Shown from the server's answer to the change itself; the lists are read again behind it. */
+  const acknowledge = (saved: Program) => {
+    if (scope) viewReadCache.set(`${scope}:program:${saved.id}`, saved.revision, saved);
+    onData?.(current => acknowledgeProgram(current, saved));
+  };
   const handleChanged = async () => {
     await onChanged();
     if (ensureResources) {
@@ -137,7 +148,7 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
 
   if (editingProgramId) {
     return <div ref={page}><ProgramEditPage programId={editingProgramId} exercises={exercises} activeTemplateId={activeTemplateId}
-      onBack={() => setEditingProgramId(null)} onSaved={async name => { notify?.(`${name} saved.`); await handleChanged(); }} onCustomExerciseCreated={refreshLibrary} /></div>;
+      onBack={() => setEditingProgramId(null)} onSaved={saved => { notify?.(`${saved.name} saved.`); acknowledge(saved); void handleChanged().catch(() => undefined); }} onCustomExerciseCreated={refreshLibrary} /></div>;
   }
 
   return <>
@@ -161,7 +172,7 @@ export function Programs({ data, exercises, onStart, onStartEmpty, onPreview, on
           over={drag?.overZone === 'active' && drag.from === 'library'} occupied={Boolean(holder)}
           hasLibrary={libraryCount > 0} onNewWorkout={() => open()} onAddFromPdf={onAddFromPdf}
           sole={soleItem ? { item: soleItem, busy: slot.busy, onActivate: () => slot.activate(soleItem) } : null}>
-          {holder?.kind === 'program' && <ActiveProgramCard key={holder.program.id} program={holder.program} exercises={exercises} unit={data.preferences.unit} onStart={onStart} onPreview={onPreview} onChanged={handleChanged} onSession={onSession}
+          {holder?.kind === 'program' && <ActiveProgramCard key={holder.program.id} program={holder.program} exercises={exercises} unit={data.preferences.unit} onStart={onStart} onPreview={onPreview} onChanged={handleChanged} onSaved={acknowledge} onSession={onSession}
             onEdit={() => setEditingProgramId(holder.program.id)}
             hasActiveWorkout={hasActiveWorkout} activeTemplateId={activeTemplateId} actions={cardActions(holder)} dragProps={dragProps(holder, 'active')}
             moving={movingId === holder.program.id} dragging={draggingId === slotItemId(holder)} />}

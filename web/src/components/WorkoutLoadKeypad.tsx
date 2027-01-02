@@ -15,9 +15,9 @@ import './WorkoutLoadKeypad.css';
 /// the same large readout and thumb-sized keys, a decimal point instead of a locale's comma, and
 /// either side of the number the weight one step away, so the next plate is one tap. Under the
 /// number sits the rule those steps follow, which opens the exercise's weight settings. The first
-/// digit replaces the prefilled load, as selecting the field's text did. Done saves; closing the
-/// sheet any other way leaves the set as it was.
-export function WorkoutLoadKeypad({ label, unit, entry, value, next, rule, onRule, validate, onSave, onClose }: {
+/// digit replaces the prefilled load, as selecting the field's text did. Done saves, and Next saves and
+/// turns the sheet into the set's reps; closing it any other way leaves the set as it was.
+export function WorkoutLoadKeypad({ label, unit, entry, value, next, rule, onRule, validate, onSave, onNext, onClose }: {
   label: string;
   unit: string;
   entry: LoadEntry;
@@ -30,6 +30,8 @@ export function WorkoutLoadKeypad({ label, unit, entry, value, next, rule, onRul
   onRule?: () => void;
   validate: (value: number | null) => string | undefined;
   onSave: (value: number | null) => void;
+  /** Opens the set's reps in place of this sheet; absent when it has none to enter. */
+  onNext?: () => void;
   onClose: () => void;
 }) {
   const [text, setText] = useState(() => formatTypedNumber(value, LOAD_DECIMALS));
@@ -112,13 +114,20 @@ export function WorkoutLoadKeypad({ label, unit, entry, value, next, rule, onRul
           {stepKey(1)}
         </div>
         {error && <InlineError className="load-entry-error">{error}</InlineError>}
-        <div className="reps-entry-keypad load-entry-keypad" role="group" aria-label="Numeric keypad">
+        <div className={`reps-entry-keypad load-entry-keypad ${onNext ? 'with-next' : ''}`.trim()} role="group" aria-label="Numeric keypad">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => <Button key={digit} variant="tertiary" className="reps-key"
             onClick={() => type(String(digit))}>{digit}</Button>)}
           <Button variant="tertiary" className="reps-key load-key-point" aria-label="Decimal point" onClick={() => type('.')}>.</Button>
           <Button variant="tertiary" className="reps-key reps-key-zero" onClick={() => type('0')}>0</Button>
           <Button variant="tertiary" className="reps-key reps-keypad-delete" aria-label="Delete last digit" onClick={backspace}><Delete size={22} /></Button>
           <Button variant="tertiary" className="reps-key reps-keypad-clear" onClick={() => { setText(''); setReplace(false); setUntouched(false); }}>Clear</Button>
+          {onNext && <Button variant="tertiary" className="reps-key reps-keypad-next" aria-label="Next: reps" disabled={!!error} onClick={event => {
+            // The reps sheet stands where this one was, so this one must not be seen sinking away.
+            const sheet = event.currentTarget.closest('dialog');
+            if (sheet) sheet.dataset.leaving = '';
+            save();
+            onNext();
+          }}>Next</Button>}
           <Button variant="primary" className="reps-key reps-keypad-done" disabled={!!error} onClick={save}>Done</Button>
         </div>
       </div>

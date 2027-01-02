@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '../types';
-import { planUntouched } from './workoutRecoveryComparison';
+import { planUntouched } from './workoutOperations';
 
 const set = { id: 'set', position: 0, weightKg: 60, reps: 8, rpe: 8, done: false, warmup: false };
 const session = (change: object = {}, exercise: object = {}) => ({

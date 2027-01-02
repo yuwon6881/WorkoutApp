@@ -1,0 +1,8 @@
+/* A row's contents unrolling under it (Fold.tsx). Where the browser cannot animate to a height of its
+   own choosing, it opens and closes at once. */
+.fold { height: 0; overflow: clip; overflow-clip-margin: 6px; opacity: 0; }
+.fold[data-open] { height: auto; opacity: 1; }
+@supports (interpolate-size: allow-keywords) {
+  .fold { transition: height var(--motion-panel) var(--motion-ease), opacity var(--motion-control) ease; }
+  @starting-style { .fold[data-open] { height: 0; opacity: 0; } }
+}

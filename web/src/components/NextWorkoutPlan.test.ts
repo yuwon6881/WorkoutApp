@@ -69,9 +69,12 @@ describe('NextWorkoutPlan', () => {
     expect(previewSpy).not.toHaveBeenCalled();
   });
 
-  it('invalidates cached plan reads when the account or resource version scope changes', () => {
+  it.each([
+    ['keeps the plan it last knew on screen while a newer one is read', 'acc-1', true],
+    ['shows nothing of another account', 'acc-2', false]
+  ])('%s', (_title, account, shown) => {
     const oldScope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
-    const nextScope = JSON.stringify(['acc-1', { templates: 1, history: 2 }]);
+    const nextScope = JSON.stringify([account, { templates: 1, history: 2 }]);
     viewReadCache.set(`${oldScope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
     viewReadCache.set(`${oldScope}:start-preview:tpl-1:`, 1, preview);
 
@@ -81,7 +84,7 @@ describe('NextWorkoutPlan', () => {
       createElement(NextWorkoutPlan, { data: mockBootstrap(), templateId: 'tpl-1' })
     ));
 
-    expect(html).toContain('hero-plan-skeleton');
-    expect(html).not.toContain('Bench Press');
+    expect(html.includes('hero-plan-skeleton')).toBe(!shown);
+    expect(html.includes('72.5 kg × 8–10 · 2 sets')).toBe(shown);
   });
 });

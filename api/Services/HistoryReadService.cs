@@ -56,13 +56,13 @@ public static class HistoryReadService
             return new HistoryTotals(working, warmup, externalCount, systemCount,
                 externalCount > 0 ? volume : null, systemCount > 0 ? systemVolume : null);
         });
-        var prs = await WorkoutPrReadService.Get(db, selected, ct);
+        var prs = await WorkoutPrReadService.Counts(db, selected, ct);
         var sessions = selected.Select(row =>
         {
             var value = totals.GetValueOrDefault(row.Id);
             return new SessionView(row.Id, row.TemplateId, row.ProgramId, row.Name, row.Note, false, row.StartedAt, row.FinishedAt,
                 row.Revision, [], value?.ExternalCount > 0 ? value.Volume : null, value?.Working ?? 0, value?.Warmup ?? 0,
-                SystemVolumeKg: value?.SystemCount > 0 ? value.SystemVolume : null, PausedAt: row.PausedAt, PausedSeconds: row.PausedSeconds, PrCount: prs.SessionPrCounts.GetValueOrDefault(row.Id));
+                SystemVolumeKg: value?.SystemCount > 0 ? value.SystemVolume : null, PausedAt: row.PausedAt, PausedSeconds: row.PausedSeconds, PrCount: prs.GetValueOrDefault(row.Id));
         }).ToList();
         var last = selected.LastOrDefault();
         var more = rows.Count > size;

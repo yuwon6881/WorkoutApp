@@ -221,10 +221,15 @@ public static class GymProfiles
     /// The active gym in full, for warnings everywhere, and the others by name, for switching.
     /// Null before the account's first gym exists: nothing is missing then.
     public static async Task<GymLaunchView?> Launch(AppDb db, CancellationToken ct)
+        => await ActiveId(db, ct) is { } activeId ? await Launch(db, activeId, ct) : null;
+
+    /// For a caller that has read the gym in use already: the open workout's, or else the account's own.
+    public static async Task<GymLaunchView?> Launch(AppDb db, Guid? gymInUse, CancellationToken ct)
     {
-        if (await ActiveId(db, ct) is not { } activeId) return null;
+        if (gymInUse is null) return null;
         var profiles = await db.GymProfiles.AsNoTracking().OrderBy(x => x.CreatedAt).ThenBy(x => x.Name).ToListAsync(ct);
-        var active = ToView(profiles.Single(x => x.Id == activeId), true);
+        if (profiles.SingleOrDefault(x => x.Id == gymInUse) is not { } inUse) return null;
+        var active = ToView(inUse, true);
         var missing = active.MissingEquipment.ToHashSet(StringComparer.Ordinal);
         return new GymLaunchView(active, [.. profiles.Select(x => new GymProfileSummary(x.Id, x.Name))],
             GymEquipment.Items.Where(item => missing.Contains(item.Key)).ToDictionary(item => item.Key, GymEquipment.DisplayName));

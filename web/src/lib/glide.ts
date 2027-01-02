@@ -31,26 +31,27 @@ export function boxWithin(container: HTMLElement, item: HTMLElement): MarkerBox 
   return { left, top, width: item.offsetWidth, height: item.offsetHeight };
 }
 
-const styleOf = (box: MarkerBox) => ({
-  width: `${box.width}px`, height: `${box.height}px`, transform: `translate(${box.left}px, ${box.top}px)`
-});
+/** The shape of `box`, for a marker laid out at the size of `laid`. Only its transform says where it is and
+ *  how far it stretches, so a page arriving at the same time never holds the movement up. */
+export const drawnAs = (box: MarkerBox, laid: MarkerBox) =>
+  `translate(${box.left}px, ${box.top}px) scale(${box.width / (laid.width || 1)}, ${box.height / (laid.height || 1)})`;
 
 /** Where the marker is drawn now, which is partway along when it is caught mid-flight. */
 function boxOf(marker: HTMLElement): MarkerBox {
   const style = getComputedStyle(marker);
   const at = new DOMMatrixReadOnly(style.transform);
-  return { left: at.m41, top: at.m42, width: Number.parseFloat(style.width), height: Number.parseFloat(style.height) };
+  return { left: at.m41, top: at.m42, width: Number.parseFloat(style.width) * at.m11, height: Number.parseFloat(style.height) * at.m22 };
 }
 
 /** Puts the marker on `to`: at once, or gliding from wherever it is over `duration`. */
 export function glideTo(marker: HTMLElement, to: MarkerBox, duration: number | null): void {
   const from = duration ? boxOf(marker) : null;
   for (const running of marker.getAnimations?.() ?? []) running.cancel();
-  Object.assign(marker.style, styleOf(to));
+  Object.assign(marker.style, { width: `${to.width}px`, height: `${to.height}px`, transformOrigin: '0 0', transform: `translate(${to.left}px, ${to.top}px)` });
   if (!duration || !from || (from.left === to.left && from.top === to.top && from.width === to.width && from.height === to.height)) return;
   marker.animate([
-    { ...styleOf(from), easing: 'cubic-bezier(.3,.2,.4,1)' },
-    { ...styleOf(stretched(from, to)), offset: HALFWAY, easing: 'cubic-bezier(.2,1.25,.4,1)' },
-    styleOf(to)
+    { transform: drawnAs(from, to), easing: 'cubic-bezier(.3,.2,.4,1)' },
+    { transform: drawnAs(stretched(from, to), to), offset: HALFWAY, easing: 'cubic-bezier(.2,1.25,.4,1)' },
+    { transform: drawnAs(to, to) }
   ], { duration });
 }

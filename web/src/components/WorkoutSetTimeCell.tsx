@@ -119,7 +119,8 @@ export function WorkoutSetTimeCell({
   };
 
   const formattedDuration = set.durationSeconds != null ? showSetDuration(set.durationSeconds) : '';
-  const displayValue = clock !== null ? (countingDown ? `${clock} left` : clock) : formattedDuration;
+  // The field is as wide as a clock; its name says whether that is time left or time so far.
+  const displayValue = clock ?? formattedDuration;
 
   return (
     <div className={`set-input-cell time-cell ${running ? 'timing' : ''}`}>

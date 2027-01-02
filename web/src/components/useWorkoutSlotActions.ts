@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiError, api } from '../lib/api';
 import { activeSlotApi } from '../lib/api/activeSlot';
-import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, slotItemId, slotItemName, type SlotItem, type SlotMove } from '../lib/activeSlot';
+import { hasSlotProgress, isSlotItemFinished, optimisticRunProgress, restartedItem, slotItemId, slotItemName, type SlotItem, type SlotMove } from '../lib/activeSlot';
 import type { SlotZone } from './useWorkoutSlotDrag';
 
 export type SlotConfirmation = {
@@ -105,9 +105,12 @@ export function useWorkoutSlotActions({ holder, onChanged, onTemplateDeleted }: 
 
   const restart = useCallback((item: SlotItem) => {
     if (busyRef.current) return;
-    const run = () => item.kind === 'program'
-      ? activeSlotApi.restartProgram(item.program.id, item.program.revision)
-      : activeSlotApi.restartTemplate(item.template.id, item.template.revision);
+    const run = () => {
+      setOptimistic({ type: 'restart', item: restartedItem(item), runId: item.kind === 'program' ? item.program.progress?.runId ?? null : null });
+      return item.kind === 'program'
+        ? activeSlotApi.restartProgram(item.program.id, item.program.revision)
+        : activeSlotApi.restartTemplate(item.template.id, item.template.revision);
+    };
     if (hasSlotProgress(item) && !isSlotItemFinished(item)) {
       setConfirmation({
         title: `Restart ${slotItemName(item)}?`,
@@ -129,6 +132,7 @@ export function useWorkoutSlotActions({ holder, onChanged, onTemplateDeleted }: 
       action: 'Delete',
       movingId: null,
       run: async () => {
+        setOptimistic({ type: 'remove', item });
         if (item.kind === 'program') await api.deleteProgram(item.program.id);
         else {
           await api.deleteTemplate(item.template.id);

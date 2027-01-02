@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import type { Bootstrap, ProgramSummary } from '../types';
-import { ApiError, api } from '../lib/api';
+import { useMemo, useState, type ComponentProps } from 'react';
+import type { Bootstrap, Program, ProgramSummary } from '../types';
+import { api } from '../lib/api';
 import { capProgramName } from '../lib/programName';
 import { nextWorkout } from '../lib/nextWorkout';
+import { acknowledgeProgram } from '../lib/programAcknowledgement';
 import { getPlannedMuscleCredits } from '../lib/programMuscles';
 import { passableRestDayIds, passRestDaysInOrder, programDayActionInput } from '../lib/programDayState';
 import { Button } from './ui/Button';
@@ -24,6 +25,8 @@ interface NextWorkoutHeroProps {
   onProgram: () => void;
   /** Reloads the program after a change; without it the hero offers no action that changes the program. */
   onChanged?: () => Promise<void>;
+  /** Changes what the app holds, for what the server answered to a rest day passed here. */
+  onData?: (update: (current: Bootstrap) => Bootstrap) => void;
   waiting?: WaitingWorkout | null;
 }
 
@@ -41,7 +44,7 @@ function RestDayHero({
   description?: string;
   onProgram: () => void;
   /** The program and pending rest day(s) to pass; absent when this view cannot change the program. */
-  pass?: { program: ProgramSummary; dayIds: string[]; onChanged: () => Promise<void> };
+  pass?: { program: ProgramSummary; dayIds: string[]; onChanged: () => Promise<void>; onSaved?: (program: Program) => void };
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -50,15 +53,13 @@ function RestDayHero({
     if (!pass || busy || pass.dayIds.length === 0) return;
     setBusy(true);
     setError('');
-    // Days passed before a failure are already saved, so the view refreshes either way.
-    const { passed, failure } = await passRestDaysInOrder(pass.program, pass.dayIds,
-      (program, dayId) => api.passProgramRestDay(program.id, dayId, programDayActionInput(program)));
-    try {
-      if (passed > 0) await pass.onChanged();
-      if (failure) setError(failure instanceof ApiError || failure instanceof Error ? failure.message : 'Could not update this rest day.');
-    } catch (failure) {
-      setError(failure instanceof ApiError || failure instanceof Error ? failure.message : 'Could not update this rest day.');
-    } finally { setBusy(false); }
+    let saved: Program | null = null;
+    const { failure } = await passRestDaysInOrder(pass.program, pass.dayIds,
+      async (program, dayId) => saved = await api.passProgramRestDay(program.id, dayId, programDayActionInput(program)));
+    // Days passed before a failure are already saved, so they show either way.
+    if (saved) { pass.onSaved?.(saved); void pass.onChanged().catch(() => undefined); }
+    if (failure) setError(failure instanceof Error ? failure.message : 'Could not update this rest day.');
+    setBusy(false);
   }
 
   const fullProgramName = programName ? `${programName}${week ? ` · Week ${week}` : ''}` : undefined;
@@ -87,12 +88,12 @@ function RestDayHero({
   );
 }
 
-export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, onProgram, onChanged, waiting = null }: NextWorkoutHeroProps) {
+export function NextWorkoutHero({ data, unconfirmed = false, onStart, onResume, onProgram, onChanged, onData, waiting = null }: NextWorkoutHeroProps) {
   const activeWorkout = data.activeWorkout?.active ? data.activeWorkout : null;
   const program = data.activeProgram;
-  const passRest = (preferredId?: string) => {
+  const passRest = (preferredId?: string): ComponentProps<typeof RestDayHero>['pass'] => {
     const dayIds = onChanged && program ? passableRestDayIds(program, preferredId) : [];
-    return program && onChanged && dayIds.length > 0 ? { program, dayIds, onChanged } : undefined;
+    return program && onChanged && dayIds.length > 0 ? { program, dayIds, onChanged, onSaved: saved => onData?.(current => acknowledgeProgram(current, saved)) } : undefined;
   };
   const next = useMemo(() => nextWorkout(data), [data]);
 

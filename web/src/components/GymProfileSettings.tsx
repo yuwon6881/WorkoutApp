@@ -9,7 +9,7 @@ import { Field } from './ui/Field';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
 import { SettingRow } from './ui/SettingRow';
-import { GymProfileEditor } from './GymProfileEditor';
+import { GymProfileEditor, type GymProfileInput } from './GymProfileEditor';
 import { GymsLoading, useGymsView } from './useGymsView';
 import './GymProfileSettings.css';
 
@@ -34,6 +34,10 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  /** What a refused save had asked for, so the editor comes back with it. */
+  const [refused, setRefused] = useState<GymProfileInput | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -49,7 +53,10 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
     trigger.current = null;
   }, [editing, adding, busy]);
 
-  async function run(action: () => Promise<GymsView>, done: string): Promise<boolean> {
+  /// With `shown`, the page reads as if the change were saved from the press on; a refusal puts the gyms back.
+  async function run(action: () => Promise<GymsView>, done: string, shown?: (current: GymsView) => GymsView): Promise<boolean> {
+    const before = view;
+    if (shown && before) setView(shown(before));
     setBusy(true);
     setError('');
     try {
@@ -60,7 +67,10 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
       void Promise.resolve(apply?.(next)).catch(() => undefined);
       return true;
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'Your gyms were not saved. Please retry.');
+      const message = failure instanceof ApiError ? failure.message : 'Your gyms were not saved. Please retry.';
+      if (shown) setView(before);
+      setError(message);
+      if (!mounted.current) notify(message);
       // A gym changed elsewhere: read it again so the next save carries its current revision.
       if (failure instanceof ApiError && failure.conflict) {
         try { const fresh = await api.gyms(); setView(fresh); await apply?.(fresh); } catch { /* the message already says to retry */ }
@@ -74,6 +84,13 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
     if (!trimmed) { setNameError('Name the gym.'); return; }
     if (trimmed.length > NAME_LIMIT) { setNameError(`Use ${NAME_LIMIT} characters or fewer.`); return; }
     if (await run(() => api.createGym(trimmed, copyFrom || null), `${trimmed} added.`)) setAdding(false);
+  }
+
+  async function save(profile: GymProfile, input: GymProfileInput) {
+    setEditing(null); setRefused(null);
+    const saved = await run(() => api.updateGym(profile.id, { ...input, revision: profile.revision }), `${input.name} saved.`,
+      current => ({ ...current, profiles: current.profiles.map(other => other.id === profile.id ? { ...other, ...input } : other) }));
+    if (!saved) { setRefused(input); setEditing(profile.id); }
   }
 
   if (!view) return <GymsLoading error={loadError} onRetry={retry} />;
@@ -91,10 +108,11 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
         label={<span className="gym-settings-name"><strong>{profile.name}</strong>{profile.active && <span className="tiny-label gym-active-label">In use</span>}</span>}>
         <div className="gym-settings-row-actions">
           {!profile.active && <Button variant="secondary" disabled={busy || hasActiveWorkout} aria-describedby={`gym-${profile.id}-summary`}
-            onClick={() => void run(() => api.activateGym(profile.id), `Now training at ${profile.name}.`)}>Use</Button>}
+            onClick={() => void run(() => api.activateGym(profile.id), `Now training at ${profile.name}.`,
+              current => ({ ...current, activeId: profile.id, profiles: current.profiles.map(other => ({ ...other, active: other.id === profile.id })) }))}>Use</Button>}
           <Button variant="secondary" disabled={busy} aria-label={`Edit ${profile.name}`} onClick={event => {
             trigger.current = event.currentTarget;
-            setError(''); setEditing(profile.id);
+            setError(''); setRefused(null); setEditing(profile.id);
           }}><Pencil size={15} aria-hidden="true" /> Edit</Button>
         </div>
       </SettingRow>)}
@@ -126,13 +144,13 @@ export function GymProfileSettings({ notify }: { notify: (message: string) => vo
       </form>
     </Modal>}
 
-    {editingProfile && <GymProfileEditor profile={editingProfile} equipment={view.equipment} busy={busy} error={error}
+    {editingProfile && <GymProfileEditor profile={editingProfile} initial={refused ?? editingProfile} equipment={view.equipment} busy={busy} error={error}
       onClose={() => !busy && setEditing(null)}
-      onSave={async input => {
-        if (await run(() => api.updateGym(editingProfile.id, { ...input, revision: editingProfile.revision }), `${input.name} saved.`)) setEditing(null);
-      }}
+      onSave={input => save(editingProfile, input)}
       onDelete={async () => {
-        if (await run(() => api.deleteGym(editingProfile.id), `${editingProfile.name} deleted.`)) setEditing(null);
+        setEditing(null);
+        await run(() => api.deleteGym(editingProfile.id), `${editingProfile.name} deleted.`,
+          current => ({ ...current, profiles: current.profiles.filter(other => other.id !== editingProfile.id) }));
       }} />}
   </>;
 }

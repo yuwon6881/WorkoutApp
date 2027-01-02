@@ -1,4 +1,8 @@
+import type { ComponentProps } from 'react';
 import type { AppUpdate } from '../app/useAppUpdate';
+import { useQueueStatus } from '../app/useQueueStatus';
+import { useSaveIndicator } from '../app/useSaveIndicator';
+import type { SaveQueue } from '../lib/queue';
 import { useServerUpdating } from '../lib/viewReadScope';
 import { AppUpdateButton } from './AppUpdateButton';
 import { OfflineStatus } from './OfflineStatus';
@@ -26,4 +30,11 @@ export function ServerStatus({ offline, onRetry, saveState, update }: {
     </span>
     {update && !speaks && <AppUpdateButton update={update} />}
   </>;
+}
+
+/// The same, following the save queue by itself, so a save redraws this word and not the app around it.
+export function ShellServerStatus({ queue, ...shown }: { queue: SaveQueue } & Omit<ComponentProps<typeof ServerStatus>, 'saveState'>) {
+  const status = useQueueStatus(queue);
+  // Offline takes the save status's place: nothing is being saved meanwhile.
+  return <ServerStatus {...shown} saveState={useSaveIndicator(status) === 'hidden' ? null : status.state} />;
 }

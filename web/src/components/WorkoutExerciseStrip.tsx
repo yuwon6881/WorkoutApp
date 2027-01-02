@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { Exercise, SessionExercise } from '../types';
 import { Button } from './ui/Button';
@@ -55,6 +55,7 @@ export function WorkoutExerciseStrip({
   const completedBefore = useRef<Set<string> | null>(null);
   const popped = useRef(new Set<string>());
   const layout = supersetLayout(exercises);
+  const library = useMemo(() => new Map(catalog.map(item => [item.id, item])), [catalog]);
   const completedNow = new Set(exercises.filter(isComplete).map(exercise => exercise.id));
   for (const id of completedNow) if (completedBefore.current && !completedBefore.current.has(id)) popped.current.add(id);
   for (const id of popped.current) if (!completedNow.has(id)) popped.current.delete(id);
@@ -141,7 +142,7 @@ export function WorkoutExerciseStrip({
               onClick={() => onSelect(index)}
             >
               <span className="workout-strip-figure" aria-hidden="true">
-                <MuscleFill muscle={lineThumbMuscle(exercise.name, catalog.find(item => item.id === exercise.exerciseId))} progress={progress} />
+                <MuscleFill muscle={lineThumbMuscle(exercise.name, exercise.exerciseId ? library.get(exercise.exerciseId) : undefined)} progress={progress} />
                 {slot && <span className="workout-strip-position">{slot.group}{slot.position}</span>}
                 {completed && <span className="workout-strip-check"><Check size={11} strokeWidth={3.4} /></span>}
               </span>

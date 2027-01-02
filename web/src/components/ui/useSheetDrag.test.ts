@@ -20,6 +20,9 @@ vi.mock('react', async () => {
 vi.mock('../../lib/breakpoints', () => ({ windowTier: () => 'compact' }));
 vi.mock('../../lib/platform', () => ({ haptic: vi.fn() }));
 
+const drawn = { shift: null as number | null };
+vi.mock('./shiftOf', () => ({ shiftOf: () => drawn.shift }));
+
 import { useSheetDrag } from './useSheetDrag';
 
 function createDialog(reducedMotion = true) {
@@ -129,6 +132,52 @@ describe('useSheetDrag', () => {
     handlers.onPointerUp(pointer('pointerup', 260, 32, targetNode(true), 1));
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a sheet that is springing back from where it is drawn', () => {
+    const dialog = createDialog(false);
+    const handlers = mountHook(dialog, vi.fn(), false);
+    handlers.onPointerDown(pointer('pointerdown', 100, 0));
+    handlers.onPointerMove(pointer('pointermove', 160, 400));
+    handlers.onPointerUp(pointer('pointerup', 160, 800));
+    expect(dialog.style.transform).toBe('');
+
+    drawn.shift = 40;
+    handlers.onPointerDown(pointer('pointerdown', 100, 810));
+    handlers.onPointerMove(pointer('pointermove', 110, 826));
+    expect(dialog.style.transform).toBe('translateY(50px)');
+    drawn.shift = null;
+  });
+
+  it('takes back a sheet already on its way out', () => {
+    vi.useFakeTimers();
+    const dialog = createDialog(false);
+    const onDismiss = vi.fn();
+    const handlers = mountHook(dialog, onDismiss, false);
+    handlers.onPointerDown(pointer('pointerdown', 100, 0));
+    handlers.onPointerMove(pointer('pointermove', 300, 400));
+    handlers.onPointerUp(pointer('pointerup', 300, 800));
+    expect(dialog.style.transform).toBe('translateY(100%)');
+
+    drawn.shift = 260;
+    handlers.onPointerDown(pointer('pointerdown', 400, 810));
+    handlers.onPointerMove(pointer('pointermove', 406, 826));
+    vi.advanceTimersByTime(1000);
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(dialog.style.transform).toBe('translateY(266px)');
+    drawn.shift = null;
+  });
+
+  it('leaves a swipe across the sheet alone', () => {
+    const dialog = createDialog(true);
+    const onDismiss = vi.fn();
+    const handlers = mountHook(dialog, onDismiss);
+    handlers.onPointerDown({ ...pointer('pointerdown', 100, 0), clientX: 40 } as never);
+    handlers.onPointerMove({ ...pointer('pointermove', 104, 16), clientX: 70 } as never);
+    handlers.onPointerMove({ ...pointer('pointermove', 300, 32), clientX: 90 } as never);
+    handlers.onPointerUp({ ...pointer('pointerup', 300, 40), clientX: 90 } as never);
+    expect(dialog.style.transform).toBe('');
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   // The screen turning off mid-drag can end the touch without a pointerup. The next first touch,

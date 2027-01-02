@@ -274,7 +274,7 @@
   min-width: 0 !important;
   transition: background-color var(--motion-control) ease,
               border-color var(--motion-control) ease,
-              color var(--motion-control) ease !important;
+              color var(--motion-control) ease;
 }
 
 :root .import-exercise.iex-card .iex-add-set:hover:not(:disabled) {

@@ -187,15 +187,6 @@
   gap: 10px;
 }
 
-.setting-action-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-
 .setting-status {
   display: inline-flex;
   align-items: center;
@@ -356,15 +347,5 @@
   .setting-inline-controls {
     width: 100%;
     justify-content: flex-end;
-  }
-
-  .setting-action-controls {
-    width: 100%;
-  }
-
-  .setting-action-controls .button {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
   }
 }

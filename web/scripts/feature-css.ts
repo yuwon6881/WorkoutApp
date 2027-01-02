@@ -7,7 +7,7 @@ import { preprocessCSS, transformWithEsbuild, type Plugin, type ResolvedConfig }
 // cascade. One sheet, because a page used to wait for each of its twenty-odd files in turn, and every
 // file that arrived had the whole document's styles worked out again.
 const critical = new Set(['BottomNav.css', 'SideNav.css', 'Dashboard.css', 'History.css', 'ProgressPanels.css',
-  'TrainingCalendar.css', 'TrainingCalendarLayout.css', 'NextWorkoutHero.css', 'MuscleThumb.css',
+  'TrainingCalendar.css', 'NextWorkoutHero.css', 'MuscleThumb.css',
   // Imported by App.tsx, so they are part of the shell's own sheet.
   'NextWorkoutPlan.css', 'ProgramWeekCompletion.css', 'RenderWindow.css', 'ViewSkeleton.css', 'WorkoutFigure.css']);
 

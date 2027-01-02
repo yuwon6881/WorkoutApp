@@ -32,7 +32,8 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
   /// The day the open workout started from; it cannot be removed or moved while the workout is open.
   activeTemplateId: string | null;
   onBack: () => void;
-  onSaved: (name: string) => Promise<void> | void;
+  /** What the server saved, name and all. */
+  onSaved: (saved: Program) => void;
   onCustomExerciseCreated?: () => Promise<void>;
 }) {
   const [program, setProgram] = useState<Program | null>(null);
@@ -129,10 +130,10 @@ export function ProgramEditPage({ programId, exercises, activeTemplateId, onBack
       }
       const input = draftToProgramEdit(next, revision, known, requestId.current);
       unanswered.current = { input, dayLines: daysInOrder(next).map(day => day.lineId) };
-      await send(input);
+      const saved = await send(input);
       unanswered.current = null;
-      // Saved: a list that cannot refresh behind it is not a save that failed.
-      await Promise.resolve(onSaved(next.programName.trim())).catch(() => undefined);
+      // Saved: the lists catch up behind the page it came from.
+      onSaved(saved);
       onBack();
     } catch (failure) {
       if (!mayBeStored(failure)) unanswered.current = null;

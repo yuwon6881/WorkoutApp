@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Dumbbell, Plus } from 'lucide-react';
 import type { Exercise, LoggedSet, Session, Unit } from '../types';
 import type { FillProvenance } from '../lib/fillProvenance';
 import type { RestMode } from '../lib/restRange';
+import { publishTextScale } from '../lib/textScale';
 import { addedSessionExercise } from '../lib/workoutDraft';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
@@ -47,6 +48,7 @@ export function WorkoutEditor({
   const currentIndex = currentExercise ? draft.exercises.indexOf(currentExercise) : -1;
   const showingExercise = !recoveryConflict && !finishIntentAt && Boolean(currentExercise);
   // One exercise is a page: a sideways swipe anywhere on the workout moves to the neighbouring one.
+  useLayoutEffect(() => publishTextScale(), []);
   const { page, swipe } = useExercisePager({
     index: currentIndex,
     pageKey: currentExercise?.id,

@@ -18,7 +18,7 @@ const touchPointer = (): boolean => typeof window !== 'undefined' && typeof wind
 /// many locales offer only a comma, which a number input reads as no value at all, and a half-typed
 /// "62." must not be saved or overwritten mid-keystroke. A tap selects the prefilled load so a few
 /// digits replace it, and Done closes the keyboard.
-export function WorkoutLoadInput({ name, setName, ariaLabel, keypadLabel, unit, entry, value, next, rule, onRule, onChange, validate }: {
+export function WorkoutLoadInput({ name, setName, ariaLabel, keypadLabel, unit, entry, value, next, rule, onRule, onNext, onChange, validate }: {
   name: string;
   /** The set this load belongs to ("Squat set 1"). */
   setName: string;
@@ -32,6 +32,8 @@ export function WorkoutLoadInput({ name, setName, ariaLabel, keypadLabel, unit, 
   next: LoadStepper['next'];
   rule: string;
   onRule?: () => void;
+  /** Opens the set's reps once the weight is in. */
+  onNext?: () => void;
   onChange: (value: number | null) => void;
   validate: (value: number | null) => string | undefined;
 }) {
@@ -82,6 +84,7 @@ export function WorkoutLoadInput({ name, setName, ariaLabel, keypadLabel, unit, 
         inputMode={useKeypad ? 'none' : 'decimal'}
         enterKeyHint="done"
         autoComplete="off"
+        data-long={text.length + (entry === 'added' || entry === 'assistance' ? 1 : 0) > 5 || undefined}
         placeholder="—"
         value={text}
         onClick={() => { if (useKeypad) setKeypadOpen(true); }}
@@ -119,6 +122,7 @@ export function WorkoutLoadInput({ name, setName, ariaLabel, keypadLabel, unit, 
           onRule={onRule}
           validate={validate}
           onSave={commit}
+          onNext={onNext}
           onClose={() => {
             setKeypadOpen(false);
             // Leaving the field unfocused keeps the system keyboard from opening behind the sheet.

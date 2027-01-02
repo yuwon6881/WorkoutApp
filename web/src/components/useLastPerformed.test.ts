@@ -77,14 +77,20 @@ describe('useLastPerformedRead', () => {
     expect(afterError.map.size).toBe(0);
   });
 
-  it('ignores cached snapshots from another account or history generation', () => {
+  it('ignores another account and reads a newer history behind the list it last knew', async () => {
+    const spy = vi.spyOn(api, 'lastPerformed').mockResolvedValue([]);
     viewReadCache.set(`${currentScope}:last-performed`, 1, [{
       exerciseId: 'bench', weightKg: 100, reps: 8, durationSeconds: null, finishedAt: '2026-10-27T12:00:00Z'
     }]);
-    currentScope = '["acc-1",{"history":2}]';
+    currentScope = '["acc-2",{"history":2}]';
+    expect(renderHook(true)).toMatchObject({ settled: false, map: new Map() });
 
+    holders.length = 0;
+    currentScope = '["acc-1",{"history":2}]';
     const read = renderHook(true);
-    expect(read.settled).toBe(false);
-    expect(read.map.size).toBe(0);
+    expect(read.settled).toBe(true);
+    expect(read.map.get('bench')?.weightKg).toBe(100);
+    effectRunner?.();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

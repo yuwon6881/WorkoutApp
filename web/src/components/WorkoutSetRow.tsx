@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Pause, Trash2 } from 'lucide-react';
 import type { LoggedSet, Preferences, SessionExercise, SetPrescription } from '../types';
 import { defaultLoadStepKg, toDisplay } from '../lib/training';
@@ -7,7 +7,7 @@ import { setTarget } from '../lib/setTarget';
 import { percentagePrescription } from '../lib/oneRepMax';
 import { effortPatch, effortValue, loadIsEditable } from '../lib/workoutDraft';
 import { Button } from './ui/Button';
-import { RepsRirControl } from './ui/RepsRirControl';
+import { RepsRirControl, type RepsEntryHandle } from './ui/RepsRirControl';
 import { SetTypeSelect } from './ui/SetTypeSelect';
 import { SwipeableRow } from './ui/SwipeableRow';
 import { useWindowTier } from '../lib/breakpoints';
@@ -77,6 +77,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   const trackRir = useTrackRir();
   const [justLogged, setJustLogged] = useState(false);
   const [nudging, setNudging] = useState(false);
+  const reps = useRef<RepsEntryHandle>(null);
   // The marks normally clear when their animation ends; a backgrounded tab sends no animation
   // events, so they also expire, and the next log or nudge can play again.
   useEffect(() => {
@@ -156,6 +157,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
           next={loads.next}
           rule={describeLoad(stepKg, availableLoadsKg ?? null, unit)}
           onRule={onWeightSettings}
+          onNext={timed || set.done ? undefined : () => reps.current?.openInPlace()}
           validate={value => validateLoggedWeight(loads.toKg(value))}
           // Correcting a logged set keeps it logged; only the log button unlogs a set.
           onChange={value => editSet(ei, si, { weightKg: loads.toKg(value) })}
@@ -173,7 +175,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
           onChange={durationSeconds => editSet(ei, si, { durationSeconds })}
         />
       ) : (
-        <RepsRirControl name={`reps-${exercise.id}-${si}`} label={`${exercise.name} set ${si + 1}`}
+        <RepsRirControl ref={reps} name={`reps-${exercise.id}-${si}`} label={`${exercise.name} set ${si + 1}`}
           hint={target.reps && target.reps !== '—' ? target.reps : null} targetRir={trackRir && !warmup && !unplanned ? plannedRirChoices(plan) : []}
           reps={set.reps} rir={effortValue(set)} trackRir={trackRir}
           onChange={(reps, rir) => editSet(ei, si, { reps, ...(trackRir ? effortPatch(rir) : {}) })} />

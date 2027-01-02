@@ -18,7 +18,7 @@ export class ApiError extends Error {
 
 const UNREACHABLE = 'Can\'t reach the server. Try again shortly.';
 
-const requestTimeout = (path: string) => path.startsWith('/api/ai/') ? 120000 : path === '/api/integrations/google-health' ? 15000 : 20000;
+const requestTimeout = (path: string) => path === '/api/integrations/google-health' ? 15000 : 20000;
 const readPriority = (path: string) => path.startsWith('/api/bootstrap') || path.startsWith('/api/auth/') ? 0
   : path.startsWith('/api/integrations/') || path.startsWith('/api/notifications/') ? 2 : 1;
 
@@ -169,7 +169,8 @@ export const api = {
   createProgramFromEditor: (draft: ProgramEditorDocument, idempotencyId: string) => call<Program>('/api/programs/from-editor', 'POST', { draft, idempotencyId }),
   templates: () => call<Template[]>('/api/templates'),
   getTemplate: (id: string, signal?: AbortSignal) => call<Template>(`/api/templates/${id}`, 'GET', undefined, signal),
-  startPreview: (id: string, signal?: AbortSignal) => call<StartPreviewExercise[]>(`/api/templates/${id}/start-preview`, 'GET', undefined, signal),
+  /// `glance` is Overview's: it takes what is already known of Nutrition rather than wait for it.
+  startPreview: (id: string, signal?: AbortSignal, glance = false) => call<StartPreviewExercise[]>(`/api/templates/${id}/start-preview${glance ? '?glance=true' : ''}`, 'GET', undefined, signal),
   prepareWorkout: (id: string, signal?: AbortSignal) => call<import('./preparedWorkout').PreparedWorkout>(`/api/workouts/prepare/${id}`, 'POST', undefined, signal),
   startPreparedWorkout: (id: string, startedAt: string, unansweredStart?: string) =>
     call<Session>(`/api/workouts/prepared/${id}/start`, 'POST', { startedAt, unansweredStart }),

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Exercise, LoggedSet, Preferences, RestMutationInput, Session, SessionRest } from '../types';
 import { api } from '../lib/api';
-import type { SaveQueue } from '../lib/queue';
+import type { QueueStatus, SaveQueue } from '../lib/queue';
 import { completedSets, plannedSets } from '../lib/training';
 import { withLoggedSetEdit } from '../lib/liveAdjustment';
 import { useAimedDraft } from './useAimedDraft';
@@ -108,7 +108,7 @@ export function Workout({
   const [activeIndex, setActiveIndex] = useState(() => initialActiveIndex(session, recovery));
   const [finishIntentAt, setFinishIntentAt] = useState(() => recovery?.operations.find(operation => operation.type === 'finish')?.finishedAt ?? null);
   const [localStatus, setLocalStatus] = useState('');
-  const [queueStatus, setQueueStatus] = useState(queue.current);
+  const [startRefusal, setStartRefusal] = useState<QueueStatus | null>(null);
   const [recoveryConflict, setRecoveryConflict] = useState(recovery?.conflict ?? false);
   useStopwatchRecovery(accountId, session.id, recovery, draft, setLocalStatus);
 
@@ -145,13 +145,13 @@ export function Workout({
   });
 
   useEffect(() => queue.subscribe(status => {
-    setQueueStatus(status);
-    if (recovery?.pendingStart && status.state === 'failed') setLocalStatus(status.message);
+    const refused = recovery?.pendingStart && status.state === 'failed';
+    setStartRefusal(refused ? status : null);
+    if (refused) setLocalStatus(status.message);
     if (status.state === 'offline' && (recovery?.pendingStart || recovery?.operations.length))
       setLocalStatus('Saved on this device. Waiting for a connection to sync.');
   }), [queue, recovery?.pendingStart, recovery?.operations.length]);
 
-  const startRefusal = recovery?.pendingStart && queueStatus.state === 'failed' ? queueStatus : null;
   const retryPendingStart = () => { setError(''); setLocalStatus('Retrying sync…'); queue.dismissFailure('workout'); queue.push('workout', drain); };
 
   async function change(
@@ -311,7 +311,7 @@ export function Workout({
     const persist = () => editSet(ei, si, patch, restMutation, restState, expectedDraft);
     let saved: boolean;
     if (shouldRest) {
-      restTimer.primeSound();
+      restTimer.primeRestSound();
       saved = await startRestAfterSetIsDurable(persist, () => {
         if (setGeneration.get(set.id) === generation) restTimer.start(restSeconds, plannedGen, set.id);
       });

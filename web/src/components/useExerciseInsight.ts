@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ExerciseInsight } from '../types';
 import { api } from '../lib/api';
-import { viewReadCache } from '../lib/viewReadCache';
+import { forgetClearedHistory } from '../lib/historyReads';
 import { useCachedViewRead } from './useCachedViewRead';
 
 export function useExerciseInsight(exerciseId: string, onChanged?: () => Promise<void> | void) {
@@ -17,7 +17,7 @@ export function useExerciseInsight(exerciseId: string, onChanged?: () => Promise
   async function historyCleared() {
     held.current = null;
     // Invalidate every range even before the shell's changed generation arrives.
-    viewReadCache.reset();
+    forgetClearedHistory();
     read.update(() => undefined);
     await onChanged?.();
     await read.refresh();

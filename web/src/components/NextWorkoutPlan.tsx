@@ -1,4 +1,4 @@
-import { useContext, useMemo } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { Bootstrap, Template } from '../types';
 import { api } from '../lib/api';
 import { templateToDraft } from '../lib/activeSlot';
@@ -6,6 +6,7 @@ import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { nextWorkoutPlan } from '../lib/nextWorkoutPlan';
 import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
+import { useWindowTier } from '../lib/breakpoints';
 import { viewReadCache } from '../lib/viewReadCache';
 import { useServerOffline, useViewReadScope } from '../lib/viewReadScope';
 import { MuscleThumb } from './MuscleThumb';
@@ -14,6 +15,11 @@ import { useCachedViewRead } from './useCachedViewRead';
 import './NextWorkoutPlan.css';
 
 const SHOWN = 5;
+/** On a phone three leave Start on screen under them, and two on a short one; the page's placeholder
+    (skeletons.css) draws the same. */
+const SHOWN_COMPACT = 3;
+const SHOWN_SHORT = 2;
+const shortPhone = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-height: 700px)').matches);
 
 /// "87.5 kg" with the number set large and its unit small; a load in words ("75%") stays whole.
 function PlanLoad({ load }: { load: string }) {
@@ -33,6 +39,8 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
   unconfirmed?: boolean;
 }) {
   const confirmed = !unconfirmed;
+  const [short] = useState(shortPhone);
+  const shown = useWindowTier() !== 'compact' ? SHOWN : short ? SHOWN_SHORT : SHOWN_COMPACT;
   const offline = useServerOffline();
   const scope = useViewReadScope();
   const { gym } = useContext(GymAvailabilityContext);
@@ -48,7 +56,7 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
   const previewRead = useCachedViewRead<StartPreviewExercise[]>(
     previewKey,
     1,
-    signal => api.startPreview(templateId, signal),
+    signal => api.startPreview(templateId, signal, true),
     confirmed
   );
   const cachedTemplate = unconfirmed && scope
@@ -67,8 +75,8 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
   const plan = useMemo(() => {
     if (!template || (!loadsSettled && confirmed)) return null;
     const loads = previewValue ? dayPreviewLoads(templateToDraft(template), previewValue, data.exercises, data.preferences.unit) : undefined;
-    return nextWorkoutPlan(template, loads, data.preferences.restSeconds ?? 90, data.exercises, SHOWN);
-  }, [template, loadsSettled, confirmed, previewValue, data.exercises, data.preferences.unit, data.preferences.restSeconds]);
+    return nextWorkoutPlan(template, loads, data.preferences.restSeconds ?? 90, data.exercises, shown);
+  }, [shown, template, loadsSettled, confirmed, previewValue, data.exercises, data.preferences.unit, data.preferences.restSeconds]);
 
   // Rows are reserved while the plan is read, so the hero does not grow under the reader. They follow
   // the page placeholder's own rows, so they stay put while the text around them fades in (motion.css).
@@ -76,7 +84,7 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
     <div className="hero-plan is-placeholder" aria-hidden="true">
       <Skeleton className="hero-plan-skeleton-line" />
       <div className="hero-plan-list">
-        {Array.from({ length: Math.min(SHOWN, Math.max(1, expected)) }, (_, row) => (
+        {Array.from({ length: Math.min(shown, Math.max(1, expected)) }, (_, row) => (
           <div key={row} className="hero-plan-row"><Skeleton className="hero-plan-skeleton-thumb" /><Skeleton className="hero-plan-skeleton-row" /></div>
         ))}
       </div>

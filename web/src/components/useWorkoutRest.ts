@@ -62,7 +62,7 @@ export function useWorkoutRest({
 
     if (action === 'start') {
       const s = seconds ?? defaultRestSeconds;
-      restTimer.primeSound();
+      restTimer.primeRestSound();
       restTimer.start(s, gen);
       const deadlineUtc = new Date(toServerTime(restTimer.current.endsAt)).toISOString();
       mutation = { revision: revision.current, action: 'start', seconds: s, generation: gen, occurredAt };
@@ -77,7 +77,7 @@ export function useWorkoutRest({
     } else if (action === 'extend' || action === 'shorten') {
       const s = seconds ?? 15;
       if (action === 'extend') {
-        restTimer.primeSound();
+        restTimer.primeRestSound();
         restTimer.extend(s, gen);
       } else {
         restTimer.shorten(s, gen);

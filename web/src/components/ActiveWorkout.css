@@ -251,7 +251,12 @@
   flex: 0 0 auto;
   border-top: 1px solid var(--border);
   background: var(--surface);
-  animation: footer-rise 320ms cubic-bezier(.32, .72, 0, 1);
+  animation: footer-rise 320ms var(--motion-glide);
+}
+
+/* While a note is typed the keyboard leaves half the screen; the exercises and the next set wait. */
+@media (max-width: 639px) {
+  html[data-keyboard='open'] .modal.workout-sheet :is(.workout-footer, .workout-exercise-strip-container) { display: none; }
 }
 
 .workout-footer-actions {
@@ -292,6 +297,7 @@
 /* A personal best stands over the workout's name and clock for a few seconds (WorkoutCelebration.tsx).
    It is as tall as the header row, so a title that wraps on a narrow phone still covers what is behind it. */
 @keyframes celebration-in { 0% { opacity: 0; transform: translateY(-8px); } 100% { opacity: 1; transform: none; } }
+@keyframes celebration-out { to { opacity: 0; transform: translateY(-8px); } }
 /* Nested so it outranks .swipe-dismiss's position: relative whichever stylesheet loads last. */
 .workout-celebration-place .workout-celebration-dismiss { position: absolute; z-index: 1; inset: 50% 0 auto; transform: translateY(-50%); }
 .workout-celebration {
@@ -302,6 +308,8 @@
   background: var(--surface);
   animation: celebration-in 240ms var(--motion-ease);
 }
+/* Its time over, it goes the way it came and the workout's name stands there again. */
+.workout-celebration[data-leaving] { animation: celebration-out var(--motion-exit) ease-in forwards; }
 .workout-celebration-icon {
   display: grid;
   place-items: center;

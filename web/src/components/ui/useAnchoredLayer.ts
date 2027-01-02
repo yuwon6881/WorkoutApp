@@ -3,6 +3,8 @@ import { restingBox } from '../../lib/restingBox';
 
 export type AnchoredLayerOptions = {
   open: boolean;
+  /** Drawn as a bottom sheet instead, which the stylesheet places: nothing is measured or watched. */
+  sheet?: boolean;
   triggerRef: RefObject<HTMLElement | null>;
   layerRef: RefObject<HTMLElement | null>;
   align?: 'start' | 'end';
@@ -153,6 +155,7 @@ export function computeAnchoredLayerStyle({
 
 export function useAnchoredLayer({
   open,
+  sheet = false,
   triggerRef,
   layerRef,
   align = 'start',
@@ -255,7 +258,7 @@ export function useAnchoredLayer({
   }, [open, triggerRef]);
 
   useLayoutEffect(() => {
-    if (!open || !portalTarget) return;
+    if (!open || !portalTarget || sheet) return;
     positionLayer();
     // What moves inside the layer (its own list scrolling, a row's hover) leaves the trigger in place.
     const handleMove = (event: Event) => {
@@ -273,7 +276,7 @@ export function useAnchoredLayer({
       document.removeEventListener('animationend', handleMove, true);
       document.removeEventListener('transitionend', handleMove, true);
     };
-  }, [open, portalTarget, positionLayer, layerRef, ...dependencies]);
+  }, [open, sheet, portalTarget, positionLayer, layerRef, ...dependencies]);
 
   return { portalTarget, style: open ? (style ?? HIDDEN_LAYER_STYLE) : null, positionLayer };
 }

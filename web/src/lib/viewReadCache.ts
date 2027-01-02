@@ -1,4 +1,4 @@
-import { indexedDbReadCache, READ_CACHE_MAX_ENTRIES, type ReadCachePersistence } from './persistentReadCache';
+import { indexedDbReadCache, READ_CACHE_MAX_ENTRIES, type ReadCachePersistence, type StoredReadEntry } from './persistentReadCache';
 
 export type ReadCacheSnapshot<T = unknown> = {
   version: unknown;
@@ -144,7 +144,7 @@ export class ViewReadCache {
     if (this.activeAccountId === accountId && this.hydratePromise) return this.hydratePromise;
 
     this.activeAccountId = accountId;
-    const promise = this.persistence.loadAccount(accountId).then(entries => {
+    const take = (entries: StoredReadEntry[]) => {
       if (this.activeAccountId !== accountId) return;
       // Load oldest first so newest entries win in logical-key fallback and LRU order.
       const ordered = [...entries].sort((a, b) => a.savedAt - b.savedAt);
@@ -167,8 +167,11 @@ export class ViewReadCache {
       }
       while (this.values.size > READ_CACHE_MAX_ENTRIES) this.values.delete(this.values.keys().next().value!);
       while (this.byLogicalKey.size > READ_CACHE_MAX_ENTRIES) this.byLogicalKey.delete(this.byLogicalKey.keys().next().value!);
-      this.hydratedAccountId = accountId;
       if (changed) this.notify();
+    };
+    const promise = this.persistence.loadAccount(accountId, undefined, take).then(entries => {
+      take(entries);
+      if (this.activeAccountId === accountId) this.hydratedAccountId = accountId;
     }).catch(() => {
       if (this.activeAccountId === accountId) this.hydratedAccountId = accountId;
     }).finally(() => {
@@ -190,6 +193,23 @@ export class ViewReadCache {
   private notify() {
     this.revision++;
     for (const listener of this.listeners) listener();
+  }
+
+  /** Goes over every saved read by its name without the account: the same value keeps it, another replaces it,
+      and undefined forgets it, on this device too. */
+  rewrite(change: (name: string, value: unknown) => unknown) {
+    const gone = (key: string, value: unknown) => {
+      const parsed = parseReadCacheKey(key);
+      return parsed ? change(parsed.logicalKey.slice(parsed.accountId.length + 1), value) : value;
+    };
+    for (const held of [this.values, this.byLogicalKey]) for (const [key, snapshot] of [...held]) {
+      const value = gone(key, snapshot.value);
+      if (value === snapshot.value) continue;
+      if (value === undefined) held.delete(key);
+      else held.set(key, { ...snapshot, value });
+    }
+    if (this.activeAccountId) void this.persistence.rewrite(this.activeAccountId, gone);
+    this.notify();
   }
 
   reset(options?: { accountId?: string; clearDisk?: boolean }) {

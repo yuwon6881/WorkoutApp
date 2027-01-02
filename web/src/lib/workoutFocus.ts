@@ -1,5 +1,4 @@
 import type { Session } from '../types';
-import { firstOpenExercise } from './workoutLogging';
 
 /** Sentinel timestamp sent to `/active/version` before either device has stamped a focus selection. */
 export const FOCUS_EPOCH = '1970-01-01T00:00:00.000Z';
@@ -24,6 +23,12 @@ export function isNewerFocus(candidateAt: string | null | undefined, currentAt: 
 export function exerciseIndexById(session: Session, exerciseId: string | null | undefined): number {
   if (!exerciseId) return -1;
   return session.exercises.findIndex(exercise => exercise.id === exerciseId);
+}
+
+/** A workout opens on the first exercise with a set still to log, or the first one when all are done. */
+export function firstOpenExercise(session: Session): number {
+  const open = session.exercises.findIndex(exercise => exercise.sets.some(set => !set.done));
+  return open >= 0 ? open : 0;
 }
 
 export function resolveSessionFocus(session: Session): { activeIndex: number; activeExerciseUpdatedAt: string | null } {

@@ -1,9 +1,11 @@
+import { useLayoutEffect, useRef } from 'react';
 import { ChevronUp, Pause, Play, Timer } from 'lucide-react';
 import { useVisibleClock } from '../lib/useVisibleClock';
 import type { RestState } from '../lib/restTimer';
 import type { Session } from '../types';
 import { showClock } from '../lib/training';
 import { Button } from './ui/Button';
+import { barLeavesWithMotion } from './ui/modalExit';
 import { WorkoutElapsed } from './WorkoutElapsed';
 
 /// The minimized workout: a slim bar above the navigation, like a music app's mini player. It keeps
@@ -16,8 +18,13 @@ export function ResumeWorkoutButton({ session, rest, onResume }: { session: Sess
   const sets = session.exercises.flatMap(exercise => exercise.sets).filter(set => !set.warmup);
   const done = sets.filter(set => set.done).length;
   const paused = Boolean(session.pausedAt);
+  const bar = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    return () => barLeavesWithMotion(element);
+  }, []);
   return (
-    <Button className={`resume-workout ${remaining > 0 ? 'resting' : ''}`.trim()} variant="secondary" aria-label={`Resume ${session.name}`} onClick={onResume}>
+    <Button ref={bar} className={`resume-workout ${remaining > 0 ? 'resting' : ''}`.trim()} variant="secondary" aria-label={`Resume ${session.name}`} onClick={onResume}>
       <span className="resume-icon" aria-hidden="true">
         {remaining > 0 ? <Timer size={19} /> : paused ? <Pause size={18} /> : <Play size={18} fill="currentColor" />}
       </span>

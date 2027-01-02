@@ -33,7 +33,7 @@ public sealed class NutritionContextService(AppDb db, IHttpClientFactory clients
 
     private TimeSpan FreshWindow => TimeSpan.FromHours(Math.Clamp(config.GetValue<double?>("Integrations:NutritionContextFreshHours") ?? 6, 0, 168));
 
-    public async Task<NutritionContextResult> Get(CancellationToken ct, TimeSpan? deadline = null, bool forceLive = false)
+    public async Task<NutritionContextResult> Get(CancellationToken ct, TimeSpan? deadline = null, bool forceLive = false, bool savedOnly = false)
     {
         var cached = await db.NutritionContexts.AsNoTracking().SingleOrDefaultAsync(ct);
         var now = DateTime.UtcNow;
@@ -45,7 +45,7 @@ public sealed class NutritionContextService(AppDb db, IHttpClientFactory clients
         if (connected && !forceLive && freshWindow > TimeSpan.Zero
             && cached?.LastSuccessAt is { } success && now - success <= freshWindow)
             return FromCache(cached, now, null);
-        if (connected && !string.IsNullOrWhiteSpace(url))
+        if (connected && !savedOnly && !string.IsNullOrWhiteSpace(url))
         {
             try
             {

@@ -56,6 +56,7 @@ export function MenuButton({
   const sheet = usePickerSheet(open, () => setOpen(false));
   const { portalTarget, style } = useAnchoredLayer({
     open,
+    sheet,
     triggerRef,
     layerRef: menuRef,
     align,

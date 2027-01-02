@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, CirclePlay, ChevronRight, Play, SkipForward } from 'lucide-react';
-import type { Exercise, ProgramDraft, ProgramProgressDay, ProgramSummary, Session, Unit } from '../types';
+import type { Exercise, Program, ProgramDraft, ProgramProgressDay, ProgramSummary, Session, Unit } from '../types';
 import { loadSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
 import { prefetchView } from '../app/lazyViews';
 import { ApiError, api } from '../lib/api';
@@ -23,6 +23,7 @@ export function ProgramWeekChecklist({
   unit,
   onStart,
   onChanged,
+  onSaved,
   onSession,
   hasActiveWorkout,
   activeTemplateId = null,
@@ -34,6 +35,8 @@ export function ProgramWeekChecklist({
   unit: Unit;
   onStart: (templateId: string) => void;
   onChanged: () => Promise<void>;
+  /** Shows what the server answered to a day passed or skipped, before the lists are read again. */
+  onSaved: (program: Program) => void;
   /** Opens a finished workout's review; a completed day with a session opens that instead of its plan. */
   onSession?: (session: Session) => void;
   hasActiveWorkout: boolean;
@@ -92,33 +95,23 @@ export function ProgramWeekChecklist({
     });
   }, [program.progress]);
 
-  async function passRest(day: ProgramProgressDay) {
-    if (!progress || actionsBusy || progress.runId === 'optimistic' || !day.isRestDay || !program.active || day.status !== 'pending' || hasActiveWorkout) return;
+  /** The day reads as passed from the press on; a refusal puts it back and says why. */
+  async function pass(day: ProgramProgressDay) {
+    if (!progress || actionsBusy || progress.runId === 'optimistic' || !program.active || day.status !== 'pending' || hasActiveWorkout) return;
     setOptimisticPassed(prev => new Set(prev).add(day.templateId));
     setBusyDay(day.templateId);
     setError('');
     try {
-      await api.passProgramRestDay(program.id, day.templateId, programDayActionInput(program));
-      await onChanged();
+      const send = day.isRestDay ? api.passProgramRestDay : api.skipProgramWorkout;
+      onSaved(await send(program.id, day.templateId, programDayActionInput(program)));
+      void onChanged().catch(() => undefined);
     } catch (failure) {
       setOptimisticPassed(prev => {
         const next = new Set(prev);
         next.delete(day.templateId);
         return next;
       });
-      setError(failure instanceof ApiError ? failure.message : failure instanceof Error ? failure.message : 'Could not update this rest day.');
-    } finally { setBusyDay(null); }
-  }
-
-  async function skipWorkout(day: ProgramProgressDay) {
-    if (!progress || actionsBusy || progress.runId === 'optimistic' || day.isRestDay || !program.active || day.status !== 'pending' || hasActiveWorkout) return;
-    setBusyDay(day.templateId);
-    setError('');
-    try {
-      await api.skipProgramWorkout(program.id, day.templateId, programDayActionInput(program));
-      await onChanged();
-    } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : failure instanceof Error ? failure.message : 'Could not skip this workout.');
+      setError(failure instanceof ApiError ? failure.message : failure instanceof Error ? failure.message : day.isRestDay ? 'Could not update this rest day.' : 'Could not skip this workout.');
     } finally { setBusyDay(null); }
   }
 
@@ -161,7 +154,7 @@ export function ProgramWeekChecklist({
                   disabled={!program.active || actionsBusy || progress.runId === 'optimistic' || busyDay !== null || hasActiveWorkout}
                   aria-label={`${info.name}: ${passed ? 'Rest day passed' : 'Rest day'}${!passed ? ', mark rest day passed' : ''}`}
                   onClick={passed ? e => e.preventDefault() : undefined}
-                  onChange={passed ? undefined : () => void passRest(day)}
+                  onChange={passed ? undefined : () => void pass(day)}
                 />
                 {/* The box is drawn as the workout rows' marker so every row's tick lines up. */}
                 <span className={`program-day-marker ${passed ? 'completed' : ''}`.trim()} aria-hidden="true">
@@ -178,7 +171,7 @@ export function ProgramWeekChecklist({
             </div>;
           }
 
-          const state = dayRowState(day, nextDayId, runningDayId);
+          const state = dayRowState(optimisticPassed.has(day.templateId) ? { ...day, status: 'skipped' } : day, nextDayId, runningDayId);
           return <div
             className={`program-week-day exercise-day ${passed ? 'passed' : ''} ${state === 'next' ? 'next' : ''} ${state === 'in-progress' ? 'in-progress' : ''}`.replace(/\s+/g, ' ').trim()}
             key={day.templateId}
@@ -238,7 +231,7 @@ export function ProgramWeekChecklist({
               <MenuItem disabled={actionsBusy || progress?.runId === 'optimistic' || hasActiveWorkout || busyDay !== null} onClick={() => {
                 const target = openDay;
                 closeModal();
-                void skipWorkout(target);
+                void pass(target);
               }}>
                 <SkipForward size={14} />Skip this workout day
               </MenuItem>

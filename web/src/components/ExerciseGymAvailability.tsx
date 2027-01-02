@@ -28,8 +28,10 @@ export function ExerciseGymAvailability({ exerciseId, requires }: { exerciseId: 
     setSaving(next);
     setError('');
     try {
-      await apply!(await api.updateGym(profile.id, { name: profile.name, missingEquipment: profile.missingEquipment,
-        exerciseOverrides: override ? { ...rest, [exerciseId]: override } : rest, revision: profile.revision }));
+      const saved = await api.updateGym(profile.id, { name: profile.name, missingEquipment: profile.missingEquipment,
+        exerciseOverrides: override ? { ...rest, [exerciseId]: override } : rest, revision: profile.revision });
+      // The gym it hands on shows at once; what depends on it is read again behind this switch.
+      void apply!(saved).catch(() => undefined);
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'This choice was not saved. Please retry.');
       // The gym changed elsewhere: take its current revision so the next choice can save.

@@ -48,7 +48,7 @@ interface BoundaryState {
   detail: string | null;
 }
 
-export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?: boolean; preserveWorkout?: boolean }, BoundaryState> {
+export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?: boolean; preserveWorkout?: () => boolean }, BoundaryState> {
   state: BoundaryState = { failed: false, reloading: false, stale: false, detail: null };
 
   static getDerivedStateFromError(error: Error): BoundaryState {
@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; inlineView?:
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    if (!this.props.preserveWorkout && isStaleVersionError(error) && reloadOnceForNewVersion()) return;
+    if (!this.props.preserveWorkout?.() && isStaleVersionError(error) && reloadOnceForNewVersion()) return;
     console.error(error, info.componentStack);
   }
 

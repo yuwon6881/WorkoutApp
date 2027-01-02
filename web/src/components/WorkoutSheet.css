@@ -37,6 +37,17 @@
   }
 }
 
+/* A phone on its side: the sheet takes the whole height, and its rows give theirs to the sets. */
+@media (min-width: 640px) and (max-height: 500px) {
+  .modal.workout-sheet { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .modal.workout-sheet .workout-body { padding-block: 8px 20px; }
+  .modal.workout-sheet .workout-top-status-bar { gap: 4px; padding-top: 2px; }
+  .modal.workout-sheet .workout-top-row { min-height: 44px; }
+  .modal.workout-sheet .workout-exercise-strip { padding-block: 0 8px; }
+  .modal.workout-sheet .workout-active-exercise { gap: 6px; }
+  .modal.workout-sheet .workout-active-figure { display: none; }
+}
+
 /* Arriving and leaving. A phone sheet rises from the bottom edge it is anchored to and settles
    without overshoot, the way a minimized player expands; wider layouts lift the dialog into
    place. Leaving is the same path reversed, a little quicker, and takes no taps on the way out. */
@@ -47,8 +58,8 @@
 @keyframes workout-backdrop-in { from { opacity: 0; } }
 @keyframes workout-backdrop-out { to { opacity: 0; } }
 
-.modal.workout-sheet[open] { animation: workout-sheet-lift 300ms var(--motion-ease); }
-.modal.workout-sheet[open]::backdrop { animation: workout-backdrop-in 300ms ease; }
+.modal.workout-sheet[open] { animation: workout-sheet-lift var(--motion-panel) var(--motion-ease); }
+.modal.workout-sheet[open]::backdrop { animation: workout-backdrop-in var(--motion-panel) ease; }
 .modal.workout-sheet[open][data-leaving] {
   animation: workout-sheet-drop 200ms cubic-bezier(.4, 0, 1, 1) forwards;
   pointer-events: none;
@@ -56,9 +67,9 @@
 .modal.workout-sheet[open][data-leaving]::backdrop { animation: workout-backdrop-out 200ms ease forwards; }
 
 @media (max-width: 639px) {
-  .modal.workout-sheet[open] { animation: workout-sheet-rise 440ms cubic-bezier(.32, .72, 0, 1); }
-  .modal.workout-sheet[open][data-leaving] { animation: workout-sheet-fall 280ms cubic-bezier(.4, 0, .9, .6) forwards; }
-  .modal.workout-sheet[open][data-leaving]::backdrop { animation-duration: 280ms; }
+  .modal.workout-sheet[open] { animation: workout-sheet-rise var(--motion-sheet) var(--motion-glide); }
+  .modal.workout-sheet[open][data-leaving] { animation: workout-sheet-fall var(--motion-sheet-exit) cubic-bezier(.4, 0, .9, .6) forwards; }
+  .modal.workout-sheet[open][data-leaving]::backdrop { animation-duration: var(--motion-sheet-exit); }
 }
 
 /* The real workout replaces the stand-in inside the same open dialog, so the rise already under way

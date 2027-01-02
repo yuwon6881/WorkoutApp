@@ -3,13 +3,15 @@ import type { Bootstrap, Session } from '../types';
 import { ApiError, api } from '../lib/api';
 import { restTimer } from '../lib/restTimer';
 import { getWorkoutPushDeviceId } from '../lib/push/firebaseMessaging';
-import { setHapticsEnabled } from '../lib/platform';
+import { isFirebasePushConfigured } from '../lib/push/firebaseConfig';
+import { hasNativeWorkoutStore, setHapticsEnabled } from '../lib/platform';
 import { useRestAlertDelivery } from './useRestAlertDelivery';
 import { restAlertCancelNeeded, restAlertPushKey, type RestAlertPushAttempt } from '../lib/restAlertDelivery';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 import { hasPendingRest } from '../lib/workoutRecoveryLock';
 import { serverClockOffset, subscribeServerClock, toDeviceTime, toServerTime } from '../lib/serverClock';
-import { firstOpenExercise, nextUpText } from '../lib/workoutLogging';
+import { nextUpText } from '../lib/workoutLogging';
+import { firstOpenExercise } from '../lib/workoutFocus';
 import type { AppState } from './useApp';
 
 type TimerApp = Pick<AppState, 'data' | 'recovery' | 'devicePreferences' | 'loading' | 'unconfirmed' | 'signedOut'>;
@@ -61,6 +63,8 @@ export function useShellRestTimer({ app, recoverySession, setToast }: {
   const pushDesired = useRef<{ accountId: string; sessionId: string; generation: string; deviceId: string } | null>(null);
   const pushAttempt = useRef<RestAlertPushAttempt | null>(null);
   const pushWork = useRef<Promise<void>>(Promise.resolve());
+  /** The account and device the server has no closed-app alerts for, so each rest does not ask again. */
+  const pushNotSetUp = useRef('');
   const localRestPending = recovery !== null && hasPendingRest(recovery);
   const committedRest = localRestPending ? recovery?.rest : undefined;
   useEffect(() => {
@@ -115,15 +119,16 @@ export function useShellRestTimer({ app, recoverySession, setToast }: {
       lastWakeAt = now;
       setPushWakeVersion(version => version + 1);
     };
+    const changed = () => { pushNotSetUp.current = ''; lastWakeAt = 0; retry(); };
     window.addEventListener('online', retry);
     window.addEventListener('focus', retry);
     document.addEventListener('visibilitychange', retry);
-    window.addEventListener('workout-rest-push-changed', retry);
+    window.addEventListener('workout-rest-push-changed', changed);
     return () => {
       window.removeEventListener('online', retry);
       window.removeEventListener('focus', retry);
       document.removeEventListener('visibilitychange', retry);
-      window.removeEventListener('workout-rest-push-changed', retry);
+      window.removeEventListener('workout-rest-push-changed', changed);
     };
   }, []);
   useEffect(() => {
@@ -162,7 +167,9 @@ export function useShellRestTimer({ app, recoverySession, setToast }: {
       return next;
     };
     const deviceId = getWorkoutPushDeviceId();
-    const running = timerNotifications && Boolean(timerAccountId) && Boolean(timerSessionId) &&
+    // The Android app keeps its own alarm, and a site without push has no device to tell.
+    const running = !hasNativeWorkoutStore() && isFirebasePushConfigured() && pushNotSetUp.current !== `${timerAccountId}:${deviceId}` &&
+      timerNotifications && Boolean(timerAccountId) && Boolean(timerSessionId) &&
       Boolean(deviceId) && typeof Notification !== 'undefined' && Notification.permission === 'granted' &&
       restState.endsAt > Date.now() && !restState.announced && Boolean(restState.generation) && navigator.onLine;
 
@@ -201,6 +208,7 @@ export function useShellRestTimer({ app, recoverySession, setToast }: {
         if (!status.configured || !status.registered) {
           // No schedule request was sent, so the server holds no alert for this rest.
           pushAttempt.current = { key, inFlight: false, confirmed: false, unscheduled: true };
+          pushNotSetUp.current = `${next.accountId}:${deviceId}`;
           return;
         }
         if (pushDesired.current?.generation !== next.generation) return;

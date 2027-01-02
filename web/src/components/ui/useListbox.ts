@@ -29,8 +29,10 @@ export function useListbox({ labels, selectedIndex, disabled, maxHeight, onChoos
   const typed = useRef(createTypeahead());
   const id = useId();
 
+  const sheet = usePickerSheet(open, () => close());
   const { portalTarget, style } = useAnchoredLayer({
     open,
+    sheet,
     triggerRef,
     layerRef: panelRef,
     matchTriggerWidth: true,
@@ -40,7 +42,6 @@ export function useListbox({ labels, selectedIndex, disabled, maxHeight, onChoos
     offset: 6,
     dependencies: [labels.length]
   });
-  const sheet = usePickerSheet(open, () => close());
   const placed = Boolean(portalTarget) && (sheet || style?.visibility !== 'hidden');
 
   const show = (viaKeyboard: boolean) => {

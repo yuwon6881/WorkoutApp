@@ -195,6 +195,10 @@ test('the workout and its pop-ups', async ({ page }) => {
   const inSheet = (page: Page, name: string | RegExp) => page.locator('dialog.workout-sheet').getByRole('button', { name, exact: typeof name === 'string' });
   const actions = menu(new RegExp(`^Actions for ${firstLift}`));
   try {
+    for (let attempt = 0; wanted.test('Reopened in a workout') && attempt < tries; attempt++) {
+      report.add('Reopened in a workout', await timeColdStart(page, '/', { kind: 'dialog', name: 'Saved workout', has: '.set-log-checkbox' }));
+      await page.waitForTimeout(1500);
+    }
     for (let attempt = 0; wanted.test('Resume workout') && attempt < tries; attempt++) {
       await restart(page); await sheet(page);
       for (const visit of ['first', 'again']) {

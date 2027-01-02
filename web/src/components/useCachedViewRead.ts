@@ -4,8 +4,8 @@ import { useViewReadCanFetch, useViewReadScope } from '../lib/viewReadScope';
 import { replacingShown } from '../lib/serverWait';
 
 /** A changed account/generation cannot render or publish an older request, including one that
- * finishes after cancellation. Cached responses hydrate from the account-scoped read cache
- * and silently revalidate when online and confirmed. */
+ * finishes after cancellation. The account's last saved copy shows at once, also when a newer
+ * one is known to exist, and is read again behind it whenever it is not the current one. */
 export function useCachedViewRead<T>(key: string, version: string | number,
   load: (signal: AbortSignal) => Promise<T>, enabled = true) {
   const scope = useViewReadScope();
@@ -18,7 +18,7 @@ export function useCachedViewRead<T>(key: string, version: string | number,
   loader.current = load;
   const controller = useRef<AbortController | null>(null);
   const cached = scope && enabled
-    ? (viewReadCache.get<T>(cacheKey, version) ?? (!canFetch ? viewReadCache.getStale<T>(cacheKey) : undefined))
+    ? (viewReadCache.get<T>(cacheKey, version) ?? viewReadCache.getStale<T>(cacheKey))
     : undefined;
   const [state, setState] = useState<{ identity: string; value?: T; error: string; loading: boolean }>(
     () => ({ identity, value: cached, error: '', loading: enabled && canFetch && cached === undefined }));
