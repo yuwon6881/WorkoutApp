@@ -13,6 +13,15 @@
 }
 /* It rises under the finger that just logged a set, so it takes no taps until it has landed. */
 @keyframes rest-dock-rise { 0% { transform: translateY(100%); pointer-events: none; } 99% { pointer-events: none; } }
+/* It leaves the way it came, a little quicker, over whatever has already taken its place. */
+.modal.workout-sheet .workout-rest-dock.leaving {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  pointer-events: none;
+  animation: rest-dock-fall 220ms cubic-bezier(.4, 0, 1, 1) forwards;
+}
+@keyframes rest-dock-fall { to { transform: translateY(100%); } }
 
 .rest-face {
   display: grid;

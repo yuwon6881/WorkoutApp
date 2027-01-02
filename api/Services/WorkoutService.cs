@@ -47,7 +47,10 @@ public record SessionView(Guid Id, Guid? TemplateId, Guid? ProgramId, string Nam
     List<FinishPlanEditView>? ProgramUpdates = null, Guid? ActiveExerciseId = null, DateTime? ActiveExerciseUpdatedAt = null,
     bool Manual = false,
     // Sent once, to a device that just registered a workout from a copy older than its plan.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? PlanChanges = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? PlanChanges = null,
+    // Whether anything the finish review could carry to later workouts differs from the start. Open program
+    // workouts only; a device that finds it false, and has changed nothing since, can finish without asking.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PlanChanged = null);
 
 public sealed record WorkoutActivityItem(Guid Id, string Name, string Status, DateOnly Date,
     int? WorkingSets = null, int? TrainingMinutes = null);

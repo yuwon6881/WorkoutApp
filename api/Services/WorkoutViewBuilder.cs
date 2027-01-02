@@ -283,7 +283,9 @@ public static class WorkoutViewBuilder
             ReadOptional<List<FinishPlanEditView>>(session.ProgramUpdatesJson ?? ""),
             focused ? session.ActiveExerciseId : null,
             focused ? session.ActiveExerciseUpdatedAt : null,
-            SessionStartPlan.IsManual(session));
+            SessionStartPlan.IsManual(session),
+            PlanChanged: session.Active && session.ProgramId is not null
+                ? exercises.Any(e => WorkoutService.PlanChangedSinceStart(e, setsByExercise.GetValueOrDefault(e.Id) ?? [])) : null);
     }
 
     private static string? StartNoteOf(SessionExercise exercise)

@@ -347,8 +347,6 @@
 .set-log-checkbox.checked,
 .workout-set-row.done .set-log-checkbox { background-color: var(--accent); color: var(--on-accent); }
 .set-log-checkbox.checked::before { opacity: 0; }
-@keyframes tick-land { 0% { transform: scale(.5); } 60% { transform: scale(1.14); } 100% { transform: scale(1); } }
-.workout-set-row.just-logged .set-log-checkbox { animation: tick-land 380ms var(--motion-ease); }
 /* While paused a set can still be edited but not logged: a dashed, pause-marked box says why. */
 .set-log-checkbox.paused-lock { color: var(--muted); cursor: not-allowed; }
 .workout-set-row .set-log-checkbox.paused-lock:not(.checked)::before { border-style: dashed; border-color: var(--border-hover); }
@@ -450,7 +448,8 @@
 @media (prefers-reduced-motion: reduce) {
   .workout-set-rows .workout-set-row { transition: none; }
   .workout-set-rows .workout-set-row.done.just-logged::before,
-  .workout-set-row.just-logged .set-log-checkbox,
+  .workout-set-row.just-logged .set-log-checkbox.checked,
+  .workout-set-row.just-logged .set-log-checkbox.checked::before,
   .workout-set-rows .workout-set-row.nudge { animation: none; }
 }
 

@@ -289,46 +289,33 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A personal best floats just under the workout header for a few seconds (WorkoutCelebration.tsx).
-   The anchor has no height and the card lets taps through, so nothing below it moves or is blocked. */
+/* A personal best stands over the workout's name and clock for a few seconds (WorkoutCelebration.tsx).
+   It is as tall as the header row, so a title that wraps on a narrow phone still covers what is behind it. */
 @keyframes celebration-in { 0% { opacity: 0; transform: translateY(-8px); } 100% { opacity: 1; transform: none; } }
-.workout-celebration-anchor { position: relative; height: 0; z-index: 4; pointer-events: none; }
-/* Nested so it outranks .swipe-dismiss's position: relative whichever stylesheet loads last; otherwise
-   left/right only shift the card and it overflows the right edge on a phone. */
-.workout-celebration-anchor .workout-celebration-dismiss {
-  position: absolute;
-  top: 10px;
-  left: 16px;
-  right: 16px;
-  max-width: 520px;
-  margin: 0 auto;
-  pointer-events: none;
-}
+/* Nested so it outranks .swipe-dismiss's position: relative whichever stylesheet loads last. */
+.workout-celebration-place .workout-celebration-dismiss { position: absolute; z-index: 1; inset: 50% 0 auto; transform: translateY(-50%); }
 .workout-celebration {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px 12px 12px;
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  border: 1px solid var(--accent-border);
-  box-shadow: var(--shadow-float);
-  pointer-events: auto;
+  gap: 10px;
+  min-height: 52px;
+  background: var(--surface);
   animation: celebration-in 240ms var(--motion-ease);
 }
 .workout-celebration-icon {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
 }
-.workout-celebration-text { display: grid; gap: 2px; min-width: 0; }
+.workout-celebration-text { display: grid; gap: 1px; min-width: 0; line-height: 1.2; }
 .workout-celebration-text strong { font-size: 15px; font-weight: 720; color: var(--text); letter-spacing: -0.01em; }
-.workout-celebration-text span { font-size: var(--font-secondary); color: var(--muted); overflow-wrap: anywhere; }
+.workout-celebration-text > span { font-size: var(--font-secondary); color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 399px) { .workout-celebration-icon { width: 18px; background: none; } }
 
 /* A swap or restore waiting for its answer (WorkoutListChange.tsx), over the page it will replace. */
 .workout-list-change {

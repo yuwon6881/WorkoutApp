@@ -82,7 +82,7 @@ describe('the record in figures', () => {
     const exercise = saved(kind, [set(kg, reps, best('reps'))], { prKind: 'reps', prReps: reps });
     expect(formatExercisePr(exercise, 'kg')).toBe(figure(text));
     expect(formatLivePr(exercise, exercise.sets[0], { kind: 'reps', e1rm: null, reps, heaviest: false, longest: false }, 'kg'))
-      .toEqual({ title: 'New rep best', detail: `${kind.name} · ${figure(text)}` });
+      .toEqual({ title: 'New rep best', exercise: kind.name, figures: figure(text) });
   });
 
   it('gives a strength best as its estimate, to one decimal place in either unit', () => {
@@ -95,7 +95,7 @@ describe('the record in figures', () => {
     const exercise = saved(BENCH, [set(62.5, 10, best('both'))], { prKind: 'both', prE1rmKg: 250 / 3, prReps: 10, weightBasis: 'per_side' });
     expect(formatExercisePr(exercise, 'kg')).toBe(`${figure('83.3 kg/side est. 1RM')} · ${figure('62.5 kg/side × 10')}`);
     expect(formatLivePr(exercise, exercise.sets[0], { kind: 'both', e1rm: 250 / 3, reps: 10, heaviest: false, longest: false }, 'kg'))
-      .toEqual({ title: 'New strength and rep best', detail: `Bench press · ${figure('83.3 kg/side est. 1RM')} · ${figure('62.5 kg/side × 10')}` });
+      .toEqual({ title: 'New strength and rep best', exercise: 'Bench press', figures: `${figure('83.3 kg/side est. 1RM')} · ${figure('62.5 kg/side × 10')}` });
   });
 
   it('shows the hardest of several rep bests, never a set that is not one', () => {

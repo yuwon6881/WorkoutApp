@@ -14,6 +14,8 @@ type SwipeableRowProps = {
   /// Renders only the variant for the current window tier instead of both copies hidden by CSS,
   /// for rows whose children hold live state (inputs, timers) that must exist once.
   adaptive?: boolean;
+  /// Leaves a rightward drag on a closed row to the page around it, which turns on that swipe.
+  passRight?: boolean;
 };
 
 function clampOffset(value: number, actionsWidth: number) {
@@ -33,7 +35,8 @@ export function SwipeableRow({
   actionsWidth = 92,
   actionsLabel = 'Row actions',
   className = '',
-  adaptive = false
+  adaptive = false,
+  passRight = false
 }: SwipeableRowProps) {
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -123,7 +126,8 @@ export function SwipeableRow({
     if (!current.tracking) {
       const gesture = classifyGesture(dx, dy);
       if (gesture === 'undecided') return;
-      if (gesture === 'vertical') {
+      // A closed row has nothing to its left to show, so a page that turns sideways takes that drag.
+      if (gesture === 'vertical' || passRight && !open && dx > 0) {
         pointer.current = null;
         return;
       }
@@ -150,7 +154,9 @@ export function SwipeableRow({
       frame.current = 0;
       if (surface.current && draggingRef.current) surface.current.style.transform = `translate3d(${dragOffset.current}px, 0, 0)`;
     });
-  }, [actionsWidth, open]);
+  }, [actionsWidth, open, passRight]);
+
+  const ignoredSwipes = passRight && !open ? 'left' : '';
 
   const finishPointer = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const current = pointer.current;
@@ -219,7 +225,7 @@ export function SwipeableRow({
       <div className="swipeable-row-desktop-content">{children}</div>
       <div className="swipeable-row-desktop-actions">{desktopActions ?? actions}</div>
     </div>}
-    {showMobile && <div className={`swipeable-row-mobile ${className}`.trim()} data-swipe-ignore="" style={{ '--swipe-actions-width': `${actionsWidth}px` } as CSSProperties}>
+    {showMobile && <div className={`swipeable-row-mobile ${className}`.trim()} data-swipe-ignore={ignoredSwipes} style={{ '--swipe-actions-width': `${actionsWidth}px` } as CSSProperties}>
       <div
         className="swipeable-row-actions"
         role="group"
@@ -234,7 +240,7 @@ export function SwipeableRow({
       <div
         ref={surface}
         className="swipeable-row-surface"
-        data-swipe-ignore=""
+        data-swipe-ignore={ignoredSwipes}
         data-swipe-open={open ? 'true' : 'false'}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

@@ -4,7 +4,7 @@ import { hasNativeWorkoutStore, onNativeRestAction } from '../lib/platform';
 import { restTimer, type RestState } from '../lib/restTimer';
 import { workoutEventIso } from '../lib/workoutDraft';
 import { toServerTime } from '../lib/serverClock';
-import { catchUpRestForNativeActions, committedRestState, importNativeRestActions } from '../lib/nativeRestImport';
+import { catchUpRestForNativeActions, committedRestState, hasNativeRestActions, importNativeRestActions } from '../lib/nativeRestImport';
 import { enqueueRest, type WorkoutRecoveryRecord } from '../lib/workoutRecovery';
 
 export function useWorkoutRest({
@@ -126,6 +126,9 @@ export function useWorkoutRest({
   /// `replacing` is for a rest change made in the app: it is the newer choice, so a tap whose rest is still
   /// unknown gives way to it instead of holding it up.
   async function recoverNativeActions(replacing = false) {
+    // Nearly always there is no tap to take, and one read says so: the countdown then moves at once
+    // instead of after the whole record has been read and the write lock has come free.
+    if (!await hasNativeRestActions(accountId, draft.id)) { tapsWaiting.current = false; return; }
     const { record, waiting } = await catchUpRestForNativeActions(accountId, draft.id);
     if (record) onRecoveryChange(record);
     tapsWaiting.current = waiting && !replacing;

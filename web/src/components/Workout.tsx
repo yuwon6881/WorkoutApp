@@ -13,6 +13,7 @@ import { exerciseSetCounts } from '../lib/workoutShare';
 import { nextUpSet, type AdvanceOptions } from '../lib/workoutLogging';
 import { initialActiveIndex } from '../lib/workoutFocus';
 import { useAfterLog } from './useAfterLog';
+import { useHeldTurn } from './useHeldTurn';
 import { useWorkoutFocus } from './useWorkoutFocus';
 import { validateLoggedSet, validateLoggedWeight, validateSessionDraft } from '../lib/validation';
 import { restTimer } from '../lib/restTimer';
@@ -101,7 +102,6 @@ export function Workout({
   const [confirm, setConfirm] = useState<'finish' | 'discard' | 'restore' | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [durationOpen, setDurationOpen] = useState(false);
-  const planUpdate = useFinishPlanUpdate(draft, confirm === 'finish', online, async () => { await queue.whenIdle(); await drain(); });
   const [error, setError] = useState('');
   const loadCatalog = () => { void onCatalogNeeded?.().catch(failure => setError(failure instanceof Error ? failure.message : 'Exercises could not be loaded. Try again.')); };
   const [busy, setBusy] = useState(false);
@@ -114,18 +114,19 @@ export function Workout({
 
   const serverSession = useRef(recovery?.serverSession ?? session);
   const revision = useRef(serverSession.current.revision);
+  const planUpdate = useFinishPlanUpdate(draft, confirm === 'finish', online, async () => { await queue.whenIdle(); await drain(); }, serverSession.current);
   const reportRecovery = useWorkoutRecoverySync({
     accountId, session, preferences, recovery, activeIndex, serverSession, revision,
     onRecoveryChange, setRecoveryConflict, setFinishIntentAt, setDraft, setActiveIndex, setLocalStatus
   });
-  const selectExercise = useWorkoutFocus({
+  const focusExercise = useWorkoutFocus({
     accountId, sessionId: draft.id, draft, online, disabled: Boolean(finishIntentAt) || recoveryConflict,
     setActiveIndex, reportRecovery
   });
   const setToggleGenerations = useRef(new Map<string, number>());
-  const { celebration, afterLog, dismissCelebration } = useAfterLog({
-    unit: preferences.unit, advance, onAdvance: index => selectExercise(index)
-  });
+  const { leadingTo, turnAfterTick, stay } = useHeldTurn(activeIndex, focusExercise);
+  const selectExercise = (index: number) => { stay(); focusExercise(index); };
+  const { celebration, afterLog, dismissCelebration } = useAfterLog({ unit: preferences.unit, advance, onAdvance: turnAfterTick });
   const onlineFallback = useWorkoutOnlineFallback({
     sessionId: session.id, accountId, online, queue, preferences, recovery, revision,
     serverSession, onSaved, onRecoveryChange: reportRecovery, setDraft, setBusy, setError, setLocalStatus
@@ -276,6 +277,7 @@ export function Workout({
       }
     }
     setError('');
+    stay();
     const setGeneration = setToggleGenerations.current;
     const generation = (setGeneration.get(set.id) ?? 0) + 1;
     setGeneration.set(set.id, generation);
@@ -301,7 +303,9 @@ export function Workout({
     // immediate superset handoff) ends it, and the server hears so: a skip kept on this device
     // alone is undone when the server's still-running rest is read back.
     const replacesRest = logging && !shouldRest && !isWarmupStep({ exercise, setIndex: si, set, prescription: plan });
-    if (replacesRest && restTimer.remainingMs > 0) restMutation = skippedRest(revision.current);
+    // Taking a tick back takes back the rest it started, and only that one.
+    const takesRestBack = !logging && restTimer.startedBySet === set.id;
+    if (takesRestBack || replacesRest && restTimer.remainingMs > 0) restMutation = skippedRest(revision.current);
 
     const patch: Partial<LoggedSet> = timed === null ? { done: !set.done } : { done: true, durationSeconds: timed };
     const persist = () => editSet(ei, si, patch, restMutation, restState, expectedDraft);
@@ -309,13 +313,13 @@ export function Workout({
     if (shouldRest) {
       restTimer.primeSound();
       saved = await startRestAfterSetIsDurable(persist, () => {
-        if (setGeneration.get(set.id) === generation) restTimer.start(restSeconds, plannedGen);
+        if (setGeneration.get(set.id) === generation) restTimer.start(restSeconds, plannedGen, set.id);
       });
     } else {
       saved = await persist();
       // An early completion replaces the previous rest too: an immediate handoff
       // must not leave an older countdown running over the superset partner.
-      if (replacesRest && saved && setGeneration.get(set.id) === generation) restTimer.skip();
+      if ((replacesRest || takesRestBack && restTimer.startedBySet === set.id) && saved && setGeneration.get(set.id) === generation) restTimer.skip();
     }
     if (logging && saved && setGeneration.get(set.id) === generation) {
       if (afterLog(draft, ei, si, patch) === null) selectExercise(ei);
@@ -385,7 +389,9 @@ export function Workout({
       await queue.whenIdle();
     }
   });
-  const nextUp = nextUpSet(draft, activeIndex, unit);
+  // While a logged set is still being shown, the footer already names the page it leads to.
+  const shownIndex = leadingTo ?? activeIndex;
+  const nextUp = nextUpSet(draft, shownIndex, unit);
   const nextUpLine = nextUp && `${nextUp.name} · ${nextUp.detail}`;
   // The Android notification shows the next set once the phone is unlocked.
   useEffect(() => { restTimer.setNextUp(draft.id, nextUpLine); }, [draft.id, nextUpLine]);
@@ -399,6 +405,7 @@ export function Workout({
     <>
       <WorkoutTopBar
         name={draft.name}
+        notice={<WorkoutCelebration celebration={celebration} onDismiss={dismissCelebration} />}
         syncMessage={finishIntentAt
           ? `Finished on this device at ${new Date(finishIntentAt).toLocaleTimeString()}. ${online ? 'Waiting to sync.' : 'Reconnect to save it.'}`
           : localStatus || (recovery?.pendingStart ? 'Saved on this device. Waiting to sync.' : '')}
@@ -428,8 +435,6 @@ export function Workout({
         {...loadBand.topBarProps}
       />
 
-      <WorkoutCelebration celebration={celebration} onDismiss={dismissCelebration} />
-
       {recoveryConflict && recovery && <WorkoutRecoveryConflict recovery={recovery} online={online} onResolve={choice => void resolveConflict(choice)} />}
       {startRefusal && <PendingStartBanner session={draft} unit={unit} status={startRefusal.status} message={startRefusal.message}
         online={connected} busy={busy} onRetry={retryPendingStart} />}
@@ -443,7 +448,7 @@ export function Workout({
         onOpenExercise={onOpenExercise} restMode={restMode.mode} defaultRestSeconds={preferences.restSeconds ?? 90} />
 
       <WorkoutFooter error={error} busy={busy || Boolean(finishIntentAt) || recoveryConflict}
-        canFinish={canFinish} setsLeft={done < planned} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} exerciseId={currentExercise?.id ?? null}
+        canFinish={canFinish} setsLeft={done < planned} onFinish={requestFinish} rest={rest} paused={paused} nextUp={nextUp} exerciseId={(draft.exercises[shownIndex] ?? currentExercise)?.id ?? null}
         onOpenExercise={id => selectExercise(draft.exercises.findIndex(exercise => exercise.id === id))} onRestMutate={handleRestMutate} />
 
       {detailsOpen && <WorkoutDetailsModal draft={draft} unit={unit} onClose={() => setDetailsOpen(false)} />}

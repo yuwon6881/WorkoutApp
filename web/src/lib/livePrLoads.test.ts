@@ -108,7 +108,7 @@ describe('heaviest and longest in words', () => {
     const exercise = saved(kind, [item]);
     expect(formatExercisePr(exercise, 'kg')).toBe(figure(line));
     const live = { kind: null, e1rm: null, reps: null, heaviest: Boolean(item.prHeaviest), longest: Boolean(item.prLongest) };
-    expect(formatLivePr(exercise, exercise.sets[0], live, 'kg')).toEqual({ title: `New ${title}`, detail: `${kind.name} · ${figure(detail)}` });
+    expect(formatLivePr(exercise, exercise.sets[0], live, 'kg')).toEqual({ title: `New ${title}`, exercise: kind.name, figures: figure(detail) });
   });
 
   it('puts the weight before the other figures', () => {
@@ -121,7 +121,7 @@ describe('heaviest and longest in words', () => {
   it('names one set that is both the strongest and the heaviest, with help called help', () => {
     const live = { kind: 'e1rm' as const, e1rm: 126, reps: null, heaviest: true, longest: false };
     expect(formatLivePr(lift(BENCH, []), set(105, 6), live, 'kg'))
-      .toEqual({ title: 'New strength and weight best', detail: `Bench press · ${figure('126 kg est. 1RM')} · ${figure('105 kg × 6')}` });
+      .toEqual({ title: 'New strength and weight best', exercise: 'Bench press', figures: `${figure('126 kg est. 1RM')} · ${figure('105 kg × 6')}` });
     expect(recordLabel(lift(ASSISTED, []), { prKind: 'e1rm', prHeaviest: true })).toBe('Strength and assistance best');
   });
 });

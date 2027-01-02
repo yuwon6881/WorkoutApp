@@ -219,6 +219,7 @@ export const WorkoutSetRow = memo(function WorkoutSetRow({
   return (
     <SwipeableRow
       adaptive
+      passRight
       className="workout-set-swipe"
       actionsWidth={96}
       actionsLabel={`Actions for ${setName}`}

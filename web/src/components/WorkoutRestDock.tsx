@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { ChevronDown, Maximize2 } from 'lucide-react';
+import { prefersReducedMotion } from '../lib/motion';
 import { haptic } from '../lib/platform';
 import { remainingRestSeconds, restTimer, type RestState } from '../lib/restTimer';
 import { restPhase, restShareLeft, type RestPhase } from '../lib/restDisplay';
@@ -22,6 +23,9 @@ type RestControls = {
 };
 type RestView = { phase: Exclude<RestPhase, 'idle'>; clock: string; share: number; nextUp: NextUp | null };
 
+/** How long the bar takes to slide away; the stylesheet's rest-dock-fall runs for the same time. */
+const LEAVE_MS = 220;
+
 /// The rest is the bottom of the sheet: a block of accent that drains as the rest runs, with a
 /// countdown readable from the bench and its adjustments beside it. It takes the bottom of the scroll
 /// area rather than covering it, so starting or ending a rest moves no set row. Wide windows draw it
@@ -31,10 +35,16 @@ export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMuta
   const [full, setFull] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const phase = restPhase(rest, now);
-  if (phase === 'idle') return null;
-  const view: RestView = {
+  const view: RestView | null = phase === 'idle' ? null : {
     phase, nextUp, clock: showClock(remainingRestSeconds(rest, now)), share: phase === 'over' ? 1 : restShareLeft(rest, now)
   };
+  const leaving = useLeavingBar(view, full);
+  if (!view) return leaving && (
+    <div className={`workout-rest-dock ${leaving.phase} leaving`} aria-hidden="true" inert>
+      <RestFace view={leaving} />
+      <RestAdjustButtons disabled={false} onRestMutate={onRestMutate} />
+    </div>
+  );
   const controls = <RestAdjustButtons disabled={disabled || phase !== 'running'} onRestMutate={onRestMutate} />;
 
   return (
@@ -49,6 +59,25 @@ export function WorkoutRestDock({ rest, now, nextUp = null, disabled, onRestMuta
       </Modal>}
     </>
   );
+}
+
+/// The bar as it last stood, for the moment it takes to slide away. It lies over the bottom of the sheet
+/// by then and takes no taps, so what comes next, the set to log, is already there and working under it.
+/// A rest shown full screen leaves as that screen does (ui/modalExit.ts), not as a bar nobody was looking at.
+function useLeavingBar(view: RestView | null, full: boolean): RestView | null {
+  const [leaving, setLeaving] = useState<RestView | null>(null);
+  const last = useRef<RestView | null>(null);
+  const resting = view !== null;
+  useLayoutEffect(() => { if (view) last.current = view; });
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = null;
+    if (resting || !before || full || prefersReducedMotion()) return;
+    setLeaving(before);
+    const timer = window.setTimeout(() => setLeaving(null), LEAVE_MS);
+    return () => { window.clearTimeout(timer); setLeaving(null); };
+  }, [resting]);
+  return leaving;
 }
 
 /// −30, +30 and Skip, through the server when the workout is connected, else the device timer.

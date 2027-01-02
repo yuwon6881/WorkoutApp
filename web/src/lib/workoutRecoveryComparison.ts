@@ -128,6 +128,14 @@ export function sameWorkoutNonSetEdits(left: Session, right: Session): boolean {
   return JSON.stringify(comparable(left)) === JSON.stringify(comparable(right));
 }
 
+/// Whether the plan is still the one the workout started with: the server's last answer said so, and what
+/// is shown here differs from that answer in nothing but the sets' own results.
+export function planUntouched(shown: Session, answer: Session | undefined): boolean {
+  if (answer?.planChanged !== false || !sameWorkoutNonSetEdits(shown, answer)) return false;
+  const warmups = (session: Session) => session.exercises.map(exercise => exercise.sets.map(set => set.warmup ? 1 : 0).join('')).join();
+  return warmups(shown) === warmups(answer);
+}
+
 export function findSetInSession(session: Session, setId: string): LoggedSet | null {
   for (const exercise of session.exercises) {
     for (const set of exercise.sets) {

@@ -10,7 +10,8 @@ const CELEBRATION_MS = 4500;
 
 /// What happens the moment a set is logged: a pulse the lifter can feel (stronger once the
 /// exercise is complete), a personal-best note when the set beats every finished session, and a
-/// move to the next exercise, or the superset partner, when the next step is elsewhere.
+/// move to the next exercise, or the superset partner, when the next step is elsewhere
+/// (useHeldTurn.ts lets the tick be seen first).
 export function useAfterLog({ unit, advance, onAdvance }: {
   unit: Unit;
   /** Which moves happen by themselves; both are on unless a device setting turns one off. */

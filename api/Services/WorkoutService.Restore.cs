@@ -141,6 +141,22 @@ public sealed partial class WorkoutService
             || PlanDiffers(row, baseline, sets);
     }
 
+    /// Whether the finish review (ReadFinishPlan, ReviewPairs) might have something to offer for this exercise.
+    /// It may say so without need, never miss a change: set identities count too, because a planned set that
+    /// was removed and another added in its place look alike.
+    internal static bool PlanChangedSinceStart(SessionExercise row, IReadOnlyCollection<CompletedSet> sets)
+    {
+        if (string.IsNullOrEmpty(row.BaselineJson)) return SupersetGroupLetter(row.SequenceGroup).Length > 0;
+        var baseline = Json.Read<SessionExerciseBaseline>(row.BaselineJson);
+        return IdentityDiffers(row, baseline) || row.SequenceGroup != baseline.SequenceGroup || PlanDiffers(row, baseline, sets)
+            || !SamePrescription(row.PrescriptionJson, baseline.PrescriptionJson)
+            || !baseline.PlannedSets.OrderBy(set => set.Position).Select(set => set.SetId)
+                .SequenceEqual(sets.OrderBy(set => set.Position).Select(set => (Guid?)set.Id));
+    }
+
+    private static bool SamePrescription(string left, string right)
+        => left == right || Json.Write(Json.Read<List<SetPrescription>>(left)) == Json.Write(Json.Read<List<SetPrescription>>(right));
+
     private static bool PlanDiffers(SessionExercise row, SessionExerciseBaseline baseline, IReadOnlyCollection<CompletedSet> sets)
         => row.Note != baseline.Note || row.RestSeconds != baseline.RestSeconds
             || SessionPlanRestore.PlanDiffers(baseline, row.PrescriptionJson, sets);

@@ -8,7 +8,7 @@ const REPEAT_MS = 700;
 
 /// The one thing to do next, under the thumb on a phone: log the set the lifter is on, or move to
 /// the exercise that still has sets. It presses the set's own tick, so logging has a single path
-/// with the same checks, nudge and rest; a set still missing its reps opens the reps keypad first.
+/// with the same checks, nudge and rest; a set still missing its reps or time opens that field first.
 export function WorkoutLogAction({ next, onOpenExercise }: {
   next: NextUp;
   onOpenExercise: (exerciseId: string) => void;
@@ -20,8 +20,8 @@ export function WorkoutLogAction({ next, onOpenExercise }: {
     pressedAt.current = now;
     const current = document.querySelector<HTMLElement>(`[data-set-id="${CSS.escape(next.setId)}"]`);
     if (!current) { onOpenExercise(next.exerciseId); return; }
-    const reps = current.querySelector<HTMLInputElement>('.reps-cell input');
-    if (reps && reps.value === '') { reps.click(); return; }
+    const result = current.querySelector<HTMLInputElement>('.reps-cell input, .time-cell input');
+    if (result && result.value === '') { result.click(); return; }
     current.querySelector<HTMLButtonElement>('.set-log-checkbox')?.click();
   };
   return (

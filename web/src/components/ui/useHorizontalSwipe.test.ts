@@ -39,6 +39,35 @@ afterEach(() => {
   refCursor = 0;
 });
 
+describe('a closed row that keeps only leftward drags', () => {
+  // The row is found first; the second look is for an outer area that keeps both ways.
+  const row = { dataset: { swipeIgnore: 'left' }, parentElement: { closest: () => null } };
+  const inRow = { closest: (selector: string) => selector === '[data-swipe-ignore]' ? row : selector.includes('input') ? {} : null } as unknown as HTMLElement;
+  const swipeOver = (to: number) => {
+    const onNext = vi.fn(); const onPrevious = vi.fn(); const onDrag = vi.fn();
+    refCursor = 0;
+    const swipe = useHorizontalSwipe({ onNext, onPrevious, onDrag });
+    swipe.onPointerDown(touch('pointerdown', 150, 1000, inRow) as never);
+    swipe.onPointerMove(touch('pointermove', (150 + to) / 2, 1020, inRow) as never);
+    swipe.onPointerMove(touch('pointermove', to, 1040, inRow) as never);
+    swipe.onPointerUp(touch('pointerup', to, 1060, inRow) as never);
+    return { onNext, onPrevious, onDrag };
+  };
+
+  it('hands a drag to the right to the page, from a field inside the row too', () => {
+    const { onNext, onPrevious } = swipeOver(300);
+    expect(onPrevious).toHaveBeenCalledOnce();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it('keeps a drag to the left for itself', () => {
+    const { onNext, onPrevious, onDrag } = swipeOver(10);
+    expect(onNext).not.toHaveBeenCalled();
+    expect(onPrevious).not.toHaveBeenCalled();
+    expect(onDrag.mock.calls.every(([dx]) => dx === 0 || dx === null)).toBe(true);
+  });
+});
+
 describe('useHorizontalSwipe click swallowing', () => {
   it('swallows the click a swipe ends on', () => {
     const swipe = mount();

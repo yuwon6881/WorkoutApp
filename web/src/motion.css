@@ -43,7 +43,8 @@
 /* A logged set answers the tap: the tick springs back from its pressed size, the check draws
    itself, a soft ring leaves the edge, and the row's fill sweeps across (WorkoutLogger.css).
    The rebound starts at the :active scale so the press flows into it without a jump. The ring is
-   kept to 4px because phone rows clip to their own bounds, and the dash values live in the
+   kept inside the 44px target because phone rows clip to their own bounds, and grows by transform so
+   no frame repaints the row; the dash values live in the
    keyframes so a reduced-motion user sees the finished check rather than a hidden stroke. */
 @keyframes set-tick-rebound {
   0% { transform: scale(.92); }
@@ -53,8 +54,8 @@
 }
 
 @keyframes set-tick-ring {
-  from { box-shadow: 0 0 0 0 var(--accent-border-strong), 0 2px 8px var(--accent-soft-glow); }
-  to { box-shadow: 0 0 0 4px transparent, 0 2px 8px var(--accent-soft-glow); }
+  from { opacity: 1; transform: scale(.95); }
+  to { opacity: 0; transform: scale(1.4); }
 }
 
 @keyframes set-check-draw {
@@ -62,10 +63,12 @@
   to { stroke-dasharray: 24; stroke-dashoffset: 0; }
 }
 
-.just-logged .set-log-checkbox.checked {
-  animation:
-    set-tick-rebound 380ms cubic-bezier(.32, .72, 0, 1),
-    set-tick-ring 460ms var(--motion-ease);
+.just-logged .set-log-checkbox.checked { animation: set-tick-rebound 380ms cubic-bezier(.32, .72, 0, 1); }
+.just-logged .set-log-checkbox.checked::before {
+  inset: 6px;
+  border-color: var(--accent-border-strong);
+  transition: none;
+  animation: set-tick-ring 460ms var(--motion-ease);
 }
 
 .just-logged .set-log-checkbox.checked svg path {

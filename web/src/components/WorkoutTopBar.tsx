@@ -1,4 +1,5 @@
 import { AlertTriangle, ChevronDown, Clock3, Flag, Info, Pause, Play, RotateCcw, Trash2, WifiOff } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { Session } from '../types';
 import type { RestMode } from '../lib/restRange';
 import type { LoadBand } from '../lib/loadBand';
@@ -19,6 +20,7 @@ import { useModalDismiss } from './ui/Modal';
 /// full sentence is read to assistive tech.
 export function WorkoutTopBar({
   name,
+  notice,
   session,
   finishedAt,
   done,
@@ -50,6 +52,8 @@ export function WorkoutTopBar({
   showLoadBand = false
 }: {
   name: string;
+  /** What stands over the name and clock for a moment, such as a personal best (WorkoutCelebration.tsx). */
+  notice?: ReactNode;
   session: Pick<Session, 'startedAt' | 'pausedAt' | 'pausedSeconds'>;
   finishedAt: string | null;
   done: number;
@@ -95,6 +99,7 @@ export function WorkoutTopBar({
           <ChevronDown size={22} />
         </Button>
         <div className="workout-top-heading">
+          {notice}
           <h2 className="workout-top-title">{name}</h2>
           <div className="workout-top-meta">
             <WorkoutElapsed session={session} finishedAt={finishedAt} />

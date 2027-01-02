@@ -31,6 +31,15 @@ describe('finish review ordering', () => {
     expect(preview).toHaveBeenCalledWith('session');
   });
 
+  it('asks nothing when the last answer says the plan is the one the workout started with', () => {
+    const ensureSaved = vi.fn(async () => undefined);
+    const preview = vi.spyOn(api, 'previewFinishPlan');
+    useFinishPlanUpdate(session, true, true, ensureSaved, { ...session, planChanged: false } as Session);
+    effects.forEach(effect => effect());
+    expect(ensureSaved).not.toHaveBeenCalled();
+    expect(preview).not.toHaveBeenCalled();
+  });
+
   it('does not request a review for a closed dialog or an offline workout', () => {
     const ensureSaved = vi.fn(async () => undefined);
     useFinishPlanUpdate(session, false, true, ensureSaved);

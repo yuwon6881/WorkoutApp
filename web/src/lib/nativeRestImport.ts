@@ -53,6 +53,11 @@ export function unknownRestGenerations(baseline: WorkoutRecoveryRecord, actions:
     !(action.id && known.has(action.id)) && !generations.has(action.generation)).map(action => action.generation));
 }
 
+/// Whether the notification holds a tap on this workout's rest that the page has not taken yet.
+export async function hasNativeRestActions(accountId: string, sessionId: string): Promise<boolean> {
+  return (await readNativeRestActions()).some(action => action.accountId === accountId && action.sessionId === sessionId);
+}
+
 /// `record` is the recovery copy when the server's was taken into it. `waiting` says a tap may still belong
 /// to the rest the server holds, but that rest could not be read or taken yet: importing the tap now
 /// would drop it as replaced and put this page's older rest over the one the notification is counting.

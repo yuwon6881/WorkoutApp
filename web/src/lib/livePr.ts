@@ -211,11 +211,11 @@ export function formatExercisePr(exercise: SessionExercise, unit: Unit): string 
 }
 
 /// The note shown the moment a set beats a record: which kind, then the set that did it.
-export function formatLivePr(exercise: SessionExercise, set: LoggedSet, record: LivePrResult, unit: Unit): { title: string; detail: string } {
+export function formatLivePr(exercise: SessionExercise, set: LoggedSet, record: LivePrResult, unit: Unit): { title: string; exercise: string; figures: string } {
   const figures = [
     ...(record.e1rm !== null ? [strengthFigure(exercise, record.e1rm, unit)] : []),
     ...(record.reps !== null || record.heaviest || record.longest ? [setSummary(exercise, set, unit)] : [])
   ];
   const label = recordLabel(exercise, { prKind: record.kind, prHeaviest: record.heaviest, prLongest: record.longest });
-  return { title: `New ${label[0].toLowerCase()}${label.slice(1)}`, detail: `${exercise.name} · ${joinFigures(figures)}` };
+  return { title: `New ${label[0].toLowerCase()}${label.slice(1)}`, exercise: exercise.name, figures: joinFigures(figures) };
 }

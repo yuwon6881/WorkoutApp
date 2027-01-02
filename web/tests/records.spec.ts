@@ -45,8 +45,18 @@ test('the heaviest weight and the longest hold are announced when logged and kep
     const reps = sheet.getByRole('spinbutton', { name: `${press.name} set 1 reps`, exact: true });
     await reps.fill('1');
     await reps.blur();
+    await page.setViewportSize({ width: 390, height: 844 });
     await sheet.getByRole('button', { name: `Log ${press.name} set 1`, exact: true }).click();
     await expect(note.filter({ hasText: 'New heaviest weight' })).toContainText(/62\.5\skg\s×\s1/);
+    // It stands over the workout's name and clock: no tab, exercise name, set or button is under it.
+    expect(await sheet.locator('.workout-celebration').evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return [...element.closest('.workout-sheet')!.querySelectorAll('button, .workout-exercise-strip-container, .workout-page')].filter(other => {
+        const at = other.getBoundingClientRect();
+        return at.width > 0 && at.left < box.right && at.right > box.left && at.top < box.bottom && at.bottom > box.top;
+      }).map(other => other.getAttribute('aria-label') ?? other.className);
+    })).toEqual([]);
+    await page.setViewportSize({ width: 1440, height: 1000 });
 
     // The tick stops the running timer, so the time it announces was never typed.
     await sheet.locator('.time-cell input').click();

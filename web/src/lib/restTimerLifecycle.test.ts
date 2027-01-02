@@ -110,4 +110,31 @@ describe('rest timer wake lock lifecycle', () => {
     timer.extend(30);
     expect(timer.current.totalSeconds).toBe(110);
   });
+
+  describe('the set a rest belongs to', () => {
+    const timer = () => {
+      const rest = new RestTimer();
+      rest.start(90, 'first', 'set-1');
+      return rest;
+    };
+  
+    it('is the one whose tick started it, through being made longer, shorter, paused and resumed', () => {
+      const rest = timer();
+      expect(rest.startedBySet).toBe('set-1');
+      rest.extend(30);
+      rest.shorten(15);
+      rest.pause();
+      rest.resume();
+      expect(rest.startedBySet).toBe('set-1');
+      rest.skip();
+      expect(rest.startedBySet).toBeNull();
+    });
+  
+    it('is nobody once another rest has taken its place', () => {
+      const rest = timer();
+      rest.start(60, 'second');
+      expect(rest.startedBySet).toBeNull();
+      rest.skip();
+    });
+  });
 });

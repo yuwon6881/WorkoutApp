@@ -48,12 +48,20 @@ export class RestTimer {
   private nextUp: { sessionId: string; text: string | null } | null = null;
   private setCard: { sessionId: string; card: NativeSetCard } | null = null;
   private syncMeta: { sessionId: string; origin: string; revision: number; unit: string } | null = null;
+  // The set whose tick started a rest, kept beside the state because a rest read back does not name it.
+  private starter: { setId: string; generation: string } | null = null;
   // Changes made here whose save is still on its way, for the workout in scope.
   private unsaved = new Set<object>();
 
   get current(): RestState { return this.state; }
   get remainingMs(): number {
     return this.state.endsAt === 0 ? Math.max(0, this.state.pausedRemainingMs) : Math.max(0, this.state.endsAt - Date.now());
+  }
+
+  /// The set whose tick started the rest now running, so taking that tick back can end it. Null once a
+  /// newer rest, from a later set or another device, has taken its place.
+  get startedBySet(): string | null {
+    return this.remainingMs > 0 && this.starter?.generation === this.state.generation ? this.starter.setId : null;
   }
 
   setScope(accountId: string | null, sessionId: string | null, options: RestTimerOptions = defaults, committedRest?: SessionRest | null): void {
@@ -223,16 +231,25 @@ export class RestTimer {
     return true;
   }
 
-  start(seconds: number, customGeneration?: string): void {
+  start(seconds: number, customGeneration?: string, setId?: string): void {
     if (seconds <= 0) { this.skip(); return; }
     if (this.options.sound) primeAlarm();
-    this.write({ endsAt: Date.now() + seconds * 1000, totalSeconds: seconds, announced: false, generation: customGeneration || newGeneration(), pausedRemainingMs: 0 });
+    const generation = customGeneration || newGeneration();
+    this.starter = setId ? { setId, generation } : null;
+    this.write({ endsAt: Date.now() + seconds * 1000, totalSeconds: seconds, announced: false, generation, pausedRemainingMs: 0 });
     this.arm();
+  }
+
+  /// An adjusted or paused rest is still the one its set started, under the new name it is given.
+  private renameRest(generation: string): string {
+    if (this.starter?.generation === this.state.generation) this.starter = { ...this.starter, generation };
+    return generation;
   }
 
   extend(seconds: number, generation = newGeneration()): void {
     if (seconds <= 0) return;
     if (this.options.sound) primeAlarm();
+    this.renameRest(generation);
     if (this.state.endsAt === 0 && this.state.pausedRemainingMs > 0) {
       const pausedRemainingMs = this.state.pausedRemainingMs + seconds * 1000;
       this.write({ ...this.state, totalSeconds: extendedRestLength(this.state.totalSeconds * 1000, pausedRemainingMs) / 1000, pausedRemainingMs, generation, announced: false });
@@ -252,7 +269,7 @@ export class RestTimer {
     if (seconds <= 0) return;
     const next = shortenedRest(this.state, seconds, Date.now());
     if (!next) { this.skip(); return; }
-    this.write({ ...next, generation });
+    this.write({ ...next, generation: this.renameRest(generation) });
     if (next.endsAt > 0) this.arm();
   }
 
@@ -260,13 +277,13 @@ export class RestTimer {
     if (this.state.endsAt <= 0) return;
     const remaining = this.remainingMs;
     this.disarm();
-    this.write({ ...this.state, endsAt: 0, pausedRemainingMs: remaining, announced: false, generation: newGeneration() });
+    this.write({ ...this.state, endsAt: 0, pausedRemainingMs: remaining, announced: false, generation: this.renameRest(newGeneration()) });
   }
 
   resume(): void {
     if (this.state.pausedRemainingMs <= 0) return;
     const remaining = this.state.pausedRemainingMs;
-    this.write({ ...this.state, endsAt: Date.now() + remaining, pausedRemainingMs: 0, announced: false, generation: newGeneration() });
+    this.write({ ...this.state, endsAt: Date.now() + remaining, pausedRemainingMs: 0, announced: false, generation: this.renameRest(newGeneration()) });
     this.arm();
   }
 

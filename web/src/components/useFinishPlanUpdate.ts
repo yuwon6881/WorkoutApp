@@ -3,6 +3,7 @@ import type { Session } from '../types';
 import { api } from '../lib/api';
 import type { FinishPlanPreview, FinishPlanUpdateInput } from '../lib/finishPlanContract';
 import { applicableOptions, selectionConflicts, selectionInput } from '../lib/finishPlanSelection';
+import { planUntouched } from '../lib/workoutRecoveryComparison';
 
 export type FinishPlanUpdate = {
   status: 'idle' | 'loading' | 'ready'; summary: FinishPlanPreview | null;
@@ -28,8 +29,10 @@ export function useFinishPlanSelection(summary: FinishPlanPreview | null) {
 
 // Flush the durable workout before previewing. The server owns the changed-field deltas,
 // affected days and revisions, and applies them in the finish transaction. Offline there is no
-// review, and an offline finish never changes the program.
-export function useFinishPlanUpdate(draft: Session, open: boolean, online: boolean, ensureSaved: () => Promise<void>): FinishPlanUpdate {
+// review, and an offline finish never changes the program. Most workouts change nothing in their plan, and
+// those can be saved the moment the dialog opens: the last answer said so, and nothing here has changed since.
+export function useFinishPlanUpdate(draft: Session, open: boolean, online: boolean, ensureSaved: () => Promise<void>,
+  lastAnswer?: Session): FinishPlanUpdate {
   const [summary, setSummary] = useState<FinishPlanPreview | null>(null);
   const [status, setStatus] = useState<FinishPlanUpdate['status']>('idle');
   const { selected, select, clear, conflicts, input } = useFinishPlanSelection(summary);
@@ -39,7 +42,7 @@ export function useFinishPlanUpdate(draft: Session, open: boolean, online: boole
   save.current = ensureSaved;
   // The restore flag belongs to the last server response and can still be false while a
   // changed plan is saving. Always settle those saves before deciding whether to offer review.
-  const worthChecking = open && online && Boolean(draft.programId);
+  const worthChecking = open && online && Boolean(draft.programId) && !planUntouched(draft, lastAnswer);
   useEffect(() => {
     clear(); setError(''); setSummary(null);
     if (!worthChecking) { setStatus('idle'); return; }

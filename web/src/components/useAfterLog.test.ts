@@ -25,7 +25,7 @@ describe('a personal best the moment a set is logged', () => {
     // The draft was read before the tick, so its set has no time yet: only the tick's own change does.
     const draft = workout(plank([{}]));
     useAfterLog({ unit: 'kg', onAdvance: () => {} }).afterLog(draft, 0, 0, { done: true, durationSeconds: 75 });
-    expect(shown).toMatchObject({ title: 'New longest hold', detail: 'Plank · 1:15' });
+    expect(shown).toMatchObject({ title: 'New longest hold', exercise: 'Plank', figures: '1:15' });
   });
 
   it('says nothing for a hold no longer than the last', () => {
