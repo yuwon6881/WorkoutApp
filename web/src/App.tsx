@@ -1,7 +1,7 @@
 // First-screen styles stay eager. Optional feature CSS loads before the shell stylesheet through
 // featureCss, so navigating later cannot invert the existing cascade.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, Settings, Sparkles } from 'lucide-react';
+import { Settings, Sparkles } from 'lucide-react';
 import type { Exercise, Session } from './types';
 import { finishSyncState } from './lib/backgroundSyncRetry';
 import { ApiError, api } from './lib/api';
@@ -394,7 +394,8 @@ export default function App() {
       <header className="topbar">
         <a className="brand mobile-brand" href="#" onClick={e => { e.preventDefault(); setTab('overview'); }}><img src="/favicon.svg" alt="" />Workout</a>
         <div className="topbar-actions">
-          <ServerStatus offline={offline} onRetry={app.reconnect} saveState={saveIndicator === 'hidden' ? null : status.state} />
+          <ServerStatus offline={offline} onRetry={app.reconnect} saveState={saveIndicator === 'hidden' ? null : status.state}
+            update={appUpdate.offered && !training && !workoutSession?.active ? appUpdate : null} />
           <Button variant="tertiary" className={`settings-icon ${isAiOpen ? 'selected' : ''}`.trim()} aria-label="Ask AI" aria-expanded={isAiOpen} onClick={() => setIsAiOpen(true)}><Sparkles size={19} /></Button>
           <Button variant="tertiary" className={`settings-icon ${tab === 'settings' ? 'selected' : ''}`.trim()} aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => setTab('settings')}><Settings size={19} /></Button>
         </div>
@@ -441,10 +442,6 @@ export default function App() {
       onRepeat={repeatableTemplateId(detail) ? () => { const id = repeatableTemplateId(detail)!; completion.closeDetail(); previewWorkout(id); } : undefined} />}
     {exerciseDetail && <ExerciseDetailModal exercise={exerciseDetail} unit={data.preferences.unit} onClose={() => setExerciseDetail(null)} notify={setToast} onChanged={refreshCatalog}
       onDeleted={id => app.setData(current => ({ ...current, exercises: current.exercises.filter(item => item.id !== id) }))} />}
-    {appUpdate.ready && !training && !workoutSession?.active && <div className="update-banner" role="status">
-      <span className="update-banner-copy"><RefreshCw size={15} aria-hidden="true" />A new version of Workout is ready.</span>
-      <Button variant="primary" onClick={appUpdate.apply}>Reload</Button>
-    </div>}
     {newerPlan.question && connected && <Suspense fallback={null}><NewerPlanPrompt key={newerPlan.question.id} app={app} workout={newerPlan.question} changes={newerPlan.question.planChanges ?? []} onSettled={newerPlan.settle} /></Suspense>}
     {Boolean(data.planReviews?.length) && !app.unconfirmed && !openWorkout && !recovery && !training && !starting && startingName === null && <Suspense fallback={null}>
       <PlanReviewPrompt accountId={data.account.id} waiting={data.planReviews!} online={connected} onUpdated={app.reloadAfterChange} notify={setToast} />

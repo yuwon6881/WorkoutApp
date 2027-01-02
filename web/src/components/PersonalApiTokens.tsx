@@ -8,6 +8,7 @@ import { SettingRow } from './ui/SettingRow'
 import { SettingRowsSkeleton } from './ui/SkeletonText'
 import { Switch } from './ui/Switch'
 import { call } from '../lib/api'
+import { useHoldUpdate } from '../lib/updateHold'
 
 interface TokenSummary {
   id: string
@@ -116,6 +117,8 @@ function PersonalApiTokenManager() {
   }
 
   const showForm = tokens !== null && !created && (composing || tokens.length === 0)
+  // The secret is shown once, and a name being typed is kept nowhere else.
+  useHoldUpdate(created !== null || (showForm && name !== ''))
 
   return (
     <div className="personal-token-content">

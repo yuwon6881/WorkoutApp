@@ -1,4 +1,4 @@
-/// A takeover is announced within moments; without an announcement Reload must still do something.
+/// A takeover is announced within moments; without an announcement Update must still do something.
 export const TAKEOVER_WAIT_MS = 5_000;
 
 export async function applyAppUpdate(
@@ -12,7 +12,7 @@ export async function applyAppUpdate(
     reloaded = true;
     reloadPage();
   };
-  // Another tab can activate the update before this tab's Reload button is clicked.
+  // Another tab can activate the update before this tab's Update is pressed.
   // With no waiting worker, skip-waiting cannot trigger a controlling event.
   try {
     const registration = await getRegistration();

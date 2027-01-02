@@ -90,8 +90,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,select:focu
 /* Phones: leave room for the dock, and the wordmark steps back so the page's own title leads. */
 @media(max-width:639px){.workspace{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}.topbar .mobile-brand{gap:8px;font-size:18px;font-weight:680;letter-spacing:-.035em}.topbar .mobile-brand img{width:26px;height:26px;margin:0}}
 
-/* Toasts and the update offer float as small cards. */
-.toast,.update-banner{border-radius:var(--radius);box-shadow:var(--shadow-float)}
+/* Toasts float as small cards. */
+.toast{border-radius:var(--radius);box-shadow:var(--shadow-float)}
 
 /* Phones: a read-only sheet already closes from its header and by dragging, so a footer holding
    only Done would spend a thumb's height of the screen repeating that. */

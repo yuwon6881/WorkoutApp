@@ -6,6 +6,7 @@ import { Button } from './ui/Button';
 import { CardFeedback } from './ui/CardFeedback';
 import { Field } from './ui/Field';
 import { LiftLoader } from './ui/LiftLoader';
+import { useHoldUpdate } from '../lib/updateHold';
 import { formatPairingCode, isCompletePairingCode } from '../lib/watchPairingCode';
 import './WatchPairingSettings.css';
 
@@ -26,6 +27,7 @@ export function WatchPairingSettings({ accountId, notify }: { accountId: string;
   }, []);
 
   useEffect(() => { void reload(); }, [accountId, reload]);
+  useHoldUpdate(code !== '');
 
   async function approve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

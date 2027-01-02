@@ -149,6 +149,45 @@ dialog.modal:not([open]) { display: none; }
 @media (min-width: 1024px) { .save-indicator { position: relative; top: 12px; } }
 @media (prefers-reduced-motion: reduce) { .save-indicator { transition: none; } }
 
+/* A waiting app update (components/AppUpdateButton.tsx) has the status's place while there is nothing
+   to say about the server: a small pill to look at, and a finger's height to press. */
+@keyframes update-button-in { from { opacity: 0; } }
+.update-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  animation: update-button-in var(--motion-exit) ease;
+}
+.update-button > span {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 1.43;
+  white-space: nowrap;
+  transition: background-color var(--motion-control) ease;
+}
+.update-button:hover > span { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
+.update-button[aria-busy="true"] > span { color: var(--muted); }
+.update-button:focus-visible { box-shadow: none; }
+:root:not([data-input-modality="pointer"]) .update-button:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Its edge ends where the page's content does, a little lower than the thin bar of a wide window. */
+@media (min-width: 640px) { .update-button { margin-right: 6px; } }
+@media (min-width: 1024px) { .update-button { position: relative; top: 12px; } }
+@media (max-width: 639px) {
+  /* The button keeps its word. Where the app's name no longer fits beside it, the name wraps out of
+     sight below the bar and the mark stays. */
+  .topbar:has(.update-button) > .topbar-actions { flex-shrink: 0; }
+  .topbar:has(.update-button) > .mobile-brand { flex-wrap: wrap; align-content: flex-start; row-gap: 44px; min-width: 26px; height: 44px; overflow: hidden; }
+  .topbar:has(.update-button) > .mobile-brand img { margin-block: 9px; }
+}
+
 /* Option lists and menus on phones (ui/usePickerSheet.ts): a bottom sheet with full-width rows. */
 @media (max-width: 639px) {
   .picker-sheet-backdrop {
@@ -277,8 +316,9 @@ html { -webkit-tap-highlight-color: transparent; }
     min-height: calc(20px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 0 0;
   }
-  /* Room for the word, taken from the page's own top space so nothing below moves. */
+  /* Room for the word or the update, taken from the page's own top space so nothing below moves. */
   .topbar:has(.offline-status) { height: calc(36px + env(safe-area-inset-top, 0px)); margin-bottom: -16px; }
+  .topbar:has(.update-button) { height: calc(44px + env(safe-area-inset-top, 0px)); margin-bottom: -24px; }
 }
 
 @media (max-width: 639px) {
@@ -293,29 +333,6 @@ html { -webkit-tap-highlight-color: transparent; }
    workout header, clear of the keyboard, and stays: typing the next load is when it matters. */
 html[data-keyboard='open'] .bottom-nav,
 html[data-keyboard='open'] .resume-workout { display: none; }
-
-/* A waiting app update (app/useAppUpdate.ts), offered above the bottom navigation. */
-.update-banner {
-  position: fixed;
-  right: 28px;
-  bottom: 22px;
-  z-index: 11;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 10px 10px 10px 16px;
-  border: 1px solid var(--accent-border);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  box-shadow: 0 8px 30px var(--overlay);
-  font-size: var(--font-secondary);
-}
-.update-banner-copy { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--text); font-weight: 560; }
-.update-banner-copy > svg { color: var(--accent); flex-shrink: 0; }
-@media (max-width: 639px) {
-  .update-banner { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: none; justify-content: space-between; padding: 10px 10px 10px 14px; }
-}
 
 .install-app-card {
   display: grid;
