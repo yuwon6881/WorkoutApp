@@ -153,6 +153,8 @@ export default function App() {
     }
   }, [recovery?.sessionId, recovery?.conflict, finishedHere?.id, data?.activeWorkout?.id, data?.account.id]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer); }, [toast]);
+  // A newer message that came while this one was leaving stays.
+  const clearToast = useCallback((message: string) => setToast(current => current === message ? '' : current), []);
   useWorkoutLinkRequest({
     data, recovery, loading,
     openWorkout: () => setTraining(true), reviewRecovery: () => setReviewRecovery(true), notify: setToast
@@ -197,7 +199,7 @@ export default function App() {
     ) : null}
   >
     {detail && <SessionDetail session={detail} preferences={data?.preferences ?? recovery.preferences} exercises={data?.exercises ?? []} catalogLoading={detailCatalogLoading} justFinished={detail.id === finishedId} sync={detailSync} onReviewSync={reviewFinishSync} onClose={completion.closeDetail} />}
-    {toast && <ShellToast message={toast} />}
+    {toast && <ShellToast message={toast} onClear={clearToast} />}
   </OfflineRecoveryShell></>;
 
   if (!data) return <>{restTimerDriver}<Suspense fallback={<AppLoading />}><ConnectionRecovery onRetry={app.reconnect}/></Suspense>{connectingWorkout}</>;
@@ -446,7 +448,7 @@ export default function App() {
     {Boolean(data.planReviews?.length) && !app.unconfirmed && !openWorkout && !recovery && !training && !starting && startingName === null && <Suspense fallback={null}>
       <PlanReviewPrompt accountId={data.account.id} waiting={data.planReviews!} online={connected} onUpdated={app.reloadAfterChange} notify={setToast} />
     </Suspense>}
-    {toast && <ShellToast message={toast} />}
+    {toast && <ShellToast message={toast} onClear={clearToast} />}
     {isAiOpen && <AiAssistantPanel
       isOpen={isAiOpen}
       onClose={() => setIsAiOpen(false)}

@@ -431,14 +431,26 @@ html[data-keyboard='open'] .resume-workout { display: none; }
 .resume-progress { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: var(--border); }
 .resume-progress > span { display: block; height: 100%; background: var(--accent); transform-origin: left center; transition: transform 420ms cubic-bezier(.32, .72, 0, 1); }
 
-/* Floating bottom items stack instead of overlapping: a toast rises
-   above the bar while it is showing. */
+/* A brief message (components/ShellToast.tsx) waits at the foot of a wide window, above the minimized
+   workout while that is there. On phones and tablets it comes in under the top bar, clear of the
+   thumb, the dock and that workout. */
+.toast { touch-action: none; user-select: none; -webkit-user-select: none; }
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
 .resume-workout ~ .toast { bottom: 102px; }
+@media (max-width: 1023px) {
+  .toast,
+  .resume-workout ~ .toast { top: calc(52px + env(safe-area-inset-top, 0px)); bottom: auto; padding: 12px 16px; }
+}
+/* Centred on the page beside the navigation rail, not on the window. */
+@media (min-width: 640px) and (max-width: 1023px) { .toast { left: calc(50% + 48px); max-width: calc(100% - 146px); } }
+@media (max-width: 639px) {
+  .toast,
+  .resume-workout ~ .toast { top: calc(64px + env(safe-area-inset-top, 0px)); width: calc(100% - 32px); max-width: none; }
+}
 /* The page ends above the bar on every layout, so its last rows can scroll clear of it. */
 .app-shell:has(.resume-workout) main { padding-bottom: 104px; }
 @media (max-width: 639px) {
   .resume-workout.button { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); left: 12px; width: auto; max-width: none; }
-  .resume-workout ~ .toast { bottom: calc(154px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .resume-workout.button { animation: none; }

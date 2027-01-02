@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { CDPSession, Locator, Page } from '@playwright/test';
+import { saveGymAs } from './saveGymAs';
 import { signIn } from './signIn';
 
 // Real touch input through the Chrome DevTools protocol. Synthetic PointerEvents skip the browser's
@@ -217,4 +218,22 @@ test('the on-screen keyboard hides the bottom navigation instead of sitting on i
   await page.setViewportSize(viewport);
   await expect(page.locator('html')).not.toHaveAttribute('data-keyboard', 'open');
   await expect(page.locator('.bottom-nav')).toBeVisible();
+});
+
+test('a brief message follows a push up and away, and settles back after a slip sideways', async ({ page, context }) => {
+  await signIn(page);
+  await page.goto('/settings/gyms');
+  const cdp = await context.newCDPSession(page);
+  const toast = page.locator('.toast');
+  await saveGymAs(page, 'Corner gym');
+  await expect(toast).toHaveText('Corner gym saved.');
+  const at = await toast.evaluate(async element => {
+    await Promise.all(element.getAnimations().map(animation => animation.finished));
+    const box = element.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  await drag(page, cdp, at, { x: at.x + 70, y: at.y }, 4);
+  await expect(toast).toBeVisible();
+  await drag(page, cdp, at, { x: at.x, y: at.y - 40 }, 4);
+  await expect(toast).toHaveCount(0, { timeout: 1500 });
 });

@@ -204,3 +204,8 @@ main[data-page-moving] { overflow-x: clip; }
 .toast {
   animation: toast-rise var(--motion-panel) var(--motion-spring);
 }
+/* On phones and tablets it comes in from the top edge instead. */
+@keyframes toast-drop {
+  from { opacity: 0; translate: 0 -16px; scale: .96; }
+}
+@media (max-width: 1023px) { .toast { animation-name: toast-drop; } }
