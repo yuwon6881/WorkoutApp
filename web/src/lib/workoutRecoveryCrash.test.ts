@@ -17,7 +17,7 @@ vi.mock('./recoveryStorage', () => ({
 
 const { adoptServerSession, bindOperation, enqueueFinish, enqueueTiming, enqueueRest, enqueueSetEdits, getRecovery, refreshRecovery, saveStopwatches, startRecovery } = await import('./workoutRecovery');
 
-const { keepFillsWithEdits, saveFillProvenance } = await import('./workoutRecoveryBeside');
+const { keepFillsWithEdits, keepStopwatchesWithEdits, saveFillProvenance } = await import('./workoutRecoveryBeside');
 const { emptyProvenance } = await import('./fillProvenance');
 
 const session = (patch: Partial<Session> = {}): Session => ({
@@ -41,6 +41,40 @@ beforeEach(async () => {
   await startRecovery({
     accountId: 'account', displayName: 'Lifter', sessionId: 'workout-1', draft: session(), serverSession: session(),
     preferences: { unit: 'kg', theme: 'dark', restAlerts: false }, activeIndex: 0
+  });
+});
+
+describe('logging a hold', () => {
+  it('stores the set and lets its clock go in one write, so a crash never leaves neither', async () => {
+    let running: Record<string, { startedAtMs: number; baseSeconds: number; targetSeconds: number | null }> = {
+      'set-1': { startedAtMs: 1_000, baseSeconds: 0, targetSeconds: null } };
+    const stop = keepStopwatchesWithEdits('workout-1', () => running);
+    await saveStopwatches('account', 'workout-1', running);
+    expect((await getRecovery('account'))?.stopwatches).toEqual(running);
+
+    running = {};
+    const logged = session();
+    Object.assign(logged.exercises[0].sets[0], { done: true, durationSeconds: 45 });
+    Object.assign(used, { reads: 0, writes: 0 });
+    await enqueueSetEdits('account', logged, { activeIndex: 0 });
+    const record = await getRecovery('account');
+    expect(used.writes).toBe(1);
+    expect(record?.stopwatches).toEqual({});
+    expect(record?.draft.exercises[0].sets[0].done).toBe(true);
+    await saveStopwatches('account', 'workout-1', running);
+    expect(used.writes).toBe(1);
+    stop();
+  });
+});
+
+describe('a rest another set started', () => {
+  it('stays in the device copy when an edit says nothing about it', async () => {
+    const rest = { generation: 'of-set-2', status: 'running', deadlineUtc: '2026-10-04T08:05:00.000Z', durationMs: 90_000, pausedRemainingMs: null, originDeviceId: null };
+    await enqueueSetEdits('account', session(), { activeIndex: 0 }, null, rest as never, 'set-1');
+    const edited = session();
+    edited.exercises[0].sets[0].reps = 5;
+    await enqueueSetEdits('account', edited, { activeIndex: 0 }, null, undefined, 'set-1');
+    expect((await getRecovery('account'))?.rest?.generation).toBe('of-set-2');
   });
 });
 

@@ -5,6 +5,9 @@ import { showExerciseWeight } from './weightBasis';
 export type StartPreviewSet = { position: number; warmup: boolean; weightKg: number | null; resistanceMode: string };
 export type StartPreviewExercise = { templateExerciseId: string; sets: StartPreviewSet[] };
 
+/// Where a day's planned loads are kept between visits, per gym (viewReadCache.ts).
+export const startPreviewKey = (templateId: string, gymId: string | null | undefined) => `start-preview:${templateId}:${gymId ?? ''}`;
+
 /// The load shown beside a set, or null when there is nothing honest to say: an unknown load stays
 /// absent, and bodyweight or reps-only sets have no entered load. Added and assisted loads say which
 /// way they count, as the workout's own load field does.

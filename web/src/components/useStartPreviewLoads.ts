@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import type { DraftWorkout, Exercise, Unit } from '../types';
 import { api } from '../lib/api';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
-import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
+import { dayPreviewLoads, startPreviewKey, type StartPreviewExercise } from '../lib/startPreviewLoads';
 import { viewReadCache } from '../lib/viewReadCache';
 import { useViewReadScope } from '../lib/viewReadScope';
 
@@ -31,9 +31,12 @@ export function useStartPreviewLoads(templateId: string | null, day: DraftWorkou
   const { gym } = useContext(GymAvailabilityContext);
   const scope = useViewReadScope();
   const gymId = gym?.active.id ?? null;
-  const cacheKey = scope && templateId ? `${scope}:start-preview:${templateId}:${gymId ?? ''}` : '';
+  const cacheKey = scope && templateId ? `${scope}:${startPreviewKey(templateId, gymId)}` : '';
+  // Overview's quicker answer (NextWorkoutPlan.tsx) fills the sets until the full one is here.
+  const glanceKey = `${cacheKey}:glance`;
   const cached = cacheKey
-    ? (viewReadCache.get<StartPreviewExercise[]>(cacheKey, 1) ?? viewReadCache.getStale<StartPreviewExercise[]>(cacheKey))
+    ? viewReadCache.get<StartPreviewExercise[]>(cacheKey, 1) ?? viewReadCache.get<StartPreviewExercise[]>(glanceKey, 1)
+      ?? viewReadCache.getStale<StartPreviewExercise[]>(cacheKey) ?? viewReadCache.getStale<StartPreviewExercise[]>(glanceKey)
     : undefined;
   const [loaded, setLoaded] = useState<LoadedPreview | null>(() => (
     templateId && cached ? { templateId, gymId, requestId, exercises: cached } : null

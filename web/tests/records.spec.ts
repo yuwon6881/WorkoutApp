@@ -61,7 +61,7 @@ test('the heaviest weight and the longest hold are announced when logged and kep
     // The tick stops the running timer, so the time it announces was never typed.
     await sheet.locator('.time-cell input').click();
     await page.getByRole('dialog', { name: 'Set duration' }).getByRole('button', { name: /^Start .* timer$/ }).click();
-    await expect(sheet.locator('.time-cell input')).toHaveValue(/^0:5[0-7] left$/, { timeout: 15000 });
+    await expect(sheet.getByRole('textbox', { name: /time left$/ })).toHaveValue(/^0:5[0-7]$/, { timeout: 15000 });
     await sheet.getByRole('button', { name: `Log ${plank.name} set 1`, exact: true }).click();
     await expect(note.filter({ hasText: 'New longest hold' })).toContainText(/0:0[3-9]|0:10/);
 

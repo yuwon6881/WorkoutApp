@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, CirclePlay, ChevronRight, Play, SkipForward } from 'lucide-react';
 import type { Exercise, Program, ProgramDraft, ProgramProgressDay, ProgramSummary, Session, Unit } from '../types';
 import { loadSessionDetail, prefetchSessionDetail } from '../lib/sessionDetailLoad';
@@ -83,18 +83,6 @@ export function ProgramWeekChecklist({
     setOpenDay(day);
   }
 
-  useEffect(() => {
-    setOptimisticPassed(prev => {
-      if (prev.size === 0) return prev;
-      const next = new Set(prev);
-      for (const id of prev) {
-        const d = program.progress?.days.find(x => x.templateId === id);
-        if (d && d.status !== 'pending') next.delete(id);
-      }
-      return next.size === prev.size ? prev : next;
-    });
-  }, [program.progress]);
-
   /** The day reads as passed from the press on; a refusal puts it back and says why. */
   async function pass(day: ProgramProgressDay) {
     if (!progress || actionsBusy || progress.runId === 'optimistic' || !program.active || day.status !== 'pending' || hasActiveWorkout) return;
@@ -106,13 +94,12 @@ export function ProgramWeekChecklist({
       onSaved(await send(program.id, day.templateId, programDayActionInput(program)));
       void onChanged().catch(() => undefined);
     } catch (failure) {
-      setOptimisticPassed(prev => {
-        const next = new Set(prev);
-        next.delete(day.templateId);
-        return next;
-      });
       setError(failure instanceof ApiError ? failure.message : failure instanceof Error ? failure.message : day.isRestDay ? 'Could not update this rest day.' : 'Could not skip this workout.');
-    } finally { setBusyDay(null); }
+    } finally {
+      // The answer says it now, or the next week has come and the same day is open again in it.
+      setOptimisticPassed(prev => new Set([...prev].filter(id => id !== day.templateId)));
+      setBusyDay(null);
+    }
   }
 
   const closeModal = useCallback(() => {

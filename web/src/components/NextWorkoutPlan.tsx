@@ -5,7 +5,7 @@ import { templateToDraft } from '../lib/activeSlot';
 import { GymAvailabilityContext } from '../lib/gymAvailability';
 import { lineThumbMuscle } from '../lib/muscleThumbTarget';
 import { nextWorkoutPlan } from '../lib/nextWorkoutPlan';
-import { dayPreviewLoads, type StartPreviewExercise } from '../lib/startPreviewLoads';
+import { dayPreviewLoads, startPreviewKey, type StartPreviewExercise } from '../lib/startPreviewLoads';
 import { useWindowTier } from '../lib/breakpoints';
 import { viewReadCache } from '../lib/viewReadCache';
 import { useServerOffline, useViewReadScope } from '../lib/viewReadScope';
@@ -46,7 +46,8 @@ export function NextWorkoutPlan({ data, templateId, expected = SHOWN, unconfirme
   const { gym } = useContext(GymAvailabilityContext);
   const loaded = data.templates?.find(template => template.id === templateId && template.exercises.length > 0);
   const templateKey = `template:${templateId}`;
-  const previewKey = `start-preview:${templateId}:${gym?.active.id ?? ''}`;
+  // Its own key: this quicker answer leaves Nutrition out, so the preview may show it but must still ask.
+  const previewKey = `${startPreviewKey(templateId, gym?.active.id)}:glance`;
   const templateRead = useCachedViewRead<Template>(
     templateKey,
     1,

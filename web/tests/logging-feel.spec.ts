@@ -121,6 +121,22 @@ test('taking a tick back ends the rest it started and no other', async ({ page }
   });
 });
 
+test('unticking an earlier set with no signal leaves the rest of the later one counting', async ({ page }, info) => {
+  await withWorkout(page, info, [{ sets: [set, set, set] }], async ({ sheet, names: [name] }) => {
+    await page.route(/\/api\/workouts\//, route => route.abort('internetdisconnected'));
+    await fill(sheet, name, 1, '60', '8');
+    await tick(sheet, name, 1).click();
+    await expect(restBar(sheet)).toBeVisible();
+    await tick(sheet, name, 2).click();
+    await expect(tick(sheet, name, 2, 'Unlog')).toBeVisible();
+    // The later rest is still waiting to be sent, so what this device kept of it is what the clock follows.
+    await tick(sheet, name, 1, 'Unlog').click();
+    await expect(tick(sheet, name, 1)).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(restBar(sheet)).toBeVisible();
+  });
+});
+
 test('a skipped rest slides away over the button that follows it', async ({ page }, info) => {
   await page.setViewportSize(PHONE);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -130,6 +146,8 @@ test('a skipped rest slides away over the button that follows it', async ({ page
     await expect(restBar(sheet)).toBeVisible();
     const left = await restBar(sheet).getByRole('button', { name: 'Skip', exact: true }).evaluate(async button => {
       const sheet = button.closest('.workout-sheet')!;
+      // Nobody can press it before it has landed.
+      await Promise.all(button.closest('.workout-rest-dock')!.getAnimations().map(animation => animation.finished));
       const before = button.closest('.workout-rest-dock')!.getBoundingClientRect().top;
       (button as HTMLElement).click();
       let lowest = 0; let frames = 0; let inert = true;

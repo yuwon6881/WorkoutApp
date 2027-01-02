@@ -5,7 +5,7 @@ import { getRecovery, setLastAccount } from './workoutRecoveryReads';
 import { getRecoveryStorage } from './recoveryStorage';
 import { discardStopwatch, type RunningStopwatch } from './setStopwatch';
 import type { StoredFillProvenance } from './fillProvenance';
-import { carryFills, forgetKept } from './workoutRecoveryBeside';
+import { carryBeside, forgetKept } from './workoutRecoveryBeside';
 import { withCarriedLoadGrids, withUpdatedLoadGrids } from './exerciseLoadGrid';
 import { forgetAdoptions, noteAdoption, withAdoptedChanges } from './workoutLiveMerge';
 import { applyFocusToRecord } from './workoutFocus';
@@ -157,7 +157,7 @@ export async function enqueueSave(accountId: string, draft: Session, navigation:
     const tail = record.operations.at(-1);
     if (tail?.type === 'save' && tail.revision === null) tail.draft = draft;
     else record.operations.push({ id: crypto.randomUUID(), type: 'save', draft, revision: null, createdAt: record.updatedAt });
-    carryFills(record);
+    carryBeside(record);
     await putRecord(record);
     return record;
   });
@@ -184,7 +184,7 @@ export async function enqueueSetEdits(
     record.updatedAt = new Date().toISOString();
     record.conflict = false;
     if (restState !== undefined) record.rest = restState;
-    carryFills(record);
+    carryBeside(record);
     // Set-only edits use PATCH, so a delayed client cannot replace unrelated server state. If a
     // note or exercise edit is also waiting in a draft, the full-save operation carries it too.
     const previousFullSave = [...record.operations].reverse().find((operation): operation is Extract<WorkoutOperation, { type: 'save' }> => operation.type === 'save');
@@ -276,7 +276,7 @@ export async function persistDraftOnly(accountId: string, draft: Session, naviga
     record.draft = draft;
     record.activeIndex = navigation.activeIndex;
     record.updatedAt = new Date().toISOString();
-    carryFills(record);
+    carryBeside(record);
     await putRecord(record);
     return record;
   });

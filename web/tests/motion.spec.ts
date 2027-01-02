@@ -61,6 +61,23 @@ test.describe('with motion', () => {
     expect(await place()).toBe(before);
     await page.unroute('**/api/**');
   });
+
+  test('a pull the phone cuts off, as a locked screen does, lets the page go back', async ({ page }) => {
+    await asInstalled(page);
+    await page.goto('/');
+    await expect(page.locator('.nw-hero, .panel').first()).toBeVisible();
+    await expect(page.locator('.pull-refresh')).toBeAttached();
+    const cdp = await page.context().newCDPSession(page);
+    const shift = () => page.locator('.workspace').evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42);
+    await slide(page, cdp, { x: 200, y: 260 }, { x: 200, y: 350 });
+    expect(await shift()).toBeGreaterThan(30);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect.poll(shift).toBe(0);
+    await expect(page.locator('.pull-refresh')).toHaveAttribute('data-stage', 'away');
+  });
 });
 
 test('nothing moves for people who asked for less motion, the dimmed page behind a dialog included', async ({ page }) => {

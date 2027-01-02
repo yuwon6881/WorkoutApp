@@ -6,10 +6,12 @@ import { writeRecoveryMutation } from './workoutRecoveryLock';
 import { getRecovery } from './workoutRecoveryReads';
 
 /// What the device copy keeps beside the workout itself: who wrote each value, and the timed sets still
-/// counting. Every set edit changes the first of these, so it travels in that edit's own write; a second
-/// write behind the same lock would hold up the next tick.
+/// counting. Every set edit changes the first of these, and logging a hold both, so they travel in that
+/// edit's own write; a second write behind the same lock would hold up the next tick, and a crash between
+/// the two would lose the hold.
 const EMPTY_FILLS = JSON.stringify({ filled: {}, copied: {}, manual: {} });
 const logs = new Map<string, () => FillProvenance | null>();
+const clocks = new Map<string, () => Record<string, RunningStopwatch>>();
 /// The last copy of each that was asked to be kept, so asking again for the same one costs nothing.
 const asked = new Map<string, { fills?: string; stopwatches?: string }>();
 
@@ -31,10 +33,26 @@ export function keepFillsWithEdits(sessionId: string, log: () => FillProvenance 
   return () => { if (logs.get(sessionId) === log) logs.delete(sessionId); };
 }
 
-/// Puts the open workout's log into a record about to be written.
-export function carryFills(record: WorkoutRecoveryRecord): void {
+/// The same for the timed sets still counting.
+export function keepStopwatchesWithEdits(sessionId: string, running: () => Record<string, RunningStopwatch>): () => void {
+  clocks.set(sessionId, running);
+  return () => { if (clocks.get(sessionId) === running) clocks.delete(sessionId); };
+}
+
+/// Puts the open workout's log and running clocks into a record about to be written.
+export function carryBeside(record: WorkoutRecoveryRecord): void {
   const log = logs.get(record.sessionId)?.();
   if (log) setFills(record, storedProvenance(log, setIdsOf(record)));
+  const running = clocks.get(record.sessionId)?.();
+  if (running) setStopwatches(record, running);
+}
+
+function setStopwatches(record: WorkoutRecoveryRecord, running: Record<string, RunningStopwatch>): boolean {
+  const setIds = setIdsOf(record);
+  const kept = Object.fromEntries(Object.entries(running).filter(([setId]) => setIds.has(setId)));
+  if (JSON.stringify(kept) === JSON.stringify(record.stopwatches ?? {})) return false;
+  record.stopwatches = kept;
+  return true;
 }
 
 function setFills(record: WorkoutRecoveryRecord, fills: StoredFillProvenance): boolean {
@@ -66,13 +84,7 @@ export async function saveStopwatches(accountId: string, sessionId: string, stop
   if (known.stopwatches === text) return;
   known.stopwatches = text;
   try {
-    await updateBeside(accountId, sessionId, record => {
-      const setIds = setIdsOf(record);
-      const kept = Object.fromEntries(Object.entries(stopwatches).filter(([setId]) => setIds.has(setId)));
-      if (JSON.stringify(kept) === JSON.stringify(record.stopwatches ?? {})) return false;
-      record.stopwatches = kept;
-      return true;
-    });
+    await updateBeside(accountId, sessionId, record => setStopwatches(record, stopwatches));
   } catch (failure) {
     if (known.stopwatches === text) forgetKept(sessionId);
     throw failure;

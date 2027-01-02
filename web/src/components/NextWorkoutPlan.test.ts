@@ -26,7 +26,7 @@ describe('NextWorkoutPlan', () => {
     const scope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
     const previewSpy = vi.spyOn(api, 'startPreview');
     viewReadCache.set(`${scope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
-    viewReadCache.set(`${scope}:start-preview:tpl-1:`, 1, preview);
+    viewReadCache.set(`${scope}:start-preview:tpl-1::glance`, 1, preview);
 
     const html = renderToStaticMarkup(createElement(
       ViewReadScopeContext,
@@ -54,7 +54,7 @@ describe('NextWorkoutPlan', () => {
     expect(uncachedHtml).not.toContain('Bench Press');
 
     viewReadCache.set(`${scope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
-    viewReadCache.set(`${scope}:start-preview:tpl-1:`, 1, preview);
+    viewReadCache.set(`${scope}:start-preview:tpl-1::glance`, 1, preview);
 
     const cachedHtml = renderToStaticMarkup(createElement(
       ViewReadScopeContext,
@@ -76,7 +76,7 @@ describe('NextWorkoutPlan', () => {
     const oldScope = JSON.stringify(['acc-1', { templates: 1, history: 1 }]);
     const nextScope = JSON.stringify([account, { templates: 1, history: 2 }]);
     viewReadCache.set(`${oldScope}:template:tpl-1`, 1, mockTemplate({ id: 'tpl-1' }));
-    viewReadCache.set(`${oldScope}:start-preview:tpl-1:`, 1, preview);
+    viewReadCache.set(`${oldScope}:start-preview:tpl-1::glance`, 1, preview);
 
     const html = renderToStaticMarkup(createElement(
       ViewReadScopeContext,

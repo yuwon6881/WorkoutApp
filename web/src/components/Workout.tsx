@@ -19,6 +19,7 @@ import { validateLoggedSet, validateLoggedWeight, validateSessionDraft } from '.
 import { restTimer } from '../lib/restTimer';
 import { stopStopwatch } from '../lib/setStopwatch';
 import { findNextStep, isWarmupStep, restAppliesAfter } from '../lib/restRules';
+import { restAfterTick } from '../lib/restAfterTick';
 import { skippedRest, startedRest } from '../lib/restMutations';
 import { useRestMode } from './useRestMode';
 import { useLoadBand } from './useLoadBand';
@@ -124,6 +125,8 @@ export function Workout({
     setActiveIndex, reportRecovery
   });
   const setToggleGenerations = useRef(new Map<string, number>());
+  /** The set whose rest starts as soon as its tick is stored. */
+  const restComing = useRef<string | null>(null);
   const { leadingTo, turnAfterTick, stay } = useHeldTurn(activeIndex, focusExercise);
   const selectExercise = (index: number) => { stay(); focusExercise(index); };
   const { celebration, afterLog, dismissCelebration } = useAfterLog({ unit: preferences.unit, advance, onAdvance: turnAfterTick });
@@ -288,38 +291,31 @@ export function Workout({
     const shouldRest = !set.done && restSeconds > 0 && !draft.pausedAt && restAppliesAfter({ exercise, setIndex: si, set, prescription: plan }, nextStep, isUnplannedWorkout(draft));
     const logging = !set.done;
 
-    let restMutation: RestMutationInput | null = null;
-    let restState: SessionRest | null = null;
-    let plannedGen: string | undefined;
-
-    if (shouldRest) {
-      const started = startedRest(restSeconds, revision.current);
-      plannedGen = started.generation;
-      restMutation = started.mutation;
-      restState = started.state;
-    }
-
-    // A warm-up that starts no rest leaves a running one alone. A working set that starts none (an
-    // immediate superset handoff) ends it, and the server hears so: a skip kept on this device
-    // alone is undone when the server's still-running rest is read back.
-    const replacesRest = logging && !shouldRest && !isWarmupStep({ exercise, setIndex: si, set, prescription: plan });
-    // Taking a tick back takes back the rest it started, and only that one.
-    const takesRestBack = !logging && restTimer.startedBySet === set.id;
-    if (takesRestBack || replacesRest && restTimer.remainingMs > 0) restMutation = skippedRest(revision.current);
+    // Its own rest may still be on its way: it only starts once the tick is stored.
+    const itsOwnRest = !logging && (restTimer.startedBySet === set.id || restComing.current === set.id);
+    const rest = restAfterTick({ logging, startsRest: shouldRest, warmup: isWarmupStep({ exercise, setIndex: si, set, prescription: plan }), itsOwnRest });
+    const started = rest === 'start' ? startedRest(restSeconds, revision.current) : null;
+    // The server hears of a rest that ends: a skip kept on this device alone is undone when the
+    // server's still-running rest is read back.
+    const restMutation = started ? started.mutation : rest === 'end' && (itsOwnRest || restTimer.remainingMs > 0) ? skippedRest(revision.current) : null;
+    // Left unsaid, the device copy keeps the rest it has, which another set may have started.
+    const restState = started ? started.state : rest === 'end' ? null : undefined;
 
     const patch: Partial<LoggedSet> = timed === null ? { done: !set.done } : { done: true, durationSeconds: timed };
     const persist = () => editSet(ei, si, patch, restMutation, restState, expectedDraft);
     let saved: boolean;
-    if (shouldRest) {
+    if (started) {
       restTimer.primeRestSound();
+      restComing.current = set.id;
       saved = await startRestAfterSetIsDurable(persist, () => {
-        if (setGeneration.get(set.id) === generation) restTimer.start(restSeconds, plannedGen, set.id);
+        if (setGeneration.get(set.id) === generation) restTimer.start(restSeconds, started.generation, set.id);
       });
+      if (restComing.current === set.id) restComing.current = null;
     } else {
       saved = await persist();
       // An early completion replaces the previous rest too: an immediate handoff
       // must not leave an older countdown running over the superset partner.
-      if ((replacesRest || takesRestBack && restTimer.startedBySet === set.id) && saved && setGeneration.get(set.id) === generation) restTimer.skip();
+      if (rest === 'end' && (logging || restTimer.startedBySet === set.id) && saved && setGeneration.get(set.id) === generation) restTimer.skip();
     }
     if (logging && saved && setGeneration.get(set.id) === generation) {
       if (afterLog(draft, ei, si, patch) === null) selectExercise(ei);

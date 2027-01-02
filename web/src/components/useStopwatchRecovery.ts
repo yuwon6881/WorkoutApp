@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { WorkoutRecoveryRecord } from '../lib/workoutRecovery';
-import { saveStopwatches } from '../lib/workoutRecoveryBeside';
+import { keepStopwatchesWithEdits, saveStopwatches } from '../lib/workoutRecoveryBeside';
 import { clearStopwatches, discardStopwatch, pauseStopwatches, resumeStopwatches, restoreStopwatches, runningStopwatches, subscribeStopwatches } from '../lib/setStopwatch';
 import type { Session } from '../types';
 import { toDeviceTime } from '../lib/serverClock';
@@ -33,10 +33,16 @@ export function useStopwatchRecovery(accountId: string, sessionId: string, recov
 
   useEffect(() => {
     if (!storageReady) return;
-    return subscribeStopwatches(() => {
-      // A persistence failure must be visible even though the timer can still run in memory.
-      void saveStopwatches(accountId, sessionId, runningStopwatches())
-        .catch(() => onPersistenceFailure('Set timer recovery could not be saved on this device. Keep the app open until the set is logged.'));
+    const stopCarrying = keepStopwatchesWithEdits(sessionId, runningStopwatches);
+    const unsubscribe = subscribeStopwatches(() => {
+      // Logging a hold stops its clock and then stores the set. The edit goes first and carries the clocks
+      // with it, so there is no moment at which the device holds neither the hold nor the logged set.
+      queueMicrotask(() => {
+        // A persistence failure must be visible even though the timer can still run in memory.
+        void saveStopwatches(accountId, sessionId, runningStopwatches())
+          .catch(() => onPersistenceFailure('Set timer recovery could not be saved on this device. Keep the app open until the set is logged.'));
+      });
     });
+    return () => { stopCarrying(); unsubscribe(); };
   }, [accountId, sessionId, storageReady, onPersistenceFailure]);
 }

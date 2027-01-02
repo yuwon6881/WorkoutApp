@@ -8,7 +8,9 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreEr
 
 /** Where the message rests, beside what it has to keep clear of. */
 const places = (page: Page) => page.locator('.toast').evaluate(async toast => {
-  await Promise.all(toast.getAnimations().map(animation => animation.finished));
+  // Its way in only: its way out is an animation too, already set for when its time is up.
+  const arriving = toast.getAnimations().filter(animation => !animation.effect!.getTiming().delay);
+  await Promise.all(arriving.map(animation => animation.finished));
   const box = (selector: string) => {
     const { left, right, top, bottom, width } = document.querySelector(selector)!.getBoundingClientRect();
     return { left, right, top, bottom, width };

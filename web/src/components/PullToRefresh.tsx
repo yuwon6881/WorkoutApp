@@ -3,6 +3,7 @@ import { prefersReducedMotion } from '../lib/motion';
 import { haptic } from '../lib/platform';
 import { pulled, PULL_TRIGGER_PX } from '../lib/pullToRefresh';
 import { LiftLoader } from './ui/LiftLoader';
+import { onGestureInterrupted } from './ui/releaseCapture';
 import { shiftOf } from './ui/shiftOf';
 import './PullToRefresh.css';
 
@@ -60,9 +61,19 @@ export function PullToRefresh({ onRefresh, onBusy }: { onRefresh: () => Promise<
       (strip.firstElementChild as HTMLElement | null)?.style.setProperty('--lift-pull', String(Math.min(1, to / PULL_TRIGGER_PX)));
     }
 
+    /** The page goes back to its place from wherever the pull had taken it. */
+    const letGo = () => {
+      const held = pull?.locked;
+      pull = null;
+      if (!held) return;
+      const from = distance.current;
+      distance.current = 0;
+      settle(from, () => setStage('away'));
+    };
     const onStart = (event: TouchEvent) => {
       // A second finger joins a pull under way; a first one can only mean the earlier pull is over.
       if (event.touches.length > 1) return;
+      letGo();
       const atTop = window.scrollY <= 0 && !document.documentElement.classList.contains('dialog-open');
       pull = atTop && !busy ? { x: event.touches[0].clientX, y: event.touches[0].clientY, from: 0, locked: false } : null;
     };
@@ -84,15 +95,8 @@ export function PullToRefresh({ onRefresh, onBusy }: { onRefresh: () => Promise<
       follow(pull.from + pulled(down - SLOP_PX));
     };
     const onEnd = (event: TouchEvent) => {
-      const current = pull;
+      if (!pull?.locked || event.type !== 'touchend' || distance.current < PULL_TRIGGER_PX) { letGo(); return; }
       pull = null;
-      if (!current?.locked) return;
-      const from = distance.current;
-      if (event.type !== 'touchend' || from < PULL_TRIGGER_PX) {
-        distance.current = 0;
-        settle(from, () => setStage('away'));
-        return;
-      }
       busy = true;
       latest.current.onBusy(true);
       setStage('refreshing');
@@ -109,9 +113,11 @@ export function PullToRefresh({ onRefresh, onBusy }: { onRefresh: () => Promise<
     window.addEventListener('touchmove', onMove, { passive: true });
     window.addEventListener('touchend', onEnd);
     window.addEventListener('touchcancel', onEnd);
+    const stopWatching = onGestureInterrupted(letGo);
     const element = page();
     return () => {
       mounted = false;
+      stopWatching();
       window.removeEventListener('touchstart', onStart);
       window.removeEventListener('touchmove', onMove);
       window.removeEventListener('touchend', onEnd);
