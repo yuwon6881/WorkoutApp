@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +38,7 @@ fun OverviewPage(
     session: WorkoutSession,
     list: TransformingLazyColumnState,
     plans: Map<String, ExercisePlan>,
-    nowEpochMs: Long,
+    now: () -> Long,
     sync: SyncStatus,
     queuedCount: Int,
     pendingFinish: Boolean,
@@ -84,7 +85,7 @@ fun OverviewPage(
         }
     ) { spec ->
         // Every row is keyed, so the list keeps its place by row when one appears or goes above it.
-        item(key = "header") { OverviewHeader(session, paused, nowEpochMs) }
+        item(key = "header") { OverviewHeader(session, paused, now) }
         // Resume leads the page while paused, when it is the one thing to do; Pause waits below the exercises.
         if (paused) pillItem("resume", listOf("Resume"), PillTone.Primary, canPause, description = "Resume workout", onClick = onPauseResume)
         // A mis-tap on Log is the commonest watch mistake, so taking it back comes straight under the clock.
@@ -166,12 +167,22 @@ fun OverviewPage(
     }
 }
 
+@Composable
+private fun ElapsedClock(session: WorkoutSession, paused: Boolean, now: () -> Long) {
+    val elapsed = elapsedWorkoutSeconds(session, now())?.let(::formatClock) ?: "—"
+    Text(
+        elapsed,
+        modifier = Modifier.semantics { contentDescription = if (paused) "Paused at $elapsed" else "Elapsed $elapsed" },
+        // A step below the rest countdown: here the time is context, not what the lifter is waiting on.
+        style = MaterialTheme.typography.numeralSmall,
+        color = if (paused) Palette.Amber else Palette.Text
+    )
+}
+
 /** How long and how far: the active time, the sets logged, and the share of them as a bar. */
 @Composable
-private fun OverviewHeader(session: WorkoutSession, paused: Boolean, nowEpochMs: Long) {
-    val progress = workoutProgress(session)
-    val elapsed = elapsedWorkoutSeconds(session, nowEpochMs)?.let(::formatClock) ?: "—"
-    val ink = if (paused) Palette.Amber else Palette.Text
+private fun OverviewHeader(session: WorkoutSession, paused: Boolean, now: () -> Long) {
+    val progress = remember(session) { workoutProgress(session) }
     Column(
         Modifier.fillMaxWidth().padding(start = topRowInset() + 4.dp, end = topRowInset() + 4.dp, top = underClockGap(), bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -184,13 +195,7 @@ private fun OverviewHeader(session: WorkoutSession, paused: Boolean, nowEpochMs:
             color = Palette.Muted,
             textAlign = TextAlign.Center
         )
-        Text(
-            elapsed,
-            modifier = Modifier.semantics { contentDescription = if (paused) "Paused at $elapsed" else "Elapsed $elapsed" },
-            // A step below the rest countdown: here the time is context, not what the lifter is waiting on.
-            style = MaterialTheme.typography.numeralSmall,
-            color = ink
-        )
+        ElapsedClock(session, paused, now)
         val sets = "${progress.doneSets} of ${plural(progress.plannedSets, "set")}"
         FittedText(
             if (paused) listOf("Paused · $sets", "Paused") else listOf(sets),

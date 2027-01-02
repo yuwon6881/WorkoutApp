@@ -19,25 +19,36 @@ import com.workoutapp.wear.ui.theme.Palette
 /**
  * A whole screen as the countdown: an iris fill as high as the time left, sinking toward the bottom behind
  * [content]. Words that the fill passes go through [CountdownFace.Inked] so they stay readable on both sides.
+ * [progress] is read only where the fill is drawn, so its steps leave the rest of the page alone.
  */
 @Composable
-fun CountdownFace(progress: Float, endsAtEpochMs: Long?, modifier: Modifier = Modifier, content: @Composable CountdownFace.() -> Unit) {
-    val level = countdownProgress(progress, endsAtEpochMs)
+fun CountdownFace(progress: () -> Float, endsAtEpochMs: Long?, modifier: Modifier = Modifier, content: @Composable CountdownFace.() -> Unit) {
     val placement = remember { FacePlacement() }
-    Box(
-        modifier
-            .onPlaced { placement.face = it }
-            .drawBehind { if (level > 0f) drawRect(Palette.Accent, topLeft = Offset(0f, size.height * (1f - level))) }
-    ) { CountdownFace(level, placement).content() }
+    val face = remember(progress, endsAtEpochMs) { CountdownFace(progress, endsAtEpochMs, placement) }
+    Box(modifier.onPlaced { placement.face = it }) {
+        Fill(progress, endsAtEpochMs, Modifier.matchParentSize())
+        face.content()
+    }
 }
 
-class CountdownFace internal constructor(val level: Float, private val placement: FacePlacement) {
+@Composable
+private fun Fill(progress: () -> Float, endsAtEpochMs: Long?, modifier: Modifier) {
+    val level = countdownProgress(progress(), endsAtEpochMs)
+    Box(modifier.drawBehind { if (level > 0f) drawRect(Palette.Accent, topLeft = Offset(0f, size.height * (1f - level))) })
+}
+
+class CountdownFace internal constructor(
+    private val progress: () -> Float,
+    private val endsAtEpochMs: Long?,
+    private val placement: FacePlacement
+) {
     /**
      * [words] in their usual colours above the fill's edge and in ink below it, cut exactly where the edge
      * crosses them. The ink copy is only paint: screen readers meet the words once.
      */
     @Composable
     fun Inked(words: @Composable (onFill: Boolean) -> Unit) {
+        val level = countdownProgress(progress(), endsAtEpochMs)
         var faceHeight by remember { mutableFloatStateOf(0f) }
         var top by remember { mutableFloatStateOf(0f) }
         Box(

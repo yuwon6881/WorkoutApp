@@ -173,7 +173,12 @@ fun ActiveWorkoutScreen(
             }
         }
     }
-    val effectiveNowMs = if (needsSecondTick) tickedNowMs else nowEpochMs
+    // Handed down unread: only the few words and the fill that show the time read it, so a passing second
+    // redraws those and nothing else on the page.
+    val stillNowMs = if (needsSecondTick) 0L else nowEpochMs
+    val now: () -> Long = remember(needsSecondTick, tickAnchorMs, stillNowMs) {
+        if (needsSecondTick) ({ tickedNowMs }) else ({ stillNowMs })
+    }
 
     val context = LocalContext.current
     // Keep "Rest done" brief so the next set's rep and RIR target always returns to view.
@@ -263,7 +268,7 @@ fun ActiveWorkoutScreen(
                                 restEndsAtEpochMs = restEndsAt,
                                 restDurationMs = snapshot.restDurationMs,
                                 restGeneration = snapshot.restGeneration,
-                                nowEpochMs = effectiveNowMs,
+                                now = now,
                                 nextUp = nextUpPreview
                             )
                         } else {
@@ -274,7 +279,7 @@ fun ActiveWorkoutScreen(
                                 paused = paused,
                                 pausedRestSeconds = snapshot.pausedRestRemainingMs?.let { (it + 999) / 1_000 },
                                 restComplete = showRestDoneBadge && restEndsAt == null,
-                                nowEpochMs = effectiveNowMs
+                                now = now
                             )
                         }
                         AnimatedContent(
@@ -282,40 +287,40 @@ fun ActiveWorkoutScreen(
                             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
                             contentKey = { it::class },
                             label = "set-or-rest"
-                        ) { now ->
-                            when (now) {
+                        ) { shown ->
+                            when (shown) {
                                 is NowPage.Rest -> RestPage(
-                                    restEndsAtEpochMs = now.restEndsAtEpochMs,
-                                    restDurationMs = now.restDurationMs,
-                                    restGeneration = now.restGeneration,
-                                    nowEpochMs = now.nowEpochMs,
-                                    nextUp = now.nextUp,
+                                    restEndsAtEpochMs = shown.restEndsAtEpochMs,
+                                    restDurationMs = shown.restDurationMs,
+                                    restGeneration = shown.restGeneration,
+                                    now = shown.now,
+                                    nextUp = shown.nextUp,
                                     busy = busy,
                                     onExtend = onExtendRest,
                                     onShorten = onShortenRest,
                                     onSkip = onSkipRest
                                 )
                                 is NowPage.Set -> SetPage(
-                                    model = now.model,
-                                    exercises = remember(session, now.model.exercise.id) { bezelExercises(session, now.model.exercise.id) },
-                                    draft = now.draft,
+                                    model = shown.model,
+                                    exercises = remember(session, shown.model.exercise.id) { bezelExercises(session, shown.model.exercise.id) },
+                                    draft = shown.draft,
                                     unit = unit,
-                                    action = now.action,
-                                    paused = now.paused,
-                                    pausedRestSeconds = now.pausedRestSeconds,
-                                    restComplete = now.restComplete,
+                                    action = shown.action,
+                                    paused = shown.paused,
+                                    pausedRestSeconds = shown.pausedRestSeconds,
+                                    restComplete = shown.restComplete,
                                     sync = sync,
                                     busy = busy,
                                     message = message,
                                     error = error,
-                                    nowEpochMs = now.nowEpochMs,
+                                    now = shown.now,
                                     onAdjust = { showRestDoneBadge = false; adjusting = it },
                                     onToggleTimer = {
                                         val nowMs = System.currentTimeMillis()
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        val wasRunning = now.draft.timing
-                                        if (wasRunning) now.draft.stopTimer(nowMs) else now.draft.startTimer(nowMs, now.model.targetSeconds)
-                                        now.model.set?.id?.let { onSetTimerChanged(it, now.draft.snapshotTimer()) }
+                                        val wasRunning = shown.draft.timing
+                                        if (wasRunning) shown.draft.stopTimer(nowMs) else shown.draft.startTimer(nowMs, shown.model.targetSeconds)
+                                        shown.model.set?.id?.let { onSetTimerChanged(it, shown.draft.snapshotTimer()) }
                                         if (wasRunning) persistDraft()
                                     },
                                     onAction = onSetAction
@@ -327,7 +332,7 @@ fun ActiveWorkoutScreen(
                             session = session,
                             list = overviewList,
                             plans = plans,
-                            nowEpochMs = effectiveNowMs,
+                            now = now,
                             sync = sync,
                             queuedCount = queuedCount,
                             pendingFinish = snapshot.pendingFinish,
@@ -459,7 +464,7 @@ private sealed interface NowPage {
         val restEndsAtEpochMs: Long,
         val restDurationMs: Long?,
         val restGeneration: String?,
-        val nowEpochMs: Long,
+        val now: () -> Long,
         val nextUp: NextUp?
     ) : NowPage
 
@@ -470,7 +475,7 @@ private sealed interface NowPage {
         val paused: Boolean,
         val pausedRestSeconds: Long?,
         val restComplete: Boolean,
-        val nowEpochMs: Long
+        val now: () -> Long
     ) : NowPage
 }
 

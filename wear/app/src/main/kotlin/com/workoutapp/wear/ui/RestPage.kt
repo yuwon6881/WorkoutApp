@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -26,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.ButtonDefaults
@@ -52,25 +56,30 @@ fun RestPage(
     restEndsAtEpochMs: Long,
     restDurationMs: Long? = null,
     restGeneration: String?,
-    nowEpochMs: Long,
+    now: () -> Long,
     nextUp: NextUp?,
     busy: Boolean,
     onExtend: () -> Unit,
     onShorten: () -> Unit,
     onSkip: () -> Unit
 ) {
-    val remainingMs = (restEndsAtEpochMs - nowEpochMs).coerceAtLeast(0)
-    val rememberedBaseline = remember(restGeneration, restEndsAtEpochMs) { remainingMs.coerceAtLeast(1) }
-    val baselineMs = restDurationMs?.takeIf { it > 0 }?.coerceAtLeast(remainingMs) ?: rememberedBaseline
+    // What was left when this rest was first drawn, for a rest that arrived without its length.
+    val firstLeftMs = remember(restGeneration, restEndsAtEpochMs) {
+        Snapshot.withoutReadObservation { (restEndsAtEpochMs - now()).coerceAtLeast(1) }
+    }
     // Stepped once a second with the clock, so the watch can sleep between ticks.
-    val progress = restProgress(remainingMs, baselineMs)
+    val progress: () -> Float = remember(now, restEndsAtEpochMs, restDurationMs, firstLeftMs) {
+        {
+            val leftMs = (restEndsAtEpochMs - now()).coerceAtLeast(0)
+            restProgress(leftMs, restDurationMs?.takeIf { it > 0 }?.coerceAtLeast(leftMs) ?: firstLeftMs)
+        }
+    }
     val haptics = LocalHapticFeedback.current
     val adjust = { change: () -> Unit ->
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         change()
     }
-    val seconds = remainingSeconds(restEndsAtEpochMs, nowEpochMs)
-    val finished = seconds == 0L
+    val finished by remember(now, restEndsAtEpochMs) { derivedStateOf { remainingSeconds(restEndsAtEpochMs, now()) == 0L } }
     val config = LocalConfiguration.current
     val compact = config.screenWidthDp < COMPACT_WATCH_DP
     val shortScreen = config.screenHeightDp <= SHORT_WATCH_DP
@@ -97,14 +106,7 @@ fun RestPage(
                 ) {
                     Inked { onFill ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(rowGap)) {
-                            Text(
-                                formatClock(seconds),
-                                modifier = Modifier
-                                    .height(with(LocalDensity.current) { (clockSize * DIGIT_HEIGHT).toDp() })
-                                    .wrapContentHeight(unbounded = true),
-                                style = MaterialTheme.typography.numeralMedium.copy(fontSize = clockSize, lineHeight = clockSize * 1.1f),
-                                color = if (finished) Palette.Teal else if (onFill) Palette.OnAccent else Palette.Text
-                            )
+                            RestClock(restEndsAtEpochMs, now, clockSize, if (finished) Palette.Teal else if (onFill) Palette.OnAccent else Palette.Text)
                             if (nextUp != null && showNextUp) NextUpLines(nextUp, compact, shortScreen, onFill)
                         }
                     }
@@ -130,13 +132,25 @@ fun RestPage(
     }
 }
 
+@Composable
+private fun RestClock(endsAtEpochMs: Long, now: () -> Long, size: TextUnit, color: Color) {
+    Text(
+        formatClock(remainingSeconds(endsAtEpochMs, now())),
+        modifier = Modifier
+            .height(with(LocalDensity.current) { (size * DIGIT_HEIGHT).toDp() })
+            .wrapContentHeight(unbounded = true),
+        style = MaterialTheme.typography.numeralMedium.copy(fontSize = size, lineHeight = size * 1.1f),
+        color = color
+    )
+}
+
 /**
  * The time of day, turning to ink where the fill stands behind it. It has no backing of its own: nothing
  * scrolls under it here, and the backing's curved edge cut the tops off the countdown on a small face.
  */
 @Composable
-private fun RestTimeText(progress: Float, endsAtEpochMs: Long) {
-    val level = countdownProgress(progress, endsAtEpochMs)
+private fun RestTimeText(progress: () -> Float, endsAtEpochMs: Long) {
+    val level = countdownProgress(progress(), endsAtEpochMs)
     FaceClock(Palette.Muted, Modifier.drawWithContent {
         clipRect(bottom = size.height * (1f - level)) { this@drawWithContent.drawContent() }
     })

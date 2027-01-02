@@ -39,7 +39,7 @@ private fun drainsAndAnswers(qualifiers: String) {
     val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
     val activity = controller.get()
     activity.setContent {
-        WearWorkoutTheme { AppScaffold { RestPage(endsAt, duration, "g", now, null, false, {}, {}, {}) } }
+        WearWorkoutTheme { AppScaffold { RestPage(endsAt, duration, "g", { now }, null, false, {}, {}, {}) } }
     }
     fun drawn(): Int {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(900))

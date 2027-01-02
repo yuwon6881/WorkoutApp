@@ -81,9 +81,13 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
     val face = config.screenHeightDp.dp
     val width = config.screenWidthDp.dp
     val round = config.isScreenRound
-    val headerHeight = HEADER_HEIGHT
-    val rowHeight = (face - HEADER_TOP - headerHeight - BOTTOM_MARGIN) / ROWS
-    val headerInset = rowInset(round, width, HEADER_TOP, headerHeight)
+    // Delete is pressed as often as a digit, so its row and key grow with the face as the digits do.
+    val headerHeight = (face * HEADER_SHARE).coerceIn(32.dp, 40.dp)
+    val deleteWidth = (width * DELETE_SHARE).coerceIn(38.dp, 48.dp)
+    // A round face narrows to nothing at the top and bottom; a square one keeps its full width to the edge.
+    val headerTop = if (round) 12.dp else SQUARE_MARGIN
+    val rowHeight = (face - headerTop - headerHeight - (if (round) 18.dp else SQUARE_MARGIN)) / ROWS
+    val headerInset = rowInset(round, width, headerTop, headerHeight)
     val focusRequester = remember { FocusRequester() }
     BackHandler(onBack = onBack)
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -96,7 +100,7 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                 .focusRequester(focusRequester)
                 .focusable()
         ) {
-            Column(Modifier.fillMaxWidth().padding(top = HEADER_TOP), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(top = headerTop), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -130,11 +134,12 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                         ),
                         softWrap = false,
                         maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = fixedSp(11f), maxFontSize = style.fontSize, stepSize = 0.5.sp)
+                        // The smallest step ignores the text size: the longest weight only just fits beside Delete.
+                        autoSize = TextAutoSize.StepBased(minFontSize = (11f / LocalDensity.current.fontScale).sp, maxFontSize = style.fontSize, stepSize = 0.5.sp)
                     )
                     Box(
                         Modifier
-                            .width(DELETE_KEY_WIDTH)
+                            .width(deleteWidth)
                             .fillMaxHeight()
                             .combinedClickable(
                                 role = Role.Button,
@@ -152,7 +157,7 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                     }
                 }
                 repeat(3) { row ->
-                    val top = HEADER_TOP + headerHeight + rowHeight * row
+                    val top = headerTop + headerHeight + rowHeight * row
                     KeyRow(rowHeight, rowInset(round, width, top, rowHeight)) {
                         repeat(3) { column ->
                             val digit = row * 3 + column + 1
@@ -160,7 +165,7 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
                         }
                     }
                 }
-                val bottomTop = HEADER_TOP + headerHeight + rowHeight * 3
+                val bottomTop = headerTop + headerHeight + rowHeight * 3
                 KeyRow(rowHeight, rowInset(round, width, bottomTop, rowHeight)) {
                     Key(".", "Decimal point", background = Palette.SurfaceRaised) { press(entry.point()) }
                     Key("0") { press(entry.digit(0)) }
@@ -241,7 +246,7 @@ private fun RowScope.IconKey(
 
 /** How far a row starts from the edge so its corner keys stay inside a round face. */
 private fun rowInset(round: Boolean, width: Dp, top: Dp, height: Dp): Dp {
-    if (!round) return 6.dp
+    if (!round) return SQUARE_MARGIN
     val radius = width.value / 2
     val reach = maxOf(kotlin.math.abs(radius - top.value), kotlin.math.abs(top.value + height.value - radius))
     val halfChord = sqrt((radius * radius - reach * reach).coerceAtLeast(0f))
@@ -253,8 +258,7 @@ private fun rowInset(round: Boolean, width: Dp, top: Dp, height: Dp): Dp {
 private fun fixedSp(size: Float) = LocalDensity.current.fontScale.let { scale -> (size * scale.coerceAtMost(1.1f) / scale).sp }
 
 private const val ROWS = 4
-private val HEADER_TOP = 12.dp
-private val HEADER_HEIGHT = 30.dp
-private val DELETE_KEY_WIDTH = 34.dp
-private val BOTTOM_MARGIN = 18.dp
+private val SQUARE_MARGIN = 6.dp
+private const val HEADER_SHARE = 0.165f
+private const val DELETE_SHARE = 0.2f
 private val KEY_GAP = 3.dp

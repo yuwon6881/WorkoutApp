@@ -93,6 +93,9 @@ class SetDraft(reps: Int?, load: Double?, rir: String?, seconds: Int? = null) {
     fun differsFrom(model: ActiveSetModel): Boolean = if (model.timed) seconds != model.startingSeconds || load != model.startingLoad
         else reps != model.startingReps || load != model.startingLoad || (!model.warmup && rir != model.startingRir)
 
+    /** A time is running or has been taken. */
+    val hasTime: Boolean get() = timerStartedAt != null || seconds != null
+
     fun secondsAt(nowEpochMs: Long): Int? = timerStartedAt?.let { stopwatchSeconds(timerBase, it, timerPausedAt ?: nowEpochMs, timerTarget) } ?: seconds
 
     fun restoreTimer(timer: com.workoutapp.wear.data.SetTimerSnapshot?) {
@@ -184,13 +187,13 @@ fun SetPage(
     busy: Boolean,
     message: String?,
     error: String?,
-    nowEpochMs: Long,
+    now: () -> Long,
     onAdjust: (SetField) -> Unit,
     onToggleTimer: () -> Unit,
     onAction: (SetAction) -> Unit
 ) {
     val editable = model.set != null && !paused && !busy
-    val timerState = if (model.timed) TimerState(draft.timing, draft.secondsAt(nowEpochMs) != null) else null
+    val timerState = if (model.timed) TimerState(draft.timing, draft.hasTime) else null
     // With large text or on a short face the page only fits above the Log action without a separate
     // feedback row, so the message briefly replaces the state line; the overview still shows it in full.
     val compactFeedback = largeText() || LocalConfiguration.current.screenHeightDp < SHORT_FACE_DP
@@ -238,8 +241,8 @@ fun SetPage(
                 val config = LocalConfiguration.current
                 val roomy = config.screenHeightDp >= ROOMY_FACE_DP && !largeText()
                 val compactTimed = model.timed && model.loadEditable && config.screenWidthDp < SHORT_FACE_DP
-                val remaining = if (model.timed) draft.remainingAt(nowEpochMs) else null
-                val shownSeconds = if (model.timed) remaining ?: draft.secondsAt(nowEpochMs) else null
+                val remaining = if (model.timed) draft.remainingAt(now()) else null
+                val shownSeconds = if (model.timed) remaining ?: draft.secondsAt(now()) else null
                 val timeText = if (model.timed) formatSetSeconds(shownSeconds ?: model.targetSeconds) else null
                 val showBodyweight = !model.loadEditable && model.resistanceMode == "bodyweight" && !hideBodyweightTile
                 val showRir = !model.warmup && !model.timed && model.trackRir
