@@ -168,7 +168,6 @@ Needs new builds installed and a real phone and watch to judge.
 3. Neon High for phases 1, 2, 4 and 6 and the server work in 3; Medium for 5, 7 and the small style items.
 4. Order: 1, 2, 3, 4, 5, 6, 7. Phases 1 and 2 share files and must follow each other. The server items 3.4 to 3.6 can run beside phase 1.
 5. Each phase ends with typecheck, standards, unit tests, build, the affected browser suites, the jank figures above, and before and after pictures for anything visible.
-6. Quota: the audit round took the weekly Gemini allowance from 81% to 55%. It resets 2027-01-04 19:55 local time.
 
 ## Not verified
 

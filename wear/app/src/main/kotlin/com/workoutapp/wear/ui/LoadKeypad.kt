@@ -83,7 +83,8 @@ fun LoadKeypad(title: String, load: Double?, unit: String, onDone: (Double?) -> 
     val round = config.isScreenRound
     // Delete is pressed as often as a digit, so its row and key grow with the face as the digits do.
     val headerHeight = (face * HEADER_SHARE).coerceIn(32.dp, 40.dp)
-    val deleteWidth = (width * DELETE_SHARE).coerceIn(38.dp, 48.dp)
+    // On a round face every dp of it is taken from the weight being typed.
+    val deleteWidth = if (round) (width * DELETE_SHARE).coerceIn(36.dp, 40.dp) else 48.dp
     // A round face narrows to nothing at the top and bottom; a square one keeps its full width to the edge.
     val headerTop = if (round) 12.dp else SQUARE_MARGIN
     val rowHeight = (face - headerTop - headerHeight - (if (round) 18.dp else SQUARE_MARGIN)) / ROWS
@@ -260,5 +261,5 @@ private fun fixedSp(size: Float) = LocalDensity.current.fontScale.let { scale ->
 private const val ROWS = 4
 private val SQUARE_MARGIN = 6.dp
 private const val HEADER_SHARE = 0.165f
-private const val DELETE_SHARE = 0.2f
+private const val DELETE_SHARE = 0.18f
 private val KEY_GAP = 3.dp
