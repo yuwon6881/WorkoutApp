@@ -28,6 +28,11 @@
         <item name="android:background">@drawable/splash</item>
     </style>
 
+    <!-- What the page's theme changes about the window (AppLook.java). -->
+    <style name="AppLook" />
+    <style name="AppLook.Light"><item name="android:windowBackground">@color/brand_bg_light</item></style>
+    <style name="AppLook.Dark"><item name="android:windowBackground">@color/brand_bg</item></style>
+
     <!-- Shown from Android 12 only, where an app may choose its splash (values-v31). -->
     <style name="AppTheme.NoActionBarLaunch.Light">
         <item name="windowSplashScreenBackground">@color/brand_bg_light</item>

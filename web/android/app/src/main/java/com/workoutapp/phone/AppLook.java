@@ -39,10 +39,12 @@ final class AppLook {
     /// Before the first frame of a launch.
     static void dress(Activity activity, View page) {
         int background = background(activity);
-        activity.getWindow().setBackgroundDrawable(new ColorDrawable(background));
+        boolean light = isLight(activity);
+        dressWindow(activity, light);
         page.setBackgroundColor(background);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) activity.getWindow().setStatusBarColor(background);
-        dressBars(activity.getWindow(), isLight(activity), background);
+        // Capacitor has queued its own look for the bars, the phone's rather than the app's; this comes after it.
+        page.post(() -> dressBars(activity.getWindow(), light, background));
     }
 
     /// The page changed its theme: kept for the next launch, and matched by the bars now.
@@ -50,12 +52,18 @@ final class AppLook {
         boolean known = preferences(activity).contains(KEY_LIGHT) && isLight(activity) == light;
         if (!known) {
             preferences(activity).edit().putBoolean(KEY_LIGHT, light).apply();
-            activity.getWindow().setBackgroundDrawable(new ColorDrawable(background(activity)));
+            dressWindow(activity, light);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 activity.getSplashScreen().setSplashScreenTheme(light ? R.style.AppTheme_NoActionBarLaunch_Light : 0);
             }
         }
         dressBars(activity.getWindow(), light, background(activity));
+    }
+
+    /// Through the activity's theme, because Capacitor paints the window from it again with every change to the bars.
+    private static void dressWindow(Activity activity, boolean light) {
+        activity.getTheme().applyStyle(light ? R.style.AppLook_Light : R.style.AppLook_Dark, true);
+        activity.getWindow().setBackgroundDrawable(new ColorDrawable(background(activity)));
     }
 
     /// Android 15 draws the page behind both bars; before it the lower one is a strip of its own, which has
